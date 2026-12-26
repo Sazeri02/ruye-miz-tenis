@@ -777,3 +777,14 @@ target. In the peer set below 3 cm the drive struck zero targets in
 208 contacts and blocks struck 22 in 233. These are recorded choices
 with different contact times, so avoid causal claims. Next, temper
 low-ball advice without turning ordinary exchanges into finishing chances.
+
+## Shot choice 3 · Allow extra clearance against topspin
+
+A low contact against measured topspin still returned the same drive
+advice as a high unladen contact. Scale the clearance needed for both
+attacking options by the observed topspin ratio, adding up to 9 cm.
+Keep the original model for missing data or light spin. The new test
+failed first and all six balance tests passed afterwards. On d6e9485
+the sweep now gave 794 contain and 1,615 drive observations. These
+are coaching categories rather than predicted outcomes. Next, check
+new openings and ensure snapshot ordering cannot contaminate the cue.

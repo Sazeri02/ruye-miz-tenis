@@ -42,12 +42,14 @@ export function opponentTuning(difficulty: Difficulty): OpponentTuning {
 export const tactics = ['contain', 'drive', 'finish'] as const
 export type Tactic = (typeof tactics)[number]
 export interface Opportunity {
-  /** Ball centre above the net cord at contact. Negative means below net height. */
+  /** Paddle contact point above the net cord. Negative means below net height. */
   heightM: number
   /** Time available for preparation after the previous recovery. */
   setupMs: number
   /** Intended bounce distance to nearest sideline, net or end line. */
   marginM: number
+  /** Measured at the receiving bounce. Omit for unknown spin. */
+  topRatio?: number
 }
 interface Tradeoff {
   setupMs: number
@@ -65,15 +67,19 @@ const unit = (n: number) => Math.min(1, Math.max(0, n))
 
 /** Post-point review only. Costs are relative, never probabilities or shot modifiers. */
 export function reviewOpportunity(input: Opportunity) {
-  const { heightM, setupMs, marginM } = input
-  if (![heightM, setupMs, marginM].every(Number.isFinite) || setupMs < 0 || marginM < 0) {
-    throw new RangeError('Expected finite contact height, non-negative setup and margin')
+  const { heightM, setupMs, marginM, topRatio = 0 } = input
+  if (![heightM, setupMs, marginM, topRatio].every(Number.isFinite) || setupMs < 0 || marginM < 0) {
+    throw new RangeError('Expected finite height and spin, non-negative setup and margin')
   }
+  // A low contact against a loaded topspin return offers less room for
+  // a committed drive. Taper the extra clearance to zero for light spin.
+  const clearance = 0.09 * unit((topRatio - 0.1) / 0.24)
   const choices = tactics.map(tactic => {
     const plan = tradeoffs[tactic]
+    const height = plan.heightM + (tactic === 'contain' ? 0 : clearance)
     const costs = {
       rushed: unit((plan.setupMs - setupMs) / 160),
-      low: unit((plan.heightM - heightM) / 0.18),
+      low: unit((height - heightM) / 0.18),
       narrow: unit((plan.marginM - marginM) / 0.16),
     }
     const risk = 1 - (1 - costs.rushed) * (1 - costs.low) * (1 - costs.narrow)

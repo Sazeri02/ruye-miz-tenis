@@ -95,7 +95,9 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       const depth = -(zone.minZ + zone.maxZ) / 2
       const marginM = Math.min(side - Math.abs(x), depth, end - depth)
       const { exchangeMs, heightM } = outcome.contact
-      const { recommended } = reviewOpportunity({ setupMs: exchangeMs, heightM, marginM })
+      const { recommended } = reviewOpportunity({
+        setupMs: exchangeMs, heightM, marginM, topRatio: outcome.reading?.topRatio,
+      })
       lastOpportunity = { exchangeMs, heightM, targetMarginM: marginM, recommended }
     }
     const result = outcome.kind === 'landed'
