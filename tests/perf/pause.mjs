@@ -26,7 +26,7 @@ try {
     const { beginPassCapture, beginStreamCapture, invalidatePausedShadows } = await import('/src/perf/index.ts');
     const gl = canvas.getContext('webgl2');
     const tick = canvas.dataset.tick;
-    const next = () => new Promise((resolve, reject) => {
+    const next = (request = true) => new Promise((resolve, reject) => {
       const observer = new MutationObserver(() => {
         observer.disconnect();
         clearTimeout(deadline);
@@ -38,6 +38,7 @@ try {
         reject(Error('No paused submission'));
       }, 10000);
       observer.observe(canvas, { attributes: true, attributeFilter: ['data-presented'] });
+      if (request) canvas.dispatchEvent(new Event('studio:request-frame'));
     });
     const read = () => {
       const data = new Uint8Array(canvas.width * canvas.height * 4);
@@ -47,6 +48,14 @@ try {
     };
     for (let i = 0; i < 4; i++) await next();
     const first = read();
+    // The medium presenter must hold the completed frame without drawing
+    // until the host receives a deliberate refresh request.
+    let idleDraws = 0;
+    const idle = new MutationObserver(() => ++idleDraws);
+    idle.observe(canvas, { attributeFilter: ['data-presented'] });
+    try {
+      for (let i = 0; i < 8; ++i) await new Promise(requestAnimationFrame);
+    } finally { idle.disconnect(); }
     const stop = beginPassCapture(canvas);
     const uploads = beginStreamCapture(canvas);
     let transfers;
@@ -58,8 +67,9 @@ try {
     } finally { stop(); uploads(); }
     const last = read();
     const refresh = beginPassCapture(canvas);
+    const redrawn = next(false);
     invalidatePausedShadows(canvas);
-    await next();
+    await redrawn;
     const refreshed = read();
     const refreshedCalls = refresh().filter(r => r.pass === 'shadow').reduce((n, r) => n + r.calls, 0);
     if (first.length !== last.length || last.length !== refreshed.length)
@@ -74,7 +84,7 @@ try {
     }
     const shadow = rows.filter(r => r.pass === 'shadow');
     return {
-      tick, width: canvas.width, height: canvas.height, changed, lit, refreshDelta, refreshedCalls,
+      tick, idleDraws, width: canvas.width, height: canvas.height, changed, lit, refreshDelta, refreshedCalls,
       palettes: transfers.filter(r => r.source === 'characters/boneTexture').reduce((n,r) => n + r.writes, 0),
       shadowCalls: shadow.reduce((n, r) => n + r.calls, 0),
       shadowTriangles: shadow.reduce((n, r) => n + r.triangles, 0),
@@ -84,6 +94,7 @@ try {
   function verify(result) {
     console.log(result);
     assert.ok(result.calls > 0 && result.lit > 0.25 * result.width * result.height);
+    assert.equal(result.idleDraws, 0);
     assert.equal(result.palettes, 0);
     assert.equal(result.changed, 0);
     assert.equal(result.shadowCalls, 0);

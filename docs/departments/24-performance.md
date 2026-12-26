@@ -794,3 +794,21 @@ two widths before the change. Both athletes, shoe contacts, net, table,
 service ball and scoreboard remained visible. This gate specifically
 requires a machine with sustained severe misses in automatic quality mode.
 Next check interruption of the same path and measure the active queue.
+
+## Cycle 42a | Observe held frames through the host request event
+
+Architecture now holds the last paused image. The former diagnostic
+waited for submissions that correctly no longer arrive. The pause, transfer
+and restart diagnostics now request each intentional refresh through the
+host's studio:request-frame event. No test calls the renderer or changes
+the simulation. An explicit paused shadow edit requests its own refresh.
+The original pixel, shadow, upload, restart and recovery assertions remain.
+An extra check requires zero unrequested submissions over eight callbacks.
+
+On the intermediate integrated host d34f2e33 the 640×360 medium court and
+restored 360×640 portrait held tick 64. Both had zero idle draws and zero
+pixel differences against 25 depth calls on explicit refresh. The transfer
+test found zero writes over 16 requested paused frames and one live serve.
+Repeat independently against current main 8c8f392c with the host's own
+npm run test:pause and the performance scripts. The next work is isolated
+from this compatibility correction.

@@ -254,7 +254,11 @@ export function readPresentationStatus(canvas: HTMLCanvasElement) {
 
 /** Call after editing a light or moving a caster while the simulation is paused. */
 export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
-  captures.get(canvas)?.invalidateShadows();
+  const active = captures.get(canvas);
+  if (!active) return;
+  active.invalidateShadows();
+  if (canvas.dataset?.paused === 'true' && !active.manual)
+    canvas.dispatchEvent(new Event('studio:request-frame'));
 }
 
 /** Diagnostic volume only. Do not use instrumented callbacks for latency. */

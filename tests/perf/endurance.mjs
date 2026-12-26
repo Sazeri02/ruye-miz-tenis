@@ -54,6 +54,7 @@ try {
           reject(Error('No submitted palette sample'));
         }, 10000);
         observer.observe(canvas, { attributeFilter: ['data-presented'] });
+        if (expectedPause) canvas.dispatchEvent(new Event('studio:request-frame'));
       });
       await next();
       await next();

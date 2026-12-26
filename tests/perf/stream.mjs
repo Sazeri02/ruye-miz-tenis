@@ -41,6 +41,9 @@ try {
       const stop = beginStreamCapture(canvas, true);
       try {
         for (let i = 0; i < 120 && frames < 16; ++i) {
+          // The host holds settled stills. These 16 paused submissions are
+          // deliberate edit/diagnostic refreshes, separate from idle work.
+          if (mode === 'paused') canvas.dispatchEvent(new Event('studio:request-frame'));
           if (mode === 'active' && (i === 0 || i === 2)) {
             const down = i === 0;
             pad.buttons[5] = { pressed: down, touched: down, value: Number(down) };
