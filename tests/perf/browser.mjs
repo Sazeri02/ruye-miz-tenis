@@ -81,6 +81,18 @@ try {
   console.table(batches);
   assert.deepEqual(batches.map(r => r.calls), [256, 4]);
   assert.ok(batches.every(r => r.triangles === 3072 && r.count === 40));
+  if (existsSync('src/render/index.ts')) {
+    const readings = await page.evaluate(async () => {
+      const { createModule } = await import('/src/render/index.ts');
+      const { verifyPresenter } = await import('/tests/perf/fixture.mjs');
+      return verifyPresenter(createModule);
+    });
+    console.table(readings);
+    assert.deepEqual(readings.map(r => r.width), [1280, 1280, 768, 1280, 1280]);
+    assert.deepEqual(readings.map(r => r.height), [720, 720, 432, 720, 720]);
+    assert.ok(readings.every(r => r.exposure === readings[0].exposure && r.aspect === 16 / 9 &&
+      r.error === 0 && r.calls > 0 && r.triangles >= 12));
+  }
   const cdp = await page.context().newCDPSession(page);
   const control = await page.evaluateHandle(async () =>
     (await import('/tests/perf/pressure.mjs')).lifecycleControl());

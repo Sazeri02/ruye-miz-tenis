@@ -64,3 +64,25 @@ export class QualityController {
     return this.tier;
   }
 }
+
+/** Structural subset of RenderModule.configure. The presenter retains buffer ownership. */
+export interface PresentationPort {
+  configure(options: { maxPixels: number; resolutionScale: number }): void;
+}
+
+/**
+ * Scale only pixel load. Preserve the presenter's calibrated lighting, AA and
+ * postprocessing. A policy change is applied once, never on every frame.
+ */
+export function presentationAdapter(port: PresentationPort, ceiling: QualityTier = 'high') {
+  let applied: QualityTier | undefined;
+  return (recommended: QualityTier) => {
+    const tier = levels.indexOf(recommended) > levels.indexOf(ceiling) ? ceiling : recommended;
+    if (applied === tier) return;
+    port.configure({
+      maxPixels: qualityTiers[tier].maxPixels,
+      resolutionScale: tier === 'economy' ? 0.8 : 1,
+    });
+    applied = tier;
+  };
+}

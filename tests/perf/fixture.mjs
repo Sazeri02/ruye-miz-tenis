@@ -128,3 +128,49 @@ export async function compareBatches() {
     renderer.dispose();
   }
 }
+
+// Optional integration when the rendering department is present. Drive load
+// decisions deterministically. GL dimensions and submissions are real.
+export async function verifyPresenter(createRenderer) {
+  const renderer = new THREE.WebGLRenderer();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 20);
+  camera.position.z = 3;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
+  scene.add(mesh);
+  const ctx = { renderer, scene, camera, canvas: renderer.domElement, root: document.body };
+  const presenter = createRenderer(ctx);
+  const monitor = createModule(ctx);
+  const gl = renderer.getContext();
+  try {
+    presenter.resize(1280, 720, 1);
+    monitor.bindPresentation(presenter, 'balanced');
+    const readings = [];
+    function sample(label) {
+      monitor.frame();
+      presenter.present();
+      const { calls, triangles } = presenter.stats();
+      readings.push({ label, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight,
+        exposure: renderer.toneMappingExposure, aspect: camera.aspect, calls, triangles,
+        error: gl.getError() });
+    }
+    sample('initial');
+    let now = performance.now();
+    for (let i = 0; i <= 100; i++) monitor.profiler.sample(now += 20);
+    sample('at ceiling');
+    for (let i = 0; i <= 100; i++) monitor.profiler.sample(now += 20);
+    sample('under load');
+    for (let i = 0; i < 550; i++) monitor.profiler.sample(now += 1000 / 60);
+    sample('recovery');
+    monitor.bindPresentation(null);
+    for (let i = 0; i < 250; i++) monitor.profiler.sample(now += 20);
+    sample('detached');
+    return readings;
+  } finally {
+    monitor.dispose();
+    presenter.dispose();
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    renderer.dispose();
+  }
+}

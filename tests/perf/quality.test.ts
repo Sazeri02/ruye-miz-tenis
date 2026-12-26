@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { FrameProfiler, pixelRatioFor, qualityTiers, QualityController, useDetailedMesh } from '../../src/perf';
+import { expect, test, vi } from 'vitest';
+import { FrameProfiler, presentationAdapter, pixelRatioFor, qualityTiers, QualityController, useDetailedMesh } from '../../src/perf';
 
 test('drops one level per two sustained bad seconds and needs eight clean seconds to recover', () => {
   const q = new QualityController('high', 60);
@@ -38,4 +38,15 @@ test('optional scenery does not oscillate near the detail threshold', () => {
   const samples = [32, 41, 47, 42, 39, 35, 33, 41];
   expect(samples.map(px => detailed = useDetailedMesh(px, detailed)))
     .toEqual([false, false, true, true, true, true, false, false]);
+});
+
+test('presentation changes are capped, coalesced and never overwrite visual render settings', () => {
+  const configure = vi.fn();
+  const apply = presentationAdapter({ configure }, 'balanced');
+  for (const tier of ['high', 'balanced', 'economy', 'economy', 'high'] as const) apply(tier);
+  expect(configure.mock.calls).toEqual([
+    [{ maxPixels: 1440000, resolutionScale: 1 }],
+    [{ maxPixels: 518400, resolutionScale: 0.8 }],
+    [{ maxPixels: 1440000, resolutionScale: 1 }],
+  ]);
 });

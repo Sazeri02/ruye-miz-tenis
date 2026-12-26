@@ -1,5 +1,5 @@
 import { meshResources } from './resource';
-import { QualityController, type QualityTier } from './quality';
+import { QualityController, presentationAdapter, type PresentationPort, type QualityTier } from './quality';
 export * from './quality';
 import type { StudioContext, StudioModule, StudioEvent } from '../contracts';
 
@@ -180,6 +180,8 @@ export class FrameProfiler {
 
 export interface PerformanceModule extends StudioModule {
   readonly profiler: FrameProfiler;
+  /** Optional host wiring after both modules have been created. Pass null to stop changes. */
+  bindPresentation(port: PresentationPort | null, ceiling?: QualityTier): void;
   report(): ReturnType<FrameProfiler['report']>;
 }
 
@@ -209,6 +211,7 @@ export function createModule(ctx: StudioContext, options: {
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
+  let applyTier: ReturnType<typeof presentationAdapter> | undefined;
   let batchStart = NaN;
   function interrupt() {
     batchStart = NaN;
@@ -221,6 +224,10 @@ export function createModule(ctx: StudioContext, options: {
   return {
     profiler,
     report: () => profiler.report(),
+    bindPresentation(port, ceiling = profiler.target === 'mobile' ? 'balanced' : 'high') {
+      if (disposed) return;
+      applyTier = port ? presentationAdapter(port, ceiling) : undefined;
+    },
     event(event) {
       if (!disposed && !doc.hidden) profiler.recordEvent(event);
     },
@@ -238,9 +245,11 @@ export function createModule(ctx: StudioContext, options: {
       const info = ctx.renderer.info;
       profiler.sample(now, info.render.frame !== lastRender ? info : undefined);
       lastRender = info.render.frame;
+      applyTier?.(profiler.recommendedTier);
     },
     dispose() {
       disposed = true;
+      applyTier = undefined;
       if (captures.get(ctx.canvas)?.profiler === profiler) captures.delete(ctx.canvas);
       doc.removeEventListener('visibilitychange', interrupt);
       ctx.canvas.removeEventListener('webglcontextlost', interrupt);

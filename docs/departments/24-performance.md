@@ -217,3 +217,22 @@ and its 250 ms serve-specific buffer, the heavy build passed the same test
 in 164.3 ms (163.4 + 0.9) at tick 689. These are individual measurements,
 not evidence that every release survives sustained overload.
 Next step is to verify presentation tier changes against the renderer adapter.
+
+## Cycle 11 | renderer handoff
+
+Base 723333f could recommend a lower tier but had no link to the renderer's
+configuration method. To enable adaptive resolution, the host may call
+`perf.bindPresentation(render, 'balanced')` once after creating both modules.
+The optional ceiling defaults to high on desktop and balanced on mobile.
+Only use when the host delegates maxPixels and resolutionScale. Passing null
+detaches without altering current renderer settings. In manual profiling mode,
+use presentationAdapter(render) explicitly after end(). No shared app change
+is included. Without binding, capture remains passive.
+
+Build and 22 tests passed. Cycle 7 compatibility set with controls 9ca3274
+and render 3ddc47b passed 27 tests and strict replay. An additional deterministic
+overload/recovery sequence through the actual presenter changed its WebGL2
+buffer from 1280×720 to 768×432 and back. Aspect 16/9, exposure 1, one draw
+and twelve triangles remained unchanged. Zero GL errors across the five checks.
+Detachment preserved 1280×720 during further overload. Next step is to refine
+timing resolution and compare isolated versus standard browser contexts.
