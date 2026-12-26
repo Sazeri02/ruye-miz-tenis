@@ -535,3 +535,9 @@ Inspected #face and the compact game. Blue with threads is at 249,305 triangles.
 The filtered sweep still produced regular bands under oblique lighting. Introduced a second direction field and separate fine and coarse oscillations with a weaker roughness change, anchored to the moving head.
 
 Inspected #face and compact graphite. In the 177×74 crop at (548,118), the standard deviation of the residual after a 6-pixel Gaussian fell from 4.41 to 1.69 levels. Typecheck and 48 tests passed. The collar above the tie still reads as a rectangular block in #uniform. Next, model shirt, lapels and tie against the jacket.
+
+## Official portrait 07 · Jacket construction
+
+The official used a spectator shirt and six rectangular trims. Built one 18-sample seated jacket profile with a shirt insert, pocket welt, separate notched lapels, turned collar and a two-face tie knot. It takes the place of the former shirt batch.
+
+Inspected #uniform and #desknear. Total blue triangles 249,491. Graphite broadside 61,447 in 47 colour submissions. All twelve camera comparisons, 48 tests and typecheck passed. A central gap remains between the tie knot and neck and the blade ends before the lapels close. Next, anchor those ends against the jacket surface.

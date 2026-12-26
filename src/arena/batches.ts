@@ -1,3 +1,4 @@
+import { blazer } from './blazer'
 import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
@@ -49,6 +50,7 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'blazer'
   | 'RUYE MIZ'
   | 'MIZ'
   | 'RUYE'
@@ -73,6 +75,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'blazer':
+      return blazer()
     case 'RUYE MIZ':
     case 'MIZ':
     case 'RUYE':
