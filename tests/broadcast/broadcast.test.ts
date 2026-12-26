@@ -574,3 +574,20 @@ it('balances the down-table view above the large score and clears its lens shift
   const restored = rig.frame(cue, 16 / 9)
   expect(restored.projectionMatrix.equals(new BroadcastRig().frame(cue, 16 / 9).projectionMatrix)).toBe(true)
 })
+
+it.each([[568, 320, 102], [390, 844, 135], [540, 550, 123]])(
+  'holds the far athlete clear of a high score at %i×%i', (width, height, bottom) => {
+    const score = { top: 0.04, bottom: bottom / height, right: 0.45 }
+    const subjects = state(0).players
+    const rig = new BroadcastRig()
+    for (let i = 0; i <= 50; ++i) {
+      const far = subjects[1].position
+      far.x = -i / 25
+      far.z = -1.9 - i / 25
+      const camera = rig.frame({ shot: 'wide', subjects, score, dt: 1 / 60 }, width / height)
+      const head = new Vector3(far.x - 0.46, 2, far.z - 0.22).project(camera)
+      expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0179)
+      const shoe = new Vector3(0.46, 0, 2.12).project(camera)
+      expect(shoe.y).toBeGreaterThan(-0.8801)
+    }
+  })

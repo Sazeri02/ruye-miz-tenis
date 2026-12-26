@@ -274,3 +274,7 @@ The automatic 640×540 down-table view hid part of the near athlete under a larg
 ## Tablet framing 2 · Lower score clearance
 
 In the explicit court view the larger score covered the left shoe and hip at tick 141. Balance clearance between top and bottom with a Three.js view offset, preserving the down-table axis. Clear it on return to another camera. Inspected the 640×540 large-type ready pose and the same retreat at tick 141. The near shoe ended around row 391, above the board starting at 414, and both full-body outlines were visible on retreat. All 53 tests passed including 61 down-table poses and exact projection restoration on a cut. Next check the upper score on short and portrait screens.
+
+## Tablet framing 3 · Upper score clearance
+
+With the large top panel at 568×320 the far shoulder grazed its right edge at rest. Extend the optical shift to handle either score position. In Chromium the top score ended at row 102 and the far athlete started near row 133. Inspected that view at rest and tick 141, plus the 390×844 portrait composition. All 56 tests passed, including 153 retreat poses across three sizes. The conservative clearance shrank the short-screen table substantially. Next fit the actual vertical extents to recover image scale.

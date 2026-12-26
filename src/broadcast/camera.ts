@@ -70,13 +70,15 @@ export class BroadcastRig {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
     let rise = 0
-    if (cue.shot === 'wide' && cue.score && cue.score.top > 0.5) {
+    if (cue.shot === 'wide' && cue.score) {
       // Move the optical centre instead of pitching the court. Balance
-      // the extra bottom clearance across the two halves of the lens.
-      const bottom = MathUtils.clamp(1 - cue.score.top + 0.018, safe.bottom, 0.4)
-      rise = Math.max(0, (bottom - safe.bottom) / 2)
+      // the extra clearance across the two halves of the lens.
+      const high = cue.score.bottom < 0.5
+      const top = high ? MathUtils.clamp(cue.score.bottom + 0.018, safe.top, 0.4) : safe.top
+      const bottom = high ? safe.bottom : MathUtils.clamp(1 - cue.score.top + 0.018, safe.bottom, 0.4)
+      rise = (bottom - safe.bottom - (top - safe.top)) / 2
       const adjusted = this.framing
-      adjusted.top = safe.top + rise
+      adjusted.top = top + rise
       adjusted.bottom = bottom - rise
       adjusted.left = safe.left
       adjusted.right = safe.right
