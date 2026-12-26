@@ -129,6 +129,7 @@ struct Score {
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     Mode mode = Mode::Singles;
+    unsigned bestOf = 0; // Unknown on legacy records. Required for match-point calls.
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
     std::uint32_t receiverReturns = 0;
     // The initial attempt may legitimately start at tick 0. Absent contacts are
@@ -265,6 +266,7 @@ private:
         if (e.action != (drill ? Action::Feed : Action::TossBall) || !valid(e.player)) return {};
         current_.id = last_.id + 1;
         current_.mode = config_.mode;
+        current_.bestOf = config_.bestOf;
         current_.seed = config_.seed;
         current_.begin = e.tick;
         current_.before = score_;

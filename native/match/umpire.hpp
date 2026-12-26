@@ -32,10 +32,9 @@ inline Pressure pressure(const Score& s, unsigned bestOf) {
     return {leader, s.games.get(leader) == bestOf / 2 ? leader : Player::None};
 }
 
-inline Cue cue(const Match& rules, const Decision& d) {
+namespace detail {
+inline Cue announce(const Score& s, const Decision& d, Player previousServer, unsigned bestOf) {
     Cue result{};
-    if (rules.config().mode != Mode::Singles) return result;
-    const auto& s = rules.score();
     const bool scorePoint = d.call == Call::Point;
     result.raiseHand = d.call == Call::Let || d.call == Call::Warning;
     if (!scorePoint && !result.raiseHand && d.call != Call::GameStarted && !d.expediteStarted)
@@ -45,15 +44,38 @@ inline Cue cue(const Match& rules, const Decision& d) {
     result.secondPoints = s.points.get(other(result.first));
     if (d.gameWon) return result;
 
-    const bool changed = scorePoint && rules.lastRally().before.server != s.server;
+    const bool changed = scorePoint && previousServer != s.server;
     if (d.call == Call::GameStarted || changed || (d.expediteStarted && !result.raiseHand))
         result.signalServer = s.server;
     result.towelBreak = scorePoint && (d.changedEnds || s.points.total() % 6 == 0);
     result.levelAtDeuce = s.levelAtDeuce();
-    const auto next = pressure(s, rules.config().bestOf);
+    const auto next = pressure(s, bestOf);
     result.gamePoint = next.gamePoint;
     result.matchPoint = next.matchPoint;
     return result;
+}
+
+} // namespace detail
+
+inline Cue cue(const Match& rules, const Decision& d) {
+    if (rules.config().mode != Mode::Singles) return {};
+    return detail::announce(rules.score(), d, rules.lastRally().before.server, rules.config().bestOf);
+}
+
+// Call a previously committed decision without consulting a later score
+// or guessing the match length from the current number of games.
+inline std::optional<Cue> archivedCue(const Replay& r) {
+    if (!r.id || r.mode != Mode::Singles || r.bestOf % 2 == 0 ||
+        !valid(r.before.server) || !valid(r.after.server) || r.begin > r.end ||
+        r.before.game != r.after.game || !r.after.game || r.after.game > r.bestOf)
+        return std::nullopt;
+    if (r.call == Call::Point) {
+        if (!valid(r.winner) || (r.matchWon && !r.gameWon)) return std::nullopt;
+    } else if ((r.call != Call::Let && r.call != Call::Warning) ||
+               r.winner != Player::None || r.gameWon || r.matchWon) return std::nullopt;
+    const Decision decision{r.call, r.reason, r.winner, r.gameWon, r.matchWon, r.changedEnds,
+                            r.reason == Reason::Expedite};
+    return detail::announce(r.after, decision, r.before.server, r.bestOf);
 }
 
 } // namespace tt::match

@@ -409,6 +409,15 @@ void contactBatch() {
     CHECK(!fresh.live() && state.score[1] == 1);
 }
 
+void compareCue(const Match& match, const Cue& live) {
+    const auto saved = archivedCue(match.lastRally());
+    CHECK(saved && saved->first == live.first);
+    CHECK(saved->firstPoints == live.firstPoints && saved->secondPoints == live.secondPoints);
+    CHECK(saved->gamePoint == live.gamePoint && saved->matchPoint == live.matchPoint);
+    CHECK(saved->levelAtDeuce == live.levelAtDeuce && saved->raiseHand == live.raiseHand);
+    CHECK(saved->signalServer == live.signalServer && saved->towelBreak == live.towelBreak);
+}
+
 void calls() {
     unsigned count = 0, points = 0, changes = 0, gamePoints = 0, matchPoints = 0;
     unsigned deuce = 0, towel = 0;
@@ -439,6 +448,7 @@ void calls() {
                         const auto let = f.land(true);
                         CHECK(report.record(f.rules));
                         const auto replay = cue(f.rules, let);
+                        compareCue(f.rules, replay);
                         CHECK(replay.raiseHand && !replay.towelBreak && replay.first == before);
                     }
                     const auto winner = coin();
@@ -466,6 +476,7 @@ void calls() {
                         CHECK(t.matchPoints.converted.get(Player(p)) == (result.matchWon && p == w));
                     }
                     const auto call = cue(f.rules, result);
+                    compareCue(f.rules, call);
                     if (game + 1 == best && !switched && score[w] == 5) {
                         near = other(near);
                         switched = true;
@@ -1403,7 +1414,24 @@ void firstReturns() {
     }
 }
 
+void archivedPressure() {
+    for (unsigned best : {1u, 3u}) {
+        Fixture f({best});
+        for (int i = 0; i < 10; ++i) f.point(left);
+        auto saved = f.rules.lastRally();
+        CHECK(f.point(left).gameWon);
+        const auto call = archivedCue(saved);
+        CHECK(call && call->gamePoint == left);
+        CHECK(call->matchPoint == (best == 1 ? left : Player::None));
+        saved.bestOf = 0;
+        CHECK(!archivedCue(saved));
+        saved.bestOf = 2;
+        CHECK(!archivedCue(saved));
+    }
+}
+
 int main() {
+    archivedPressure();
     firstReturns();
     deuceReviews();
     interruptedService();
