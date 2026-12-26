@@ -8,7 +8,7 @@ export type CameraCue =
   | { shot: 'wide' | 'sideline'; titleBottom?: number; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; score?: ScoreRect; titleBottom?: number; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; ranges?: readonly { min: Anchor; max: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -353,9 +353,17 @@ export class BroadcastRig {
     }
     if ('impact' in cue) {
       if (cue.athletes && cue.shot !== 'contact') {
-        for (const athlete of cue.athletes) {
+        for (const [index, athlete] of cue.athletes.entries()) {
+          const range = cue.ranges?.[index]
+          const lo = range?.min ?? athlete.position
+          const hi = range?.max ?? athlete.position
           for (const point of body) {
-            tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(athlete.position), safe))
+            this.scratch.set(
+              point.x + (point.x < 0 ? lo.x : hi.x),
+              point.y + (point.y === 0 ? lo.y : hi.y),
+              point.z + (point.z < 0 ? lo.z : hi.z),
+            )
+            tangent = Math.max(tangent, this.fit(this.scratch, safe))
           }
         }
       }

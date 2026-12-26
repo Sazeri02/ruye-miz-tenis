@@ -1175,3 +1175,26 @@ it('keeps the top of a deep lob below the compact left score in broadcast', () =
     expect(foot.y).toBeGreaterThan(-0.88)
   }
 })
+
+it('frames the whole player shuffle before each replay cut even after a rewind', () => {
+  const history = new ReplayBuffer<Snapshot>(420, x => x)
+  for (let tick = 0; tick < 420; ++tick) {
+    const pose = state(tick)
+    pose.players[1].position.x = Math.sin(tick / 26) * 0.45
+    pose.players[0].position.z += 0.42 * Math.sin(tick / 30)
+    history.record(tick / HZ, pose)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle', tick: 210 })!
+  history.clear()
+  const rig = new BroadcastRig()
+  const byShot = new Map<string, number>()
+  for (let frame = 0; frame / 60 < clip.duration; ++frame) {
+    const { cue } = clip.frame(frame / 60)
+    if (cue.shot !== 'approach' && cue.shot !== 'follow') continue
+    const camera = rig.frame({ ...cue, score: { top: 0.04, bottom: 0.14, right: 0.57 } }, 390 / 844)
+    const initial = byShot.get(cue.shot) ?? camera.fov
+    expect(camera.fov).toBeCloseTo(initial, 8)
+    byShot.set(cue.shot, initial)
+  }
+  expect(byShot.size).toBe(2)
+})

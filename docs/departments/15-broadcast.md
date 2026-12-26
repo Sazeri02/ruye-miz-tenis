@@ -449,3 +449,7 @@ Begin opening from the body fit as the return travels behind the near player, wi
 ## Phone review 11 · Compact high arc
 
 The new 2.746 m lob overlapped the compact score for 93 native ticks on the actual 568×320 HUD. Estimate its top rim from the fixed mount and start tilting up before the ball reaches the panel’s right side. Chromium at 671 now shows the white ball about 11 px below the score, both complete athletes and the umpire. The near winner clears the upper-left score and lower result strip at 941. Zero live score intersections and zero off-frame centre samples, 106 tests passed. A separate 960×540 release capture measured table width 31.59%, y 52.78–66.85%, close to the reported 31–32%, y 53–67% reference. Next validate the exact CI head and inspect angle stability through the full mobile review.
+
+## Review stability 1 · Player motion
+
+On the current native high replay the 390×844 approach contracted from 59.0° to 54.9°, peaking at 38.3°/s as the receiver shuffled. The wide 740×440 follow also changed by 3.2°. Visit the pinned source packets once per angle, including both interpolation endpoints, and keep a separate swept position box per player. At 60 Hz the sampled high approaches and follows at widths 390, 630 and 740 showed zero lens variation to 0.1°. Chromium on the phone showed the ball clear above the table in the opening and at the far end on landing. 107 tests passed. Next inspect hidden contact and trajectory moments between the isolated browser samples.
