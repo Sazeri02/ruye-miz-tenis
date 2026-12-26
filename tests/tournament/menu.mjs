@@ -36,17 +36,32 @@ try {
   await page.keyboard.press('Escape')
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
   const opening = await page.evaluate(async () => {
-    const { launchTournament, Tour, tournamentModule } = await import('/src/tournament/index.ts')
-    const { field, spec } = await import('/tests/tournament/fixture.ts')
+    const { openTournament, tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
-    const tour = new Tour('p8', field(8), spec.startsAt, 5)
-    const match = await launchTournament(root, window.menuActions, tour)
+    window.session = openTournament(root, window.menuActions)
+    const match = await window.session.start('Hana', Date.UTC(2027, 0, 1))
     return { ids: match.ids, active: tournamentModule(root).activeMatchId, id: match.id }
   })
-  assert.deepEqual(opening.ids, ['p8', 'p1'])
+  assert.deepEqual(opening.ids, ['local', 'guest-1'])
   assert.equal(opening.id, opening.active)
   await page.getByRole('button', { name: 'Resume', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('canvas')?.dataset.paused === 'false')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
+  const count = await page.evaluate(() => {
+    window.session.leave()
+    return window.session.tour.current.results.length
+  })
+  assert.equal(count, 0)
+  await page.reload()
+  await page.waitForFunction(() => !!window.menuActions)
+  const resumed = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    window.session = openTournament(document.getElementById('app'), window.menuActions)
+    return window.session.resume()
+  })
+  assert.equal(resumed.id, opening.id)
+  assert.deepEqual(resumed.names, ['Hana', 'Dara Veil'])
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
 } finally {

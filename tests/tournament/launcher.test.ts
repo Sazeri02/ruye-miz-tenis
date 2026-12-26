@@ -37,3 +37,30 @@ test('format and reset failures leave the match available for retry', async () =
   expect(calls).toEqual([])
   await expect(launchTournament(root, actions, tour)).resolves.toMatchObject({ bestOf: 5 })
 })
+
+import { openTournament } from '../../src/tournament'
+
+function memory() {
+  const map = new Map<string, string>()
+  return { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v) } }
+}
+
+test('an abandoned invitation resumes exactly the same players and event', async () => {
+  const storage = memory()
+  const home = setup()
+  const session = openTournament(home.root, home.actions, { storage })
+  const match = await session.start('Hana', spec.startsAt)
+  expect(match.names).toEqual(['Hana', 'Dara Veil'])
+  expect(match.ids).toEqual(['local', 'guest-1'])
+  session.leave()
+  expect(home.calls).toEqual(['reset', 'resume', 'pause'])
+  expect(home.observer.activeMatchId).toBeNull()
+  expect(session.tour!.current.results).toHaveLength(0)
+  session.dispose()
+  await expect(session.resume()).rejects.toThrow('detached')
+  const next = setup()
+  const reload = openTournament(next.root, next.actions, { storage })
+  expect(next.calls).toHaveLength(0)
+  await expect(reload.start('Wrong')).rejects.toThrow('occupied')
+  expect(await reload.resume()).toEqual(match)
+})
