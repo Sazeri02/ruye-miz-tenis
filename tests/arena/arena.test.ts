@@ -472,6 +472,20 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('drops apron badges behind an official portrait and restores the six at broadcast distance', () => {
+    const { arena, root, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    camera.position.set(-1.2, 1.4, 0.04)
+    camera.lookAt(-3.68, 1.3, 0)
+    camera.updateMatrixWorld()
+    const lod = root as LOD
+    lod.update(camera)
+    expect(batch('apron-badge').count).toBe(0)
+    broadside(camera)
+    lod.update(camera)
+    expect(batch('apron-badge').count).toBe(6)
+    arena.dispose!()
+  })
   it('seats all 22 solid channel signs inside their panel face and clears the desk', () => {
     const { arena, batch } = mount()
     const m = new Matrix4()

@@ -481,3 +481,9 @@ Inspected #rail, #word and the 640×360 graphite game. The 792-pixel sidewall sa
 The old 1.088 mm strokes were floating 0.956 mm in front of the apron. Reused the new outlines in a non-emitting 1.2 mm relief, with 0.1 mm of backing embedded in both end and side rails. Rebased the plate transforms on the actual outer apron faces.
 
 Inspected #badge and the compact game. Six placement tests measure a 1.1 mm projection with no interference at the deck. The apron-edge probe passed 1,040 samples, typecheck, 45 tests and twelve comparisons passed. Graphite broadside fell to 60,523 triangles but the portrait camera now submits 43,956 because all six badges share bounds. Next, cull hidden plate work.
+
+## Court boards 06 · Off-camera relief
+
+The six high-detail emblems shared one bounding sphere, submitting every letter even in an official close-up. Included them in the camera visibility banks. The mounting test now checks the zero-to-six transition between portrait and broadcast.
+
+Inspected the desk camera and the compact game. The desktop portrait fell from 43,956 to 42,228 triangles, compact from 32,825 to 31,097. The broadside still draws all six. Typecheck, 46 tests and twelve camera comparisons passed. The ribbon check so far covers one game framing. Next, sample the light under a lateral camera move.
