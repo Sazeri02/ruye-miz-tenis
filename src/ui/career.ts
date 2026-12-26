@@ -11,6 +11,7 @@ interface Fixture {
 }
 
 interface RecordState {
+  player: { name: string }
   rank: number
   season: number
   week: number
@@ -66,6 +67,11 @@ export function careerFeed(
   update()
   return {
     get available() { return !desk && !id },
+    get profile() {
+      const state = career.state
+      if (!state) return
+      return { name: state.player.name, rank: state.rank, season: state.season, week: state.week }
+    },
     openDesk() {
       const view = root.ownerDocument.defaultView
       if (!view || desk || id) return

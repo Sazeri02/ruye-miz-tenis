@@ -10,16 +10,49 @@ with sync_playwright() as api:
     page.set_default_timeout(120000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: print(m.text) if m.text.startswith('Service retry') else None)
+    if os.getenv('FAST_FIXTURE') == '1':
+        # Same display-clock technique as the architecture tournament test.
+        # Only the unattended fixture is batched, with no engine or score writes.
+        page.add_init_script("""(() => {
+          const request = requestAnimationFrame.bind(window)
+          let clock = 0, id = 0
+          const queue = new Map()
+          window.requestAnimationFrame = fn => { queue.set(++id, fn); return id }
+          window.cancelAnimationFrame = token => queue.delete(token)
+          function flush() {
+            for (let i = 0; i < (window.playFixture ? 40 : 1); ++i) {
+              if (document.querySelector('dialog[open]')) window.playFixture = false
+              if (window.retryService && document.querySelector('.tt-cue')?.textContent === 'Serve · Space') {
+                window.retryService = false
+                console.log('Service retry before the native input step')
+                for (const type of ['keydown', 'keyup']) {
+                  window.dispatchEvent(new KeyboardEvent(type, {code: 'Space', key: ' ', bubbles: true}))
+                }
+              }
+              clock += (window.playFixture ? 4 : 1) * 1000 / 60
+              const batch = Array.from(queue.values())
+              queue.clear()
+              for (const fn of batch) fn(clock)
+            }
+            request(flush)
+          }
+          request(flush)
+        })()""")
     page.goto(sys.argv[1].rstrip('/') + '/?view=match#court')
     def snap(name):
         if os.getenv('CAPTURE'):
             page.screenshot(path=os.environ['CAPTURE'] + name + '.png')
     def click(label):
         page.get_by_role('button', name=label, exact=True).click()
+        print('Selected', label)
     page.wait_for_selector('canvas[data-tick]')
     page.keyboard.press('Escape')
+    assert 'EXHIBITION' in page.locator('.tt-kicker').inner_text().upper()
+    assert page.locator('.tt-actions button').filter(has_text='Career').count() == 1
     click('Career')
     assert page.locator(':focus').text_content() == 'Keep playing'
+    assert 'restore a backup' in page.locator('.tt-body').inner_text()
     snap('prompt')
     page.keyboard.press('Escape')
     assert page.locator(':focus').text_content() == 'Career'
@@ -51,7 +84,13 @@ with sync_playwright() as api:
     page.keyboard.down('Space')
     page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
     page.keyboard.up('Space')
+    if os.getenv('FAST_FIXTURE') == '1':
+        # Under software rasterization a frame can exceed the serve input window.
+        # Offer one new serve only if the first release returned to the ready cue.
+        page.evaluate('window.retryService = true')
     page.wait_for_function('document.querySelector(".tt-cue").textContent === ""')
+    if os.getenv('FAST_FIXTURE') == '1':
+        page.evaluate('window.retryService = false')
     page.keyboard.press('Escape')
     page.get_by_role('heading', name='Match paused').wait_for()
     snap('pause')
@@ -108,10 +147,26 @@ with sync_playwright() as api:
     assert page.locator('.tt-career .rivals h2').all_text_contents() == names
     assert int(canvas.get_attribute('data-tick')) == 0
     snap('restored')
+    page.get_by_role('link', name='Exhibition').click()
+    page.wait_for_url('**/?view=match#court')
+    page.wait_for_selector('canvas[data-tick]')
+    page.keyboard.press('Escape')
+    click('Career')
+    assert page.locator('.tt-menu .tt-rewards bdi').inner_text() == names[0]
+    assert 'Rank 100' in page.locator('.tt-menu .tt-rewards').inner_text()
+    assert 'WEEK 1' in page.locator('.tt-kicker').inner_text().upper()
+    assert page.locator(':focus').text_content() == 'Keep playing'
+    snap('resume')
+    click('Resume career')
+    page.wait_for_selector('canvas[data-tick][data-paused=true]')
+    assert page.locator('.tt-career .rivals h2').all_text_contents() == names
+    assert int(canvas.get_attribute('data-tick')) == 0
     if os.getenv('RUN_MATCH') == '1':
         click('Play match')
         page.wait_for_selector('canvas[data-paused=false]')
-        # Capture the native game's score at each set boundary without changing simulation time.
+        # Observe the real native games and supply keyboard events via the controls.
+        if os.getenv('FAST_FIXTURE') == '1':
+            page.evaluate('window.playFixture = true')
         page.on('console', lambda msg: print(msg.text) if msg.text.startswith('Games ') else None)
         page.evaluate("""() => {
           const scores = () => Array.from(document.querySelectorAll('.tt-games'), node => Number(node.textContent))

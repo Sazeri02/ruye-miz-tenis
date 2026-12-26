@@ -439,3 +439,5 @@
 .tt-rewards strong { color: var(--signal); }
 /* The desk exposes its own result actions on View court. Show just one set in a modal. */
 .tt-career-summary:has(~ .tt-hud .tt-menu[open]) { visibility: hidden; }
+.tt-rewards bdi { font-weight: 750; overflow-wrap: anywhere; }
+.tt-rewards span { white-space: nowrap; }

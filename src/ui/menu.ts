@@ -187,13 +187,21 @@ export function createMenu(
     careerIndex = buttons.length
     buttons.push(button('Career', () => {
       page = 'career'
-      label(kicker, 'Player career')
-      const prompt = result === undefined
-        ? 'Opening career ends this exhibition. Your tournament and career saves stay on this device.'
-        : 'Continue your saved career or create a player, train and enter your first event.'
-      screen('Open career?', element('p', '', prompt), [
+      const profile = career.profile
+      const panel = element('div', 'tt-guide')
+      label(kicker, profile ? 'Season ' + profile.season + '  /  Week ' + profile.week : 'Player career')
+      if (profile) {
+        const player = element('div', 'tt-rewards')
+        player.append(element('bdi', '', profile.name), element('span', '', 'Rank ' + profile.rank))
+        panel.append(player)
+      }
+      const prompt = profile
+        ? 'Continue training and review your record on this device.'
+        : 'Create a player, train and enter your first event, or restore a backup.'
+      panel.append(element('p', '', prompt + (result === undefined ? ' This ends the exhibition.' : '')))
+      screen(profile ? 'Resume career?' : 'Open career?', panel, [
         button(result === undefined ? 'Keep playing' : 'Keep results', back, 'tt-primary'),
-        button('Open career', career.openDesk),
+        button(profile ? 'Resume career' : 'Open career', career.openDesk),
       ])
     }))
   }
@@ -312,7 +320,7 @@ export function createMenu(
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
-    label(kicker, eventTitle?.() || 'Ruye Miz Tenis  /  Singles')
+    label(kicker, eventTitle?.() || 'Exhibition  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),
