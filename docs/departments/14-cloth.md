@@ -650,6 +650,14 @@ app interval. Read `data-tick` and `data-audit` on the canvas.
     top-edge audit. Build and 59 tests passed. Next, verify custom
     geometry and reject incompatible authored weights before writing.
 
+55. Three of four tests for alternate garment data failed. Validate
+    the waist loft, UVs, skin channels, material, morph attributes
+    and rigid belt before editing runtime weights. All four now retain
+    their original weights. The camera-ray check still finds the
+    jersey first and all four browser renders are byte-identical to
+    cycle 54. Build and 63 tests passed. Next, split the top-edge
+    and lower ring samples and retain the check as a regression test.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the

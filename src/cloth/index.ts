@@ -32,9 +32,9 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
   if (kind === 'jersey') fitCollar(mesh, geometry)
-  fitKnit(mesh, geometry, scale)
   const lower = kind === 'jersey' ? innerLayer(mesh) : undefined
   if (lower) seatHem(mesh, geometry, lower)
+  fitKnit(mesh, geometry, scale)
   const fabric = createFabric(geometry, kind, scale, lower, mesh, cache)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
