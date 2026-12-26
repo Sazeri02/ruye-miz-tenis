@@ -74,9 +74,9 @@ try {
         if (event.kind === 'let') return { result: 'let' }
       }
       if (!events.length) continue
-      const { results, lastOpportunity } = coach.read().practice
+      const { results, lastOpportunity, lastReceive, bounceToContactMs } = coach.read().practice
       if (results.length) return {
-        result: results[0], opportunity: lastOpportunity,
+        result: results[0], opportunity: lastOpportunity, lastReceive, bounceToContactMs,
         detail: results[0] === 'fault' ? net ? 'net' : own ? 'own' : 'other' : null,
         before: contactTick !== null && contactTick < due,
         afterBounce: contactTick !== null ? contactTick - (due - delay) : null,
@@ -179,6 +179,7 @@ try {
   }
   if (process.argv.includes('--tactics')) {
     const summary = {}
+    const samples = []
     let groups = 0, disagree = 0
     for (const charge of [0, 120, 240, 360]) {
       const serve = shot('Space', [], charge, 'ready')
@@ -192,6 +193,8 @@ try {
               if (!t.opportunity) continue
               const { recommended } = t.opportunity
               views.add(recommended)
+              samples.push({ charge, seed: i * 2, delay, code, hold, ...t.opportunity, ...t.lastReceive,
+                gapMs: t.bounceToContactMs, result: t.result })
               const label = recommended + '/' + keyboardLayout[code]
               const row = summary[label] ??= { contacts: 0, landed: 0, deep: 0, net: 0 }
               row.contacts++
@@ -206,6 +209,11 @@ try {
       }
     }
     console.table(summary)
+    if (process.argv.includes('--samples')) {
+      const { mkdirSync, writeFileSync } = await import('node:fs')
+      mkdirSync('build/design', { recursive: true })
+      writeFileSync('build/design/tactics.json', JSON.stringify(samples))
+    }
     console.info({ groups, disagree })
   }
   coach.dispose()

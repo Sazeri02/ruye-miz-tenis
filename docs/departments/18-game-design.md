@@ -766,3 +766,14 @@ recommended drive, as did all 2,345 on the combined engine and AI
 candidate. In the candidate, the block hit 70 central depth targets
 in 470 contacts and the drive hit 21 in 469. Next, inspect whether
 the contact geometry and incoming flight distinguish these opportunities.
+
+## Shot choice 2 · Inspect the actual contact range
+
+Add optional per-contact export under the ignored build directory.
+The observed contact height relative to the cord ranged from −4.9 to
+5.4 cm on a079f7d and 0.2 to 5.9 cm on the peer pair. All 683 contacts
+at least 200 ms past the bounce on a079f7d missed the central depth
+target. In the peer set below 3 cm the drive struck zero targets in
+208 contacts and blocks struck 22 in 233. These are recorded choices
+with different contact times, so avoid causal claims. Next, temper
+low-ball advice without turning ordinary exchanges into finishing chances.
