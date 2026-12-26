@@ -87,8 +87,10 @@ async function boot() {
     }
     function draw(now: number) {
       try {
+        const ready = pacer.ready()
+        if (ready) screen.resize()
         const result = loop.advance(now)
-        if (pacer.present(present)) canvas.dataset.presented = String(result.tick)
+        if (ready && pacer.present(present)) canvas.dataset.presented = String(result.tick)
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
@@ -96,8 +98,7 @@ async function boot() {
         report(error)
       }
     }
-    screen.resize()
-    window.addEventListener('resize', screen.resize, options)
+    window.addEventListener('resize', screen.invalidate, options)
     document.addEventListener('visibilitychange', resume, options)
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault()
@@ -107,7 +108,7 @@ async function boot() {
     }, options)
     canvas.addEventListener('webglcontextrestored', () => {
       lost = false
-      screen.resize()
+      screen.invalidate()
       resume()
     }, options)
     import.meta.hot?.dispose(stop)

@@ -8,8 +8,14 @@ export interface Presenter extends StudioModule {
 export function display(ctx: StudioContext, modules: StudioModule[], render?: Presenter, directed = false) {
   const { canvas, camera, renderer, scene } = ctx
   canvas.dataset.presenter = render?.present ? 'render' : 'three'
+  let dirty = true
   return {
+    invalidate() { dirty = true },
+    // First prepare the camera and viewport, then let the directors frame
+    // this aspect ratio. Never clear the buffer in a DOM event callback.
     resize() {
+      if (!dirty) return
+      dirty = false
       const width = Math.max(canvas.clientWidth, 1)
       const height = Math.max(canvas.clientHeight, 1)
       const ratio = Math.min(devicePixelRatio, width < 768 ? 1.25 : 2)
