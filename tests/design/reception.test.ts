@@ -135,3 +135,37 @@ test('no spin diagnosis on whiffs, sparse data, or a tied split', () => {
     expect(api.read().review?.cue).not.toMatch(/spin/)
   }
 })
+
+test('a same-tick paddle can overwrite a bounce snapshot, omit that measurement only', () => {
+  const { api, emit } = practice()
+  emit('paddle', 1, -1.5)
+  emit('table', 1, 0.7, 125)
+  api.event({ ...event, tick: 2, side: 0, kind: 'paddle' })
+  emit('table', 0, -1.1)
+  expect(api.read().practice!.lastReceive).toBeNull()
+  expect(api.read().practice!.results).toEqual(['target'])
+})
+
+test('tied spin axes do not generate a one-axis cue after ten measured faults', () => {
+  const { api } = practice()
+  for (let n = 0; n < 10; n++) {
+    const tick = 4 * n + 1
+    api.event({ ...event, tick, kind: 'paddle', side: 1 })
+    api.event({ ...event, tick: tick + 1 },
+      state({ x: 0, y: 1, z: 4 }, { x: -100, y: 100, z: 0 }, tick + 1))
+    api.event({ ...event, tick: tick + 2, kind: 'paddle', side: 0 })
+    api.event({ ...event, tick: tick + 3, kind: 'point', side: 1 })
+  }
+  expect(api.read().practice?.receiveSplits).toEqual([
+    { family: 'mixed', attempts: 10, faults: 10, targets: 0, landed: 0 },
+  ])
+  expect(api.read().review?.cue).not.toMatch(/spin/)
+})
+
+test('exclude nonphysical and out-of-range projection data', () => {
+  const w = { x: Number.MAX_VALUE, y: Number.MAX_VALUE, z: 0 }
+  const slow = state({ x: 0, y: 0, z: 1e-5 }, w)
+  expect(measureReceive(event, slow)).toBeNull()
+  const badBounce = { ...event, position: { ...event.position, z: Infinity } }
+  expect(measureReceive(badBounce, state({ x: 0, y: 1, z: 4 }, w))).toBeNull()
+})

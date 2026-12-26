@@ -235,3 +235,12 @@ and reduced spin 104/420. Each of the seven setups improved. This supports an
 optional cue on these feeds rather than a physics change. Run
 `node tests/design/strokes.mjs --vary-serve` after integration. 60 tests and
 build passed. Next, audit whether mixed axes and same-tick events leak advice.
+
+## Receive analysis 5 · Keep ambiguous spin out of coaching
+
+Two tests exposed a same-tick bounce and paddle response counted as a clean
+spin reading, and non-finite ratios from extreme input. Suppress ambiguous
+readings without changing the target result. Ten mixed-axis faults gave no
+single-axis cue. 63 tests, build and Chromium WASM checks passed. Ten actual
+topspin faults produced the expected cue and ten target hits retained mastery.
+Next, verify compatibility with the newly integrated departments on main.

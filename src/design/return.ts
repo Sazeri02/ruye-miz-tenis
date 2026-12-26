@@ -8,6 +8,7 @@ export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
   let feedDepthM = 0
+  let bounceTick = -1
   let reading: ReceiveReading | null = null
   let incomingTick: number | null = null
   let contact: { exchangeMs: number, heightM: number } | null = null
@@ -48,6 +49,7 @@ export function createReturnObserver() {
           if (stage === 'incoming') {
             stage = 'received'
             feedDepthM = z
+            bounceTick = event.tick
             reading = measureReceive(event, state)
           }
         }
@@ -60,6 +62,8 @@ export function createReturnObserver() {
         }
         if (event.side === 0 && stage === 'received') {
           stage = 'struck'
+          // A post-tick snapshot can already include the blade response.
+          if (event.tick === bounceTick) reading = null
           if (incomingTick !== null && event.tick > incomingTick && Number.isFinite(event.position.y)) {
             contact = {
               exchangeMs: (event.tick - incomingTick) / HZ * 1000,

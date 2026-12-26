@@ -209,3 +209,33 @@ guidance provides target geometry during the rally. Only show the serve
 suggestion when the local player is ready to serve. A review waits until the
 rally ends, even if the tenth attempt resolved earlier. Quiet mode hides every
 prompt and still records the practice result.
+
+## Reading the incoming spin
+
+`measureReceive(event, state)` uses the post-tick ball velocity and spin on the
+near bounce. Project angular velocity onto the horizontal axis perpendicular to
+the path. If horizontal travel is (vx, vz), that axis is (vz, 0, −vx) divided
+by horizontal speed. A positive component denotes topspin. The vertical component
+describes sidespin. Ignore rotation about the direction of horizontal travel.
+Multiply each component by ball radius and divide by 3D speed to compare rotation
+with translation.
+
+`practice.lastReceive` is available after the return resolves, including a miss.
+A missing or mismatched snapshot produces no reading. A same-tick blade response
+can overwrite the bounce state, so exclude it from analysis without discarding
+the official outcome. Only `practice.receiveSplits` after a full block groups
+measured attempts, stroke faults, landings and targets. Counts need not sum
+to ten if samples were missing.
+
+The strongest absolute ratio below 0.15 means light spin. A second component
+at least 70% as large means mixed spin. Otherwise use the dominant component.
+These are coaching categories. They have no effect on contact, ball flight or
+scoring. When faults dominate a failed block, suggest a spin adjustment only
+on a repeated pattern in a single clear group. No cue comes from whiffs alone.
+
+After integration run `node tests/design/strokes.mjs --vary-serve` to compare
+the same loop with and without a spin reduction. Repeat 60 attempts per setting
+at each of seven serve holds from 0 to 360 ms. The initial sweep found 32/420
+landings with the normal loop and 104/420 with reduced spin. All seven openings
+improved. They share a seed, return direction and stationary starting stance.
+These results support an optional practice experiment, not a universal change.
