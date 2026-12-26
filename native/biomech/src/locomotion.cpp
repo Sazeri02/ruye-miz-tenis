@@ -15,6 +15,9 @@ constexpr double endLine = 1.37 + .24;
 constexpr double depth = 5.2;
 constexpr int splitDuration = 36;
 constexpr int strokeDuration = 56;
+constexpr int landing = 10;
+constexpr int flight = 16;
+constexpr int liftOff = landing + flight;
 
 double sign(int side) { return side == 0 ? 1.0 : -1.0; }
 double square(double x) { return x * x; }
@@ -71,8 +74,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double x = std::clamp(finite(input.moveX), -1., 1.);
   const double z = std::clamp(finite(input.moveZ), -1., 1.);
   const double scale = std::max(1., norm(x, z));
-  const double vx = constrain(lateral * x / scale, p.x, -width, width);
-  const double vz = s * constrain((s * z > 0 ? retreat : toward) * s * z / scale,
+  double vx = constrain(lateral * x / scale, p.x, -width, width);
+  double vz = s * constrain((s * z > 0 ? retreat : toward) * s * z / scale,
                                   s * p.z, endLine, depth);
   const Vec3 v = m.velocity;
   const double speed = norm(v.x, v.z);
@@ -80,9 +83,27 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (input.swing || input.serve) m.strokeTicks = strokeDuration;
   if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
     m.splitTicks = splitDuration;
-  if (m.strokeTicks) m.splitTicks = 0;
+  if (m.strokeTicks && m.splitTicks > liftOff) m.splitTicks = 0;
+  if (m.splitTicks == liftOff) {
+    // Never take off into a boundary. Test that the landing velocity is
+    // inside the stopping envelope after the entire unpowered interval.
+    const double xLand = p.x + v.x * (flight * Dt);
+    const double zLand = s * (p.z + v.z * (flight * Dt));
+    if (constrain(v.x, xLand, -width, width) != v.x ||
+        constrain(s * v.z, zLand, endLine, depth) != s * v.z)
+      m.splitTicks = landing;
+  }
+  m.airborne = m.splitTicks > landing && m.splitTicks <= liftOff;
+  if (m.airborne) {
+    vx = v.x;
+    vz = v.z;
+    const double t = (liftOff - m.splitTicks + 1) * Dt;
+    m.lift = .5 * 9.81 * t * (flight * Dt - t);
+  } else {
+    m.lift = 0;
+  }
   const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
-  const double support = m.splitTicks > 12 ? .38 : m.strokeTicks > 22 ? .7 : 1.;
+  const double support = m.splitTicks > landing ? .38 : m.strokeTicks > 22 ? .7 : 1.;
   // Reserve the minimum velocity change needed to stay inside both
   // stopping envelopes. Spending the whole budget on steering and then
   // clamping near a wall would exceed the acceleration limit.
@@ -111,14 +132,14 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
 
   // The foot opposite the direction of acceleration supplies the push.
   const double load = std::clamp(.5 - s * .40 * m.acceleration.x / drive, .06, .94);
-  m.rightLoad += (load - m.rightLoad) * Dt / .052;
+  if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
-                                    - (m.splitTicks > 12 ? .18 : 0.), .28, 1.);
+                                    - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
   m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
   const double crouch = .043 * effort + (m.strokeTicks ? .034 : 0.)
-                       + (m.splitTicks ? (m.splitTicks > 22 ? .035 : -.024) : 0.);
-  m.compression += (crouch - m.compression) * Dt / .041;
+                       + (m.splitTicks ? .035 : 0.);
+  if (!m.airborne) m.compression += (crouch - m.compression) * Dt / .041;
   if (m.splitTicks) --m.splitTicks;
   if (m.strokeTicks) --m.strokeTicks;
 }
@@ -126,7 +147,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
-  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression, p.z - s * .15};
+  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift, p.z - s * .15};
   const double dx = requested.x - center.x;
   const double dy = requested.y - center.y;
   const double dz = requested.z - center.z;

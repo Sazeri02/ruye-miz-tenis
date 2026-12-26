@@ -62,3 +62,15 @@ Pass Motion to track for this feedback. GCC, Node WASM and Chromium WASM
 reported less than 1 µm deviation from rest, 4.530 mm turn overshoot and
 212/213 ticks to settle (within 5 mm and 0.05 m/s). Native smoke and release
 builds pass. Next, test split-step ground reaction and loading.
+
+### 4 · Split-step ground force
+
+At e5f0adb reversing on tick 11 changed lateral speed from 0.167752 m/s
+to −0.268633 m/s during the intended hop. Split now has 10 ticks pre-load,
+16 ticks ballistic flight and 10 ticks landing. Steer and brake on contact.
+Suppress take-off if the landing lacks braking space. A swing during flight
+cannot restore traction. GCC, Node WASM and Chromium WASM measured zero
+horizontal velocity change on all 16 flight ticks, 5.450 mm apex and zero
+flight ticks from X = 2.99 m driving outward. Release and native smoke pass.
+Next, add measured stride and support timing to distinguish shuffle and
+crossover beyond their speed labels.

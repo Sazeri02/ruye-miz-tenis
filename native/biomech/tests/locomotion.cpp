@@ -111,6 +111,36 @@ void boundarySteering() {
   std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
 }
 
+void splitFlight() {
+  for (double start : {0., 2.99}) {
+    PlayerState p = athlete();
+    p.position.x = start;
+    Motion m{};
+    int airTicks = 0;
+    double peak = 0;
+    for (int i = 0; i < 36; ++i) {
+      const auto previous = m;
+      InputCommand command{};
+      command.moveX = i < 10 || start > 0 ? 1 : -1;
+      command.swing = i == 17;
+      step(m, p, 0, command, i == 0);
+      assert(p.position.x <= 3 && m.lift >= 0);
+      if (m.airborne) {
+        ++airTicks;
+        assert(m.velocity.x == previous.velocity.x && m.acceleration.x == 0);
+        assert(m.rightLoad == previous.rightLoad && m.compression == previous.compression);
+        peak = std::max(peak, m.lift);
+      }
+    }
+    if (start == 0) {
+      assert(airTicks == 16 && std::abs(peak - .00545) < 1e-12 && m.velocity.x < 0);
+    } else {
+      assert(airTicks == 0);
+    }
+    std::printf("split x=%.2f, %d airborne ticks, apex %.3fmm\n", start, airTicks, peak * 1000);
+  }
+}
+
 void cuesAndReach() {
   PlayerState p = athlete();
   Motion m{};
@@ -138,5 +168,6 @@ int main() {
   targets();
   retarget();
   boundarySteering();
+  splitFlight();
   cuesAndReach();
 }
