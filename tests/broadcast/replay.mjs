@@ -90,6 +90,7 @@ try {
       console.log('Sweep', shot, frames.length, Math.max(...fields) - Math.min(...fields),
         'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
       assert(frames.every(f => Math.abs(f.ndc[0]) < 0.901 && Math.abs(f.ndc[1]) < 0.881))
+      if (shot === 'contact' && !portrait) assert(Math.max(...fields) - Math.min(...fields) < 1, 'Contact zoom surge')
       if (process.env.HIGH) assert.equal(blocked.length, 0, 'Player obstructs high replay during ' + shot)
       if (blocked.length && process.env.CAPTURE) {
         await page.evaluate(at => window.scrub(at), blocked[blocked.length >> 1].at)

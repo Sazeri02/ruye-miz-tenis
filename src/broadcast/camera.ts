@@ -288,7 +288,7 @@ export class BroadcastRig {
         eye.set((4.4 - 0.9 * insert) * side, 1.63 + 2.8 * insert, -z * (0.24 + 1.35 * insert))
         // Keep a tight, steady composition over the strike itself, then
         // follow the ball away with a two-subject frame on either side.
-        const blend = (0.48 - 0.15 * insert) * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
+        const blend = 0.33 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
         if (cue.score) aim.y -= portrait * 0.105
         fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
@@ -380,9 +380,9 @@ export class BroadcastRig {
       }
       // The blade needs its own clearance at the impact location. As the
       // ball exits, a second blade-sized envelope produces a visible zoom
-      // surge on tall displays. Keep 45 mm half-width around the 20 mm
-      // radius ball at full portrait, plus the normal action-safe insets.
-      const ballScale = cue.shot === 'contact' ? MathUtils.lerp(1, 0.045 / 0.14, insert) : 1
+      // surge at the edges. Keep 45 mm half-width around the 20 mm
+      // radius ball, plus the normal action-safe insets.
+      const ballScale = cue.shot === 'contact' ? 0.045 / 0.14 : 1
       for (const corner of contactZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).multiplyScalar(ballScale).add(cue.ball), safe))
         if (cue.shot === 'follow' && cue.finish) {

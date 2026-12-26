@@ -461,3 +461,7 @@ SCAN=1 in the replay fixture now checks the actual animated meshes between rende
 ## Review stability 3 · First exchange
 
 The phone approach had two ray intersections at ticks 292 and 298, and the tablet two at 272 and 279. Increase camera height progressively as the display narrows, retaining 2.88 m landscape height. Browser inspection on both 390×844 and 630×844 showed a clear white ball and both players. No athlete blocked the ball-centre ray in the 46 approach, 42 insert or 64 follow samples of either high replay. SCAN=1 now guards all three high shots. 109 tests passed. The high desktop contact lens still varies 2.68° across the stroke. Inspect this separately from the mobile sightline.
+
+## Review stability 4 · Desktop insert
+
+The 740×440 high insert still varied 2.68° over 42 samples. A small ball no longer triggers a second blade-sized allowance on desktop and the camera follows one third of the separation. Browser inspection at 528 and the departing ball showed both blade and ball inside the picture. The 30 Hz high scan measured 0.74° variation, no athlete intersection and a fixed approach and follow. SCAN=1 now limits the desktop contact variation to less than one degree. All 109 tests passed. The departure moves into the upper left, so inspect the compact score in review as well as in live play.
