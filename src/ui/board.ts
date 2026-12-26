@@ -53,11 +53,16 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
     fit()
   }
   rename()
-  const live = element('div', 'tt-sr')
-  live.setAttribute('role', 'status')
-  live.setAttribute('aria-atomic', 'true')
+  const spoken = element('div', 'tt-sr')
+  const live = element('div')
+  const feedback = element('div')
+  for (const region of [live, feedback]) {
+    region.setAttribute('role', 'status')
+    region.setAttribute('aria-atomic', 'true')
+    spoken.append(region)
+  }
   display.append(heading, rows[0].row, rows[1].row)
-  board.append(display, live)
+  board.append(display, spoken)
 
   // The host may mutate its frame object. Cache the values, never the reference.
   function update(score: Score) {
@@ -83,6 +88,8 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   let cue = ''
   function prompt(value: string) {
     if (cue === value) return
+    // Keep score announcements intact while explaining the retry separately.
+    label(feedback, value === 'Serve again' ? 'Serve again. The last input arrived late.' : '')
     cue = value
     label(serve, value)
   }

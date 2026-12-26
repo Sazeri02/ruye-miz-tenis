@@ -22,7 +22,7 @@ function button(text: string, action: () => void, className = '') {
 
 export function createMenu(
   hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
-  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed,
+  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed, tap = false,
 ) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
@@ -406,20 +406,31 @@ export function createMenu(
   function guide(index: number, touch = matchMedia('(any-pointer: coarse)').matches) {
     page = 'guide'
     const sections = [
-      ['First serve', 'The bright ball marks the server. Hold to build power, then release to serve.',
+      ['First serve', tap
+        ? 'Tap mode. Aim first, then press Serve within one second. No need to hold both.'
+        : 'The bright ball marks the server. Hold to build power, then release to serve.',
         ['Serve', 'Space', 'RB'], ['Aim', 'Arrows', 'Right stick']],
-      ['Play a return', 'Move into position and release your shot after the first bounce.',
+      ['Play a return', tap
+        ? 'Move into position. Aim, then press Drive or Loop after the first bounce.'
+        : 'Move into position and release your shot after the first bounce.',
         ['Move', 'WASD', 'Left stick'], ['Drive', 'J', 'A'], ['Loop', 'K', 'X']],
       ['Vary the spin', 'Push low with backspin or block a fast shot. Smash a high ball.',
         ['Push', 'L', 'B'], ['Block', 'U', 'LB'], ['Smash', 'I', 'Y']],
       ['Read the score', 'Games appear first, then points. At deuce, service changes every point. Win by two.',
         ['Menu', 'Esc', 'Start'], ['Select', 'Enter', 'A'], ['Back', 'Esc', 'B']],
     ] as const
-    const gestures = [
-      ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
-        ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
-      ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
-        ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
+    type Gesture = readonly [tip: string, ...bindings: (readonly [term: string, action: string])[]]
+    const gestures: readonly Gesture[] = [
+      tap
+        ? ['Tap Place to set a target, then tap Serve. Tap the center of Place to aim straight.',
+            ['Aim', 'Tap Place'], ['Serve', 'Tap Serve']]
+        : ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
+            ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
+      tap
+        ? ['Slide on Move to get into position. Set your target with Place, then tap a shot after the bounce.',
+            ['Move', 'Slide on Move'], ['Drive or loop', 'Tap once']]
+        : ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
+            ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
       ['Select spin before your shot. Choose Base to return to the standard spin for that shot.',
         ['Backspin', 'Tap Back'], ['Topspin', 'Tap Top']],
       ['Read games first, then points. The bright ball marks the server. At deuce, win by two.',
@@ -584,7 +595,7 @@ export function createMenu(
   window.addEventListener('keydown', key)
   return {
     get controller() { return controller },
-    update(score: Score, firstServe = false) {
+    update(score: Score, firstServe = false, touch = false) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
@@ -603,7 +614,7 @@ export function createMenu(
       poll(transition)
       const discover = firstServe && !!actions.setPaused && !!(season || career?.available)
       if (launcher.hidden === discover) launcher.hidden = !discover
-      if (discover) label(launcher, controller ? 'Menu · Start' : 'Menu · Esc')
+      if (discover) label(launcher, touch ? 'Menu' : controller ? 'Menu · Start' : 'Menu · Esc')
     },
     dispose() {
       window.removeEventListener('keydown', key)

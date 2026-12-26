@@ -1,3 +1,4 @@
+import { serveFeedback } from './serve'
 import { careerFeed } from './career'
 import { circuit, type Appearance } from './circuit'
 import { MatchStatistics } from './statistics'
@@ -95,7 +96,8 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, apply)
   const career = careerFeed(ctx.root, hud, actions, apply)
   if (!title && (season || career?.available)) label(eventTitle, 'Exhibition')
-  const menu = createMenu(hud, names, actions, stats, labels, season, () => title, career)
+  const feedback = serveFeedback(ctx.canvas)
+  const menu = createMenu(hud, names, actions, stats, labels, season, () => title, career, feedback.tap)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
@@ -119,7 +121,8 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       flash.hidden = false
     },
     frame(state, dt) {
-      if (state.tick < previousTick) remaining = 0
+      const reset = state.tick < previousTick
+      if (reset) remaining = 0
       previousTick = state.tick
       stats.clock(state.tick)
       if (state.phase !== 'match') winner = undefined
@@ -132,9 +135,11 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.betweenGames = state.phase === 'game'
       score.winner = winner
       board.update(score)
-      menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints)
+      menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints, coarse.matches)
       const canServe = state.phase === 'ready' && state.server === 0
-      const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
+      const retry = feedback.retry(canServe, reset)
+      const serve = charging ? 'Release' : retry ? 'Serve again' :
+        coarse.matches ? (feedback.tap ? 'Tap Serve' : 'Your serve') :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
       board.prompt(canServe ? serve : '')
 
