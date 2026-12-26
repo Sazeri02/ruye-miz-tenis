@@ -149,7 +149,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     if (!season) return
     page = 'circuit'
     const view = season.read()
-    label(kicker, view.number ? 'Circuit  /  Stop ' + view.number + ' of 3' : 'Tournament  /  Singles')
+    label(kicker, 'Circuit  /  Stop ' + view.number + ' of 3')
     const content = element('div', 'tt-guide')
     const buttons: HTMLButtonElement[] = []
     const action = (text: string) => buttons.push(button(text, async () => {
@@ -170,18 +170,21 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     }, 'tt-primary'))
 
     if (view.issue) content.append(element('p', '', view.issue))
-    else if (!view.step) {
-      content.append(element('p', '', 'Eight players. Three events. Win three games to take the match. Results save on this device.'),
-        element('p', '', 'Starting replaces the current match.'))
-      action('Start circuit')
-    } else if (view.step.kind === 'play') {
+    else if (view.step.kind === 'play') {
       const { match, opponent } = view.step.appearance
-      content.append(element('strong', '', match.round + ' · Table ' + match.table),
-        element('p', '', 'You vs ' + opponent.name),
-        element('p', '', 'Starting this fixture replaces the current match.'))
-      action('Resume circuit')
+      const card = element('div', 'tt-fixture')
+      card.append(element('strong', '', match.round + ' · Table ' + match.table))
+      for (const player of [view.player, opponent]) {
+        const line = element('div')
+        line.append(element('bdi', '', player.name), element('span', '', 'Seed ' + player.seed))
+        card.append(line)
+      }
+      content.append(card, element('p', '', view.fresh
+        ? 'Best of five. Starting replaces this match. Completed fixtures save on this device.'
+        : 'Resume from the first serve of this fixture. The current match will be replaced.'))
+      action(view.fresh ? 'Start circuit' : 'Resume circuit')
     } else if (view.step.kind === 'otherTables') {
-      content.append(element('p', '', view.results + ' of 7 matches complete. Resolve other tables and play your next fixture if you advance.'))
+      content.append(element('p', '', view.results + ' of ' + (view.size - 1) + ' matches complete. Resolve other tables and play your next fixture if you advance.'))
       action('Continue draw')
     } else {
       content.append(element('strong', '', view.step.champion.name + ' wins the event'),
@@ -197,7 +200,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     rows.forEach((row, i) => label(row.identity, names[i]))
     page = 'match'
     if (result !== undefined) {
-      label(kicker, 'Match complete  /  Singles')
+      label(kicker, season?.title || 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
       addCircuit(buttons)
@@ -209,7 +212,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
-    label(kicker, 'Ruye Miz Tenis  /  Singles')
+    label(kicker, season?.title || 'Ruye Miz Tenis  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),

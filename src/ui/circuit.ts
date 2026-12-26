@@ -1,10 +1,11 @@
 import type { MatchActions } from './menu'
 import type { Pair } from './score'
 
-interface Entrant { id: string; name: string }
+interface Entrant { id: string; name: string; seed: number }
 interface Appearance { names: Pair<string>; bestOf: number; eventTitle: string; round: string }
 interface Draw {
   event: { name: string }
+  seeds: readonly Entrant[]
   results: readonly unknown[]
   champion?: Entrant
 }
@@ -33,6 +34,7 @@ interface Session {
 }
 interface Competition {
   tournamentModule(root: HTMLElement): object | undefined
+  invitation(name: string, startsAt: number): Tour
   openTournament(root: HTMLElement, actions: Required<MatchActions>): Session
   playerStep(draw: Draw, id: string): Step
 }
@@ -43,7 +45,10 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
   if (!api?.openTournament || !api.tournamentModule?.(root) || !actions.setPaused || !actions.restart) return
   const session = api.openTournament(root, { restart: actions.restart, setPaused: actions.setPaused })
   let participating = false
+  let invitation: Tour | undefined
+  let eventTitle = ''
   return {
+    get title() { return eventTitle },
     get participating() { return participating },
     get active() { return !!session.active },
     read() {
@@ -53,10 +58,14 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         unavailable: 'Unable to access the circuit save. Check your browser storage.',
         conflict: 'The circuit changed in another tab. Reload to use the newer save.',
       })[saveError]
+      // Preview the published field without creating a save or resetting the engine.
+      const preview = tour ?? (invitation ??= api.invitation('You', Date.now()))
+      const { current, playerId } = preview
       return {
-        issue, step: tour && api.playerStep(tour.current, tour.playerId), complete: !!tour?.complete,
-        event: tour?.current.event.name, number: tour?.events.length ?? 0,
-        results: tour?.current.results.length ?? 0,
+        issue, fresh: !tour, step: api.playerStep(current, playerId), complete: preview.complete,
+        event: current.event.name, number: preview.events.length, results: current.results.length,
+        player: current.seeds.find(p => p.id === playerId)!,
+        size: current.seeds.length,
       }
     },
     async advance() {
@@ -65,6 +74,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         ? await session.nextEvent() : await session.resume()
       if (!match) return false
       participating = true
+      eventTitle = match.eventTitle
       apply(match)
       return true
     },

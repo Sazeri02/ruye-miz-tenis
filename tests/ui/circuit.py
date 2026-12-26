@@ -25,16 +25,22 @@ with sync_playwright() as api:
 
     open_draw()
     snap('intro')
+    preview = page.locator('.tt-fixture bdi').all_text_contents()
+    assert len(preview) == 2
+    assert not page.evaluate("localStorage.getItem('rmt.tournament.v1')")
     click('Start circuit')
     page.wait_for_selector('canvas[data-paused=false]')
     assert page.locator('.tt-name').first.text_content() == 'You'
     names = page.locator('.tt-name').all_text_contents()
     print('Active', names)
+    assert names == preview
+    page.wait_for_function('Number(document.querySelector("canvas").dataset.presented) > 0')
     snap('playing')
     assert page.locator('.tt-event bdi').evaluate('el => el.scrollWidth <= el.clientWidth')
     page.reload()
     open_draw()
     snap('preview')
+    assert 'first serve' in page.locator('dialog').inner_text()
     assert names[1] in page.locator('dialog').inner_text()
     click('Resume circuit')
     page.wait_for_selector('canvas[data-paused=false]')

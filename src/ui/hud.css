@@ -338,3 +338,31 @@
 @media (max-width: 880px) {
   .tt-circuit .tt-format { display: none; }
 }
+.tt-fixture {
+  padding: .7em .9em;
+  margin-bottom: .7em;
+  border: 1px solid var(--line);
+  border-radius: .3em;
+  background: #10233a;
+  overflow-wrap: anywhere;
+}
+.tt-fixture strong {
+  display: block;
+  font-size: .78em;
+  text-transform: uppercase;
+  color: #b8cada;
+  letter-spacing: .07em;
+  padding-bottom: .45em;
+}
+.tt-fixture div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: .4em 0 .4em .6em;
+  gap: .4em;
+  border-left: .2em solid #56beff;
+  font-weight: 750;
+}
+.tt-fixture div + div { border-color: #ff9766; border-top: 1px solid var(--line); }
+.tt-fixture span { font-size: .85em; color: #b8cada; white-space: nowrap; font-weight: 500; }
+.tt-kicker { overflow-wrap: anywhere; }
