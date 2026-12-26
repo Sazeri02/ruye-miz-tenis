@@ -57,6 +57,8 @@ const audience = unlit(240)
 audience.onBeforeCompile = shader => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
 }
+const arms = unlit(224)
+arms.onBeforeCompile = audience.onBeforeCompile
 const original = new Map<Mesh, Material | Material[]>()
 const pixels = new Uint8Array(canvas.width * canvas.height * 4)
 const ids = new Uint8Array(pixels.length)
@@ -84,7 +86,8 @@ function inspect(view: string, gallery = false) {
       if (!(mesh instanceof Mesh)) return
       original.set(mesh, mesh.material)
       mesh.material = gallery && (mesh.name === 'gallery-heads' || mesh.name === 'crowd-heads')
-        ? audience : labels.find(t => t.mesh === mesh)?.material ?? black
+        ? audience : gallery && (mesh.name === 'fabric-limb' || mesh.name === 'fabric-forearm')
+          ? arms : labels.find(t => t.mesh === mesh)?.material ?? black
     })
     renderer.shadowMap.enabled = false
     renderer.setRenderTarget(mask)
@@ -97,7 +100,7 @@ function inspect(view: string, gallery = false) {
     original.clear()
   }
   const row = canvas.width * 4
-  const regions = gallery ? [{ name: 'crowd', id: 240 }, ...labels] : labels
+  const regions = gallery ? [{ name: 'crowd', id: 240 }, { name: 'arms', id: 224 }, ...labels] : labels
   return regions.map(({ name, id }) => {
     const samples: number[] = []
     let clipped = 0

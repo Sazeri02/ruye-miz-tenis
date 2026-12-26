@@ -26,7 +26,10 @@ try {
         console.log(JSON.stringify({ view, venue, tier, report, draws }))
         assert.equal(draws, 0, 'overhead lenses outside the camera should be culled')
         if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + [venue, tier, view].join('-') + '.png' })
-        const [crowd, ...players] = report
+        const [crowd, arms, ...players] = report
+        if (venue === 'blue' && (view === 'near' || view === 'far')) {
+          assert(arms.n > 1000 && arms.y[1] >= 17, 'sleeves and arms in shadow')
+        }
         assert(crowd.n > 100)
         const warm = venue === 'graphite'
         assert(crowd.y[0] >= (warm ? 32 : 10), 'lost detail in dark rows')

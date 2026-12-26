@@ -28,7 +28,11 @@ function illuminated(source: MeshStandardMaterial, gain: number) {
       // A broad, diffuse return from the seats keeps cheeks at grazing
       // incidence from dropping into the black end of the transfer curve.
       float diffuse = .30 + .70 * max(0., dot(worldNormal, -lightRay));
-      galleryLight = ${gain.toFixed(4)} * diffuse * beam * mix(168., 214., rear) * end * end / dist2;
+      // Limbs share a draw with the umpire. The court opening excludes
+      // the official and microphone from the spill on the tiered seats.
+      float aisle = max(abs(seat.x), abs(seat.z) - 3.5);
+      float seating = smoothstep(5.4, 6.1, aisle);
+      galleryLight = ${gain.toFixed(4)} * seating * diffuse * beam * mix(168., 214., rear) * end * end / dist2;
     `)
     shader.fragmentShader = shared + shader.fragmentShader.replace('#include <lights_fragment_maps>', `
       #include <lights_fragment_maps>
@@ -46,7 +50,10 @@ export function lightGallery(scene: Scene, gain = 1) {
   const arena = scene.getObjectByName('Arena')
   for (const mesh of arena?.children ?? []) {
     if (!(mesh instanceof InstancedMesh) || !(mesh.material instanceof MeshStandardMaterial)) continue
-    if (!['gallery-heads', 'crowd-heads', 'wardrobe-jacket', 'wardrobe-shirt'].includes(mesh.name)) continue
+    if (![
+      'gallery-heads', 'crowd-heads', 'wardrobe-jacket', 'wardrobe-shirt',
+      'fabric-limb', 'fabric-oval', 'fabric-forearm', 'fabric-lap', 'fabric-hair',
+    ].includes(mesh.name)) continue
     if (!modified.has(mesh.material)) modified.set(mesh.material, illuminated(mesh.material, gain))
     mesh.material = modified.get(mesh.material)!
     mounted.push(mesh)
