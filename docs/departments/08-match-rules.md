@@ -618,3 +618,17 @@ practice mode and supply targets before players can access it through UI.
    biomechanics f7fce29, UI 8d1b9cd, QA ee58dff and controls 0aa1013.
    Next, compare keyboard release timing and service transitions in the
    same overlay with the original main-based overlay.
+
+3. A full desktop game sometimes exceeded the 20-second wall limit.
+   A diagnostic run on the prior integrated build reached 0–1 in
+   20,659 ms and 0–2 in 19,690 ms. Another run advanced over 1,920
+   ticks without a second award. The keyboard fixture now checks the
+   rendered canvas, departure from ready within 240 ticks, an award by
+   1,920 ticks and separate wall-clock deadlines. It logs release age
+   without changing inputs. On the step 2 integration, single Space
+   presses produced points in 580 and 584 ticks (20,636 and 15,003 ms).
+   Both releases arrived at 1 ms. The 960×540 Chromium captures showed
+   0–1 then 0–2, the Player 2 award and the service dot moving from
+   player 1 to player 2. This does not establish consistent timing on
+   other devices. Next, test the published Wasm decoder and career card
+   via the standard release-enabled test path.
