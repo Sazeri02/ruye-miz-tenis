@@ -37,6 +37,10 @@ try {
       console.log(view, frame.tick, frame.phase, frame.shot, frame.peak, frame.misses, frame.blocked, frame.clearance, frame.ball)
       if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + view + tick + '.png' })
       assert.equal(frame.tick, tick)
+      if (tick === point && view !== 'broadcast') {
+        console.log('Vertical shift at point', frame.netY - last.netY)
+        assert(Math.abs(frame.netY - last.netY) < 3, 'Vertical crop snapped at the decision')
+      }
       if ((tick === point || tick === ready) && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
       const master = view === 'broadcast' ? 'sideline' : view === 'court' ? 'wide' : 'player'
       assert.equal(frame.shot, tick === reaction && view !== 'player' ? 'reaction' : master)

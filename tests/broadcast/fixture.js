@@ -188,7 +188,8 @@ export async function mountFlight(root, mode = 'high') {
     const head = new Vector3(opponent.x, opponent.y + 1.9, opponent.z).project(camera)
     const title = root.querySelector('.tt-flash').getBoundingClientRect()
     const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.top < innerHeight / 2 ? title.bottom : 0, board.bottom < innerHeight / 2 ? board.bottom : 0)
-    return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
+    const netY = (1 - new Vector3(0, 0.76, 0).project(camera).y) * innerHeight / 2
+    return { clearance, netY, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
       ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
   return { times, advance }

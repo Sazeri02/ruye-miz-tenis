@@ -1130,3 +1130,16 @@ it('keeps a full throw through the tablet follow transition at both ends', () =>
     }
   }
 })
+
+it.each(['wide', 'player'] as const)('settles the %s vertical crop after a return behind the near player', shot => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const cue = { shot, subjects, dt: 1 / HZ, score: { top: 0.04, bottom: 0.137, right: 0.57 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  const ball = { x: -0.65, y: 0.032, z: 4.48 }
+  const before = rig.frame({ ...cue, ball }, 390 / 844)
+  const net = new Vector3(0, 0.76, 0).project(before).y
+  const after = rig.frame({ ...cue, titleBottom: 0.216 }, 390 / 844)
+  expect(Math.abs(new Vector3(0, 0.76, 0).project(after).y - net) * 422).toBeLessThan(2)
+  expect((1 - new Vector3(0, 1.9, -1.9).project(after).y) / 2).toBeGreaterThan(0.23)
+})

@@ -68,6 +68,7 @@ export class BroadcastRig {
   private retreat = 0
   private previousShot?: CameraCue['shot']
   private previousAspect = 0
+  private previousRise = 0
   private previousShift = 0
   private previousTangent = 0
 
@@ -107,7 +108,9 @@ export class BroadcastRig {
     // Hold room for the result title above the receiver on phones. Its
     // first visible frame must not move the court abruptly after landing.
     const header = score && score.bottom < 0.5 ? score.bottom : 0
-    const reserve = cue.shot === 'player' && this.lateral && header ? 0.082 * (1 - expansion) : 0
+    const approaching = cue.shot === 'wide' && cue.ball
+      ? MathUtils.smoothstep(this.end * cue.ball.z, 2.6, 3.85) : 0
+    const reserve = this.lateral && header ? 0.082 * (1 - expansion) * (cue.shot === 'player' ? 1 : approaching) : 0
     const top = MathUtils.clamp(Math.max(title, header + reserve) + 0.018,
       MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
@@ -398,13 +401,16 @@ export class BroadcastRig {
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+    let desiredRise = 0
     let desiredShift = 0
     if (cue.shot === 'player' || ('subjects' in cue && cue.subjects)) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         // A point removes the ball from the active bounds. Keep the net
         // moving continuously while the lens releases. The new crop still
         // takes precedence if a moving subject needs immediate protection.
-        desiredShift = this.previousShift * Math.exp(-cue.dt / 0.24)
+        const settle = Math.exp(-cue.dt / 0.24)
+        desiredRise = this.previousRise * settle
+        desiredShift = this.previousShift * settle
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.
         const released = tangent + excess * Math.exp(-cue.dt / 0.65)
@@ -419,7 +425,7 @@ export class BroadcastRig {
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
     // Recompute the allowable shift after the lens release. Prefer the
     // unshifted camera whenever both subject bounds already fit.
-    let rise = this.crop ? MathUtils.clamp(0,
+    let rise = this.crop ? MathUtils.clamp(desiredRise,
       this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
     if (this.lateral && eye.y > 6.9) {
       // The nearest end of the 7 m lighting bank can enter the frame on
@@ -439,6 +445,7 @@ export class BroadcastRig {
     const span = 2 * camera.aspect * tangent
     const shift = this.lateral ? MathUtils.clamp(desiredShift,
       this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
+    this.previousRise = rise
     this.previousShift = shift
     if (rise || shift) {
       camera.setViewOffset(camera.aspect, 1, shift * camera.aspect, rise, camera.aspect, 1)

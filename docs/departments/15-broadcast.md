@@ -437,3 +437,7 @@ A linear interpolation between opposite ends shortened the lens throw and produc
 ## Phone review 8 · Recalibrate the native fixture
 
 After the simulation update, the previous command peaked below 1.26 m. A new command sweep found a four-stroke point with 2.746 m apex. Run a native prepass to select the inspection ticks for high and WIDE=1 shots, then deliver commands again through the host loop. At 800×450, the high ball was visible at 671, left of the player at 875, and the near winner clear of the title at 941. No live misses or score overlaps. The 390×844 replay read 877 native packets, rewound to hit 528, included pose 875 and resumed the held display at 930. 101 tests passed. The new far-side hit leaves a chin near the score. Check this against the coordinated baseline and verify the whole high trajectory.
+
+## Phone review 9 · Current integrated point transition
+
+On the coordinated 956c56e build the high return landed behind the near player. A 240 Hz trace with a representative top board showed vertical net jumps of 79.54 px court and 33.97 px shoulder. Reserve a result strip as the ball comes deep and decay the vertical shift with the pan. The same trace gives 0.54 and 0.52 px. Browser with the actual UI measured 0.57 px court and 0.56 px player at the call, with both heads clear of the title. No missed live or score-covered centre samples. 103 tests passed. The player lens still peaks at 106.92°/s during descent. Address late widening next.
