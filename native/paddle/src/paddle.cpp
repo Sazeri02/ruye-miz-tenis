@@ -317,7 +317,7 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
     const double acceleration = arc.acceleration(seconds);
     const double deviation = 0.5*acceleration*seconds*seconds;
-    const double extent = handle ? .188 :
+    const double extent = handle ? detail::norm2(handle->low,handle->bottom) :
         detail::norm2(std::max(blade.halfWidth,blade.halfHeight),blade.halfDepth);
     const double bound = extent+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
@@ -327,6 +327,18 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     if (!(norm(right)>1e-10 && norm(blade.normal)>1e-10)) return {};
     const Vec x = right*(1/norm(right)), z = blade.normal*(1/norm(blade.normal));
     const double omega = norm(blade.omega);
+    if (handle) {
+        // Any point of the grip moves at most extent*angle under rotation.
+        // Bound the entire translated segment in the initial blade frame.
+        const double pad = radius+deviation+extent*omega*seconds;
+        const auto clear = [&](Vec axis, double lo, double hi) {
+            const double a = dot(axis,offset), b = a+dot(axis,speed)*seconds;
+            return std::min(a,b)>hi+pad || std::max(a,b)<lo-pad;
+        };
+        if (clear(blade.up,handle->low,handle->high) ||
+            clear(x,-handle->bottom,handle->bottom) ||
+            clear(z,-.73*handle->bottom,.73*handle->bottom)) return {};
+    }
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
@@ -407,8 +419,12 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
     Contact hit = solve(ball,blade,seconds,arc,nullptr);
     if (equipment.includeHandle) {
-        for (const auto* shape : {&grip,&band}) {
-            const Contact handle = solve(ball,blade,seconds,arc,shape);
+        for (GripShape shape : {grip,band}) {
+            // Keep the same neck overlap when changing head height.
+            const double shift = .079-blade.halfHeight;
+            shape.low += shift;
+            shape.high += shift;
+            const Contact handle = solve(ball,blade,seconds,arc,&shape);
             if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
         }
     }

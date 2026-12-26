@@ -16,7 +16,7 @@ Input poses prescribe the blade motion. The ball is a thin shell, and its
 contact velocity includes spin. Friction is capped by the normal impulse.
 Blocks, loops, chops and sidespin come from the relative motion at contact.
 Profiles are provisional game inputs. No exact impact coefficients, spin or
-timing were inferred from video. The grip can be enabled for the match paddle.
+timing were inferred from video. The grip is enabled by default.
 
 ## Evidence
 
@@ -298,3 +298,12 @@ Added the rendered 6 mm band as a second convex part and selected the
 earliest impact. All twelve facet tests passed in native and Wasm with
 at most 1.86e-12 s time error. Browser serve 141 led to point 639.
 Next, profile the extra tests during ordinary face contact.
+
+### Grip cycle 4 · Conservative rejection
+
+With both grip components, the median of seven local native 30,000-shot
+translation runs was 6,894 ns per call. Skipping components outside the
+swept bounds, including rotation and flight curvature, reduced this to
+2,090 ns. The grip now defaults on. Set Equipment.includeHandle to false
+for an isolated blade, as in the analytic rim test. Browser serve 161
+led to point 658. Next, check tighter bounds against rotating strikes.

@@ -26,7 +26,7 @@ struct Equipment {
     double effectiveMass{};
     // Shaft follows the head along local -Y and shares the rim response.
     // Its mass is not included in the optional head inertia.
-    bool includeHandle{};
+    bool includeHandle = true;
 };
 
 enum class Surface { Front, Back, Edge, Handle };
