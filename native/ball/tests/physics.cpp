@@ -572,26 +572,32 @@ void slidingMesh() {
     assert(peak<2e-5);
 }
 
-void lateralPressure() {
+void lateralPressure(bool joint) {
     // Compare 50 ms of sustained side-spin pressure against a finer
     // integration. Vary slip on each face independently.
-    double worst = 0;
+    double worst = 0, speedError = 0, spinError = 0;
     for (double speed : {2.,5.,7.,9.,11.})
         for (double yaw : {.3,.6,1.,1.2}) for (double roll : {-.5,0.,.5}) {
             auto run = [&](int parts) {
-                State b{{-.4,tableY+radius,radius},{speed,0,0},
+                State b{{-.4,joint ? tableY+radius : .87,radius},{speed,0,0},
                         {0,yaw*speed/radius,roll*speed/radius}};
                 for (int j=0; j<12*parts; ++j) {
                     const auto r = advance(b,{},fixedStep/parts);
-                    assert(!r.count && !r.exhausted && detail::seam(b));
+                    assert(!r.count && !r.exhausted);
+                    assert(std::abs(b.position.z-radius)<1e-10);
+                    if (joint) assert(detail::seam(b));
                 }
                 return b;
             };
             const auto coarse = run(1), fine = run(256);
             worst = std::max(worst,norm(coarse.position-fine.position));
+            speedError = std::max(speedError,norm(coarse.velocity-fine.velocity));
+            spinError = std::max(spinError,norm(coarse.spin-fine.spin));
         }
-    std::printf("Lateral seam position difference %.4g m\n",worst);
-    assert(worst<2e-6);
+    std::printf("Lateral %s %.4g m %.4g m/s %.4g rad/s\n",
+                joint ? "seam" : "mesh",worst,speedError,spinError);
+    assert(worst<(joint ? 2e-6 : 1e-5));
+    assert(speedError<3e-4 && spinError<.02);
 }
 
 void changingSlip() {
@@ -790,7 +796,8 @@ int main() {
     curvedNetEntry();
     slidingDistance();
     slidingMesh();
-    lateralPressure();
+    lateralPressure(true);
+    lateralPressure(false);
     changingSlip();
     recapture();
     curvedSupport();

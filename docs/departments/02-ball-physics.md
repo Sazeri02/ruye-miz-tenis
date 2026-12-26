@@ -1359,3 +1359,7 @@ A 12 m/s ball pressed against the mesh by side spin showed 162 μm lateral drift
 ## Return 11 · Coupled contact
 
 The mesh/table seam has a dedicated coupled solver. Over 60 combinations of speed and spin, a 50 ms slide showed up to 17.56 μm disagreement with 256 subdivisions. Correct X once from the converged joint impulse. Peak position disagreement fell to 1.871 μm. No extra impulses were reported in the 60 sustained cases or event-count differences in the existing 4,096-seed split check. Native, Wasm and release parity passed. Next apply this broader pressure test to the single mesh.
+
+## Return 12 · Single mesh convergence
+
+Extending to all 60 speed and spin combinations uncovered up to 33.49 μm position, 0.00117 m/s speed and 0.0743 rad/s spin discrepancy over 50 ms against 256 subdivisions. Limit only sustained net support to at most one eighth tick per update. The peaks became 8.159 μm, 0.000287 m/s and 0.01823 rad/s. No extra impacts or lost support in either native or Wasm. The integrated 2,400-frame comparison remained exact. Next resolve where a sliding reaction ends before a support interval is complete.

@@ -390,6 +390,10 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         const bool seam = detail::seam(b);
         const bool rolling = seam || detail::supported(b,detail::table,m.air);
         const bool onNet = seam || detail::supported(b,detail::net,m.air);
+        // Under sustained spin pressure the mesh reaction changes
+        // slip and lift together. Resolve that coupling more frequently
+        // than a free flight. Only a supported ball takes this path.
+        if (onNet) step = std::min(step,fixedStep/8);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
         if ((rolling && detail::onRim(b.position,detail::table)) ||
             (onNet && detail::onRim(b.position,detail::net)))
