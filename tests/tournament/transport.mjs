@@ -40,7 +40,7 @@ try {
     const event = tour.current.event
     if (pair.players.some(p => p.id === tour.playerId)) throw Error('Expected rival pairing')
     const rows = []
-    for (const fault of ['drop', 'healthy']) {
+    for (const fault of ['drop', 'score', 'healthy']) {
       let tick, first
       const run = nativeTable({
         reset(seed) {
@@ -56,6 +56,7 @@ try {
             first = tick
             if (fault === 'drop') packet.events = events.filter(e => e.kind !== 'game')
           }
+          if (fault === 'score' && tick === first + 1) state.score.reverse()
           return packet
         },
       }, { yieldControl: async () => {} })
@@ -72,9 +73,11 @@ try {
     return rows
   })
   console.log(JSON.stringify(observations))
-  const [drop] = observations
+  const [drop, score] = observations
   assert.equal(drop.tick, drop.first)
   assert.equal(drop.result, 'Missing game decision')
+  assert.equal(score.tick, score.first + 1)
+  assert.equal(score.result, 'Inconsistent game break')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

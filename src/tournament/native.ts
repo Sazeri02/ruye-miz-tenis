@@ -101,6 +101,12 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
         if (!gameAtTick && (wins[0] !== state.games[0] || wins[1] !== state.games[1])) {
           throw new Error('Missing game decision')
         }
+        if (state.phase === 'game' && !gameAtTick) {
+          const last = games[games.length - 1]
+          if (!last || last[0] !== state.score[0] || last[1] !== state.score[1]) {
+            throw new Error('Inconsistent game break')
+          }
+        }
       }
       throw new Error('Native table exceeded tick limit')
     } finally {

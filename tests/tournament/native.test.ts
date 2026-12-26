@@ -112,3 +112,23 @@ test('a game count cannot advance before the corresponding decision', async () =
   expect(tick).toBe(1)
   expect(draw.results).toEqual([])
 })
+
+test('a game break retains the accepted score until native play resumes', async () => {
+  const draw = fixture()
+  let tick = 0
+  const run = nativeTable({
+    reset: ready,
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const state = {
+        ...ready(), tick, phase: 'game', games: [1, 0], score: tick === 1 ? [11, 9] : [9, 11],
+      } as Snapshot
+      const game = { tick, kind: 'game', side: 0 } as StudioEvent
+      return { state, events: tick === 1 ? [game] : [] }
+    },
+  }, { maxTicks: 8 })
+  await expect(advanceToPlayer(draw, 'p1', run)).rejects.toThrow('Inconsistent game break')
+  expect(tick).toBe(2)
+  expect(draw.results).toEqual([])
+})
