@@ -273,3 +273,11 @@ The two kit designs are original. The director measured athlete height at about 
    and bowl on both sides, with over 4 mm of relief. Chromium at 83° and
    compact −96° showed a clean groove. Rechecked 90° and compact −118°
    after embedding the ridge tips. Next, eliminate the neck seam.
+4. The head and neck were separate lofts with a hard intersection behind
+   the ears. Rebuilt the lower skull, chin and neck as one indexed surface
+   with angle-dependent neck weights. A first pass produced an abrupt notch
+   below the chin, corrected by easing the throat with two additional rows.
+   The nape connectivity test now finds one connected mesh in each preset.
+   Inspected 90°, compact −118° and a tracked head turn at 145° in Chromium.
+   Removed two hidden scalp rows to stay below 32,000 triangles in match.
+   Next, refine the hard hairline and nape taper.

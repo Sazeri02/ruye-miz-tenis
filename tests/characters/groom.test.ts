@@ -95,3 +95,42 @@ it('preserves concha relief and keeps the swept hair out of the upper ear', () =
     }
   material.dispose()
 })
+
+it('uses one continuous skin surface from the collar around the nape to the crown', () => {
+  for (const detail of ['match', 'compact'] as const) {
+    const athlete = createAthlete(0, detail)
+    const mesh = athlete.meshes.skin
+    const g = mesh.geometry,
+      p = g.attributes.position
+    const ids = g.index!.array
+    const parent = Array.from({ length: p.count }, (_, i) => i)
+    function root(i: number) {
+      while (parent[i] !== i) {
+        parent[i] = parent[parent[i]]
+        i = parent[i]
+      }
+      return i
+    }
+    for (let i = 0; i < ids.length; i += 3) {
+      const a = root(ids[i])
+      parent[root(ids[i + 1])] = a
+      parent[root(ids[i + 2])] = a
+    }
+    const rings = new Set<number>()
+    let n = 0
+    for (let i = 0; i < p.count; i++) {
+      if (
+        Math.abs(p.getX(i)) > 0.01 ||
+        p.getZ(i) > -0.04 ||
+        p.getY(i) < 1.45 ||
+        p.getY(i) > 1.71
+      )
+        continue
+      rings.add(root(i))
+      n++
+    }
+    expect(n).toBeGreaterThan(15)
+    expect(rings.size).toBe(1)
+    athlete.dispose()
+  }
+})

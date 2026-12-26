@@ -1,16 +1,16 @@
 import { Color } from 'three'
 import type { Kit } from './body'
-import type { Point, Ring, Surface } from './surface'
+import { mix, type Point, type Ring, type Surface } from './surface'
 
 /** Original anatomical cross sections. Chin to crown, in metres. */
 export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   const rings: Ring[] = [
-    [1.531, 0.016, 0.018, 0, 0.067],
-    [1.539, 0.036, 0.044, 0, 0.048],
-    [1.55, 0.049, 0.062, 0, 0.033],
-    [1.566, 0.058, 0.074, 0, 0.023],
-    [1.58, 0.063, 0.08, 0, 0.016],
-    [1.59, 0.067, 0.083, 0, 0.012],
+    [1.531, 0.055, 0.071, 0, 0.014],
+    [1.539, 0.056, 0.0775, 0, 0.0145],
+    [1.55, 0.057, 0.081, 0, 0.014],
+    [1.566, 0.059, 0.0855, 0, 0.0115],
+    [1.58, 0.063, 0.087, 0, 0.009],
+    [1.59, 0.067, 0.087, 0, 0.008],
     [1.602, 0.07, 0.087, 0, 0.008],
     [1.617, 0.074, 0.091, 0, 0.005],
     [1.63, 0.077, 0.092, 0, 0.002],
@@ -36,7 +36,16 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     Math.exp(-((delta / width) ** 2))
   // Concentrate samples on the nose, mouth and eyes. Extra loops share the
   // underlying cranial profile with the scalp and do not add material groups.
-  const face: Ring[] = []
+  // One connected surface from the collar to the skull. Keep the same
+  // angular sampling around the posterior neck through head turns.
+  const face: Ring[] = [
+    [1.412, 0.087, 0.071],
+    [1.46, 0.072, 0.064],
+    [1.495, 0.059, 0.056],
+    [1.509, 0.056, 0.058, 0, 0.003],
+    [1.521, 0.055, 0.06, 0, 0.005],
+    [1.528, 0.055, 0.065, 0, 0.009],
+  ]
   for (const [i, ring] of rings.entries()) {
     face.push(ring)
     if (i < 2 || i > 11) continue
@@ -73,6 +82,8 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     if (Math.cos(a) > 0) {
       const spot = (cx: number, cy: number, rx: number, ry: number) =>
         gauss(ax - cx, rx) * gauss(y - cy, ry)
+      // Under the chin the jaw narrows more sharply than the nape.
+      depth -= 0.025 * Math.sin(a) ** 2 * gauss(y - 1.538, 0.021) * Math.cos(a)
       depth += 0.007 * spot(0.042, 1.618, 0.027, 0.023)
       depth -= 0.008 * spot(0.032, 1.644, 0.022, 0.01)
       depth += 0.005 * spot(0.031, 1.663, 0.023, 0.009)
@@ -101,7 +112,13 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     }
     if (x >= 0 && Math.cos(a) > 0)
       outline[Math.round(v * (face.length - 1))].push([x, y, depth])
-    return [[x, y, depth], 'head', color]
+    const chin = Math.max(0, Math.cos(a)) ** 4
+    const bone =
+      y < 1.495
+        ? mix('chest', 'neck', y, 1.448, 1.495)
+        : mix('neck', 'head', y, 1.495, 1.596 - 0.036 * chin)
+    const height = y - 0.006 * chin * gauss(y - 1.535, 0.013)
+    return [[x, height, depth], bone, color]
   })
   // Fit small features to the sampled skin, even when detail changes.
   // Interpolate in the nasal and labial regions of the symmetric front.
@@ -382,8 +399,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
       0.022 * fade +
       0.004 * Math.sin(4 * a) +
       0.0018 * Math.sin(21 * a)
-    // Follow the top of the pinna. A continuous notch keeps the fade
-    // behind the raised helix rather than piercing the groove beneath it.
+    // Follow the upper rim so the hairline clears the hollow of the ear.
     const earLine = 1.656 - 0.024 * ((front + 0.085) / 0.22) ** 2
     const base = Math.max(line, earLine)
     const level = base + (1.766 - base) * v
@@ -415,7 +431,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     ]
   }
   const count = hair.detail * (hair.detail < 20 ? 2 : 3)
-  hair.grid(count, hair.detail < 20 ? 14 : 23, (u, v) => {
+  hair.grid(count, hair.detail < 20 ? 14 : 21, (u, v) => {
     const a = 2 * Math.PI * u
     return [
       strand(a, v),
