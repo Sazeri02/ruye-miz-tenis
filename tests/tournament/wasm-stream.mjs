@@ -1,10 +1,11 @@
 // Optional check with architecture, engine, ball, paddle, motion, AI and match integrated.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { createServer, preview } from 'vite'
+import { readdir } from 'node:fs/promises'
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 4174 } })
-let browser
+let browser, production
 try {
   await server.listen()
   browser = await chromium.launch({
@@ -82,7 +83,12 @@ try {
       return { opponent: step.appearance.opponent.id, saved: draw.save() }
     }
     const start = performance.now()
-    const a = await run()
+    const jobs = []
+    const a = await run(async (match, event, signal) => {
+      const games = await resolve(match, event, signal)
+      jobs.push({ match, event, games })
+      return games
+    })
     const split = performance.now()
     const background = createWorkerTable()
     const b = await run(background.run)
@@ -103,11 +109,12 @@ try {
       throw Error('Non-reproducible background table')
     }
     return {
-      results, decisions, complete: tour.complete, backgroundTicks: ticks,
+      jobs, results, decisions, complete: tour.complete, backgroundTicks: ticks,
       checkpoints: snapshots.length, opponent: a.opponent, inlineMs: split - start, workerMs: end - split,
     }
   })
-  console.log(JSON.stringify(report))
+  const { jobs, ...summary } = report
+  console.log(JSON.stringify(summary))
   assert.deepEqual(errors, [])
   assert.equal(report.complete, true)
   assert.equal(report.decisions, 3)
@@ -117,7 +124,37 @@ try {
     assert.ok(match.games.length >= 3 && match.games.length <= 5)
     assert.equal(match.actual, match.expected)
   }
+  // Exercise the minified worker and its independently loaded production WASM.
+  const files = await readdir('dist/assets')
+  const bundles = files.filter(name => /^table[.]worker-.*[.]js$/.test(name))
+  assert.equal(bundles.length, 1, 'Run npm run release on the integrated checkout first')
+  production = await preview({ preview: { host: '127.0.0.1', port: 4184 } })
+  await page.goto(production.resolvedUrls.local[0])
+  await page.waitForSelector('canvas[data-tick]')
+  const scores = await page.evaluate(async ({ jobs, file }) => {
+    const worker = new Worker(new URL('assets/' + file, document.baseURI), { type: 'module' })
+    const wasmUrl = new URL('wasm/studio.mjs', document.baseURI).href
+    const scores = []
+    try {
+      for (const { match, event } of jobs) {
+        const reply = await new Promise((resolve, reject) => {
+          worker.onmessage = e => resolve(e.data)
+          worker.onerror = e => reject(Error(e.message))
+          worker.postMessage({ match, event, wasmUrl })
+        })
+        if (reply.error) throw Error(reply.error)
+        scores.push(reply.games)
+      }
+    } finally {
+      worker.terminate()
+    }
+    return scores
+  }, { jobs, file: bundles[0] })
+  assert.deepEqual(scores, jobs.map(job => job.games))
+  assert.deepEqual(errors, [])
+  console.log('Bundled worker matched', scores.length, 'native fixtures')
 } finally {
   await browser?.close()
+  await production?.close()
   await server.close()
 }
