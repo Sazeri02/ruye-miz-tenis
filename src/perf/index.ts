@@ -4,7 +4,7 @@ import { capturePasses } from './passes';
 import { meshResources } from './resource';
 import { QualityController, presentationAdapter, type PresentationPort, type QualityTier } from './quality';
 export * from './quality';
-import type { StudioContext, StudioModule, StudioEvent } from '../contracts';
+import type { Phase, StudioContext, StudioModule, StudioEvent } from '../contracts';
 
 /** Presentation-only budgets. Never change simulation step size or skip engine inputs. */
 export const budgets = {
@@ -215,6 +215,7 @@ interface ActiveCapture {
   renderer: StudioContext['renderer'];
   passes?: ReturnType<typeof capturePasses>;
   invalidateShadows(): void;
+  phase?: Phase;
   manual: boolean;
   window?: FrameProfiler;
 }
@@ -235,6 +236,16 @@ export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, ca
     if (active.window !== windowProfiler) return null;
     active.window = undefined;
     return windowProfiler.report();
+  };
+}
+
+/** Read only the current presentation policy, without sorting timing histories. */
+export function readPresentationStatus(canvas: HTMLCanvasElement) {
+  const active = captures.get(canvas);
+  if (!active) return null;
+  return {
+    phase: active.phase, tier: active.profiler.recommendedTier,
+    preferContacts: active.profiler.preferContacts, mapped: active.renderer.shadowMap.enabled,
   };
 }
 
@@ -330,6 +341,7 @@ export function createModule(ctx: StudioContext, options: {
         active.window?.recordSimulation(now - batchStart);
       }
       batchStart = NaN;
+      active.phase = state.phase;
       const info = ctx.renderer.info;
       const completed = info.render.frame !== lastRender ? info : undefined;
       // Still frames have a different cost profile and should not change the
@@ -338,7 +350,7 @@ export function createModule(ctx: StudioContext, options: {
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
       if (applyTier) {
-        contacts.frame(profiler.preferContacts);
+        contacts.frame(profiler.preferContacts, state.phase);
         shadows.frame(state.tick, dt);
         applyTier(profiler.recommendedTier);
       }

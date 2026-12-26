@@ -18,7 +18,7 @@ function system(search = '') {
   const policy = contactFallback({ scene, renderer: { shadowMap: map },
     canvas: { ownerDocument: { defaultView: { location: { search } } } },
   } as unknown as StudioContext);
-  return { map, policy, contacts };
+  return { map, policy, contacts, scene };
 }
 
 test('only selects contact shadows after a second severe run, then restores after recovery', () => {
@@ -36,21 +36,39 @@ test('only selects contact shadows after a second severe run, then restores afte
 test('requires a compatible rig, honors explicit tiers and releases the renderer', () => {
   for (const mode of ['low', 'medium', 'high']) {
     const { map, policy } = system('?render=' + mode);
-    policy.frame(true);
+    policy.frame(true, 'ready');
     expect(map.enabled).toBe(true);
   }
   const { map, policy, contacts } = system();
   contacts.visible = false;
-  policy.frame(true);
+  policy.frame(true, 'ready');
   expect(map.enabled).toBe(true);
   policy.restore();
   contacts.visible = true;
-  policy.frame(true);
+  policy.frame(true, 'ready');
   expect(map.enabled).toBe(false);
-  policy.frame(false);
+  policy.frame(false, 'ready');
   expect(map.enabled).toBe(true);
   map.enabled = false;
-  policy.frame(true);
+  policy.frame(true, 'ready');
   policy.restore();
   expect(map.enabled).toBe(false);
+});
+
+
+test('never switch shadows during a rally or drop a second casting light', () => {
+  const { map, policy, scene } = system();
+  policy.frame(true, 'rally');
+  expect(map.enabled).toBe(true);
+  policy.frame(true, 'point');
+  expect(map.enabled).toBe(false);
+  policy.frame(false, 'rally');
+  expect(map.enabled).toBe(false);
+  policy.frame(false, 'ready');
+  expect(map.enabled).toBe(true);
+  const other = new SpotLight();
+  other.castShadow = true;
+  scene.add(other);
+  policy.frame(true, 'point');
+  expect(map.enabled).toBe(true);
 });

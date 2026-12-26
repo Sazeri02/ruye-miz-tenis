@@ -600,3 +600,20 @@ The corrected 960×540 fallback run passed the full browser script including
 the real serve, replay contact coverage, presentation, lifecycle and resize
 checks. One Space release reached the engine in 3.7 ms and its submission
 in 38.5 ms. Performance limits remain unmet.
+
+## Cycle 32 | Preserve active rally illumination
+
+The overload policy could change depth projection while a ball was in
+flight. Hold any switch in either direction during a rally and skip global
+fallback when another light casts shadows. A cheap per-canvas status reader
+allows diagnostics to observe policy and actual depth pass separately.
+
+The timestamped pad attempt stayed ready through the slow-device capture.
+For this phase test only, use a standard test pad with no hardware timestamp
+and press and release on submissions ten and twelve. It is not a latency
+sample. On the #1/#18 preview, PERF_REQUIRE_OVERLOAD=1 node tests/perf/rally.mjs
+observed mapped depth at rally tick 192. The controller requested contacts at
+tick 272. The active depth pass stayed mapped until point tick 704. The real
+broadcast cut showed the winning athlete and 0–1 scoreboard. Type checking
+and all 40 performance tests passed. Next repeat entry and loss recovery
+after synchronization, then profile input and GPU completion separately.

@@ -1,4 +1,4 @@
-import type { StudioContext } from '../contracts';
+import type { Phase, StudioContext } from '../contracts';
 
 /**
  * The studio light rig supplies projected body, sole, ball and table contacts
@@ -18,8 +18,10 @@ export function contactFallback(ctx: StudioContext) {
     held = undefined;
     checked = false;
   }
-  function frame(overloaded: boolean) {
-    if (fixed) return;
+  function frame(overloaded: boolean, phase: Phase) {
+    // A lighting cut can hide the flight of a small ball. Defer changes in
+    // either direction until a point boundary, including recovery.
+    if (fixed || phase === 'rally') return;
     if (!overloaded) {
       if (checked) restore();
       return;
@@ -31,6 +33,11 @@ export function contactFallback(ctx: StudioContext) {
     const contacts = ctx.scene.getObjectByName('Contact shadows');
     const key = ctx.scene.getObjectByName('Court key');
     if (!contacts?.visible || !key?.castShadow || key.parent !== contacts.parent) return;
+    let otherCaster = false;
+    ctx.scene.traverseVisible(node => {
+      if (node !== key && 'isLight' in node && node.castShadow) otherCaster = true;
+    });
+    if (otherCaster) return;
     held = map;
     held.enabled = false;
   }
