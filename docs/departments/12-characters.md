@@ -325,3 +325,13 @@ The two kit designs are original. The director measured athlete height at about 
    and serve at ticks 288, 392 and 80. The hard two-tone patch is gone.
    Light still breaks at the seam. The serve also reveals a sharp elbow
    fold. Next, inspect how much the sleeve compresses on a lifted arm.
+3. A raised, internally rotated arm reduced opposing sleeve diameters
+   to 54.4% of their original span. Added two internal shoulder supports
+   with half-angle motion, fading near ambiguous 180° turns. Eased the
+   weights over the upper part of the sleeve. A wider trial showed a
+   skin patch in the tick 80 serve. Adjusted the start of the falloff
+   and checked that view again in Chromium. The minimum diameter in the
+   four-angle stress test is now 87.79% of rest. Inspected compact
+   tick 392 from behind too. The existing 17 animation joints, cuff
+   weights and garment buffers remain in place. Next, measure exposed
+   upper arm area and the sharp peak under extreme flexion.

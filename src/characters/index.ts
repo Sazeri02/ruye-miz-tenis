@@ -18,7 +18,8 @@ export function createAthlete(
 ) {
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
-  const { bones, skeleton } = bindRig(root)
+  const { bones, skeleton, supportSleeves } = bindRig(root)
+  root.supportSleeves = supportSleeves
   root.gaze = gaze(bones.head)
   function model(detail: Detail) {
     const layer = (uv = false) =>
@@ -85,6 +86,7 @@ export function createAthlete(
   function dispose() {
     if (disposed) return
     disposed = true
+    root.supportSleeves = undefined
     root.follow = undefined
     root.gaze = undefined
     root.removeFromParent()

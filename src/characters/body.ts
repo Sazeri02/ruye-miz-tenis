@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
 import { fingers, sides, type Joint, type SkinJoint } from './rig'
 import {
   mix,
@@ -200,7 +200,11 @@ export function body(
         [1.465, 0.034, 0.045, 0.168],
         [1.468, 0.002, 0.004, 0.16],
       ]),
-      (y) => mix(upper, 'chest', y, 1.362, 1.47),
+      (y) => {
+        const t = 2 * MathUtils.smoothstep(y, 1.351, 1.484)
+        const helper: SkinJoint = `${side}Deltoid`
+        return t < 1 ? [upper, helper, t] : [helper, 'chest', t - 1]
+      },
       k.shirt,
       (p, a, i) => {
         // Tip the sleeve cap down across the deltoid. Bury the inner seam
