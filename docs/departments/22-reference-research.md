@@ -450,3 +450,12 @@ tick on 359 of 359 eligible trials. One intervening blade contact was
 excluded. Corrupted tick, surface, truncated row and empty inputs failed.
 Next, test small elevation changes at fixed speed and spin to separate
 clearance failures from overshoot without editing the game.
+
+## Service study 06 · Test opposing launch adjustments
+
+Swept the native trajectories at unchanged exit speed and spin. All 20
+short low contacts required a positive launch change for a clean landing
+with 50 mm margin, median +7.75°. The four deep low contacts required a
+negative change, median −6.75°. Added two model-derived launch fixtures.
+Five Node/C++ tests pass, including timing rejection. Next, test actual
+paddle input and contact dynamics against these two distinct failure modes.

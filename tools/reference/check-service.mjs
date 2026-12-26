@@ -50,3 +50,31 @@ test('angle and spin summaries omit ambiguous event brackets', () => {
   assert.equal(group.medians.returnElevationDeg, 45)
   assert.equal(summary([]).medians.returnElevationDeg, null)
 })
+
+// Two anonymous simulated packets from the current launch study.
+// Each row starts with trial number, observed first surface and delta ticks.
+test('native replay rejects timing drift and distinguishes opposite misses', async t => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const dir = mkdtempSync(join(tmpdir(), 'launch-test-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const exe = join(dir, 'landing')
+  const src = fileURLToPath(new URL('./landing.cpp', import.meta.url))
+  const build = spawnSync('c++', ['-std=c++17', '-O2', '-I', 'native', src, '-o', exe], {encoding: 'utf8'})
+  assert.equal(build.status, 0, build.stderr)
+  const rows = [
+    '112 own 47 -0.159881 0.869557 -1.516139 1.242491 0.484077 6.011989 -5.959413 25.958729 -25.839179',
+    '312 floor 193 -0.159860 0.920609 -1.472708 1.772735 2.394497 8.964269 -56.455650 40.105014 -18.204083',
+  ]
+  const run = input => spawnSync(exe, ['--sweep'], { input, encoding: 'utf8' })
+  const good = run(rows.join('\n'))
+  assert.equal(good.status, 0, good.stderr)
+  const results = good.stdout.trim().split('\n').map(line => line.split(' '))
+  assert.ok(+results[0][4] > 0)
+  assert.ok(+results[1][4] < 0)
+  assert.equal(run(rows[0].replace('own 47', 'own 48')).status, 3)
+  assert.equal(run('112 own 47').status, 2)
+})

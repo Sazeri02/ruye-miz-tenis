@@ -1,6 +1,7 @@
 // Replay from a completed receiving-paddle tick with no subsequent paddle.
 // Compare only the first surface event, before any unmodelled intervention.
 #include "ball/solver.hpp"
+#include <cmath>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -30,7 +31,37 @@ Result simulate(State s) {
     throw std::runtime_error("No terminal event within two seconds");
 }
 
-int main() {
+// Hold the measured speed, horizontal direction and spin vector fixed.
+// This is a launch sensitivity test, not a prescription for paddle pitch.
+void sweep(State s) {
+    constexpr double radians = 3.141592653589793 / 180;
+    const auto v = s.velocity;
+    const auto horizontal = std::hypot(v.x, v.z);
+    if (horizontal <= 1e-8) throw std::runtime_error("Undefined azimuth");
+    const auto speed = tt::ball::norm(v);
+    const auto initial = std::atan2(v.y, horizontal);
+    int eligible = 0, best = 0;
+    for (int i = -60; i <= 60; ++i) {
+        const auto angle = initial + i * .25 * radians;
+        if (std::abs(angle) >= 90 * radians) continue;
+        const auto factor = speed * std::cos(angle) / horizontal;
+        s.velocity = {v.x * factor, speed * std::sin(angle), v.z * factor};
+        const auto result = simulate(s);
+        if (result.kind != "landed") continue;
+        const auto& p = result.position;
+        if (std::abs(p.x) > tt::ball::halfWidth - .05 ||
+            p.z > tt::ball::halfLength - .05 || p.z < .05) continue;
+        if (!eligible || std::abs(i) < std::abs(best)) best = i;
+        ++eligible;
+    }
+    std::cout << ' ' << eligible << ' ';
+    if (eligible) std::cout << best * .25;
+    else std::cout << "none";
+}
+
+int main(int argc, char** argv) {
+    const bool vary = argc == 2 && std::string(argv[1]) == "--sweep";
+    if (argc != 1 && !vary) return 2;
     int count = 0, last = -1;
     std::string line;
     while (std::getline(std::cin, line)) {
@@ -52,7 +83,9 @@ int main() {
             return 3;
         }
         ++count;
-        std::cout << id << ' ' << result.kind << ' ' << result.ticks << '\n';
+        std::cout << id << ' ' << result.kind << ' ' << result.ticks;
+        if (vary) sweep(s);
+        std::cout << '\n';
     }
     return !std::cin.eof() || !count;
 }

@@ -112,3 +112,31 @@ for all 359 such trials, including 187 clean landings, 23 receiver-side
 bounces, 104 net touches and 45 floor crossings. The other trial hit a
 blade before any surface. This checks serialization and timing against
 the same model. It is not an independent verification of real ball physics.
+
+## Test the sensitivity of the first landing
+
+Run `"$PRIVATE/landing" --sweep < "$PRIVATE/launch.txt"`. After confirming
+the original first surface and tick, the checker varies initial elevation
+by −15° through +15° in 0.25° increments. Initial speed, horizontal
+heading, position and angular velocity are fixed. For each trial the last
+two columns give the number of eligible samples and the smallest signed
+change by magnitude, with negative values preferred for equal magnitudes.
+An eligible sample first hits the opposite tabletop with its centre
+projection at least 50 mm inside the sidelines, end line and net. This
+buffer is an analysis choice. A legal edge ball may fall outside it.
+
+Of the 20 short low-contact cases, all required a positive change.
+The median nearest tested change was +7.75°, spanning +5.50° through
++15.00°. All four deep low-contact cases required a negative change,
+with median −6.75°. Two concrete checks for opponent and engine review
+both use seed zero and centre lateral aim.
+
+| Short/deep | Equivalent hold | Spin intent | Trial | Original first surface | Nearest sampled change |
+|---|---|---|---|---|---|
+| Short | Tap | +1 | 112 | Own half after 47 ticks | +12.00° |
+| Deep | 360 ms | −1 | 312 | Floor after 193 ticks | −7.25° |
+
+The sweep changes ball velocity in an offline copy only. These are launch
+sensitivities. A real racket rotation also changes speed and spin, so
+do not directly transfer these degrees to the paddle. Recheck the
+original control sequences through full contact physics after tuning.
