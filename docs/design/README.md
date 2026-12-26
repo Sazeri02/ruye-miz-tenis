@@ -54,3 +54,18 @@ the skills in a match (a null recommendation in a completed review). Use the cue
 after play stops. The largest failure category determines whether to work on
 recovery, safe contact or placement, with ties resolved in that order. Turning off
 guidance suppresses the review while retaining the result.
+
+## Match debrief
+
+With guidance enabled and practice inactive, `read().match` exposes results for the
+last 32 official points. Split by server only when the serve event was observed.
+Count missed or faulted returns only after a playable near-side bounce. Six points
+and six observed opportunities are the minimum for a drill recommendation.
+Frequent losses on the return lead to depth work. Sustained exchanges lead to
+switching direction. Otherwise the player can work on touch.
+
+For the next match, suggest at most one difficulty step when at least 20 points
+have been recorded and a Wilson interval (z = 1.96) for the win share excludes
+50%. The interval is a heuristic for withholding weak suggestions. Match points
+can be correlated. Never apply a suggestion automatically or use it to manipulate
+the score. A new `configure` starts a fresh match sample.

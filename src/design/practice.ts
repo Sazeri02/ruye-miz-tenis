@@ -1,3 +1,4 @@
+import { createReturnObserver } from './return'
 import { TABLE, type StudioEvent } from '../contracts'
 import type { DesignSettings } from './balance'
 
@@ -39,50 +40,18 @@ export function insideTarget(target: Target, x: number, z: number) {
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
 export function createPractice(drill: Drill, hand: DesignSettings['handedness']) {
   const results: Result[] = []
-  let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
+  const observer = createReturnObserver()
   const target = () => practiceTarget(drill, results.length, hand)
-
-  function finish(result: Result): Result {
-    results.push(result)
-    stage = 'waiting'
-    return result
-  }
 
   function observe(event: StudioEvent): Result | undefined {
     if (results.length >= blockSize) return
-    switch (event.kind) {
-      case 'let':
-        stage = 'waiting'
-        return
-      case 'serve':
-        stage = event.side === 1 ? 'incoming' : 'waiting'
-        return
-      case 'table': {
-        // Event.side is the actor. The bounce position determines the receiving half.
-        const { x, z } = event.position
-        if (!Number.isFinite(x) || !Number.isFinite(z) || z === 0) return
-        if (stage === 'struck') {
-          if (z > 0) return finish('fault')
-          return finish(insideTarget(target(), x, z) ? 'target' : 'outside')
-        }
-        if (z > 0) {
-          if (stage === 'received') return finish('miss')
-          if (stage === 'incoming') stage = 'received'
-        }
-        return
-      }
-      case 'paddle':
-        if (event.side === 1 && stage === 'waiting') stage = 'incoming'
-        if (event.side === 0 && stage === 'received') stage = 'struck'
-        return
-      case 'floor':
-      case 'point':
-        if (stage === 'struck') return finish('fault')
-        if (stage === 'received') return finish('miss')
-        stage = 'waiting'
-        return
-      // A net clip can still land legally. Resolve on bounce or end of rally.
-    }
+    const outcome = observer.observe(event)
+    if (!outcome) return
+    const result = outcome.kind === 'landed'
+      ? insideTarget(target(), outcome.x, outcome.z) ? 'target' : 'outside'
+      : outcome.kind
+    results.push(result)
+    return result
   }
 
   function read() {
@@ -90,7 +59,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
     const complete = results.length === blockSize
     const plan = plans[drill]
     return {
-      drill, ...plan, stage, results: results.slice(), hits, blockSize,
+      drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
       complete, passed: complete && hits >= plan.goal,
       target: complete ? null : target(),
     }

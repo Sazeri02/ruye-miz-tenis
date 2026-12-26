@@ -37,3 +37,13 @@ A 7/6/8/7/3 depth sequence promoted only on the fourth block and kept its
 8/10 best after a setback. Six consecutive perfect blocks recommended match play.
 Dropping a nine-attempt block awarded zero completions. Next, measure performance
 under match pressure without intervening during the point.
+
+## 4 · Measure match performance
+
+At 0025758 match events had no review path. Added a bounded 32-point window,
+server splits, evidence-based drill selection and a guarded next-level suggestion.
+A test initially counted one missed return on a feed with no table bounce. Sharing
+the practice return observer fixed that result to zero. A 14/20 sample suggested
+no change and 20/20 suggested one step. A 100-point trace retained only the final
+32. All 19 tests, build and three-drill browser fixture passed. Next, quantify
+false recommendations from repeated sampling and refine advice timing.

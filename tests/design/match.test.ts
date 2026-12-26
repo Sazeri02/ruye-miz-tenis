@@ -1,0 +1,88 @@
+import { expect, test } from 'vitest'
+import { createModule, type Difficulty } from '../../src/design'
+import type { Side, StudioContext, StudioEvent } from '../../src/contracts'
+
+function match(level: Difficulty = 'club') {
+  const api = createModule({ root: {} } as StudioContext)
+  api.configure({ difficulty: level })
+  let tick = 0
+  function send(kind: StudioEvent['kind'], side: Side, z = 0) {
+    const event = { kind, side, tick: ++tick, position: { x: 0, y: 0.78, z }, speed: 7 }
+    api.event(event)
+    return event
+  }
+  return { api, send, read: () => api.read().match! }
+}
+
+test('official point events alone count, with separate service and receipt samples', () => {
+  const { send, api, read } = match()
+  send('serve', 1)
+  send('table', 1, -1)
+  send('table', 1, 1)
+  send('let', 1)
+  expect(read().played).toBe(0)
+  send('serve', 0)
+  send('table', 0, 1)
+  send('table', 0, -1)
+  send('paddle', 1)
+  send('table', 1, 1)
+  send('paddle', 0)
+  send('net', 0)
+  send('table', 0, -1)
+  api.event(send('point', 0))
+  send('serve', 1)
+  send('table', 1, -1)
+  send('table', 1, 1)
+  send('point', 1)
+  send('game', 1)
+  expect(read()).toMatchObject({
+    played: 2, wins: 1, serving: { played: 1, won: 1 },
+    receiving: { played: 1, won: 0 }, returns: 1, misses: 1,
+  })
+})
+
+test('no advice from a short streak, balanced sample, or beyond the playable levels', () => {
+  for (const [level, won, expected] of [
+    ['club', 20, 'league'], ['club', 0, 'foundation'], ['club', 14, null],
+    ['tour', 20, null], ['foundation', 0, null],
+  ] as const) {
+    const { read, send, api } = match(level)
+    for (let n = 0; n < 20; n++) {
+      expect(read().suggestedDifficulty).toBeNull()
+      send('point', n < won ? 0 : 1)
+    }
+    expect(read().suggestedDifficulty).toBe(expected)
+    expect(api.read().settings.difficulty).toBe(level)
+  }
+})
+
+test('last 32 points replace old results, guidance off and practice suppress advice', () => {
+  const { api, read, send } = match()
+  for (let i = 0; i < 100; i++) send('point', i < 68 ? 0 : 1)
+  expect(read()).toMatchObject({ played: 32, wins: 0, suggestedDifficulty: 'foundation' })
+  api.configure({ guidance: 'off' })
+  expect(api.read().match).toBeNull()
+  api.configure({}, 'depth')
+  expect(api.read().match).toBeNull()
+})
+
+test('an unplayable far feed is not a missed return', () => {
+  const { read, send } = match()
+  send('serve', 0)
+  send('paddle', 1)
+  send('floor', 1)
+  send('point', 1)
+  expect(read().misses).toBe(0)
+})
+
+test('practice advice requires six observed opportunities and addresses repeat misses', () => {
+  const { read, send } = match()
+  for (let n = 0; n < 6; n++) {
+    send('serve', 1)
+    send('table', 1, 0.9)
+    send('floor', 1)
+    expect(read().practice).toBeNull()
+    send('point', 1)
+  }
+  expect(read().practice).toBe('depth')
+})
