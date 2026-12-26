@@ -23,6 +23,7 @@ export function contactShadows(parent: Group) {
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
       tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
       soles: { value: feet.soles },
+      pivot: { value: feet.pivot },
       bodies: { value: feet.bodies },
     },
     transparent: true, depthWrite: false, toneMapped: false,
@@ -30,6 +31,7 @@ export function contactShadows(parent: Group) {
     vertexShader: `
       attribute vec3 profile;
       uniform vec4 soles[4];
+      uniform vec4 pivot;
       uniform vec4 bodies[4];
       varying vec3 vProfile;
       varying vec3 vSurface;
@@ -41,11 +43,13 @@ export function contactShadows(parent: Group) {
           local.xz = body.xy + position.xz * body.z;
           vProfile.z = body.w;
         } else if (profile.z >= 1.) {
-          vec4 sole = soles[int(profile.z) - 1];
+          int index = int(profile.z) - 1;
+          vec4 sole = soles[index];
           float weight = length(sole.zw);
           vec2 forward = sole.zw / max(weight, 0.0001);
           vec2 right = vec2(forward.y, -forward.x);
-          local.xz = sole.xy + (right * position.x + forward * position.z) * (1.45 - 0.45 * weight);
+          float span = position.z * (1. - 0.39 * pivot[index]);
+          local.xz = sole.xy + (right * position.x + forward * span) * (1.45 - 0.45 * weight);
           vProfile.z = weight * 0.58;
         }
         vSurface = local;

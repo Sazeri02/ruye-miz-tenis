@@ -1,5 +1,5 @@
 import {
-  Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer, WebGLRenderTarget,
+  Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3, Scene, WebGLRenderer, WebGLRenderTarget,
   type Material,
 } from 'three'
 import type { StudioModule } from '../../src/contracts'
@@ -94,3 +94,41 @@ function inspect(view: string) {
 }
 Object.assign(window, { inspectLighting: inspect })
 canvas.dataset.angles = 'ready'
+
+// Calibration pose on the actual skinned player. Pivot the boot about
+// a toe or heel landmark, keeping the bottom of that end at floor level.
+function inspectShoe(pitch: number, lift: number) {
+  for (const m of modules) m.frame?.(state, 0, 0)
+  scene.updateMatrixWorld(true)
+  const actor = actors.athletes[1]
+  actor.root.follow = undefined
+  const foot = actor.bones.leftFoot
+  const parent = foot.parent!
+  const ankle = foot.getWorldPosition(new Vector3())
+  const quat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)
+  const pivot = new Vector3(0, -0.092, pitch > 0 ? 0.175 : -0.065).applyQuaternion(quat)
+  ankle.y = lift - pivot.y
+  actor.bones.hips.position.y += ankle.y - foot.matrixWorld.elements[13]
+  foot.quaternion.copy(parent.getWorldQuaternion(new Quaternion()).invert()).multiply(quat)
+  camera.position.copy(ankle).add(new Vector3(0.94, 0.38, 0.04))
+  camera.lookAt(ankle.x, 0.083, ankle.z + 0.06)
+  camera.fov = 18
+  camera.updateProjectionMatrix()
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  function value(z: number) {
+    const p = new Vector3(0.065, -0.092, z).applyMatrix4(foot.matrixWorld)
+    p.y = 0
+    p.project(camera)
+    const x = Math.round((1 + p.x) * canvas.width / 2)
+    const y = Math.round((1 + p.y) * canvas.height / 2)
+    let total = 0
+    for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
+      const i = (x + j + (y + k) * canvas.width) * 4
+      total += (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2])
+    }
+    return Math.round(total / 25)
+  }
+  return [value(-0.025), value(0.142)]
+}
+Object.assign(window, { inspectShoe })

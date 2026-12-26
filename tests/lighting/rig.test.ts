@@ -212,7 +212,7 @@ it('projects the posed sole, rotates its long axis, fades on lift and unbinds re
   scene.updateMatrixWorld()
   contacts.sample(scene)
   const sole = contacts.soles[3]
-  expect(sole.x).toBeCloseTo(-0.93)
+  expect(sole.x).toBeCloseTo(-0.942)
   expect(sole.y).toBeCloseTo(-2)
   expect(sole.z).toBeCloseTo(1)
   expect(sole.w).toBeCloseTo(0)
@@ -532,4 +532,31 @@ it('keeps the gallery return directional and nonnegative without raising the tab
   expect(irradiance(1, 0, 0).x).toBeGreaterThan(irradiance(-1, 0, 0).x)
   expect(irradiance(0, 0, 1).x).toBeCloseTo(irradiance(0, 0, -1).x)
   rig.dispose!()
+})
+
+it('moves the sole footprint toward the grounded end during a heel or toe pivot', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const foot = new Bone()
+  foot.name = 'leftFoot'
+  actor.add(foot)
+  scene.add(actor)
+  const contacts = soleContacts()
+  for (const pitch of [-0.48, 0, 0.48]) {
+    foot.rotation.x = pitch
+    const center = new Vector3(0, -0.092, 0.058).applyQuaternion(foot.quaternion)
+    foot.position.y = -center.y + Math.abs(Math.sin(pitch)) * 0.105
+    scene.updateMatrixWorld()
+    contacts.sample(scene)
+    const sole = contacts.soles[0]
+    expect(sole.w).toBeCloseTo(1)
+    if (pitch === 0) {
+      expect(contacts.pivot[0]).toBeCloseTo(0)
+      expect(sole.y).toBeCloseTo(center.z)
+    } else {
+      expect(contacts.pivot[0]).toBeGreaterThan(0.55)
+      expect((sole.y - center.z) * Math.sign(pitch)).toBeGreaterThan(0.04)
+    }
+  }
 })

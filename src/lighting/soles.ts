@@ -10,6 +10,7 @@ export function soleContacts() {
   const feet: (Bone | undefined)[] = []
   const point = new Vector3()
   const forward = new Vector3()
+  const pivot = new Float32Array(4)
   const roots: (Object3D | undefined)[] = []
   let childCount = -1
 
@@ -46,14 +47,22 @@ export function soleContacts() {
         soles[i].set(0, 0, 0, 0)
         continue
       }
-      // The shoe centre is forward of the ankle. Encode fading with lift
-      // in the projected forward vector's length.
-      point.set(0, -0.092, 0.07).applyMatrix4(foot.matrixWorld)
+      // The rubber sole reaches from −65 to +181 mm in the bind pose.
+      // Sample the two contact patches inside its rounded ends. Shift the
+      // occlusion towards the planted end as the ankle rocks, and narrow
+      // the footprint along its long axis. A parallel lift still fades both.
+      point.set(0, -0.092, 0.058).applyMatrix4(foot.matrixWorld)
       forward.setFromMatrixColumn(foot.matrixWorld, 2)
+      const rise = forward.y * 0.105
+      const heel = Math.exp(-15 * Math.max(0, point.y - rise))
+      const toe = Math.exp(-15 * Math.max(0, point.y + rise))
+      const balance = (toe - heel) / Math.max(1e-6, toe + heel)
+      pivot[i] = Math.abs(balance)
+      point.addScaledVector(forward, 0.095 * balance)
       forward.y = 0
-      forward.normalize().multiplyScalar(Math.exp(-15 * Math.max(0, point.y)))
+      forward.normalize().multiplyScalar(Math.max(heel, toe))
       soles[i].set(point.x, point.z, forward.x, forward.z)
     }
   }
-  return { soles, bodies, sample }
+  return { soles, pivot, bodies, sample }
 }
