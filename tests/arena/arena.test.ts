@@ -234,7 +234,8 @@ describe('tournament venue', () => {
   })
   it('rounds the wrist and fingertip towards their outward poles', () => {
     const { arena, batch } = mount()
-    const hand = batch('fabric-digit')
+    const hand = batch('hand-digit')
+    expect(hand.count).toBe(30)
     expect(hand.geometry.index!.count / 3).toBe(48)
     const normals = hand.geometry.attributes.normal
     expect(normals.getZ(0)).toBeLessThan(-0.99)
@@ -243,7 +244,7 @@ describe('tournament venue', () => {
   })
   it('holds the finger joint centres together during lift and return', () => {
     const { batch, arena } = mount()
-    const hands = batch('fabric-digit')
+    const hands = batch('hand-digit')
     const state = { phase: 'point', score: [1, 0] } as Snapshot
     const m = new Matrix4(),
       a = new Vector3(),
@@ -270,7 +271,7 @@ describe('tournament venue', () => {
   })
   it('keeps both hands clear of the tablet and prevents desk penetration', () => {
     const { arena, batch, bounds } = mount()
-    const hands = batch('fabric-digit')
+    const hands = batch('hand-digit')
     const pad = bounds('console-frame').max.z
     const state = { phase: 'point', score: [0, 1] } as Snapshot
     const m = new Matrix4(),

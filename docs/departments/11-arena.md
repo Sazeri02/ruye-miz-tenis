@@ -403,3 +403,9 @@ Inspected #hands, #knuckles and the compact game. Extended the joint-centre swee
 Sweeping all vertices of both hands for 241 ticks per side detected a 1.66 mm desk penetration. The thumb also overlapped the tablet’s lateral footprint by 4.82 mm. Shifted the palms, fingertips and thumbs 7 mm outwards and raised the palm centres 2 mm.
 
 Inspected #hands and the compact game. The full sweep now reports 0.34 mm minimum desk clearance and 2.18 mm lateral clearance to the tablet, without changing the underlying arm lengths. Typecheck, 37 tests and twelve full-to-visible comparisons passed. The joints and fingertips still share an unbroken material. Next, add filtered nail and crease detail at hand scale.
+
+## Point gesture 05 · Nail and crease detail
+
+The fingertip ends read as bare tubes. Added local nail, cuticle and fold shading with filtered edges and a separate nail roughness response across the moving finger pieces. Inspected #hands, #knuckles and the compact game. Nails catch highlights at rest and on the thumb across the fist. The palm is still faceted at macro zoom.
+
+Typecheck, 37 arena tests and 12 visible-to-full comparisons passed. Graphite broadcast used 60,667 of 248,047 triangles in 43 colour calls. The signal uploaded 19,136 bytes in seven matrix writes. Next, inspect updated main lighting and measure the complete entry point.

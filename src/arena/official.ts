@@ -53,7 +53,7 @@ export interface SignalArm {
 
 export function bindSignal(root: Group, arms: SignalArm[]) {
   const limbs = root.getObjectByName('fabric-limb') as InstancedMesh
-  const hands = root.getObjectByName('fabric-digit') as InstancedMesh
+  const hands = root.getObjectByName('hand-digit') as InstancedMesh
   // The whole hand batch is smaller than a visibility bank. Include the reach in its own bounds.
   hands.boundingSphere!.radius += 1.1
   // The point gesture travels farther than the spectator applause arc.

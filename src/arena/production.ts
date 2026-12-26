@@ -100,7 +100,7 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       0.091,
       'limb',
     )
-    const fingers = [p.solid('digit', 'fabric', skin, [s * 0.127, 1.105, 0.5], [0.084, 0.048, 0.103])]
+    const fingers = [p.solid('digit', 'hand', skin, [s * 0.127, 1.105, 0.5], [0.084, 0.048, 0.103])]
     const lengths = [
       [0.032, 0.022, 0.017],
       [0.036, 0.024, 0.018],
@@ -116,7 +116,7 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
         fingers.push(
           p.solid(
             'digit',
-            'fabric',
+            'hand',
             skin,
             [x, 1.093, depth + length / 2],
             [width, width, overlap * length],
@@ -127,10 +127,10 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
     }
     // Two thumb sections share a hinge outside the index finger.
     fingers.push(
-      p.solid('digit', 'fabric', skin, [s * 0.088, 1.096, 0.516], [0.027, 0.027, overlap * 0.042]),
+      p.solid('digit', 'hand', skin, [s * 0.088, 1.096, 0.516], [0.027, 0.027, overlap * 0.042]),
     )
     fingers.push(
-      p.solid('digit', 'fabric', skin, [s * 0.088, 1.096, 0.553], [0.022, 0.022, overlap * 0.032]),
+      p.solid('digit', 'hand', skin, [s * 0.088, 1.096, 0.553], [0.022, 0.022, overlap * 0.032]),
     )
     arms.push({ upper, lower, fingers })
   }

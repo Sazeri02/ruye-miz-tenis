@@ -1,4 +1,4 @@
-import { digit } from './digit'
+import { digit, handSkin } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
@@ -43,6 +43,7 @@ export type Finish =
   | 'diode'
   | 'vinyl'
   | 'fabric'
+  | 'hand'
 
 type Shape =
   | 'digit'
@@ -120,6 +121,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'hand') return handSkin()
   if (finish === 'complexion') return gallerySkin()
   if (finish === 'binding') return tapeCloth()
   if (finish === 'wardrobe') return spectatorCloth()
