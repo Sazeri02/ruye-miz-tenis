@@ -51,3 +51,18 @@ one attempt. Running it with `--play` on the production composite
 returned 0.00410 and 0.00377 RMS in the room, two menu clicks at displayed
 tick 239 and a service peak of 0.268. The largest gap was 10496 samples,
 with none missed. Next check output on the studio's latest merged game.
+
+## 6 · Revised support guards
+
+On the integration at 0b0176b the optional native comparison produced
+three extra split-step sounds and three shuffles nine ticks late after
+the new compression gate. Continue tracking grounded cadence during
+preparation and reject estimated flight if successive roots accelerate
+during its expected ballistic interval. Native parity returned to all
+114 contacts across 9610 snapshots. A stationary cancelled split remains
+ambiguous in V1. The 37 audio checks and the updated production game
+(f80c6b6 with a7753ba engine and 32eb579 AI) passed. A compact keyboard
+point had distinct blade, board, shoe, floor and reaction sources, no
+page errors and −12.7 dBFS mono peak. The 960 by 540 trial at high load
+missed the serve and the presentation meter left gaps above 80000 samples.
+Next decouple monitoring from visual frame delivery.

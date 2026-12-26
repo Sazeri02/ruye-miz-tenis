@@ -81,3 +81,19 @@ it('adds one centred low-load plant on estimated landing and none during flight'
   }
   expect(contacts).toEqual([[35, 0, false, true]])
 })
+
+it('preserves grounded cadence when acceleration disproves a requested flight', () => {
+  const contacts = (cue: boolean) => {
+    const gait = new Gait()
+    const result = []
+    let x = 0
+    for (let tick = 0; tick <= 180; tick++) {
+      if (cue && tick === 12) gait.split(tick)
+      x += (tick < 23 ? 0.8 : 1.2) / HZ
+      const landing = gait.observe(tick, { x, y: 0, z: 2 }, true)
+      if (landing) result.push([tick, landing.plant])
+    }
+    return result
+  }
+  expect(contacts(true)).toEqual(contacts(false))
+})
