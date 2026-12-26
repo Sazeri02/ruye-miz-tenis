@@ -60,6 +60,25 @@ try {
     const { openTournament } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
     const session = window.session = openTournament(root, window.menuActions, window.tournamentOptions)
+    if (window.expectedWorkers === 2) {
+      // A host signal can close the mode after the first worker has already
+      // passed verification. The whole preparation belongs to that signal.
+      const closing = new AbortController()
+      const send = Worker.prototype.postMessage
+      let checks = 0
+      Worker.prototype.postMessage = function (job, ...rest) {
+        if (job?.check && job.wasmUrl && ++checks === 2) return closing.abort()
+        return send.call(this, job, ...rest)
+      }
+      try {
+        const failure = await session.checkHost(closing.signal).catch(error => error.name)
+        if (failure !== 'AbortError' || window.tableWorkers.live !== 0) {
+          throw Error('Aborted host check retained ' + window.tableWorkers.live + ' workers')
+        }
+      } finally {
+        Worker.prototype.postMessage = send
+      }
+    }
     const first = session.checkHost()
     if (session.phase !== 'preparing') throw Error('Unavailable host gate')
     const duplicate = session.start('Too early').catch(e => e.message)
