@@ -144,6 +144,33 @@ describe('tournament venue', () => {
       arena.dispose!()
     }
   })
+  it('synchronizes games and service lamps across end-of-match and replay seeks', () => {
+    const { arena, batch } = mount()
+    const digits = batch('score-digits')
+    expect(digits.count).toBe(44)
+    function display(server: 0 | 1, phase: 'ready' | 'match', games: [number, number]) {
+      arena.frame!({ tick: 42, phase, score: [10, 8], games, server } as Snapshot, 1 / 60, 0)
+      const tint = new Color()
+      const on = (i: number) => {
+        digits.getColorAt(i, tint)
+        return tint.r > 0.1
+      }
+      const segments = (first: number) =>
+        Array.from({ length: 7 }, (_, i) => on(first + i)).filter(Boolean).length
+      return [segments(28), segments(35), on(42), on(43)]
+    }
+    expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
+    const original = digits.instanceColor!.array.slice()
+    expect(display(1, 'ready', [2, 1])).toEqual([5, 2, false, true])
+    expect(display(1, 'match', [3, 1])).toEqual([5, 2, false, false])
+    expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
+    expect(digits.instanceColor!.array).toEqual(original)
+    const version = digits.instanceColor!.version
+    display(0, 'ready', [2, 1])
+    expect(digits.instanceColor!.version).toBe(version)
+    arena.dispose!()
+  })
+
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

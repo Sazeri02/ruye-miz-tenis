@@ -1,5 +1,6 @@
 import type { Joint } from './official'
 import { Color, type InstancedMesh } from 'three'
+import type { Snapshot } from '../contracts'
 import type { Parts } from './batches'
 import { boundaries } from './court'
 
@@ -102,10 +103,18 @@ function desk(p: Parts, head: Joint[]) {
     p.box('alloy', steel, [s * 0.431, 0.526, 0.472], [0.034, 1.05, 0.317])
     p.box('lacquer', black, [s * 0.431, 0.032, 0.479], [0.075, 0.064, 0.385])
   }
-  p.box('lacquer', black, [0, 0.834, 0.664], [0.677, 0.264, 0.028])
+  // Recessed instrument surround with a narrow shadow gap.
+  p.box('alloy', steel, [0, 0.792, 0.656], [0.764, 0.425, 0.017])
+  p.box('lacquer', black, [0, 0.792, 0.664], [0.742, 0.402, 0.028])
+  p.box('alloy', steel, [0, 0.825, 0.68], [0.005, 0.255, 0.003])
+  p.box('alloy', steel, [0, 0.707, 0.68], [0.647, 0.004, 0.003])
   // Looking into the desk from the table, player 0 (+Z) is on the left.
-  for (let d = 0; d < 4; d++) {
-    const x = (d - 1.5) * 0.134 + (d < 2 ? -0.028 : 0.028)
+  // Four large point digits followed by two half-height game counters.
+  for (let d = 0; d < 6; d++) {
+    const small = d >= 4
+    const scale = small ? 0.45 : 1
+    const x = small ? (d === 4 ? -0.064 : 0.064) : (d - 1.5) * 0.141 + (d < 2 ? -0.035 : 0.035)
+    const y = small ? 0.65 : 0.845
     for (const [dx, dy] of [
       [0, 1],
       [1, 0.5],
@@ -118,12 +127,24 @@ function desk(p: Parts, head: Joint[]) {
       p.box(
         'display',
         0x121b28,
-        [x + dx * 0.044, 0.834 + dy * 0.092, 0.681],
-        dx === 0 ? [0.081, 0.013, 0.006] : [0.012, 0.076, 0.006],
+        [x + dx * 0.044 * scale, y + dy * 0.092 * scale, 0.681],
+        dx === 0 ? [0.079 * scale, 0.017 * scale, 0.006] : [0.016 * scale, 0.077 * scale, 0.006],
         undefined,
         'score-digits',
       )
     }
+  }
+  // The last two lamps are a separate, persistent cue for the server.
+  for (const sign of [-1, 1]) {
+    p.box('lacquer', 0x1b2733, [sign * 0.232, 0.649, 0.679], [0.165, 0.045, 0.003])
+    p.box(
+      'display',
+      0x121b28,
+      [sign * 0.232, 0.649, 0.684],
+      [0.133, 0.023, 0.004],
+      undefined,
+      'score-digits',
+    )
   }
 }
 
@@ -160,25 +181,43 @@ export function makeProduction(p: Parts) {
 // Each bit is one physical segment, clockwise from the top, then the middle.
 const masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111]
 export function bindScore(mesh: InstancedMesh) {
-  let near = -1,
-    far = -1
   const color = new Color()
-  function update(a: number, b: number) {
-    if (near === a && far === b) return
-    near = a
-    far = b
-    for (let d = 0; d < 4; d++) {
-      const value = d < 2 ? a : b
-      const digit = d % 2 === 0 ? Math.floor(value / 10) : value % 10
-      const blank = value > 99 || value < 0 || (d % 2 === 0 && digit === 0)
+  const current = new Int16Array(6).fill(-1)
+  let previousServer = -2
+  function update({
+    score,
+    games,
+    server,
+    phase,
+  }: Pick<Snapshot, 'score' | 'games' | 'server' | 'phase'>) {
+    let changed = false
+    for (let d = 0; d < 6; d++) {
+      const side = d >= 4 ? d - 4 : d >> 1
+      const value = d >= 4 ? (games?.[side] ?? 0) : score[side]!
+      const blank =
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > (d >= 4 ? 9 : 99) ||
+        (d < 4 && d % 2 === 0 && value < 10)
+      const digit = d < 4 && d % 2 === 0 ? Math.floor(value / 10) : value % 10
       const mask = blank ? 0 : masks[digit]!
+      if (mask === current[d]) continue
+      current[d] = mask
+      changed = true
       for (let i = 0; i < 7; i++) {
-        const tint = mask & (1 << i) ? (d < 2 ? 0x94e3de : 0xe6ae75) : 0x101723
+        const tint = mask & (1 << i) ? (side === 0 ? 0x94e3de : 0xe6ae75) : 0x0d141c
         mesh.setColorAt(d * 7 + i, color.setHex(tint))
       }
     }
-    mesh.instanceColor!.needsUpdate = true
+    const active = phase === 'match' || (server !== 0 && server !== 1) ? -1 : server
+    if (active !== previousServer) {
+      previousServer = active
+      changed = true
+      for (let i = 0; i < 2; i++)
+        mesh.setColorAt(42 + i, color.setHex(active === i ? 0xe1ee94 : 0x17212d))
+    }
+    if (changed) mesh.instanceColor!.needsUpdate = true
   }
-  update(0, 0)
+  update({ score: [0, 0], games: [0, 0], server: 0, phase: 'ready' })
   return update
 }

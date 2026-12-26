@@ -39,11 +39,10 @@ export function createModule(
   return {
     event: applause?.event,
     frame(state) {
-      const { score } = state
       animate?.(state)
       watch(state)
       applause?.frame(state)
-      updateScore(score[0], score[1])
+      updateScore(state)
     },
     dispose() {
       arena.removeFromParent()

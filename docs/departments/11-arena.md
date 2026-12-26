@@ -133,3 +133,9 @@ Fresh #desknear and #deskfar captures at the same tick showed the official looki
 The shared spectator face left the official with a flat nose and indistinct eyes in the desk shot. Modelled an original separate head with cheek and bridge sections, shaped orbital sockets, irises, lips and a swept crown on one indexed mesh. Kept the original head dimensions and neck pivot, with no new draw call.
 
 Inspected #desk and the turning view in Chromium. The detailed mesh brings the close view to 41,898 triangles at 37 calls. Graphite broadside used 65,048 triangles of 248,366. All five cuts matched. Typecheck and 18 tests passed including unit normals on the portrait. The empty desk front and a missing service indicator stand out in close coverage. Next, connect game counts and server state to the physical score display.
+
+## Courtside 03 · Games and service
+
+The desk showed points only. Extended its display with two small game counters, an inset bezel and a pair of recessed server indicators. All 44 light segments use a single batch. Updates touch only changed digits, handle seek, and extinguish the serve indicator at match end.
+
+Inspected #desknear, #deskfar and the local broadside game. The median x of the yellow service indicator moved from 554 to 760.5 px in 1280 × 720 desk frames when service switched. Both showed 10–8 points and 2–1 games. The compact score format supports 0–99 points and 0–9 games, blanking larger values. All five #cuts matched. Typecheck and 19 tests passed including replay restoration and repeat-frame upload checks. Next, dress the bare top with equipment without hiding the hands.

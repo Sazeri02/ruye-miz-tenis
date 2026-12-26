@@ -82,6 +82,8 @@ switch (location.hash) {
     arena.frame?.(
       {
         score: [10, 8],
+        games: [2, 1],
+        server: z < 0 ? 1 : 0,
         tick: 144,
         phase: 'rally',
         ball: { position: { x: 0, y: 1, z } },
