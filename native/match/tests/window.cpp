@@ -11,6 +11,7 @@ using namespace tt;
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
 int main() {
+    unsigned overlap = 0, retainedCalls = 0;
     unsigned complete = 0, clipped = 0, expired = 0, points = 0;
     for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot state{};
@@ -19,6 +20,7 @@ int main() {
         engine::Replay<> history;
         history.reset(state, components);
         std::array<match::Replay, 3> recent{};
+        match::Replay previous{};
         while (state.phase != Phase::match && state.tick < 120000) {
             InputCommand input{};
             input.serve = state.phase == Phase::ready && state.server == 0;
@@ -29,6 +31,15 @@ int main() {
             REQUIRE(history.record(input, state, components));
             const auto& rally = components.rules.lastRally();
             if (rally.call != match::Call::Point || rally.end != state.tick) continue;
+            if (previous.id) {
+                const auto bare = match::clip(rally, history.oldest(), state.tick, 720);
+                const auto cut = match::isolatedClip(rally, history.oldest(), state.tick,
+                                                     720, 0, &previous, nullptr);
+                REQUIRE(bare && cut && cut->contains(rally.end));
+                overlap += bare->contains(previous.end);
+                retainedCalls += cut->contains(previous.end);
+            }
+            previous = rally;
             recent[points++ % recent.size()] = rally;
             for (const auto& recorded : recent) {
                 if (!recorded.id) continue;
@@ -57,6 +68,8 @@ int main() {
         }
         REQUIRE(state.phase == Phase::match);
     }
+    std::printf("prior awards within pre-roll: %u before, %u after\n", overlap, retainedCalls);
+    if (retainedCalls) return 1;
     std::printf("%u points, %u complete, %u partial, %u expired\n",
                 points, complete, clipped, expired);
 }

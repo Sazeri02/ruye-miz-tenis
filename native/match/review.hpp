@@ -32,4 +32,23 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
     return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest};
 }
 
+// Give editors context around a point without re-announcing a neighbouring
+// decision. Pass the immediate neighbours when available. With no previous
+// or next record the history window supplies the corresponding bound.
+inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick newest,
+                                        Tick lead, Tick tail, const Replay* previous,
+                                        const Replay* next) {
+    if (previous) {
+        if (!previous->id || previous->id >= rally.id || previous->end >= rally.begin)
+            return std::nullopt;
+        oldest = std::max(oldest, previous->end + 1);
+    }
+    if (next) {
+        if (next->id <= rally.id || next->begin <= rally.end)
+            return std::nullopt;
+        newest = std::min(newest, next->begin - 1);
+    }
+    return clip(rally, oldest, newest, lead, tail);
+}
+
 } // namespace tt::match

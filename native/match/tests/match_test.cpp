@@ -675,6 +675,21 @@ void timeouts() {
 }
 
 void reviewWindow() {
+    Fixture consecutive;
+    consecutive.point(left);
+    auto previous = consecutive.rules.lastRally();
+    consecutive.tick += 240;
+    consecutive.point(right);
+    auto target = consecutive.rules.lastRally();
+    consecutive.tick += 240;
+    consecutive.point(left);
+    auto next = consecutive.rules.lastRally();
+    auto bounded = isolatedClip(target, 0, next.end, 720, 720, &previous, &next);
+    CHECK(bounded && !bounded->contains(previous.end) && !bounded->contains(next.begin));
+    CHECK(bounded->contains(target.begin) && bounded->contains(target.end));
+    CHECK(bounded->last == next.begin - 1 && bounded->first == previous.end + 1);
+    CHECK(!isolatedClip(target, 0, next.end, 0, 0, &next, &previous));
+
     Fixture f;
     CHECK(!clip(f.rules.lastRally(), 0, 0));
     f.tick = 100;

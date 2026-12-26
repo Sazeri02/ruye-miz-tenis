@@ -227,3 +227,12 @@ node build/match/test.cjs
    Both standalone suites passed 1,300,588 checks including inclusive and
    overflow bounds. Next, avoid including the preceding point's call when
    an editor requests several seconds of pre-roll.
+
+2. A three-second lead included the previous point in 664 of 680 clips
+   from the same 16 release matches. isolatedClip() now accepts previous
+   and next rally records and keeps their scoring frames outside the cut.
+   Invalid or reversed neighbours are rejected. Integrated GCC and Wasm
+   each dropped previous-award overlaps from 664 to zero without dropping
+   any requested scoring frame. Both standalone suites passed 1,300,611
+   checks. Next, provide a bounded index for recent rally neighbours that
+   cannot retain abandoned outcomes after a replay rollback.
