@@ -180,3 +180,21 @@ late. P95 267.90 ms vs 0.60 ms live update p95, 59 draws, 187,910 triangles,
 each contributed 25,740 triangles. Mesh data used 2,761,176 bytes across 222
 distinct buffers. Short sample and software renderer limit generalization.
 Next step is to quantify missed simulation time under the host catch-up cap.
+
+## Cycle 9 | simulation progress under render stalls
+
+Base f73809a measured slow rendering without indicating whether simulation
+kept up. tickProgress compares two rAF timestamps and their corresponding
+post-update tick numbers, allowing one fractional carry tick. Invalid time,
+counter regression or implausible extra ticks give null. Visibility changes,
+context loss and explicit pauses invalidate the controlled browser run.
+No simulation settings are changed.
+
+Branch release, native smoke, 20 tests and controls passed. The cycle 8 build
+passed 25 tests. With 30 measured intervals at 640×360, 5149.8 ms of display
+time produced 480 updates (2000 simulated ms). Every batch reached the host's
+16-step cap, with 755–756 fewer ticks than real time. P95 frame interval was
+203.60 ms, live update p95 0.60 ms. The cycle 7 control in a 20-interval
+comparison advanced 156 ticks in 649.9 ms, maximum 12 per batch, zero missing
+ticks. Real hardware and final host behavior remain unverified.
+Next step is to measure a keyboard-triggered serve through the live WASM app.

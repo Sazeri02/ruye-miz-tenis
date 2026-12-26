@@ -1,11 +1,20 @@
-import { FrameProfiler, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
+import { FrameProfiler, tickProgress, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
 import { WebGLRenderer } from 'three';
 
 export async function measureGame(canvas, samples) {
   const steady = new FrameProfiler();
   const raf = () => new Promise(requestAnimationFrame);
   for (let i = 0; i < Math.min(30, samples); i++) await raf();
+  const firstMs = await raf();
   const first = Number(canvas.dataset.tick);
+  steady.sample(performance.now());
+  let lastMs = firstMs;
+  let last = first;
+  let maxBatch = 0;
+  let invalidated = document.hidden || canvas.dataset.paused === 'true';
+  const invalidate = () => { invalidated = true; };
+  document.addEventListener('visibilitychange', invalidate);
+  canvas.addEventListener('webglcontextlost', invalidate);
   const heapStart = performance.memory?.usedJSHeapSize;
   const longTasks = PerformanceObserver.supportedEntryTypes.includes('longtask')
     ? { count: 0, totalMs: 0, maxMs: 0 } : null;
@@ -19,17 +28,22 @@ export async function measureGame(canvas, samples) {
   const observer = longTasks && new PerformanceObserver(list => collect(list.getEntries()));
   observer?.observe({ type: 'longtask' });
   try {
-    for (let i = 0; i <= samples; i++) {
-      await raf();
+    for (let i = 0; i < samples; i++) {
+      lastMs = await raf();
       steady.sample(performance.now());
+      const current = Number(canvas.dataset.tick);
+      if (current < last || canvas.dataset.paused === 'true') invalidated = true;
+      maxBatch = Math.max(maxBatch, current - last);
+      last = current;
     }
+    if (invalidated) throw Error('Discontinuous session during performance capture');
     if (observer) collect(observer.takeRecords());
     const heapEnd = performance.memory?.usedJSHeapSize;
     const capture = readPerformance(canvas);
     if (!capture?.intervalMs || !capture.calls) throw Error('Missing active studio capture');
     const summary = steady.report();
     return {
-      first, last: Number(canvas.dataset.tick), steady: summary.intervalMs,
+      first, last, maxBatch, progress: tickProgress(firstMs, first, lastMs, last), steady: summary.intervalMs,
       late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: capture.calls,
       simulation: capture.simulationMs, longTasks,
       triangles: capture.triangles, resources: readMeshResources(canvas),
@@ -39,6 +53,8 @@ export async function measureGame(canvas, samples) {
     };
   } finally {
     observer?.disconnect();
+    document.removeEventListener('visibilitychange', invalidate);
+    canvas.removeEventListener('webglcontextlost', invalidate);
   }
 }
 

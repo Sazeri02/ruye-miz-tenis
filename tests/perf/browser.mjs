@@ -33,6 +33,7 @@ try {
     }, samples);
     console.log('Studio', JSON.stringify(game, null, 2));
     assert.ok(game.resources?.bytes > 0);
+    assert.equal(game.progress?.observed, game.last - game.first);
     assert.ok(game.last > game.first && game.steady.count === samples && game.simulation?.count > 0);
   } else {
     console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');

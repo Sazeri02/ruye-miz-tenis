@@ -234,3 +234,4 @@ export function createModule(ctx: StudioContext, options: {
 }
 export { GpuTimer } from './gpu';
 export { batchStaticProps } from './batch';
+export { tickProgress } from './progress';
