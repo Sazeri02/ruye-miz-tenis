@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
         int games[2]{}, points[2]{};
         unsigned rallies = 0, served[2]{}, held[2]{}, received[2]{};
         int server = -1;
-        unsigned contacts = 0, counted = 0;
+        unsigned contacts = 0, counted = 0, excluded = 0;
         match::Replay longest{};
         bool between = false;
         while (state.tick < 300000 && state.phase != Phase::match) {
@@ -68,14 +68,30 @@ int main(int argc, char** argv) {
                 const auto& e = events.items[i];
                 if (e.kind == Kind::serve) {
                     server = e.side;
-                    contacts = 0;
+                    contacts = excluded = 0;
                 }
-                if (e.kind == Kind::paddle) ++contacts;
+                if (e.kind == Kind::paddle) {
+                    ++contacts;
+                    const auto& current = components.rules.live()
+                        ? components.rules.currentRally() : components.rules.lastRally();
+                    // Only compare at the end of a tick's physical batch.
+                    bool more = false;
+                    for (int j = i + 1; j < events.count; ++j)
+                        more |= events.items[j].kind == Kind::paddle;
+                    if (!more) {
+                        REQUIRE(contacts >= current.strokes + excluded);
+                        if (contacts > current.strokes + excluded) {
+                            excluded = contacts - current.strokes;
+                            std::printf("skip %u %u %u %u\n", seed, state.tick,
+                                        contacts, current.strokes);
+                        }
+                    }
+                }
                 if (e.kind == Kind::point) {
                     REQUIRE(server == 0 || server == 1);
                     counted += contacts;
                     const auto& decision = components.rules.lastRally();
-                    REQUIRE(decision.strokes <= contacts);
+                    REQUIRE(decision.strokes + excluded == contacts);
                     if (contacts > decision.strokes) {
                         std::printf("extra %u %u %u %u %s\n", seed, state.tick, contacts,
                                     decision.strokes, finishName(decision.reason));

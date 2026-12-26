@@ -10,6 +10,7 @@ import init from '../../../dist/wasm/studio.mjs'
 const rows = (await text(process.stdin)).split(/\r?\n/)
 const expected = rows.filter(s => s.startsWith('card '))
 const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).split(' ').map(Number))
+const skips = rows.filter(s => s.startsWith('skip ')).map(s => s.slice(5).split(' ').map(Number))
 const extras = rows.filter(s => s.startsWith('extra ')).map(row => {
   const [, seed, tick, raw, accepted, result] = row.split(' ')
   return { seed: +seed, tick: +tick, raw: +raw, accepted: +accepted, result }
@@ -33,6 +34,8 @@ try {
   let longest = { seed: -1, ticks: 0 }
   const contactDifferences = []
   const additionalByRuling = {}
+  const excluded = { onAward: 0, earlier: 0, samePlayer: 0, beforeBounce: 0, maxLead: 0 }
+  let batches = 0
   let gaps = 0, rawContacts = 0, accepted = 0
   let labels = 0, formatSensitive = 0
   let announced = 0, signals = 0, lets = 0, extended = 0, matchPoints = 0
@@ -44,6 +47,7 @@ try {
     const best = [0, 0]
     let streak = 0, last, result
     let striker, court, bounces, strikes, lastServer, contacts
+    const ignored = []
     let longestRaw = { count: 0 }
     const initial = wasm._tt_reset(seed)
     let frame = decode(wasm.HEAPF64, initial)
@@ -60,6 +64,7 @@ try {
         if (crossed || frame.events.some(e => e.kind === 'point' || e.kind === 'let'))
           history.inspect(frame.state.tick, crossed)
       }
+      let skipped = false
       for (const event of frame.events) {
         stats?.observe(event, frame.state.score)
         // Independent v1 presentation check. A raw contact can be
@@ -68,16 +73,21 @@ try {
         if (event.kind === 'serve') {
           lastServer = striker = court = event.side
           bounces = strikes = contacts = 0
+          ignored.length = 0
         }
         if (event.kind === 'table' && event.side === court && event.position.y > .76) {
           ++bounces
           court = 1 - court
         }
-        if (event.kind === 'paddle') ++contacts
-        if (event.kind === 'paddle' && event.side === striker &&
-            (!strikes || bounces === strikes + 1)) {
-          ++strikes
-          striker = 1 - striker
+        if (event.kind === 'paddle') {
+          ++contacts
+          if (event.side === striker && (!strikes || bounces === strikes + 1)) {
+            ++strikes
+            striker = 1 - striker
+          } else {
+            skipped = true
+            ignored.push({ tick: event.tick, side: event.side, repeat: event.side !== striker })
+          }
         }
         if (event.kind === 'point' || event.kind === 'let') {
           const [source, time, game, format, next, first, a, b, signal, gamePoint,
@@ -129,6 +139,15 @@ try {
           rawContacts += contacts
           accepted += strikes
           const difference = contacts - strikes
+          assert.equal(difference, ignored.length)
+          for (const gap of ignored) {
+            history?.contact(gap.tick, event.tick)
+            if (gap.repeat) ++excluded.samePlayer
+            else ++excluded.beforeBounce
+            if (gap.tick === event.tick) ++excluded.onAward
+            else ++excluded.earlier
+            excluded.maxLead = Math.max(excluded.maxLead, event.tick - gap.tick)
+          }
           let result
           if (difference) {
             const extra = extras[gaps++]
@@ -137,7 +156,7 @@ try {
             assert.deepEqual(extra, { seed, tick: event.tick, raw: contacts, accepted: strikes, result })
             additionalByRuling[result] = (additionalByRuling[result] ?? 0) + difference
           }
-          if (contacts > longestRaw.count) longestRaw = { count: contacts, tick: event.tick, result }
+          if (contacts > longestRaw.count) longestRaw = { count: contacts, tick: event.tick, result, ignored: ignored.slice() }
           ++points
           streak = last === event.side ? streak + 1 : 1
           last = event.side
@@ -149,6 +168,7 @@ try {
         }
         result = capture(event, frame.state) ?? result
       }
+      if (skipped) assert.deepEqual(skips[batches++], [seed, frame.state.tick, contacts, strikes])
     }
     assert.equal(frame.state.tick, tick)
     assert.equal(frame.state.phase, 'match')
@@ -173,6 +193,7 @@ try {
     }
   }
   assert.equal(points, decisions.length)
+  assert.equal(batches, skips.length)
   assert.equal(gaps, extras.length)
   assert.equal(rawContacts - accepted, Object.values(additionalByRuling).reduce((a, b) => a + b, 0))
   assert.equal(announced, calls.length)
@@ -180,10 +201,12 @@ try {
   if (history) {
     assert.equal(history.totals.crossings, games - expected.length)
     assert.equal(history.totals.resets, expected.length)
-    assert.equal(history.totals.seeks, expected.length + 5 * (announced + history.totals.crossings))
+    assert.equal(history.totals.contacts + history.totals.unavailable, rawContacts - accepted)
+    assert.equal(history.totals.seeks, expected.length + history.totals.contacts +
+      5 * (announced + history.totals.crossings))
   }
   const summary = {
-    rawContacts, accepted, additionalByRuling, history: history?.totals, matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
+    rawContacts, accepted, additionalByRuling, excluded, history: history?.totals, matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
     labels, formatSensitive, announced, signals, lets, extended, matchPoints, ui: !!ui, contactDifferences
   }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)

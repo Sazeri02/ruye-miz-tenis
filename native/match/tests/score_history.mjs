@@ -9,7 +9,7 @@ export function scoreHistory(wasm) {
   const size = span + 1
   const ring = new Float64Array(size * capacity)
   const offset = tick => (tick % size) * capacity
-  const totals = { seeks: 0, expired: 0, resets: 0, crossings: 0 }
+  const totals = { seeks: 0, expired: 0, resets: 0, crossings: 0, contacts: 0, unavailable: 0 }
   const packet = pointer => {
     assert(pointer > 0 && pointer % 8 === 0)
     const start = pointer / 8
@@ -37,6 +37,16 @@ export function scoreHistory(wasm) {
         ++totals.resets
         compare(0)
         assert.equal(wasm._tt_engine_replay(1, 1), 0)
+      }
+    },
+    contact(tick, award) {
+      assert(tick <= award)
+      if (tick < award - span) {
+        assert.equal(wasm._tt_engine_replay(tick, 1), 0)
+        ++totals.unavailable
+      } else {
+        compare(tick)
+        ++totals.contacts
       }
     },
     inspect(tick, changedGame) {
