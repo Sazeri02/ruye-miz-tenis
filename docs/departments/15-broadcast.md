@@ -381,3 +381,7 @@ At the return to ready, the portrait point title covered the far face. Reserve t
 ## Flight 4 · Near-board occlusion
 
 The tick-684 ball projected on screen but intersected the foreground barrier. Solved for a shorter fixed throw at the same projected table width. At 9.5 m out and 6 m high the low ray now clears 0.82 m at the board. Inspected the full ball above the near barrier, the peak and the return to service. Department 22's detector measured 31.56% ready width with 52.89–66.89% vertical bounds at 800×450, consistent with the director's broadside estimate. All 90 tests passed. The pull-back still reaches 72.38°/s and the table shrinks to 20.43% at landing. Next ease that move.
+
+## Flight 5 · Landing pace
+
+At 800×450 the abrupt zoom at the floor call hid much of the action's scale. Start a small tilt and lens move only 1.55 m out on the near side. Across the same native return the peak 16:9 opening rate fell from 72.38 to 12.33°/s. The browser render retained 25.30% table width at landing, up from 20.43%. Inspected peak and descent with the actual HUD, and all 91 tests passed. A subsequent 568×320 upper-board stress case still peaks at 72.54°/s. Next account for that layout.

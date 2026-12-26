@@ -122,7 +122,7 @@ export class BroadcastRig {
         const throwDistance = 9.5
         eye.set(throwDistance * side * along, 6, throwDistance * side * across)
         fov = 27.068
-        // Pan toward the space opened by a retreat, never after the ball.
+        // Pan toward the space opened by a retreat.
         // A dead zone holds the table still through ordinary exchanges.
         let offset = 0
         let distance = 0
@@ -139,7 +139,11 @@ export class BroadcastRig {
         this.retreat += (distance - this.retreat) * take
         const normal = Math.atan2(eye.y - 1.308, throwDistance)
         const tangent = Math.tan(MathUtils.degToRad(fov / 2))
-        let tilt = 0
+        // A return crossing the near sideline needs landing space long
+        // before the ball reaches the bottom edge. Lead with a small tilt
+        // and a matching lens move, leaving ordinary table play untouched.
+        const reach = cue.ball ? MathUtils.smoothstep(side * cue.ball.x, 1.55, 3.32) : 0
+        let tilt = MathUtils.degToRad(3.8) * reach
         if (cue.subjects) {
           // The scoreboard sits below the left end. Protect the shoe closest
           // to the camera, even for a wide split step toward the sideline.
@@ -173,7 +177,7 @@ export class BroadcastRig {
         }
         this.extraTilt = tilt
         aim.set(0, eye.y - throwDistance * Math.tan(normal + tilt), this.focusZ)
-        fov += this.retreat * 1.35
+        fov += this.retreat * 1.35 + reach * 6.25
         bounds = sideline
         break
       }

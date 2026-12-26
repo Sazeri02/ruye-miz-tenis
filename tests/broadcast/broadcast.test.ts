@@ -963,3 +963,19 @@ it('clears the near board with the full ball on the final native frame before th
   const lowRay = ball.y - 0.02 + fraction * (eye.y - ball.y + 0.02)
   expect(lowRay).toBeGreaterThan(0.82)
 })
+
+it('opens the lens gradually on a wide native descent without moving for routine exchanges', () => {
+  const rig = new BroadcastRig()
+  let last = 0
+  let peak = 0
+  for (let tick = 0; tick <= 180; tick++) {
+    const t = tick / 180
+    const ball = { x: 1.68 + 1.65 * t, y: 2.01 - 1.98 * t * t, z: -0.31 - 1.77 * t }
+    const camera = rig.frame({ shot: 'sideline', subjects: state(0).players, ball, dt: 1 / HZ }, 16 / 9)
+    if (last) peak = Math.max(peak, Math.abs(last - camera.fov) * HZ)
+    last = camera.fov
+  }
+  expect(peak).toBeLessThan(15)
+  const edge = (z: number) => new Vector3(0.7625, 0.76, z).project(rig.camera).x
+  expect((edge(-1.37) - edge(1.37)) / 2).toBeGreaterThan(0.247)
+})
