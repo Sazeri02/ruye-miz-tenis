@@ -2,7 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
-import { fitCourt } from './framing'
+import { display, type Presenter } from './display'
 import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
@@ -30,10 +30,12 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  let presenter: Presenter | undefined
   let raf = 0
   const controller = new AbortController()
   const options = { signal: controller.signal }
   function stop() {
+    if (controller.signal.aborted) return
     cancelAnimationFrame(raf)
     controller.abort()
     for (const m of modules.reverse()) m.dispose?.()
@@ -42,26 +44,27 @@ async function boot() {
   try {
     for (const name of order) {
       const create = factories['../' + name + '/index.ts']?.createModule
-      if (create) modules.push(create(ctx))
+      if (create) {
+        const module = create(ctx)
+        modules.push(module)
+        if (name === 'render') presenter = module
+      }
       else if (name === 'arena') modules.push(calibration(ctx))
       else if (name === 'lighting') modules.push(fallbackLights(ctx))
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
-    const loop = createLoop(engine, modules, 1)
-    function resize() {
-      const width = Math.max(innerWidth, 1), height = Math.max(innerHeight, 1)
-      const ratio = Math.min(devicePixelRatio, width < 768 ? 1.25 : 2)
-      camera.aspect = width / height
-      camera.updateProjectionMatrix()
-      if (!factories['../broadcast/index.ts']?.createModule) fitCourt(camera)
-      renderer.setPixelRatio(ratio)
-      renderer.setSize(width, height)
-      for (const m of modules) m.resize?.(width, height, ratio)
+    const loop = createLoop(engine, modules, 0)
+    const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    let lost = false
+    function resume() {
+      cancelAnimationFrame(raf)
+      loop.pause()
+      if (!document.hidden && !lost) raf = requestAnimationFrame(draw)
     }
     function draw(now: number) {
       try {
         const result = loop.advance(now)
-        renderer.render(ctx.scene, camera)
+        screen.present()
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
@@ -69,11 +72,21 @@ async function boot() {
         report(error)
       }
     }
-    resize()
-    window.addEventListener('resize', resize, options)
-    document.addEventListener('visibilitychange', () => loop.pause(), options)
+    screen.resize()
+    window.addEventListener('resize', screen.resize, options)
+    document.addEventListener('visibilitychange', resume, options)
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault()
+      lost = true
+      resume()
+    }, options)
+    canvas.addEventListener('webglcontextrestored', () => {
+      lost = false
+      screen.resize()
+      resume()
+    }, options)
     import.meta.hot?.dispose(stop)
-    raf = requestAnimationFrame(draw)
+    resume()
   } catch (error) {
     stop()
     throw error

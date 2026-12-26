@@ -25,7 +25,7 @@ try {
     }, { last, width }, { timeout: 12000 })
     const result = await page.locator('canvas[data-tick]').evaluate(c => ({
       tick: Number(c.dataset.tick), width: c.clientWidth, height: c.clientHeight,
-      webgl: !!c.getContext('webgl2')
+      webgl: !!c.getContext('webgl2'), presenter: c.dataset.presenter
     }))
     // Inspect the central court, excluding score graphics in the screen corners.
     const png = await page.screenshot()

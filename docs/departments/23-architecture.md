@@ -11,3 +11,7 @@ Cycle 1 (b4e87b444d927758266d239725998172e6991000) cut off the net in portrait. 
 ## Cycle 3 · Partial integration
 
 With d04cb65989e12e4f2950fbc0dcf166a6fef8ad1e the arena replaced both the ball and light rig. Split those responsibilities, reuse the materials library if present and check central court luminance at 2,048 samples in each browser view. Standalone ticks 192/464 with 100% lit. The previously dark composite now reached 100%/94.1% with legible table, ball and net. A disposable overlay of all 24 peer branches passed 115 Vitest tests and built WASM, reaching ticks 176/432 with 99.4%/97.4% lit. Both views showed two athletes, scoreboard and arena. The independent rig and renderer presentation hooks still need coordination. These tests do not establish playable rallies.
+
+## Cycle 4 · Single presentation path
+
+At ac62bfc8a03cabe8b48c5218233cd2fee9a9e0f9 the render module's present() was never called and two owners resized the buffer. Added explicit presenter dispatch, CSS-aware sizing, visibility and context pause/resume, and idempotent shutdown. Changed the initial seed to 0 for a near-side first server. Four Vitest cases passed including exactly one resize and one presentation per path. Standalone Chromium reported three at ticks 144/384. The 24-peer overlay passed 152 tests, 480 native ticks, release build and both Chromium views via render at ticks 176/448. Both athletes and scoreboard were visible. Paddles were absent and two independent pose binders appeared on newer peer revisions. Verify binding order next.
