@@ -35,6 +35,8 @@ public:
     float placementBias() const;
     // Intended ground target in world metres for the last return this point.
     float returnLane() const { return laneX; }
+    // Unsigned distance from the net at the intended contact, in metres.
+    float contactDepth() const { return plannedDepth; }
 
 private:
     void clearPoint();
@@ -50,7 +52,7 @@ private:
     std::uint32_t rng{}, lastTick{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
-    float laneX{}, lastSide{}, repetition{}, spread{};
+    float laneX{}, plannedDepth{}, lastSide{}, repetition{}, spread{};
     Stroke shot{};
     Phase phase = Phase::match;
     bool active{}, committed{}, sampled{}, served{};

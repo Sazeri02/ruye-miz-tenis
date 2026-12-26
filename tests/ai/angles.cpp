@@ -44,7 +44,7 @@ int main() {
             }
         }
         assert(aimed >= 170 && landed >= 140 && left >= 50 && landed - left >= 50);
-        assert(correct * 4 >= landed * 3 && error/landed < .50);
+        assert(correct * 10 >= landed * 9 && error/landed < .30);
         std::printf("L%d: %d aimed, %d landed, %d correct half, %d left targets, mean error %.3f m\n",
                     level,aimed,landed,correct,left,error/landed);
     }

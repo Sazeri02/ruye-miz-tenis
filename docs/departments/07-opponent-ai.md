@@ -418,3 +418,372 @@ rally contacts at the median. This checks the order for those seeds and
 that opponent only. Chromium Space produced a strike at 424 and return at
 507. A disjoint run on seeds 97–192 gave 22/41/58 wins of 96 over
 22,645 points. Next check updated engine peers and replay continuity.
+
+## Service reception and follow-up exchanges
+
+The initial integrated comparison uses presentation f8c7684, engine a7753ba
+and AI 32eb579. Each service depth covers 32 seeds, three horizontal lanes,
+three spin trims and five charge levels. Success requires a real first return
+landing on the opponent's half. “Short” denotes the keyboard depth setting.
+The physical possibility of a second bounce is a separate question.
+
+### 1. Earlier service interception
+
+All 1,440 short serves reached the racket, yet only 70 returns landed.
+Neither untrimmed nor positive trim produced any successful replies. In a
+release browser trace ArrowDown and Space produced a strike at tick 523
+and a bounce on the receiver's own half at 574. Recognize a service from
+the opposite-half bounce and take falling balls nearer the estimated apex.
+The controlled rally fixture now checks the chosen strike plane with the
+existing 10 cm and movement constraints. The grid returned 579 short,
+1,417 neutral and 751 deep. The untrimmed browser case still hit the net.
+Next, measure how opening the face changes those falling returns.
+
+### 2. Blade angle on the descent
+
+A shorter step alone left 892 short replies touching the net. Scale the
+opening of the face with estimated downward velocity using the existing
+spin control and drive the push forward. Short returns rose to 1,159,
+neutral to 1,427, deep stayed at 751. ArrowDown and Space produced a
+strike at 506 and a legal landing at 578. Only 238/480 positive-trim
+short returns landed. Next, inspect steep drops near the table edge.
+
+### 3. Over-table reach
+
+For slow, sharply falling balls allow a further 15 cm of approach, then
+recompute the flight and adjust the push by depth. No player or paddle
+transform is assigned. All 1,440 short serves still reached the racket.
+1,393 landed including 480/480 neutral trim and 435/480 positive trim.
+Mean absolute depth error was 43 mm. Neutral and deep reached 1,423 and
+751. Browser strikes at 516 and 512 landed at 592 and 589 with short
+neutral and positive trim. Next, examine long deliveries still rising.
+
+### 4. Space for a rising serve
+
+Only 27/480 deep negative-trim replies landed. Choose a later contact
+when the estimated rise and speed leave enough room to retreat up to
+20 cm. Require that the later forecast is still playable. Deep returns
+rose to 1,213 including 277 negative-trim. Short and neutral were 1,393
+and 1,427. A held deep KeyQ browser serve still sent the reply long
+after contact at 526. Next, absorb more of the incoming pace.
+
+### 5. Absorbing the pace
+
+At a long interception reduce power and vary the block's brush using the
+per-stroke draw. Deep returns reached 1,420 including 472/480 negative
+trim. Short and neutral held at 1,393 and 1,427. The three-keyboard-case
+release fixture recorded strike → landing ticks 436 → 512, 407 → 480
+and 434 → 574. Release entry checks also covered pause and reset.
+Against advanced, club/advanced/elite won 28/42/84 of 96 matches each
+across 22,192 total points. In a separate 20-match advanced mirror test
+1,625 points included just 12 with six or more contacts. 80.2% had a
+net touch, which includes playable deflections. Next, inspect low counters.
+
+### 6. Countering a low return
+
+After observing a reversal, take a compact low counter over the table if
+the earlier window is still open. Use a varied push in that window.
+Limit the step to central balls to preserve balance on the crossover.
+The same 20-match sample produced 72 points with six or more contacts
+out of 1,463 and a 67.8% net-touch rate. In 288 full matches the three
+levels won 30/44/80 of 96 against advanced. Median gaps were 106/107/108
+ticks at 240 Hz. The timing, cadence, controlled rally and full-match
+fixtures passed. Next, investigate lower clearance on the fastest short
+placements and the abrupt end of longer exchanges.
+
+### 7. Positive-trim short taps and physical clearance
+
+I checked the low-return hypothesis with the same integrated engine plus
+the 5022c200 ball solver. No unopposed second bounce occurred on 1,440
+short placements. In 96 positive-trim taps, the original AI returned
+zero cleanly. Median elevation at the first tick after impact was 4.17°.
+Replaying a copy of the ball from that tick at fixed speed, horizontal
+direction and spin, the median first clean angle in a 0.25° grid was
+18.25°. This diagnostic never runs in the controller. At iteration 6,
+54/96 cleared without touching the net.
+
+Additional power or opening the face further did not improve this case.
+Allow up to 5 cm more approach only for steep drops. The 96 taps now all
+clear, with median post-hit height 0.979 m and elevation 2.32° against
+a median first clean sample of 1.75°. On the original peer set the short
+grid rose to 1,438/1,440, neutral and deep held at 1,427 and 1,420.
+Next, test the low fourth-ball counters separately by pace and height.
+
+### 8. Low counter push or block
+
+A frozen-input comparison tested 42 power and brush combinations from
+copies of match states. On slow, low balls a more open push helps. Faster
+ones need a softer block. Use the predicted speed and height to vary both
+controls. In 20 advanced mirror matches the mean contacts per point rose
+from 3.81 to 4.02 and the server won 48.8% of 1,524 points. In the longer
+288-match test the three levels won 36/52/73 of 96 with median rally gaps
+of 108/109/110 ticks. The keyboard cases landed at 499, 476 and 578.
+Only 11 of 51 sixth-shot trials admitted a clean landing at any of 130
+sampled timing and stroke settings. Next, vary the preceding contacts
+while preserving short serve recognition and normal swing constraints.
+
+### 9. Variation before the rally and a skill regression
+
+All 512 opening CPU serves against a centred receiver had previously
+landed between 20 and 50 cm from the centreline. Spread the aimed lanes
+from elbow to wide and vary both serve pace and spin within the existing
+speed budget. Of 512 serves, 40 now landed inside 20 cm and 94 outside
+50 cm. All 506 directional serves landed on their chosen half, with mean
+lateral error 50 mm. The 20-match sample averaged 3.93 contacts and
+included two points with at least eight contacts. All three keyboard
+cases passed. However, a 288-match sweep gave 51/45/74 wins per 96,
+failing the skill-order gate. The wider angles also lowered club's
+correct-side returns to 140/184. Keep investigating before release.
+
+### 10. Wide service return
+
+With the wider opening, yaw saturation left many crosscourt attacks on
+the wrong half. When the receiver is stretched and the server is near
+centre, play down the line or at the elbow. Of directional returns that
+landed, 179/180, 185/185 and 197/197 reached the intended side. Club's
+mean lateral error fell from 424 mm to 226 mm. Two independent 288-match
+sweeps gave 24/46/79 and 35/44/75 wins per 96, restoring the skill order.
+Release keyboard replies landed at 508, 468 and 546. The 4,320-command
+grid now returned 1,438/1,414/1,390. All 50 deep misses went long.
+Next, reduce the pace of the straighter attacking return.
+
+### 11. Keep the straight attack on the table
+
+Trade up to 0.12 power for 0.16 brush when returning almost straight.
+The 4,320-command native grid now returned 1,438/1,421/1,438 at short,
+neutral and deep on both the early peers and the native peers in a079f7d.
+The latter returned all 96 positive-trim taps cleanly. On early peers the
+release keyboard cases produced 421 → 499, 415 → 488 and 406 → 546.
+The two 288-match leagues gave 39/40/72 and 21/44/76 wins of 96 per tier.
+That first difference is small. On a079f7d native peers the first league
+gave 30/50/73, with median gaps 109/110/111 ticks. Difficulty ordering
+is empirical and depends on seeds and opponent.
+
+After INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh, run
+`node tests/ai/keyboard.mjs` with Chromium and the controls module installed.
+Use `build/ai/matches --league` and `build/ai/matches --holdout` to reproduce
+the two seed ranges. The physical clearance diagnostic is in
+`tests/ai/clearance.cpp`. Next, test interrupted input delivery during
+point resets and check more combinations of placement and charge.
+
+### Integrated stroke cycle 1 — absorb a fast counter
+
+After synchronizing main 956c56e, the keyboard test and the rally test
+described different problems. The native short grid still returned
+1,378/1,440. The unchanged tests/engine/low.cpp counted just 532/1,393
+clean contacts below one metre here, and the integration reviewer also
+measured less than 40%. A separate replay of public commands on copied
+pre-swing states favoured a low-power neutral face on fast rising drives.
+
+At estimated 5 m/s or more, use that block on a low counter. The original
+low fixture now counts 869/1,703 clean, above its 50% floor. Advanced
+fourth shots are still at 37/229. Next, handle slower responses. All
+counts in this section are native unless marked otherwise.
+
+### Integrated stroke cycle 2 — respond to slow blocks
+
+The neutral block exposed a slow fourth ball. A hard cut from this
+height was frequently short. At a delayed speed estimate below 3.6 m/s
+play a short, open push, and use a compact loop for intermediate pace.
+Clean low replies rose to 2,154/2,863 and high replies to 1,151/1,390.
+Advanced fourth balls rose to 173/264, with 270/630 points reaching
+six paddle contacts and a median gap of 136 ticks. No shared collision
+or scoring change. Next, reproduce the reported long-match rejections
+and diagnose the preceding committed stroke.
+
+### Integrated stroke cycle 3 — timing at the table
+
+On 956c56e plus the original opponent changes I reproduced seven
+rejected engine ticks in 576 matches. Club seeds 19, 95, 117 and 176,
+advanced 159 and 173 and elite 39, each with a near pilot seeded with
+881 times the engine seed. Diagnostic reads of the committed target
+were 20–24 mm above the table in those cases. No read of that target
+enters the opponent.
+
+Allow the delayed rising arc to reach a higher interception. Check
+predicted height at the expected 75 ms blade arrival before committing
+over the table. All seven matches now finish, including one rally
+lasting longer than 3,600 ticks that still progressed normally. Clean
+low returns 2,258/2,942. Advanced fourth shots 144/220. Next, verify
+the wider seeded replay and inspect signed short-service misses.
+
+### Integrated stroke cycle 4 — descent margin
+
+Both 288-match engine sweeps completed after cycle 3. Club, advanced
+and elite won 6/41/71 then 7/50/75 per 96 against advanced. The short
+tap still fell rapidly during the swing. At 0.28 charge, mean measured
+height on a positive trim was only about 7 cm above the surface.
+
+Advance the start of the pickup by at most 22 ms where the estimated
+drop consumes the height margin. The 96 unopposed positive-trim taps
+all bounced twice. With a receiver, clean returns rose from 82 to 89,
+and median post-contact height from 0.831 to 0.860 m above the floor.
+The short grid rose from 1,378 to 1,400 of 1,440, with zero net touches.
+The 12-match clean low count remained 2,258/2,942. Next, check the
+long replies on higher, moderately charged short serves.
+
+### Integrated stroke cycle 5 — depth on the push
+
+At 0.64 charge on the short command, neutral and positive trims
+returned 84 and 82 of 96. The outgoing ball often went long from a
+higher contact. Reduce forward power progressively over the observed
+20–25 cm height range while retaining the steep-drop pickup.
+
+The same two groups now return 96 and 94 of 96. The unchanged native
+depth grid reports 1,426 short, 1,439 neutral and 1,440 deep returns
+per 1,440, all without tape. The engine's clean low and high counts
+are 2,412/3,130 and 1,218/1,441. Next, add lasting regression coverage
+for the rejected ticks and later strokes, then check the release.
+
+### Integrated stroke cycle 6 — lateral reach
+
+All 12 misses at the lightest short input in the preceding sweep were
+at the positive lateral limit. At a similar estimated height and depth,
+some backhand-side interceptions left at over 7 m/s in depth while
+others travelled at under 6 m/s. Move the stance toward that pickup
+as required arm extension over the table increases. The input still
+uses the same slew, acceleration limits and public movement interface.
+
+Clean short taps rose from 276 to 288 of 288. Positive-trim median
+height was 0.860 m and clean landings 96/96. The five-charge keyboard
+grid landed 1,438/1,440 short, 1,439 neutral and 1,440 deep. Next,
+turn the later exchanges and the failed matches into regression tests.
+
+### Integrated stroke cycle 7 — later-stroke regression coverage
+
+The short match fixture skipped all seven reproduced failures. It
+also only checked the first four shots for return quality. Replay the
+seven seeds on every run, emit the skill, seed and tick on rejection,
+and require at least half of fifth and later racket hits to find the
+other half before any other surface. Existing checks remain in place.
+
+Native and Emscripten 4.0.10 produced identical summaries in all 31
+matches. The seven regression matches ended in 477 points. The three
+eight-match samples produced 471/706, 772/1,105 and 1,060/1,421 clean
+late strokes, with median gaps of 130, 134 and 135 ticks. Recheck the
+exact branch head through the built application, the full seeded
+leagues and the unchanged shared engine suite before integration.
+
+### Integrated stroke cycle 8 — intermediate charge
+
+The fresh keyboard-mapper fixture passed the tap cases but returned
+only 532/576 at a 161 ms hold on 7a6b6f5, short of the fixture's
+540 requirement. The misses comprised 18 neutral and 26 positive
+trim replies. Height estimates around 23–26 cm still got the extra
+pickup power because the ball was close to the net.
+
+Fade that extra drive as the observed height rises. On the release
+WASM, tests/ai/openings.mjs now passes 576/576 at all eight timings
+(4,608 total). A local native ten-charge sweep from 0.516 to 0.894
+rose from 5,647/5,760 clean replies to 5,760/5,760. The regular grid
+returned 1,440/1,439/1,440. Twelve integrated matches gave 2,295/2,959
+clean low contacts and 1,152/1,383 above. The seven regression matches
+finished in 515 points. The mapper fixture leaves the server idle after
+release and does not estimate human win rates.
+
+Next, verify the exact integrated commit with both native and WASM
+leagues, the shared keyboard path, CI and the engine's original gates.
+
+### Deep receive cycle 1 — test both engine revisions
+
+On main 956c56e with opponent 3ec2936 the neutral first serve produced
+64/64 human contacts at the existing 395th tick over even seeds 0–126.
+Overlaying the engine from 9ee00e63 reduced that to 39/64. The unchanged
+tests/engine/rally.cpp failed on seed 0. In a local trace the new
+delivery triggered a deep block on 32 trials. Those accounted for all
+25 misses. The controller was interpreting depth alone as incoming pace.
+
+Require evidence of pace before committing to a soft block on a long
+serve. Human contact rose to 64/64, with 62/64 third balls landing in
+the paired experiment. The original engine retained 64/64 contacts
+and 29 landings. Next, check powers and spins on each side of the new
+decision boundary. No swing timing or test threshold changed.
+
+### Deep receive cycle 2 — smooth pace selection
+
+Varying command power from 0.15 to 1 by 0.05 and spin from −0.3 to
++0.3 by 0.1 over 32 new seeds revealed a sharp change. The largest
+difference between consecutive mean depth exit speeds was 1.79 m/s
+on 9ee00e63 and 1.50 m/s on 956c56e. Blend the brush and power by
+estimated incoming pace. Both builds returned all 4,032 openings.
+Largest changes fell to 0.62 and 0.64 m/s, respectively. Next, check
+whether the switch in planned depth still creates a sudden pace change.
+
+### Deep receive cycle 3 — use available distance
+
+At a partial positive trim, the paired response speed fell from
+8.14 to 7.52 m/s when power changed from 0.65 to 0.70. Scale pace
+absorption by the amount of retreat beyond the ordinary strike depth.
+The largest adjacent difference across all power groups fell to 0.57
+and 0.52 m/s. Both returned all 4,032 and all 4,032 fixed human swings
+connected in each build. The clean low contact test passed on each
+build. Next, restore tactical variety lost to the continuous blend.
+
+### Deep receive cycle 4 — preserve the defensive option
+
+The preceding partial-spin test produced no deliberate soft block in
+either build. Allow a defensive decision or a stretched stance to
+take more pace off the blade, keeping the transition continuous in
+the available room. On the paired build 112 blocks returned among the
+4,032 attempts. All CPU replies landed, and the fixed near swing
+connected 4,023 times. The original engine retained 4,032 hits by
+both sides. All 64 neutral swings still connected in either build.
+A wider sweep with signed spin and lateral aim reached 3,166/3,168
+and 3,162/3,168 CPU landings, respectively. Next, protect the human
+return and pace response in automated coverage.
+
+### Deep receive cycle 5 — guard human third-ball access
+
+The engine's standard rally check covers a single neutral seed. It
+could not detect the largest pace discontinuity on the partial trims
+of the 956c56e build. Add tests/ai/third_ball.cpp to the integrated
+AI fixture set. It measures the human response across 64 seeds and
+checks 672 more CPU replies at neighbouring powers. It never supplies
+an incoming ball or changes the original test.
+
+Before the change the paired experiment with 9ee00e63 returned
+39/64 contacts. On 956c56e the largest consecutive median speed
+change across the additional grid was 2.170 m/s. After the change
+both builds reached 64 contacts and 672 clean CPU landings.
+The peak differences were 0.163 m/s with the revised engine and
+0.416 m/s with 956c56e. The revised engine also passed the original
+rally test, three live keyboard trials, the 4,608 mapped openings and
+all 45 spin pairs. The independent nine-match pressure comparison
+across native and WASM gave 880,990 ticks, 9,654 events and zero
+peak difference. Next, check the synchronized release and the full
+skill order. These measurements concern specific engine revisions.
+
+Native sweeps on the two builds completed all 1,152 matches. Against
+advanced, the near pilot in club/advanced/elite won 9/55/73 per 96
+then 8/49/77 on 956c56e. With the engine at 9ee00e63 the corresponding
+wins were 8/48/84 and 6/54/67. The command sweep from paddle
+ce52c8e still found opposite signed spin on 37/360 returns with the
+first build and 48/360 with the second. The 2,000 analog inputs found
+143 and 261 respectively. Each build landed every first reply on
+these two samples. No contact assistance was enabled.
+
+### Final QA correction — reachable reply after a short serve
+
+QA found a regression that the neutral third ball did not cover. Using
+the unchanged match fixture from 10ce2063 with engine 2b597c1e and
+paddle 34f70a0c, I reproduced 4 clean third balls from 5,440 stationary
+keyboard attempts at b93b8bf7. Of 2,722 accepted third contacts, 1,871
+landed on the striker's own half. A traced short pickup used maximum
+power and full cut together. In seed 0 the outgoing ball had −75 rad/s
+of X rotation, and a drive at tick 460 bounced on its own side.
+
+Keep the early step in. When the estimated contact is over the table
+and still descending steeply, use the existing compact push. The seed 0
+example now leaves with +84 rad/s and the same drive reaches the far
+half. The timing sweep now gives 1,706 legal landings out of 5,440 and
+209 own-half errors. Thirty late attempts had a contact before the
+command. None of these landed. No changes to physics, controls, timing,
+rules or fixtures. These are deterministic input sweeps, not win odds.
+
+The CPU short service grid retained 1,440/1,440 correct replies and
+96/96 on positive-trim taps. The neutral test retained 64/64 contacts
+and 62/64 landings. The unchanged low test gave 2,607/3,377 clean
+below 1 m and 1,184/1,353 at or above it. For the paired release run
+native/match/tests/replies.cpp --keyboard and pipe its output to
+node native/match/tests/replies.mjs --keyboard. See PR #64 for final
+parity and pressure results.

@@ -64,7 +64,7 @@ void Opponent::clearPoint() {
     load = 0;
     shot = Stroke::none;
     sampled = committed = served = false;
-    laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
+    plannedDepth = laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
 }
 
 float Opponent::noise() {
@@ -97,21 +97,26 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     const float direction = side ? 1.f : -1.f;
     float draw = noise();
     bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
+    // A centred receiver leaves two lanes. Use the magnitude of the
+    // same symmetric draw for a continuum from elbow to wide placement.
+    const float width = 0.55f + 0.24f * (2.f * std::abs(draw) - 1.f);
     float lane = open ? -std::copysign(.72f, rivalX) :
-                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(.55f, draw);
+                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(width, draw);
     bool shortServe = noise() < (pressure ? .51f : .23f);
     int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     servicePlan.aimX = axis(lane + direction * noise() * ability.aimError);
     servicePlan.aimZ = direction * ((shortServe ? .20f : .68f) + noise() * .06f);
-    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
-    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .06f;
+    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .24f;
     // The shared service pose now contributes 0.38 m/s per unit of
     // depth and 0.55 m/s per unit of power. Budget the two together
     // before correcting for the effect of brushing the ball.
     servicePlan.power += .14 * servicePlan.spin - (.38 / .55) * std::abs(servicePlan.aimZ);
-    servicePlan.power = std::clamp(servicePlan.power, 0., 1.);
+    const double depthPace = .38 * std::abs(servicePlan.aimZ);
+    servicePlan.power = std::clamp(servicePlan.power, std::max(0., (.085 - depthPace)/.55),
+                                   (.525 - depthPace)/.55);
     servicePlan.serve = true;
 }
 
@@ -123,7 +128,55 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (hit.speed >= 5.7f && hit.ball.y < .20f) {
+    // A fast counter already supplies the pace. Hold the blade
+    // steady and absorb it with a short, almost neutral block.
+    if (flight.countering() && hit.speed >= 5.f && hit.ball.y < .24f) {
+        shot = Stroke::block;
+        output.power = .14f + .05f * choice;
+        output.spin = .035f * choice;
+    } else if (flight.countering() && hit.speed < 3.6f && hit.ball.y < .24f) {
+        // A slow, low return needs a short forward touch. Preserve
+        // the upward brush available from the open-face push.
+        shot = Stroke::push;
+        output.power = .26f + .03f * choice;
+        output.spin = -.18f + .02f * choice;
+    } else if (flight.countering() && hit.ball.y < .20f) {
+        shot = Stroke::loop;
+        output.power = .64f + .08f * choice;
+        output.spin = .30f + .08f * choice;
+    } else if (flight.receiving() && hit.ball.z > 1.625f) {
+        // A deep contact does not imply a fast serve. Carry the
+        // ball on a compact loop when it arrives gently and take
+        // pace off the blade as more speed comes from the bounce.
+        const float pace = std::clamp((hit.speed - 3.f) * 2.5f, 0.f, 1.f);
+        const float space = std::clamp((hit.ball.z - 1.625f) * 7.f, 0.f, 1.f);
+        // A stretched stance or a defensive choice favours a block,
+        // even on an attackable delivery. Close the transition smoothly.
+        const float caution = std::clamp((choice + 1.f) * .5f - finish, 0.f, 1.f);
+        const float absorb = std::clamp(space * (pace + caution + gap), 0.f, 1.f);
+        shot = absorb < .45f ? Stroke::loop : Stroke::block;
+        output.power = .77f + absorb * (-.55f + .09f * choice);
+        output.spin = .69f + .06f * choice + absorb * (-.17f + .06f * choice);
+    } else if (flight.receiving() && hit.ball.z < 1.25f && hit.rise < -1.8f) {
+        // The early pickup still meets a steeply falling serve.
+        // Use a compact open-face touch here. A full cutting swing
+        // on this drop kills the rebound on the other side.
+        shot = Stroke::push;
+        output.power = .27;
+        output.spin = -.18;
+    } else if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
+        // Open the face to lift a falling serve. The shared action
+        // couples blade pitch and brush direction through spin.
+        shot = Stroke::push;
+        const float low = std::clamp((1.33f - hit.ball.z) * 10.f, 0.f, 1.f);
+        // A push near the apex travels further than a pickup. Ease
+        // off the forward drive as the observed height rises.
+        const float high = std::clamp((hit.ball.y - .17f) * 14.f, 0.f, 1.f);
+        // Horizontal depth alone cannot identify a low pickup. If
+        // the ball is still high over the table it needs no extra pace.
+        output.power = .90f + .10f * low * (1.f - high) - .075f * high;
+        output.spin = axis(-.24f + 1.6f * hit.rise - .55f * low);
+    } else if (hit.speed >= 5.7f && hit.ball.y < .20f) {
         // Borrow pace from the drive. For a low, fast ball take speed
         // off the blade and brush more, with less room below the ball.
         const float room = std::clamp((hit.ball.y - .10f) * 16.f, 0.f, 1.f);
@@ -152,13 +205,25 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float line = std::abs(rivalX) > .12f ? -rivalX :
                        std::abs(hit.ball.x) > .001f ? -hit.ball.x : direction;
     const float wide = std::copysign(.57f + .26f * attack, line);
-    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : wide;
+    // The yaw available from wide contact rarely takes the ball past
+    // centre. Against a centred receiver attack down the line instead.
+    const bool stretched = flight.receiving() && std::abs(hit.ball.x) > .45f &&
+                           std::abs(rivalX) < .22f;
+    const float attackLane = stretched ? std::copysign(.62f, hit.ball.x) : wide;
+    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : attackLane;
     laneX = .76f * axis(lane);
     // The blade turns about the contact point. From observed return
     // landings, a unit of yaw control gives about .64 m of lateral
     // travel. A diagonal return must also cancel the contact offset.
     const float yaw = axis((laneX - 1.05f * hit.ball.x) / .64f);
     output.aimX = axis(yaw + targetError);
+    // A down-the-line attack has less table to work with. Trade some
+    // drive for brush according to the commanded blade angle.
+    if (flight.receiving() && (shot == Stroke::loop || shot == Stroke::smash)) {
+        const float straight = std::clamp((.85f - std::abs(float(output.aimX))) * 2.f, 0.f, 1.f);
+        output.power -= .12 * straight;
+        output.spin += .16 * straight;
+    }
     // Give a braking bounce more depth margin and keep short-ball touches short.
     const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
     output.aimZ = direction * depth;
@@ -250,6 +315,46 @@ InputCommand Opponent::step(const Snapshot& state) {
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
         auto hit = visible && !committed && !recovery
             ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        // A short service may already be falling steeply by the usual
+        // contact depth. Advance the target towards the estimated apex
+        // and re-evaluate the flight before stepping inside the baseline.
+        if (flight.receiving() && hit.playable && hit.rise < -.20f) {
+            // For a sharply dropping ball carry the stroke over the
+            // table edge. The reach solver still controls hand travel.
+            const float stepOver = hit.speed < 2.8f
+                ? std::clamp((-1.f - hit.rise) * .26f, 0.f, .20f) : 0.f;
+            const float advance = std::min(.21f + stepOver, -hit.rise * hit.speed / 9.81f);
+            const auto earlier = flight.predict(state.tick * Dt, 1.56f - advance);
+            if (earlier.playable) hit = earlier;
+        } else if (flight.receiving() && hit.playable && hit.rise > .55f &&
+                   hit.speed > 3.10f) {
+            // A long, rising service needs room to crest. Recheck a
+            // later contact before giving up ground behind the table.
+            const float retreat = std::min(.20f, (hit.rise - .45f) * hit.speed / 9.81f);
+            const auto later = flight.predict(state.tick * Dt, 1.56f + retreat);
+            if (later.playable && later.eta > hit.eta) hit = later;
+        }
+        // Only commit to stepping in after seeing the preceding
+        // outgoing flight and the opponent's reversal.
+        // A low counter without much upward travel will sink into the
+        // net from the usual strike depth. Take it over the table and
+        // keep the original forecast if the earlier window has passed.
+        if (flight.countering() && hit.playable && hit.rise < .58f &&
+            std::abs(hit.ball.x) < .42f && hit.ball.y < .23f && hit.speed < 5.5f) {
+            const float depth = 1.20f + .12f * std::clamp(hit.rise / .58f, 0.f, 1.f);
+            const auto overTable = flight.predict(state.tick * Dt, depth);
+            if (overTable.playable && overTable.eta < hit.eta) hit = overTable;
+        }
+        // The intent takes about 75 ms to reach contact. A fast ball
+        // just leaving the bounce can meet an early swing against the
+        // tabletop. Give the arm time by moving this interception back
+        // when the delayed estimate is still rising at the low target.
+        if (flight.countering() && hit.playable && hit.rise > .4f &&
+            hit.ball.y < .17f && hit.speed > 4.f && hit.ball.z < 1.45f) {
+            const auto rising = flight.predict(state.tick * Dt, 1.49f);
+            if (rising.playable && rising.ball.y > hit.ball.y && rising.eta > hit.eta)
+                hit = rising;
+        }
         // When an incoming angle forces a crossover, a deeper strike
         // can buy time. Only choose a second reachable point on the same
         // observed flight. Short and falling shots keep their first target.
@@ -267,7 +372,13 @@ InputCommand Opponent::step(const Snapshot& state) {
             // Keep weight over the planted foot on compact counters.
             // Fade the arm allowance before the wide crossover region.
             const float extra = .12f * std::clamp((.78f - std::abs(hit.ball.x)) * 5.f, 0.f, 1.f);
-            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f + extra);
+            // Reaching across the torso as well as over the table
+            // shortens the available stroke. Step across to bring the
+            // shoulder closer to the very short pickup.
+            const float forward = flight.receiving()
+                ? std::clamp((1.22f - hit.ball.z) * 6.f, 0.f, 1.f) : 0.f;
+            const float across = -.20f + .23f * forward;
+            const float reachX = sign * std::clamp(sign * hit.ball.x, across, .36f + extra);
             desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {
@@ -276,8 +387,22 @@ InputCommand Opponent::step(const Snapshot& state) {
             }
             float gap = std::abs(desiredX - x);
             // Nearest fixed tick instead of always rounding the stroke late.
-            if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
+            // Check the estimated height when the blade will actually
+            // arrive. A very late falling ball or an early swing on the
+            // rise can otherwise trap the ball against the tabletop.
+            const float dt = .075f - hit.eta;
+            const float contactHeight = hit.ball.y + dt * (hit.rise - 4.905f * dt);
+            const bool room = !flight.countering() || hit.ball.z > 1.55f ||
+                              contactHeight >= .075f;
+            // On a short serve the last reachable forecast can be
+            // only a few centimetres above the table. Begin the pickup
+            // earlier when the observed drop consumes that margin.
+            const float pickup = flight.receiving() && hit.ball.z < 1.25f &&
+                                 hit.rise < -1.f
+                ? std::clamp((.13f - hit.ball.y) / -hit.rise, 0.f, .022f) : 0.f;
+            if (room && hit.eta <= .078f + pickup + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
+                plannedDepth = hit.ball.z;
                 plan(hit, gap, seen.rivalX, pressure);
                 load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
                                                  .09 * std::abs(output.spin)));

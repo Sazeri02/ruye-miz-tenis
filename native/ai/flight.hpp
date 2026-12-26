@@ -24,6 +24,7 @@ struct Intercept {
     float speed{};     // estimated incoming depth speed
     float spinCue{};   // apparent kick after bounce, not measured angular velocity
     bool playable{};
+    float rise{};      // predicted vertical speed at this intercept, m/s
 };
 
 class Flight {
@@ -39,7 +40,7 @@ class Flight {
     bool falling{};
     float speedBeforeBounce{};
     int sinceBounce{};
-    bool serverBounce{};
+    bool serverBounce{}, exchange{};
     float observedLoss{};
     bool sawGrip{};
 
@@ -98,6 +99,7 @@ public:
         int reversal = 0;
         if ((dz > .6f && priorDepthSpeed <= 0.f) || (dz < -.6f && priorDepthSpeed >= 0.f)) {
             reversal = dz > 0 ? 1 : -1;
+            exchange = reversal > 0 && priorDepthSpeed < 0.f;
             bounces = 0;
             sinceBounce = 0;
             serverBounce = false;
@@ -154,6 +156,10 @@ public:
         return reversal;
     }
 
+    // A visible bounce in the server's half identifies a service.
+    bool receiving() const { return serverBounce; }
+    bool countering() const { return exchange && !serverBounce; }
+
     Intercept predict(double now, float contactDepth) const {
         if (count < (sinceBounce == 2 ? 2 : 3) || bounces > 1 || priorDepthSpeed <= 0) return {};
         auto p = history[count - 1].ball;
@@ -195,7 +201,7 @@ public:
             float cost = std::abs(p.z - contactDepth) + .5f * std::abs(p.y - .24f);
             if (cost < bestCost) {
                 bestCost = cost;
-                best = {p, eta, v.z, spinCue, true};
+                best = {p, eta, v.z, spinCue, true, v.y};
             }
         }
         return best;
