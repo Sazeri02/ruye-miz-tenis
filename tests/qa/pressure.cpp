@@ -12,7 +12,8 @@ bool write(const double (&data)[N]) {
 
 int main(int argc, char** argv) {
     using namespace tt;
-    if (argc != 3) return 2;
+    const bool scan = argc == 4 && std::string(argv[3]) == "--scan";
+    if (argc != 3 && !scan) return 2;
     const unsigned seed = std::stoul(argv[1]);
     const int skill = std::stoi(argv[2]);
     if (skill < 0 || skill > 2) return 2;
@@ -24,6 +25,10 @@ int main(int argc, char** argv) {
         const auto c = pilot.step(s);
         Events events{};
         const bool accepted = engine::tick(s, world, c, events);
+        if (scan) {
+            if (!accepted) return 1;
+            continue;
+        }
         const auto& b = s.ball;
         const double row[]{
             c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, double(c.swing), double(c.serve),
@@ -52,5 +57,6 @@ int main(int argc, char** argv) {
             if (!write(event)) return 2;
         }
     }
+    if (scan) std::printf("%u\n", s.tick);
     return s.phase == Phase::match ? 0 : 1;
 }

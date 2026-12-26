@@ -1,6 +1,6 @@
 // Replay a full native pilot trace through the shipped bridge. Commands
 // come from the public opponent, and no scene or physics state is injected.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -95,13 +95,41 @@ async function play(seed, skill) {
   }
 }
 
+// Search natively first. Reproduce every rejected run through the release.
+// Keep a native failure even if a second invocation cannot reproduce it.
 const failures = []
+if (cases[0] === '--scan') {
+  assert.equal(cases.length, 3, 'use --scan FIRST_SEED LAST_SEED')
+  const [, first, last] = cases.map(Number)
+  assert.ok(Number.isInteger(first) && first >= 0 && Number.isInteger(last) &&
+    first <= last && last <= 0xffffffff)
+  cases.length = 0
+  for (let skill = 0; skill <= 2; ++skill) {
+    const rejected = []
+    let completedTicks = 0
+    for (let seed = first; seed <= last; ++seed) {
+      const run = spawnSync(program, [String(seed), String(skill), '--scan'], { encoding: 'utf8' })
+      assert.ifError(run.error)
+      assert.ok([0, 1].includes(run.status), 'native search failed')
+      if (run.status) rejected.push(seed + ':' + skill)
+      else {
+        assert.match(run.stdout, /^[1-9]\d*\s*$/)
+        completedTicks += Number(run.stdout)
+      }
+    }
+    console.log(JSON.stringify({ skill, first, last, completedTicks, rejected }))
+    cases.push(...rejected)
+    failures.push(...rejected)
+  }
+}
+
 for (const spec of cases) {
   assert.match(spec, /^\d+:[012]$/, 'expected seed:skill')
   const [seed, skill] = spec.split(':').map(Number)
   assert.ok(seed <= 0xffffffff)
   const row = await play(seed, skill)
   console.log(JSON.stringify(row))
-  if (row.native || row.expected || row.tick !== row.steps || row.phase !== 4) failures.push(spec)
+  if ((row.native || row.expected || row.tick !== row.steps || row.phase !== 4)
+    && !failures.includes(spec)) failures.push(spec)
 }
 assert.deepEqual(failures, [], 'native and WASM must reach Match without a rejected tick')

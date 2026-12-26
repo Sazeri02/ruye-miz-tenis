@@ -355,3 +355,7 @@ The ball-only comparison at `da512d7` could pass while the paddle was already mo
 ### 4 · Bound the trace reader
 
 The reader at `bdf921e` retained every command until a native match finished. Stream command and event data, preserving an incomplete record across reads. The same eight cases agreed on 606,092 ticks and the mixed builds still failed on player 1 paddle X at 3,342. Linux child peak RSS fell from 212,588 KiB to 82,808 KiB on the staged pair. Runtime was 7.45 s versus 6.37 s in these single runs under variable load. Next search a wider seed range for stalls without storing successful traces.
+
+### 5 · Search for unseen rejections
+
+The eight regression seeds at `79310f2` cannot detect new failing matches. Add `bash tests/qa/pressure.sh --scan 173 176` to cover every pilot skill over an inclusive seed interval. It runs natively and replays each rejected case through the release, preserving a failing exit status. In the known-bad candidate it found the three stalls 175:0, 176:0 and 173:1 out of twelve matches. Every one repeated its last tick through ten retries. On 956c56e the same scan completed 1,139,027 ticks without rejection. Next run the broader interval 1–192 on revised opponent heads and compare against the clean baseline.
