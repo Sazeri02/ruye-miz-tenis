@@ -1,5 +1,6 @@
 #include "ball/calibration/intercept.hpp"
 #include "ball/calibration/angles.hpp"
+#include "sensitivity.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -62,6 +63,17 @@ struct SweepTotals {
 // Counterexamples to a grid with no double bounces. Post-strike states
 // only. No claim about toss legality, wrist mechanics or measured players.
 int main() {
+    // A clear head alone cannot certify the handle.
+    tt::PlayerState pose{};
+    pose.paddle = {0,.89,-1.3};
+    assert(!sensitivity::clearTable(pose,pose));
+    pose.paddle.y = .96;
+    assert(sensitivity::clearTable(pose,pose));
+    pose.paddle = {0,.89,-1.40};
+    assert(sensitivity::clearTable(pose,pose));
+    auto turned = pose;
+    turned.rotation = {-std::sqrt(.5),0,0,std::sqrt(.5)};
+    assert(!sensitivity::clearTable(pose,turned));
     Model vacuum{};
     vacuum.air.density = 0;
     const State example{{0,tableY+radius,.45},{0,1.4,2.5},{}};

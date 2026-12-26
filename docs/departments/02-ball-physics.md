@@ -1027,3 +1027,21 @@ the next bounce. The 2,074 integrated replay commands retained their
 decision and intervention counts. Chromium matched the Wasm ball on
 32 scene submissions, peak 1.8e-13 px projection discrepancy. Next,
 audit clearance of the moving shaft in the blade interventions.
+
+## Receive 16 · Moving grip clearance
+
+With main a079f7d the new grip could enter the table even with a
+clear head. Check the grip's projected extent and swept rotational
+displacement separately, in both the pitch and vertical trials.
+The clearance test covers one contact tick only. Failure means this
+bound cannot establish separation. It does not establish a collision.
+
+Native and Wasm passed four clearance cases including a low over-table
+grip, a low behind-table grip and a moving handle. With a freshly built
+release, the +1 m/s, +9° paired comparison now admits 16/18 low cases
+on the primary grid and 18/18 on the held-out grid. All admitted lows
+still land across the five sampled air models. Both high groups retain
+the earlier losses (129 and 184). The primary ±20 ms subset has five
+certifiable low comparisons out of seven selected. Unresolved pairs are
+withheld from both numerator and denominator. Next, quantify physical
+clearance and landing margins for these low replies.

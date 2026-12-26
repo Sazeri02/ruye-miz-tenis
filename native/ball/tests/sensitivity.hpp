@@ -6,20 +6,6 @@
 namespace sensitivity {
 using namespace tt::ball;
 
-// Translate both pose endpoints so the vertical blade speed changes
-// while the centre at impact stays fixed. Re-sweep rather than editing
-// the outgoing ball. Admit only the original contact point and time.
-inline tt::paddle::Contact vertical(const State& incoming, const State& freeEnd,
-                                    tt::PlayerState a, tt::PlayerState b,
-                                    const tt::paddle::Contact& reference, double delta) {
-    a.paddle.y -= delta*reference.time;
-    b.paddle.y += delta*(fixedStep-reference.time);
-    const auto c = tt::paddle::sweepFlight(incoming,freeEnd,a,b);
-    if (!c.hit || std::abs(c.time-reference.time)>1e-8 ||
-        norm(c.point-reference.point)>1e-7) return {};
-    return c;
-}
-
 // Conservative table separation for a moving extruded ellipse. Bound
 // rotation from the starting normal by the total swept angle. If no
 // axis proves separation, withhold the result rather than assert overlap.
@@ -36,8 +22,36 @@ inline bool clearTable(const tt::PlayerState& a, const tt::PlayerState& b) {
     };
     const double ny = 2*(q.y*q.z-q.x*q.w);
     const double nz = 1-2*(q.x*q.x+q.y*q.y);
-    return std::min(a.paddle.y,b.paddle.y)>tableY+extent(ny)
-        || std::max(a.paddle.z,b.paddle.z)<-halfLength-extent(nz);
+    const double above = std::min(a.paddle.y,b.paddle.y)-tableY;
+    const double behind = -halfLength-std::max(a.paddle.z,b.paddle.z);
+    if (!(above>extent(ny) || behind>extent(nz))) return false;
+    if (!blade.includeHandle) return true;
+    // The shaft points along local -Y. Bound its support separately
+    // towards world -Y and +Z, allowing different axes for the head.
+    const double uy = 1-2*(q.x*q.x+q.z*q.z);
+    const double uz = 2*(q.y*q.z+q.x*q.w);
+    const double sweptGrip = 2*std::hypot(.186,.0181)*
+                             std::sqrt(std::max(0.,1-cosine*cosine));
+    auto grip = [&](double component) {
+        return std::max(.066*component,.186*component)+sweptGrip+1e-8+
+               .0181*std::sqrt(std::max(0.,1-component*component));
+    };
+    return above>grip(uy) || behind>grip(-uz);
+}
+
+// Translate both pose endpoints so the vertical blade speed changes
+// while the centre at impact stays fixed. Re-sweep rather than editing
+// the outgoing ball. Admit only the original contact point and time.
+inline tt::paddle::Contact vertical(const State& incoming, const State& freeEnd,
+                                    tt::PlayerState a, tt::PlayerState b,
+                                    const tt::paddle::Contact& reference, double delta) {
+    a.paddle.y -= delta*reference.time;
+    b.paddle.y += delta*(fixedStep-reference.time);
+    if (!clearTable(a,b)) return {};
+    const auto c = tt::paddle::sweepFlight(incoming,freeEnd,a,b);
+    if (!c.hit || std::abs(c.time-reference.time)>1e-8 ||
+        norm(c.point-reference.point)>1e-7) return {};
+    return c;
 }
 
 // Open a far-side blade about the X axis through the ball centre.
