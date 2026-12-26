@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { venuePalette } from '../../src/lighting/palette'
 import { soleContacts } from '../../src/lighting/soles'
@@ -471,5 +471,39 @@ it('balances warm board return independently of overhead paint exposure', () => 
   expect(mobile.g).toBeCloseTo(mapped.g)
   expect(mobile.b).toBeCloseTo(mapped.b)
   expect(sky.color.getHex()).toBe(0xeff6ff)
+  rig.dispose!()
+})
+
+it('connects both ends of each lighting bridge to its roof chord without free cable ends', () => {
+  const { ctx, scene } = fixture(960)
+  const rig = createModule(ctx)
+  const truss = scene.getObjectByName('Lighting truss') as InstancedMesh
+  truss.geometry.computeBoundingBox()
+  const matrix = new Matrix4()
+  const bounds = Array.from({ length: truss.count }, (_, i) => {
+    truss.getMatrixAt(i, matrix)
+    return truss.geometry.boundingBox!.clone().applyMatrix4(matrix)
+  })
+  const crosses = (box: Box3, x: number, y: number, z: number) =>
+    box.min.x <= x && x <= box.max.x && box.min.y <= y && y <= box.max.y &&
+    box.min.z <= z && z <= box.max.z
+  for (const z of [-5, 0, 5]) for (const x of [-1.65, 1.65]) {
+    const bridge = bounds.find(box => crosses(box, x, 7.56, z))!
+    const clamp = bounds.find(box => crosses(box, x, 9.55, z))!
+    expect(bridge).toBeDefined()
+    expect(clamp).toBeDefined()
+    const chain = bounds.filter(box => box.min.y > 7.5 && box.min.x > x - 0.2 &&
+      box.max.x < x + 0.2 && box.min.z > z - 0.2 && box.max.z < z + 0.2)
+    const reached = new Set([bridge])
+    for (const link of reached) {
+      for (const other of chain) if (link.intersectsBox(other)) reached.add(other)
+    }
+    expect(reached.has(clamp)).toBe(true)
+    const cables = chain.filter(box => box.min.y < 8 && box.max.y > 9)
+    expect(cables).toHaveLength(2)
+    for (const cable of cables) {
+      expect(chain.filter(other => other !== cable && cable.intersectsBox(other))).toHaveLength(2)
+    }
+  }
   rig.dispose!()
 })
