@@ -37,6 +37,8 @@ class Flight {
     float priorDepthSpeed{};
     float spinCue{};
     bool falling{};
+    float speedBeforeBounce{};
+    int sinceBounce{};
 
     Position estimate() const {
         const auto& last = history[count - 1];
@@ -77,6 +79,7 @@ public:
         if ((dz > .6f && priorDepthSpeed <= 0.f) || (dz < -.6f && priorDepthSpeed >= 0.f)) {
             reversal = dz > 0 ? 1 : -1;
             bounces = 0;
+            sinceBounce = 0;
             spinCue = 0;
             falling = false;
             count = 1;
@@ -84,11 +87,28 @@ public:
         }
         if (falling && dy > .08f && prev.ball.y < .105f && prev.ball.z > 0 && dz > .6f) {
             ++bounces;
-            spinCue = std::clamp((dz / std::max(.6f, priorDepthSpeed) - .92f) * 4.f, -1.f, 1.f);
+            // Either segment touching the sampled minimum can straddle
+            // impact. Compare clean segments on both sides of that interval.
+            speedBeforeBounce = priorDepthSpeed;
+            if (count >= 3) {
+                const auto& a = history[count - 3];
+                const auto& b = history[count - 2];
+                speedBeforeBounce = (b.ball.z - a.ball.z) / float(b.seconds - a.seconds);
+            }
+            sinceBounce = 1;
             // Do not fit a single curve through an impulse.
             count = 1;
             history[0] = prev;
             falling = false;
+        } else if (sinceBounce && sinceBounce < 4) {
+            ++sinceBounce;
+            if (sinceBounce == 2) {
+                float ratio = dz / std::max(.6f, speedBeforeBounce);
+                spinCue = std::clamp((ratio - .92f) * 4.f, -1.f, 1.f);
+                // Refit from the first fully post-impact segment.
+                count = 1;
+                history[0] = prev;
+            }
         }
         if (dy < -.08f) falling = true;
         if (std::abs(dz) > .6f) priorDepthSpeed = dz;
@@ -101,7 +121,7 @@ public:
     }
 
     Intercept predict(double now, float contactDepth) const {
-        if (count < 3 || bounces > 1 || priorDepthSpeed <= 0) return {};
+        if (count < (sinceBounce == 2 ? 2 : 3) || bounces > 1 || priorDepthSpeed <= 0) return {};
         auto p = history[count - 1].ball;
         auto v = estimate();
         if (v.z < .6f || v.z > 35.f || std::abs(v.x) > 30 || std::abs(v.y) > 20) return {};

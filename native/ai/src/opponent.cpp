@@ -135,7 +135,8 @@ InputCommand Opponent::step(const Snapshot& state) {
                 learnedX += ability.learning * (axis(hit.ball.x + error) - learnedX);
             }
             float gap = std::abs(desiredX - x);
-            if (hit.eta <= .078f + jitter && gap <= .70f &&
+            // Nearest fixed tick instead of always rounding the stroke late.
+            if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
                 const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
                                       std::abs(state.score[0] - state.score[1]) <= 2;

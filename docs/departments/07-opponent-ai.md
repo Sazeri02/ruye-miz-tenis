@@ -37,3 +37,17 @@ produced zero. Replacing unobservable velocity and spin left all commands
 identical. These are command tests. Ball contact and the app match path
 remain unverified until engine integration. Tuning values are provisional.
 Next measure swing timing against varied independent trajectories.
+
+### Cycle 2 · Bounce timing
+
+The fitted speed ratio used a segment containing the impact. Over 500
+sub-tick rebound placements the mean absolute error in the normalized kick
+cue was 0.13355. Using clean intervals before and after the sampled minimum
+reduced it below 0.001. Rounding the swing to the nearest tick also improved
+timing. In `tests/ai/timing.cpp`, 665 valid independent 1.2 kHz trajectories
+per level yielded 338 / 445 / 519 swings within 20 ms of the nominal 78 ms
+lead for club / advanced / elite, up from 329 / 443 / 517. Mean absolute
+errors were 24.60 / 17.43 / 12.86 ms. The release and adapter smoke passed.
+This test estimates an apparent kick after visible bounces only. Fast balls
+often require commitment before the delayed observation of a bounce.
+Next test reach, recovery and short balls against moving roots.
