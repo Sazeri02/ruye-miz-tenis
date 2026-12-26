@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { decode } from '../../src/app/engine'
+import { decode, supportsCompetition } from '../../src/app/engine'
+import { restartSeed } from '../../src/app/tournamentHost'
 import { createLoop } from '../../src/app/loop'
 
 function packet() {
@@ -68,4 +69,61 @@ test('menu remains responsive without ticks and rematch resets between frames', 
   loop.advance(24000)
   expect(frames).toEqual([0, 4, 4, 4, 4, 8, 0])
   expect(calls).toBe(0)
+})
+
+test('fixture seed is applied once at the frame boundary and never leaks to exhibition', () => {
+  const resets: number[] = []
+  const loop = createLoop({
+    reset(seed) {
+      resets.push(seed)
+      return decode(packet()).state
+    },
+    step() { throw new Error('Should remain paused') },
+  }, [], 7)
+  loop.setPaused(true)
+  loop.restart(0xffffffff)
+  expect(resets).toEqual([7])
+  loop.advance(0)
+  loop.advance(100)
+  loop.restart(0)
+  loop.advance(200)
+  loop.restart()
+  loop.advance(300)
+  expect(resets).toEqual([7, 0xffffffff, 0, 7])
+})
+
+test('competition requires all five native features and accepts future capability bits', () => {
+  for (let mask = 0; mask < 32; mask++) expect(supportsCompetition(mask)).toBe(mask === 31)
+  expect(supportsCompetition(0x8000001f)).toBe(true)
+  for (const mask of [undefined, NaN, -1, 31.5, 2 ** 32 + 31]) {
+    expect(supportsCompetition(mask)).toBe(false)
+  }
+})
+
+test('a malformed seed cannot replace a pending fixture with an aliased reset', () => {
+  const resets: number[] = []
+  const loop = createLoop({
+    reset(seed) { resets.push(seed); return decode(packet()).state },
+    step() { throw new Error('Unexpected step') },
+  }, [], 0)
+  loop.restart(0xfeed1234)
+  for (const seed of [-1, 2 ** 32, 3.5, NaN, Infinity]) {
+    expect(() => loop.restart(seed)).toThrow(RangeError)
+  }
+  loop.advance(0)
+  expect(resets).toEqual([0, 0xfeed1234])
+})
+
+test('in-fixture restart uses the bound seed and leave restores exhibition', () => {
+  const root = {} as HTMLElement
+  const observer: { activeMatchId: string | null } = { activeMatchId: 'opener' }
+  const api = {
+    tournamentModule: (element: HTMLElement) => element === root ? observer : undefined,
+    fixtureSeed: (id: string) => id === 'opener' ? 0xfedcba98 : 0,
+  }
+  expect(restartSeed(api, root)).toBe(0xfedcba98)
+  expect(restartSeed(api, root, 0)).toBe(0)
+  observer.activeMatchId = null
+  expect(restartSeed(api, root)).toBeUndefined()
+  expect(restartSeed(undefined, root)).toBeUndefined()
 })

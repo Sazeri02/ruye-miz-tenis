@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
+import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
@@ -10,7 +11,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<{ createModule?: CreateModule }>(
+const factories = import.meta.glob<TournamentAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -38,12 +39,13 @@ async function boot() {
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
+  const tournament = factories['../tournament/index.ts']
   const actions = {
     setPaused(paused: boolean) {
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
-    restart() { loop.restart() }
+    restart(seed?: number) { loop.restart(restartSeed(tournament, root, seed)) }
   }
   let raf = 0
   const controller = new AbortController()
@@ -61,7 +63,18 @@ async function boot() {
       const create = factories['../' + name + '/index.ts']?.createModule
       if (create) {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
-        const extra = name === 'ui' ? { actions } :
+        if (name === 'ui') {
+          // A single controller owns the slot. Leave it dormant in the career desk.
+          const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
+            && !root.querySelector('dialog.tt-career')
+          if (factories['../ui/index.ts'].handlesTournament) {
+            modules.push(install(ctx, { actions, competition: eligible }))
+          } else {
+            modules.push(installMatchMenu(ctx, actions, install, eligible ? tournament.openTournament : undefined))
+          }
+          continue
+        }
+        const extra =
           name === 'controls' ? { tuning: { serveBufferMs: 400 } } :
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)

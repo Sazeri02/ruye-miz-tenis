@@ -1,7 +1,7 @@
 // Original one-shot models. Render off the hot path at 24 kHz and let Web Audio
 // resample at playback. Frequencies and envelopes are sound-design parameters.
 export const BANK_RATE = 24_000;
-export type Cue = 'racket' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
+export type Cue = 'racket' | 'brush' | 'rim' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
 const TAU = 2 * Math.PI;
 
 export function noise(seed: number): () => number {
@@ -95,7 +95,7 @@ function slide(out: Float32Array, random: () => number, loaded: boolean) {
 
 // Diffuse, speech-free spectator wash. Use independent seeds for each ear.
 // Crossfade the loop end into the preceding noise history at the start.
-export function audience(seed: number, seconds: number, loop: boolean) {
+export function* audience(seed: number, seconds: number, loop: boolean): Generator<void, Float32Array> {
   const overlap = loop ? BANK_RATE / 8 : 0;
   const count = Math.round(seconds * BANK_RATE);
   const data = new Float32Array(count + overlap);
@@ -104,13 +104,22 @@ export function audience(seed: number, seconds: number, loop: boolean) {
   let mid = 0;
   let air = 0;
   let swell = 0;
+  let distant = 0;
+  let seats = 0;
   for (let i = 0; i < data.length; i++) {
+    if ((i & 4095) === 4095) yield;
     const white = random();
     low += 0.044 * (white - low);
     mid += 0.24 * (white - mid);
     air += 0.55 * (white - air);
     swell += 0.00015 * (random() - swell);
-    data[i] = (mid - low + 0.12 * (air - mid)) * (0.72 + swell * 19);
+    // Distant spectators lose high frequencies behind the front rows.
+    // A small direct component retains air above the low murmur.
+    const wash = mid - low + 0.12 * (air - mid);
+    distant += 0.26 * (wash - distant);
+    seats += 0.15 * (distant - seats);
+    const murmur = loop ? 1.14 * seats + 0.55 * distant + 0.082 * wash : wash;
+    data[i] = murmur * (0.72 + swell * 19);
   }
   for (let i = 0; i < overlap; i++) {
     const weight = i / overlap;
@@ -119,15 +128,51 @@ export function audience(seed: number, seconds: number, loop: boolean) {
   return data.subarray(overlap);
 }
 
+export function finish<T>(job: Generator<void, T>): T {
+  let part = job.next()
+  while (!part.done) part = job.next()
+  return part.value
+}
+
 export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
+  return finish(renderCue(cue, seed, hard))
+}
+
+export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void, Float32Array> {
   const random = noise(seed);
-  const duration = { racket: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
-  const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
+  const duration = { racket: 0.11, brush: 0.044, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
+  // The generated wash is consumed once from left to right. Filter it in
+  // place before adding individual palms, avoiding a second 2.35 s slab.
+  const out = cue === 'applause'
+    ? yield* audience(seed + 12, duration.applause, false)
+    : new Float32Array(Math.round(duration[cue] * BANK_RATE));
   switch (cue) {
     case 'table':
     case 'racket':
       impact(out, random, cue === 'racket', hard);
       break;
+    case 'brush': {
+      // Short random slip pulses, softened to avoid a broadband click.
+      for (let i = 0; i < 5; i++) {
+        burst(out, random, 0.0005 + i * (0.0012 + random() * 0.00022),
+              0.0023, 0.49 - i * 0.057, 0.27);
+      }
+      let smooth = 0;
+      for (let i = 0; i < out.length; i++) {
+        smooth += 0.58 * (out[i]! - smooth);
+        out[i] = smooth;
+      }
+      break;
+    }
+    case 'rim': {
+      // A lighter, sharper component for wood near the rubber perimeter.
+      const tune = 1 + random() * 0.038;
+      mode(out, 1820 * tune, 0.0031, 0.28);
+      mode(out, 3860 * tune, 0.0037, 0.48, 0.00017);
+      mode(out, 5580 * tune, 0.0019, 0.34, 0.00021);
+      burst(out, random, 0, 0.0024, 0.73, 0.19);
+      break;
+    }
     case 'floor': {
       // A compliant court mat damps the shell quickly and lacks the
       // board's supporting panel. Keep a short, low compression sound.
@@ -157,28 +202,29 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
     case 'applause': {
       // Separate spectators settle into different clap intervals. A minority
       // of close claps sit over a darker, more distant non-verbal wash.
-      const crowd = audience(seed + 12, duration.applause, false);
       let body = 0;
       let upper = 0;
       let lower = 0;
       for (let i = 0; i < out.length; i++) {
-        body += 0.19 * (crowd[i]! - body);
+        if ((i & 4095) === 4095) yield;
+        body += 0.19 * (out[i]! - body);
         // A slow swell in the lower speech band behind the clapping.
         const t = i / BANK_RATE;
         upper += 0.24 * (body - upper);
         lower += 0.073 * (upper - lower);
         out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
       }
-      for (let person = 0; person < 17; person++) {
-        const step = 0.235 + 0.068 * random();
-        const level = person < 3 ? 0.82 : 0.31 + 0.13 * random();
-        const palm = 965 + 470 * random();
-        const end = 1.69 + 0.50 * random();
-        for (let t = 0.19 + 0.17 * random(); t < end; t += step + 0.032 * random()) {
+      for (let person = 0; person < 39; person++) {
+        yield;
+        const step = 0.248 + 0.079 * random();
+        const level = person < 4 ? 0.52 : 0.265 + 0.09 * random();
+        const palm = 1160 + 620 * random();
+        const end = 1.55 + 0.56 * random();
+        for (let t = 0.11 + 0.31 * random(); t < end; t += step + 0.041 * random()) {
           const volume = level * (0.9 + 0.15 * random());
-          burst(out, random, t, 0.0056, volume, 0.09);
-          burst(out, random, t + 0.0031, 0.0072, 0.64 * volume, 0.11);
-          mode(out, palm * (1 + random() * 0.065), 0.006, 0.6 * volume, t);
+          burst(out, random, t, 0.0063, volume, 0.09);
+          burst(out, random, t + 0.0031, 0.011, 0.63 * volume, 0.11);
+          mode(out, palm * (1 + random() * 0.065), 0.0056, 0.49 * volume, t);
           mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
         }
       }
@@ -187,6 +233,7 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
       let far = 0;
       for (let i = 0; i < out.length; i++) {
         const t = i / BANK_RATE;
+        if ((i & 4095) === 4095) yield;
         near += 0.65 * (out[i]! - near);
         far += 0.51 * (near - far);
         out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
@@ -194,11 +241,38 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
     }
   }
   let peak = 0;
+  let power = 0;
   for (let i = 0; i < out.length; i++) {
+    if ((i & 4095) === 4095) yield;
     const fade = Math.min(1, i / 5, (out.length - 1 - i) / 300);
     out[i] = out[i]! * fade;
     peak = Math.max(peak, Math.abs(out[i]!));
+    if (cue === 'applause') power += out[i]! ** 2;
   }
-  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = out[i]! / peak;
+  // Different hand timings can put a single unusually loud clap in one
+  // ear. Match sustained energy between channels with a hard peak bound.
+  const scale = cue === 'applause' ? Math.max(peak, Math.sqrt(power / out.length) / 0.094) : peak;
+  if (scale > 0) for (let i = 0; i < out.length; i++) {
+    if ((i & 4095) === 4095) yield;
+    out[i] = out[i]! / scale;
+  }
   return out;
+}
+
+export function clipKey(cue: Cue, hard: boolean, variation: number) {
+  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe'
+  return cue + (layers && hard ? '+' : '') + variation
+}
+
+export function renderBank() {
+  const bank = new Map<string, Float32Array>()
+  for (const cue of ['racket', 'rim', 'brush', 'table', 'floor', 'net', 'shoe', 'ui'] as const) {
+    for (let variant = 0; variant < (cue === 'ui' ? 1 : 5); variant++) {
+      for (const hard of [false, true]) {
+        const key = clipKey(cue, hard, variant)
+        if (!bank.has(key)) bank.set(key, synthesize(cue, 3659 + 4232 * variant, hard))
+      }
+    }
+  }
+  return bank
 }
