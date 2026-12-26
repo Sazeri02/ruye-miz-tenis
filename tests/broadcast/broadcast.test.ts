@@ -1049,3 +1049,129 @@ it('uses the same inside corner throughout a replay if the low sideline camera w
     expect((1 - end.y) / 2).toBeLessThan(0.756)
   }
 })
+
+it('uses the long axis of the phone for the pre-contact replay', () => {
+  const players = state(0).players
+  for (const side of [-1, 1] as const) {
+    const camera = new BroadcastRig(side).frame({
+      shot: 'approach', ball: event.position, impact: event.position, relativeTime: -0.35,
+      athletes: players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.fov).toBeLessThan(62)
+    for (const { position } of players) {
+      const crown = new Vector3(position.x, 1.9, position.z).project(camera)
+      const foot = new Vector3().copy(position).project(camera)
+      expect((crown.y - foot.y) * 422).toBeGreaterThan(140)
+      expect((1 - crown.y) / 2).toBeGreaterThan(0.16)
+    }
+  }
+})
+
+it('looks into the opening service on a phone and keeps the approach continuous through square', () => {
+  const rig = new BroadcastRig()
+  const previous = new Vector3()
+  for (let i = 0; i <= 60; ++i) {
+    const camera = rig.frame({
+      shot: 'approach', ball: event.position, impact: event.position, relativeTime: -1,
+    }, 0.48 + i * 0.01)
+    if (i === 0) expect(camera.position.z).toBeLessThan(-6)
+    else expect(camera.position.distanceTo(previous)).toBeLessThan(0.35)
+    previous.copy(camera.position)
+  }
+})
+
+it('keeps the landing in shot without an extreme portrait follow lens', () => {
+  for (const x of [-3.33, 3.33]) for (const z of [-2.08, 2.08]) {
+    const finish = { x, y: 0.032, z }
+    const players = state(0).players
+    const camera = new BroadcastRig().frame({
+      shot: 'follow', impact: event.position, relativeTime: 1.19, ball: finish, finish,
+      athletes: players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.fov).toBeLessThan(84)
+    const p = new Vector3().copy(finish).project(camera)
+    expect(Math.abs(p.x)).toBeLessThan(0.9)
+    for (const { position } of players) {
+      const crown = new Vector3(position.x, 1.9, position.z).project(camera)
+      const foot = new Vector3().copy(position).project(camera)
+      expect((crown.y - foot.y) * 422).toBeGreaterThan(96)
+    }
+  }
+})
+
+it('uses a steep portrait insert with a readable ball and room for the lower edge of the blade', () => {
+  for (const z of [-1.65, 1.3]) {
+    const impact = { x: 0.1, y: 0.95, z }
+    const camera = new BroadcastRig().frame({
+      shot: 'contact', relativeTime: 0, impact, ball: impact,
+      score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.position.y).toBeGreaterThan(4)
+    const p = new Vector3().copy(impact).project(camera)
+    expect(p.y).toBeGreaterThan(0.1)
+    expect(p.y).toBeLessThan(0.19)
+    const bottom = new Vector3(impact.x, impact.y - 0.25, z).project(camera)
+    expect(bottom.y).toBeGreaterThan(-0.62)
+  }
+})
+
+it('keeps a full throw through the tablet follow transition at both ends', () => {
+  for (const side of [-1, 1] as const) for (const z of [-3.9, 3.9]) {
+    const rig = new BroadcastRig(side)
+    const finish = { x: 0.95, y: 0.03, z }
+    for (let width = 390; width <= 930; width += 10) {
+      const camera = rig.frame({ shot: 'follow', impact: event.position, relativeTime: 0.91,
+        athletes: state(0).players, finish, ball: finish,
+        score: { top: 0.04, bottom: 0.14, right: 0.57 } }, width / 844)
+      expect(Math.hypot(camera.position.x, camera.position.z)).toBeGreaterThan(5.75)
+      const p = new Vector3().copy(finish).project(camera)
+      expect(Math.abs(p.x)).toBeLessThan(0.9)
+      expect(p.y).toBeLessThan(0.69)
+    }
+  }
+})
+
+it.each(['wide', 'player'] as const)('settles the %s vertical crop after a return behind the near player', shot => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const cue = { shot, subjects, dt: 1 / HZ, score: { top: 0.04, bottom: 0.137, right: 0.57 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  const ball = { x: -0.65, y: 0.032, z: 4.48 }
+  const before = rig.frame({ ...cue, ball }, 390 / 844)
+  const net = new Vector3(0, 0.76, 0).project(before).y
+  const after = rig.frame({ ...cue, titleBottom: 0.216 }, 390 / 844)
+  expect(Math.abs(new Vector3(0, 0.76, 0).project(after).y - net) * 422).toBeLessThan(2)
+  expect((1 - new Vector3(0, 1.9, -1.9).project(after).y) / 2).toBeGreaterThan(0.23)
+})
+
+it.each(['wide', 'player'] as const)('leads a high return toward the %s camera before the late descent', shot => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const cue = { shot, subjects, dt: 1 / HZ, score: { top: 0.04, bottom: 0.137, right: 0.57 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  let lens = 0
+  for (let i = 0; i <= 204; ++i) {
+    const t = i / 204
+    const ball = { x: 0.34 - t, y: 2.746 - 2.714 * t * t, z: 1.73 + 3.3 * t - 0.55 * t * t }
+    const camera = rig.frame({ ...cue, ball }, 390 / 844)
+    if (lens) expect(Math.abs(camera.fov - lens) * HZ).toBeLessThan(52)
+    const p = new Vector3().copy(ball).project(camera)
+    expect(Math.abs(p.y)).toBeLessThan(0.881)
+    lens = camera.fov
+  }
+  expect(lens).toBeLessThan(shot === 'player' ? 82 : 60)
+})
+
+it('keeps the top of a deep lob below the compact left score in broadcast', () => {
+  const rig = new BroadcastRig()
+  const score = { top: 0.04, bottom: 90 / 320, right: 215 / 568 }
+  for (let i = -100; i < 160; ++i) {
+    const t = i / HZ
+    const ball = { x: 0.34 - 1.04 * t, y: 2.746 - 4.6 * t * t, z: 1.73 + 3.96 * t - t * t }
+    const camera = rig.frame({ shot: 'sideline', subjects: state(0).players, score, ball, dt: 1 / HZ }, 568 / 320)
+    const rim = new Vector3().copy(ball).add(new Vector3(0, 0.02, 0)).project(camera)
+    if ((1 + rim.x) / 2 < score.right) expect((1 - rim.y) / 2).toBeGreaterThan(score.bottom + 0.024)
+    const foot = new Vector3(0.46, 0, 2.12).project(camera)
+    expect(foot.y).toBeGreaterThan(-0.88)
+  }
+})
