@@ -20,8 +20,9 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&shot=broadside&render=high');
   await page.waitForSelector('canvas[data-report]', { timeout: 90000 });
   const rows = [];
+  const scaledRows = [];
   for (let phase = 0; phase < 12; ++phase) {
-    const row = await page.evaluate(async phase => {
+    const row = await page.evaluate(async ({ phase, scaled }) => {
       const url = performance.getEntriesByType('resource').find(r => r.name.includes('/tests/render/fixture.ts')).name;
       const { motionFrame } = await import(url);
       const canvas = document.querySelector('canvas');
@@ -61,10 +62,36 @@ try {
           line: patch(333, 210, 60, 11).rms,
         };
       };
+      if (scaled) {
+        const reduced = motionFrame(phase, 'scaled');
+        if (reduced.width !== 512 || reduced.height !== 288) throw Error('Expected 80% rendering');
+        // Keep this pose's native reference local until the compositor has
+        // scaled the reduced drawing surface back to the CSS viewport.
+        window.compareDisplay = async encoded => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + encoded;
+          await image.decode();
+          const target = document.createElement('canvas');
+          target.width = image.width;
+          target.height = image.height;
+          const ctx = target.getContext('2d');
+          ctx.drawImage(image, 0, 0);
+          const data = ctx.getImageData(0, 0, 640, 360).data;
+          return measure({
+            luma(x, y) {
+              const i = 4 * (y * 640 + x);
+              return .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+            },
+          });
+        };
+      }
       return { raw: measure(raw), live: measure(live), calls: live.calls, rawCalls: raw.calls };
-    }, phase);
-    if (process.env.CAPTURE && phase % 6 === 0)
-      await page.screenshot({ path: process.env.CAPTURE + 'phase-' + phase + '.png' });
+    }, { phase, scaled: Boolean(process.env.SCALED) });
+    const path = process.env.CAPTURE && phase % 6 === 0 ? process.env.CAPTURE + 'phase-' + phase + '.png' : undefined;
+    if (process.env.SCALED) {
+      const png = await page.screenshot({ path });
+      scaledRows.push(await page.evaluate(data => window.compareDisplay(data), png.toString('base64')));
+    } else if (path) await page.screenshot({ path });
     assert.equal(row.calls, row.rawCalls);
     rows.push(row);
   }
@@ -74,6 +101,12 @@ try {
   for (const { metric, live, raw } of results) {
     if (metric === 'peak') assert.ok(live >= .98 * raw && live > 200);
     else assert.ok(live < raw, 'Expected lower live luminance RMS in ' + metric);
+  }
+  if (scaledRows.length) {
+    const mean = key => scaledRows.reduce((sum, row) => sum + row[key], 0) / scaledRows.length;
+    console.table(Object.keys(scaledRows[0]).map(metric => ({ metric, scaled: mean(metric) })));
+    assert.ok(scaledRows.every(row => row.peak > 190), 'Lost the ball in a scaled frame');
+    assert.ok(mean('court') < 12, 'Excessive scaled court error');
   }
   assert.deepEqual(errors, []);
 } finally {

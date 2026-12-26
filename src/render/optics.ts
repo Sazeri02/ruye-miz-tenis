@@ -118,9 +118,9 @@ const finish = radiance + contactPass + /* glsl */ `
         vec3 c = gl_FragColor.rgb;
         float peak = max(c.r, max(c.g, c.b));
         float detail = max(0., 1. - max(mean.r, max(mean.g, mean.b)) / max(peak, .01));
-        float rise = smoothstep(.10, .30, peak) * smoothstep(.08, .30, detail);
+        float rise = smoothstep(.29, .82, white) * smoothstep(.08, .30, detail);
         vec3 compensated = c * (1. + min(detail * 1.3, .52));
-        vec3 scaled = mix(mix(c, mean, weight * .55), compensated, rise);
+        vec3 scaled = mix(mix(c, mean, weight * .28), compensated, rise);
         filtered = mix(filtered, scaled, resample);
       }
       gl_FragColor.rgb = filtered;

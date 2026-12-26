@@ -230,9 +230,9 @@ export function profileFrame(changes?: RenderOptions) {
 
 // Twelve poses cross a drawing pixel of vertical camera motion. At each
 // pose keep geometry identical between the two live draws and the reference.
-export function motionFrame(phase: number, mode: 'raw' | 'reference' | 'live') {
+export function motionFrame(phase: number, mode: 'raw' | 'reference' | 'live' | 'scaled') {
   const locked = mode === 'reference';
-  stack.configure({ temporal: locked, smoothing: mode === 'raw' ? 0 : .65 });
+  stack.configure({ resolutionScale: mode === 'scaled' ? .8 : 1, temporal: locked, smoothing: mode === 'raw' ? 0 : .65 });
   broadside(camera, innerWidth, innerHeight);
   camera.position.z = .26;
   camera.lookAt(0, TABLE.height, 0);
