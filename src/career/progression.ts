@@ -64,6 +64,7 @@ export interface Career {
   readonly seasons: readonly SeasonRecord[]
   readonly player: Player
   readonly attributes: Attributes
+  readonly lastPractice: Attributes
   readonly energy: number
   readonly season: number
   readonly week: number
@@ -90,6 +91,7 @@ export function createCareer(profile: Player): Career {
   check(typeof style === 'string' && Object.hasOwn(starting, style), 'Unknown playing style')
   return {
     player: { name, hand, style }, attributes: { ...starting[style] }, energy: 100,
+    lastPractice: { power: 0, spin: 0, precision: 0, footwork: 0 },
     season: 1, week: 1, round: 0, sessions: 2, points: [], rank: 100, bestRank: 100,
     wins: 0, losses: 0, titles: 0, results: [], achievements: [], seasons: []
   }
@@ -99,6 +101,22 @@ function reward(c: Career, award: Award): Career {
   return c.achievements.includes(award) ? c : { ...c, achievements: [...c.achievements, award] }
 }
 export const trainingCost = { power: 26, spin: 21, precision: 17, footwork: 24, rest: -36 } as const
+function currentStop(c: Career) {
+  return (c.season - 1) * calendar.length + c.week
+}
+
+/** Advanced technique loses up to four effective levels when left out of
+ * preparation. A maintenance drill restores form without changing potential. */
+export function formPenalty(c: Career, skill: Skill): number {
+  if (c.attributes[skill] < 85) return 0
+  return Math.max(0, Math.min(4, currentStop(c) - c.lastPractice[skill] - 1))
+}
+
+export function canTrain(c: Career, practice: Practice): boolean {
+  return c.sessions > 0 && (practice === 'rest' ||
+    (c.energy >= trainingCost[practice] && (c.attributes[practice] < 99 || formPenalty(c, practice) > 0)))
+}
+
 export function prepare(c: Career, practice: Practice): Career {
   check(c.sessions > 0, 'Match due')
   check(typeof practice === 'string' && Object.hasOwn(trainingCost, practice), 'Unknown training')
@@ -107,7 +125,8 @@ export function prepare(c: Career, practice: Practice): Career {
   const next = { ...c, sessions: c.sessions - 1, energy }
   if (practice === 'rest') return next
   const level = c.attributes[practice]
-  check(level < 99, 'Skill mastered')
+  check(canTrain(c, practice), 'Skill already in peak form')
+  next.lastPractice = { ...c.lastPractice, [practice]: currentStop(c) }
   const value = Math.min(99, level + (level < 70 ? 3 : level < 85 ? 2 : 1))
   next.attributes = { ...c.attributes, [practice]: value }
   return value >= 85 ? reward(next, 'specialist') : next
@@ -115,8 +134,11 @@ export function prepare(c: Career, practice: Practice): Career {
 
 export function matchAttributes(c: Career): Attributes {
   const penalty = Math.ceil(Math.max(0, 75 - c.energy) / 5)
-  const { power, spin, precision, footwork } = c.attributes
-  return { power: power - penalty, spin: spin - penalty, precision: precision - penalty, footwork: footwork - penalty }
+  const effective = (skill: Skill) => c.attributes[skill] - penalty - formPenalty(c, skill)
+  return {
+    power: effective('power'), spin: effective('spin'),
+    precision: effective('precision'), footwork: effective('footwork')
+  }
 }
 
 export function nextMatch(c: Career) {

@@ -62,3 +62,32 @@ it('retains mixed season finishes and game totals after the recent form window r
   expect(state.seasons[0]).toEqual(first)
   expect(state.seasons[1]).toMatchObject({ points: 960, closingRank: 1, titles: 8 })
 })
+
+it('keeps preparation meaningful at the skill cap without permanently reducing trained levels', () => {
+  let state = initial()
+  const skilled = { power: 99, spin: 99, precision: 99, footwork: 99 }
+  state = { ...state, attributes: skilled }
+  for (let week = 0; week < 8; week++) state = stop(state, 0)
+  expect(state.attributes).toEqual(skilled)
+  expect(matchAttributes(state)).toEqual({ power: 95, spin: 95, precision: 95, footwork: 95 })
+  const plans = trainingPlans(state)
+  expect(plans).toHaveLength(21)
+  expect(plans.find(p => p.sessions.join() === 'spin,rest')?.effective.spin).toBe(99)
+  const sharpened = prepare(state, 'spin')
+  expect(() => prepare(sharpened, 'spin')).toThrow()
+  expect(sharpened.attributes).toEqual(skilled)
+  expect(matchAttributes(sharpened).spin).toBe(99)
+})
+
+it('ages form by completed stops only, including over the season break', () => {
+  let state = initial()
+  for (let week = 0; week < 7; week++) state = stop(state, 0)
+  state = prepare(prepare({ ...state, attributes: { ...state.attributes, spin: 98 } }, 'spin'), 'rest')
+  state = advanceRound(advanceRound(advanceRound(state, true), true), true)
+  expect(state.season).toBe(2)
+  expect(matchAttributes(state).spin).toBe(99)
+  state = stop(state, 0)
+  expect(matchAttributes(state).spin).toBe(98)
+  expect(state.attributes.spin).toBe(99)
+  expect(matchAttributes(state).precision).toBe(state.attributes.precision)
+})

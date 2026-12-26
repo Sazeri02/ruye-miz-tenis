@@ -1,5 +1,5 @@
 import { finishPoints, rankFor } from './standings'
-import { calendar, matchAttributes, prepare, rankingPoints, rounds, trainingCost } from './progression'
+import { calendar, canTrain, matchAttributes, prepare, rankingPoints, rounds, trainingCost } from './progression'
 import type { Career, Practice } from './progression'
 
 /** Preview every legal remaining sequence, including the effect of order on rest.
@@ -18,7 +18,7 @@ export function trainingPlans(state: Career) {
       return
     }
     for (const option of choices) {
-      if (option !== 'rest' && (c.energy < trainingCost[option] || c.attributes[option] === 99)) continue
+      if (!canTrain(c, option)) continue
       visit(prepare(c, option), [...sessions, option])
     }
   }
