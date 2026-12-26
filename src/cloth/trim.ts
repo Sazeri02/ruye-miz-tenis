@@ -3,7 +3,7 @@
  * travel together even when one contact point brushes the skin. Collect
  * short connected runs, ignoring densely sampled regions of ordinary cloth.
  */
-export function trimConstraint(rest: Float32Array, edges: Float32Array, fit: Float32Array,
+export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary: Uint8Array, fit: Float32Array,
   normals: Float32Array, clearance: Float32Array, weight: Float32Array, travel: number) {
   const parent = Uint32Array.from(weight, (_, i) => i)
   function root(i: number) {
@@ -27,6 +27,20 @@ export function trimConstraint(rest: Float32Array, edges: Float32Array, fit: Flo
   }
   const runs = [...sets.values()].filter(s => s.length >= 2 && s.length <= 8 &&
     s.some(i => weight[i/3] > 0))
+  // A hem may turn back inside the cuff. Look for a directly connected
+  // open edge and keep that return sewn to the closest trim cross-section.
+  const owner = new Map<number, number[]>()
+  for (const run of runs) for (const i of run) owner.set(i, run)
+  const closest = new Map<number, { run: number[], distance: number }>()
+  for (let e = 0; e < edges.length; e += 5) {
+    let a = edges[e], b = edges[e+1]
+    if (!owner.has(a)) [a,b] = [b,a]
+    const run = owner.get(a)
+    if (!run || !boundary[b/3] || owner.has(b)) continue
+    const distance = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    if (distance < (closest.get(b)?.distance ?? 0.023)) closest.set(b, { run, distance })
+  }
+  for (const [i, { run }] of closest) run.push(i)
   return function constrain(x: Float32Array) {
     for (const run of runs) {
       let dx = 0, dy = 0, dz = 0

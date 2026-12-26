@@ -43,16 +43,27 @@ function topology(geometry: BufferGeometry, scale: Vector3) {
   graph.computeVertexNormals()
   const normals = graph.getAttribute('normal').array.slice() as Float32Array
   const seen = new Set<number>()
+  const rim = new Set<number>()
   const links: number[] = []
   for (let i = 0; i < triangles.length; i++) {
     const a = triangles[i] * 3
     const b = triangles[i % 3 === 2 ? i - 2 : i + 1] * 3
     const id = Math.min(a,b) * rest.length + Math.max(a,b)
-    if (a === b || seen.has(id)) continue
+    if (a === b) continue
+    if (seen.has(id)) {
+      rim.delete(id)
+      continue
+    }
+    rim.add(id)
     seen.add(id)
     links.push(a, b, 0, 0, 0)
   }
-  return { rest, normals, particle, graph, edges: Float32Array.from(links) }
+  const boundary = new Uint8Array(rest.length/3)
+  for (const id of rim) {
+    boundary[Math.floor(id/rest.length)/3] = 1
+    boundary[(id%rest.length)/3] = 1
+  }
+  return { rest, normals, particle, graph, boundary, edges: Float32Array.from(links) }
 }
 
 const smooth = (v: number) => {
@@ -65,7 +76,7 @@ const smooth = (v: number) => {
  * limit along each fit normal approximates the body under the sewn garment.
  */
 export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry, wearer?: Mesh) {
-  const { rest, normals, particle, graph, edges } = topology(geometry, scale)
+  const { rest, normals, particle, graph, boundary, edges } = topology(geometry, scale)
   const spec = fabrics[kind]
   const count = rest.length / 3
   // Trim can be much thinner than a yarn-scale fold. In particular, two
@@ -130,7 +141,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     edges[e+4] = wb * gain
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
-  const constrainTrim = trimConstraint(rest, edges, fit, normals, clearance, weight, spec.travel)
+  const constrainTrim = trimConstraint(rest, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')

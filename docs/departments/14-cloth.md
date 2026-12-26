@@ -221,3 +221,14 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     back views retained continuous trim. The upper-arm sweep maintained
     4.21 mm minimum exterior clearance. Twenty-three tests and build
     passed. Next, resolve the inner return without thickening the hem.
+
+17. Detected open hems from the welded triangle boundary and coupled
+    each inward return to its nearest directly connected band within
+    23 mm. The same 160-frame stress run now has zero face reversals
+    relative to source and fit, with no faces shrinking below 10% of
+    their initial area, for both garments at match/full, match/distant
+    and compact/reduced. These are bind-space measurements before GPU
+    skinning. The front and rear Chromium views retain continuous trim
+    with 10.63 mm peak sleeve displacement. Exterior clearance stayed
+    above 4.0 mm in the isolated arm run. Build and 23 tests passed.
+    Next, make the orientation audit reproducible with moving peers.

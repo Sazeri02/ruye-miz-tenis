@@ -49,7 +49,7 @@ it.each(['full','distant'] as const)('keeps narrow piping together under %s reve
     for (let v = 0; v < p.count; v += 9) {
       ref.fromBufferAttribute(p,v+1).sub(origin.fromBufferAttribute(fit,v+1))
       peak = Math.max(peak, ref.length())
-      for (let j = 2; j <= 4; j++) {
+      for (let j = 0; j <= 4; j++) {
         d.fromBufferAttribute(p,v+j).sub(origin.fromBufferAttribute(fit,v+j))
         if (ref.distanceTo(d) > 0.000001) separations++
       }
