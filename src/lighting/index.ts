@@ -25,7 +25,7 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   }
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
-  renderer.toneMappingExposure = 1.06
+  renderer.toneMappingExposure = 0.90
   renderer.shadowMap.enabled = quality !== 'low'
   renderer.shadowMap.type = PCFShadowMap
 
@@ -46,7 +46,10 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   key.shadow.bias = -0.00012
   key.shadow.normalBias = 0.003
   key.shadow.radius = 2.5 * size / 1024
-  const sky = new HemisphereLight(0xe0eeff, 0xb78b82, quality === 'low' ? 0.84 : 0.55)
+  // Compensate the missing diffuse probe contribution on narrow screens.
+  const sky = quality === 'low' && !scene.environment
+    ? new HemisphereLight(0xeff6ff, 0xa67570, 2.16)
+    : new HemisphereLight(0xe0eeff, 0xb78b82, 0.55)
   rig.add(key, key.target, fill, fill.target, sky)
   const probe = !scene.environment && quality !== 'low'
     ? ceilingProbe(quality === 'high' ? 256 : 128, TABLE.height) : null

@@ -51,3 +51,15 @@ it('bounds table contacts and keeps a mobile fallback without shadow targets', (
   expect(profile.getZ(0)).toBeLessThan(contact / 4)
   rig.dispose!()
 })
+
+it('uses a matched diffuse fill only when the mobile tier has no venue probe', () => {
+  const mobile = fixture(640)
+  const lit = fixture(640)
+  lit.scene.environment = new Texture()
+  const rigs = [createModule(mobile.ctx), createModule(lit.ctx)]
+  const intensity = (scene: Scene) =>
+    Reflect.get(scene.getObjectByProperty('type', 'HemisphereLight')!, 'intensity')
+  expect(intensity(mobile.scene)).toBeGreaterThan(intensity(lit.scene))
+  expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
+  rigs.forEach(rig => rig.dispose!())
+})
