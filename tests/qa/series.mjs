@@ -7,6 +7,7 @@ const { default: init } = await import(pathToFileURL('dist/wasm/studio.mjs'))
 const wasm = await init()
 const hz = wasm._tt_hz()
 assert.equal(hz, 240)
+const repetitions = process.argv.includes('--stress') ? 128 : 8
 const totals = { ticks: 0, points: 0, games: 0, matches: 0, lets: 0, deuce: 0,
   starts: 0, longestDecisionGap: 0, contacts: 0, gameBreaks: 0, matchWins: [0, 0] }
 
@@ -48,7 +49,7 @@ function command(s, sample) {
 }
 
 function match(seed) {
-  const sample = driver(seed, PlayerInput, commandFor)
+  const sample = driver(seed % 8, PlayerInput, commandFor)
   let state = read(wasm._tt_reset(seed))
   assert.equal(state.server, seed % 2)
   assert.deepEqual(state.points, [0, 0])
@@ -58,7 +59,8 @@ function match(seed) {
   assert.equal(state.phase, 0)
   let points = [0, 0], games = [0, 0], first = state.server
   let between = false, rally = false, lastDecision = 0
-  let gameDeuce = 0
+  let resumeTick = 0
+  let matchDeuce = 0
   const completed = []
   for (let t = 1; t <= 160000; ++t) {
     const msg = 'seed ' + seed + ', tick ' + t
@@ -66,6 +68,14 @@ function match(seed) {
     assert.equal(state.tick, t, msg)
     assert.ok(t - lastDecision < hz * 20, 'no decision for 20s: ' + msg)
     totals.ticks++
+    if (resumeTick && t < resumeTick) {
+      assert.equal(state.phase, between ? 3 : 2, 'early restart: ' + msg)
+      assert.deepEqual(state.events, [], 'new event during break: ' + msg)
+    }
+    if (resumeTick === t) {
+      assert.equal(state.phase, 0, 'late restart: ' + msg)
+      resumeTick = 0
+    }
     if (between && state.phase === 0) {
       between = false
       points = [0, 0]
@@ -87,18 +97,20 @@ function match(seed) {
         totals.longestDecisionGap = Math.max(totals.longestDecisionGap, t - lastDecision)
         lastDecision = t
         rally = false
+        resumeTick = kind === 5 ? t + hz : 0
         if (kind === 6) { totals.lets++; continue }
         totals.points++
         points[side]++
         if (points[0] === points[1] && points[0] >= 10) {
           totals.deuce++
-          gameDeuce++
+          matchDeuce++
         }
         won = points[side] >= 11 && points[side] - points[1 - side] >= 2
         if (won) {
           completed.push([...points])
           games[side]++
           totals.games++
+          resumeTick += hz
           outcomes.push([7, side])
           if (games[side] === 3) {
             outcomes.push([8, side])
@@ -116,23 +128,21 @@ function match(seed) {
     if (finished) {
       assert.equal(state.phase, 4, msg)
       totals.matches++
-      console.log(JSON.stringify({ seed, games, tick: t, deuce: gameDeuce, completed }))
+      console.log(JSON.stringify({ seed, games, tick: t, deuce: matchDeuce, completed }))
       for (let j = 1; j <= hz; ++j) {
         const after = read(wasm._tt_step(1, 1, 1, 1, 1, 1, 1, 1))
         assert.deepEqual(after, { ...state, tick: t + j, events: [] }, 'terminal drift: ' + msg)
       }
       return
     }
-    if (won) assert.equal(state.phase, 3, msg)
-    if (between) assert.equal(state.phase, 3, msg)
-    if (rally) assert.equal(state.phase, 1, msg)
+    assert.equal(state.phase, between ? 3 : rally ? 1 : resumeTick ? 2 : 0, 'phase mismatch: ' + msg)
   }
   assert.fail('match did not finish for seed ' + seed)
 }
 
-for (let seed = 0; seed < 8; seed++) match(seed)
-assert.equal(totals.matches, 8)
-assert.ok(totals.games >= 24 && totals.games <= 40)
+for (let seed = 0; seed < repetitions; seed++) match(seed)
+assert.equal(totals.matches, repetitions)
+assert.ok(totals.games >= 3 * repetitions && totals.games <= 5 * repetitions)
 assert.ok(totals.points >= 11 * totals.games)
 assert.ok(totals.contacts > totals.points)
 assert.equal(totals.starts, totals.points + totals.lets)

@@ -309,3 +309,9 @@ The release passed eight fixed-cadence trials over 278,096 ticks, 341 points, 24
 Cycle 1 at `92db26f` missed deuce and near-side winners. Replaced its scheduled swings with deterministic controller intent through PlayerInput and commandFor. Movement follows ball position, the return decision latches once per approach, and production code handles shot power and eligibility. This exercises simulated controller input at the mapping boundary, without a physical gamepad.
 
 Two runs of the eight-seed release produced identical reports over 327,608 ticks, 427 points, 27 games, 1,004 contacts, three deuce ties and six near-side wins. Seed 5 played all five games. The longest gap between decisions was 1,570 ticks. The next check needs to distinguish a single-tick early restart from a normal break.
+
+### 3 · Check the clock through each point and game break
+
+Cycle 2 at `3547b78` could not distinguish an early ready state from a correct reset. Added event silence and phase checks on every tick of the 240-tick point break and 480-tick game break, plus a 128-seed stress run. A deliberately one-tick-short expected break failed at seed 0, tick 649. The production engine was unchanged.
+
+`node tests/qa/series.mjs --stress` passed 5,197,591 live ticks, 6,813 points, 421 games, 293 inter-game breaks, 72 deuce ties and 128 match results. The controlled near player won 90. No lets occurred in this run. The separate mirrored native and WASM rally fixture covered 48 lets apiece. These packet checks do not prove that a viewer sees the correct winner or totals. Next, compare the rendered match result to the ordered engine events.
