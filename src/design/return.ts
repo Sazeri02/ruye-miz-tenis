@@ -8,6 +8,7 @@ export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
   let feedDepthM = 0
+  let feedXM = 0
   let bounceTick = -1
   let earlyCandidate: number | null = null
   let earlyLoss = false
@@ -17,7 +18,7 @@ export function createReturnObserver() {
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    const result = { ...outcome, feedDepthM, contact, reading }
+    const result = { ...outcome, feedDepthM, feedXM, contact, reading }
     reading = null
     incomingTick = null
     contact = null
@@ -55,6 +56,7 @@ export function createReturnObserver() {
           if (stage === 'incoming') {
             stage = 'received'
             feedDepthM = z
+            feedXM = x
             bounceTick = event.tick
             reading = measureReceive(event, state)
           }

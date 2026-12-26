@@ -54,7 +54,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   const observer = createReturnObserver()
   const placement = createPlacementReview()
   const received = createReceiveSummary()
-  const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
+  const corners = { left: 0, right: 0, changes: 0, minimumEach: 2, redirected: 0 }
   const target = () => practiceTarget(drill, results.length, hand, challenge)
 
   function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
@@ -85,7 +85,13 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     if (outcome.kind === 'landed' && result === 'outside') {
       placement.outside(zone, outcome.x, outcome.z)
     }
-    if (result === 'target' && drill === 'switch') {
+    if (outcome.kind === 'landed' && result === 'target' && drill === 'switch') {
+      // A fixed block can follow the feed into alternating corners. Require
+      // one return from the middle or opposite side across a full lane.
+      const sign = zone.minX > 0 ? 1 : -1
+      if (sign * outcome.feedXM <= 0.10 && sign * (outcome.x - outcome.feedXM) >= 0.19) {
+        corners.redirected++
+      }
       corners[zone.minX > 0 ? 'right' : 'left']++
       if (results.at(-1) === 'target') corners.changes++
     }
@@ -99,7 +105,8 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     const complete = results.length === blockSize
     const plan = plans[drill]
     const alternated = Math.min(corners.left, corners.right) >= corners.minimumEach && corners.changes > 0
-    const needsSwitch = drill === 'switch' && !alternated
+    const needsRedirect = drill === 'switch' && alternated && corners.redirected === 0
+    const needsSwitch = drill === 'switch' && (!alternated || needsRedirect)
     const next = complete ? null : target()
     const openingCue = drill === 'switch' && next
       ? `Recover after serving. Aim your next stroke into the ${next.minX > 0 ? 'right' : 'left'} corner.`
@@ -108,7 +115,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
-      needsSwitch, placement: complete ? placement.read() : null,
+      needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue, earlyContacts, earlyCue,
       receiveSplits: complete ? received.read() : null,
       lastReceive: lastReceive && { ...lastReceive },

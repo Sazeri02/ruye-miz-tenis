@@ -426,3 +426,14 @@ attempts resolved. Touch hit 556 times. Freeze the best fixed command per
 target before evaluating 80 further seeds. Depth hit 50, touch 42, precision
 39, left 20 and right 42. Both corners selected the same control. Next,
 test whether a fixed command can earn switch mastery on varied feeds.
+
+## Practice calibration 2 · Require a redirected stroke
+
+The same fixed short block produced back-to-back switch passes in 32 of
+301 overlapping twenty-feed windows from the left and 39 from the right.
+Ten straight replies to feeds already in the requested lane also passed.
+Require one target hit from the centre or opposite side with at least
+19 cm lateral displacement. Update saved record validation since ten
+target hits can now still fail. Both fixed-input counts fell to zero,
+83 tests and build passed. Next, verify success is reachable using
+different commands selected from visible feed information.

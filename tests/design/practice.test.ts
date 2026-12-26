@@ -311,3 +311,17 @@ test('a toss without observed paddle contact does not fabricate timing', () => {
   send('table', 0, -1)
   expect(read().lastOpportunity).toBeNull()
 })
+
+test('simply following the incoming lane cannot demonstrate a change of direction', () => {
+  const { api, send, read } = session('switch')
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? 1 : -1
+    send('paddle', 1)
+    send('table', 1, 0.9, side * 0.33)
+    send('paddle')
+    send('table', 0, -1.05, side * 0.39)
+  }
+  expect(read().hits).toBe(10)
+  expect(read().passed).toBe(false)
+  expect(api.read().review?.cue).toMatch(/redirect/i)
+})

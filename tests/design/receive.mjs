@@ -31,6 +31,7 @@ try {
     session.configure({}, 'touch')
     game._tt_reset(seed)
     let bounce = null, due = Infinity
+    const trace = []
     const hold = Math.round(0.06 * HZ)
     for (let tick = 1; tick <= 900; tick++) {
       const time = tick * 1000 / HZ
@@ -45,6 +46,7 @@ try {
       const { state, events } = decode(game.HEAPF64, ptr)
       for (const event of events) {
         session.event(event, state)
+        trace.push(event)
         if (event.kind === 'table' && event.position.z > 0 && !bounce) {
           bounce = event.position
           due = tick + offset
@@ -56,7 +58,7 @@ try {
         ]))
         const score = session.read().practice.results[0]
         assert.equal(score === 'target', hits.touch)
-        return { bounce, score, hits }
+        return { bounce, score, hits, trace }
       }
       if (state.phase === 'point') break
     }
@@ -86,6 +88,29 @@ try {
       pending: heldOut.filter(r => !r).length })
   }
   console.table(comparison)
+  // Replay ten distinct first receives in order. Preserve all physical event
+  // positions and relative times, offset only the reset clocks for one block.
+  function switchBlock(trials, handedness) {
+    session.configure({ handedness }, 'switch')
+    let base = 0
+    for (const trial of trials) {
+      for (const event of trial.trace) session.event({ ...event, tick: event.tick + base })
+      base += trial.trace.at(-1).tick + 1
+    }
+    return session.read().practice
+  }
+  const optionsForSwitch = { key: 'KeyU', aim: null, depth: 'ArrowDown', offset: 15 }
+  const passive = Array.from({ length: 320 }, (_, i) => receive(i * 2 + 33, optionsForSwitch)).filter(Boolean)
+  for (const hand of ['left', 'right']) {
+    let passed = 0, consecutive = 0
+    for (let i = 0; i + 20 <= passive.length; i++) {
+      const first = switchBlock(passive.slice(i, i + 10), hand)
+      const second = switchBlock(passive.slice(i + 10, i + 20), hand)
+      if (first.passed) passed++
+      if (first.passed && second.passed) consecutive++
+    }
+    console.info({ hand, windows: passive.length - 19, passed, consecutive })
+  }
   session.dispose()
 } finally {
   await server.close()
