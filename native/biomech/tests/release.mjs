@@ -40,6 +40,10 @@ for (let run = 0; run < 2; ++run) {
       assert.ok(Math.abs(px) >= 1.0025 && pz >= .55)
     }
     assert.ok(error < 1e-9, 'Movement mismatch on tick ' + (index + 1) + ' by ' + error + ' m')
+    if (index === 3059 || index === 3599) {
+      const goalX = (index === 3059 ? sign : -sign) * 1.0025
+      assert.ok(Math.hypot(px - goalX, pz - .65) < .005, 'Missed assisted sideline approach')
+    }
     peak = Math.max(peak, error)
     if (!game._tt_engine_replay || index % 240 !== 239) return
     // Seek backwards over every block, alternating tick and half-tick

@@ -131,14 +131,30 @@ double supportBias(Motion& m, double s) {
     m.stepPhase = 0;
     return 0;
   }
+  // If braking will bring both feet down within 30 ms, finish the
+  // present interval without scheduling a transient opposite plant.
+  const double along = (m.acceleration.x * m.velocity.x + m.acceleration.z * m.velocity.z) / speed;
+  const bool settling = speed + .03 * along < .15;
+  if (m.support == Support::both && settling) return 0;
   if (m.support == Support::both || m.support == Support::flight) {
-    const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
-    m.support = s * push > 0 ? Support::left : Support::right;
+    // At the end of a depth reversal, push from the foot already
+    // carrying the load. Keep the opposite-foot rule for lateral cuts.
+    if (std::abs(m.velocity.x) <= .1 && std::abs(m.rightLoad - .5) > .05) {
+      m.support = m.rightLoad > .5 ? Support::right : Support::left;
+    } else {
+      const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
+      m.support = s * push > 0 ? Support::left : Support::right;
+    }
   }
   const bool crossing = m.gait == Gait::crossover;
   const double cadence = crossing ? 4.8 + .42 * speed : 2.4 + 1.05 * speed;
   m.stepPhase += cadence * Dt;
   if (m.stepPhase >= 1) {
+    if (settling) {
+      m.stepPhase = 0;
+      m.support = Support::both;
+      return 0;
+    }
     m.stepPhase -= 1;
     m.support = m.support == Support::left ? Support::right : Support::left;
   }
@@ -163,7 +179,7 @@ bool valid(const Motion& m) noexcept {
       && within(m.balance, 0, 1) && within(m.rightLoad, 0, 1) && within(m.forefootLoad, 0, 1)
       && within(m.forwardShift, -.056, .081) && within(m.shiftVelocity, -3, 3)
       && within(m.compression, -.1, .25) && within(m.compressionVelocity, -3, 3)
-      && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01)
+      && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01) && within(m.depthPlant, 0, 1)
       && within(m.plantTicks, 0, plantDuration) && within(m.splitTicks, 0, splitDuration)
       && within(m.strokeTicks, m.service ? 1 : 0, m.service ? serviceDuration : strokeDuration)
       && within(m.strokeDrive, 0, 1) && within(m.stepIn, 0, 1) && within(m.strokeLoad, -1, 1);
@@ -193,7 +209,12 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
     t.x = std::copysign(sideline + .03, p.x);
     t.z = s * (endLine + .12);
   } else if (s * t.z < endLine && (p.x * t.x < 0 || std::abs(p.x) < sideline)) {
-    t.z = s * (endLine + .12);
+    // Align with the end line as the lateral step clears the corner.
+    // Leave up to a centimetre of clearance so an inside-edge goal
+    // need not shed all lateral speed before the athlete steps in.
+    const double clearance = std::min(.01, (endLine - s * t.z) * .1);
+    t.x = std::copysign(std::max(std::abs(t.x), sideline + clearance), t.x);
+    t.z = s * endLine;
   }
   // Follow the displacement ray in metres before converting it to axes.
   // A separate braking law per axis pulls short diagonals off course.
@@ -201,7 +222,10 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
   const double dz = t.z - p.z;
   const double distance = norm(dx, dz);
   constexpr double a = .90 * braking;
-  const double gain = 2 * a / (std::sqrt(square(a * Dt) + 2 * a * distance) + a * Dt);
+  // Extend the braking horizon by up to one tick in the final 5 mm.
+  // This softens direction changes as a moving target passes the root.
+  const double horizon = Dt * (1 + square(std::max(0., 1 - distance / .005)));
+  const double gain = 2 * a / (std::sqrt(square(a * horizon) + 2 * a * distance) + a * horizon);
   // Use the component of velocity across that ray to redirect the push
   // when a target changes mid-stride. Taper feedback close to the target.
   const double cross = (m.velocity.x * dz - m.velocity.z * dx) / (square(distance) + .0025);
@@ -227,12 +251,13 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // release, low-speed placement and boundary braking stay immediate.
   const Vec3 raw{lateral * x / scale, 0, (s * z > 0 ? retreat : toward) * z / scale};
   const double change = norm(raw.x - m.driveRequest.x, raw.z - m.driveRequest.z);
-  if (change < .045 && norm(raw.x, raw.z) > .25) {
-    m.driveRequest.x += (raw.x - m.driveRequest.x) * Dt / .03;
-    m.driveRequest.z += (raw.z - m.driveRequest.z) * Dt / .03;
-  } else {
-    m.driveRequest = raw;
-  }
+  // Fade the filter continuously. A binary change threshold lets
+  // a smoothly drifting target alternate between lag and full drive.
+  const double cruise = std::clamp((norm(raw.x, raw.z) - .15) / .15, 0., 1.);
+  const double smooth = std::clamp((.07 - change) / (.07 - .021), 0., 1.);
+  const double lag = (1 - Dt / .03) * smooth * cruise;
+  m.driveRequest.x = raw.x + (m.driveRequest.x - raw.x) * lag;
+  m.driveRequest.z = raw.z + (m.driveRequest.z - raw.z) * lag;
   const Vec3 v = m.velocity;
   const Court court = corridor(p, v, m.driveRequest, s);
   double vx = constrain(m.driveRequest.x, p.x, court.left, court.right);
@@ -273,7 +298,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   } else {
     m.lift = 0;
   }
-  const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
+  const double opposition = (v.x - vx) * v.x + (v.z - vz) * v.z;
+  const bool stopping = opposition > 1e-7;
   const bool drivingStroke = m.strokeTicks <= strokeDuration && m.strokeTicks > 22;
   const double support = m.splitTicks > landing ? .38 : drivingStroke ? .7 : 1.;
   // Reserve the minimum velocity change needed to stay inside both
@@ -283,7 +309,27 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double bz = s * constrain(v.z * s, p.z * s, court.front, depth) - v.z;
   const double dx = vx - (v.x + bx);
   const double dz = vz - (v.z + bz);
-  const double budget = (stopping ? braking : drive * support * (.72 + .28 * m.balance)) * Dt;
+  // Spend only the part of this tick that removes incoming speed
+  // at the braking rate. The rest is a push against the new heading,
+  // limited by available support and balance even within a reversal.
+  // Transfer pressure between toes and heels before using the full
+  // depth brake. Do not soften lateral cuts or the court envelope.
+  double brakingRate = braking;
+  if (stopping) {
+    const double reversal = std::clamp(2 * v.z * (v.z - vz), 0., square(v.z)) / square(speed);
+    const double prior = v.z > 0 ? -m.acceleration.z : m.acceleration.z;
+    const double available = std::clamp(prior + drive, 1., braking);
+    brakingRate += (available - braking) * reversal;
+    // Fade the last few ticks of braking as the depth speed settles.
+    // Use a 450 m/s³ taper and retain enough drive to finish the stop.
+    constexpr double taper = 450.;
+    const double terminal = std::max(2., std::sqrt(2 * taper * std::abs(v.z - vz)));
+    brakingRate += (std::min(brakingRate, terminal) - brakingRate) * reversal;
+  }
+  const double brakeTime = stopping
+      ? std::min(Dt, opposition / (brakingRate * norm(vx - v.x, vz - v.z))) : 0.;
+  const double driveRate = drive * support * (.72 + .28 * m.balance);
+  const double budget = brakingRate * brakeTime + driveRate * (Dt - brakeTime);
   // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
   // satisfy the court bounds, so every interpolated velocity does too.
   const double d2 = square(dx) + square(dz);
@@ -297,11 +343,15 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   player.position = bound({p.x + m.velocity.x * Dt, 0, p.z + m.velocity.z * Dt}, s);
 
   const double lateralSpeed = std::abs(m.velocity.x);
+  // Hold the braking gait through a sustained slowdown. Crossing zero
+  // under a live, feasible drive is a reversal, not a settled stance.
   if (m.splitTicks) m.gait = Gait::split;
-  else if (stopping && speed > .12 && norm(vx - v.x, vz - v.z) > .045)
+  else if (stopping && speed > (m.gait == Gait::brake ? .03 : .25)
+           && norm(vx - v.x, vz - v.z) > .045)
     m.gait = Gait::brake;
   else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
-  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
+  else m.gait = speed > .03 || norm(m.velocity.x, m.velocity.z) > .03 || norm(vx, vz) > .03
+                    ? Gait::shuffle : Gait::ready;
 
   // The foot opposite the direction of acceleration supplies the push.
   const double bias = supportBias(m, s) + strokeBias(m);
@@ -355,9 +405,23 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (m.splitTicks || (!stopping && lateralSpeed > .65)) m.plantTicks = 0;
   const double retreating = std::max(0., s * m.velocity.z) / retreat;
   const double plant = std::min(1., m.plantTicks / 16.);
-  const double stance = .57 + .16 * plant + .06 * retreating;
+  // Retain knee flexion while the last step is settling. Store the
+  // incoming load through braking, then unload over the next stance.
+  // A fresh push or split takes over the support earlier.
+  if (m.splitTicks) m.depthPlant = 0;
+  else if (v.z * m.acceleration.z < 0 && std::abs(m.acceleration.z) > .5 * braking) {
+    const double load = std::clamp((std::abs(v.z) - .5) / 1.65, 0., 1.);
+    m.depthPlant = std::max(m.depthPlant, load);
+  } else {
+    const double time = speed > .2 ? .055 : .16;
+    m.depthPlant = std::max(0., m.depthPlant - Dt / time);
+  }
+  const double stance = .57 + std::max(.16 * plant, .06 * m.depthPlant) + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
-  const double crouch = .043 * effort + preparation
+  // Maintain flexion on a fast step in, even after reaching cruise
+  // speed. Blend with the braking crouch instead of summing both.
+  const double advancing = std::max(0., -s * m.velocity.z) / toward;
+  const double crouch = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant}) + preparation
                        + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
   if (!m.airborne) {
     // Limit the vertical drop before extending against the ground.
