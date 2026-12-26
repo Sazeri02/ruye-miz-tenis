@@ -232,11 +232,14 @@ export class PlayerRig {
       0.055 + 0.025 * depth,
     )
     this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
-    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    // A positive load puts weight on the racket leg. In the rig's -Z
+    // forward frame this brings the +X shoulder back with negative yaw.
+    const turn = -action.yaw
+    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * turn)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, action.yaw * 0.42, -0.185 * drive, 'YXZ')
-    this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
