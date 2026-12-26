@@ -17,7 +17,7 @@ function observer(modules, camera) {
 }
 
 const route = process.argv[2] ?? 'drive'
-assert(['drive', 'block'].includes(route), 'Expected drive or block')
+assert(['drive', 'block', 'net'].includes(route), 'Expected drive, block or net')
 const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1' },
@@ -35,7 +35,7 @@ const server = await createServer({
       if (id.endsWith('/src/audio/mix.ts')) {
         const start = 'source.start(start)'
         assert.equal(code.split(start).length, 2, 'Check mixer start scheduling')
-        return code.replace(start, start + '\nwindow.soundTrace.starts.push({tick, cue, pan, gain, rate})')
+        return code.replace(start, start + '\nwindow.soundTrace.starts.push({ ...sound })')
       }
     }
   }]
@@ -56,10 +56,13 @@ try {
   await page.waitForSelector('canvas[data-presenter]', { state: 'attached' })
   await page.clock.fastForward(20)
   await page.mouse.click(160, 90)
-  // Same two reproducible sequences as tools/reference/exchange.mjs.
-  const keys = route === 'drive'
-    ? new Map([[120, 'Space'], [1720, 'j'], [2560, 'j']])
-    : new Map([[120, 'Space'], [1720, 'u'], [2600, 'j']])
+  // Start with the same two sequences as tools/reference/exchange.mjs.
+  // A later block reaches a mesh contact on the measured engine revision.
+  const keys = {
+    drive: new Map([[120, 'Space'], [1720, 'j'], [2560, 'j']]),
+    block: new Map([[120, 'Space'], [1720, 'u'], [2600, 'j']]),
+    net: new Map([[120, 'Space'], [1740, 'u']]),
+  }[route]
   for (let ms = 0; ms < 3840; ms += 20) {
     if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
     await page.clock.fastForward(20)
@@ -82,6 +85,7 @@ try {
   assert(starts.every(s => s.gain > 0 && s.gain <= 1 && Number.isFinite(s.rate)))
   console.log({ route, contacts: physical.length, largestError,
     bladeTicks: physical.filter(e => e.kind === 'paddle').map(e => e.tick),
+    netTicks: physical.filter(e => e.kind === 'net').map(e => e.tick),
     shoes: starts.filter(s => s.cue === 'shoe').length,
     reactions: starts.filter(s => s.cue === 'applause').length })
 } finally {
