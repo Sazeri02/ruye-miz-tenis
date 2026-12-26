@@ -60,6 +60,8 @@ export class PlayerRig {
   #serviceClear = 0
   #passed = 0
   #trailing = 0
+  #crossLoad = 0
+  #withdraw = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -193,6 +195,8 @@ export class PlayerRig {
     this.#serviceClear = 0
     this.#passed = 0
     this.#trailing = 0
+    this.#crossLoad = 0
+    this.#withdraw = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -284,14 +288,51 @@ export class PlayerRig {
     }
     const reachFactor = Math.min(1, action.forward / 0.6)
     const chase = reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing
+    // Make space ahead of the sternum when the grip crosses the
+    // body on a close backhand or cut. Face the loaded shoulder
+    // toward the table and carry weight back over the stance.
+    const lane = direction * (player.position.x - player.paddle.x)
+    const acrossBody = Math.max(0, Math.min(1, (lane + 0.16) / 0.47))
+    const short = Math.max(0, Math.min(1, (0.6 - depthGap) / 0.55))
+    const space = acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
+    // A cut can arrive directly under the navel. Sit back and
+    // unweight the racket leg before the wrist reaches the waistband.
+    const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
+    const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
+    const waist = Math.max(0, Math.min(1, (0.94 - player.paddle.y) / 0.18))
+    const sit = action.stroke === 'chop' ? 1 : action.stroke === 'serve' ? 0 : waist * waist * (3 - 2 * waist)
+    const tuck = sit * centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep)
+    // As the blade crosses onto the free side, keep the pelvis
+    // centred instead of shifting it into the path of the blade.
+    const freeSide = Math.max(0, Math.min(1, (lane - 0.05) / 0.16))
+    const hipRoom = tuck * (1 - freeSide * freeSide * (3 - 2 * freeSide))
+    // A standing forehand can also finish against the shirt. Keep
+    // knee compression but shorten the step when the grip is inside.
+    const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
+    const cushion = Math.max(0, Math.min(1, (0.38 - Math.abs(lane)) / (0.38 - 0.06)))
+    const shorten = cushion * cushion * (3 - 2 * cushion) * tight * tight * (3 - 2 * tight)
+    // Reclaim space through the knees over several frames. Following
+    // a fast handle reversal directly would snap the chest backward.
+    const limit = dt * (shorten > this.#withdraw ? 12 : 5)
+    this.#withdraw += seek
+      ? shorten - this.#withdraw
+      : Math.max(-limit, Math.min(limit, shorten - this.#withdraw))
+    const step = preload * (1 - 0.82 * this.#withdraw)
+    const cross = action.stroke === 'serve' ? 0 : Math.max(space, tuck)
+    // The blade can cross the waistband in a few simulation ticks.
+    // Turn the shoulders promptly, but load the hips over a longer step.
+    const rate = cross > this.#crossLoad ? 8 : 6
+    const delta = cross - this.#crossLoad
+    this.#crossLoad += seek ? delta : Math.max(-rate * dt, Math.min(rate * dt, delta))
+    const support = this.#crossLoad
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
-    const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
+    const hinge = step * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
-      action.shift + 0.035 * drive,
+      action.shift + 0.035 * drive - 0.12 * hipRoom,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
@@ -301,8 +342,8 @@ export class PlayerRig {
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive - 0.37 * chase, 'YXZ')
-    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, -0.185 * drive - 0.37 * chase, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * cross, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
@@ -367,7 +408,7 @@ export class PlayerRig {
     this.#pole.set(
       0.63 + rear * 0.52 - 0.9 * chase,
       -1,
-      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase,
+      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross - 1.9 * shorten * preload,
     )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
@@ -437,6 +478,15 @@ export class PlayerRig {
     const gap = Math.max(0, 0.35 - target.distanceTo(crown))
     target.x -= gap
     target.y -= gap * 0.4
+    // As the chest comes forward the free shoulder catches up to
+    // the guiding hand. Let that hand lead the shoulder slightly
+    // farther out and down, before blending the prescribed toss.
+    const shoulder = this.#shoulder.copy(this.leftArm.top.position).applyQuaternion(q).add(chest)
+    const foldIn = Math.max(0, Math.min(1, (0.29 - shoulder.distanceTo(target)) / 0.18))
+    const extend = foldIn * foldIn * (3 - 2 * foldIn)
+    target.x -= 0.105 * extend
+    target.y -= 0.045 * extend
+    target.z -= 0.04 * extend
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
     const holding = state.server === this.side && state.phase === 'ready'

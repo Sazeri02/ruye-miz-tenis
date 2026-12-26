@@ -19,7 +19,7 @@ import { fixture } from './fixture'
 import { attempt } from './sweep'
 import { retreat, serveVariant } from './serve'
 import { lateReturn } from './late'
-import { lowReplay } from './lowReplay'
+import { findLowReplay, lowReplay } from './lowReplay'
 
 // Optional replay of a real release from the architecture WASM entry.
 interface Engine {
@@ -32,13 +32,14 @@ const depth = query.has('depth')
 const reversal = query.has('move') || depth
 const series = query.has('series')
 const sweep = query.has('sweep')
-const seed = query.has('low') ? 2 : Number(query.get('sweep') ?? 0)
 const serviceTrace = query.has('qa')
 const pole = query.has('pole')
 const bridge = Object.values(
   import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
 )[0]
 const engine = useWasm && bridge ? await (await bridge()).loadEngine() : undefined
+const low = engine && query.has('low') ? findLowReplay(engine) : undefined
+const seed = low?.seed ?? Number(query.get('sweep') ?? 0)
 const characters = Object.values(
   import.meta.glob<{ createModule: CreateModule }>('../../src/characters/index.ts', { eager: true }),
 )[0]
@@ -121,6 +122,7 @@ if (useWasm) {
   stroke.value = 'serve'
   travel.disabled = stroke.disabled = true
   tick.max = series ? '16000' : '1000'
+  if (low) tick.value = String(low.tick)
   if (!engine) throw Error('This checkout has no architecture engine adapter')
 }
 function draw() {
@@ -202,7 +204,7 @@ function draw() {
       if (query.has('serve')) Object.assign(command, serveVariant(Number(query.get('serve')), i))
       if (query.has('retreat')) Object.assign(command, retreat(i))
       if (query.has('late')) Object.assign(command, lateReturn(i, query.has('repeat')))
-      if (query.has('low')) Object.assign(command, lowReplay(i))
+      if (low) Object.assign(command, lowReplay(i, low))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)

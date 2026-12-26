@@ -5,7 +5,7 @@ import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
 import { lateReturn } from './late'
-import { lowReplay } from './lowReplay'
+import { findLowReplay, lowReplay } from './lowReplay'
 import { retreat, serveVariant } from './serve'
 
 interface Engine {
@@ -25,7 +25,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     const { default: init } = await import(/* @vite-ignore */ url)
     const wasm: Engine = await init()
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
-    let runningGap = Infinity
+    let runningGap = Infinity, torsoGap = Infinity, sleeveGap = Infinity, bodyGap = Infinity
     const axis = new Vector3(), base = new Vector3(), arm = new Vector3()
     let worst = 0,
       drift = 0,
@@ -87,7 +87,18 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             armGap = Math.min(armGap, clearance(palm, elbow))
             fingerGap = Math.min(fingerGap, clearance(palm, fingers))
           }
-          if (travel && rig.side === 0 && rig.motion.stroke === 'forehand') {
+          const running = travel && rig.side === 0 && rig.motion.stroke === 'forehand'
+          // The forearm can intersect the abdomen while grip error is zero.
+          // Also measure the upper sleeve, missed by the free-hand check.
+          const returning = rig.side === 0 && tick > 155 && rig.motion.stroke !== 'serve'
+          if (returning) {
+            rig.leftArm.top.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
+            sleeveGap = Math.min(sleeveGap, clearance(elbow, base))
+            rig.hips.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
+            rig.chest.getWorldPosition(axis).sub(blade).applyQuaternion(inverse)
+            bodyGap = Math.min(bodyGap, clearance(base, axis))
+          }
+          if (running || returning) {
             // Compare against the finite segment from the hips to the
             // chest. Below the waistband the axis must stop at the hips.
             rig.hips.getWorldPosition(base)
@@ -97,7 +108,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             for (let j = 0; j <= 20; j++) {
               point.lerpVectors(arm, target, j / 20).sub(base)
               const t = Math.max(0, Math.min(1, point.dot(axis) / axis.lengthSq()))
-              runningGap = Math.min(runningGap, point.addScaledVector(axis, -t).length())
+              const distance = point.addScaledVector(axis, -t).length()
+              if (running) runningGap = Math.min(runningGap, distance)
+              if (returning) torsoGap = Math.min(torsoGap, distance)
             }
           }
           const gap = rig.rightArm.end.getWorldPosition(point).distanceTo(rig.gripTarget)
@@ -121,6 +134,12 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       expect(Number.isFinite(runningGap)).toBe(true)
       expect(runningGap).toBeGreaterThan(0.125)
     }
+    console.info({ torsoGap, sleeveGap, bodyGap })
+    expect(Number.isFinite(bodyGap)).toBe(true)
+    expect(bodyGap).toBeGreaterThan(0.115)
+    expect(Number.isFinite(torsoGap) && Number.isFinite(sleeveGap)).toBe(true)
+    expect(torsoGap).toBeGreaterThan(0.125)
+    expect(sleeveGap).toBeGreaterThan(0.085)
     expect(armGap).toBeGreaterThan(0.04)
     expect(fingerGap).toBeGreaterThan(0.03)
     expect(closest).toBeGreaterThan(0.145)
@@ -299,19 +318,28 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
     const animation = createModule({ scene: new Scene() } as StudioContext)
     const rig = animation.rigs[0]
-    let { state } = packet(wasm._tt_reset(2))
+    const replay = findLowReplay({
+      reset: seed => packet(wasm._tt_reset(seed)).state,
+      step: c => packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)),
+    })
+    let { state } = packet(wasm._tt_reset(replay.seed))
     animation.frame!(state, 0, 0)
     const wrist = new Vector3(), elbow = new Vector3(), point = new Vector3()
     const inverse = new Quaternion()
     let bladeGap = Infinity, grip = 0, low = Infinity
-    for (let tick = 1; tick <= 516; tick++) {
-      const c = lowReplay(tick)
+    for (let tick = 1; tick <= replay.tick + 15; tick++) {
+      const c = lowReplay(tick, replay)
       animation.input!(c, state)
       const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve))
       state = step.state
       for (const e of step.events) animation.event!(e, state)
       animation.frame!(state, 1 / HZ, 0)
-      if (tick < 488) continue
+      if (tick < replay.tick - 13) continue
+      if (tick === replay.tick) {
+        expect(state.phase).toBe('rally')
+        expect(state.players[0].paddle.y).toBeLessThan(0.78)
+        expect(state.ball.position.z - state.players[0].position.z).toBeGreaterThan(0.7)
+      }
       const player = state.players[0]
       rig.rightArm.end.getWorldPosition(wrist)
       rig.rightArm.middle.getWorldPosition(elbow)
@@ -326,7 +354,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
         bladeGap = Math.min(bladeGap, Math.hypot(radial, axial))
       }
     }
-    console.info({ bladeGap, low, grip })
+    console.info({ replay, bladeGap, low, grip })
     expect(low).toBeLessThan(0.65)
     expect(bladeGap).toBeGreaterThan(0.025)
     expect(grip).toBeLessThan(1e-5)
