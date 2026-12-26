@@ -112,3 +112,4 @@ export function createModule(ctx: StudioContext): VisualEffects {
   scenes.set(ctx.scene, module);
   return module;
 }
+export { selectReviewFrame } from './review';

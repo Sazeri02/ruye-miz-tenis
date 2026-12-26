@@ -243,3 +243,7 @@ The first review step preserved live detail but showed eleven beads even after a
 ## Cycle 3 · Contact memory
 
 With paddle, table, net and floor events recorded, only the final floor contact suppressed shutter exposure during review. The three preceding contact frames each changed eleven red samples in the controlled approach view. Remember 64 distinct impact ticks, including events between presented frames. After the change all four contact frames matched the sharp image and both adjacent paddle frames still changed eleven samples. Inspected the approach view. Twenty-two tests and TypeScript passed. Next exercise sub-tick playback rates and the actual broadcast review selector.
+
+## Cycle 4 · Broadcast edit speed
+
+Replayed the seed-zero WASM rally through the broadcast selector, arena, court light, match ball, materials and renderer in Chromium at 640×360. Applying a constant rate of one changed 113 red samples with a peak of 43 at tick 317 during the close slow-motion angle. The optional selectReviewFrame adapter selects the pose once and derives the local shutter speed from the edit, clearing it when the director resumes live. All five slow contact views now matched the sharp pass. Tick 338 still changed ten samples at peak eleven on the follow angle. No lost core samples. Inspected both angles. Twenty-three tests and TypeScript passed. Next compare the sub-tick clock with interpolated ball position.
