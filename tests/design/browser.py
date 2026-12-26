@@ -99,6 +99,7 @@ def replay(page):
         const { trainingSession } = await import('/tests/design/session.mjs')
         const controls = await import('/src/controls/index.ts')
         const training = trainingSession(engine, { createModule }, controls, 0)
+        const delayed = [0, 3].map(seed => trainingSession(engine, { createModule }, controls, seed, 35))
         const session = createModule({ root: document.createElement('div') })
         function run(swing) {
           engine.reset(0)
@@ -128,19 +129,25 @@ def replay(page):
         }
         const matches = [run(-1).match.played, run(-1).match.played]
         session.configure({ guidance: 'practice' }, 'depth')
-        const attempts = [run(-1), run(399)]
+        // A bounded release sweep includes an early miss, low fault,
+        // off-target legal return and deep target on the integrated serve.
+        const attempts = [-1, 359, 369, 379, 389, 399].map(run)
         const blocks = attempts.map(run => run.practice.results)
         const expected = attempts.map(run => [run.expected])
         session.dispose()
-        return { matches, blocks, expected, training }
+        return { matches, blocks, expected, training, delayed }
       }
     """)
     print(data)
     assert data["matches"] == [1, 1], data
     assert len(data["training"]["blocks"]) >= 2 and not data["training"]["staleReady"], data
+    for delayed in data["delayed"]:
+        assert delayed["points"] > 32 and not delayed["staleReady"], data
+        assert delayed["received"] >= 16 and delayed["receiveWins"] < delayed["received"] / 2, data
+        assert delayed["level"] == "club", data
+    assert {r["basis"] for r in data["delayed"]} == {"points", "receive"}, data
     assert data["blocks"] == data["expected"], data
-    assert data["blocks"][0][0] in ("miss", "fault"), data
-    assert data["blocks"][1][0] in ("target", "outside"), data
+    assert {row[0] for row in data["blocks"]} == {"miss", "fault", "target", "outside"}, data
 
 
 if __name__ == "__main__":

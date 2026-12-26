@@ -804,3 +804,59 @@ Concurrent Vite test runners competed for port 24678. Turn off the unused WebSoc
 ## Integrated serves 3 · Browser bounce check
 
 An Arrow Down tap on the wide app produced a longer bounce that the former either-band check accepted. Add topspin, which placed all 192 deliveries in the calibrated close band across held durations and lateral targets. Require an actual close opening bounce. Chromium at 640×360 and 390×844 recorded a close serve, a legal reply and a playable practice feed after keyboard restart. In each private engine replay the three depth scores were 2, 2 and 6 at points 8, 18 and 28 with zero stale readiness. Selection still uses the session API. Next check the release and the difficulty review after a one-sided loss.
+
+## Difficulty 1 · Split service roles
+
+PR #96 release validation passed on 37cd949 with 885 release QA tests and three skips. The production browser checked desktop, portrait, pause and restart. The old service comparison showed only overall scores. Add --pressure to measure 16 seeds per service choice and score receiving points independently. On 80 WASM matches the stationary player lost every match 0–3. Of 25 with concentrated third-ball losses and a strong separate deficit on receive, 21 withheld a lower-level suggestion. Next test a conservative independent receiving check.
+
+## Difficulty 2 · Check the opposite role
+
+The opening guard blocked 21 strong receiving deficits because removing third-ball losses left fewer than 20 points. Require 16 or more official receiving points, a deficit larger than 2.576 times the square root of their count, and agreement between the current and pooled result. This can only offer one lower step. All 47 match tests passed after four failed before the change. Replaying 80 WASM matches gave 72 lower suggestions instead of 51 and none higher. All 25 broad deficits were recognized. The 72 native rematch results matched byte for byte. Next measure false suggestions with a controlled single weakness.
+
+## Difficulty 3 · Isolate service weakness
+
+The WASM block sweep contained no balanced opponents. Add a fixed-seed best-of-five stopping-rule test with official service alternation. One side always loses their service point before a legal third ball. With 50% chance on receive there were four lower and ten higher suggestions over 1,024 matches per side, below the 5% ceiling. With 15% chance on receive the counts were 755 lower and only 33 higher. All four tests passed with zero wrong directions. Next require evidence of productive exchanges before addressing the promotion gap.
+
+## Difficulty 4 · Corroborate promotion
+
+The previous rule only recognized short samples in one direction. Check both roles with a conservative margin. For promotion only count wins on serve after a legal reply and a legal third ball, against the total service count. Three tests failed before the change. All 57 match and pressure checks passed. The strong deficit pair now yielded 755 and 772 suggestions, up from 755 and 33, while the balanced pair stayed below 1.4% in both directions. Native results for the 72 matches did not change. Next check whether two distinct opening patterns can defeat each other’s guards.
+
+## Difficulty 5 · Paired opening bias
+
+A 33–5 result made of 16 unanswered serves and 17 failed third balls triggered a change for either winner. Each pattern was incorrectly supporting the other. Exclude the two disjoint groups of opening wins together. Both cases now retain practice advice and no level suggestion. The 148 design tests and the unchanged native rematch table passed. Next check the user-facing reasons for a change after a concentrated loss.
+
+## Difficulty 6 · Explain the recommendation
+
+A lower suggestion removed all access to the third-ball correction. Provide a review with its own basis, wins, count, concise reason and optional practice focus. A pooled example shows 54/80 over two matches and a receiving case shows 2/18 while preserving the recovery cue. Two new tests failed before the change. All 57 match tests and type checking now pass. Next verify the counts inside an actual on-page WASM match.
+
+## Difficulty 7 · End-to-end browser sample
+
+The on-page practice fixture stopped before the match result. Observe the same events in a separate match session and finish with two block timings. Wide and portrait Chromium both showed a 66-point neutral result without advice and a 35-point loss with 2/17 on receive, Club as an option and a practice focus. Across 32 Node WASM sessions the checks covered 1,483 points and 96 blocks with zero stale readiness. Next check whether the short native seed list hides false or reversed suggestions.
+
+## Difficulty 8 · Starting role and rematches
+
+Eight seeds per pairing produced too few same-level matches to detect a rare suggestion. Add four independent series per pairing with real first-server checks and verify the winner, point margin, reported sample and prompt spacing. The new 288 matches produced 20,808 points. Rematches yielded 18 suggestions when starting on serve and 19 when starting on receive in unequal pairings, none reversed. There was one suggestion in 96 equal matches, with 87/214 points over three Elite matches. Independent match reviews produced 14 suggestions for unequal and zero for equal pairings. The original 72-match table was identical. Next independently check evidence on all 80 fixed-control pressure matches.
+
+## Difficulty 9 · Held keyboard input
+
+The old service sweep played isolated command packets with no preparation frames. Add --held to drive one PlayerInput over each match and independently check every receiving and point sample. Both 80-match runs ended in straight-game losses. With continuous 14-tick blocks there were 77 lower options and none higher. Isolated 60 ms blocks gave 72 lower and none higher. Identical serves and complete sample checks passed. Next separate the 1.67 ms duration difference from preparation to identify the cause.
+
+## Difficulty 10 · Separate hold duration
+
+The continuous and replay fixtures differed in hold time and preparation at once. Add a matched-duration command, assert physical release equality and compare every match record. With 14 ticks the two 80-match runs matched byte for byte at 377 wins in 3,017 points. Against the 60 ms replay 57 summaries and seven level prompts differed. One comparison withheld an option at 4/18 while granting it at 5/20. Next assess the discontinuity across 19 and 20 observations without changing the full-match confidence standard.
+
+## Difficulty 11 · Consistent evidence across match lengths
+
+A twentieth receive changed the rule even though performance had improved from 4/18 to 5/20. Apply the same 2.576 margin to the opposite role for all third-ball recommendations. The boundary regression now passes. All 151 design tests passed. At balanced receive the controlled trials went from 4 and 14 suggestions to 0 and 4 per 1,024. Severe deficits still yielded 729 and 745. All 288 native review rows stayed unchanged. The 80-match replays offered 71 lower options for 60 ms and 74 for 14 ticks without any higher. Next validate the release and recheck browser behavior before synchronization.
+
+## Difficulty 12 · Stationary block asymmetry
+
+A continuous control probe across seeds 16–31 won 528/714 points at full left and 4/532 at full right. Separate opening feeds, then hold each feed constant across five aims and four release delays. All 1,280 WASM trials checked actual keyboard commands against the configured margin and verified event-based outcomes. Of the 64 unique feeds 47 arrived on the right and 17 on the left. Releasing after 15 ticks gave 46 legal left-aim blocks, all from the right, and none at full right with 54 wide samples. The three other delays yielded 44/2, 39/5 and 5/1 legal left/right pairs. Next distinguish angles from upper-body reach with the same feeds.
+
+## Difficulty 13 · Footwork and direction
+
+A stationary experiment alone could not separate movement from aim. Add --steps to compare a lateral step to either side on the first tick after the bounce. Verify identical observations across the 3,840 WASM trials. At delay 25 with full right aim, movement left raised successful returns of left-side feeds from 1/17 to 10/17. Right-side feeds stayed at 1/47. The result is specific to this controlled timing and the current native profile. Desktop and portrait browser checks on the latest runtime still passed. Next compare behavior on the next integrated build.
+
+## Difficulty 14 · Integrated checkpoint 8c8f392
+
+The updated serve turned the fixed tick-399 replay into a fault and changed seed zero to a full-point explanation. Use six fixed timings and delayed releases on seeds zero and three. At 640×360 Chromium now confirmed all four result types and both evidence paths, including 6/39 match points and 2/19 receiving points. On the integrated build 372/384 close serves earned legal replies. The extended 288 native matches gave 40 aligned suggestions and zero equal-pair suggestions over 20,421 points. The 80 held-input matches and equal-duration replay matched exactly, with 70 lower options and no higher. Next verify portrait, the release and the published tree.

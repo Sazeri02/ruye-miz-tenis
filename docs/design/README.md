@@ -352,9 +352,10 @@ After the match, first check for unanswered winning deliveries in both
 bands together, then individually. Next check for the losing server
 repeatedly losing before landing the third shot on a playable reply.
 Each pattern requires at least eight wins for the match winner and at
-least 80% of deliveries in the relevant sample. Exclude these wins
-and check whether the remaining lead exceeds 1.96 times the square
-root of the remaining point count with at least 20 points left.
+least 80% of deliveries in the relevant sample. For unanswered serves
+exclude opening wins and require the remaining lead to exceed 1.96
+times the square root of at least 20 remaining points. For a third-ball
+weakness use the opposite service role as described below.
 If evidence elsewhere is insufficient, show `serviceAdvice.cue` for
 unanswered serves or `thirdBallAdvice.cue` for a follow-up weakness
 and break rematch pooling. Keep the official outcome unchanged.
@@ -519,3 +520,80 @@ The combination of engine e78884f and AI 5e761b6 on a079f7d provided
 motivates trying a deeper block after repeated own-side bounces.
 No raw shot or power is changed. The sample does not justify prescribing
 the same release instant for all feeds.
+
+## Difficulty after a one-sided opening
+
+Run `node tests/design/service.mjs --pressure` for 16 full WASM matches
+per delivery choice. Read the opponent's reply and block from a stationary
+position. Count points by server independently of the review. The separate
+`tests/design/pressure.test.ts` fixture controls receive success while one
+player always loses their service point on the third ball.
+
+When both concentrated opening patterns occur, subtract both sets of
+winning points together before testing for a wider advantage. The points
+come from different servers. For a third-ball weakness alone, apply the
+same rule to short and long matches. Allow a suggestion if the opposite
+service role has at least 16 points with a margin above 2.576
+times the square root of the count. A lower option uses the player's
+deficit on receive. A higher option counts only service wins after a
+legal reply and third ball against all points served. Both require the
+current and pooled point samples to support the step. Neither can change
+the opponent automatically.
+
+Show `match.difficultyReview.cue` alongside the optional level suggestion.
+The review is null without a suggestion. Its basis is `points` for the
+pooled match sample, `receive` for all points received this match or
+`rallyOnServe` for wins after a legal third ball out of all points served
+this match. The optional `focus` keeps a specific correction available
+when a level suggestion replaces standalone third-ball advice. Counts
+refer to the stated sample and can exceed the recent 32-point window.
+
+## Starting role and opponent calibration
+
+For a wider sample, run `build/design/series --extended > build/design/extended`
+and pass that file to `node tests/design/series.mjs build/design/extended --extended`.
+Add `--rematch` for four independent eight-match sessions per skill pairing.
+The first server comes from the actual serve event. Check that the even
+and odd seed groups really alternate. Validate every suggestion against
+its reported sample, the official winner and point margin and the rule
+against consecutive prompts. A reversal in this report compares a proposed
+step with the CPU skill order. A CPU can beat a stronger player. Use the
+rate over a distribution of seeds when reviewing balance.
+
+For a continuous keyboard comparison run `node tests/design/service.mjs --held`.
+Use one PlayerInput for a whole match, tap serve and hold the block for 14
+ticks before releasing it 35 ticks after the bounce. Verify that the service
+input still matches the isolated command, then check every reported receiving
+and point count against the full event sequence. The isolated comparison
+uses a 60 ms block. At 240 Hz the continuous press is about 58 ms, so the
+two trials also differ slightly in hold duration.
+
+Use `--matched` instead of `--pressure` to replay a block charged for
+exactly 14 ticks without preparation frames. Compare it with `--held`
+to isolate preparation. Add `--details` to each run to print the
+per-match results as a JSON array on the last line, in the same order.
+The held version also verifies that every release has the expected
+aim, spin and power within floating point tolerance.
+
+## Direction and incoming lane
+
+Run `node tests/design/lanes.mjs` on the integrated build. Compare 64
+opening feeds for each of five keyboard aim settings and four release
+delays in ticks. Each paired trajectory through the receiving bounce
+must match in tick, position and velocity. The aim column uses the
+requested stick fraction, with the actual command subject to the normal
+control margin. Half aim uses the precision key. Keep the player stationary
+and hold the block for 14 ticks.
+
+Read fromLeft and fromRight as legal returns by incoming side. Mean X
+covers legal landings only, in metres. Wide and long describe the first
+observed sample below table contact height after the stroke. These labels
+are diagnostic estimates and can overlap, with wide counted first. They
+do not affect scoring. A net touch followed by a legal landing remains
+legal. Do not infer handedness or physical controller latency from the
+keyboard results.
+
+Pass `--steps` to compare stationary play with holding A or D starting
+one tick after the near bounce. Match the input through the bounce
+across every timing, aim and movement choice. This is a controlled
+comparison of the available response, not an estimate of human reactions.

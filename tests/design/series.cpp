@@ -1,10 +1,16 @@
 // Optional integration fixture. The engine owns every point and match outcome.
 #include "engine/engine.hpp"
 #include <cstdio>
+#include <cstring>
 
-int main() {
+int main(int argc, char** argv) {
     using namespace tt;
-    constexpr int matches = 8;
+    const bool extended = argc == 2 && std::strcmp(argv[1], "--extended") == 0;
+    if (argc != 1 && !extended) {
+        std::fprintf(stderr, "Usage: series [--extended]\n");
+        return 1;
+    }
+    const unsigned matches = extended ? 32 : 8;
     const char* kinds[] = {"paddle", "table", "net", "floor", "serve", "point", "let", "game", "match"};
     for (int near = 0; near < 3; ++near)
     for (int far = 0; far < 3; ++far)

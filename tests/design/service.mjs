@@ -1,4 +1,4 @@
-// Integrated deterministic service benchmark. No scripted near stroke after the serve.
+// Integrated deterministic service benchmark. Opening trials stop at the first point.
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import init from '../../public/wasm/studio.mjs'
@@ -9,6 +9,7 @@ const server = await createServer({
 })
 try {
   const { PlayerInput, keyboardLayout, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
@@ -117,15 +118,25 @@ try {
   }
   console.table(rows)
   console.table(observed)
-  if (process.argv.includes('--matches')) {
+  // In held mode send preparation, release and idle samples from one
+  // controller for the entire match. Keep command replay for comparison.
+  const held = process.argv.includes('--held')
+  const matched = process.argv.includes('--matched')
+  const pressure = held || matched || process.argv.includes('--pressure')
+  if (pressure || process.argv.includes('--matches')) {
+    const holdTicks = 14
+    const holdMs = held || matched ? holdTicks * 1000 / HZ : 60
     const player = new PlayerInput()
     player.button('keyboard', 'KeyU', keyboardLayout.KeyU, true, 0)
-    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, 60)
-    const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
+    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, holdMs)
+    const block = commandFor(player.sample(holdMs), { phase: 'rally', server: 1 })
     assert.ok(block.swing)
     const matches = []
+    const evidence = {}
+    const seeds = pressure ? 16 : 4
     for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ'], ['alternate', null]]) {
-      for (const seed of [0, 1, 2, 3]) {
+      for (let seed = 0; seed < seeds; seed++) {
+        const input = new PlayerInput()
         const alternate = depth === 'alternate'
         const serve = keyboard([alternate ? 'ArrowDown' : depth, trim], 0)
         const longer = keyboard(['ArrowUp', 'KeyQ'], 0)
@@ -135,8 +146,30 @@ try {
         let incoming = false, next = Infinity
         let points = 0, wins = 0
         for (let tick = 1; tick <= 200000; tick++) {
+          const ready = state.phase === 'ready' && state.server === 0
           const delivery = alternate && served % 2 ? longer : serve
-          const c = state.phase === 'ready' && state.server === 0 ? delivery : tick === next ? block : idle
+          let c = ready ? delivery : tick === next ? block : idle
+          if (held) {
+            const time = tick * 1000 / HZ
+            const press = (code, down) => input.button('keyboard', code, keyboardLayout[code], down, time)
+            if (ready) {
+              const keys = alternate && served % 2 ? ['ArrowUp', 'KeyQ']
+                : [alternate ? 'ArrowDown' : depth, trim].filter(Boolean)
+              for (const key of keys) press(key, true)
+              press('Space', true)
+              press('Space', false)
+              for (const key of keys.reverse()) press(key, false)
+            }
+            if (tick === next - holdTicks) press('KeyU', true)
+            if (tick === next) press('KeyU', false)
+            c = commandFor(input.sample(time), state)
+            if (ready) assert.deepEqual(c, delivery)
+            // Subtracting two long-running clock values can lose precision.
+            if (tick === next) {
+              assert.ok(Math.abs(c.power - block.power) < 1e-10)
+              assert.deepEqual({ ...c, power: block.power }, block)
+            }
+          }
           const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
           const frame = decode(game.HEAPF64, ptr)
           state = frame.state
@@ -152,6 +185,7 @@ try {
             if (event.kind === 'let' || event.kind === 'point') {
               next = Infinity
               incoming = false
+              if (held) input.cancel()
             }
             if (event.kind === 'point') {
               points++
@@ -178,12 +212,48 @@ try {
             points - served >= 20 && wins - served <= 0.6 * (points - served)) {
           assert.ok(m.serviceAdvice)
         }
+        if (pressure) {
+          // Cross-check against the points actually won while receiving.
+          // Count by service role even if an opening was too short to classify.
+          const key = [depth ?? 'neutral', trim ?? 'flat'].join('/')
+          const row = evidence[key] ??= {
+            matches: 0, swept: 0, receivePoints: 0, receiveWins: 0, lower: 0, higher: 0,
+            isolated: 0, broad: 0, withheld: 0, closeOutside: 0,
+          }
+          const played = points - served
+          const won = wins - serviceWins
+          const lead = played - 2 * won
+          assert.equal(!!m.difficultyReview, !!m.suggestedDifficulty)
+          if (m.difficultyReview?.basis === 'receive') {
+            assert.equal(m.difficultyReview.wins, won)
+            assert.equal(m.difficultyReview.played, played)
+            assert.ok(m.difficultyReview.focus)
+            assert.equal(m.suggestedDifficulty, 'club')
+          } else if (m.difficultyReview?.basis === 'points') {
+            assert.equal(m.difficultyReview.wins, wins)
+            assert.equal(m.difficultyReview.played, points)
+          }
+          const concentrated = m.followUp.serving.thirdBallLosses >= Math.max(8, 0.8 * served)
+          const broad = played >= 16 && lead > 2.576 * Math.sqrt(played)
+          row.matches++
+          row.receivePoints += played
+          row.receiveWins += won
+          row.swept += +(state.games[0] === 0)
+          row.lower += +(m.suggestedDifficulty === 'club')
+          row.higher += +(m.suggestedDifficulty === 'elite')
+          row.isolated += +(concentrated && !broad)
+          row.broad += +(concentrated && broad)
+          row.withheld += +(concentrated && broad && m.thirdBallAdvice !== null)
+          row.closeOutside += +(concentrated && Math.abs(lead) <= 1.96 * Math.sqrt(played) && !!m.suggestedDifficulty)
+          assert.ok(won >= 0 && won <= played)
+        }
         matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
           ...m.followUp.serving, games: state.games.join('–'), cause: m.thirdBallAdvice ? m.thirdBallAdvice.cause ?? 'mixed third' : m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }
-    console.table(matches)
+    console.table(pressure ? evidence : matches)
+    if (process.argv.includes('--details')) console.info(JSON.stringify(matches))
   }
   practice.dispose()
   coach.dispose()

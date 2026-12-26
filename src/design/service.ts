@@ -111,13 +111,18 @@ export function createOpeningReview() {
     return remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)
   }
 
-  function thirdBallAdvice(winner: Side, played: number, nearWins: number) {
+  function concentratedThirdBalls(server: Side) {
+    const row = sides[server]
+    const deliveries = row.close.played + row.beyond.played
+    return row.thirdBallLosses >= Math.max(8, deliveries * 0.8) ? row.thirdBallLosses : 0
+  }
+
+  function thirdBallAdvice(winner: Side) {
     const server: Side = winner === 0 ? 1 : 0
     const row = sides[server]
     const { thirdBallLosses } = row
     const deliveries = row.close.played + row.beyond.played
-    if (thirdBallLosses < 8 || thirdBallLosses < deliveries * 0.8 ||
-        supportedElsewhere(winner, played, nearWins, thirdBallLosses)) return null
+    if (!concentratedThirdBalls(server)) return null
     const losses = { ...row.losses }
     const cause = (Object.keys(losses) as ThirdBallLoss[]).find(kind => losses[kind] * 2 > thirdBallLosses) ?? null
     const cue = server === 1
@@ -146,7 +151,10 @@ export function createOpeningReview() {
       bands[name].unreturnedWins >= 8 && bands[name].unreturnedWins >= bands[name].played * 0.8)
     if (!band) return null
     const { unreturnedWins } = bands[band]
-    if (supportedElsewhere(winner, played, nearWins, unreturnedWins)) return null
+    // These wins occur on opposite serves. Neither opening pattern can be
+    // the evidence for a matched advantage outside the other.
+    const openingWins = unreturnedWins + concentratedThirdBalls(winner === 0 ? 1 : 0)
+    if (supportedElsewhere(winner, played, nearWins, openingWins)) return null
     const cue = band === 'mixed'
       ? winner === 0
         ? 'You won directly on serves of both lengths. Practise building a rally after the serve.'
