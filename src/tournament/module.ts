@@ -1,6 +1,52 @@
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import type { GameScore, Tournament } from './tournament'
 import { gameWinner, validateScore } from './draw'
+import type { Tour } from './tour'
+import { playerStep } from './player'
+
+const registered = new WeakMap<StudioContext, TournamentModule>()
+
+/** Resolve the instance already receiving events from the architecture loop. */
+export function tournamentModule(ctx: StudioContext) {
+  return registered.get(ctx)
+}
+
+export interface PlayerMatch {
+  readonly id: string
+  readonly round: string
+  readonly table: number
+  readonly names: readonly [string, string]
+  readonly ids: readonly [string, string]
+  readonly bestOf: 3 | 5 | 7
+}
+
+/** Bind the active player in native side order, then request a fresh native reset. */
+export function beginAppearance(
+  ctx: StudioContext,
+  tour: Tour,
+  reset: (match: PlayerMatch) => void,
+  onRecorded?: () => void,
+): PlayerMatch {
+  const module = tournamentModule(ctx)
+  if (!module) throw new Error('Tournament module not registered')
+  const step = playerStep(tour.current, tour.playerId)
+  if (step.kind !== 'play') throw new Error('No player fixture ready')
+  const { match, nearIndex, opponent } = step.appearance
+  const player = match.players[nearIndex]!
+  const request: PlayerMatch = {
+    id: match.id, round: match.round, table: match.table!,
+    names: [player.name, opponent.name], ids: [player.id, opponent.id],
+    bestOf: tour.current.event.bestOf,
+  }
+  module.bind(tour.current, match.id, nearIndex, onRecorded)
+  try {
+    reset(request)
+  } catch (error) {
+    module.cancel()
+    throw error
+  }
+  return request
+}
 
 export interface TournamentModule extends StudioModule {
   /** Bind before reset. nearIndex is stable native player 0's position in the draw. */
@@ -10,7 +56,9 @@ export interface TournamentModule extends StudioModule {
 }
 
 /** Capture game snapshots from match::publish. Side IDs remain stable across changes of end. */
-export function createModule(_ctx: StudioContext): TournamentModule {
+export function createModule(ctx: StudioContext): TournamentModule {
+  const existing = registered.get(ctx)
+  if (existing) return existing
   let active: {
     draw: Tournament
     matchId: string
@@ -24,7 +72,7 @@ export function createModule(_ctx: StudioContext): TournamentModule {
 
   function cancel() { active = null }
 
-  return {
+  const module: TournamentModule = {
     get error() { return error },
     bind(draw, matchId, nearIndex = 0, onRecorded) {
       if (active || !draw.next.some(m => m.id === matchId)) throw new Error('Match unavailable')
@@ -66,6 +114,11 @@ export function createModule(_ctx: StudioContext): TournamentModule {
       onRecorded?.()
     },
     cancel,
-    dispose: cancel,
+    dispose() {
+      cancel()
+      if (registered.get(ctx) === module) registered.delete(ctx)
+    },
   }
+  registered.set(ctx, module)
+  return module
 }

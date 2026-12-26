@@ -16,6 +16,27 @@ A separate engine can call `draw.record({matchId, games})` with terminal game sc
 4. At 5b2c594 a completed draw could seed another manually, but could not restore a season. `new Tour(playerId, field, startsAt)` schedules three weekly events. `tour.current` is the active draw, `tour.nextEvent()` reseeds only after a final and `Tour.load(tour.save())` replays every score. Call `tourSlot(storage).read()` before writing with the same slot instance. This detects prior changes but does not lock concurrent browser tabs. Ten tests and build passed. All 30 decisions in an 11-entrant tour survived individual reloads with identical draw and rankings. Truncated histories failed, quota errors and stale writes preserved the prior save. Next, check scoring against match rules and reject inconsistent native event streams.
 5. At c437ceb point counting ignored authoritative snapshots and could throw in the shared event loop. Use post-tick game snapshots, cross-check wins, side and phase, and leave invalid matches uncommitted. All 11 tests and build passed. Compiled department 08 at f63d457 separately against the baseline contract. Its 70 published events produced one reversed-side decision with scores 10–12, 12–10, 10–12. Missing, inconsistent and stale snapshots left the draw unchanged. Next, exercise the entire player route and browser persistence through a host fixture.
 
+6. The app discovers modules but keeps their event hooks in a private list. At b127766 a UI could accidentally bind a different observer. The registered instance is now shared by context and released on disposal. A host reset error releases the binding for retry. Build and 13 tests passed. In isolated Chromium 156 on the Vite root, running the host fixture once per page load completed 21 results across three events and nine reloads. The final reload retained all 1,751 points with zero page errors. The fixture supplies scripted match results. Next, verify accessibility of the progression and calendar data for the UI.
+
+## Host sequence
+
+The architecture loader calls `createModule(ctx)` once. From a later UI action, use the same context with `beginAppearance`. Bind only one mode per native match. The host must synchronously reset with the requested length and stable player order.
+
+```ts
+const step = await advanceToPlayer(tour.current, tour.playerId, runOtherTable, {
+  signal, onRecorded: persist,
+})
+if (step.kind === 'play') {
+  beginAppearance(ctx, tour, ({ names, ids, bestOf }) => {
+    resetNativeMatch({ names, ids, bestOf })
+  }, persist)
+} else {
+  showResults(step.player, step.champion)
+}
+```
+
+Call `tournamentModule(ctx)?.cancel()` before abandoning an encounter. On a fresh test origin only, run `(await import('/tests/tournament/host.ts')).runCheckpoint(localStorage)` in a Vite development page to exercise one scripted appearance. Reload and repeat for nine total appearances. Use an isolated profile because this fixture writes tournament data.
+
 ## Optional native interop check
 
 With department 08 integrated, run from the repository root.
