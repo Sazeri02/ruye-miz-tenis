@@ -1,0 +1,24 @@
+.tt-career {
+  box-sizing:border-box; width:min(480px, 100vw); height:100dvh; max-height:none; max-width:none;
+  border:0; margin:0; padding:clamp(22px, 4vw, 48px);
+  background:#081628f5; color:#edf5ff;
+  font:500 16px/1.35 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+}
+.tt-career::backdrop { background:linear-gradient(90deg,#071528 5%,transparent 97%); }
+.tt-career header,.tt-career .skills,.tt-career fieldset,.tt-career .drill { display:flex;align-items:center;justify-content:space-between;gap:8px }
+.tt-career header { font-size:12px;letter-spacing:.12em;color:#c3f75a;font-weight:700 }
+.tt-career a { color:#c6d6e5;letter-spacing:normal;font-size:14px }
+.tt-career h1 { margin:22px 0 24px;line-height:1.06;font-size:clamp(36px,4vw,58px);letter-spacing:-.04em }
+.tt-career button,.tt-career input { font:inherit; box-sizing:border-box; min-width:0; width:100%; border:1px solid #48627e;background:#11243a;color:inherit; padding:12px;border-radius:5px; }
+.tt-career button { cursor:pointer; text-transform:capitalize }
+.tt-career button:disabled { opacity:.5 }
+.tt-career button:hover, .tt-career button[aria-pressed=true] { background:#274057; border-color:#c3f75a }
+.tt-career fieldset { border:0; margin:16px 0; padding:0 }
+.tt-career legend,.tt-career label { display:block;color:#cedbea; margin:0 0 8px }
+.tt-career input { color:white;margin-top:8px }
+.tt-career .skills { text-transform:capitalize;font-size:14px; color:#cedbea;padding:10px 0 }
+.tt-career strong { font-size:24px; display:block;color:#fff }
+.tt-career button.primary { background:#c3f75a;color:#14230b;font-weight:750;margin-top:22px;text-transform:none }
+.tt-career .drill { margin-top:8px }
+.tt-career .drill span { color:#cedbea; font-size:14px;text-transform:none }
+.tt-career .warning { color:#f7aa82 }

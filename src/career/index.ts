@@ -1,3 +1,4 @@
+import { mountCareerDesk } from './desk'
 import type { StudioContext, StudioModule } from '../contracts'
 import { drawFixture, drawResult } from './draw'
 import type { CareerDraw } from './draw'
@@ -69,6 +70,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
   let active: Fixture | null = null
+  let removeDesk: (() => void) | undefined
   let disposed = false
   let drawBound = false
   let lastInputTick = -1
@@ -217,12 +219,14 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     dispose() {
       active = null
       disposed = true
+      removeDesk?.()
       if (ctx.root && instances.get(ctx.root) === module) instances.delete(ctx.root)
     }
   }
   if (ctx.root) {
     instances.get(ctx.root)?.dispose?.()
     instances.set(ctx.root, module)
+    if (ctx.canvas && new URLSearchParams(location.search).has('career')) removeDesk = mountCareerDesk(ctx.root, module)
   }
   return module
 }
