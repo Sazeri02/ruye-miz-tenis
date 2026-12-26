@@ -110,6 +110,13 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     blockMove = blockAim = blockLeft = blockRight = false;
     held.clear();
   }
+  // A replacement can reuse both the slot and model ID between two polls.
+  // Invalidate just the disconnected slot as soon as the browser reports it.
+  function disconnect(slot: number) {
+    const prefix = slot + ':';
+    if (current?.startsWith(prefix)) return cancel();
+    for (const key of idle) if (key.startsWith(prefix)) idle.delete(key);
+  }
   function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
     let pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
     if (!pad) return cancel();
@@ -167,5 +174,5 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       }
     }
   }
-  return { poll, cancel };
+  return { poll, cancel, disconnect };
 }

@@ -221,3 +221,7 @@ At 5dae8f9 a 457.5 ms browser gap discarded an otherwise valid gamepad serve bec
 ### Iteration 42 · Device accessibility, cycle 12
 
 At ef016d5 a second controller reporting pressure 0.8 without a pressed bit never prepared a service. A button already held on connection could instead become a false service after moving the stick. Apply the same pressure threshold to both handoff and activation. Both regressions passed with hysteresis 0.6 to activate, 0.4 to release. The same browser sequence now prepared at 0.76 and sent one service to the actual Wasm engine at tick 113. All 83 controls tests and both builds passed. Next inspect sustained controller intent on connection loss and reconnection with an idle pad still present.
+
+### Iteration 43 · Device accessibility, cycle 13
+
+At 8aee654 a held Serve was released by replacing its device with an identical neutral one between polls. The real browser engine emitted a 0.76 serve at tick 113. Listen for gamepaddisconnected on the owning window, discard the unplugged device and remove the listener on teardown. The same Chromium sequence now emitted no serve. The idle-device test preserved an active Loop, and the active-device test preserved keyboard movement and a fresh service. Both builds and 85 controls tests passed. Next run the complete replacement and drop-frame path together and check compatibility against the integrating branch.

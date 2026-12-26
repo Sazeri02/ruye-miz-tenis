@@ -94,6 +94,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     modal = doc.activeElement?.closest(modalSelector);
     refresh();
   }
+  function unplug(event: GamepadEvent) { pad.disconnect(event.gamepad.index); }
   function lost() { contextLost = true; refresh(); }
   function restored() { contextLost = false; refresh(); }
   function blur() { focused = false; refresh(); }
@@ -102,6 +103,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
   refresh();
   ctx.canvas.addEventListener('webglcontextlost', lost);
   ctx.canvas.addEventListener('webglcontextrestored', restored);
+  win.addEventListener('gamepaddisconnected', unplug);
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
@@ -130,6 +132,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
       disposed = true;
       ctx.canvas.removeEventListener('webglcontextlost', lost);
       ctx.canvas.removeEventListener('webglcontextrestored', restored);
+      win.removeEventListener('gamepaddisconnected', unplug);
       win.removeEventListener('blur', blur);
       win.removeEventListener('focus', focus);
       doc.removeEventListener('visibilitychange', visibility);

@@ -140,6 +140,19 @@ with sync_playwright() as pw:
     if getenv("CONTROLS_PAD"):
         p.reload()
         p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("pad.buttons[5]={pressed:true,value:1}")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] > 0")
+        # Replace the pressed device with an identical one before the next poll.
+        p.evaluate("""() => {
+          const event = new Event('gamepaddisconnected')
+          Object.defineProperty(event, 'gamepad', {value:{...pad, connected:false}})
+          window.dispatchEvent(event)
+          window.pad = {...pad, buttons:[], axes:[0,0,0,0]}
+        }""")
+        advance()
+        assert p.evaluate("calls.every(c=>!c.args[7]) && calls.at(-1).args[4] === 0")
+        print("Reused controller slot cleared a held serve.")
         p.evaluate("pad.index = 1")
         advance()
         p.evaluate("""() => {

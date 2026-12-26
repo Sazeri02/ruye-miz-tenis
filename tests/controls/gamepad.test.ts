@@ -196,3 +196,29 @@ it('treats a pressure button held at connection as occupied before stick handoff
   pad.poll([sample([]), sample([], [], 1)], 25);
   expect(p.sample(25).strike).toBeNull();
 });
+
+it('discards a held stroke if an identical replacement reuses its slot before the next poll', () => {
+  const player = new PlayerInput();
+  const pad = gamepadReader(player);
+  pad.poll([sample([])], 0);
+  player.button('keyboard', 'W', 'forward', true, 2);
+  pad.poll([sample([5])], 3);
+  pad.disconnect(0);
+  pad.poll([sample([])], 5);
+  expect(player.sample(6)).toMatchObject({ move: { y: 1 }, preparing: null, strike: null });
+  pad.poll([sample([5])], 7);
+  pad.poll([sample([])], 10);
+  expect(player.sample(10).strike?.shot).toBe('serve');
+});
+
+it('unplugging an unused pad preserves the player and forgets the disconnected slot', () => {
+  const player = new PlayerInput();
+  const pad = gamepadReader(player);
+  pad.poll([sample([]), sample([], [], 1)], 1);
+  pad.poll([sample([2]), sample([], [], 1)], 2);
+  pad.disconnect(1);
+  pad.poll([sample([]), sample([5], [], 1)], 3);
+  expect(player.sample(3).strike?.shot).toBe('loop');
+  pad.poll([sample([]), sample([], [], 1)], 4);
+  expect(player.sample(4).strike).toBeNull();
+});
