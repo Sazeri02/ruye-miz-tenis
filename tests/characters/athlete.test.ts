@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Bone, Group, Box3, Scene, Vector3 } from 'three'
+import { Bone, Group, Box3, Quaternion, Scene, Vector3 } from 'three'
 import type { Snapshot, StudioContext } from '../../src/contracts'
 import {
   createAthlete,
@@ -122,12 +122,18 @@ it('samples world-space IK after the character frame and keeps cloth tags', () =
   source.rotation.y = 0.67
   source.position.set(0.3, 0, 2)
   ref.position.set(0.32, 1.12, -0.47)
+  ref.rotation.set(0.1, 0.35, -0.3)
   source.updateMatrixWorld(true)
   scene.updateMatrixWorld(true)
   expect(
     player.bones.rightHand
       .getWorldPosition(new Vector3())
       .distanceTo(ref.getWorldPosition(new Vector3())),
+  ).toBeLessThan(1e-6)
+  expect(
+    player.bones.rightHand
+      .getWorldQuaternion(new Quaternion())
+      .angleTo(ref.getWorldQuaternion(new Quaternion())),
   ).toBeLessThan(1e-6)
   expect(player.meshes.jersey.userData.cloth).toBe('jersey')
   expect(player.meshes.shorts.userData.cloth).toBe('shorts')

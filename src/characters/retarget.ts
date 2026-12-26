@@ -51,7 +51,13 @@ export function retarget(source: Object3D, bones: AthleteBones) {
     if (joint === 'chest') offset.y = -0.13
     if (joint === 'head') offset.set(0, -0.046, -0.015)
     if (joint.endsWith('Foot')) offset.y = 0.009
-    const correction = forward.clone()
+    const correction =
+      joint === 'rightHand' ? new Quaternion() : forward.clone()
+    // RightHand already inherits the snapshot paddle orientation.
+    if (joint === 'leftHand')
+      correction.multiply(
+        new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -1.1),
+      )
     if (joint.endsWith('Arm') || joint.endsWith('Leg')) {
       // The mesh's relaxed limbs splay out, while the IK rig binds vertically.
       const child = target.children[0]

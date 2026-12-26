@@ -143,6 +143,13 @@ export function body(
       ]),
       arm,
       k.tone,
+      (p, a, i) => {
+        if (side === 'right' && i < 3) {
+          p[0] -= [0.032, 0.026, 0.012][i]
+          p[2] -= [0.026, 0.02, 0.009][i]
+        }
+        return undefined
+      },
     )
     jersey.loft(
       mirror([
@@ -165,7 +172,8 @@ export function body(
         return i === 1 || i === 5 ? k.trim : i < 3 ? k.ink : undefined
       },
     )
-    hand(skin, wrist, s, k, side === 'right')
+    if (side === 'right') gripHand(skin, k)
+    else freeHand(skin, k)
     const leg = (y: number) =>
       y > 0.707
         ? mix(thigh, 'hips', y, 0.829, 0.974)
@@ -252,15 +260,10 @@ export function body(
   }
 }
 
-function hand(
-  surface: Surface,
-  joint: Joint,
-  s: number,
-  k: Kit,
-  grip: boolean,
-) {
+function freeHand(surface: Surface, k: Kit) {
+  const joint = 'leftHand'
   const point = (x: number, y: number, z: number): Point => [
-    s * (0.305 + x),
+    0.305 + x,
     0.887 + y,
     0.02 + z,
   ]
@@ -274,16 +277,15 @@ function hand(
   for (let i = 0; i < 4; i++) {
     const z = 0.034 - i * 0.021,
       len = [0.075, 0.085, 0.079, 0.064][i]
-    const curl = grip && i !== 0
-    const bend = curl ? 0.047 : 0.01 + i * 0.004
+    const bend = 0.015 + i * 0.006
     const y = -0.077 - (i === 3 ? -0.008 : 0)
     const path = [
       point(0.006, y + 0.017, z),
       point(0.006, y, z),
       point(0.002, y - len * 0.42, z),
-      point(-bend * 0.52, y - len * (curl ? 0.55 : 0.74), z),
-      point(-bend, y - len * (curl ? 0.32 : 0.96), z),
-      point(-bend - 0.003, y - len * (curl ? 0.25 : 1), z),
+      point(-bend * 0.52, y - len * 0.74, z),
+      point(-bend, y - len * 0.96, z),
+      point(-bend - 0.003, y - len * 1, z),
     ]
     surface.cord(
       path,
@@ -306,4 +308,79 @@ function hand(
     k.tone,
     9,
   )
+}
+
+// The right-hand bone sits at the handle centre, 130 mm below the blade.
+// Keep clearance on either face for a shakehand grip, with the extended
+// index finger on the back rubber and the opposing thumb on the front.
+function gripHand(surface: Surface, k: Kit) {
+  const point = (x: number, y: number, z: number): Point => [
+    -0.305 + x / 1000,
+    0.887 + y / 1000,
+    0.02 + z / 1000,
+  ]
+  const joint = 'rightHand'
+  const tip = new Color(k.tone).multiply(new Color(0xffede3))
+  surface.oval(point(-32, -3, -8), [0.021, 0.047, 0.029], joint, k.tone, 18)
+  surface.oval(point(-26, 16, -14), [0.022, 0.029, 0.024], joint, k.tone, 14)
+  for (let i = 0; i < 3; i++) {
+    const y = 16 - 20 * i
+    const path = [
+      point(-33, y, -3),
+      point(-27, y, 13),
+      point(-14, y, 21),
+      point(2, y, 22),
+      point(16, y - 1, 16),
+      point(21, y - 1, 5),
+      point(21, y - 2, -5),
+      point(16, y - 2, -13 + i * 3),
+      point(12, y - 2, -15 + i * 3),
+      point(10, y - 2, -16 + i * 3),
+    ]
+    surface.cord(
+      path,
+      [0.013, 0.011, 0.0105, 0.01, 0.0098, 0.0092, 0.008, 0.007, 0.004, 0.0004],
+      joint,
+      k.tone,
+      10,
+    )
+    surface.oval(
+      point(23, y - 1, -6 + i * 2),
+      [0.0058, 0.006, 0.006],
+      joint,
+      tip,
+      8,
+    )
+  }
+  surface.cord(
+    [
+      point(-34, 21, 0),
+      point(-28, 32, 12),
+      point(-16, 42, 18),
+      point(7, 52, 18),
+      point(27, 59, 17),
+      point(45, 66, 16),
+      point(49, 67, 16),
+      point(51, 68, 16),
+    ],
+    [0.016, 0.013, 0.011, 0.01, 0.009, 0.007, 0.005, 0.0002],
+    joint,
+    k.tone,
+    10,
+  )
+  surface.cord(
+    [
+      point(-32, -4, -17),
+      point(-21, 10, -26),
+      point(-9, 27, -23),
+      point(4, 41, -19),
+      point(10, 52, -17),
+      point(11, 57, -16),
+    ],
+    [0.019, 0.018, 0.014, 0.011, 0.009, 0.0002],
+    joint,
+    k.tone,
+    10,
+  )
+  surface.oval(point(7, 47, -26), [0.006, 0.008, 0.002], joint, tip, 8)
 }

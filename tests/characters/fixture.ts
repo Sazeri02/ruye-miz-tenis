@@ -7,6 +7,7 @@ import {
   Color,
   Mesh,
   PlaneGeometry,
+  CylinderGeometry,
   MeshStandardMaterial,
   ACESFilmicToneMapping,
 } from 'three'
@@ -70,21 +71,39 @@ const side = query.get('side') === '0' ? 0 : 1
 const athlete = module.athletes[side]
 const controls = new OrbitControls(camera, canvas)
 const face = query.has('face')
+const grip = query.has('grip')
+if (grip) {
+  const blade = new Mesh(
+    new CylinderGeometry(0.076, 0.076, 0.013, 48),
+    new MeshStandardMaterial({ color: 0x952634 }),
+  )
+  const shaft = new Mesh(
+    new CylinderGeometry(0.013, 0.014, 0.106, 24),
+    new MeshStandardMaterial({ color: 0xc48c59 }),
+  )
+  blade.rotation.x = Math.PI / 2
+  blade.position.y = 0.13
+  for (const m of [blade, shaft]) {
+    m.castShadow = m.receiveShadow = true
+    athlete.bones.rightHand.add(m)
+  }
+}
 const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
-const radius = face ? 0.84 : 4.1
+const radius = grip ? 0.72 : face ? 0.84 : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)
 } else {
   module.athletes[1 - side].root.visible = false
-  if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
+  if (grip) athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05
+  else if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
   else controls.target.copy(athlete.root.position).y = 0.87
   camera.position.copy(controls.target)
   camera.position.x += radius * Math.sin(angle)
   camera.position.z += radius * Math.cos(angle)
-  camera.position.y += face ? 0 : 0.14
+  camera.position.y += face || grip ? 0 : 0.14
 }
 function render() {
   renderer.render(scene, camera)

@@ -42,3 +42,12 @@ The two kit designs are original. Source frame measurements are unavailable.
    the stance at frame zero. Front, profile and rear oblique views revealed
    hanging fingers and the waist piercing the jersey. Next, fit the hand to
    the grip and inspect it with a physical handle.
+4. At 426303d the hand hung down independently of the handle. Rebuilt
+   the right palm, thumb, index and three wrapping fingers around the rig's
+   grip origin, kept paddle rotation, and relaxed the free wrist. The
+   `?rig&grip` fixture adds a 106 mm test shaft and 152 mm test disc.
+   Front and rear obliques on both players show the index and thumb on
+   opposite faces and three fingers across the shaft. These fixture props
+   are not production equipment. The IK test now also checks orientation
+   within 1 µrad. The wrist looks narrow at extreme angles. Next, address
+   the garment intersections and trim.
