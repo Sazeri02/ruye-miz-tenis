@@ -24,21 +24,30 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  function read(vertex: number, target: Vector3) {
-    if (joints.getX(vertex) !== joint || weights.getX(vertex) < 0.999) return false;
-    target.fromBufferAttribute(position, vertex).applyMatrix4(bind);
-    return true;
+  // Classify each shared vertex once. Reject triangles wholly above or
+  // below the brow before transforming their three positions and normals.
+  const low = 0.099, high = 0.112;
+  const masks = new Uint8Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    if (joints.getX(i) !== joint || weights.getX(i) < 0.999) continue;
+    const y = a.fromBufferAttribute(position, i).applyMatrix4(bind).y;
+    masks[i] = y < low ? 1 : y > high ? 2 : 3;
   }
   for (let i = 0; i < index.count; i += 3) {
-    if (!read(index.getX(i), a) || !read(index.getX(i + 1), b) || !read(index.getX(i + 2), c)) continue;
+    const ia = index.getX(i), ib = index.getX(i + 1), ic = index.getX(i + 2);
+    if (!masks[ia] || !masks[ib] || !masks[ic]) continue;
     // Uniform area sampling in barycentric coordinates avoids following the
     // head mesh's latitude rings. Every point stays within its skin triangle.
-    const u = Math.sqrt(random());
-    const v = random();
+    const area = random(), v = random();
+    if ((masks[ia] | masks[ib] | masks[ic]) !== 3) continue;
+    a.fromBufferAttribute(position, ia).applyMatrix4(bind);
+    b.fromBufferAttribute(position, ib).applyMatrix4(bind);
+    c.fromBufferAttribute(position, ic).applyMatrix4(bind);
+    const u = Math.sqrt(area);
     pose.position.copy(a).multiplyScalar(1 - u)
       .addScaledVector(b, u * (1 - v)).addScaledVector(c, u * v);
     const { x, y, z } = pose.position;
-    if (y < 0.099 || y > 0.112 || z < 0.056 || Math.abs(x) > 0.044) continue;
+    if (y < low || y > high || z < 0.056 || Math.abs(x) > 0.044) continue;
     normal.crossVectors(b.sub(a), c.sub(a)).normalize();
     if (normal.z < 0.5) continue;
     if (samples.some(({ elements: m }) =>

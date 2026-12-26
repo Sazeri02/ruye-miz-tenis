@@ -33,9 +33,11 @@ export function createEmitter(kind: Emission['kind']) {
   const transform = new Object3D();
   const direction = new Vector3();
   let cursor = 0;
+  let expires = -Infinity;
 
   function reset() {
-    for (const p of particles) p.start = -Infinity;
+    if (expires !== -Infinity) for (const p of particles) p.start = -Infinity;
+    expires = -Infinity;
     mesh.visible = false;
     mesh.count = cursor = 0;
   }
@@ -57,6 +59,7 @@ export function createEmitter(kind: Emission['kind']) {
       cursor = (cursor + 1) % capacity;
       p.start = time;
       p.life = sweat ? 0.18 + random() * 0.18 : 0.09 + random() * 0.14;
+      expires = Math.max(expires, p.start + p.life);
       p.radius = sweat ? 0.00055 + random() * 0.00065 : 0.0006 + random() * 0.0008;
       p.origin.set(origin.x, sweat ? origin.y : 0.002, origin.z);
       p.velocity.set(velocity.x, sweat ? velocity.y : 0, velocity.z)
@@ -66,6 +69,13 @@ export function createEmitter(kind: Emission['kind']) {
   }
 
   function update(time: number) {
+    if (time >= expires) {
+      if (mesh.count) {
+        mesh.count = 0;
+        mesh.visible = false;
+      }
+      return;
+    }
     let count = 0;
     const gravity = sweat ? 9.81 : 3.6;
     for (const p of particles) {
