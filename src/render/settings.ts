@@ -6,6 +6,7 @@ export interface RenderOptions {
   exposureEV?: number;
   resolutionScale?: number;
   maxPixels?: number;
+  maxDpr?: number;
   /** Budget for module-owned offscreen attachments. Excludes canvas and scene. */
   targetMiB?: number;
   shadows?: boolean;
@@ -29,11 +30,16 @@ function bounded(value: number | undefined, fallback: number, min: number, max: 
   return value !== undefined && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
+export function requestedTier(search: string): RenderTier | undefined {
+  const tier = new URLSearchParams(search).get('render');
+  return tier === 'high' || tier === 'medium' || tier === 'low' ? tier : undefined;
+}
+
 export function settings(options: RenderOptions) {
   const tier = options.tier ?? 'medium';
   const defaults = presets[tier];
   return {
-    tier, maxDpr: defaults.dpr,
+    tier, maxDpr: bounded(options.maxDpr, defaults.dpr, .25, 2),
     maxPixels: Math.floor(bounded(options.maxPixels, defaults.pixels, 1, 3840 * 2160)),
     targetBytes: bounded(options.targetMiB, 128, 8, 512) * 1024 * 1024,
     scale: bounded(options.resolutionScale, 1, .25, 1),

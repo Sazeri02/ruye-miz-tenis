@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
 import { IncompleteTarget, Optics } from './optics';
-import { commonSamples, settings, targetBytes, viewport, type RenderOptions } from './settings';
+import { commonSamples, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
@@ -15,14 +15,25 @@ export interface RenderModule extends StudioModule {
   /** Called exactly once after all simulation and camera updates, in the app's animation loop. */
   present(stillId?: StillId): void;
   stats(): {
-    width: number; height: number; hdr: boolean; samples: number;
+    tier: RenderTier; width: number; height: number; hdr: boolean; samples: number;
     fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
 
+const reports = new WeakMap<HTMLCanvasElement, RenderModule['stats']>();
+
+/** Diagnostic snapshot only. No renderer or GPU handle escapes the owning module. */
+export function readRenderStats(canvas: HTMLCanvasElement) {
+  return reports.get(canvas)?.() ?? null;
+}
+
 export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
   const { renderer, camera, scene, canvas } = ctx;
+  if (options.tier === undefined) {
+    const search = canvas.ownerDocument.defaultView?.location.search ?? '';
+    options = { ...options, tier: requestedTier(search) };
+  }
   const original = {
     clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(),
     tone: renderer.toneMapping, exposure: renderer.toneMappingExposure,
@@ -132,7 +143,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function stats() {
     return {
-      fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      tier: profile.tier, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
@@ -161,6 +172,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   function dispose() {
     if (disposed) return;
     disposed = true;
+    if (reports.get(canvas) === stats) reports.delete(canvas);
     canvas.removeEventListener('webglcontextlost', lost);
     canvas.removeEventListener('webglcontextrestored', restore);
     optics?.dispose();
@@ -179,6 +191,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   }
 
   configure({});
+  reports.set(canvas, stats);
   canvas.addEventListener('webglcontextlost', lost);
   canvas.addEventListener('webglcontextrestored', restore);
   return { resize, configure, present, stats, dispose };

@@ -44,7 +44,7 @@ try {
     ['high', 640, 360, 'shot=end&switch'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
-    ['high', 640, 360, 'shot=broadside&fault=no-hdr'],
+    ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
     ['high', 640, 360, 'shot=broadside&fault=incomplete-target'],
   ]) {
     await page.setViewportSize({ width, height });
@@ -54,6 +54,7 @@ try {
     await canvas.waitFor({ timeout: 60000 });
     const report = JSON.parse(await canvas.getAttribute('data-report'));
     assert.equal(report.error, 0);
+    if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonSamples, settings, targetBytes, viewport } from '../../src/render/settings';
+import { commonSamples, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
 
 describe('broadcast render profile', () => {
   it('applies exposure compensation in stops and clamps invalid values', () => {
@@ -75,4 +75,18 @@ it('keeps spatial filtering opt-in outside high and clamps runtime intensity', (
   expect(settings({ tier: 'high' }).smoothing).toBeGreaterThan(0);
   expect(settings({ smoothing: 2 }).smoothing).toBe(1);
   expect(settings({ smoothing: -1 }).smoothing).toBe(0);
+});
+
+it('recognizes only supported renderer overrides independently of camera choice', () => {
+  expect(requestedTier('?camera=court&render=high')).toBe('high');
+  expect(requestedTier('?render=low')).toBe('low');
+  expect(requestedTier('?render=medium')).toBe('medium');
+  expect(requestedTier('?render=ultra')).toBeUndefined();
+  expect(requestedTier('')).toBeUndefined();
+});
+
+it('accepts the performance controller pixel and DPR limits together', () => {
+  const p = settings({ tier: 'low', maxDpr: 1, maxPixels: 960 * 540 });
+  expect(viewport(1920, 1080, 3, 8192, p)).toMatchObject({ bufferWidth: 960, bufferHeight: 540 });
+  expect(viewport(640, 360, 3, 8192, p).ratio).toBe(1);
 });

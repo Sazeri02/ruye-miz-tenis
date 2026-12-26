@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
-import { createModule, framingFov, measureCourt, type RenderTier } from '../../src/render';
+import { createModule, framingFov, measureCourt, readRenderStats, type RenderTier } from '../../src/render';
 import { broadside } from './broadside';
 import { makeBall, makeCourt } from './court';
 
@@ -17,7 +17,7 @@ const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.g
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
 const stack = createModule(ctx, {
-  tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
+  tier: query.has('render') ? undefined : tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
 });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
@@ -72,7 +72,7 @@ function draw() {
     return [Math.abs(q.x), Math.abs(q.y)];
   }));
   canvas.dataset.report = JSON.stringify({
-    ...stack.stats(), ballX: (1 + p.x) * innerWidth / 2, ballY: (1 - p.y) * innerHeight / 2,
+    ...readRenderStats(canvas), ballX: (1 + p.x) * innerWidth / 2, ballY: (1 - p.y) * innerHeight / 2,
     court: measureCourt(camera, canvas.height, ball.position),
     extent, calibration, active: [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type],
     error: renderer.getContext().getError(),
