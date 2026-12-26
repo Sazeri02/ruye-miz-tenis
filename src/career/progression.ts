@@ -161,7 +161,7 @@ export function rankingPoints(c: Career): number {
   return c.points.reduce((sum, value) => sum + value, 0)
 }
 
-function closeSeason(state: Career, season: number): SeasonRecord {
+function summarizeSeason(state: Career, season: number): SeasonRecord {
   // A full season has at most eight draws of three matches, all inside the form window.
   const matches = state.results.filter(r => r.season === season)
   const finishes = matches.filter(r => !r.won || r.round === 'Final')
@@ -170,8 +170,18 @@ function closeSeason(state: Career, season: number): SeasonRecord {
     season, wins, losses: matches.length - wins, titles: finishes.filter(r => r.won).length,
     gamesWon: matches.reduce((n, r) => n + r.games[0], 0),
     gamesLost: matches.reduce((n, r) => n + r.games[1], 0),
-    points: rankingPoints(state), closingRank: state.rank, finishes
+    points: finishes.reduce((n, r) => n + r.points, 0), closingRank: state.rank, finishes
   }
+}
+
+// Points earned in a season and the latest eight ranking awards diverge
+// after rollover. Include in-progress matches without counting an early award.
+export function seasonReport(state: Career, season = state.season) {
+  check(Number.isInteger(season) && season >= 1 && season <= state.season, 'Unknown season')
+  const archived = state.seasons[season - 1]
+  const { closingRank, ...totals } = archived ?? summarizeSeason(state, season)
+  return { ...totals, rank: closingRank, complete: !!archived,
+    openingRank: state.seasons[season - 2]?.closingRank ?? 100 }
 }
 
 export function recordResult(c: Career, result: MatchResult): Career {
@@ -208,7 +218,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
     points: scores, rank, bestRank: Math.min(c.bestRank, rank),
     results: [...c.results, entry].slice(-calendar.length * rounds.length)
   }
-  if (endSeason) next = { ...next, seasons: [...c.seasons, closeSeason(next, c.season)] }
+  if (endSeason) next = { ...next, seasons: [...c.seasons, summarizeSeason(next, c.season)] }
   if (won) next = reward(next, 'first-win')
   if (title) next = reward(next, 'first-title')
   if (title && next.results.slice(-3).every(r => r.games[1] === 0)) next = reward(next, 'clean-sweep')

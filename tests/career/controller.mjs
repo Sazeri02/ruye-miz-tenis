@@ -1,3 +1,4 @@
+import { controller } from './pad.mjs'
 // Synthetic standard controller in the unmodified production app.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -11,27 +12,9 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.addInitScript(() => {
-    const pad = {
-      id: 'test', connected: true, index: 0, mapping: 'standard', axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }))
-    }
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
-  })
+  const press = await controller(page)
   await page.goto(server.resolvedUrls.local[0] + '?career')
   await page.getByText('Press A to use Alex').waitFor()
-  const press = async (button, count = 1) => {
-    for (let i = 0; i < count; i++) {
-      for (const pressed of [true, false]) {
-        const tick = await page.evaluate(({ button, pressed }) => {
-          const pad = navigator.getGamepads()[0]
-          pad.buttons[button] = { pressed, value: Number(pressed) }
-          return Number(document.querySelector('canvas[data-tick]').dataset.tick)
-        }, { button, pressed })
-        await page.waitForFunction(n => Number(document.querySelector('canvas[data-tick]').dataset.tick) > n, tick)
-      }
-    }
-  }
   await press(0)
   assert.equal(await page.getByLabel('Player name').inputValue(), 'Alex')
   await press(13, 6)
