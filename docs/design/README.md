@@ -558,3 +558,11 @@ its reported sample, the official winner and point margin and the rule
 against consecutive prompts. A reversal in this report compares a proposed
 step with the CPU skill order. A CPU can beat a stronger player. Use the
 rate over a distribution of seeds when reviewing balance.
+
+For a continuous keyboard comparison run `node tests/design/service.mjs --held`.
+Use one PlayerInput for a whole match, tap serve and hold the block for 14
+ticks before releasing it 35 ticks after the bounce. Verify that the service
+input still matches the isolated command, then check every reported receiving
+and point count against the full event sequence. The isolated comparison
+uses a 60 ms block. At 240 Hz the continuous press is about 58 ms, so the
+two trials also differ slightly in hold duration.

@@ -1,4 +1,4 @@
-// Integrated deterministic service benchmark. No scripted near stroke after the serve.
+// Integrated deterministic service benchmark. Opening trials stop at the first point.
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import init from '../../public/wasm/studio.mjs'
@@ -9,6 +9,7 @@ const server = await createServer({
 })
 try {
   const { PlayerInput, keyboardLayout, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
@@ -117,7 +118,10 @@ try {
   }
   console.table(rows)
   console.table(observed)
-  const pressure = process.argv.includes('--pressure')
+  // In held mode send preparation, release and idle samples from one
+  // controller for the entire match. Keep command replay for comparison.
+  const held = process.argv.includes('--held')
+  const pressure = held || process.argv.includes('--pressure')
   if (pressure || process.argv.includes('--matches')) {
     const player = new PlayerInput()
     player.button('keyboard', 'KeyU', keyboardLayout.KeyU, true, 0)
@@ -129,6 +133,7 @@ try {
     const seeds = pressure ? 16 : 4
     for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ'], ['alternate', null]]) {
       for (let seed = 0; seed < seeds; seed++) {
+        const input = new PlayerInput()
         const alternate = depth === 'alternate'
         const serve = keyboard([alternate ? 'ArrowDown' : depth, trim], 0)
         const longer = keyboard(['ArrowUp', 'KeyQ'], 0)
@@ -138,8 +143,25 @@ try {
         let incoming = false, next = Infinity
         let points = 0, wins = 0
         for (let tick = 1; tick <= 200000; tick++) {
+          const ready = state.phase === 'ready' && state.server === 0
           const delivery = alternate && served % 2 ? longer : serve
-          const c = state.phase === 'ready' && state.server === 0 ? delivery : tick === next ? block : idle
+          let c = ready ? delivery : tick === next ? block : idle
+          if (held) {
+            const time = tick * 1000 / HZ
+            const press = (code, down) => input.button('keyboard', code, keyboardLayout[code], down, time)
+            if (ready) {
+              const keys = alternate && served % 2 ? ['ArrowUp', 'KeyQ']
+                : [alternate ? 'ArrowDown' : depth, trim].filter(Boolean)
+              for (const key of keys) press(key, true)
+              press('Space', true)
+              press('Space', false)
+              for (const key of keys.reverse()) press(key, false)
+            }
+            if (tick === next - 14) press('KeyU', true)
+            if (tick === next) press('KeyU', false)
+            c = commandFor(input.sample(time), state)
+            if (ready) assert.deepEqual(c, delivery)
+          }
           const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
           const frame = decode(game.HEAPF64, ptr)
           state = frame.state
@@ -155,6 +177,7 @@ try {
             if (event.kind === 'let' || event.kind === 'point') {
               next = Infinity
               incoming = false
+              if (held) input.cancel()
             }
             if (event.kind === 'point') {
               points++
@@ -192,6 +215,16 @@ try {
           const played = points - served
           const won = wins - serviceWins
           const lead = played - 2 * won
+          assert.equal(!!m.difficultyReview, !!m.suggestedDifficulty)
+          if (m.difficultyReview?.basis === 'receive') {
+            assert.equal(m.difficultyReview.wins, won)
+            assert.equal(m.difficultyReview.played, played)
+            assert.ok(m.difficultyReview.focus)
+            assert.equal(m.suggestedDifficulty, 'club')
+          } else if (m.difficultyReview?.basis === 'points') {
+            assert.equal(m.difficultyReview.wins, wins)
+            assert.equal(m.difficultyReview.played, points)
+          }
           const concentrated = m.followUp.serving.thirdBallLosses >= Math.max(8, 0.8 * served)
           const broad = played >= 16 && lead > 2.576 * Math.sqrt(played)
           row.matches++

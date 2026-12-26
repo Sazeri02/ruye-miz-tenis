@@ -836,3 +836,7 @@ The on-page practice fixture stopped before the match result. Observe the same e
 ## Difficulty 8 · Starting role and rematches
 
 Eight seeds per pairing produced too few same-level matches to detect a rare suggestion. Add four independent series per pairing with real first-server checks and verify the winner, point margin, reported sample and prompt spacing. The new 288 matches produced 20,808 points. Rematches yielded 18 suggestions when starting on serve and 19 when starting on receive in unequal pairings, none reversed. There was one suggestion in 96 equal matches, with 87/214 points over three Elite matches. Independent match reviews produced 14 suggestions for unequal and zero for equal pairings. The original 72-match table was identical. Next independently check evidence on all 80 fixed-control pressure matches.
+
+## Difficulty 9 · Held keyboard input
+
+The old service sweep played isolated command packets with no preparation frames. Add --held to drive one PlayerInput over each match and independently check every receiving and point sample. Both 80-match runs ended in straight-game losses. With continuous 14-tick blocks there were 77 lower options and none higher. Isolated 60 ms blocks gave 72 lower and none higher. Identical serves and complete sample checks passed. Next separate the 1.67 ms duration difference from preparation to identify the cause.
