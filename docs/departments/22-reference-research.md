@@ -627,3 +627,12 @@ of ball-centre height 0.78 m. All 2,048 traces were unchanged when the
 observer was enabled. Of 38 clean floor misses, 32 were already beyond
 the end line and six crossed within the tick. Twelve analog and service
 tests pass. Next, resolve the six ambiguous lines with native substeps.
+
+## Analog test 07 · Resolve the edge of the table
+
+Added a native substep replay with two-endpoint agreement checks. All
+38 unobstructed floor misses were long by 3.55–161.09 mm at table
+height. Straight interpolation differed by at most 0.065 mm. Altered
+ticks, altered endpoint coordinates and trailing fields were rejected.
+Twelve Node/C++ tests passed. Next, compare later candidate timing and
+detection of short falling deliveries against this validation sample.

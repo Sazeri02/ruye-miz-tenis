@@ -92,5 +92,16 @@ export function threshold(rows) {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').map(line => JSON.parse(line))
-  console.log(JSON.stringify(process.argv[3] === '--pressure' ? threshold(rows) : report(rows), null, 2))
+  if (process.argv[3] === '--floor') {
+    for (const [id, row] of rows.entries()) {
+      const hit = row.events.findIndex(e => e.kind === 'paddle' && e.side === 1)
+      if (hit < 0 || row.events[hit + 1]?.kind !== 'floor') continue
+      const e = row.events[hit]
+      const c = row.crossing
+      if (!c || !e.bracket) throw Error('Missing descending bracket at row ' + id)
+      const {x, y, z, vx, vy, vz, wx, wy, wz} = e.bracket.after
+      console.log(id, 'floor', row.events[hit+1].tick - e.tick, x, y, z, vx, vy, vz,
+        wx, wy, wz, c.tick - e.tick, ...c.from, ...c.to)
+    }
+  } else console.log(JSON.stringify(process.argv[3] === '--pressure' ? threshold(rows) : report(rows), null, 2))
 }

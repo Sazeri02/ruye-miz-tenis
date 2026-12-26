@@ -134,3 +134,29 @@ inside the sidelines on both samples. For 32, both Z samples were
 beyond the end line. The other six straddled the line. The interpolated
 excess ranged from 3.55 to 161.06 mm with median 51.31 mm. Check
 subtick motion on the six ambiguous cases before labeling every shot.
+
+## Resolve the end-line crossing in the native solver
+
+```sh
+node tools/reference/analog.mjs --validate > "$PRIVATE/paired.jsonl"
+node tools/reference/signs.mjs "$PRIVATE/paired.jsonl" --floor > "$PRIVATE/floor.txt"
+g++ -std=c++17 -O2 -I native tools/reference/landing.cpp -o "$PRIVATE/landing"
+"$PRIVATE/landing" --plane < "$PRIVATE/floor.txt"
+```
+
+Only cases with a floor immediately following the receiving contact
+qualify. The native replay checks the first event and tick and requires
+the horizontal coordinates of both samples to agree with WASM within
+1e−8 m. It evaluates the native flight integrator at fractional times,
+bisecting the vertical crossing 32 times. Output columns give the
+zero-based validation row, event, elapsed ticks, X and Z in metres,
+and milliseconds into the crossing tick. Discard partial output on error.
+
+All 38 candidate misses cleared both sidelines by at least 249 mm.
+All were long at this height, including the six ambiguous from the tick
+endpoints alone. End-line excess ranged from 3.55 to 161.09 mm with
+median 51.35 mm. The largest absolute Z difference from straight
+interpolation was 0.065 mm rounded up. These values describe model
+accuracy within this sample. They do not estimate a real ball's error
+or the clearance of an edge strike. Keep the engine's contact verdict
+authoritative.
