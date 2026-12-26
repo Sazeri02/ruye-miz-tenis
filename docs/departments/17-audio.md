@@ -34,3 +34,13 @@ was available to validate against during these tests.
    fixture confirmed immediate hits and later audience output. Both sample-rate
    checks, 11 tests and build passed. The dry rally audition exposed a very
    tonal hit and noisy applause. Next improve impact texture and variation.
+3. Dry soft impacts sounded pitched and had only 0.9% (blade) and 0.6%
+   (board) of energy above 4 kHz for seed 3659. Added offset shell modes,
+   staggered compression bursts and five independent variants per contact type.
+   The same 24 kHz power-spectrum measurement reached 9.5% and 7.3%. The blade
+   now has a sharper onset and the board retains a longer tail. All variants
+   passed a speed/brightness check. Chromium at / passed both rates, 12 tests
+   and build passed. Added rally() in the browser fixture to render the final
+   mix for listening. Audience RMS in that exchange was −22.59 dBFS (2.05–2.50 s),
+   louder than the hardest blade's first 50 ms at −26.35 dBFS. Next rebalance
+   applause and replace its continuous hiss with more distinct clap groups.

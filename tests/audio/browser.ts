@@ -66,3 +66,32 @@ export async function startup() {
     mix.dispose()
   }
 }
+
+// Audition an original synthetic exchange, including the room and stereo field.
+// Schedule at actual render boundaries so EventClock sees a moving audio clock.
+export async function rally() {
+  const ctx = new OfflineAudioContext(2, 48000 * 5, 48000)
+  const mix = createMix(ctx)
+  const cues = [
+    [0.12, 'shoe', 0.13, 0.2],
+    [0.25, 'racket', 0.5, 0.36],
+    [0.42, 'table', 0.38, -0.12],
+    [0.63, 'racket', 0.58, -0.45],
+    [0.81, 'table', 0.41, 0.11],
+    [0.93, 'shoe', 0.16, 0.39],
+    [1.11, 'racket', 0.72, 0.42],
+    [1.22, 'net', 0.29, -0.11],
+    [1.39, 'table', 0.28, 0.26],
+    [1.65, 'applause', 0.4, 0],
+    [4.4, 'ui', 0.14, 0],
+  ] as const
+  for (const [time, cue, gain, pan] of cues) {
+    void ctx.suspend(time).then(() => {
+      mix.play({ cue, gain, pan, tick: Math.round(time * 240), rate: 1, hard: gain > 0.4 })
+      return ctx.resume()
+    })
+  }
+  const result = await ctx.startRendering()
+  mix.dispose()
+  return result
+}

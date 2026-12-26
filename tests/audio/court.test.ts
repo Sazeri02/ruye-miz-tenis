@@ -78,3 +78,17 @@ describe('original synthesis bank', () => {
     expect(tail('table')).toBeGreaterThan(tail('racket') * 3)
   })
 })
+
+it('retains a bright speed-dependent attack across all impact variants', () => {
+  for (const cue of ['racket', 'table'] as const) {
+    for (let i = 0; i < 5; i++) {
+      const brightness = (hard: boolean) => {
+        const x = synthesize(cue, 3659 + i * 4232, hard)
+        const delta = x.reduce((a, v, index) => a + (v - (x[index - 1] ?? 0)) ** 2, 0)
+        return delta / x.reduce((a, v) => a + v * v, 0)
+      }
+      expect(brightness(false)).toBeGreaterThan(0.2)
+      expect(brightness(true)).toBeGreaterThan(brightness(false) * 1.3)
+    }
+  }
+})

@@ -39,22 +39,29 @@ function burst(out: Float32Array, random: () => number, seconds: number,
 }
 
 function impact(out: Float32Array, random: () => number, racket: boolean, hard: boolean) {
-  const tune = 1 + random() * 0.055;
-  // Blade flex and hollow board modes are deliberately inharmonic. The common
-  // higher shell mode and transient become more prominent on fast contacts.
+  const tune = 1 + random() * 0.066;
+  const angle = random();
+  // A short, noisy shell compression excites the blade / supporting board.
+  // Small offsets keep every vibration from peaking on the same sample.
   if (racket) {
-    mode(out, 744 * tune, 0.011, 0.42);
-    mode(out, 1258 * tune, 0.008, 0.54);
-    mode(out, 1867 * tune, 0.004, hard ? 0.32 : 0.15);
+    mode(out, 682 * tune, 0.008, 0.32, 0.00038);
+    mode(out, 1240 * tune, 0.007, 0.43 + angle * 0.07, 0.00013);
+    mode(out, 1905 * tune, 0.0046, hard ? 0.43 : 0.28);
+    mode(out, 2645 * tune, 0.0035, 0.28, 0.0006);
   } else {
-    mode(out, 237 * tune, 0.019, 0.28);
-    mode(out, 495 * tune, 0.014, 0.48);
-    mode(out, 932 * tune, 0.009, 0.36);
-    mode(out, 1521 * tune, 0.006, 0.14);
+    mode(out, 216 * tune, 0.016, 0.23, 0.00051);
+    mode(out, 495 * tune, 0.012, 0.33 + angle * 0.05, 0.00023);
+    mode(out, 932 * tune, 0.009, 0.32, 0.00031);
+    mode(out, 1560 * tune, 0.005, 0.22);
+    mode(out, 2290 * tune, 0.003, 0.25, 0.00043);
   }
-  mode(out, 3160 * (1 + random() * 0.024), 0.0042, hard ? 0.45 : 0.17);
-  mode(out, 4926, 0.002, hard ? 0.19 : 0.05);
-  burst(out, random, 0, hard ? 0.0028 : 0.0017, hard ? 0.54 : 0.27, 0.35);
+  const shell = 3220 * (1 + random() * 0.033);
+  mode(out, shell, 0.0039, hard ? 0.52 : 0.31);
+  mode(out, shell * 1.47, 0.0022, hard ? 0.33 : 0.17, 0.0002);
+  mode(out, shell * 1.84, 0.0014, 0.18);
+  burst(out, random, 0, hard ? 0.0024 : 0.0019, hard ? 0.84 : 0.54, 0.28);
+  burst(out, random, 0.00091 + angle * 0.00024, 0.0022, hard ? 0.53 : 0.29, 0.32);
+  burst(out, random, 0.0028, 0.003, 0.18, 0.19);
 }
 
 function slide(out: Float32Array, random: () => number) {

@@ -40,7 +40,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   const buffers = new Map<string, AudioBuffer>()
   const voices = new Map<AudioBufferSourceNode, () => void>()
-  let serial = 0
+  // Independent round robins keep alternating racket/table patterns from
+  // locking to one timbre per player. UI clicks never change a court voice.
+  const next: Record<Cue, number> = { racket: 0, table: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
   let disposed = false
 
   let worker: Worker | undefined
@@ -104,9 +106,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const fader = ctx.createGain()
     const stereoPan = ctx.createStereoPanner()
     const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
-    const variation = serial++ % 4
+    const variation = next[cue]++ % 5
     source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
-    source.playbackRate.value = rate * (cue === 'ui' ? 1 : 0.982 + variation * 0.012)
+    source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     fader.gain.value = gain
     stereoPan.pan.value = pan
     source.connect(fader).connect(stereoPan).connect(channel)
