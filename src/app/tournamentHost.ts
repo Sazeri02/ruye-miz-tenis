@@ -13,6 +13,7 @@ interface Match {
 interface Session {
   readonly phase: 'empty' | 'ready' | 'playing' | 'preparing' | 'results' | 'complete' | 'blocked'
   readonly active: Match | null
+  readonly lastResult?: { winner: string; ids: readonly [string, string] } | null
   start(name: string): Promise<Match | null>
   resume(): Promise<Match | null>
   nextEvent(): Promise<Match | null>
@@ -28,6 +29,7 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
   const { root } = ctx
   const session = open(root, actions)
   let hud = install(ctx, { actions })
+  let appearance: Match | null = null
   let disposed = false
   let launching = false
   const button = document.createElement('button')
@@ -37,8 +39,14 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     if (disposed) return
     const list = dialog?.querySelector('.tt-actions')
     if (!list || dialog?.dataset.page !== 'match') return
+    const title = dialog.querySelector('.tt-kicker')
+    if (appearance && title && title.textContent !== appearance.eventTitle) {
+      title.textContent = appearance.eventTitle
+    }
+    const settled = appearance && session.lastResult
     const caption = {
-      empty: 'Start tournament', ready: 'Resume tournament', preparing: 'Preparing fixture…',
+      empty: 'Start tournament', ready: !settled ? 'Resume tournament' :
+        settled.winner === settled.ids[0] ? 'Next fixture' : 'Finish event', preparing: 'Preparing fixture…',
       playing: 'Leave tournament', results: 'Next tournament', complete: 'Circuit complete',
       blocked: 'Save unavailable',
     }[session.phase]
@@ -56,7 +64,10 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
   function replace(match: Match | null) {
     observer.disconnect()
     hud.dispose?.()
-    hud = install(ctx, { actions, ...(match ?? {}) })
+    appearance = match
+    // Match results belong to a single fixture. Only exhibitions allow a restart.
+    hud = install(ctx, match ? { names: match.names, eventTitle: match.eventTitle,
+      bestOf: match.bestOf, actions: { setPaused: actions.setPaused } } : { actions })
     watch()
   }
   button.onclick = async () => {
