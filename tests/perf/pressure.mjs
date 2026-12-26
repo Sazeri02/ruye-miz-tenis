@@ -1,4 +1,4 @@
-import { FrameProfiler, tickProgress, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
+import { beginCaptureWindow, FrameProfiler, tickProgress, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
 import { assess } from './verdict.ts';
 import { WebGLRenderer } from 'three';
 
@@ -28,6 +28,7 @@ export async function measureGame(canvas, samples, target) {
   }
   const observer = longTasks && new PerformanceObserver(list => collect(list.getEntries()));
   observer?.observe({ type: 'longtask' });
+  const finish = beginCaptureWindow(canvas, target, samples);
   try {
     for (let i = 0; i < samples; i++) {
       lastMs = await raf();
@@ -40,20 +41,23 @@ export async function measureGame(canvas, samples, target) {
     if (invalidated) throw Error('Discontinuous session during performance capture');
     if (observer) collect(observer.takeRecords());
     const heapEnd = performance.memory?.usedJSHeapSize;
+    const window = finish();
+    if (!window) throw Error('Interrupted app window');
     const capture = readPerformance(canvas);
     if (!capture?.intervalMs || !capture.calls) throw Error('Missing active studio capture');
     const summary = steady.report();
     const observed = {
       first, last, maxBatch, progress: tickProgress(firstMs, first, lastMs, last), steady: summary.intervalMs,
-      late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: capture.calls,
-      simulation: capture.simulationMs, longTasks,
-      triangles: capture.triangles, resources: readMeshResources(canvas),
-      textures: capture.textures, recommendedTier: capture.recommendedTier,
+      late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: window.calls,
+      simulation: window.simulationMs, longTasks,
+      triangles: window.triangles, resources: readMeshResources(canvas),
+      textures: window.textures, recommendedTier: capture.recommendedTier,
       buffer: [canvas.width, canvas.height],
       heapDeltaBytes: heapStart == null || heapEnd == null ? null : heapEnd - heapStart,
     };
     return { ...observed, verdict: assess(target, observed) };
   } finally {
+    finish();
     observer?.disconnect();
     document.removeEventListener('visibilitychange', invalidate);
     canvas.removeEventListener('webglcontextlost', invalidate);

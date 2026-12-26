@@ -46,6 +46,8 @@ try {
     verdict = game.verdict;
     console.log('Studio', JSON.stringify(game, null, 2));
     assert.ok(game.resources?.bytes > 0);
+    assert.equal(game.calls?.count, samples);
+    assert.ok(game.simulation?.count <= samples);
     assert.equal(game.progress?.observed, game.last - game.first);
     if (keyboardServe) await measureKeyboardServe(page);
     assert.ok(game.last > game.first && game.steady.count === samples && game.simulation?.count > 0);

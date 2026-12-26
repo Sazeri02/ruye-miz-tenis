@@ -291,3 +291,21 @@ budgets met. At 390×844, report-only mobile mode identified 73.18 ms interval
 p95 and at least 3 missing ticks on SwiftShader. The current live update and
 draw distributions include startup. Next isolate those samples to the same
 steady window as the frame timings.
+
+## Cycle 14 | aligned diagnostic window
+
+Base 5e974cc mixed startup counters into steady-state budget checks.
+beginCaptureWindow(canvas, target, capacity) now observes only subsequent
+passive frame hooks. Calling its returned function closes and reads the window.
+Loss, visibility interruption or disposal invalidates it. No second profiler
+is created during normal play. The main quality history survives a capture.
+Render counters describe the previous completed submission, so the first
+counter belongs to the frame presented just before the first captured hook.
+
+Build, 25 tests and controls passed. A 400-call startup outlier was excluded
+from the two 4-call samples and remained visible in full history. The cycle
+11 compatibility build passed 30 tests and strict replay. 30 steady intervals
+now correspond to 30 update, draw and triangle samples vs 76 startup-inclusive
+intervals. Steady p95 45.34 ms exceeded budget. Update p95 0.265 ms, 49 calls,
+5444 triangles and 244 ticks over 1016.625 ms met measured targets.
+Next step is to compare a bundled production route to the dev instrumented route.

@@ -185,10 +185,31 @@ export interface PerformanceModule extends StudioModule {
   report(): ReturnType<FrameProfiler['report']>;
 }
 
-const captures = new WeakMap<HTMLCanvasElement, {
+interface ActiveCapture {
   profiler: FrameProfiler;
   scene: StudioContext['scene'];
-}>();
+  manual: boolean;
+  window?: FrameProfiler;
+}
+const captures = new WeakMap<HTMLCanvasElement, ActiveCapture>();
+
+/**
+ * Begin a short diagnostic window on a running passive module. The returned
+ * reader ends it. A discontinuity invalidates this window without clearing
+ * the main profiler or changing its adaptive resolution history.
+ */
+export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, capacity = 600) {
+  const active = captures.get(canvas);
+  if (!active || active.manual) throw Error('Expected a passive studio capture');
+  if (active.window) throw Error('Already capturing this canvas');
+  const windowProfiler = new FrameProfiler(target, capacity);
+  active.window = windowProfiler;
+  return () => {
+    if (active.window !== windowProfiler) return null;
+    active.window = undefined;
+    return windowProfiler.report();
+  };
+}
 
 export function readMeshResources(canvas: HTMLCanvasElement) {
   const scene = captures.get(canvas)?.scene;
@@ -207,7 +228,8 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
-  captures.set(ctx.canvas, { profiler, scene: ctx.scene });
+  const active: ActiveCapture = { profiler, scene: ctx.scene, manual: options.manual ?? false };
+  captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
@@ -215,6 +237,7 @@ export function createModule(ctx: StudioContext, options: {
   let batchStart = NaN;
   function interrupt() {
     batchStart = NaN;
+    active.window = undefined;
     profiler.interrupt();
     lastRender = ctx.renderer.info.render.frame;
   }
@@ -240,10 +263,15 @@ export function createModule(ctx: StudioContext, options: {
     frame() {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();
-      if (Number.isFinite(batchStart)) profiler.recordSimulation(now - batchStart);
+      if (Number.isFinite(batchStart)) {
+        profiler.recordSimulation(now - batchStart);
+        active.window?.recordSimulation(now - batchStart);
+      }
       batchStart = NaN;
       const info = ctx.renderer.info;
-      profiler.sample(now, info.render.frame !== lastRender ? info : undefined);
+      const completed = info.render.frame !== lastRender ? info : undefined;
+      profiler.sample(now, completed);
+      active.window?.sample(now, completed);
       lastRender = info.render.frame;
       applyTier?.(profiler.recommendedTier);
     },
