@@ -37,6 +37,7 @@ interface Session {
   start(name: string): Promise<Appearance | null>
   resume(): Promise<Appearance | null>
   nextEvent(): Promise<Appearance | null>
+  newSeason?(name: string): Promise<Appearance | null>
   retrySave(): void
   leave(): void
   dispose(): void
@@ -74,6 +75,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         issue, retry: !!tour && saveError === 'unavailable', fresh: !tour,
         step: api.playerStep(current, playerId), complete: preview.complete,
         last: session.lastResult, leader: preview.leader,
+        canReplace: preview.complete && !issue && !!session.newSeason,
         event: current.event.name, number: preview.events.length, results: current.results.length,
         player: current.seeds.find(p => p.id === playerId)!,
         size: current.seeds.length,
@@ -85,7 +87,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
     retry() {
       session.retrySave()
     },
-    async advance(progress: (count: number, total: number) => void) {
+    async advance(progress: (count: number, total: number) => void, replace = false) {
       const update = () => {
         const draw = session.tour?.current
         if (session.phase === 'preparing' && draw) progress(draw.results.length, draw.seeds.length - 1)
@@ -93,8 +95,11 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       root.addEventListener('tournamentchange', update)
       try {
         const { tour } = session
-        const match = !tour ? await session.start('You') : tour.current.champion
-          ? await session.nextEvent() : await session.resume()
+        if (replace && (!session.newSeason || !tour?.complete)) throw new Error('Circuit incomplete')
+        const match = replace ? await session.newSeason!('You')
+          : !tour ? await session.start('You')
+          : tour.current.champion ? await session.nextEvent()
+          : await session.resume()
         if (!match) return false
         participating = true
         eventTitle = match.eventTitle

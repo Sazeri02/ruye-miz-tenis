@@ -51,8 +51,8 @@ export function fixturePreview(view: View) {
     return { content, label: 'Continue draw' }
   }
 
-  content.append(element('strong', '', view.step.champion.name + ' wins the event'),
-    element('p', '', view.complete ? view.leader.name + ' leads the final circuit standings.'
+  content.append(element('strong', '', 'Event winner · ' + view.step.champion.name),
+    element('p', '', view.complete ? 'Circuit leader · ' + view.leader.name
       : 'Play the opening match of your next event.'))
   return { content, label: view.complete ? undefined : 'Next event' }
 }

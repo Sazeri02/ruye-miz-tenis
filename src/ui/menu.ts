@@ -55,7 +55,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -195,7 +195,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       try { season.retry() } catch { tournament('Still unable to save. Make room and try again.'); return }
       tournament()
     }, 'tt-primary'))
-    if (start) buttons.push(button(start, async () => {
+    const launch = async (replace = false) => {
       const ticket = ++request
       const pending = element('div', 'tt-guide')
       const status = element('p', '', 'Preparing your match')
@@ -210,7 +210,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
           meter.max = total
           meter.value = count
           label(status, count + ' of ' + total + ' matches recorded')
-        })
+        }, replace)
         if (request !== ticket) return
         if (started) {
           paused = false
@@ -219,7 +219,17 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       } catch {
         if (request === ticket) tournament(season.read().issue ? '' : 'The next fixture could not be prepared. Try again.')
       }
-    }, 'tt-primary'))
+    }
+    if (start) buttons.push(button(start, () => launch(), 'tt-primary'))
+    if (view.canReplace) buttons.push(button('New circuit', () => {
+      page = 'replace'
+      label(kicker, 'Tournament  /  Singles')
+      screen('Replace this circuit?', element('p', '',
+        'Starting a new circuit will replace all three events saved on this device and start a new match.'), [
+        button('Keep results', back, 'tt-primary'),
+        button('Replace circuit', () => { page = 'circuit'; void launch(true) }),
+      ])
+    }))
     if (failure) content.append(element('p', '', failure))
     buttons.push(button('Back', back))
     screen(view.issue ? 'Circuit unavailable' : view.event, content, buttons)
@@ -354,6 +364,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function back() {
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
+    else if (page === 'replace') tournament()
     else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
