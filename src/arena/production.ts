@@ -1,3 +1,4 @@
+import { overlap } from './digit'
 import type { Joint, SignalArm } from './official'
 import { Color, type InstancedMesh } from 'three'
 import type { Snapshot } from '../contracts'
@@ -75,6 +76,9 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       'fabric-oval',
       p.solid('oval', 'fabric', skin, [s * 0.076, 1.593, 0.227], [0.026, 0.058, 0.034]),
     ])
+  }
+  // Keep both ear matrices adjacent for gaze-only updates between claps.
+  for (const s of [-1, 1]) {
     p.span('fabric', 0x959fa7, [s * 0.052, 1.459, 0.274], [s * 0.029, 1.392, 0.342], 0.043, 0.018)
     p.span('fabric', 0x32415a, [s * 0.081, 1.438, 0.293], [s * 0.02, 1.264, 0.339], 0.036, 0.018)
     p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])
@@ -96,26 +100,37 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       0.091,
       'limb',
     )
-    const fingers = [p.solid('oval', 'fabric', skin, [s * 0.12, 1.11, 0.5], [0.083, 0.066, 0.109])]
-    for (let finger = 0; finger < 4; finger++)
-      fingers.push(
-        p.solid(
-          'oval',
-          'fabric',
-          skin,
-          [s * (0.093 + finger * 0.015), 1.092, 0.549 - 0.003 * finger],
-          [0.021, 0.022, 0.066],
-        ),
-      )
+    const fingers = [p.solid('digit', 'hand', skin, [s * 0.127, 1.105, 0.5], [0.084, 0.048, 0.103])]
+    const lengths = [
+      [0.032, 0.022, 0.017],
+      [0.036, 0.024, 0.018],
+      [0.033, 0.022, 0.017],
+      [0.025, 0.017, 0.015],
+    ]
+    for (let finger = 0; finger < 4; finger++) {
+      let depth = 0.528 - 0.001 * finger
+      const x = s * (0.1 + 0.018 * finger)
+      for (let part = 0; part < 3; part++) {
+        const length = lengths[finger]![part]!
+        const width = 0.02 - 0.001 * part - (finger === 3 ? 0.002 : 0)
+        fingers.push(
+          p.solid(
+            'digit',
+            'hand',
+            skin,
+            [x, 1.093, depth + length / 2],
+            [width, width, overlap * length],
+          ),
+        )
+        depth += length
+      }
+    }
+    // Two thumb sections share a hinge outside the index finger.
     fingers.push(
-      p.solid(
-        'oval',
-        'fabric',
-        skin,
-        [s * 0.087, 1.104, 0.515],
-        [0.027, 0.031, 0.056],
-        [0.42, s * 0.25, 0],
-      ),
+      p.solid('digit', 'hand', skin, [s * 0.088, 1.096, 0.516], [0.027, 0.027, overlap * 0.042]),
+    )
+    fingers.push(
+      p.solid('digit', 'hand', skin, [s * 0.088, 1.096, 0.553], [0.022, 0.022, overlap * 0.032]),
     )
     arms.push({ upper, lower, fingers })
   }

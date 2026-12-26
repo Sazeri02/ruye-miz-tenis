@@ -1,4 +1,4 @@
-import { printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
+import { matrixUploads, printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -29,6 +29,9 @@ scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#uploads':
+    canvas.dataset.uploads = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
+    break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
     break
@@ -37,6 +40,10 @@ switch (location.hash) {
     break
   case '#stripe':
     canvas.dataset.stripe = JSON.stringify(stripeCoverage(scene, camera, renderer))
+    break
+  case '#galleryCuts':
+    renderer.setSize(640, 360, false)
+    canvas.dataset.galleryCuts = JSON.stringify(compareCuts(scene, camera, renderer, arena, true))
     break
   case '#cuts':
     canvas.dataset.cuts = JSON.stringify(compareCuts(scene, camera, renderer, arena))
@@ -93,16 +100,25 @@ switch (location.hash) {
     )
     break
   }
+  case '#hands':
+    camera.position.set(-3.473, 1.329, 0.195)
+    camera.lookAt(-3.664, 1.109, 0.118)
+    break
+  case '#knuckles':
   case '#game':
   case '#fist':
   case '#point0':
   case '#point1': {
-    const side = location.hash === '#point0' || location.hash === '#fist' ? 0 : 1
+    const side = ['#point0', '#fist', '#knuckles'].includes(location.hash) ? 0 : 1
     camera.position.set(-1.55, 1.26, 0)
     camera.lookAt(-3.7, 1.18, 0)
     if (location.hash === '#fist') {
       camera.position.set(-2.92, 1.674, 0.48)
       camera.lookAt(-3.73, 1.674, 0.48)
+    }
+    if (location.hash === '#knuckles') {
+      camera.position.set(-3.687, 1.77, 0.611)
+      camera.lookAt(-3.912, 1.686, 0.482)
     }
     const state = {
       tick: 240,

@@ -31,18 +31,17 @@ export function bucketSeat() {
     triangles.push(a * 2, c * 2, b * 2, a * 2 + 1, b * 2 + 1, c * 2 + 1)
   }
   // The tapered mounting post penetrates both solid ends. Its buried caps
-  // would be invisible in every shot. Keep only its four outside walls.
+  // would be invisible. Use a triangular folded-steel post with a broad rear face.
   for (const [x, z] of [
     [-1, -1],
     [1, -1],
-    [1, 1],
-    [-1, 1],
+    [0, 1],
   ]) {
     xyz.push(x * 0.077, -0.004, z * 0.072 - 0.09, x * 0.049, 0.379, z * 0.064 - 0.09)
     rgb.push(0.25, 0.25, 0.25, 0.57, 0.57, 0.57)
   }
-  for (let i = 12; i < 20; i += 2) {
-    const j = i === 18 ? 12 : i + 2
+  for (let i = 12; i < 18; i += 2) {
+    const j = i === 16 ? 12 : i + 2
     triangles.push(i, i + 1, j + 1, i, j + 1, j)
   }
   const source = new BufferGeometry()

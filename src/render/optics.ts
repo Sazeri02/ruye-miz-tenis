@@ -1,5 +1,6 @@
 import {
-  DepthTexture, HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
+  ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, HalfFloatType, Mesh, NoBlending,
+  OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
@@ -91,13 +92,11 @@ const radiance = /* glsl */ `
 
 const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
-  uniform sampler2D history;
-  uniform float weight;
   varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source, vUv);
     current.rgb *= visibility();
-    gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
+    gl_FragColor = current;
   }`;
 
 const finish = radiance + contactPass + /* glsl */ `
@@ -156,7 +155,7 @@ function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
       sector: { value: liveSector }, occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
-      resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
+      resample: { value: 0 }, smoothing: { value: 0 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -188,16 +187,20 @@ export class Optics {
   // A cached halo depends on radiance and exposure. Its presentation strength
   // is applied later, so changing only that value needs no blur pass.
   private haloExposure?: number;
+  glareRejected = false;
   private shortSide = 0;
   private shadowMode?: number;
+  private shadowsHeld = false;
   private environment?: number;
   private environmentVersion?: number;
   private environmentIntensity?: number;
+  private readonly environmentRotation = new Euler();
   private layers?: number;
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
-  private next?: WebGLRenderTarget;
+  private historyLimit = Infinity;
+  holdingWithoutHistory = false;
 
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
@@ -227,9 +230,7 @@ export class Optics {
   releaseHistory() {
     this.sequence.reset();
     this.history?.dispose();
-    this.next?.dispose();
-    this.history = this.next = undefined;
-    this.blend.uniforms.history!.value = null;
+    this.history = undefined;
   }
 
   private bind(renderer: WebGLRenderer, target: WebGLRenderTarget | null) {
@@ -270,6 +271,7 @@ export class Optics {
   private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean, occlusion: number) {
     const { width, height } = this.image;
     if (stillId === undefined) {
+      this.holdingWithoutHistory = false;
       if (this.history || this.sequence.count) this.releaseHistory();
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
@@ -280,17 +282,40 @@ export class Optics {
     // paused. Compare resource IDs so a replaced venue texture can be freed.
     const mode = renderer.shadowMap.enabled ? renderer.shadowMap.type : -1;
     const env = scene.environment;
-    if (mode !== this.shadowMode || this.layers !== camera.layers.mask ||
+    // The frame budget controller releases autoUpdate after a paused
+    // lighting edit. Rebuild once on release, never when it takes the hold.
+    const released = this.shadowsHeld && renderer.shadowMap.autoUpdate;
+    this.shadowsHeld = mode !== -1 && !renderer.shadowMap.autoUpdate;
+    if (released || (mode !== -1 && renderer.shadowMap.needsUpdate) ||
+        mode !== this.shadowMode || this.layers !== camera.layers.mask ||
         this.environment !== env?.id || this.environmentVersion !== env?.version ||
-        this.environmentIntensity !== scene.environmentIntensity) {
+        this.environmentIntensity !== scene.environmentIntensity ||
+        (env && !this.environmentRotation.equals(scene.environmentRotation))) {
       this.sequence.reset();
       this.shadowMode = mode;
       this.layers = camera.layers.mask;
       this.environment = env?.id;
       this.environmentVersion = env?.version;
       this.environmentIntensity = scene.environmentIntensity;
+      this.environmentRotation.copy(scene.environmentRotation);
     }
-    if (!accumulate) {
+    this.holdingWithoutHistory = accumulate && width * height >= this.historyLimit;
+    if (accumulate && !this.holdingWithoutHistory &&
+        (this.history?.width !== width || this.history.height !== height)) {
+      this.history ??= this.a.clone();
+      this.history.setSize(width, height);
+      try {
+        // Probe before jittering the lens or submitting the court. An
+        // unsupported history texture must not discard a valid HDR scene.
+        this.bind(renderer, this.history);
+      } catch (error) {
+        if (!(error instanceof IncompleteTarget)) throw error;
+        renderer.setRenderTarget(null);
+        this.historyLimit = width * height;
+        this.holdingWithoutHistory = true;
+      }
+    }
+    if (!accumulate || this.holdingWithoutHistory) {
       if (this.history) this.releaseHistory();
       this.sequence.sample(camera, stillId, width, height, () => {
         this.haloExposure = undefined;
@@ -299,26 +324,38 @@ export class Optics {
       }, false);
       return this.image;
     }
-    this.history ??= this.a.clone();
-    this.next ??= this.a.clone();
-    this.history.setSize(width, height);
-    this.next.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
-      renderer.render(scene, camera);
+      // The still ID guarantees a fixed scene. Projection jitter changes
+      // the camera view only, so reuse the first sample's light-space maps.
+      const automatic = renderer.shadowMap.autoUpdate;
+      if (this.sequence.count > 0) renderer.shadowMap.autoUpdate = false;
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.shadowMap.autoUpdate = automatic;
+      }
       // The resolved depth and inverse projection belong to this subpixel
       // sample. The final display has neither the same lens nor matching depth.
       this.contacts(this.blend, camera, occlusion);
       const count = this.sequence.count;
       this.blend.uniforms.sector!.value = stillSectors[count];
-      // On a cut sample the new image twice, never stale or uninitialized history.
-      this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
-      this.blend.uniforms.weight!.value = 1 / (count + 1);
-      this.draw(renderer, this.blend, this.image, this.next!);
-      [this.history, this.next] = [this.next, this.history];
+      // Accumulate in one RGBA16F target. Fixed-function blending reads
+      // the attachment without a second history texture or a feedback loop.
+      this.blend.blending = count ? CustomBlending : NoBlending;
+      this.blend.blendSrc = ConstantAlphaFactor;
+      this.blend.blendDst = OneMinusConstantAlphaFactor;
+      this.blend.blendAlpha = 1 / (count + 1);
+      const clear = renderer.autoClear;
+      renderer.autoClear = false;
+      try {
+        this.draw(renderer, this.blend, this.image, this.history!);
+      } finally {
+        renderer.autoClear = clear;
+      }
     });
-    return this.history;
+    return this.history!;
   }
 
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId) {
@@ -326,28 +363,22 @@ export class Optics {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
-      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
+      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0 && !this.glareRejected, true) <= budget;
       const source = this.capture(renderer, scene, camera, stillId, fits, occlusion);
-      if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
-        const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
-        this.a.setSize(w, h);
-        this.b.setSize(w, h);
-        this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
-        this.draw(renderer, this.down, source, this.a);
-        if (this.shortSide !== Math.min(width, height)) {
-          this.shortSide = Math.min(width, height);
-          const { centre, taps } = scatterKernel(this.shortSide);
-          this.blur.uniforms.centre = { value: centre };
-          this.blur.uniforms.taps = { value: taps };
+      if (glare > 0 && !this.glareRejected && this.haloExposure !== renderer.toneMappingExposure) {
+        try {
+          this.scatter(renderer, source);
+        } catch (error) {
+          if (!(error instanceof IncompleteTarget)) throw error;
+          // The scene is already resolved. Keep the same camera sample,
+          // contact shadows and AA even if a quarter-size buffer failed.
+          renderer.setRenderTarget(null);
+          this.releaseGlare();
+          this.glareRejected = true;
         }
-        this.blur.uniforms.stepUV!.value.set(1 / w, 0);
-        this.draw(renderer, this.blur, this.a, this.b);
-        this.blur.uniforms.stepUV!.value.set(0, 1 / h);
-        this.draw(renderer, this.blur, this.b, this.a);
-        this.haloExposure = renderer.toneMappingExposure;
       }
-      this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
-      this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.halo!.value = glare > 0 && !this.glareRejected ? this.a.texture : null;
+      this.display.uniforms.amount!.value = this.glareRejected ? 0 : glare;
       this.contacts(this.display, camera, this.accumulated ? 0 : occlusion);
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
@@ -356,6 +387,26 @@ export class Optics {
     } finally {
       renderer.setRenderTarget(null);
     }
+  }
+
+  private scatter(renderer: WebGLRenderer, source: WebGLRenderTarget) {
+    const { width, height } = source;
+    const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
+    this.a.setSize(w, h);
+    this.b.setSize(w, h);
+    this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
+    this.draw(renderer, this.down, source, this.a);
+    if (this.shortSide !== Math.min(width, height)) {
+      this.shortSide = Math.min(width, height);
+      const { centre, taps } = scatterKernel(this.shortSide);
+      this.blur.uniforms.centre = { value: centre };
+      this.blur.uniforms.taps = { value: taps };
+    }
+    this.blur.uniforms.stepUV!.value.set(1 / w, 0);
+    this.draw(renderer, this.blur, this.a, this.b);
+    this.blur.uniforms.stepUV!.value.set(0, 1 / h);
+    this.draw(renderer, this.blur, this.b, this.a);
+    this.haloExposure = renderer.toneMappingExposure;
   }
 
   private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {

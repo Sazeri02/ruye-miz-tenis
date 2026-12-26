@@ -22,6 +22,16 @@ Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerat
 During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
 With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
 
+## Diagnosing late input
+
+Use `readInputTiming(canvas)` from `src/controls` inside the app to read the most recent stroke evaluated at a simulation poll. The result is null before the first stroke or after disposal. A delivered stroke means the command was accepted at input sampling. The solver decides when and whether contact occurs. Cancelled, superseded and phase-ineligible commands do not replace this reading. Use `control.metrics()` for aggregate counts. No telemetry is sent.
+
+- `dispatchMs` runs from the DOM timestamp or available controller sample to the device adapter. When the controller provides no reliable timestamp its first observation supplies the start time.
+- `pollMs` measures the remaining wait until sampling. Neither duration includes the simulation step or time until display.
+- `budgetMs` is the applied deadline. The sum of dispatch and poll age determines expiry.
+- `CONTROLS_PORT=4199 python tests/controls/latency.py` observes trusted input through the release ABI with local preview on port 4199. Optionally set `CONTROLS_FIXTURE_PORT=5173` with a Vite development server on 5173 for a separate touch control sample. Use `CONTROLS_DEV=1 CONTROLS_PORT=5173` to compare the module's own results against the ABI on that development server.
+- `CONTROLS_PORT=4199 python tests/controls/clocks.py` injects synthetic clock domains for compatibility. Keep this separate from latency tests.
+
 ## Verification
 
 Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
@@ -229,3 +239,59 @@ At cca80a7 a held Serve was released by replacing its device with an identical n
 ### Integrated checkpoint after PR #32
 
 The 13 device accessibility cycles stayed local while the service candidate was under review. After merge 29122a8, synchronized this branch onto main 4e8b6e6 and published the 13 cycles through ee3871a. Above references use the GitHub commit IDs after synchronization. These builds now include the engine and opponent directly. The branch release built with Emscripten 4.0.10 and ran 135 services in the actual game module. The 45 matched pairs per axis retained a median 0.3924 m depth difference, 0.6133 m lateral difference and 56.86 rad/s spin difference. Opposite service rotation is still unresolved in the native solver. The explicit reversal assertion is available for the engine team. See the pull request for exact-head browser and suite results.
+
+### Iteration 44 · Browser timing, cycle 1
+
+The frame-aligned check verifies command mapping but cannot quantify delivery during software rendering stalls. Run `CONTROLS_PORT=4599 python tests/controls/latency.py` against a local game release. Capture browser-trusted key and touch edges, then forward the original engine command and observe the actual next tick. No requestAnimationFrame interception, forced success or artificial event time is used. In an initial keyboard run on 568da9a, six of eight rally releases reached Wasm. The two missed events spent 210.2 and 205.7 ms in dispatch and at most 0.9 ms before the next step after receipt. The checked probe repeated with 9/10 keyboard deliveries and median dispatch 1.4 ms. Touch gave 0/2 rally deliveries with median dispatch 628.5 ms and median post-receipt wait 1.0 ms. One further touch occurred in ready after the point and was excluded. All outcomes use SwiftShader and Playwright, not physical device measurements. Next remove per-shot locator actionability overhead and measure browser down and up timestamps alongside actual command power.
+
+### Iteration 45 · Browser timing, cycle 2
+
+The first probe used repeated role lookups and did not check the power delivered after a delayed press. Read touch target coordinates once, issue direct Playwright touchscreen taps, pair trusted press and release timestamps, and verify each delivered command against the shot profile and physical hold interval. A tap hitting a disappeared button at the point break is recorded separately and must not produce a command. Across two 640×360 SwiftShader trials all delivered powers and spins matched. Default tier measured 10/10 keyboard and 0/8 touch rally deliveries. CONTROLS_LOW=1 measured 8/10 and 0/6. Median touch dispatch was 479.2 and 623.0 ms, followed by 0.7 ms to the next step in both runs. This small sample cannot rank the render tiers or predict physical-device performance. Next correlate queue delay with observed long tasks before changing any handling.
+
+### Iteration 46 · Browser timing, cycle 3
+
+Timing alone did not distinguish waiting on long browser tasks from waiting on input processing. The natural probe now collects buffered PerformanceObserver intervals and clips overlap to the physical release to browser listener interval. On the default SwiftShader release 3,874.3 of 3,898.3 ms (99.4%) of touch wait overlapped long tasks. Six rally taps expired, median dispatch 521.4 ms and poll 0.7 ms. All ten keyboard commands reached the ABI, 0 of 26.2 ms launch wait overlapped long tasks. Correlation does not identify a particular renderer or extrapolate to hardware. Next expose expired strike timing within the module, where the delivered-only age counters previously concealed those delays.
+
+### Iteration 47 · Browser timing, cycle 4
+
+Existing counters showed only the age of successful commands, so delayed touch releases were invisible. PlayerInput.timing() and readInputTiming(canvas) now return a detached last poll result with source, shot, delivery or expiry, dispatch delay, subsequent poll delay and budget. Neither user identifiers nor raw input history are retained. Disposal clears access. No buffer, spin or charge rule changed.
+
+87 controls tests and the release frontend build passed. The Vite fixture verified lookup and disposal, including hot-reloaded module URLs. CONTROLS_DEV=1 CONTROLS_PORT=5174 python tests/controls/latency.py compared 16 valid-phase decisions against actual Wasm calls on the running Vite game, including all six expired touch returns and six delivered keyboard returns out of seven. Concurrent software rendering during this correctness check precludes comparing absolute performance to prior runs. Next check mismatched event clock domains without refreshing stale timestamps.
+
+### Iteration 48 · Browser timing, cycle 5
+
+At e10fd17 a future timestamp followed by an epoch-millisecond keyboard serve produced no service on the real release. The ordering watermark could jump beyond the session. Keyboard and touch now convert epoch time against the document's timeOrigin and reject mismatched clocks before recording the decision. Invalid releases clear held input. No stale edge is reset to the current clock.
+
+The synthetic clock regression CONTROLS_PORT=4599 python tests/controls/clocks.py produced one serve each from the keyboard and a focused touch button with power 0.4864 for a 180 ms hold. Both timebases kept the 75/76 ms rally boundary. 89 controls tests and the frontend build passed. One fixture run missed the final Drive after touch emulation changed. Both subsequent runs passed, and an independent fixture accepted 2,800 trusted sequential keyboard events with no future timestamps. The isolated missed fixture edge remains unexplained. Next attribute browser delays to measured long animation frames and compare touch dispatch without WebGL.
+
+### Iteration 49 · Browser timing, cycle 6
+
+Long tasks alone cannot attribute software delays to rendering code. The probe now separately intersects long animation frames, their reported requestAnimationFrame scripts and long tasks with the dispatch interval. Set CONTROLS_FIXTURE_PORT=5174 to finish the actual release test with the same touch path on a Vite fixture without WebGL.
+
+On the 3310a93 release eight of eight rally taps expired, with a median 523.5 ms dispatch wait and 0.8 ms subsequent poll wait. Of 4,737.4 total ms spent in dispatch, 4,661.3 ms overlapped long tasks but just 64.2 ms overlapped reported long animation frames, with no measured animation callback overlap. Six of eight keyboard rally releases reached Wasm. The fixture recorded nine of ten strokes at a median dispatch of 26.7 ms. These browser entries are partial and do not prove where the delay originated. Next isolate the missing fixture event and distinguish a time budget expiry from an event dropped before reaching the handler.
+
+### Iteration 50 · Browser timing, cycle 7
+
+In four fixture runs 118/120 taps reached the displayed count. Two dispatch plus poll waits totalled 94 and 75.6 ms, over the 75 ms deadline. Some earlier DOM reads had also raced valid pending strokes. The probe now waits on the fixture's actual delivered, expired and superseded counts, matches every individual deadline decision and verifies the UI count against deliveries. The follow-up fixture accounted for all ten taps, all delivered, with median dispatch 14.4 ms. On the release seven of seven touch returns expired, while eight of ten keyboard returns reached Wasm. The type check and 89 controls tests passed. Added reproduction instructions and measurement boundaries. Next remove synchronous layout from tap-mode activation and measure adapter receipt before gesture handling.
+
+### Iteration 51 · Browser timing, cycle 8
+
+At dcd0f5c all 30 press-mode Drive taps read clientWidth. Recorded receipt trailed window capture by a median 0.3 ms and maximum 3.6 ms because it followed gesture setup. Read the clock at adapter entry for keyboard and touch, skip unused placement geometry for tap mode and measure width before visual mutation in hold mode. No expiry or charge rule changed. On repeat, width reads fell to zero and capture-to-recorded-receipt gaps measured 0 ms median and 0.2 ms maximum at browser clock precision. These figures measure the timestamp boundary, not total handler duration.
+
+The fixture now checks for the absence of the layout read. It passed, as did 89 controls tests and the production frontend build. CONTROLS_PORT=4599 CONTROLS_TAP=1 python tests/controls/entry.py passed keyboard movement, pause, service, touch placement (-0.88, -0.753), sequential gamepad selection, modifier clearing and focused Enter through the real WebAssembly release. Next check the complete candidate across touch, keyboard and gamepad on the current integrated main and publish once the previous review is complete.
+
+### Iteration 52 · Browser timing, cycle 9
+
+The native depth grid previously covered only keyboard commands with immediate receipt. It now compares all eight ABI fields against touch and simulated gamepad commands received 450 ms after the relevant physical release. Zero-duration holds are tested on touch only, since two controller polls cannot observe different states simultaneously. The Vite diagnostic has an independent cache so that running it alongside development checks does not invalidate optimized modules.
+
+All 243 delayed commands matched and none replayed. On a079f7d with this frontend, 45/45 pairs per axis were ordered, 0/45 reversed spin. Both synthetic clock cases again produced a single 0.4864 service. In an isolated release with only native/engine from e78884ff986789feaf004c05f377d8770b844ffe, all 243 commands matched and 45/45 pairs reversed actual spin. Measured median differences were 0.519 m depth, 0.620 m lateral and 134.66 rad/s spin. Browser Q / E services measured +25.94 / −110.80 rad/s on full holds and +26.39 / −109.40 on sequential taps. The engine branch was tested locally only. The preceding ef02024 release passed 676 tests with three skipped and matched native parity over 2,400 frames, 24 events and three points. Next verify all nine cycles on the next integrated revision after the previous PR is accepted.
+
+### Browser timing integration
+
+All nine published iterations are in studio/06-controls. On ded887e with the merged service implementation, the native grid on freshly built public/wasm ordered and reversed 45/45 spin pairs and matched all 243 delayed device commands. This supersedes the 0/45 limitation in the earlier integration sample. Run the frontend build after each native build before comparing the release in dist with the native trace.
+
+### Iteration 53 · Browser timing, cycle 10
+
+On b62b560 the expanded Chromium run saw exactly one correctly aimed service after lateral movement but failed a same-tick rally assertion. The merged core first plants a moving server. Record the separate authoritative toss event, require exactly one command and one toss, and check that the first rally tick matches the toss within 480 simulation steps. No input is retried. The optional signed spin assertion now requires all 45 matched pairs instead of allowing a single reversal. It rejected the earlier 0/45 engine and passed current main.
+
+With DROP_FRAMES=1, CONTROLS_REQUIRE_REVERSAL=1 and all six entry scenarios enabled, the integrated production build accepted the deliberate command at tick 905 and tossed at tick 930 after 0.712 m movement. A 452 ms late controller sample served exactly once, keeping both axes at −0.88 and spin −1. Focused Enter, controller replacement, context recovery, mixed-device priority and sequential touch placement all passed. Held and sequential Q / E rotations were +25.94 / −110.80 and +26.39 / −109.40 rad/s. Six frame-aligned activations reached the next step in 0.2 to 5.2 ms. This is a mapping check, separate from the unscheduled latency probe. Main 956c56e and the integrated branch both produced 45/45 signed reversals, 243 delayed commands matched their reference, release tests passed 866 with three optional skips, and the native and release Wasm trace agreed across 2,400 frames, 29 events and two points. Next validate the published revision with CI and real uncued touch input.

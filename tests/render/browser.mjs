@@ -126,7 +126,7 @@ try {
       assert.deepEqual(trace.map(t => t.accumulated), [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 1, 0]);
       assert.equal(trace[10].calls, 1);
       assert.ok(trace[10].triangles < 10);
-      assert.equal(trace[10].targetBytes - trace[0].targetBytes, 16 * width * height);
+      assert.equal(trace[10].targetBytes - trace[0].targetBytes, 8 * width * height);
       assert.deepEqual(trace[12], trace[0]);
     }
     if (params.includes('relight') && report.hdr) {
@@ -140,7 +140,7 @@ try {
       if (still.hdr) {
         assert.equal(still.accumulated, 2);
         assert.equal(live.accumulated, 0);
-        assert.equal(still.textures - live.textures, 2);
+        assert.equal(still.textures - live.textures, 1);
         assert.equal(live.textures - off.textures, 2);
       }
       assert.equal(direct.targetBytes, 0);

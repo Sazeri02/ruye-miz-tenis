@@ -21,15 +21,17 @@ def check(page, url, short_serve):
     """)
     if short_serve:
         page.keyboard.down("ArrowDown")
+        page.keyboard.down("KeyE")
     page.keyboard.press("Space")
     if short_serve:
+        page.keyboard.up("KeyE")
         page.keyboard.up("ArrowDown")
     page.wait_for_function("sessionUnderTest.read().match.played > 0", timeout=90000)
     match = page.evaluate("sessionUnderTest.read().match")
     assert match["played"] == 1 and match["serving"]["played"] == 1, match
     if short_serve:
         samples = match["servicePatterns"]["serving"]
-        assert samples["close"]["played"] + samples["beyond"]["played"] == 1, match
+        assert samples["close"]["played"] == 1 and samples["beyond"]["played"] == 0, match
     assert not errors, errors
     print(page.viewport_size, match)
 
@@ -57,10 +59,14 @@ def practice_after_restart(page):
     # The host currently provides the design API but no practice picker.
     page.evaluate("sessionUnderTest.configure({guidance:'practice'}, 'switch')")
     initial = page.evaluate("sessionUnderTest.read().practice.target")
+    milestone = page.evaluate("sessionUnderTest.read().practice.milestone")
+    assert milestone == {"goal": 1, "redirectDue": True, "reached": False, "reachable": True}
     for expected in (1, 2):
         page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
         page.keyboard.down("ArrowDown")
+        page.keyboard.down("KeyE")
         page.keyboard.press("Space")
+        page.keyboard.up("KeyE")
         page.keyboard.up("ArrowDown")
         page.wait_for_function(
             "n => {const p = sessionUnderTest.read().practice; return p.unanswered >= n || p.results.length > 0}",
@@ -73,6 +79,7 @@ def practice_after_restart(page):
             break
         assert practice["target"] == initial and practice["hits"] == 0
         assert practice["unanswered"] == expected
+        assert practice["milestone"] == milestone
         if expected == 1:
             assert "No return" in practice["feedCue"]
         else:
@@ -89,6 +96,9 @@ def replay(page):
         const { createModule } = await import(design.name)
         const { loadEngine } = await import('/src/app/engine.ts')
         const engine = await loadEngine()
+        const { trainingSession } = await import('/tests/design/session.mjs')
+        const controls = await import('/src/controls/index.ts')
+        const training = trainingSession(engine, { createModule }, controls, 0)
         const session = createModule({ root: document.createElement('div') })
         function run(swing) {
           engine.reset(0)
@@ -122,11 +132,12 @@ def replay(page):
         const blocks = attempts.map(run => run.practice.results)
         const expected = attempts.map(run => [run.expected])
         session.dispose()
-        return { matches, blocks, expected }
+        return { matches, blocks, expected, training }
       }
     """)
     print(data)
     assert data["matches"] == [1, 1], data
+    assert len(data["training"]["blocks"]) >= 2 and not data["training"]["staleReady"], data
     assert data["blocks"] == data["expected"], data
     assert data["blocks"][0][0] in ("miss", "fault"), data
     assert data["blocks"][1][0] in ("target", "outside"), data
@@ -136,7 +147,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5173/")
     parser.add_argument("--chromium")
-    parser.add_argument("--short-serve", action="store_true", help="Hold short aim until Space release")
+    parser.add_argument("--short-serve", action="store_true", help="Hold short aim and topspin until Space release")
     parser.add_argument("--compact", action="store_true", help="Use a 640×360 wide view for software rendering")
     parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
     parser.add_argument("--practice", action="store_true", help="Test practice after a menu restart")

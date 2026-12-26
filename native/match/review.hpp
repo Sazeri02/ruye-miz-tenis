@@ -1,6 +1,7 @@
 #pragma once
 
-#include "match/match.hpp"
+#include "match/umpire.hpp"
+#include "match/studio.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,6 +14,9 @@ namespace tt::match {
 // This checks replay metadata only. The match remains the scoring authority.
 inline bool completed(const Replay& r) {
     if (!r.id || r.begin > r.end) return false;
+    // A real final frame alone cannot prove the recorded starting
+    // score. Check the transition too when the match format is known.
+    if (r.mode == Mode::Singles && r.bestOf && !archivedCue(r)) return false;
     if (r.call == Call::RetryFeed) {
         if (r.mode != Mode::RallyPractice || r.reason != Reason::BadFeed || valid(r.winner))
             return false;
@@ -25,6 +29,21 @@ inline bool completed(const Replay& r) {
                         r.lastStrike, r.lastBounce, r.lastNet,
                         r.firstReturnStrike, r.firstReturnBounce}) {
         if (marker && (*marker < r.begin || *marker > r.end)) return false;
+    }
+    // A return in singles requires a legal service landing. Practice
+    // feeds start on the receiver's half and have no service markers.
+    if (r.mode == Mode::Singles && r.bestOf) {
+        if (bool(r.serviceStrike) != (r.strokes != 0) ||
+            bool(r.lastStrike) != bool(r.serviceStrike) ||
+            bool(r.firstReturnStrike) != (r.strokes > 1) ||
+            bool(r.firstReturnBounce) != (r.returns != 0) ||
+            bool(r.lastNet) != (r.nets != 0)) return false;
+        if ((r.firstReturnStrike && !r.receiverBounce) ||
+            (r.receiverBounce && r.lastBounce < r.receiverBounce) ||
+            (r.serverBounce && r.lastBounce < r.serverBounce)) return false;
+        // Only the most recent return can still be in flight.
+        const auto attempts = r.strokes ? r.strokes - 1 : 0;
+        if (r.returns > attempts || attempts - r.returns > 1) return false;
     }
     if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
     if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
@@ -62,7 +81,7 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
         const auto& e = events.items[i];
         if (e.tick != state.tick) return false;
         if (i < first) {
-            if (e.kind < Kind::paddle || e.kind > Kind::serve) return false;
+            if (!detail::rawContact(e, state.tick)) return false;
         } else if (e.kind != calls[i-first] || e.side != actor) return false;
     }
     return true;
@@ -72,6 +91,11 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
 // which ends an attempt can already show the award and next server.
 inline bool rallyFrameMatches(const Replay& r, const Snapshot& state, const Events& events) {
     if (state.tick == r.end) return rulingMatches(r, state, events);
+    // Before the decision only physical contacts can belong to this
+    // rally. A stale award in the same batch invalidates the sample.
+    if (events.count < 0 || events.count > static_cast<int>(std::size(events.items))) return false;
+    for (int i = 0; i < events.count; ++i)
+        if (!detail::rawContact(events.items[i], state.tick)) return false;
     const auto& score = r.before;
     return state.tick >= r.begin && state.tick < r.end && state.phase == tt::Phase::rally &&
            valid(score.server) && state.server == static_cast<int>(score.server) &&
@@ -93,11 +117,20 @@ struct Clip {
     Player winner;
     Reason reason;
     Mode mode;
+    Tick release;
+    unsigned bestOf;
+    Player firstServer;
+    Score opening;
 
     bool belongsTo(const Replay& r) const {
         return completed(r) && decision == r.end && contains(decision) &&
                attempt == r.id && seed == r.seed && winner == r.winner &&
-               reason == r.reason && mode == r.mode;
+               reason == r.reason && mode == r.mode && release == r.begin && bestOf == r.bestOf &&
+               firstServer == r.firstServer &&
+               opening.game == r.before.game && opening.server == r.before.server &&
+               opening.nearEnd == r.before.nearEnd && opening.expedite == r.before.expedite &&
+               opening.points.a == r.before.points.a && opening.points.b == r.before.points.b &&
+               opening.games.a == r.before.games.a && opening.games.b == r.before.games.b;
     }
 
     constexpr bool contains(Tick tick) const { return first <= tick && tick <= last; }
@@ -113,7 +146,32 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
     const auto start = rally.begin - std::min(lead, rally.begin);
     const auto end = rally.end + std::min(tail, newest - rally.end);
     return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest,
-                rally.id, rally.seed, rally.winner, rally.reason, rally.mode};
+                rally.id, rally.seed, rally.winner, rally.reason, rally.mode,
+                rally.begin, rally.bestOf, rally.firstServer, rally.before};
+}
+
+// Two valid rulings can still represent incompatible branches after
+// restoring a checkpoint. Check the scoreboard on both sides of the gap.
+inline bool follows(const Replay& previous, const Replay& next) {
+    if (previous.seed != next.seed || previous.mode != next.mode ||
+        previous.bestOf != next.bestOf || previous.firstServer != next.firstServer ||
+        previous.id + 1 != next.id ||
+        previous.end >= next.begin || previous.matchWon) return false;
+    if (previous.mode != Mode::Singles) return true;
+    const auto& a = previous.after;
+    const auto& b = next.before;
+    if (a.games.a != b.games.a || a.games.b != b.games.b ||
+        (a.expedite && !b.expedite)) return false;
+    if (previous.gameWon)
+        return b.game == a.game + 1 && !b.points.total() && b.nearEnd == other(a.nearEnd) &&
+               (!valid(next.firstServer) || b.server == gameOpener(next.firstServer, b.game));
+    if (a.game != b.game || a.points.a != b.points.a || a.points.b != b.points.b ||
+        a.nearEnd != b.nearEnd) return false;
+    // Expedite may be requested between rallies. The previous
+    // receiver serves first, even after a service let.
+    if (!a.expedite && b.expedite)
+        return a.points.total() < 18 && b.server == other(previous.before.server);
+    return b.server == a.server;
 }
 
 // Give editors context around a point without re-announcing a neighbouring
@@ -123,15 +181,11 @@ inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick n
                                         Tick lead, Tick tail, const Replay* previous,
                                         const Replay* next) {
     if (previous) {
-        if (!completed(*previous) || previous->seed != rally.seed ||
-            previous->id + 1 != rally.id || previous->end >= rally.begin)
-            return std::nullopt;
+        if (!completed(*previous) || !follows(*previous, rally)) return std::nullopt;
         oldest = std::max(oldest, previous->end + 1);
     }
     if (next) {
-        if (!completed(*next) || next->seed != rally.seed ||
-            next->id != rally.id + 1 || next->begin <= rally.end)
-            return std::nullopt;
+        if (!completed(*next) || !follows(rally, *next)) return std::nullopt;
         newest = std::min(newest, next->begin - 1);
     }
     return clip(rally, oldest, newest, lead, tail);
@@ -194,10 +248,7 @@ public:
 
     bool record(const Replay& r) {
         if (!completed(r)) return false;
-        if (const auto* last = at(0)) {
-            if (last->seed != r.seed || r.id != last->id + 1 || r.begin <= last->end)
-                return false;
-        }
+        if (const auto* last = at(0); last && !follows(*last, r)) return false;
         // Retain the last evicted decision as a cut boundary even when its
         // metadata has fallen out of the ring. A cold start mid-match has
         // no trustworthy lead-in before the first observed service.

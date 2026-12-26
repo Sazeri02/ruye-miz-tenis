@@ -21,8 +21,12 @@ was available to validate against during these tests.
 
 For a bundled game use `npm run release` and `node tests/audio/live.mjs`.
 The `--compact` flag selects the low rendering tier and `--no-worker`
-exercises the fallback venue. Add `--play` only with the gameplay engine
-and controls present. With those modules and AI, run
+exercises the fallback venue. Use `--stalled-worker` instead to simulate
+a worker which accepts a request but never responds. Both cases check
+the initial wash and the complete room. `node tests/audio/fallback.mjs`
+inspects an offline handoff with controlled delivery, including the
+loop correlation and mix level. Add `--play` to the live test only with
+the gameplay engine and controls present. With those modules and AI, run
 `node tests/audio/stream.mjs drive` and `node tests/audio/stream.mjs block`
 to compare scheduled cues against a deterministic keyboard exchange. The
 additional `net`, `tape` and `skim` routes exercise three net approaches.
@@ -32,7 +36,8 @@ using a C++17 compiler and the locomotion module.
 For detailed changes see the [movement](17-audio-movement.md),
 [contact](17-audio-contacts.md), [venue](17-audio-arena.md),
 [production](17-audio-live.md), [camera](17-audio-camera.md),
-[net](17-audio-net.md) and [foot support](17-audio-support.md) reports.
+[net](17-audio-net.md), [foot support](17-audio-support.md) and
+[hall](17-audio-hall.md) reports.
 
 ## Iterations
 

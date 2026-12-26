@@ -312,6 +312,217 @@ void rimRelease() {
     assert(worst<1e-9 && split<1e-9);
 }
 
+void grazingRelease() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = 0;
+    m.tape.friction = m.tape.slipSlope = 0;
+    int count = 0;
+    double peak = 0;
+    for (double sign : {-1.,1.}) for (int surface=0; surface<3; ++surface) {
+        const bool side = surface==0, tape = surface==2;
+        const Vector axis = side ? Vector{sign,0,0} : Vector{0,0,sign};
+        const Vector up{0,1,0};
+        const Vector base = tape ? Vector{0,netY,0} :
+            side ? Vector{sign*halfWidth,tableY,.5} : Vector{0,tableY,sign*halfLength};
+        const auto n = axis*.6+up*.8;
+        const auto t = axis*.8-up*.6;
+        for (double along : {0.,5.}) for (double speed : {.1,.3,.4,.5,2.,10.}) {
+            State b{base+n*radius,t*speed-n*.02+cross(axis,up)*along,{}};
+            const auto r = advance(b,m);
+            assert(!r.exhausted && r.count==1);
+            const auto& c = r.contacts[0];
+            assert(c.kind==(tape ? Impact::Tape : Impact::Table));
+            const bool free = speed*speed/radius>.8*gravity;
+            const double expected = free ? .02*(tape ? m.tape : m.table).restitution : 0;
+            peak = std::max(peak,std::abs(dot(c.outgoing,n)-expected));
+            ++count;
+        }
+    }
+    std::printf("Grazing rim release %d cases, peak restitution error %.4g m/s\n",count,peak);
+    assert(peak<1e-10);
+}
+
+void nearEdgeRebound() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = 0;
+    double error = 0, split = 0;
+    unsigned trials = 0;
+    for (double speed : {2.,5.,10.}) for (double inward : {.005,.02,.03}) {
+        const double up = inward*m.table.restitution;
+        const double airborne = 2*up/gravity;
+        for (bool side : {false,true}) for (double sign : {-1.,1.})
+            for (double phase : {.01,.1,.5,.9}) {
+                const double d = speed*airborne*phase;
+                State b = side ?
+                    State{{sign*(halfWidth-d),tableY+radius,.3},{sign*speed,-inward,0},{}} :
+                    State{{0,tableY+radius,sign*(halfLength-d)},{0,-inward,sign*speed},{}};
+                auto fine = b;
+                const auto r = advance(b,m);
+                assert(r.count==1 && !r.exhausted);
+                int count = 0;
+                for (int i=0; i<13; ++i) {
+                    const auto q = advance(fine,m,fixedStep/13);
+                    assert(!q.exhausted);
+                    count += q.count;
+                }
+                assert(count==1);
+                error = std::max(error,std::abs(b.velocity.y-(up-gravity*fixedStep)));
+                split = std::max(split,norm(b.velocity-fine.velocity));
+                ++trials;
+            }
+    }
+    std::printf("Near-edge escape %u trials, peak analytic %.4g split %.4g m/s\n",trials,error,split);
+    assert(error<1e-10 && split<1e-10);
+}
+
+void spunEscape() {
+    int airborne = 0, suppressed = 0;
+    double peak = 0;
+    for (double speed : {2.,4.,8.,12.,16.,20.})
+        for (double spin : {-700.,-350.,0.,350.,700.})
+            for (double inward : {.005,.01,.02,.03})
+                for (double fraction : {.1,.3,.5,.7,.9}) {
+                    const double distance = speed*2*inward*Model{}.table.restitution/gravity*fraction;
+                    State b{{0,tableY+radius,halfLength-distance},{0,-inward,speed},{spin,0,0}};
+                    // Isolate the settling decision from the friction law.
+                    auto free = b;
+                    detail::resolve(free,{0,1,0},Model{}.table);
+                    const double expected = free.velocity.y;
+                    for (int j=0; j<512 && free.position.z<halfLength &&
+                         free.position.y>=tableY+radius; ++j)
+                        free = flight(free,fixedStep/256);
+                    if (free.position.y<=tableY+radius+1e-6 || free.position.z<halfLength) continue;
+                    ++airborne;
+                    const auto r = advance(b);
+                    assert(!r.exhausted && r.count>0);
+                    const double observed = r.contacts[0].outgoing.y;
+                    if (observed<1e-6) ++suppressed;
+                    peak = std::max(peak,std::abs(expected-observed));
+                }
+    std::printf("Spun departure %d clear, %d suppressed, peak %.4g m/s\n",airborne,suppressed,peak);
+    assert(airborne>=400 && !suppressed && peak<1e-12);
+}
+
+void rimPhases() {
+    int samples = 0;
+    double peakPosition = 0, peakVelocity = 0;
+    for (double v : {.3,.45,.5,1.,2.,5.,10.,20.})
+    for (double spin : {-700.,0.,700.})
+    for (double down : {.001,.01,.02,.032,.034,.05})
+    for (double d : {.00001,.0001,.001,.005,.01,.015,.017,.019,.02,.025,.035,.05,.07,.09})
+    for (double phase : {0.,.00005,.00025,.0005,.0015,.0021,.0035}) {
+        // Generate nearby launch states. No assumption of RK reversibility.
+        const State contact{{0,tableY+radius,halfLength-d},{0,-down,v},{spin,0,0}};
+        auto b = flight(contact,-phase);
+        if (b.position.y<tableY+radius) continue;
+        auto split = b;
+        const auto r = advance(b);
+        assert(!r.exhausted);
+        unsigned count = 0;
+        for (int j=0; j<23; ++j) {
+            const auto q = advance(split,{},fixedStep/23);
+            assert(!q.exhausted);
+            for (unsigned k=0; k<q.count; ++k) {
+                assert(count<r.count && r.contacts[count].kind==q.contacts[k].kind);
+                ++count;
+            }
+        }
+        assert(count==r.count);
+        peakPosition = std::max(peakPosition,norm(split.position-b.position));
+        peakVelocity = std::max(peakVelocity,norm(split.velocity-b.velocity));
+        ++samples;
+    }
+    std::printf("Rim phases %d trials, peak deltas %.5g m %.5g m/s\n",samples,peakPosition,peakVelocity);
+    assert(samples>11000 && peakPosition<2e-5 && peakVelocity<.001);
+}
+
+void curvedNetEntry() {
+    double worst = 0;
+    int early = 0, late = 0;
+    for (double z : {-1.,1.}) for (double x : {-1.,0.,1.}) {
+        for (double d : {.0005,.001,.0015,.002}) {
+            State b{{x*(netX+d),x ? .85 : netY+d,z*(radius-1e-6)},
+                    {-6*x,x ? 0. : -6.,z*.005},{x ? 0. : z*700,-x*z*700,0}};
+            auto fine = b;
+            const auto r = advance(b);
+            assert(!r.exhausted && r.count==1);
+            const auto& event = r.contacts[0];
+            const bool clip = d<=.001;
+            assert(event.kind==(clip && !x ? Impact::Tape : Impact::Net));
+            assert(std::abs(event.normal.z)<=(clip ? .99999999 : 1.));
+            assert((event.seconds<.0002)==clip);
+            if (clip) ++early;
+            else ++late;
+            int count = 0;
+            for (int j=0; j<128; ++j) {
+                const auto sub = advance(fine,{},fixedStep/128);
+                assert(!sub.exhausted);
+                for (unsigned k=0; k<sub.count; ++k) {
+                    assert(event.kind==sub.contacts[k].kind);
+                    assert(norm(event.outgoing-sub.contacts[k].outgoing)<1e-6);
+                    const double time = j*fixedStep/128+sub.contacts[k].seconds;
+                    worst = std::max(worst,std::abs(time-event.seconds));
+                    ++count;
+                }
+            }
+            // Late contacts slide under sustained mesh pressure, while
+            // early clips exit into free flight after one impulse.
+            assert(count==1 && norm(fine.velocity-b.velocity)<(clip ? 1e-6 : 1e-5));
+        }
+    }
+    std::printf("Curved net entry %d early and %d late, max split %.4g s\n",early,late,worst);
+    assert(worst<1e-10);
+}
+
+void risingEntry() {
+    Model vacuum{};
+    vacuum.air.density = 0;
+    double peak = 0;
+    int early = 0, late = 0;
+    constexpr double vy = .015, below = 2e-6;
+    for (double v : {8.,10.,16.}) for (double enter : {.00005,.0001,.00015,.0002}) {
+        // Analytic vacuum path in the radial/vertical section.
+        // Squared distance is strictly convex until crossing the line.
+        const auto h = [&](double t) {return radius-below+t*(vy-.5*gravity*t);};
+        double lo = 0, hi = enter;
+        for (int i=0; i<52; ++i) {
+            const auto t = .5*(lo+hi);
+            if (h(t)*(vy-gravity*t)<v*v*(enter-t)) lo = t;
+            else hi = t;
+        }
+        const auto intersects = [&](double t) {
+            return std::hypot(v*(enter-t),h(t))<radius;
+        };
+        const bool rim = intersects(hi);
+        if (rim) {
+            lo = 0;
+            for (int i=0; i<52; ++i) {
+                const double mid = .5*(lo+hi);
+                if (intersects(mid)) hi = mid;
+                else lo = mid;
+            }
+        }
+        const double time = rim ? hi : (vy+std::sqrt(vy*vy-2*gravity*below))/gravity;
+        for (int kind=0; kind<3; ++kind) for (double sign : {-1.,1.}) {
+            const Vector axis = kind==0 ? Vector{sign,0,0} : kind==1 ? Vector{0,0,sign}
+                                                        : Vector{sign*std::sqrt(.5),0,std::sqrt(.5)};
+            const Vector base = kind==0 ? Vector{sign*halfWidth,tableY,.5}
+                              : kind==1 ? Vector{0,tableY,sign*halfLength}
+                                        : Vector{sign*halfWidth,tableY,halfLength};
+            State b{base+axis*(v*enter)+Vector{0,h(0),0},Vector{0,vy,0}-axis*v,{}};
+            const auto r = advance(b,vacuum);
+            assert(!r.exhausted && r.count && r.contacts[0].kind==Impact::Table);
+            peak = std::max(peak,std::abs(r.contacts[0].seconds-time));
+            if (rim) ++early;
+            else ++late;
+        }
+    }
+    std::printf("Rising entry %d early and %d late, max error %.4g s\n",early,late,peak);
+    assert(early>0 && late>0 && peak<1e-10);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -500,6 +711,12 @@ int main() {
     sustainedPressure();
     splitPressure();
     rimRelease();
+    grazingRelease();
+    nearEdgeRebound();
+    spunEscape();
+    rimPhases();
+    risingEntry();
+    curvedNetEntry();
     changingSlip();
     recapture();
     curvedSupport();

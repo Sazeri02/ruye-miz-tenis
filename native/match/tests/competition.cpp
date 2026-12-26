@@ -2,24 +2,42 @@
 // complete public score stream without assuming who wins a particular point.
 #include "engine/engine.hpp"
 #include "match/report.hpp"
+#include "match/review.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 using namespace tt;
 #define REQUIRE(x) do { if (!(x)) { \
     std::fprintf(stderr, "seed %u tick %u failed at line %d: %s\n", \
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
-int main() {
-    for (unsigned seed = 0; seed < 16; ++seed) {
+// The reason describes the point, not necessarily the raw contact. Some
+// physics packets include contacts after the rules have ended play.
+const char* finishName(match::Reason reason) {
+    switch (reason) {
+    case match::Reason::Obstruction: return "obstruction";
+    case match::Reason::BadReturn: return "bad-return";
+    case match::Reason::NoReturn: return "no-return";
+    case match::Reason::BadServe: return "service-fault";
+    default: return "other";
+    }
+}
+
+int main(int argc, char** argv) {
+    const bool stress = argc == 2 && std::strcmp(argv[1], "--stress") == 0;
+    if (argc != 1 && !stress) return 2;
+    const unsigned matches = stress ? 128 : 16;
+    for (unsigned seed = 0; seed < matches; ++seed) {
         Snapshot state{};
         engine::Components components;
         engine::initialize(state, components, seed);
         match::Report<> report(components.rules);
+        match::RecentRallies<2> recent;
         int games[2]{}, points[2]{};
         unsigned rallies = 0, served[2]{}, held[2]{}, received[2]{};
         int server = -1;
-        unsigned contacts = 0, counted = 0;
+        unsigned contacts = 0, counted = 0, excluded = 0;
         match::Replay longest{};
         bool between = false;
         while (state.tick < 300000 && state.phase != Phase::match) {
@@ -33,6 +51,22 @@ int main() {
                 ? match::Observation::Recorded : match::Observation::Unchanged;
             REQUIRE(report.poll(components.rules) == expected);
             REQUIRE(report.poll(components.rules) == match::Observation::Unchanged);
+            if (expected == match::Observation::Recorded) {
+                const auto& r = components.rules.lastRally();
+                const auto call = match::archivedCue(r);
+                REQUIRE(call);
+                REQUIRE(recent.record(r));
+                REQUIRE(match::rulingMatches(r, state, events));
+                const auto cut = recent.select(0, 0, state.tick, 3 * Hz);
+                REQUIRE(cut && cut->belongsTo(r));
+                if (const auto* previous = recent.at(1)) REQUIRE(!cut->contains(previous->end));
+                std::printf("call %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
+                            seed, state.tick, r.after.game, r.bestOf, unsigned(r.after.server),
+                            unsigned(call->first), call->firstPoints, call->secondPoints,
+                            unsigned(call->signalServer), unsigned(call->gamePoint),
+                            unsigned(call->matchPoint), unsigned(call->levelAtDeuce),
+                            unsigned(call->raiseHand), unsigned(r.gameWon), unsigned(r.matchWon));
+            }
             if (between && state.phase == Phase::ready) {
                 points[0] = points[1] = 0;
                 between = false;
@@ -41,14 +75,34 @@ int main() {
                 const auto& e = events.items[i];
                 if (e.kind == Kind::serve) {
                     server = e.side;
-                    contacts = 0;
+                    contacts = excluded = 0;
                 }
-                if (e.kind == Kind::paddle) ++contacts;
+                if (e.kind == Kind::paddle) {
+                    ++contacts;
+                    const auto& current = components.rules.live()
+                        ? components.rules.currentRally() : components.rules.lastRally();
+                    // Only compare at the end of a tick's physical batch.
+                    bool more = false;
+                    for (int j = i + 1; j < events.count; ++j)
+                        more |= events.items[j].kind == Kind::paddle;
+                    if (!more) {
+                        REQUIRE(contacts >= current.strokes + excluded);
+                        if (contacts > current.strokes + excluded) {
+                            excluded = contacts - current.strokes;
+                            std::printf("skip %u %u %u %u\n", seed, state.tick,
+                                        contacts, current.strokes);
+                        }
+                    }
+                }
                 if (e.kind == Kind::point) {
                     REQUIRE(server == 0 || server == 1);
                     counted += contacts;
                     const auto& decision = components.rules.lastRally();
-                    REQUIRE(decision.strokes <= contacts);
+                    REQUIRE(decision.strokes + excluded == contacts);
+                    if (contacts > decision.strokes) {
+                        std::printf("extra %u %u %u %u %s\n", seed, state.tick, contacts,
+                                    decision.strokes, finishName(decision.reason));
+                    }
                     std::printf("shots %u %u %u\n", seed, state.tick, decision.strokes);
                     if (decision.receiverBounce && (!longest.id || longest.returns < decision.returns))
                         longest = decision;

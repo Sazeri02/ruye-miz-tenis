@@ -21,13 +21,25 @@ int main() {
             // Same observation as engine::tick supplies to its built-in opponent.
             auto view = s;
             ++view.tick;
-            if (!engine::tick(s, components, partner.step(view), events)) return 2;
+            if (!engine::tick(s, components, partner.step(view), events)) {
+                const auto& p = s.ball.position;
+                const auto& v = s.ball.velocity;
+                std::fprintf(stderr, "Rejected tick %u, skills %d/%d seed %u, score %d-%d, "
+                             "ball (%.9f, %.9f, %.9f), velocity (%.9f, %.9f, %.9f)\n",
+                             view.tick, near, far, seed, s.score[0], s.score[1],
+                             p.x, p.y, p.z, v.x, v.y, v.z);
+                return 2;
+            }
             for (int i = 0; i < events.count; ++i) {
                 const auto& e = events.items[i];
                 std::printf("%u %s %d %.7f %.7f %.7f %.7f\n", e.tick, kinds[int(e.kind)], e.side,
                             e.position.x, e.position.y, e.position.z, e.speed);
             }
         }
-        if (s.phase != Phase::match) return 3;
+        if (s.phase != Phase::match) {
+            std::fprintf(stderr, "No result by tick %u, skills %d/%d seed %u, score %d-%d\n",
+                         s.tick, near, far, seed, s.score[0], s.score[1]);
+            return 3;
+        }
     }
 }

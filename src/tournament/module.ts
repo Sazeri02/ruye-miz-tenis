@@ -103,6 +103,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     games: GameScore[]
     wins: [number, number]
     tick: number
+    started: boolean
     onRecorded?: () => void
   } | null = null
   const lifetime = new AbortController()
@@ -122,20 +123,35 @@ export function createModule(ctx: StudioContext): TournamentModule {
     get notificationError() { return notificationError },
     bind(draw, matchId, nearIndex = 0, onRecorded, order = 'competitor') {
       if (registered.get(key) !== module) throw new Error('Tournament module disposed')
+      if (nearIndex !== 0 && nearIndex !== 1) throw new Error('Invalid player side')
+      if (order !== 'competitor' && order !== 'court') throw new Error('Invalid score order')
       if (active || !draw.next.some(m => m.id === matchId)) throw new Error('Match unavailable')
       error = null
       notificationError = null
       const controller = new AbortController()
-      active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, onRecorded }
+      active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, started: false, onRecorded }
       return controller.signal
     },
     input(_command, state) {
       // The v1 app restarts a match between frames. The first command sees
       // tick zero before any scoring events from the new attempt can arrive.
-      if (state.tick !== 0 || !active || !active.games.length) return
+      if (state.tick !== 0 || !active) return
+      active.started = true
+      if (!active.games.length) return
       active.games = []
       active.wins = [0, 0]
       active.tick = -1
+    },
+    frame(state) {
+      // The loop dispatches every event before the frame. A posted terminal
+      // game is insufficient evidence of the native match decision.
+      // Ignore the previous exhibition before the queued reset and the
+      // tick-zero restart frame before the new input hook runs.
+      if (!active || !state.tick || (!active.started && active.tick < 0) || preparing.has(active.controller.signal)) return
+      if (state.phase === 'match') error = 'Missing match decision'
+      else if (state.games[0] + state.games[1] !== active.games.length) error = 'Missing game decision'
+      else return
+      cancel()
     },
     event(event, state) {
       if (!active || (event.kind !== 'game' && event.kind !== 'match')) return
@@ -146,8 +162,9 @@ export function createModule(ctx: StudioContext): TournamentModule {
       const game = games.length + (active.tick === event.tick ? 0 : 1)
       const flipped = active.order === 'court' && (game % 2 === 0 || game === draw.event.bestOf)
       const first = flipped ? 1 - nearIndex : nearIndex
-      const winner = event.side === first ? 0 : 1
       try {
+        if (event.side !== 0 && event.side !== 1) throw new Error('Invalid decision side')
+        const winner = event.side === first ? 0 : 1
         if (event.tick !== state.tick || event.tick < active.tick ||
             (state.phase !== 'game' && state.phase !== 'match')) throw new Error('Invalid scoring tick')
         const score: GameScore = [state.score[first], state.score[1 - first]]

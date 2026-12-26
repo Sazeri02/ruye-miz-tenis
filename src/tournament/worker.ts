@@ -8,7 +8,7 @@ export interface TableJob {
   wasmUrl: string
 }
 export type TableRequest = TableJob | { check: true, wasmUrl: string }
-export type TableReply = { ready: true } | { games: readonly GameScore[] } | { error: string }
+export type TableReply = { ready: true } | { matchId: string, games: readonly GameScore[] } | { error: string }
 
 /** One private WASM instance per worker, created lazily and reused for successive fixtures. */
 export function createWorkerTable(
@@ -33,7 +33,10 @@ export function createWorkerTable(
     const wasmUrl = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI).href
     const agent = worker ??= launch()
     return new Promise<readonly GameScore[]>((resolve, reject) => {
-      const timer = setTimeout(() => fail(new Error('Tournament table timed out')), timeoutMs)
+      // Startup is a one-tick probe. A stalled worker should expose Retry
+      // well before the full match budget, while honoring shorter host limits.
+      const budget = 'check' in job ? Math.min(timeoutMs, 15_000) : timeoutMs
+      const timer = setTimeout(() => fail(new Error('Tournament table timed out')), budget)
       function finish() {
         clearTimeout(timer)
         agent.onmessage = agent.onerror = agent.onmessageerror = null
@@ -61,6 +64,7 @@ export function createWorkerTable(
           return resolve([])
         }
         if (!('games' in data)) return fail(new Error('Missing worker score'))
+        if (data.matchId !== job.match.id) return fail(new Error('Mismatched worker fixture'))
         try { validateScore(data.games, job.event.bestOf) }
         catch { return fail(new Error('Invalid worker score')) }
         finish()

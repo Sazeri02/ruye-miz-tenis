@@ -58,3 +58,13 @@ test('difficulty choices bind to the three CPU skill identifiers in order', () =
   assert.deepEqual(bindings, ['club', 'advanced', 'elite'])
   assert.equal(resolveSettings().difficulty, 'advanced')
 })
+
+test('a low contact against incoming topspin favors control while a higher one preserves attack', () => {
+  const low = { heightM: 0.01, setupMs: 500, marginM: 0.28 }
+  assert.equal(reviewOpportunity({ ...low, topRatio: 0.4 }).recommended, 'contain')
+  assert.equal(reviewOpportunity({ ...low, topRatio: 0.1 }).recommended, 'drive')
+  assert.equal(reviewOpportunity({ ...low, topRatio: 0.4, heightM: 0.08 }).recommended, 'drive')
+  assert.equal(reviewOpportunity({ ...low, topRatio: 0.4, heightM: 0.26 }).recommended, 'finish')
+  assert.throws(() => reviewOpportunity({ ...low, topRatio: NaN }), RangeError)
+  assert.deepEqual(reviewOpportunity(low), reviewOpportunity({ ...low, topRatio: 0 }))
+})

@@ -27,6 +27,7 @@ interface CompletedBlock {
   passed: boolean
   needsSwitch: boolean
   needsRedirect: boolean
+  corners: { redirected: number } | null
   placement: Placement | null
   timing: TimingComparison | null
   receiveSplits: ReceiveSplit[] | null
@@ -37,6 +38,8 @@ interface CompletedBlock {
 /** Compare like with like. An elite block cannot promote or erase a club record. */
 export function createProgression() {
   const cards = new Map<string, RecordCard>()
+  // Recent form is local to this arena. Never erase a saved personal record.
+  const recent = new Map<string, number[]>()
   function card(level: Difficulty, drill: Drill) {
     return cards.get(level + '/' + drill) ?? freshCard()
   }
@@ -44,9 +47,24 @@ export function createProgression() {
     const current = card(level, drill)
     return current.mastered || current.consecutivePasses > 0 ? 'confirm' : 'build'
   }
+  function milestoneGoal(level: Difficulty, drill: Drill) {
+    if (challenge(level, drill) === 'confirm') return null
+    const start = { depth: 3, touch: 2, switch: 1 }
+    const scores = recent.get(level + '/' + drill) ?? []
+    const typical = scores.length === 3 ? scores.slice().sort((a, b) => a - b)[1]
+      : Math.max(0, ...scores)
+    const goal = Math.max(start[drill], typical + 1)
+    return goal < practiceGoal(drill) ? goal : null
+  }
   function record(level: Difficulty, block: CompletedBlock) {
     const { drill, hits, passed, results } = block
     const previous = card(level, drill)
+    const key = level + '/' + drill
+    if (challenge(level, drill) === 'build') {
+      // Repeating a straight block cannot raise a redirection goal.
+      const demonstrated = block.corners?.redirected === 0 ? 0 : hits
+      recent.set(key, [...(recent.get(key) ?? []).slice(-2), demonstrated])
+    }
     const consecutivePasses = passed ? previous.consecutivePasses + 1 : 0
     const mastered = previous.mastered || consecutivePasses >= 2
     cards.set(level + '/' + drill, {
@@ -107,9 +125,10 @@ export function createProgression() {
       if (drill !== 'switch' && blocks === 1 && best >= practiceGoal(drill) && consecutivePasses === 0) return false
       restored.set(key, { blocks, best, consecutivePasses, mastered })
     }
+    recent.clear()
     cards.clear()
     for (const [key, entry] of restored) cards.set(key, entry)
     return true
   }
-  return { read, record, challenge, serialize, restore }
+  return { read, record, challenge, milestoneGoal, serialize, restore }
 }

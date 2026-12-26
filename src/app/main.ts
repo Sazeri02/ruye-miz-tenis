@@ -6,7 +6,7 @@ import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
-import { display, type Presenter } from './display'
+import { display, stillPhase, type Presenter } from './display'
 import { paddles } from './paddles'
 import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
@@ -37,17 +37,23 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  const sceneOnly = new Set<StudioModule>()
   let career: Career | undefined
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
   const tournament = factories['../tournament/index.ts']
+  let still: 'live' | ReturnType<typeof stillPhase> = 'live'
   const actions = {
     setPaused(paused: boolean) {
+      still = 'live'
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
-    restart(seed?: number) { loop.restart(restartSeed(tournament, root, seed)) }
+    restart(seed?: number) {
+      still = 'live'
+      loop.restart(restartSeed(tournament, root, seed))
+    }
   }
   let raf = 0
   const controller = new AbortController()
@@ -68,7 +74,9 @@ async function boot() {
         if (name === 'ui') {
           if (career && root.querySelector('dialog.tt-career[open]')) {
             modules.push(attachCareer(ctx, career, actions, install,
-              tournament?.fixtureSeed, factories['../career/index.ts']))
+              // Reconnect the broadcast's score measurement on each new
+              // appearance, even if the viewport dimensions never changed.
+              tournament?.fixtureSeed, factories['../career/index.ts'], () => screen.invalidate()))
             continue
           }
           // A single controller owns the slot. Leave it dormant in the career desk.
@@ -86,6 +94,9 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (['arena', 'render', 'lighting', 'animation', 'characters', 'cloth', 'broadcast', 'vfx'].includes(name)) {
+          sceneOnly.add(module)
+        }
         if (name === 'career') career = module
         if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
@@ -96,6 +107,9 @@ async function boot() {
     }
     const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
+    // Keep career, UI, audio and controller servicing live at rest. Do not
+    // rerun the pose solve and cloth deformation for an unchanged still.
+    const idle = modules.filter(module => !sceneOnly.has(module))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
     const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
     function present() {
@@ -110,14 +124,21 @@ async function boot() {
     }
     function draw(now: number) {
       try {
-        // Keep polling career navigation on every frame. The untouched desk
-        // background only needs a new draw after mounting, resize or recovery.
-        const hold = desk?.open && canvas.dataset.paused === 'true' &&
-          canvas.dataset.presented !== undefined && !screen.invalidated
+        // Poll input and menus even when the paused court needs no GPU work.
+        const paused = canvas.dataset.paused === 'true'
+        if (screen.invalidated) still = 'live'
+        const hold = paused && still === 'held'
         const ready = !hold && pacer.ready()
         if (ready) screen.resize()
-        const result = loop.advance(now)
+        const result = loop.advance(now, hold ? idle : undefined)
         if (ready && pacer.present(present)) {
+          // A controller can open a menu inside advance(). Submit the first
+          // zero-delta frame before holding a still. High quality needs a
+          // complete accumulation sequence when the renderer supports it.
+          const next = !paused || canvas.dataset.paused !== 'true' ? 'live' :
+            desk?.open ? 'held' : stillPhase(presenter)
+          // Bound the final display-only pass even on a multipass presenter.
+          still = next === 'resolve' && still === 'resolve' ? 'held' : next
           canvas.dataset.presented = String(result.tick)
           if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
         }
@@ -128,6 +149,13 @@ async function boot() {
         report(error)
       }
     }
+    // Diagnostics and explicit lighting edits can request a fresh image.
+    // Keep it asynchronous and coalesce requests while the GPU is busy.
+    canvas.addEventListener('studio:request-frame', () => {
+      still = 'live'
+      presenter?.invalidateStill?.()
+    }, options)
+    screen.observe(controller.signal)
     window.addEventListener('resize', screen.invalidate, options)
     document.addEventListener('visibilitychange', resume, options)
     canvas.addEventListener('webglcontextlost', e => {

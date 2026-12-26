@@ -2,15 +2,12 @@
 // Exercise the actual keyboard mapping, input sampler, release and app decoder.
 import assert from 'node:assert/strict'
 import { text } from 'node:stream/consumers'
-import { createServer } from 'vite'
+import { loadModules } from './release_modules.mjs'
 import init from '../../../dist/wasm/studio.mjs'
 
 const cases = (await text(process.stdin)).split(/\r?\n/).filter(row => row.startsWith('case '))
 assert.equal(cases.length, 54 * 32)
-const server = await createServer({
-  optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom'
-})
+const server = await loadModules()
 try {
   const { PlayerInput } = await server.ssrLoadModule('/src/controls/input.ts')
   const { keyboardLayout } = await server.ssrLoadModule('/src/controls/devices.ts')

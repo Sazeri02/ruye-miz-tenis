@@ -636,3 +636,174 @@ height. Straight interpolation differed by at most 0.065 mm. Altered
 ticks, altered endpoint coordinates and trailing fields were rejected.
 Twelve Node/C++ tests passed. Next, compare later candidate timing and
 detection of short falling deliveries against this validation sample.
+
+## Alignment test 01 · Retain the common timing offset
+
+Earlier aggregate counts could not identify which rally to inspect.
+Added a per-fit record with a fractional source origin interval, player
+order and root ranges. Ten comparison tests pass. None of 290 main
+windows fit, eight of 281 candidate windows did. Only two began on
+side 0. Next, verify each selected rally through browser WASM.
+
+## Alignment test 02 · Check the native sample against WASM
+
+Re-ran the pilot through the release AI and gameplay bridges. All eight
+windows matched their exact paddle ticks, players and serve boundaries.
+Largest root-range error was below 4.87 micrometres. Wrong serve, actor
+and 1 mm root drift were rejected. Next, inspect the actual presented
+character geometry in the earliest left-first exchange.
+
+## Alignment test 03 · Inspect the presented court
+
+Standalone state did not establish the composition. Added an app-level
+pilot replay and projected both skinned meshes after presentation.
+Chromium showed both full bodies and the centered table in six wide
+captures, then the point close-up. Ten events matched with zero position
+error. Table width was 31.50%, but median body extents exceeded 30%.
+Eight of 51 draw intervals exceeded ten ticks. Next, account for skipped
+draws when comparing visible poses with apparent stroke windows.
+
+## Alignment test 04 · Bracket each draw
+
+Nearest nominal reference frames sometimes showed a future or earlier
+game tick. Changed the capture schedule to the first actual submitted
+frame at or after each contact, retaining the previous tick. Four
+coverage tests passed. The four Chromium captures were left, right,
+left, right with waits of 1, 3, 4 and 6 ticks. Next, test hip and foot
+motion to distinguish a step in from the observed retreat.
+
+## Alignment test 05 · Measure the actual stance
+
+Unsigned movement ranges hid the direction of travel. Added world
+joint sampling after the draw and side-correct depth, stance, lean and
+knee analysis. Seven tests passed. Across 71 Chromium poses, right hip
+depth decreased by .265 m, maximum retreat .026 m. This timing match
+fails the qualitative retreat comparison. Next, check both left-first
+cases at the apparent relaxation phase and isolate extra contacts.
+
+## Alignment test 06 · Check alternate endings
+
+The four-hit fit could conceal a fifth paddle event or delayed score.
+Added event bounds over every feasible source origin and stopped at the
+first point. Nine coverage and movement tests passed. Six of eight
+scores came before the relaxation landmark. Of the two left-first
+sequences, one had an extra paddle event and the other scored around
+frame 73.5. In Chromium, the latter matched all eleven events with
+zero position error and both players remained ready at frame 60.
+Next, rerun the probes after engine integration and check if apparent
+recovery matches native movement between events.
+
+## Alignment test 07 · Preserve native same-tick events
+
+The integrated sampler failed on two paddle events sharing tick 13537.
+Added checks for speed, side, root identity and resets of all movement
+ranges, retaining the raw events but excluding the ambiguous pairs
+from timing. Eleven comparison tests and Ruff passed. All 24 matches
+at 7e3f7e7 now parse with four same-tick pairs. Next, verify integrated
+WASM and presentation for the selected matches.
+
+## Rally diagnosis 01 · Separate gameplay and pilot
+
+Changing both controllers together could not distinguish which side
+shortened rallies. Loaded the AI pilot and gameplay from independent
+release WASM instances. Used the QA assembly tool on 956c56e with the
+opponent delta from 5e761b6. Across 24 matches per assignment, six
+paddle events were reached on 766/1,723 main points, 172/1,808 with
+the new built-in opponent alone, 148/1,406 with the new near pilot
+alone and 23/1,872 with both. The equal-build runs reproduced all
+9,087 and 6,831 native hit ticks and actors respectively. Next, remove
+repeated blades and distinguish net from long and short return errors.
+
+## Rally diagnosis 02 · Localize shorter rallies
+
+Raw six-hit totals included repeated impulses. Excluded complete
+ambiguous points and classified the flight after each paddle event.
+On main, 1,010/1,132 fourth events led to a fifth. With both controllers
+changed, 250/943 did. Of the 693 stops there, 354 included a net event
+without a receiving-side bounce and 203 ended on the floor without a
+net or table event. Three negative and classification tests passed.
+Next, separate physical events from actual bounce-qualified returns.
+
+## Rally diagnosis 03 · Require the intervening bounce
+
+Alternation alone counted touches before the first bounce and one late
+blade simultaneous with a second bounce at tick 12056. Validate both
+service bounces then a single receiving-side bounce before each later
+stroke. All 96 matches parse and five tests pass. Fourth-to-fifth
+continuation was 1,007/1,127 on main and 201/871 with both controllers
+changed. Six-count totals fall to 745 and 19 respectively. Next,
+compare the individual opponent revisions against this same engine.
+
+## Rally diagnosis 04 · Verify event-level parity and command range
+
+Hit ticks alone did not establish surface outcomes. Added native
+series export and compared all 20,888 main and 16,308 candidate
+physical events with the WASM runs. Every position, speed, decision,
+actor and tick matched. Added the 4,320-command service grid to separate
+independent axis limits from the stick sample. Two tests passed and
+both builds' grids reproduced byte for byte. Main had 40 long returns
+at X=+.88, Z=+.88. An intermediate revision stopped with an incomplete
+match near a net event. Next, locate the failure and avoid survivorship
+bias when comparing controller revisions.
+
+## Rally diagnosis 05 · Compare only common complete matches
+
+Some historical revisions failed before the last game. Added single
+seed replay, last-state diagnostics and explicit intersection of
+completed matches. Six tests passed. In the 22 common seed/skill pairs
+across six versions, changing only the low counter policy from 27dc945
+to 1920eb8 increased fourth-shot net failures from 80/416 to 296/571.
+A separate expanded run of 5e761b6 rejected the tick after 47612 on
+seed 19, level 0. Next, reproduce this in WASM and localize the failing
+stage without changing the game code.
+
+## Rally diagnosis 06 · Observe rejected contacts
+
+The isolated ball advanced with zero collisions. Added a diagnostic
+GNU linker observer to inspect the unmodified integrated contact path.
+At 47613 the blade and end edge alternated eight times, exhausting
+the 16-event budget. Repeated diagnostics matched byte for byte. A
+control match at level 1 seed 4 was identical with and without observers.
+WASM repeated tick 47612. Next, minimize this into a direct test
+independent of the controller selected by future builds.
+
+## Rally diagnosis 07 · Keep the squeeze reproducible
+
+A revised controller can avoid the failing approach. Reduced it to
+one isolated production contact call with a static far paddle, then
+rotated the court and perturbed blade height. Both native and WASM
+rejected 20/82 steps over a contiguous .9 mm span, including both
+zero-shift cases. The optional strict gate correctly returned 1 on
+956c56e. Next, compare the newer controller with matched serve grids,
+late exchange survival and the scripted browser entry.
+
+## Rally diagnosis 08 · Verify the service commands
+
+An independent-axis fixture alone could not establish keyboard
+reachability. Reconstructed all 135 inputs through the actual controls
+module, including simultaneous arrows. No command differed beyond
+1e−12. On 956c56e the newer 3ec2936 pilot landed 4,319/4,320 grid
+returns, including 288/288 at lowest charge and short depth. Three
+Chromium keyboard returns landed. All eight QA matches completed.
+Next, verify the long-return distances against unbroken native flight
+and quantify signed spin on the new joint build.
+
+## Rally diagnosis 09 · Check uninterrupted long-return flight
+
+A linear height crossing alone did not verify contact order. Added
+first-surface export from the command grid with bracket checks.
+All 111 clean floor cases over four builds reproduced in the native
+flight model. Maximum Z refinement was under .067 mm. Main short +X
+median overshoot was 460.5 mm. The revised opponent's remaining miss
+was 6.26 mm long on both engines. Four Node tests passed. Next,
+compare larger scripted QA samples by control pattern.
+
+## Rally diagnosis 10 · Isolate control-pattern changes
+
+CPU matches did not predict scripted gamepad results. Extended the
+WASM observer to replay the QA driver and verify every game score,
+then split the sample by pattern and server. Seven analysis tests pass.
+Each 128-seed sweep finished. For 3ec2936 alone versus the 9ee00e6
+combination the push pattern fell from 25/32 matches to zero. Own-serve
+points reaching a fourth hit fell from 484/1,303 to 183/967. Next,
+verify the exact published branch and isolate that third-shot change.

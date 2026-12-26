@@ -12,6 +12,7 @@ export default async function() {
   const step = engine._tt_step
   window.calls = []
   window.impacts = []
+  window.tosses = []
   engine._tt_step = (...args) => {
     if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
     if (window.padRelease && !window.padDelay) window.padDelay = performance.now() - padRelease
@@ -22,6 +23,7 @@ export default async function() {
     const i = ptr / 8
     for (let n=0; n<heap[i+38]; n++) {
       const e = i+39+7*n
+      if (heap[e+1] === 4 && heap[e+2] === 0) tosses.push(heap[i+2])
       if (heap[e+1] === 0 && heap[e+2] === 0) impacts.push(heap[i+15])
     }
     calls.push({args, tick: heap[i+2], phase: heap[i+3], x: heap[i+18]})
@@ -58,6 +60,21 @@ with sync_playwright() as pw:
 
     def advance():
         p.wait_for_function("n => calls.length > n", arg=p.evaluate("calls.length") + 40)
+
+    def verify_toss(command):
+        # A moving server may still be planting both feet after the command.
+        # Require one real toss, a matching rally transition and no replay.
+        tick = command["tick"]
+        p.wait_for_function("t => tosses.length || calls.at(-1).tick >= t+480", arg=tick, timeout=60000)
+        result = p.evaluate("""t => ({
+          tosses,
+          first: calls.find(c => c.tick >= t && c.phase === 1)?.tick,
+          commands: calls.filter(c => c.args[7]).length,
+        })""", tick)
+        assert result["commands"] == 1 and len(result["tosses"]) == 1, result
+        toss = result["tosses"][0]
+        assert result["first"] == toss and 0 <= toss - tick <= 480, result
+        print("Native preparation ticks", toss - tick, "command", tick, "toss", toss)
 
     if getenv("CONTROLS_CONTEXT"):
         p.keyboard.down("Space")
@@ -134,7 +151,7 @@ with sync_playwright() as pw:
     print("Event age (ms)",p.evaluate("gaps"),"serve count", len(serves), "errors", errors)
     assert len(serves) == 1
     assert serves[0]["args"][2] == 0.88 and serves[0]["args"][5] == -1
-    assert serves[0]["phase"] == 1
+    verify_toss(serves[0])
     assert not errors, errors
     print("Moved to", moved, "metres. Menu inputs neutral. One serve entered rally.", serves)
     if getenv("CONTROLS_PAD"):
@@ -168,7 +185,8 @@ with sync_playwright() as pw:
             assert delay >= 450, delay
             print("Gamepad sample age (ms)", delay)
         pad_serves = p.evaluate("calls.filter(c => c.args[7])")
-        assert len(pad_serves) == 1 and pad_serves[0]["phase"] == 1
+        assert len(pad_serves) == 1
+        verify_toss(pad_serves[0])
         shot = pad_serves[0]["args"]
         assert shot[2:4] == [-0.88, -0.88] and shot[5] == -1
         print("Simultaneous stick, trigger and service release passed.", shot)
@@ -201,7 +219,8 @@ with sync_playwright() as pw:
         p.keyboard.down("Space")
         advance()
         attempts = p.evaluate("calls.filter(c => c.args[7])")
-        assert len(attempts) == 1 and attempts[0]["phase"] == 1
+        assert len(attempts) == 1
+        verify_toss(attempts[0])
         cmd = attempts[0]["args"]
         assert cmd[2] < -0.7 and cmd[3] < -0.7 and cmd[5] == 0, cmd
         p.keyboard.up("Space")

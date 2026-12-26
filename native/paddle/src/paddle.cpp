@@ -355,7 +355,8 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     out.spin = out.spin + cross(r,response.tangential)*(1.5/(mass*radius*radius));
     return {true,hit.t,side,point,n,surfaceV,impulse,out,weight,
             response.deltaVelocity,response.deltaOmega,
-            response.normalImpulse,response.limited};
+            response.normalImpulse,response.limited,
+            hit.t==0 ? std::max(0.,dot(out.position-ball.position,n)) : 0};
 }
 
 

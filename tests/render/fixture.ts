@@ -17,7 +17,7 @@ const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.g
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
 const stack = createModule(ctx, {
-  targetMiB: query.has('limited') ? 14 : undefined,
+  targetMiB: query.has('limited') ? 14 : query.has('headroom') ? 16 : undefined,
   tier: query.has('render') ? undefined : tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
 });
 
@@ -256,4 +256,28 @@ export function meterLight(u: number, v: number, glare: number) {
   stack.configure({ glare, smoothing: 0, temporal: true });
   stack.present();
   return stack.stats();
+}
+
+// Exercise the real paused-frame path, including a forced map refresh.
+export function shadowProbe(step: number) {
+  canvas.dataset.paused = String(step !== 11);
+  stack.frame?.(pose, 0, 0);
+  if (step === 9) renderer.shadowMap.needsUpdate = true;
+  stack.present();
+  return { ...stack.stats(), automatic: renderer.shadowMap.autoUpdate, clear: renderer.autoClear };
+}
+
+// Change only the orientation of the actual arena probe, not its texture.
+export function rotateProbe(mode: 'original' | 'rotated' | 'fresh') {
+  if (!scene.environment) throw Error('Missing environment for relight test');
+  scene.environmentRotation.y = mode === 'original' ? 0 : Math.PI * .5;
+  if (mode === 'fresh') stack.invalidateStill();
+  canvas.dataset.paused = 'true';
+  stack.frame?.(pose, 0, 0);
+  const trace: number[] = [];
+  for (let i = 0; i < 9; ++i) {
+    stack.present();
+    trace.push(stack.stats().accumulated);
+  }
+  return trace;
 }
