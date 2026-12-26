@@ -165,6 +165,27 @@ struct Sweep {
         const Vec p = handle ? closestHandle(q,*handle) : closest(q,blade);
         const Vec delta = q-p;
         const double length = norm(delta);
+        // After a restore a center can be inside a grip. Reconstruct a
+        // valid contact by tracing backward along relative motion until
+        // the whole sphere clears this convex part. Never run this for
+        // recursive interior samples after time zero.
+        if (handle && t==0 && length<=1e-14) {
+            const Vec velocity = axes.local(speed-cross(blade.omega,d));
+            const double magnitude = norm(velocity);
+            if (magnitude<=1e-8) return {0,-radius,0,q,{}};
+            const Vec direction = velocity*(-1/magnitude);
+            double lo = 0, hi = handle->high-handle->low+2*(handle->bottom+radius);
+            for (int i=0; i<38; ++i) {
+                const double mid = (lo+hi)*.5;
+                const Vec center = q+direction*mid;
+                if (norm(center-closestHandle(center,*handle))<radius) lo = mid;
+                else hi = mid;
+            }
+            const Vec center = q+direction*hi;
+            const Vec point = closestHandle(center,*handle);
+            const Vec n = axes.world((center-point)*(1/norm(center-point)));
+            return {0,-radius,dot(n,speed-cross(blade.omega,axes.world(point))),point,n};
+        }
         // A center already inside the blade is invalid input for first impact.
         // Use the nearer face for deterministic recovery of a deep overlap.
         const Vec localNormal = length > 1e-14 ? delta*(1/length)
@@ -428,9 +449,13 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
             shape.high += shift;
             // Nothing later than a known contact can change the winner.
             const double horizon = hit.hit ? hit.time : seconds;
-            if (horizon<=0) break;
             const Contact handle = solve(ball,blade,horizon,arc,&shape);
-            if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
+            if (!handle.hit) continue;
+            // At the blade/neck or shaft/band overlap, choose the deeper
+            // time-zero correction rather than selecting by part order.
+            if (!hit.hit || handle.time<hit.time ||
+                (horizon==0 && norm(handle.outgoing.position-ball.position)>
+                               norm(hit.outgoing.position-ball.position))) hit = handle;
         }
     }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&

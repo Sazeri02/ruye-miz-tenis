@@ -316,3 +316,22 @@ any known earlier contact. Median translation cost fell to 376 ns per
 call. Across 512 rotating strikes with both endpoints clear, no native
 or Wasm strike was missed and worst time error was 1.55e-11 s. Browser
 serve 153 led to point 650. Next, test overlapping components on restore.
+
+### Grip cycle 6 · Restored overlap and mesh comparison
+
+Five of 20 deliberately overlapping starts chose the wrong component,
+leaving up to 22 mm of residual overlap. For centers inside the grip,
+trace backward along relative motion to recover a contact. Prefer the
+deeper correction among simultaneous closing contacts. All 20 cases
+now separate to within 6.94e-18 m. This corrects the tested invalid
+starts and does not attempt to reconstruct unknown history.
+
+Run `node native/paddle/tests/mesh.mjs` on Node with TypeScript support
+after installing the app dependencies. Across 1,024 oblique shots against
+the 96 Three.js grip triangles, maximum timing and contact point errors
+were 5.86e-11 s and 3.33e-9 m. The native/Wasm replay matched all 8,192
+queries, with 5,513 hits. Browser serve 161 led to point 658. In a separate
+isolated build with engine d27f091, opponent 84634f1 and the merged
+cf14115 dependencies, 256 seeded matches recorded 17 grip contacts
+among 8,602 paddle strikes. The native and Wasm totals agreed. Next,
+reduce the cost of queries far from the paddle.
