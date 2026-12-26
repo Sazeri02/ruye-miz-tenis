@@ -46,11 +46,16 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let trim = 0;
   const spinButtons: HTMLButtonElement[] = [];
   const tap = input.tuning.trigger === 'press';
-  const aimPad = doc.createElement('div');
+  const aimPad = doc.createElement('button');
   if (tap) {
     aimPad.className = 'tt-touch-place';
     aimPad.textContent = 'Place';
-    aimPad.setAttribute('role', 'img');
+    aimPad.type = 'button';
+    aimPad.onclick = e => {
+      if (e.detail || !input.accepts(e.timeStamp)) return;
+      aim = neutral();
+      sync();
+    };
     aimPad.setAttribute('aria-label', 'Tap to set placement');
     aimPad.onpointerdown = e => {
       if (e.button !== 0 || !input.accepts(e.timeStamp)) return;

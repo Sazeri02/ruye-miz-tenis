@@ -165,4 +165,22 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
         assert not errors, errors
         print("Newer keyboard release served once before the older controller released.")
+    if getenv("CONTROLS_TAP"):
+        p.goto(f"http://127.0.0.1:{port}/?controlMode=tap&controlHand=left")
+        p.wait_for_function("window.calls?.length > 8")
+        place = p.get_by_label("Tap to set placement")
+        assert place.is_visible()
+        assert p.get_by_role("button", name="Serve").bounding_box()["x"] < 140
+        place.tap(position={"x": 5, "y": 5})
+        p.keyboard.down("Space")
+        advance()
+        attempts = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(attempts) == 1 and attempts[0]["phase"] == 1
+        cmd = attempts[0]["args"]
+        assert cmd[2] < -0.7 and cmd[3] < -0.7 and cmd[5] == 0, cmd
+        p.keyboard.up("Space")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        assert not errors, errors
+        print("Sequential touch placement, keyboard tap mode and left-handed layout passed.", cmd)
     browser.close()

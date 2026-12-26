@@ -117,6 +117,11 @@ with sync_playwright() as pw:
     last = json.loads(out.get_attribute("data-last"))
     print("Left-handed single press", last)
     assert last["aimX"] < -0.8 and last["aimZ"] < -0.8
+    page.set_viewport_size({"width": 640, "height": 360})
+    page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
+    expect(page.get_by_role("button", name="Base spin")).to_have_attribute("aria-pressed", "true")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX < -0.7")
+    page.set_viewport_size({"width": 320, "height": 568})
     # Browser API double. Check the integrated polling path without physical hardware.
     page.evaluate("""() => {
         window.pad = { index: 0, id: 'test', mapping: 'standard', connected: true,
@@ -136,6 +141,8 @@ with sync_playwright() as pw:
     page.evaluate("window.pad.buttons = [{pressed:true}]")
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
     page.get_by_role("button", name="Return").click()
+    # A fresh axis change belongs after dismissal has rearmed the reader.
+    expect(page.get_by_label("Table tennis controls")).to_be_visible()
     page.evaluate("window.pad.axes = [-1,0,1,0]")
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX === 0.88")
     assert json.loads(page.locator("pre").inner_text())["moveX"] == 0

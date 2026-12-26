@@ -23,10 +23,22 @@ export interface ControlsModule extends StudioModule {
   metrics(): Readonly<InputMetrics>;
 }
 
+/** Direct links for players who need one-handed input before they can open a menu. */
+export function controlOptions(search: string, options: ControlOptions = {}): ControlOptions {
+  const params = new URLSearchParams(search);
+  const tap = params.get('controlMode') === 'tap' && options.tuning?.trigger !== 'release';
+  return {
+    ...options,
+    leftHanded: options.leftHanded ?? params.get('controlHand') === 'left',
+    tuning: tap ? { trigger: 'press', aimHoldMs: 1000, ...options.tuning } : options.tuning,
+  };
+}
+
 /** The app polls this module immediately before each native step. */
-export function createModule(ctx: StudioContext, options: ControlOptions = {}): ControlsModule {
+export function createModule(ctx: StudioContext, overrides: ControlOptions = {}): ControlsModule {
   const doc = ctx.root.ownerDocument;
   const win = doc.defaultView!;
+  const options = controlOptions(win.location.search, overrides);
   const player = new PlayerInput(options.tuning);
   const keyboard = bindKeys(player, win, options.keys);
   const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
