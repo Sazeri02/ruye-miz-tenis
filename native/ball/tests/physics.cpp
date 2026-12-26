@@ -523,6 +523,30 @@ void risingEntry() {
     assert(early>0 && late>0 && peak<1e-10);
 }
 
+void slidingDistance() {
+    // Under constant Coulomb friction the centre decelerates uniformly
+    // until slip reaches zero. Stay safely inside the sliding interval.
+    Model m{};
+    m.air.density = m.air.spinDecay = 0;
+    const Vector origin{0,tableY+radius,.5};
+    double worst = 0;
+    for (const double angle : {0.,.25,.9,1.6,2.2,3.4,4.7,5.9}) {
+        const Vector direction{std::cos(angle),0,std::sin(angle)};
+        for (int parts : {1,3,8}) {
+            State b{origin,direction,{}};
+            for (int i=0; i<24*parts; ++i) {
+                const auto r = advance(b,m,fixedStep/parts);
+                assert(!r.exhausted && !r.count);
+                const double time = (i+1)*fixedStep/parts;
+                const double distance = time*(1-.5*gravity*m.table.friction*time);
+                worst = std::max(worst,norm(b.position-origin-direction*distance));
+            }
+        }
+    }
+    std::printf("Sliding centre error %.4g m\n",worst);
+    assert(worst<1e-12);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -717,6 +741,7 @@ int main() {
     rimPhases();
     risingEntry();
     curvedNetEntry();
+    slidingDistance();
     changingSlip();
     recapture();
     curvedSupport();

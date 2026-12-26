@@ -407,9 +407,10 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             const auto v = at.velocity;
             constrain(at);
             const auto adjust = (at.velocity-v)*(.5*time);
-            if (rolling && !detail::onRim(at.position,detail::table)
-                && std::abs(at.position.z+adjust.z)<halfLength)
-                at.position.z += adjust.z;
+            if (rolling && !detail::onRim(at.position,detail::table)) {
+                if (std::abs(at.position.x+adjust.x)<halfWidth) at.position.x += adjust.x;
+                if (std::abs(at.position.z+adjust.z)<halfLength) at.position.z += adjust.z;
+            }
             if (onNet && !detail::onRim(at.position,detail::net)
                 && at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
                 at.position.y += adjust.y;
