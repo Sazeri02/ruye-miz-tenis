@@ -39,6 +39,10 @@ try {
     const limits = { economy: 518400, balanced: 1440000, high: 3686400 };
     assert.ok(row.pixels > 0 && row.pixels <= Math.min(row.native, limits[row.tier]));
   }
+  const batches = await page.evaluate(async () => (await import("/tests/perf/fixture.mjs")).compareBatches());
+  console.table(batches);
+  assert.deepEqual(batches.map(r => r.calls), [256, 4]);
+  assert.ok(batches.every(r => r.triangles === 3072 && r.count === 40));
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

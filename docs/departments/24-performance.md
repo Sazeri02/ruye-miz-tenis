@@ -75,3 +75,19 @@ DPR 3 used 740,610 pixels at balanced vs 2,962,440 native, unchanged by rotation
 At 3840×2160 DPR 2, high used 3,686,400 vs 33,177,600 native. These are measured
 buffer sizes, not frame-rate claims for those devices.
 Next step is to quantify CPU submission and batching for repeated arena geometry.
+
+## Cycle 4 | static scene submissions
+
+Base a697c8f. A 16×16 repeated box grid exceeded the 180-call desktop budget
+at 256 draws. batchStaticProps groups explicit local transforms sharing a
+geometry and opaque material in XZ cells. Cell bounding spheres permit frustum
+culling. Group disposal releases instance buffers and leaves shared assets to
+their owners. Use only on static, non-mirrored, non-sheared props with identical
+render state, never moving gameplay objects.
+
+Build and 12/12 Vitest cases passed. Chromium / plus alternating 320×320 draws
+(10 warm-up, 40 measured per path) returned 256 vs 4 calls, 3072 triangles
+both ways, CPU submission p95 1.90 vs 0.60 ms. A separate single-frame RGBA
+readback matched byte for byte and was nonblank. The timings are illustrative,
+not a gate on other devices. Next step is deterministic WASM replay timing
+using architecture's pending engine adapter in an isolated compatibility run.

@@ -70,3 +70,61 @@ export async function verifyScaling() {
     renderer.dispose();
   }
 }
+
+export async function compareBatches() {
+  const { batchStaticProps, FrameProfiler } = await import('../../src/perf/index.ts');
+  const renderer = new THREE.WebGLRenderer();
+  renderer.setSize(320, 320);
+  const camera = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.1, 10);
+  camera.position.set(0, 5, 0);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0, 0, 0);
+  const geometry = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+  const material = new THREE.MeshBasicMaterial({ color: 0x3ba2bf });
+  const transforms = [];
+  const individual = new THREE.Scene();
+  const instanced = new THREE.Scene();
+  for (let i = 0; i < 256; i++) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set((i % 16 - 7.5) / 4, 0, (Math.floor(i / 16) - 7.5) / 4);
+    mesh.updateMatrix();
+    individual.add(mesh);
+    transforms.push(mesh.matrix);
+  }
+  const batch = batchStaticProps(geometry, material, transforms, 2);
+  instanced.add(batch.group);
+  const gl = renderer.getContext();
+  function pixels(scene) {
+    renderer.render(scene, camera);
+    const data = new Uint8Array(320 * 320 * 4);
+    gl.readPixels(0, 0, 320, 320, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    return data;
+  }
+  try {
+    // Readbacks only in correctness checks, excluded from all frame samples.
+    const reference = pixels(individual);
+    const actual = pixels(instanced);
+    if (!reference[4 * (10 * 320 + 10)] || !reference.every((v, i) => v === actual[i])) {
+      throw Error('Batch altered control geometry or frame was blank');
+    }
+    const scenes = [individual, instanced];
+    const profiles = [new FrameProfiler(), new FrameProfiler()];
+    for (let i = -10; i < 80; i++) {
+      await new Promise(requestAnimationFrame);
+      const index = i & 1;
+      const p = profiles[index];
+      if (i >= 0) p.begin();
+      renderer.render(scenes[index], camera);
+      if (i >= 0) p.end(renderer.info);
+    }
+    return profiles.map(p => {
+      const { calls, triangles, cpuMs } = p.report();
+      return { calls: calls.mean, triangles: triangles.mean, p95: cpuMs.p95, count: cpuMs.count };
+    });
+  } finally {
+    batch.dispose();
+    geometry.dispose();
+    material.dispose();
+    renderer.dispose();
+  }
+}
