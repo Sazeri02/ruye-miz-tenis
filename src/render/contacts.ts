@@ -1,9 +1,22 @@
+import { offsets } from './temporal';
+
+// Each radius is sampled along four perpendicular directions. Spread the
+// locked camera's samples across one quadrant and one radial stratum.
+// Visit near and far offsets in pairs so the first pair is already centred.
+export const stillSectors = offsets.map((_, index) => {
+  const phase = [3, 4, 1, 6, 7, 0, 5, 2][index]!;
+  const angle = Math.PI * ((phase * 5) % 8) / 16;
+  return [Math.cos(angle), Math.sin(angle), .04 + (phase + .5) * .86 / 24, .86 / 3];
+});
+export const liveSector = [1, 0, .13, .29];
+
 // Metric screen-space contact occlusion for a perspective camera.
 // Positions lifted from single-sample resolved depth remain in view metres.
 export const contactPass = /* glsl */ `
   uniform highp sampler2D surfaceDepth;
   uniform mat4 inverseLens;
   uniform float occlusion;
+  uniform vec4 sector;
   uniform float focalLengthPx;
 
   vec3 pointAt(ivec2 coord, ivec2 size) {
@@ -33,9 +46,9 @@ export const contactPass = /* glsl */ `
     if (len < 1e-10) return 1.;
     normal /= len;
     float sum = 0.;
-    vec2 ray = vec2(1., 0.);
+    vec2 ray = sector.xy;
     for (int i = 0; i < 12; ++i) {
-      float radiusPx = max(1., screenRadius * (.13 + float(i % 3) * .29));
+      float radiusPx = max(1., screenRadius * (sector.z + float(i % 3) * sector.w));
       ivec2 offset = ivec2(round(ray * radiusPx));
       vec3 v = pointAt(q + offset, size) - p;
       float dist = max(length(v), .00001);

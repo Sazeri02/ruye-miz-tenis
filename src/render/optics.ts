@@ -3,7 +3,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
-import { contactPass } from './contacts';
+import { contactPass, liveSector, stillSectors } from './contacts';
 import { targetBytes, type settings } from './settings';
 import { StillSequence, type StillId } from './temporal';
 
@@ -130,7 +130,7 @@ const finish = radiance + contactPass + /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
-      occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
+      sector: { value: liveSector }, occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
       resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
@@ -260,6 +260,7 @@ export class Optics {
       // sample. The final display has neither the same lens nor matching depth.
       this.contacts(this.blend, camera, occlusion);
       const count = this.sequence.count;
+      this.blend.uniforms.sector!.value = stillSectors[count];
       // On a cut sample the new image twice, never stale or uninitialized history.
       this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
       this.blend.uniforms.weight!.value = 1 / (count + 1);

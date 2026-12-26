@@ -22,6 +22,7 @@ const stack = createModule(ctx, {
 });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
+const detail = query.get('detail');
 const isBroadside = query.get('shot') === 'broadside';
 const modules: StudioModule[] = [];
 const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{materials,arena,lighting,characters}/index.ts');
@@ -30,7 +31,7 @@ async function setup() {
   if (query.has('studio')) {
     const requested = ['arena', 'lighting'];
     if (siblings['../../src/materials/index.ts']) requested.unshift('materials');
-    if (isBroadside && siblings['../../src/characters/index.ts']) requested.push('characters');
+    if ((isBroadside || detail) && siblings['../../src/characters/index.ts']) requested.push('characters');
     for (const name of requested) {
       const load = siblings['../../src/' + name + '/index.ts'];
       if (!load) throw Error('Integration requires src/' + name);
@@ -80,7 +81,12 @@ function draw() {
     module.resize?.(innerWidth, innerHeight, devicePixelRatio);
     module.frame?.(pose, 0, 0);
   }
-  if (isBroadside) broadside(camera, innerWidth, innerHeight);
+  if (detail === 'feet' || detail === 'upper') {
+    if (detail === 'feet') camera.position.set(1.15, .4, 1.5);
+    else camera.position.set(1.6, 1.55, .88);
+    camera.lookAt(0, detail === 'feet' ? .16 : 1.2, 2.08);
+    camera.fov = 28;
+  } else if (isBroadside) broadside(camera, innerWidth, innerHeight);
   else camera.fov = Math.max(30, framingFov(camera, corners, .055));
   camera.updateProjectionMatrix();
   if (still) {
