@@ -29,19 +29,20 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('canvas', { state: 'attached' })
-  const tick = await page.evaluate(async () => {
+  const tick = await page.evaluate(async high => {
     window.drawOnce()
     const tick = document.querySelector('canvas[data-tick]')?.dataset.tick
     const { mount } = await import('/tests/broadcast/fixture.js')
-    window.scrub = await mount(document.querySelector('#app'))
+    window.scrub = await mount(document.querySelector('#app'), high)
     return Number(tick)
-  })
+  }, !!process.env.HIGH)
   assert(Number.isFinite(tick), 'Root failed to present an engine tick')
   let contact
   for (const shot of ['reaction', 'approach', 'contact', 'follow', 'contact', 'sideline']) {
     const result = await page.evaluate(shot => window.scrub(shot), shot)
     console.log(result)
     assert.equal(result.shot, shot)
+    assert.equal(result.last, result.point - 1, 'Point replay lost the end of the rally')
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
     if (shot === 'follow' || shot === 'approach') {
