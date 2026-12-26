@@ -940,6 +940,39 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void reviewContactOrder() {
+    Fixture f;
+    f.point(right);
+    const auto played = f.rules.lastRally();
+    CHECK(completed(played));
+    for (int i = 0; i < 9; ++i) {
+        auto broken = played;
+        switch (i) {
+        case 0: broken.receiverBounce.reset(); break;
+        case 1: broken.lastBounce = broken.serverBounce; break;
+        case 2: broken.firstReturnStrike.reset(); break;
+        case 3: broken.firstReturnBounce.reset(); break;
+        case 4: broken.returns = 2; break;
+        case 5: broken.strokes += 2; break;
+        case 6: ++broken.nets; break;
+        case 7: broken.lastStrike.reset(); break;
+        case 8: broken.serviceStrike.reset(); break;
+        }
+        CHECK(!completed(broken));
+    }
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, right).accepted());
+    CHECK(f.send(A::Net).accepted());
+    CHECK(f.send(A::Interrupt).call == Call::Let);
+    CHECK(completed(f.rules.lastRally()));
+    Fixture feed({1, left, left, Mode::RallyPractice});
+    CHECK(feed.send(A::Feed, left).accepted());
+    CHECK(feed.send(A::TopBounce, right).accepted());
+    CHECK(feed.send(A::Strike, right).accepted());
+    CHECK(feed.send(A::Out).call == Call::Drill);
+    CHECK(completed(feed.rules.lastRally()));
+}
+
 void adjacentScores() {
     Fixture one, two;
     one.point(left);
@@ -1537,6 +1570,7 @@ void corruptCall() {
 }
 
 int main() {
+    reviewContactOrder();
     adjacentScores();
     reviewScoreTransition();
     archivedEnds();

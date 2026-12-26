@@ -29,6 +29,21 @@ inline bool completed(const Replay& r) {
                         r.firstReturnStrike, r.firstReturnBounce}) {
         if (marker && (*marker < r.begin || *marker > r.end)) return false;
     }
+    // A return in singles requires a legal service landing. Practice
+    // feeds start on the receiver's half and have no service markers.
+    if (r.mode == Mode::Singles && r.bestOf) {
+        if (bool(r.serviceStrike) != (r.strokes != 0) ||
+            bool(r.lastStrike) != bool(r.serviceStrike) ||
+            bool(r.firstReturnStrike) != (r.strokes > 1) ||
+            bool(r.firstReturnBounce) != (r.returns != 0) ||
+            bool(r.lastNet) != (r.nets != 0)) return false;
+        if ((r.firstReturnStrike && !r.receiverBounce) ||
+            (r.receiverBounce && r.lastBounce < r.receiverBounce) ||
+            (r.serverBounce && r.lastBounce < r.serverBounce)) return false;
+        // Only the most recent return can still be in flight.
+        const auto attempts = r.strokes ? r.strokes - 1 : 0;
+        if (r.returns > attempts || attempts - r.returns > 1) return false;
+    }
     if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
     if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
     if (r.receiverBounce && (!r.serverBounce || r.receiverBounce < r.serverBounce)) return false;
