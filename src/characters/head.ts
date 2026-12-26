@@ -224,8 +224,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       lower.push(eye(t, -0.0042))
       r.push(0.00026 + 0.00057 * arc(t))
     }
+    // The medial corner has a shallow, warmer caruncle. Ease the
+    // meniscus into the orbital rim so the eye tapers under the lid.
+    const canthus = new Color(wide ? 0x974f48 : 0xbc7561)
     eyes.grid(
-      count,
+      compact ? 14 : 20,
       4,
       (u, v) => {
         const t = (2 * u - 1) * s
@@ -235,6 +238,10 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
           ear,
           0.3 * Math.abs(t) ** 3 + (v === 1 ? 0.52 : v === 0 ? 0.23 : 0),
         )
+        const medial = MathUtils.smoothstep(-t, 0.62, 0.92)
+        const crest = Math.sin(v * Math.PI)
+        sclera.lerp(canthus, medial * (0.78 + 0.18 * crest))
+        pt[2] += 0.00036 * medial * crest * arc(t)
         return [pt, 'head', sclera]
       },
       false,
