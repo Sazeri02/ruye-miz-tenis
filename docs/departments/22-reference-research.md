@@ -130,3 +130,12 @@ centres across box widths 13, 17 and 21 at 22 px displacement with under
 0.03 px error on a uniform background. A square patch remained blank and
 two smears stayed ambiguous. Both motion tests pass. Next, challenge the
 baseline with competing moving highlights and known speed changes.
+
+## Observations 01 · Verify the two time bases
+
+The coordinator supplied metadata for four original edits and caption values
+for one counter-loop. Local source decode remains unavailable. Numeric validation
+of the 132,860 reported frames found nominal duration residuals of 0, 0, 0.277
+and 3.333 ms. Substituting marked capture rate for encoded rate correctly failed.
+Recorded anonymous observations with unconfirmed sizes left null. Next, convert
+the authored caption values to SI with explicit limits on interpretation.
