@@ -131,3 +131,36 @@ test('quota failure preserves the committed game and blocks all play until a dur
   await expect(reload.resume()).rejects.toThrow('conflict')
   expect(home.calls).toEqual([])
 })
+
+test('cancellation inside the host restart never resumes or leaves a scoring binding', async () => {
+  const { root, actions, calls, observer } = setup()
+  const session = openTournament(root, {
+    ...actions, restart() { actions.restart(); session.leave() },
+  }, { storage: memory() })
+  await expect(session.start('Hana', spec.startsAt)).rejects.toMatchObject({ name: 'AbortError' })
+  expect(calls).toEqual(['reset'])
+  expect(observer.activeMatchId).toBeNull()
+  expect(session.phase).toBe('ready')
+  expect(session.tour!.current.results).toHaveLength(0)
+})
+
+test('a competing mode cannot write a new slot or lose an identically named binding', async () => {
+  const { root, actions, calls, observer } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage })
+  const other = openTournament(root, actions, { storage: memory() })
+  const match = await session.start('Hana', spec.startsAt)
+  await expect(other.start('New')).rejects.toThrow('active')
+  expect(other.phase).toBe('empty')
+  observer.cancel()
+  const replacement = observer.bind(session.tour!.current, match!.id, 1)
+  session.leave()
+  expect(replacement.aborted).toBe(false)
+  expect(calls).toEqual(['reset', 'resume'])
+  observer.cancel()
+  await session.resume()
+  observer.cancel()
+  await Promise.resolve()
+  expect(session.phase).toBe('ready')
+  expect(session.active).toBeNull()
+})

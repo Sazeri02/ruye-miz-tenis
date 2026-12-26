@@ -55,6 +55,19 @@ try {
   assert.equal(count, 0)
   await page.reload()
   await page.waitForFunction(() => !!window.menuActions)
+  const cancelled = await page.evaluate(async () => {
+    const { openTournament, tournamentModule } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
+    const actions = window.menuActions
+    actions.setPaused(true)
+    const cancelled = openTournament(root, {
+      ...actions, restart() { actions.restart(); cancelled.leave() },
+    })
+    try { await cancelled.resume() } catch (e) {
+      return [e.name, cancelled.phase, tournamentModule(root).activeMatchId, document.querySelector('canvas').dataset.paused]
+    } finally { cancelled.dispose() }
+  })
+  assert.deepEqual(cancelled, ['AbortError', 'ready', null, 'true'])
   const resumed = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')
     window.session = openTournament(document.getElementById('app'), window.menuActions)

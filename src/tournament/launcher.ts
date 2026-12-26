@@ -13,10 +13,32 @@ export interface TournamentActions {
 export function launchTournament(
   root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
 ): Promise<PlayerMatch> {
-  return beginAppearance(root, tour, match => {
+  return launch(root, actions, tour, onRecorded)
+}
+
+function launch(
+  root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
+  operation?: AbortSignal, onInterrupted?: () => void,
+) {
+  const observer = tournamentModule(root)
+  return beginAppearance(root, tour, (match, binding) => {
+    operation?.throwIfAborted()
+    const cancel = () => { if (!binding.aborted) observer?.cancel() }
+    operation?.addEventListener('abort', cancel, { once: true })
+    binding.addEventListener('abort', () => {
+      operation?.removeEventListener('abort', cancel)
+      // On settlement the observer calls onRecorded synchronously after aborting.
+      // Wait for it to distinguish a result from an interrupted stream.
+      if (!operation?.aborted && onInterrupted) queueMicrotask(onInterrupted)
+    }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
     actions.restart()
+    binding.throwIfAborted()
     actions.setPaused(false)
+    if (binding.aborted) {
+      actions.setPaused(true)
+      binding.throwIfAborted()
+    }
   }, onRecorded)
 }
 
@@ -51,6 +73,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
   let active: PlayerMatch | null = null
+  let playing: AbortController | null = null
   let disposed = false
   let pending: AbortController | null = null
   const worker = options.otherTable ? null : createWorkerTable()
@@ -70,10 +93,14 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     }
   }
 
-  async function resume() {
+  function idle() {
     live()
-    if (!tour) throw new Error('No tournament in progress')
     if (pending || active || observer?.activeMatchId) throw new Error('Match already active')
+  }
+
+  async function resume() {
+    idle()
+    if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
     checkpoint() // Confirm another tab has not progressed before starting a match.
     const operation = pending = new AbortController()
@@ -85,10 +112,18 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       operation.signal.throwIfAborted()
       live()
       if (step.kind === 'finished') return null
-      const request = await launchTournament(root, actions, tour, () => {
+      const request = await launch(root, actions, tour, () => {
+        playing = null
         active = null
         try { checkpoint() } finally { notify() }
+      }, operation.signal, () => {
+        if (playing !== operation) return
+        active = null
+        playing = null
+        notify()
       })
+      operation.signal.throwIfAborted()
+      playing = operation
       active = request
       return request
     } finally {
@@ -100,9 +135,11 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   function leave() {
     pending?.abort()
     pending = null
-    if (active && observer?.activeMatchId === active.id) {
-      observer.cancel()
-      actions.setPaused(true)
+    if (playing) {
+      const ownsMatch = active && observer?.activeMatchId === active.id
+      playing.abort()
+      playing = null
+      if (ownsMatch && !observer?.activeMatchId) actions.setPaused(true)
     }
     active = null
     notify()
@@ -127,7 +164,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     get tour() { return tour },
     get active() { return active },
     async start(name: string, startsAt = Date.now()) {
-      live()
+      idle()
       if (tour || loaded.status !== 'empty') throw new Error('Tournament slot occupied or unreadable')
       tour = invitation(name, startsAt)
       checkpoint()
@@ -135,8 +172,8 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     },
     resume,
     async nextEvent() {
-      live()
-      if (!tour || active || pending || saveError) throw new Error('No settled event')
+      idle()
+      if (!tour || saveError) throw new Error('No settled event')
       tour.nextEvent()
       checkpoint()
       return resume()
