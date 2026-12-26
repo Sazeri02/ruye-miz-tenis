@@ -634,3 +634,17 @@ depth grid reports 1,426 short, 1,439 neutral and 1,440 deep returns
 per 1,440, all without tape. The engine's clean low and high counts
 are 2,412/3,130 and 1,218/1,441. Next, add lasting regression coverage
 for the rejected ticks and later strokes, then check the release.
+
+### Integrated stroke cycle 6 — lateral reach
+
+All 12 misses at the lightest short input in the preceding sweep were
+at the positive lateral limit. At a similar estimated height and depth,
+some backhand-side interceptions left at over 7 m/s in depth while
+others travelled at under 6 m/s. Move the stance toward that pickup
+as required arm extension over the table increases. The input still
+uses the same slew, acceleration limits and public movement interface.
+
+Clean short taps rose from 276 to 288 of 288. Positive-trim median
+height was 0.860 m and clean landings 96/96. The five-charge keyboard
+grid landed 1,438/1,440 short, 1,439 neutral and 1,440 deep. Next,
+turn the later exchanges and the failed matches into regression tests.

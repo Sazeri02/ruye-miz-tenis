@@ -356,7 +356,13 @@ InputCommand Opponent::step(const Snapshot& state) {
             // Keep weight over the planted foot on compact counters.
             // Fade the arm allowance before the wide crossover region.
             const float extra = .12f * std::clamp((.78f - std::abs(hit.ball.x)) * 5.f, 0.f, 1.f);
-            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f + extra);
+            // Reaching across the torso as well as over the table
+            // shortens the available stroke. Step across to bring the
+            // shoulder closer to the very short pickup.
+            const float forward = flight.receiving()
+                ? std::clamp((1.22f - hit.ball.z) * 6.f, 0.f, 1.f) : 0.f;
+            const float across = -.20f + .23f * forward;
+            const float reachX = sign * std::clamp(sign * hit.ball.x, across, .36f + extra);
             desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {
