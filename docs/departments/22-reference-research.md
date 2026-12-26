@@ -202,3 +202,11 @@ retained just one target. Deriving scale from the long edge yielded four
 centres, tagged three one-row footprints and left the longest smear blank.
 Five motion tests pass. The scale needs validation on real ball-frame
 annotations and cannot resolve rotation or unobserved locations.
+
+## Exchange comparison 01 · Native match sampling
+
+Single-shot synthetic cases could not establish the distribution of simulated
+stroke spacing. Added a read-only trace at the engine tick interface and ran
+24 full matches using separately staged module snapshots. An elite seed-1
+recheck reproduced all 347 contacts byte-for-byte. A malformed skill argument
+failed. Next, remove cross-point and service intervals before comparing timings.
