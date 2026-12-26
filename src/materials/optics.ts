@@ -240,7 +240,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
 export function applyPaintedEye(material: MeshStandardMaterial) {
   const varying = 'varying float lidSlope; varying vec3 irisPoint;\n';
   const { left, right } = trackIrises(material);
-  material.customProgramCacheKey = () => 'studio.eye.painted.v3';
+  material.customProgramCacheKey = () => 'studio.eye.painted.v4';
   material.onBeforeCompile = shader => {
     shader.uniforms.leftIris = { value: left };
     shader.uniforms.rightIris = { value: right };
@@ -279,6 +279,27 @@ export function applyPaintedEye(material: MeshStandardMaterial) {
         0.18 * sin(22.0 * angle + 2.0 * sin(theta * 4.0 + radius * 3.0)),
         0.14 * sin(39.0 * theta - radius * 8.0)));
       diffuseColor.rgb *= 1.0 + mask * (0.26 + pigment) * (1.0 - glint);
+    `).replace('#include <clearcoat_normal_fragment_begin>', /* glsl */ `
+      #include <clearcoat_normal_fragment_begin>
+      #ifdef USE_CLEARCOAT
+        // A shallow corneal cap in metres perturbs the reflected lamp
+        // direction without moving the silhouette or the iris pigment.
+        float cap = max(0.0, 1.0 - dot(irisPoint.xy, irisPoint.xy));
+        float lift = 0.00068 * cap * cap * irisPoint.z;
+        vec3 tx = dFdx(-vViewPosition), ty = dFdy(-vViewPosition);
+        vec3 x = cross(ty, clearcoatNormal);
+        vec3 y = cross(clearcoatNormal, tx);
+        float area = dot(tx, x);
+        vec3 tilt = (dFdx(lift) * x + dFdy(lift) * y) * sign(area);
+        vec3 capNormal = normalize(clearcoatNormal - tilt / max(abs(area), 1e-12));
+        clearcoatNormal = normalize(mix(capNormal, clearcoatNormal, glint));
+      #endif
+    `).replace('#include <lights_physical_fragment>', /* glsl */ `
+      #include <lights_physical_fragment>
+      #ifdef USE_CLEARCOAT
+        material.clearcoatF0 = vec3(0.02037);
+        material.clearcoat = 1.0;
+      #endif
     `);
   };
 }

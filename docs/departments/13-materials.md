@@ -262,3 +262,9 @@ Inspected both athlete reactions and the narrower eye view. Type checking and 45
 The first radial pattern made regular spokes and used only the radius to estimate the pixel footprint. Compute the angle derivative from both screen axes and filter three irregular bands independently. On a 64-point green-channel ring centered at (653,366), radii 21 and 16 pixels at tick 511, the fraction of non-DC spectral energy in bins 24–32 fell 15.8% → 3.5%. Adjacent sample differences fell from 4.53 to 3.28. Mean green held 27.44 → 27.56. This is a single-frame spatial diagnostic.
 
 Inspected the winner's iris under both lighting setups and the second athlete. Type check, 45 tests and the 800×450 game at ticks 112 → 256 passed. Next check the reflection of the light bank on the curved eye.
+
+## Eyes 4 · cornea
+
+The earlier painted iris inherited the sclera's smooth normal with no distinct corneal cap. At high quality, estimate a shallow 0.68 mm cap from the iris coordinates and apply its screen-space gradient only to the tear-film reflection. The diffuse pigment and geometry remain in place. Pupil mean green in the central 13% by area of a 28×21 radius ellipse at (653,366) changed from 0.75 to 2.04 on the blue court, and from 1.37 to 1.23 on graphite. The difference is subtle and depends on the lamp direction. The separate glint stayed present.
+
+Both venues, winner and second athlete, type checking, 45 tests and the 800×450 game entry at ticks 112 → 256 passed. Next account for the lower refractive index contrast below the film.
