@@ -12,3 +12,13 @@ passing frame). Adding `--play` on the e7eff58 / 84634f1 composite
 detected a Space-driven rise in peak from 0.0106 to 0.268. This first
 version exits on the first loud peak. Next discriminate the hall, UI and
 court so a spurious transient cannot satisfy the serve check.
+
+## 2 · Service signal identity
+
+A peak alone cannot distinguish a service from a loud unrelated sound.
+Verify the order and scheduled lead of the two contact buffers. The
+playable positive control emitted a blade at displayed tick 608 with a
+34 ms lead and a board at 648 with a 7 ms lead. The output peaked at
+0.272. As a negative control, the calibration release with `--play`
+correctly failed on missing contacts despite a 0.017 room peak. Next
+inspect the audio coverage between rendered frames under load.

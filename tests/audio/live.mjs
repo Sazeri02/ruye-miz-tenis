@@ -21,6 +21,22 @@ try {
   // its input, so the test never plays a second copy or opens a microphone.
   await page.addInitScript(() => {
     window.meters = []
+    window.cues = []
+    // Identify the scheduled bank layers as well as measuring output.
+    // The longest one-shots and looping background cannot stand in for
+    // an actual service impact, even if they produce a louder peak.
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args)
+      if (this.buffer && !this.loop) {
+        window.cues.push({
+          ms: Math.round(1000 * this.buffer.duration),
+          tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
+          leadMs: Math.round(1000 * ((args[0] ?? 0) - this.context.currentTime))
+        })
+      }
+      return result
+    }
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (...args) {
       const result = connect.apply(this, args)
@@ -72,10 +88,16 @@ try {
     await page.keyboard.down('Space')
     await page.waitForFunction(t => +document.querySelector('canvas[data-tick]').dataset.tick > t + 30, start)
     await page.keyboard.up('Space')
-    await page.waitForFunction(() => window.meters[0].peak > 0.1)
-    const point = await page.evaluate(() => window.meters[0])
-    assert(point.peak < 0.94)
-    console.log({ start, tick: await tick(), point })
+    await page.waitForFunction(t => Number(document.querySelector('canvas[data-tick]').dataset.tick) > t + 360, start)
+    const { point, cues } = await page.evaluate(() => ({
+      point: window.meters[0], cues: window.cues
+    }))
+    console.log({ start, tick: await tick(), point, cues })
+    const racket = cues.findIndex(c => c.ms === 110 && c.tick >= start)
+    const board = cues.findIndex(c => c.ms === 160 && c.tick >= start)
+    assert(racket >= 0 && board > racket, 'Expected a racket strike followed by a bounce')
+    assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
+    assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
   assert.deepEqual(errors, [])
 } finally {
