@@ -16,6 +16,13 @@ const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
 camera.position.set(1.2, 3.55, 7.6)
 camera.lookAt(0, 0.73, 0)
 const mode = new URLSearchParams(location.search).get('view')
+if (mode === 'wide') {
+  // Broadside test framing approximates the reviewed 31–32% table width.
+  camera.position.set(10.2, 3.45, 0)
+  camera.lookAt(0, 1.18, 0)
+  camera.fov = 28
+  camera.updateProjectionMatrix()
+}
 if (mode === 'probe') {
   camera.position.set(0, 1.12, 2.75)
   camera.lookAt(0, 1.08, 0.55)
@@ -81,6 +88,9 @@ const state: Snapshot = {
   players: [player(2.25), player(-2.25)],
   ball: { position: { x: 0.22, y: top + TABLE.ballRadius + 0.018, z: 0.85 }, velocity: zero, spin: zero },
 }
+if (mode === 'wide') {
+  state.ball.position = { x: 0, y: top + 0.115, z: 0.65 }
+}
 if (mode === 'edge') {
   const offsetMM = Number(new URLSearchParams(location.search).get('mm') ?? '0')
   const x = TABLE.width / 2
@@ -113,6 +123,29 @@ const sample = (x: number, y: number, z: number) => {
 canvas.dataset.meter = JSON.stringify(mode === 'meter'
   ? [-0.6, 0, 0.6].flatMap(x => [-1.2, -0.68, 0.68, 1.2].map(z => sample(x, top + 0.01, z)))
   : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85), floor: [0, 0.35, 0.8, 1, 1.3].map(x => sample(x, 0, 0.36)) })
+if (mode === 'wide') {
+  const left = new Vector3(w / 2, top, -d / 2).project(camera)
+  const right = new Vector3(w / 2, top, d / 2).project(camera)
+  const fraction = Math.abs(left.x - right.x) * 0.5
+  const readings: number[][] = []
+  const dips: number[] = []
+  for (let i = 0; i < 17; i++) {
+    state.ball.position.z = 0.65 + i * 0.004
+    ball.position.copy(state.ball.position)
+    lighting.frame?.(state, 1 / 240, 0)
+    renderer.render(scene, camera)
+    readings.push(sample(ball.position.x, ball.position.y, ball.position.z))
+    const strip = [-0.06, -0.04, -0.02, 0, 0.02, 0.04, 0.06]
+    const level = (x: number, z: number) => {
+      const [r, g, b] = sample(x, top, z)
+      return r * 0.2126 + g * 0.7152 + b * 0.0722
+    }
+    const centre = Math.min(...strip.map(x => level(x, ball.position.z)))
+    const adjacent = Math.min(...strip.map(x => level(x, ball.position.z + 0.14)))
+    dips.push(Math.round(adjacent - centre))
+  }
+  canvas.dataset.wide = JSON.stringify({ fraction, readings, dips })
+}
 if (mode === 'edge') {
   canvas.dataset.stripe = JSON.stringify(sample(TABLE.width / 2 - 0.006, top + 0.0005, 0.865))
 }

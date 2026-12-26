@@ -261,3 +261,23 @@ it('reads arena-batched floor tint without altering the surface or leaking old b
   floor.geometry.dispose()
   surface.dispose()
 })
+
+it('models the longer bank axis and strengthens only nearby unmapped penumbrae', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: 0, y: TABLE.height + TABLE.ballRadius + 0.095, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { ball, players } as Snapshot
+  rig.frame!(state, 0, 0)
+  const unmapped = profile.getZ(0)
+  expect(position.getZ(2)).toBeGreaterThan(position.getX(2))
+  rig.resize!(960, 540, 1)
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toBeLessThan(unmapped)
+  ball.position.y += 1
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toBeLessThan(0.01)
+  rig.dispose!()
+})

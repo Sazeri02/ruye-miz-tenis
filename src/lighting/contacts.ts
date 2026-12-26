@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial } from 'three'
+import { height, railX } from './ceiling'
 import { soleContacts } from './soles'
 import { TABLE, type Snapshot } from '../contracts'
 
@@ -81,10 +82,19 @@ export function contactShadows(parent: Group) {
   // Four sole receivers use local axes. An unbound foot collapses its quad.
   for (let i = 0; i < 4; i++) quad(20 + 4 * i, 0, 0, 0.135, 0.225, i + 1)
 
+  let hasMap = false
+  // The two light banks subtend a larger angle along the playing axis.
+  // With no depth map, include the direct-light penumbra. The quadratic
+  // term limits distant attribution as the illuminated area expands.
+  const spreadX = railX / (height - TABLE.height)
+  const spreadZ = 0.39
+  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 18 : 6) + gap * gap * 44)
+
   // Soft occlusion from the entire overhead grid. On desktop the key map
   // already blocks part of the light. Keep only the ambient component there.
   return {
     setMapped(mapped: boolean) {
+      hasMap = mapped
       quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.125 : -0.29)
       profile.needsUpdate = true
     },
@@ -93,14 +103,15 @@ export function contactShadows(parent: Group) {
       // Continue clipping the full footprint after the centre crosses the line.
       // Fade the floor receiver in independently as the table stops occluding it.
       const gap = Math.max(0, y - TABLE.ballRadius - TABLE.height)
-      const radius = TABLE.ballRadius * 1.45 + gap * 0.21
+      const baseRadius = TABLE.ballRadius * 1.45
+      const radius = baseRadius + gap * spreadX
       const above = MathUtils.smoothstep(y, TABLE.height, TABLE.height + TABLE.ballRadius)
-      quad(0, x, z, radius, radius, above * 0.51 / (1 + gap * 18), true)
+      quad(0, x, z, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
       const outside = Math.max(Math.abs(x) - TABLE.width / 2, Math.abs(z) - TABLE.length / 2)
       const exposed = 1 - above * (1 - MathUtils.smoothstep(outside, -radius, radius))
       const floorGap = Math.max(0, y - TABLE.ballRadius)
-      const floorRadius = TABLE.ballRadius * 1.45 + floorGap * 0.21
-      quad(16, x, z, floorRadius, floorRadius, exposed * 0.51 / (1 + floorGap * 18))
+      quad(16, x, z, baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ,
+        exposed * strength(floorGap))
       // Body-scale ambient occlusion is independent of individual foot poses.
       for (let i = 0; i < 2; i++) {
         const root = state.players[i].position
