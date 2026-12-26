@@ -93,13 +93,24 @@ try {
     await page.waitForFunction(() => !!window.menuActions)
     const next = await page.evaluate(async () => {
       const { openTournament } = await import('/src/tournament/index.ts')
-      const session = openTournament(document.getElementById('app'), window.menuActions)
+      const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
       if (session.phase !== 'results') throw Error('Did not recover the final')
       return session.nextEvent()
     })
     assert.match(next.eventTitle, /Cinder Arch Masters/)
     console.log('Native score, settlement and next event passed', result, next.id)
   }
+  const conflict = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    window.session.leave()
+    const key = 'test.other-tab'
+    const stale = openTournament(document.getElementById('app'), window.menuActions, { key })
+    localStorage.setItem(key, window.session.tour.save())
+    const previous = localStorage.getItem(key)
+    try { await stale.start('Late tab') } catch { /* checked below */ }
+    return [stale.phase, stale.saveError, previous === localStorage.getItem(key)]
+  })
+  assert.deepEqual(conflict, ['blocked', 'conflict', true])
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
 } finally {

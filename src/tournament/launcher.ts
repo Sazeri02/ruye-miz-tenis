@@ -40,10 +40,16 @@ export interface SessionOptions {
 export function openTournament(root: HTMLElement, actions: TournamentActions, options: SessionOptions = {}) {
   const observer = tournamentModule(root)
   if (!observer) throw new Error('Tournament module not registered')
-  const storage = options.storage ?? root.ownerDocument.defaultView!.localStorage
+  // Browsers may throw even when reading the localStorage property itself.
+  const storage: TourStorage = options.storage ?? {
+    getItem: key => root.ownerDocument.defaultView!.localStorage.getItem(key),
+    setItem: (key, data) => root.ownerDocument.defaultView!.localStorage.setItem(key, data),
+  }
   const slot = tourSlot(storage, options.key)
   const loaded = slot.read()
   let tour = loaded.status === 'loaded' ? loaded.tour : null
+  let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
+    loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
   let active: PlayerMatch | null = null
   let disposed = false
   let pending: AbortController | null = null
@@ -57,13 +63,19 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   function checkpoint() {
     const result = slot.write(tour!)
-    if (result !== 'saved') throw new Error('Tournament save ' + result)
+    saveError = result === 'saved' ? null : result
+    if (saveError) {
+      notify()
+      throw new Error('Tournament save ' + saveError)
+    }
   }
 
   async function resume() {
     live()
     if (!tour) throw new Error('No tournament in progress')
     if (pending || active || observer?.activeMatchId) throw new Error('Match already active')
+    if (saveError) throw new Error('Retry tournament save first')
+    checkpoint() // Confirm another tab has not progressed before starting a match.
     const operation = pending = new AbortController()
     notify()
     try {
@@ -98,11 +110,19 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   return {
     get phase() {
+      if (saveError) return 'blocked'
       if (pending) return 'preparing'
       if (active) return 'playing'
       if (!tour) return 'empty'
       if (tour.complete) return 'complete'
       return tour.current.champion ? 'results' : 'ready'
+    },
+    get saveError() { return saveError },
+    retrySave() {
+      live()
+      if (!tour || !saveError || pending || active) throw new Error('No pending save')
+      checkpoint()
+      notify()
     },
     get tour() { return tour },
     get active() { return active },
@@ -116,7 +136,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     resume,
     async nextEvent() {
       live()
-      if (!tour || active || pending) throw new Error('No settled event')
+      if (!tour || active || pending || saveError) throw new Error('No settled event')
       tour.nextEvent()
       checkpoint()
       return resume()

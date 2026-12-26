@@ -89,3 +89,45 @@ test('elimination settles the event, exposes standings and advances only on requ
   expect((await session.nextEvent())!.eventTitle).toContain('Cinder Arch Masters')
   expect(session.tour!.events).toHaveLength(2)
 })
+
+test('storage access failure and invalid saves leave the menu usable and block writes', async () => {
+  const { root, actions, calls } = setup()
+  const denied = openTournament(root, actions)
+  expect(denied.phase).toBe('blocked')
+  expect(denied.saveError).toBe('unavailable')
+  const invalid = openTournament(root, actions, {
+    storage: { getItem: () => 'broken', setItem() { throw Error('unexpected write') } },
+  })
+  expect(invalid.saveError).toBe('invalid')
+  await expect(invalid.start('Hana')).rejects.toThrow('unreadable')
+  expect(calls).toEqual([])
+})
+
+test('quota failure preserves the committed game and blocks all play until a durable retry', async () => {
+  const { root, actions, observer, calls } = setup()
+  const storage = memory()
+  const save = storage.setItem
+  const session = openTournament(root, actions, { storage, otherTable: () => [[11, 2], [11, 4], [12, 10]] })
+  await session.start('Hana', spec.startsAt)
+  storage.setItem = () => { throw new Error('QuotaExceededError') }
+  for (let game = 1; game <= 3; game++) {
+    const snapshot = { tick: game, games: [0, game], score: [7, 11], phase: game === 3 ? 'match' : 'game' }
+    observer.event!({ tick: game, side: 1, kind: 'game' } as never, snapshot as never)
+    if (game === 3) observer.event!({ tick: game, side: 1, kind: 'match' } as never, snapshot as never)
+  }
+  expect(session.phase).toBe('blocked')
+  expect(session.saveError).toBe('unavailable')
+  expect(session.tour!.current.results).toHaveLength(1)
+  await expect(session.resume()).rejects.toThrow('Retry')
+  expect(calls).toEqual(['reset', 'resume'])
+  storage.setItem = save
+  session.retrySave()
+  expect(session.saveError).toBeNull()
+  const home = setup()
+  const reload = openTournament(home.root, home.actions, { storage })
+  expect(reload.tour!.current.results).toEqual(session.tour!.current.results)
+  await session.resume()
+  expect(session.phase).toBe('results')
+  await expect(reload.resume()).rejects.toThrow('conflict')
+  expect(home.calls).toEqual([])
+})
