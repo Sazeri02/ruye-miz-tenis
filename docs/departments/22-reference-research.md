@@ -496,3 +496,12 @@ controls matched through first event. A 1-tick error was rejected. Five
 swings began before the last service bounce, including trial 312. The
 delayed observer lacked the completed bounce in 184 cases. Next, vary
 one command component at a time without changing commitment time.
+
+## Response test 02 · Isolate power and spin
+
+Added one-axis command changes with speed, elevation and signed rotation
+after the hit. All 11,520 altered native shots reached the receiver.
+At least one power or spin value gave a buffered landing in 302 control
+or varied trials combined, but none of the 25 low-centre trials. Trial
+312 still had negative top at every spin setting. Next, measure whether
+varying both controls together removes these limitations.

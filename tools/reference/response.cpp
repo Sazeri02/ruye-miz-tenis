@@ -76,7 +76,7 @@ World prepare(const Trial& t) {
 
 // Reproduce only the commitment tick using public native adapters, so a
 // changed command can reach both biomechanics and the blade on that tick.
-void commit(World& w) {
+void commit(World& w, double power = -1, double spin = -2) {
     auto& c = w.components;
     const auto before = w.state;
     auto& s = w.state;
@@ -85,6 +85,8 @@ void commit(World& w) {
     c.command[0] = {};
     c.command[1] = engine::sanitize(c.cpu.step(s));
     if (!c.command[1].swing) throw std::runtime_error("Missing decision");
+    if (power >= 0) c.command[1].power = power;
+    if (spin >= -1) c.command[1].spin = spin;
     for (int i = 0; i < 2; ++i) {
         auto& p = s.players[i];
         const auto origin = p.position;
@@ -142,8 +144,23 @@ const char* name(const StudioEvent& e) {
     }
 }
 
-void run(const Trial& t) {
-    auto branch = prepare(t);
+void report(const Trial& t, const World& w, const Outcome& a, const char* mode) {
+    const auto& shot = w.components.command[1];
+    const auto& v = a.exit.velocity;
+    const auto& p = a.first.position;
+    const double horizontal = std::hypot(v.x, v.z);
+    if (horizontal <= 1e-8) throw std::runtime_error("Undefined travel axis");
+    const double top = (a.exit.spin.x * v.z - a.exit.spin.z * v.x)/horizontal;
+    std::cout << t.id << ',' << w.state.tick << ',' << shot.power << ',' << shot.spin
+              << ',' << a.tick << ',' << name(a.first) << ',' << a.first.tick
+              << ',' << mode << ',' << p.x << ',' << p.z << ','
+              << std::atan2(v.y, horizontal) * 180 / std::acos(-1.) << ','
+              << std::hypot(horizontal, v.y) << ',' << top << '\n';
+}
+
+void run(const Trial& t, bool axes) {
+    const auto checkpoint = prepare(t);
+    auto branch = checkpoint;
     auto original = branch;
     step(original);
     const auto baseline = observe(original);
@@ -153,22 +170,33 @@ void run(const Trial& t) {
         check.first.tick != baseline.first.tick || check.first.kind != baseline.first.kind ||
         check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
         throw std::runtime_error("Control difference");
-    const auto& shot = branch.components.command[1];
-    std::cout << t.id << ',' << branch.state.tick << ',' << shot.power << ',' << shot.spin
-              << ',' << check.tick << ',' << name(check.first) << ',' << check.first.tick << '\n';
+    report(t, branch, check, "control");
+    if (!axes) return;
+    for (int i = 0; i <= 10; ++i) {
+        auto w = checkpoint;
+        commit(w, i / 10.);
+        report(t, w, observe(w), "power");
+    }
+    for (int i = -10; i <= 10; ++i) {
+        auto w = checkpoint;
+        commit(w, -1, i / 10.);
+        report(t, w, observe(w), "spin");
+    }
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    const bool axes = argc == 2 && std::string(argv[1]) == "--axes";
+    if (argc > 1 && !axes) return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
-    std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick\n";
+    std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top\n";
     std::string line;
     int last = -1;
     try {
         while (std::getline(std::cin, line)) {
             const auto t = read(line, last);
             last = t.id;
-            run(t);
+            run(t, axes);
         }
     } catch (const std::exception& e) {
         std::cerr << "At or after " << last << ": " << e.what() << '\n';

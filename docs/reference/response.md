@@ -33,3 +33,27 @@ and sees the snapshot from before the current tick. In those 184 cases
 the observer lacked even one completed post-bounce position at decision
 time. A diagnostic using a future observed bounce or contact point as
 an input would give the opponent information it cannot have in play.
+
+## Change one control at a time
+
+Use `"$PRIVATE/response" --axes < "$PRIVATE/input.txt"`. Power spans
+0 through 1 and spin command spans −1 through +1, both in steps of 0.1.
+The other controls retain their original values. Each row reports the
+first subsequent event, X and Z at that event in metres, plus ball
+elevation, speed and travel-relative topspin on the completed receiving
+tick. Positive top means a downward Magnus component. Commands are
+dimensionless and may give a different sign from actual spin.
+
+A buffered landing requires the first event to be an opposite-side
+table contact with |X| ≤ 0.7125 m and Z between 0.05 and 1.32 m. This
+excludes some legal returns. Among 360 controls, 183 met this test.
+In 228 trials at least one sampled power succeeded. For spin the count
+was 273. Taking the union of both sweeps and the controls gives 302.
+Those are retrospective possibilities, not a playable policy.
+
+Neither sweep yielded a buffered landing in any of the 25 low cases
+selected by the original contact centre. All 32 variants of trial 112
+bounced back on the receiver's half. All 32 variants of 312 went to the
+floor. For trial 312, varying spin alone produced −172.3 to −27.4 rad/s
+of top despite covering the entire command range. The incoming ball
+and the prescribed face motion matter even at opposite spin inputs.
