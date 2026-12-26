@@ -700,3 +700,14 @@ engine e78884f plus AI 5e761b6 candidate, 260 playable short trials all
 faulted despite the change of stroke. The neutral opening gave five
 legal blocks and seven legal pushes out of 64 attempts each. Next,
 check whether apparent strokes were actually triggered before contact.
+
+## Third-ball feedback 2 · Contact order
+
+An apparent failure at a delayed trigger could be a prior passive
+contact. Count pre-command contacts and measure elapsed ticks from
+the receiving bounce and from the CPU stroke to the next player contact.
+On a079f7d all 160 neutral contacts followed the command. On the combined
+candidate all 260 short-service contacts followed it, landing 32 to 62
+ticks after the near bounce and 121 to 158 after the CPU stroke.
+Next, separate misses, net contacts and own-half landings before choosing
+a cue.

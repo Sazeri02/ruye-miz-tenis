@@ -30,6 +30,8 @@ try {
     game._tt_reset(seed)
     let due = Infinity
     let receiverStroke = false
+    let contactTick = null
+    let replyTick = null
     for (let tick = 1; tick <= 1400; tick++) {
       const command = tick === 1 ? serve : tick === due ? stroke : idle
       const { moveX, moveZ, aimX, aimZ, power, spin, swing, serve: serving } = command
@@ -38,32 +40,53 @@ try {
       assert.equal(state.tick, tick, 'Nonconsecutive tick on seed ' + seed)
       for (const event of events) {
         coach.event(event, state)
-        if (event.kind === 'paddle' && event.side === 1) receiverStroke = true
+        if (event.kind === 'paddle' && event.side === 1) {
+          receiverStroke = true
+          replyTick ??= tick
+        }
+        if (event.kind === 'paddle' && event.side === 0 && receiverStroke) contactTick ??= tick
         if (event.kind === 'table' && event.position.z > 0 && receiverStroke && due === Infinity) due = tick + delay
-        if (event.kind === 'let') return 'let'
+        if (event.kind === 'let') return { result: 'let' }
       }
       if (!events.length) continue
       const { results } = coach.read().practice
-      if (results.length) return results[0]
-      if (state.phase === 'point') return 'noFeed'
+      if (results.length) return {
+        result: results[0],
+        before: contactTick !== null && contactTick < due,
+        afterBounce: contactTick !== null ? contactTick - (due - delay) : null,
+        afterReply: contactTick !== null ? contactTick - replyTick : null,
+      }
+      if (state.phase === 'point') return { result: 'noFeed' }
     }
     throw Error('Third ball unresolved on seed ' + seed)
   }
 
   const rows = []
+  const responses = {}
   for (const [name, keys] of [['short', ['ArrowDown']], ['neutral', []], ['deepCut', ['ArrowUp', 'KeyQ']]]) {
+    const gaps = responses[name] = { early: 0, afterBounce: [], afterReply: [] }
     const serve = shot('Space', keys, 0, 'ready')
     for (const code of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
       const stroke = shot(code, [], 60, 'rally')
       const row = { name, stroke: keyboardLayout[code], miss: 0, fault: 0, outside: 0, target: 0, let: 0, noFeed: 0 }
       for (const delay of [15, 25, 35, 45]) {
-        for (let i = 0; i < 16; i++) row[run(i * 2, serve, stroke, delay)]++
+        for (let i = 0; i < 16; i++) {
+          const t = run(i * 2, serve, stroke, delay)
+          row[t.result]++
+          if (t.before) gaps.early++
+          if (Number.isFinite(t.afterBounce)) gaps.afterBounce.push(t.afterBounce)
+          if (Number.isFinite(t.afterReply)) gaps.afterReply.push(t.afterReply)
+        }
       }
       assert.equal(row.miss + row.fault + row.outside + row.target + row.let + row.noFeed, 64)
       rows.push(row)
     }
   }
   console.table(rows)
+  const range = a => a.length ? [Math.min(...a), Math.max(...a)] : null
+  for (const [name, { early, afterBounce, afterReply }] of Object.entries(responses)) {
+    console.info({ name, early, contacts: afterBounce.length, bounceTicks: range(afterBounce), replyTicks: range(afterReply) })
+  }
   console.info('Offsets in ms', [15, 25, 35, 45].map(ticks => Math.round(ticks * 1000 / HZ)))
   coach.dispose()
 } finally {
