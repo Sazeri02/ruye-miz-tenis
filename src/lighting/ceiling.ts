@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
+  Float32BufferAttribute, LatheGeometry, Vector2, BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
   HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
 } from 'three'
@@ -28,6 +28,39 @@ export const washLens = {
   pitch: pitchDown,
 }
 
+// Revolve one stepped reflector, convex lens and retaining ring. Group
+// the eight cells per flood so off-camera lamps are culled independently.
+function mountOptics(parent: Group, cells: Matrix4[]) {
+  const curve = [
+    [0.061, -0.006, 0.024], [0.061, 0.02, 0.04], [0.059, 0.022, 0.23],
+    [0.057, 0.022, 0.095], [0.055, 0.02, 0.038], [0.055, 0.019, 0.48],
+    [0.049, 0.013, 0.85], [0.044, 0.009, 0.47], [0.042, 0.008, 1.8],
+    [0.032, 0.011, 2.3], [0.02, 0.014, 3.4], [0, 0.015, 4.8],
+  ]
+  const surface = new LatheGeometry(curve.map(([r, depth]) => new Vector2(r, depth)), 24)
+  const colors: number[] = []
+  const tint = new Color(0xffefda)
+  for (let i = 0; i < surface.attributes.position.count; i++) {
+    const gain = curve[i % curve.length][2]
+    colors.push(tint.r * gain, tint.g * gain, tint.b * gain)
+  }
+  surface.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  surface.rotateX(Math.PI / 2)
+  const emitter = new MeshBasicMaterial({ vertexColors: true })
+  const groups = Array.from({ length: 4 }, (_, side) => {
+    const batch = new InstancedMesh(surface, emitter, 8)
+    batch.name = 'Gallery lamp ' + side
+    for (let i = 0; i < 8; i++) batch.setMatrixAt(i, cells[8 * side + i])
+    parent.add(batch)
+    return batch
+  })
+  return () => {
+    for (const group of groups) group.dispose()
+    surface.dispose()
+    emitter.dispose()
+  }
+}
+
 function mountFloods(hardware: Matrix4[], tints: Color[], emitters: Matrix4[]) {
   const black = new Color(0x263346)
   const steel = new Color(0x647286)
@@ -53,7 +86,7 @@ function mountFloods(hardware: Matrix4[], tints: Color[], emitters: Matrix4[]) {
       add(housing, steel, 0, sign * 0.147, 0.142, 0.671, 0.012, 0.097)
       add(housing, steel, sign * 0.33, 0, 0.142, 0.012, 0.282, 0.097)
       for (let col = 0; col < 4; col++) {
-        add(housing, null, (col - 1.5) * 0.158, sign * 0.067, face, 0.145, 0.12, 0.011)
+        add(housing, null, (col - 1.5) * 0.158, sign * 0.067, face, 1, 1, 1)
       }
     }
     for (let fin = -4; fin <= 4; fin++) add(housing, black, fin * 0.07, 0, -0.135, 0.015, 0.263, 0.082)
@@ -126,21 +159,21 @@ export function hangCeiling(parent: Group, gallery = false) {
       }
     }
   }
-  const firstWash = emitters.length
-  const warm = new Color(0xffefda)
-  if (gallery) mountFloods(hardware, tints, emitters)
+  const cells: Matrix4[] = []
+  if (gallery) mountFloods(hardware, tints, cells)
+  const releaseOptics = gallery ? mountOptics(parent, cells) : undefined
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
     parts.forEach((matrix, j) => {
       batch.setMatrixAt(j, matrix)
-      const tint = j >= firstWash ? warm : lenses[matrix.elements[12] < 0 ? 0 : 1]
-      batch.setColorAt(j, i ? tint : tints[j])
+      batch.setColorAt(j, i ? lenses[matrix.elements[12] < 0 ? 0 : 1] : tints[j])
     })
     parent.add(batch)
     return batch
   })
   return () => {
+    releaseOptics?.()
     batches.forEach(batch => batch.dispose())
     box.dispose()
     graphite.dispose()

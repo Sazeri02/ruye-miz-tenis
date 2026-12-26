@@ -710,12 +710,15 @@ it('aligns the four lamp arrays to the incident rays used on seating', () => {
   const group = new Group()
   const release = hangCeiling(group, true)
   const lens = group.getObjectByName('Strip diffusers') as InstancedMesh
-  expect(lens.count).toBe(72)
+  expect(lens.count).toBe(40)
   const transform = new Matrix4()
   for (let i = 0; i < 4; i++) {
+    const lamp = group.getObjectByName('Gallery lamp ' + i) as InstancedMesh
+    expect(lamp.count).toBe(8)
+    expect(lamp.geometry.type).toBe('LatheGeometry')
     const centre = new Vector3()
     for (let j = 0; j < 8; j++) {
-      lens.getMatrixAt(40 + i * 8 + j, transform)
+      lamp.getMatrixAt(j, transform)
       centre.add(new Vector3().setFromMatrixPosition(transform))
     }
     centre.multiplyScalar(1 / 8)

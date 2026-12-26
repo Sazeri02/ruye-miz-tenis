@@ -61,7 +61,12 @@ const original = new Map<Mesh, Material | Material[]>()
 const pixels = new Uint8Array(canvas.width * canvas.height * 4)
 const ids = new Uint8Array(pixels.length)
 const gl = renderer.getContext()
+let lensDraws = 0
+scene.traverse(item => {
+  if (item.name.startsWith('Gallery lamp ')) item.onBeforeRender = () => { lensDraws++ }
+})
 function inspect(view: string, gallery = false) {
+  lensDraws = 0
   if (view === 'end') {
     // Calibration from the playing end, across the net toward the rear seats.
     camera.position.set(0.4, 1.56, 1.8)
@@ -71,6 +76,7 @@ function inspect(view: string, gallery = false) {
   } else director.frame(cues[view], camera.aspect)
   for (const m of modules) m.frame?.(state, 0, 0)
   presenter.present()
+  canvas.dataset.lensDraws = String(lensDraws)
   gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
   const shadows = renderer.shadowMap.enabled
   try {

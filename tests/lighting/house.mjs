@@ -22,7 +22,9 @@ try {
       await page.waitForSelector('canvas[data-angles]', { timeout: 60000 })
       for (const view of ['sideline', 'near', 'far', 'end']) {
         const report = await page.evaluate(view => window.inspectLighting(view, true), view)
-        console.log(JSON.stringify({ view, venue, tier, report }))
+        const draws = Number(await page.locator('canvas').getAttribute('data-lens-draws'))
+        console.log(JSON.stringify({ view, venue, tier, report, draws }))
+        assert.equal(draws, 0, 'overhead lenses outside the camera should be culled')
         if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + [venue, tier, view].join('-') + '.png' })
         const [crowd, ...players] = report
         assert(crowd.n > 100)
