@@ -231,6 +231,23 @@ void forecast() {
             broken[tick].paddle.z=INFINITY;
             check(!paddle::planCounter(start,broken,actor,{},8.5));
         }
+        // A rapid initial reach leaves no room for an early brush. Adapt
+        // the ramp without raising the permitted centre speed.
+        auto fast=path;
+        for (int j=0;j<10;++j) fast[j].paddle.y=path[10].paddle.y+(10-j)*Dt*7.98;
+        const auto fitted=paddle::planCounter(start,fast,actor,{.05,30,.01},8.5);
+        check(fitted && fitted->motion.brushDelta>0 && fitted->motion.brushTicks!=8);
+        auto fixed=*fitted;
+        fixed.motion.brushTicks=8;
+        double tooFast=0;
+        for (int j=1;j<=30;++j) {
+            const auto rate=[&](const paddle::CounterPlan& p) {
+                return norm(p.sample(fast[j],j).paddle-p.sample(fast[j-1],j-1).paddle)/Dt;
+            };
+            tooFast=std::max(tooFast,rate(fixed));
+            check(rate(*fitted)<=8.5+1e-9);
+        }
+        check(tooFast>8.5);
         auto invalid=start;
         invalid.velocity.y=NAN;
         check(!paddle::planCounter(invalid,path,actor,{},8.5));

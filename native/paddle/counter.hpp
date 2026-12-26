@@ -99,6 +99,7 @@ inline PlayerState reorient(PlayerState pose, Quat rotation) {
 struct CounterMotion {
     Vec3 reference{};
     double radians{}, brushDelta{}, anchor{};
+    int brushTicks=8;
 
     PlayerState sample(PlayerState base, double t) const {
         constexpr double ramp=12*Dt;
@@ -111,7 +112,7 @@ struct CounterMotion {
         const auto q=elevation(reference,radians*blend(ramp));
         if (!q) return base;
         // Delay the vertical brush until the initial reach has decelerated.
-        base.paddle.y+=brushDelta*(t-anchor)*blend(8*Dt);
+        base.paddle.y+=brushDelta*(t-anchor)*blend(brushTicks*Dt);
         return reorient(base,*q);
     }
 };
@@ -282,22 +283,40 @@ inline std::optional<CounterPlan> planCounter(BallState state,
         if (i<13) return std::nullopt;
         const auto trial=counter(state,path[i-1],path[i],actor,goal,gear,model);
         if (!trial) return std::nullopt;
-        const CounterPlan plan{i,trial->motion};
+        CounterPlan plan{i,trial->motion};
+        // The approach may already be at full extension speed. Fit the
+        // brush ramp into the available motion without changing the two
+        // contact poses, raising the speed limit or clipping the impulse.
+        const auto feasible=[&](int ticks) {
+            plan.motion.brushTicks=ticks;
+            auto prev=path[0].paddle;
+            using namespace tt::ball;
+            for (int j=1;j<=i+12;++j) {
+                const auto p=plan.sample(path[j],j).paddle;
+                if (!(norm(p-prev)<=maxSpeed*Dt+1e-12)) return false;
+                prev=p;
+            }
+            return true;
+        };
+        if (!feasible(8)) {
+            if (!plan.motion.brushDelta) return std::nullopt;
+            bool fits=false;
+            for (int ticks : {9,7,10,6,11,12}) {
+                if (feasible(ticks)) { fits=true; break; }
+            }
+            if (!fits) return std::nullopt;
+        }
         auto ballState=initial;
         auto a=path[0];
-        for (int j=1;j<=i+12;++j) {
+        for (int j=1;j<i;++j) {
             const auto b=plan.sample(path[j],j);
-            using namespace tt::ball;
-            if (!(norm(b.paddle-a.paddle)<=maxSpeed*Dt+1e-12)) return std::nullopt;
-            if (j<i) {
-                auto free=ballState;
-                const auto prior=advance(free,model);
-                if (prior.exhausted) return std::nullopt;
-                if (prior.count) {
-                    if (!detail::distantBounce(ballState,prior,a,b,gear)) return std::nullopt;
-                } else if (sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
-                ballState=free;
-            }
+            auto free=ballState;
+            const auto prior=ball::advance(free,model);
+            if (prior.exhausted) return std::nullopt;
+            if (prior.count) {
+                if (!detail::distantBounce(ballState,prior,a,b,gear)) return std::nullopt;
+            } else if (sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
+            ballState=free;
             a=b;
         }
         return plan;

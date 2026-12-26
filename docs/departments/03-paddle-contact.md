@@ -711,3 +711,8 @@ Next, compare per-shot decisions and physical outcomes across native and WASM.
 
 Aggregate counts could hide platform-specific changes to individual shots. Compare candidate choices and actual tick results per actor using the same two half-steps as the game. 720 decisions aligned. Zero location or impulse difference. Peak spin difference 1.42e-14 rad/s. Browser serve 177 led to point 703.
 Next, fit vertical preparation within available stroke speed.
+
+### Placement cycle 14 · Fit vertical preparation within available stroke speed
+
+43 of 2,000 additional forecasts exceeded the speed cap with a fixed brush ramp. Fit an alternate smooth duration while keeping both impact poses and the 8.5 m/s cap. Staged 2,000-seed grid improved from 1,981 to 2,000 landings and 39 to zero sign errors. Two sign errors remained on the original 360. Browser serve 161 led to point 686.
+Next, bound planned adjustments to the caller's available motion.
