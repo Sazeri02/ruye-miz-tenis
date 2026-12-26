@@ -89,7 +89,10 @@ test('explicit changes invalidate paused maps and an interruption releases all i
   info.render.frame++;
   frame();
   expect(shadowMap.autoUpdate).toBe(false);
+  const refresh = vi.fn();
+  canvas.addEventListener('studio:request-frame', refresh);
   invalidatePausedShadows(ctx.canvas);
+  expect(refresh).toHaveBeenCalledTimes(1);
   frame();
   expect(shadowMap.autoUpdate).toBe(true);
   info.render.frame++;
@@ -104,6 +107,12 @@ test('explicit changes invalidate paused maps and an interruption releases all i
   canvas.dispatchEvent(new Event('webglcontextrestored'));
   frame();
   expect(shadowMap.autoUpdate).toBe(true);
+  canvas.dataset.paused = 'false';
+  invalidatePausedShadows(ctx.canvas);
+  expect(refresh).toHaveBeenCalledTimes(1);
   monitor.dispose!();
+  canvas.dataset.paused = 'true';
+  invalidatePausedShadows(ctx.canvas);
+  expect(refresh).toHaveBeenCalledTimes(1);
   expect(() => beginPassCapture(ctx.canvas)).toThrow();
 });

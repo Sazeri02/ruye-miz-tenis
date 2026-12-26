@@ -11,14 +11,30 @@ export function contactFallback(ctx: StudioContext) {
   const fixed = explicit === 'low' || explicit === 'medium' || explicit === 'high';
   let held: StudioContext['renderer']['shadowMap'] | undefined;
   let checked = false;
+  let resizing = false;
+  // The host resizes performance before lighting. Give the rig its original
+  // switch for that decision only. When the rig changes to its own contact-
+  // only tier, relinquish ownership instead of re-enabling it on recovery.
+  function resize() {
+    if (held) {
+      resizing = true;
+      held.enabled = true;
+    } else checked = false;
+  }
   function restore() {
     // Disposal runs in reverse module order. A detached rig has already
     // restored its own shadow configuration and must not be changed.
     if (held && ctx.scene.getObjectByName('Court key')) held.enabled = true;
     held = undefined;
+    resizing = false;
     checked = false;
   }
   function frame(overloaded: boolean, phase: Phase) {
+    if (resizing && held) {
+      resizing = false;
+      if (held.enabled && held === ctx.renderer.shadowMap) held.enabled = false;
+      else held = undefined;
+    }
     // A lighting cut can hide the flight of a small ball. Defer changes in
     // either direction until a point boundary, including recovery.
     if (fixed || phase === 'rally') return;
@@ -41,5 +57,5 @@ export function contactFallback(ctx: StudioContext) {
     held = map;
     held.enabled = false;
   }
-  return { frame, restore };
+  return { frame, restore, resize };
 }

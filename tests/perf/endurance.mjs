@@ -12,7 +12,7 @@ const samples = Number(process.env.PERF_SAMPLES ?? 120);
 assert.ok(Number.isSafeInteger(rounds) && rounds >= 2 && rounds <= 50);
 assert.ok(Number.isSafeInteger(samples) && samples >= 30 && samples <= 600);
 for (const path of ['src/app/engine.ts', 'src/ui/index.ts', 'src/controls/index.ts',
-  'native/engine/src', 'native/match', 'public/wasm/studio.wasm']) {
+  'native/engine/src', 'native/match', 'src/characters/index.ts', 'public/wasm/studio.wasm']) {
   if (!existsSync(path)) throw Error('Endurance requires integrated UI, controls, engine and match plus npm run release. Missing ' + path);
 }
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
@@ -37,6 +37,34 @@ try {
     const { nodes, jsEventListeners } = await cdp.send('Memory.getDOMCounters');
     const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage');
     return { nodes, jsEventListeners, usedSize, backingStorageSize };
+  }
+  // Observe actual submitted work outside the timed input and frame windows.
+  async function paletteWrites(paused) {
+    return court.evaluate(async (canvas, expectedPause) => {
+      const { beginStreamCapture } = await import('/src/perf/index.ts');
+      const next = () => new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          clearTimeout(timer);
+          observer.disconnect();
+          if ((canvas.dataset.paused === 'true') !== expectedPause) reject(Error('Unexpected pause transition'));
+          else resolve();
+        });
+        const timer = setTimeout(() => {
+          observer.disconnect();
+          reject(Error('No submitted palette sample'));
+        }, 10000);
+        observer.observe(canvas, { attributeFilter: ['data-presented'] });
+        if (expectedPause) canvas.dispatchEvent(new Event('studio:request-frame'));
+      });
+      await next();
+      await next();
+      const stop = beginStreamCapture(canvas);
+      try {
+        await next();
+        await next();
+        return stop().filter(row => row.source === 'characters/boneTexture').reduce((n, r) => n + r.writes, 0);
+      } finally { stop(); }
+    }, paused);
   }
   const pad = await createTestPad(page);
   const history = [];
@@ -68,9 +96,9 @@ try {
     });
     await watch.dispose();
     const record = await court.evaluate(async (canvas, frames) => {
-      const { readLocalServe } = await import('/src/perf/index.ts');
+      const { readLocalServe, readPerformance } = await import('/src/perf/index.ts');
       const { measureGame } = await import('/tests/perf/pressure.mjs');
-      const g = await measureGame(canvas, frames, 'desktop');
+      const g = await measureGame(canvas, frames, readPerformance(canvas).target);
       return {
         serves: readLocalServe(canvas)?.count ?? 0,
         servedAt: readLocalServe(canvas)?.timestampMs,
@@ -82,6 +110,8 @@ try {
     await page.keyboard.press('Escape');
     await menu.waitFor();
     const frozen = await readTick();
+    const pausedWrites = await paletteWrites(true);
+    assert.equal(pausedWrites, 0, 'Stopped skeleton changed across submitted pause frames');
     // Exercise paused resize and a gamepad release that must never enter a subsequent match.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => document.querySelector('#app canvas[data-tick]')?.clientWidth === 390);
@@ -106,13 +136,15 @@ try {
     });
     assert.equal(reset.count, record.serves, 'Unexpected serve after paused gamepad input');
     assert.deepEqual([reset.width, reset.height], record.buffer, 'Drawing buffer failed to recover after resize');
+    const resumedWrites = await paletteWrites(false);
+    assert.ok(resumedWrites > 0, 'A retained palette survived match restart');
     const latencyMs = record.serves > before ? record.servedAt - released : null;
     const row = {
       round: round + 1, device, latencyMs, ...record, delivered: record.serves - before,
       submissionMs: submission ? submission.submittedAt - released : null,
       engineToSubmissionMs: submission?.engineToSubmissionMs ?? null,
       extraTicks: submission ? submission.submittedTick - submission.event.tick : null,
-      frozen, ...await memory(),
+      frozen, pausedWrites, resumedWrites, ...await memory(),
     };
     history.push(row);
     console.log(JSON.stringify(row));

@@ -617,3 +617,198 @@ tick 272. The active depth pass stayed mapped until point tick 704. The real
 broadcast cut showed the winning athlete and 0–1 scoreboard. Type checking
 and all 40 performance tests passed. Next repeat entry and loss recovery
 after synchronization, then profile input and GPU completion separately.
+
+## Cycle 33 | Browser CPU profiles on integrated main
+
+A single total could not distinguish cloth, arena and character updates.
+Use Chromium CPU sampling with the real Vite route, the normal WASM game,
+and a timestamp-free standard test pad. No transforms or simulation writes.
+
+On an archive of main a079f7d plus only tests/perf/cpu.mjs, run with
+PERF_SAMPLES=24 and PERF_RENDER=low, medium or high. Chromium 156
+SwiftShader, 640×360 CSS, all three reached 512×288 by capture end.
+Each run consumed a real serve command. Inspected each browser result
+including court, players and projected shadows. Low did not have the
+sharper cast silhouettes. No image evidence is stored in the repository.
+
+| Render profile | P95 submitted ms | P95 calls | P95 triangles |
+| --- | ---: | ---: | ---: |
+| low | 157.0 | 66 | 65,840 |
+| medium | 439.0 | 91 | 101,034 |
+| high | 620.8 | 95 | 101,042 |
+
+Cloth solver and publishing stacks accounted for more sampled JS than
+character or arena stacks. Most samples were native or unattributed,
+especially on high. The profile included time outside the measured frames
+due to protocol round trips. Do not equate its totals to frame CPU cost.
+Next align profiling boundaries inside the page and bound sampling error.
+
+## Cycle 34 | Frame-aligned CPU attribution
+
+Console profiling startup itself took 172.1 ms on one 48-callback trial.
+Moved sampling boundaries into the page, excluded the startup and two
+callbacks, assigned each sample to its nearest department on the stack
+and separated intervals over 2 ms as gaps. Main a079f7d at 640×360 with
+PERF_SAMPLES=48 recorded 48 submissions. The final profile covered
+12,483.58 ms versus 12,485.4 ms frame time, an absolute difference of
+1.82 ms. Among 12,664 samples, observed durations per callback were
+0.99 ms cloth, 0.17 ms characters, 0.15 ms arena. The much larger
+163.84 ms program bucket and 90.92 ms of gaps are not measurements of
+GPU time. All three attribution tests passed. Next count real WebGL data
+transfers to distinguish solver cost from buffer writes.
+
+## Cycle 35 | Dynamic buffer traffic
+
+Retained geometry bytes could not reveal how much data Three sends again
+while playing. Add beginStreamCapture(canvas), a temporary count of actual
+WebGL bufferSubData calls by typed view. This includes partial element
+ranges. It excludes initial allocations, uniform and texture work. Unowned
+views stay in the unmapped bucket. The temporary wrapper detaches after
+the diagnostic, including interruption and disposal paths. Never use these
+frames for latency benchmarking.
+
+On a079f7d plus this department's pending rendering changes, Chromium 156
+SwiftShader at 640×360, node tests/perf/stream.mjs observed 1,184,512 bytes
+ready, 1,191,232 bytes active and zero paused over 16 submissions each.
+Cloth positions and normals accounted for 1,134,336 active bytes, arena
+matrices 50,176 and lighting 6,720. The active trial served once. The context
+method was restored all three times. Type checking and 45 performance tests
+passed. Next count unchanged writes before recommending any upload strategy.
+
+## Cycle 36 | Compare equivalent update ranges
+
+Raw bytes did not show whether skipping identical geometry writes would
+help. An optional bounded comparison now snapshots up to 2 MiB of source
+data, matching successive typed views, offsets, targets, destination offsets
+and sizes. Never assume those bytes represent the full GPU contents.
+
+The 640×360 active run identified no identical geometry writes. For
+1,063,440 comparable cloth bytes, a single element-aligned changed span
+per write would still require 905,040 bytes. For 47,040 comparable arena
+matrix bytes the corresponding estimate was 8,480. This is an opportunity
+for range tracking, not a measured time saving. Paused geometry traffic
+remained zero. Type checking and 46 tests passed. Next measure bone texture
+traffic because skinning uses a different WebGL path.
+
+## Cycle 37 | Skinning uploads
+
+A paused geometry count of zero omitted the texture path. Track only full
+registered skeleton RGBA32F texture uploads via texSubImage2D, restoring both
+WebGL methods after collection. Unrelated textures are explicitly excluded.
+
+In the same real 640×360 trial each mode sent 32 skeleton updates over
+16 submitted frames, totaling 73,728 bytes. Of 69,120 comparable bytes,
+all were identical while paused and none repeated as whole textures in
+active play. The captured paused image showed both players behind the
+menu. All 47 performance tests and type checking passed. Next suppress
+only unchanged bone texture refreshes during an explicit pause.
+
+## Cycle 38 | Stationary pose texture reuse
+
+Three r180 marks a skeleton texture dirty even when a paused actor has
+identical world and inverse bone matrices. Retain only standard,
+visible, already allocated skeleton palettes at an explicit confirmed
+pause. Compare every authoritative matrix. Any changed world transform,
+inverse, replacement texture or external texture version invalidates the
+retained palette. Resume, teardown, interruption, explicit invalidation and
+resize restore normal updates. No changes to live rig, input or simulation.
+
+Type checking and 49 performance tests passed. On the same real 640×360
+entry, node tests/perf/stream.mjs counted 32 palette writes and 73,728 bytes
+each in ready, active and resumed 16-frame windows. The paused window
+went from 32 writes to zero. The medium renderer pause fixture compared
+230,400 pixels after a forced redraw, with zero differing RGB pixels and
+25 refreshed shadow draws. This proves a traffic reduction, not an FPS gain.
+Next test context restoration and rotation while both caches are engaged.
+
+## Cycle 39 | Paused recovery with active diagnostics
+
+A normal resume did not exercise loss of all WebGL resources with live
+instrumentation. Interrupt the frame window, pass counter and transfer probe
+in one real context loss. Rotate to portrait before restoration. Require
+the same stopped tick, a new live submission marker, restored WebGL methods
+and no stale diagnostic reports.
+
+PERF_WIDTH=640 PERF_HEIGHT=360 PERF_RECOVERY=1 node tests/perf/pause.mjs
+on the integrated browser entry held tick 64 from 640×360 to 360×640.
+Both views had zero paused shadow draws and zero palette uploads over
+five frames. Both matched the fresh 25-call shadow update at every pixel.
+All probes reported interruption, both WebGL methods were restored and
+simulation resumed. Inspected the portrait dialog and court. Next exercise
+repeated rematch restarts with retained palettes and a changing camera.
+
+## Cycle 40 | Palette lifetime across restarts
+
+Six alternating keyboard and timestamped gamepad rounds, 45 samples each,
+delivered every serve exactly once. With two rounds excluded for warm-up,
+112 nodes, 64 listeners, 69 meshes, 2,009,280 mesh bytes and eight textures
+stayed constant. Post-collection heap rose by 161,084 bytes across four
+rounds, insufficient evidence to infer a leak. Maximum submitted ages were
+21.5 ms keyboard and 385.3 ms synthetic pad. These intervals exclude scanout.
+
+Those resource counts could not detect a rig still using a stopped texture
+after restart. Added probes outside the timed spans and selected the host
+budget when reviewing the frame window. On the 640×360 integrated browser
+entry, PERF_ROUNDS=4 PERF_WARMUP=1 PERF_SAMPLES=30 node tests/perf/endurance.mjs
+accepted four serves once each, with zero palette writes in each two-frame
+pause capture and four in each two-frame post-reset capture. All submitted
+within 178.8 ms. The frame targets remain unmet. Next synchronize with the
+current assembly and repeat contract and browser smoke checks.
+
+## Cycle 41 | Updated athlete poses on the integrated court
+
+After the new limb solver and athlete geometry reached main 956c56e, the
+same 16-frame pause capture failed. Both full textures were sent every
+draw, 73,728 bytes across 32 calls. A separate diagnostic on the browser
+entry copied RGBA32F values in a stopped ready pose. The largest absolute
+element difference across 14 consecutive texture comparisons was 8.89e-16.
+
+Compare world matrix entries at an absolute tolerance of 1e-12 against the
+last uploaded pose. A stream of smaller changes still triggers a refresh
+when it crosses that bound. Bind matrices retain exact comparisons. Changed
+texture versions and non-finite transforms still invalidate the snapshot.
+Unit coverage advances from 4e-13 to 1.2e-12 and changes a bind by 1e-16.
+
+The updated entry returned 32, 32, zero and 32 palette writes across the
+four 16-draw windows, with one accepted serve. The medium 640×360 forced
+refresh redrew 25 depth calls and differed at zero RGB pixels compared
+with the retained frame. All 50 department tests passed. Next check the
+overload policy across actual automatic-quality viewport changes.
+
+## Cycle 42 | Keep the active quality budget through a viewport resize
+
+On the current integrated court a width change from 960 to 976 CSS pixels
+re-enabled 125 depth calls over five draws even though the economy policy
+continued to request projected contacts. The host resizes performance
+before lighting. The previous reset re-enabled the map while the key still
+used the projected path, and lighting deliberately skipped a redundant
+same-tier resize.
+
+Return the switch to lighting during resize and check its selection before
+the first subsequent draw. Preserve the previous overload choice when a map
+would otherwise resume. Yield control if the new viewport has its own
+contact-only budget. The ready-phase SwiftShader regression on the real
+entry (node tests/perf/resize-pressure.mjs) counted zero depth calls before
+and after, at 768×432 and 774×428. Inspected both frames against the same
+two widths before the change. Both athletes, shoe contacts, net, table,
+service ball and scoreboard remained visible. This gate specifically
+requires a machine with sustained severe misses in automatic quality mode.
+Next check interruption of the same path and measure the active queue.
+
+## Cycle 42a | Observe held frames through the host request event
+
+Architecture now holds the last paused image. The former diagnostic
+waited for submissions that correctly no longer arrive. The pause, transfer
+and restart diagnostics now request each intentional refresh through the
+host's studio:request-frame event. No test calls the renderer or changes
+the simulation. An explicit paused shadow edit requests its own refresh.
+The original pixel, shadow, upload, restart and recovery assertions remain.
+An extra check requires zero unrequested submissions over eight callbacks.
+
+On the intermediate integrated host d34f2e33 the 640×360 medium court and
+restored 360×640 portrait held tick 64. Both had zero idle draws and zero
+pixel differences against 25 depth calls on explicit refresh. The transfer
+test found zero writes over 16 requested paused frames and one live serve.
+Repeat independently against current main 8c8f392c with the host's own
+npm run test:pause and the performance scripts. The next work is isolated
+from this compatibility correction.

@@ -1,3 +1,5 @@
+import { pausedPalettes } from './pose';
+import { captureStream } from './stream';
 import { contactFallback } from './overload';
 import { pausedShadows } from './pause';
 import { capturePasses } from './passes';
@@ -214,6 +216,7 @@ interface ActiveCapture {
   scene: StudioContext['scene'];
   renderer: StudioContext['renderer'];
   passes?: ReturnType<typeof capturePasses>;
+  stream?: ReturnType<typeof captureStream>;
   invalidateShadows(): void;
   phase?: Phase;
   manual: boolean;
@@ -251,7 +254,23 @@ export function readPresentationStatus(canvas: HTMLCanvasElement) {
 
 /** Call after editing a light or moving a caster while the simulation is paused. */
 export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
-  captures.get(canvas)?.invalidateShadows();
+  const active = captures.get(canvas);
+  if (!active) return;
+  active.invalidateShadows();
+  if (canvas.dataset?.paused === 'true' && !active.manual)
+    canvas.dispatchEvent(new Event('studio:request-frame'));
+}
+
+/** Diagnostic volume only. Do not use instrumented callbacks for latency. */
+export function beginStreamCapture(canvas: HTMLCanvasElement, compare = false) {
+  const active = captures.get(canvas);
+  if (!active || active.stream) throw Error('Unregistered canvas or stream capture already active');
+  const stop = active.stream = captureStream(active.scene, active.renderer.getContext() as WebGL2RenderingContext, compare);
+  return () => {
+    if (active.stream !== stop) return null;
+    active.stream = undefined;
+    return stop();
+  };
 }
 
 /** Start an opt-in pass census. Stop before taking timing measurements. */
@@ -288,14 +307,16 @@ export function createModule(ctx: StudioContext, options: {
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
   const shadows = pausedShadows(ctx);
+  const palettes = pausedPalettes(ctx);
   const contacts = contactFallback(ctx);
   function releasePresentation() {
     shadows.clear();
+    palettes.clear();
     contacts.restore();
   }
   const active: ActiveCapture = {
     profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
-    invalidateShadows: shadows.clear,
+    invalidateShadows() { shadows.clear(); palettes.clear(); },
   };
   captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
@@ -307,6 +328,8 @@ export function createModule(ctx: StudioContext, options: {
     releasePresentation();
     batchStart = NaN;
     active.window = undefined;
+    active.stream?.();
+    active.stream = undefined;
     active.passes?.();
     active.passes = undefined;
     profiler.interrupt();
@@ -332,7 +355,11 @@ export function createModule(ctx: StudioContext, options: {
         batchStart = performance.now();
       }
     },
-    resize: releasePresentation,
+    resize() {
+      shadows.clear();
+      palettes.clear();
+      contacts.resize();
+    },
     frame(state, dt) {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();
@@ -352,6 +379,7 @@ export function createModule(ctx: StudioContext, options: {
       if (applyTier) {
         contacts.frame(profiler.preferContacts, state.phase);
         shadows.frame(state.tick, dt);
+        palettes.frame(state.tick, dt);
         applyTier(profiler.recommendedTier);
       }
     },
