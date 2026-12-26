@@ -10,6 +10,9 @@ struct Rubber {
     // Fraction [0,1] of the tangential compression impulse returned by
     // elastic rubber. Full grip with zero return sticks at separation.
     double tangentialReturn{};
+    // Optional speed (m/s) at which the normal rebound energy fraction
+    // halves. Zero leaves the normal coefficient constant.
+    double lossSpeed{};
 };
 inline constexpr Rubber inverted{0.81, 1.15, 1.0};
 inline constexpr Rubber shortPips{0.84, 0.66, 0.78};

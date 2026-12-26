@@ -19,7 +19,8 @@ bool finite(Vec a) {
 }
 bool finite(const Rubber& r) {
     return std::isfinite(r.restitution) && std::isfinite(r.friction) &&
-           std::isfinite(r.grip) && std::isfinite(r.tangentialReturn);
+           std::isfinite(r.grip) && std::isfinite(r.tangentialReturn) &&
+           std::isfinite(r.lossSpeed) && r.lossSpeed>=0;
 }
 bool finite(const BallState& b) {
     return finite(b.position) && finite(b.velocity) && finite(b.spin);
@@ -211,7 +212,13 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const auto transfer = [](Rubber r) {
         return std::clamp(r.grip,0.0,1.0)*(1+std::clamp(r.tangentialReturn,0.0,1.0));
     };
-    const double e = std::clamp(blend(blade.rim.restitution,rubber.restitution),0.0,1.0);
+    const auto restitution = [vn](Rubber r) {
+        // The extra normal loss fraction is v²/(v² + lossSpeed²).
+        // This is a phenomenological option, not a hard-wired rubber fit.
+        return std::clamp(r.restitution,0.0,1.0) /
+               (r.lossSpeed>0 ? std::hypot(1.0,vn/r.lossSpeed) : 1.0);
+    };
+    const double e = blend(restitution(blade.rim),restitution(rubber));
     const double mu = std::max(0.0,blend(blade.rim.friction,rubber.friction));
     const double grip = blend(transfer(blade.rim),transfer(rubber));
     Recoil response{};

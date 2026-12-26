@@ -140,3 +140,32 @@ at 800 × 480 received one Space serve at tick 108, alternating contacts at
 203, 414 and 543, four table bounces and a point at 607.
 Next, compare the annotated backhand speed and spin to a range of possible
 direction conventions without using it to tune every equipment preset.
+
+### Cycle 10 · Speed-dependent loss and reference sensitivity
+
+Studio-provided annotations from one slow-motion backhand give incoming
+5.2 m/s, 3,605 rpm and −17.3°, outgoing 17.33 m/s, 6,437 rpm and −8.9°,
+blade plane −65°, swing −27.9° and 14.2 m/s. The signs, 3D axes, camera
+projection and exact measurement errors are unresolved. The source reports
+1,500 fps capture, encoded at about 29.97 fps. No timing or spin was
+estimated from encoded playback. The laboratory reference reports visible
+deformation, with no quantitative dwell time assumed here.
+
+The test takes one possible 2D interpretation, a descending incoming ball,
+an upward brush, a normal tilted down 25° and reversing X spin. A constant
+profile returned 19.400 m/s and 2,805 rpm. Added optional `Rubber.lossSpeed`,
+halving normal rebound energy relative to constant restitution at this
+normal approach speed. The fixture uses a conditional fit of 8.8 m/s and
+0.47 tangential return. Native and Wasm results are 17.322 m/s and 5,818 rpm.
+The remaining 619 rpm mismatch is explicit. The defaults are unchanged.
+
+With the given magnitudes, only 20 of 64 planar sign combinations have
+normal restitution in [0,1] and tangential gain in [0,2]. The thin-shell
+impulse relation leaves at least 613 rpm discrepancy even with arbitrary
+rubber tuning in this planar model. A 3° normal change moves that signed
+residual from +613 to −57 rpm. This sensitivity is illustrative, not a
+measured angle error. The case does not uniquely identify rubber properties.
+
+Native, Wasm, CMake and release checks passed. Integrated headless Chromium
+produced one serve, three strikes, four bounces and one point. Next, test
+rapidly rotating rim strikes in arbitrary 3D coordinate frames.
