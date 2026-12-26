@@ -1,5 +1,5 @@
 import { EventClock, type Sound } from './court'
-import { BANK_RATE, synthesize, type Cue } from './synthesis'
+import { BANK_RATE, clipKey, synthesize, type Cue } from './synthesis'
 import { renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
@@ -72,7 +72,14 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   if (background) {
     try {
       worker = new Worker(new URL('./space.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (e: MessageEvent<Space>) => install(e.data)
+      worker.onmessage = (e: MessageEvent<Space | Map<string, Float32Array>>) => {
+        if (disposed) return
+        if (e.data instanceof Map) {
+          for (const [key, samples] of e.data) {
+            if (!buffers.has(key)) buffers.set(key, stereo(ctx, samples))
+          }
+        } else install(e.data)
+      }
       worker.onerror = () => { if (!disposed) install(renderSpace(ctx.sampleRate)) }
       worker.postMessage(ctx.sampleRate)
     } catch {
@@ -81,7 +88,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   } else install(renderSpace(ctx.sampleRate))
 
   function clip(cue: Cue, hard: boolean, variant: number) {
-    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe') ? '+' : '') + variant
+    const key = clipKey(cue, hard, variant)
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232

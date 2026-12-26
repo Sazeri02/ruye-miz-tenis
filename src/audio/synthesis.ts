@@ -224,3 +224,21 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
   if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = out[i]! / peak;
   return out;
 }
+
+export function clipKey(cue: Cue, hard: boolean, variation: number) {
+  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe'
+  return cue + (layers && hard ? '+' : '') + variation
+}
+
+export function renderBank() {
+  const bank = new Map<string, Float32Array>()
+  for (const cue of ['racket', 'rim', 'brush', 'table', 'floor', 'net', 'shoe', 'ui'] as const) {
+    for (let variant = 0; variant < (cue === 'ui' ? 1 : 5); variant++) {
+      for (const hard of [false, true]) {
+        const key = clipKey(cue, hard, variant)
+        if (!bank.has(key)) bank.set(key, synthesize(cue, 3659 + 4232 * variant, hard))
+      }
+    }
+  }
+  return bank
+}

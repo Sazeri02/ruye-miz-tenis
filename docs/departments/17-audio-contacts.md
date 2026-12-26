@@ -54,3 +54,16 @@ centroids of 1939, 1965, 2008, 2086 and 2219 Hz, with only 0.43 dB RMS
 change. Chromium keyboard point and 29 tests passed. Spin change is an
 impulse proxy, not a measured rubber slip speed. Next budget the cold
 synthesis cost for dense exchanges.
+
+## 5 · Live cue preparation
+
+Four cold Chromium pages each played five uncached six-cue batches and
+five repeats. With live venue mode the uncached batches averaged 15.45 ms
+and peaked at 29.5 ms. A two-stage worker now transfers the 56 mono layers
+(688,320 bytes of PCM) before rendering the ambience. The same stress run
+averaged 3.30 ms with 14.4 ms worst case. The background room-ready range
+was 269–435 ms, previously 274–424 ms. The immediate fallback is retained
+for gestures that precede worker delivery. All 30 audio tests passed with
+a matching worker seed and bounded memory. Integrated Chromium keyboard
+point, release bundle and listening passed, peak −12.7 dBFS after the same
+conversion. Next check unsupported-worker behavior and peak room stability.
