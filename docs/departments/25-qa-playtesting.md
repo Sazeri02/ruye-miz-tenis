@@ -363,3 +363,29 @@ The eight regression seeds at `79310f2` cannot detect new failing matches. Add `
 ### 6 · Reject invalid numbers and truncated records
 
 A deliberate infinity at pilot field 24 slipped through `b6f0d0b`. Its relative tolerance was also infinite and the JSON peak became null. Check every transported double for finiteness and reject nonfinite WASM observations. Split the reader into a tested module. The altered full match now fails at tick 1. Tests cover the 775 interior byte splits in a two-row sample, truncated fields, three invalid counts and nine nonfinite cases. Release QA passed 15/15 and the eight real matches retained zero peak difference. Next keep the regression seeds and search each revised opponent candidate for new rejections.
+
+## Return timing · base 8c8f392c8615820b6a5d287d050f3a0baa2f2ac6
+
+### 1 · Replay the neutral human return through the release ABI
+
+The native assertion at tests/engine/rally.cpp:64 could identify a missed stroke without exposing which side moved. Run `node tests/qa/timing.mjs` after `npm run release`. On this main, the serve struck at tick 96, CPU replied at 286, bounce at 368 and a human swing at 395 contacted at 412 with a clean first surface. The held combination with opponent 3ec29360 had bounce 391 and no contact. Next measure the whole range of reachable releases.
+
+### 2 · Distinguish reachable input intervals from clean landings
+
+After `7eb63e3f`, one hit still said little about difficulty. Added `node tests/qa/timing.mjs --sweep`, replaying every edge from the tick after the first opponent strike through 650 from an independent reset. Main gave 364 trials, 301 misses, two own-half contacts, 51 clean and ten floor-first. Contact spanned 352–414 but only 354–404 landed cleanly. Next check how keyboard profiles alter these intervals.
+
+### 3 · Exercise every mapped rally key through the production controller
+
+After `6a935e2a`, the neutral command did not represent an actual charged shot. `node tests/qa/timing.mjs --keyboard` holds Space 75 ms then the chosen key 25 ms in simulation time via the real key map, PlayerInput and commandFor. All 1,655 main trials ran against release WASM with the expected edge. J, K, L, U and I produced 36, 16, 35, 50 and 55 clean ticks respectively. Two L contacts ended before a surface. Next inspect their scoring packets. This measures mapping and playability, not browser event delivery.
+
+### 4 · Preserve the point ruling on a collected long return
+
+After `e8ba1c34`, stopping at the second CPU paddle lost the point event in that same packet. Continue through adjudication and separate collected shots from first-surface landings. On main, L at 390 and 391 produced contacts at 407 and 408. The CPU collected them beyond the end at z −1.469 and −1.470 m on ticks 508 and 510, both awarded to side 1. All 1,655 trials completed with the same clean counts. Next measure whether a short clean interval is sensitive to the input sampling phase.
+
+### 5 · Measure the longest clean timing window and sampling offsets
+
+After `15b72f97`, counting clean input ticks could hide gaps. The report now gives the longest contiguous clean interval and distinct offsets covered by ideal periodic input sampling. Main reached 8/8 at 30 Hz, 4/4 at 60 and 2/2 at 120. The failing combination with 3ec29360 reached only 6/8 at 30 Hz across 413–418. These are arithmetic projections at 240 simulation ticks per second, not browser latency measurements. Next reject malformed sweeps and test split windows.
+
+### 6 · Reject incomplete sweeps and protect noncontiguous clean windows
+
+After `d6e59d8e`, a missing interior trial could look like a physics miss. Require consecutive trial ticks, strictly increasing interval inputs, resolved contact outcomes and consistency between hits and classifications. Three Vitest cases passed, including deliberately broken sequences, repeated sampling phases, a net between clean windows and a valid all-miss sweep. `node tests/qa/timing.mjs --sweep --keyboard` repeated the 364 neutral and 1,655 mapped trials unchanged. Next use the same release probe on candidate opponent revisions and retain the original tick-395 assertion.
