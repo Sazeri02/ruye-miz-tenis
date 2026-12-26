@@ -235,3 +235,9 @@ The same 1280×720 probe now has zero pixels below 70 and a minimum of 90. All f
 The wide and portrait entries had a bare foreground. Applied one original monochrome split-stripe RMT mark to the physical floor material. Its envelope is 1.76 × 0.54 m beside the table, below the 2.5 m² side limit of ITTF 3.2.5.5. The table, ground plane, friction, player positions and collision shapes are unchanged.
 
 At 640×360 the mark sits near x252–385 under the table, clear of the HUD. Verified full 1280×720 and portrait 390×844 browser entries. Typecheck, 24 tests and six camera cuts passed. No extra geometry or draw. The mark is softer than the board type at 1280×720, with the R stem taking about five pixels to reach its interior grey value. Next, separate ink sampling density from the floor grain.
+
+## Floor 04 · Print resolution
+
+The R stem blurred through the low-density floor map. Added a local 256 × 96 single-channel ink mask generated from the same strokes. Its base level costs 24 KiB plus mipmaps, sampled in the existing material. A clear border avoids a repeated edge and the material disposes the mask.
+
+At y642, x600–610 on the 1280×720 graphite game, the R edge included three samples strictly between 74 and 95 grey. It now has two. Inspected that view and the compact entry. No geometry change, all six cuts matched and 25 tests passed with typecheck. Next, introduce a modest change in vinyl roughness in the two footwork lanes.

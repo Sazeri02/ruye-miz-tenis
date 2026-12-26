@@ -1,4 +1,4 @@
-import { floorInk } from './floorPrint'
+import { applyInk } from './floorPrint'
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial } from 'three'
 import { COURT } from './court'
 
@@ -28,7 +28,6 @@ export function sportsFloor() {
     const groove = 0.106 * Math.exp(-sq(weld / 0.014))
     const shoulder = 0.024 * Math.exp(-sq((Math.abs(weld) - 0.026) / 0.013))
     return {
-      worldX,
       // The official and towel stations are on opposite court edges.
       desk: 0.52 * fall(worldX + COURT.width / 2 - 0.616, 0.036, 0.072),
       toe: 0.63 * fall(worldX + COURT.width / 2 - 0.479, 0.193, 0.046),
@@ -59,12 +58,11 @@ export function sportsFloor() {
       const contact = props * (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
-      const ink = floorInk(c.worldX, worldZ)
       const i = 4 * (row * width + col)
       pixels[i] =
         pixels[i + 1] =
         pixels[i + 2] =
-          Math.round(255 * Math.min(1, ink * dye * c.strip * contact * border))
+          Math.round(255 * Math.min(1, dye * c.strip * contact * border))
       pixels[i + 3] = 255
     }
   }
@@ -75,6 +73,7 @@ export function sportsFloor() {
   map.generateMipmaps = true
   map.needsUpdate = true
   const material = new MeshStandardMaterial({ map, roughness: 0.638 })
+  applyInk(material, w, h)
   material.name = 'arena/sports-floor'
   material.addEventListener('dispose', () => map.dispose())
   return material

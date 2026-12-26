@@ -1,9 +1,9 @@
-import { floorInk, sideMark } from '../../src/arena/floorPrint'
+import { applyInk, floorInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
 import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
-import { type MeshStandardMaterial, type DataTexture } from 'three'
+import { MeshStandardMaterial, type DataTexture } from 'three'
 import { createModule, type ArenaOptions } from '../../src/arena'
 import { TABLE, type StudioEvent, type Snapshot, type StudioContext } from '../../src/contracts'
 
@@ -447,6 +447,20 @@ describe('tournament venue', () => {
       expect(floorInk(1.6 + s * 0.28, 0)).toBe(1)
     }
   })
+  it('keeps ink coverage local, monochrome and disposable', () => {
+    const mat = new MeshStandardMaterial()
+    const ink = applyInk(mat, 8.55, 15.55)
+    const { width, height, data } = ink.image
+    expect(data.byteLength).toBe(24576)
+    for (let y = 0; y < height; y++) {
+      expect(data[y * width]).toBe(255)
+      expect(data[(y + 1) * width - 1]).toBe(255)
+    }
+    const release = vi.spyOn(ink, 'dispose')
+    mat.dispose()
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
   it('grounds the feet and releases the procedural map on teardown', () => {
     const { arena, batch } = mount()
     const mat = batch('floor').material as MeshStandardMaterial
