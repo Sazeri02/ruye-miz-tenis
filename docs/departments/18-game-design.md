@@ -745,3 +745,14 @@ At the same depth and delay, a 60 ms hold landed 14. At deep aim and a
 120 ms hold, waiting another five ticks reduced the count to five. The
 baseline supplied no short feeds, so suppress selection if calibration
 gives no successes. Next, deliver the targeted cue and verify its limits.
+
+## Third-ball feedback 6 · Prompt only for observed losses
+
+The review still gave the same generic cue for net contacts and own-side
+bounces. Two tests failed before adding cause-specific feedback. Offer
+an earlier block with deeper aim for repeated own-side bounces. Distinguish
+net, miss and unclear patterns, and preserve receiving-side perspective.
+A tied net and own-side split stays general. A legal net clip remains a
+success. TypeScript, 122 design tests and both sets of 20 full WASM service
+matches passed. Next, inspect tactical pressure recommendations under
+different shot choices against identical incoming feeds.

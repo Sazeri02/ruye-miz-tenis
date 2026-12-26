@@ -118,11 +118,17 @@ export function createOpeningReview() {
     const deliveries = row.close.played + row.beyond.played
     if (thirdBallLosses < 8 || thirdBallLosses < deliveries * 0.8 ||
         supportedElsewhere(winner, played, nearWins, thirdBallLosses)) return null
-    const cue = server === 0
-      ? 'Recover as soon as you serve. Meet the return with a compact stroke through the middle.'
-      : 'Your returns often won the point. Try sustaining the next exchange with a controlled block.'
     const losses = { ...row.losses }
     const cause = (Object.keys(losses) as ThirdBallLoss[]).find(kind => losses[kind] * 2 > thirdBallLosses) ?? null
+    const cue = server === 1
+      ? 'Your returns often won the point. Try sustaining the next exchange with a controlled block.'
+      : cause === 'own'
+        ? 'Your next shot often landed on your side. Try an earlier block with a deeper aim.'
+        : cause === 'net'
+          ? 'Your next shot often caught the net. Try a lifting stroke before adding pace.'
+          : cause === 'miss'
+            ? 'Recover as soon as you serve. Move into line with the return.'
+            : 'Recover after serving. Meet the return with a compact stroke through the middle.'
     return { server, deliveries, thirdBallLosses, losses, cause, cue }
   }
 

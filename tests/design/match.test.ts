@@ -423,4 +423,31 @@ test.each(['miss', 'own', 'net', 'other'] as const)('explain repeated %s losses 
   send('match', 1)
   expect(read().thirdBallAdvice?.cause).toBe(cause)
   expect(read().thirdBallAdvice?.losses[cause]).toBe(20)
+  const wording = { miss: 'recover', net: 'net', own: 'deeper', other: 'middle' }
+  expect(read().thirdBallAdvice?.cue.toLowerCase()).toContain(wording[cause])
+  read().thirdBallAdvice!.losses[cause] = 0
+  expect(read().thirdBallAdvice?.losses[cause]).toBe(20)
+})
+
+test('a third ball that clips the tape and lands is legal and a tied diagnosis stays general', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 22; i++) {
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, -1)
+    send('paddle', 1)
+    send('table', 0, 0.72)
+    send('paddle', 0)
+    if (i >= 10) send('net', 0)
+    send('table', i >= 20 ? 1 : 0, i >= 20 ? -1 : 0.7)
+    send('point', i >= 20 ? 0 : 1)
+    send('serve', 1)
+    send('point', i % 2 ? 0 : 1)
+  }
+  send('match', 1)
+  expect(read().followUp.serving.thirdBalls).toBe(2)
+  expect(read().thirdBallAdvice).toMatchObject({
+    losses: { net: 10, own: 10, miss: 0, other: 0 }, cause: null,
+  })
+  expect(read().thirdBallAdvice?.cue).not.toMatch(/net|deeper/)
 })

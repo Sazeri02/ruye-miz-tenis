@@ -480,3 +480,31 @@ The browser check additionally plays a separate WASM session on the page
 with scripted keyboard commands through PlayerInput. It checks readiness
 immediately after a continuation, saves progress and restores it in a new
 arena. The active match in the page stays separate.
+
+## Third-ball feedback
+
+An unanswered serve is different from losing after a legal reply.
+When a concentrated third-ball weakness accounts for the result,
+`match.thirdBallAdvice.losses` separates misses, first bounces on the
+server's side, net contacts and other outcomes. A net clip followed by
+a legal bounce counts as a successful third ball. Require a strict
+majority for a specific cause. Retain neutral advice for a tie or an
+unclear landing. Never assign a stroke error to the receiving player
+when the server was responsible.
+
+Run `node tests/design/third.mjs --search --paired` after building
+the integrated WASM. The first table compares five strokes on short,
+neutral and deep backspin deliveries. The sweep uses eight opening
+seeds to select a candidate, 80 to evaluate it and 80 further seeds to
+test paired block gestures. The sweep replays independent commands.
+The paired comparison samples actual press and release times in the
+simulation. Hold the stroke key for 60 or 120 ms and release 30 or 35
+ticks after the near bounce, with neutral or deeper aim. Where a CPU
+returns no short serves, no calibration candidate is selected.
+
+The combination of engine e78884f and AI 5e761b6 on a079f7d provided
+69 playable feeds per paired setting. At the earlier release with a
+120 ms hold, deep aim landed 18 and neutral aim landed zero. This
+motivates trying a deeper block after repeated own-side bounces.
+No raw shot or power is changed. The sample does not justify prescribing
+the same release instant for all feeds.
