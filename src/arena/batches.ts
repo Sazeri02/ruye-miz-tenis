@@ -1,3 +1,4 @@
+import { binding } from './binding'
 import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
@@ -25,6 +26,7 @@ import {
 export type Point = [number, number, number]
 export type Finish =
   | 'wardrobe'
+  | 'binding'
   | 'seating'
   | 'yarn'
   | 'paint'
@@ -41,6 +43,7 @@ export type Finish =
 
 type Shape =
   | 'seat'
+  | 'tape'
   | 'screw'
   | 'portrait'
   | 'gallery'
@@ -60,6 +63,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
     case 'seat':
       return bucketSeat()
+    case 'tape':
+      return binding()
     case 'screw':
       return screwThread()
     case 'portrait':
@@ -126,6 +131,7 @@ function makeSurface(finish: Finish) {
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
+    binding: { vertexColors: true, roughness: 0.9 },
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },

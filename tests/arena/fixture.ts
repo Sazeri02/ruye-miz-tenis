@@ -187,6 +187,10 @@ switch (location.hash) {
     canvas.dataset.thread = JSON.stringify([first, delta(), near()])
     break
   }
+  case '#tape':
+    camera.position.set(0.827, 0.934, 0.089)
+    camera.lookAt(0.86, 0.899, 0)
+    break
   case '#post':
     camera.position.set(1.024, 0.806, 0.428)
     camera.lookAt(0.825, 0.793, 0)

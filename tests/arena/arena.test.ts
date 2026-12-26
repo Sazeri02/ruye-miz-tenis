@@ -315,6 +315,9 @@ describe('tournament venue', () => {
       expect(bounds(name).max.y).toBeCloseTo(TABLE.height + TABLE.netHeight, 6)
       expect(bounds(name).getCenter(new Vector3()).z).toBeCloseTo(0, 6)
     }
+    const tape = bounds('net-tape')
+    expect(tape.getSize(new Vector3()).y).toBeCloseTo(0.015, 6)
+    expect(tape.getSize(new Vector3()).z).toBeCloseTo(0.00318, 6)
     const posts = bounds('net-posts')
     expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
     expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)

@@ -289,3 +289,9 @@ Inspected #knob and the compact game. The profile is visible from below, and its
 The new threads cost a submission even when the pitch was far below a pixel. Before each draw, project a single turn in the current camera and viewport. Omit the two helices when neither is resolved at one pixel. Leave the smooth cores present and restore the instance count after each pass.
 
 Measured the thread contribution by toggling only that batch in a close → broadcast → close WebGL sequence. It was one draw and 1,120 triangles, then zero of each, then one and 1,120. Inspected the returned close-up and compact game. Graphite broadside returned to 42 submissions. Typecheck, 27 tests and all six visibility comparisons passed. Next, model the binding rolled over its top cable and check the upper surface against the collision height.
+
+## Net hardware 05 · Tensioned binding
+
+The post close-up showed an unshaped white rectangular tape. Replaced it with a 23-station swept section. The material now wraps over a rounded crown and tapers down to the two-sided hem, with end caps normal-separated from the length of fabric. The highest point remains at 0.9125 m.
+
+Inspected the new #tape view at roughly 10 cm from the cloth, and the compact entry. Height measures 15 mm and maximum thickness 3.18 mm. Typecheck, 27 tests and all six cuts passed. The broadside adds 80 triangles and remains at 42 calls. The post's dark sleeve protrudes through the crown in the close-up and the surface still reads as plastic. Next, tuck in the sleeve and finish both seam rows.

@@ -31,7 +31,7 @@ function makeNet(p: Parts) {
     half = sleeve - binding
   const strands = 192,
     rows = 15
-  p.box('fabric', white, [0, top - tape / 2, 0], [2 * sleeve, tape, 0.0024], undefined, 'net-tape')
+  p.solid('tape', 'binding', white, [0, top - tape / 2, 0], [2 * sleeve, 1, 1], undefined, 'net-tape')
   p.box('fabric', black, [0, H + 0.0015, 0], [2 * sleeve, 0.003, 0.0018])
   for (let i = 1; i < strands; i++) {
     const x = half * ((2 * i) / strands - 1)
