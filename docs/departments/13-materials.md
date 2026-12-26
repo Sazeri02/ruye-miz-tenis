@@ -162,3 +162,9 @@ Compared all map bytes to dcaacd4 on every tier at seeds 13, 0 and −183. All m
 A first attempt to hoist latitude and reduce branches inside one texel loop measured 8.6 ms for high ball generation, slower than the preceding 7.2 ms. Instead split the regular grain and seam from the sparse ink and signed-distance patches. Base RGB and relief use bounded positive values and round during the byte store. High ball generation now measured 1.4 ms and medium 1.0 ms. The five match surfaces measured 6.4 ms and 1.8 ms respectively.
 
 The same three-seed comparison matched every texture byte against dcaacd4. The resting stamp remained sharp and its WebGL capture matched byte for byte. Build, 162 tests with one skip, and game entry passed at ticks 180/380 with pause and restart. Next, reduce redundant work in the athlete relief path.
+
+## Startup 3 · athlete surface CPU cost
+
+Repeated lattice hashing and per-texel wrapped addressing were still performed on the main thread. Cache a wrapped 5 × 5 patch lattice and a 33 × 33 pore lattice during each relevant bake. The largest temporary grid is 9,248 bytes. Simplified positive byte rounding and the wrapped central difference pass. Median high-tier skin time moved from 2.4 to 1.4 ms and knit from 2.4 to 1.6 ms. The startup median varied to 7.2 ms due to a slower ball measurement. Full high preparation moved from 33.6 to 26.3 ms. No hardware GPU inference.
+
+The three seeds matched dcaacd4 on every texture byte. Front and side portrait and painted fold views matched across the integer-rounding change. The macro still matched the original. Build, entry (164/396 with pause and restart) and Vitest (162 pass, one skip) passed. Next, address the 11.9 ms eye preparation in the full library.

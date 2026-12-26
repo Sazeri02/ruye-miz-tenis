@@ -11,7 +11,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const ramp = (min: number, max: number, x: number) =>
   ease(Math.min(1, Math.max(0, (x - min) / (max - min))));
-const byte = (x: number) => Math.round(Math.max(0, Math.min(255, x)));
+// Texture samples are finite and bounded. Round to nearest on the 8-bit range.
+const byte = (x: number) => Math.max(0, Math.min(255, x + 0.5)) | 0;
 
 // Integer hashing keeps texture generation independent of the match RNG and of surface order.
 function noise(x: number, y: number, seed: number) {
@@ -33,6 +34,24 @@ function field(u: number, v: number, width: number, height: number, seed: number
     mix(noise(i, up, seed), noise(right, up, seed), tx),
     ease(y - j),
   );
+}
+
+// Sample the same wrapped lattice on regular UV grids. Store the shared
+// right/top border so four neighbours are contiguous without modulo per pixel.
+// Retain full precision to keep rounding to texture bytes seed-stable.
+function gridField(period: number, seed: number) {
+  const stride = period + 1;
+  const lattice = new Float64Array(stride * stride);
+  for (let j = 0; j <= period; j++) for (let i = 0; i <= period; i++) {
+    lattice[j * stride + i] = noise(i % period, j % period, seed);
+  }
+  return (u: number, v: number) => {
+    const x = u * period, y = v * period;
+    const i = Math.floor(x), j = Math.floor(y);
+    const k = j * stride + i, tx = ease(x - i);
+    return mix(mix(lattice[k], lattice[k + 1], tx),
+      mix(lattice[k + stride], lattice[k + stride + 1], tx), ease(y - j));
+  };
 }
 
 function texture(name: string, pixels: Uint8Array, width: number, height: number,
@@ -134,6 +153,8 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   const color = new Uint8Array(width * size * 4);
   const slopes = kind === 'skin' && size >= 128;
   const channels = slopes ? 4 : 2;
+  const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
+  const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
   const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
@@ -150,11 +171,11 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
         continue;
       }
       const grain = noise(x, y, seed) - 0.5;
-      const patch = field(u, v, 5, 5, seed + 1) - 0.5;
+      const patch = patchAt!(u, v) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
       switch (kind) {
         case 'skin': {
-          const pore = ramp(0.68, 0.96, field(u, v, 33, 33, seed + 2));
+          const pore = ramp(0.68, 0.96, poreAt!(u, v));
           warmth = 10 * patch;
           height = grain * 0.3 - 0.42 * pore;
           value = 246 + 6 * grain - 9 * pore;
@@ -230,14 +251,17 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
     // across screen quads, the same skin point keeps the same normal in motion.
     for (let y = 0; y < size; y++) {
       if (y % 16 === 0) yield;
-      for (let x = 0; x < width; x++) {
-        const i = 4 * (y * width + x);
-        const left = 4 * (y * width + (x + width - 1) % width);
-        const right = 4 * (y * width + (x + 1) % width);
-        const down = 4 * (((y + size - 1) % size) * width + x);
-        const up = 4 * (((y + 1) % size) * width + x);
-        relief[i + 2] = byte(127.5 + (relief[right] - relief[left]) * 0.5);
-        relief[i + 3] = byte(127.5 + (relief[up] - relief[down]) * 0.5);
+      const stride = 4 * width;
+      const row = y * stride;
+      const down = ((y + size - 1) % size) * stride;
+      const up = ((y + 1) % size) * stride;
+      for (let x = 0; x < stride; x += 4) {
+        const i = row + x;
+        const left = x === 0 ? i + stride - 4 : i - 4;
+        const right = x + 4 === stride ? row : i + 4;
+        // round(127.5 + delta / 2), with integer delta in [-255, 255].
+        relief[i + 2] = (256 + relief[right] - relief[left]) >> 1;
+        relief[i + 3] = (256 + relief[up + x] - relief[down + x]) >> 1;
       }
     }
   }
