@@ -32,7 +32,7 @@ try {
     const observer = createReturnObserver()
     session.configure({}, 'touch')
     game._tt_reset(seed)
-    let bounce = null, due = Infinity
+    let bounce = null, sample, due = Infinity
     const trace = []
     const hold = Math.round(0.06 * HZ)
     for (let tick = 1; tick <= 900; tick++) {
@@ -55,6 +55,7 @@ try {
         }
         if (event.kind === 'table' && event.position.z > 0 && !bounce) {
           bounce = event.position
+          sample = state
           due = tick + offset
         }
         const result = observer.observe(event, state)
@@ -69,7 +70,7 @@ try {
         const gap = near && bounced ? near.tick - bounced.tick : 0
         assert.equal(bounceToContactMs, gap > 0 ? gap * 1000 / HZ : null)
         assert.equal(score === 'target', hits.touch)
-        return { bounce, approach, score, hits, trace, bounceToContactMs }
+        return { bounce, approach, score, hits, trace, bounceToContactMs, sample }
       }
       if (state.phase === 'point') break
     }
@@ -165,6 +166,34 @@ try {
       }
     }
     console.table(timing)
+
+    // Compare ten-ball blocks of normal, delayed and alternating releases.
+    // Hold the feed sequence fixed. Do not select feeds by success.
+    const taps = [35, 43].map(offset => Array.from({ length: 320 }, (_, i) =>
+      receive(i * 2 + 33, { key: 'KeyU', aim: null, depth: 'ArrowDown', offset })))
+    for (const mode of ['normal', 'delayed', 'alternating']) {
+      const counts = { mode, blocks: 0, earlier: 0, later: 0 }
+      for (let start = 0; start <= 310; start++) {
+        const coach = createModule({ root: {} })
+        coach.configure({}, 'touch')
+        for (let j = 0; j < 10; j++) {
+          const delayed = mode === 'delayed' || (mode === 'alternating' && j % 2 === 1)
+          const { trace, sample } = taps[Number(delayed)][start + j]
+          const base = j * 1000
+          for (const event of trace) coach.event({ ...event, tick: event.tick + base },
+            event.tick === sample.tick ? { ...sample, tick: sample.tick + base } : undefined)
+        }
+        const block = coach.read().practice
+        assert.ok(block.complete)
+        counts.blocks++
+        if (block.timing) counts[block.timing.direction]++
+        coach.dispose()
+      }
+      console.info(counts)
+      assert.equal(counts.earlier, 0, 'Reversed cue on a later-release comparison')
+      if (mode === 'alternating') assert.ok(counts.later > 0, 'A delayed stroke was never detected')
+      else assert.equal(counts.later, 0, 'A constant stroke produced a timing cue')
+    }
   }
   session.dispose()
 } finally {

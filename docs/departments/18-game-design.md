@@ -492,3 +492,13 @@ spreads. Three tests initially failed, then all 91 tests and build passed.
 Artificial gaps of eight ticks in either direction recovered 33 ms. A
 single tick or different lanes produced no cue. Next, check actual native
 feeds for misleading or missed comparisons.
+
+## Contact timing 3 · Check comparison specificity
+
+A fixed delay can consistently miss, but cannot show a within-block
+timing difference alone. Replay the same 320 real CPU openings with
+normal, delayed and alternating short blocks. In each fixed set none
+of the 311 overlapping blocks showed a timing cue. In the alternating set
+32 showed later contact on faults, none earlier. Added regression limits
+and retained the observed bounce snapshots. Next, check the four-tick
+boundary in both directions.

@@ -392,3 +392,20 @@ first frame to learn the server. Do not infer availability from cue text.
 With the app running, use `--practice --short-serve --compact` in the
 browser check. Practice selection uses the API, then the real keyboard
 plays up to two more services through the app.
+
+## Timing evidence
+
+Run `node tests/design/receive.mjs --timing` on the integrated release.
+Keep the stroke fixed and delay the trigger by 0, 2, 4, 6, 8 or 12 ticks
+at 240 Hz. Use the near bounce and blade timestamps for the observed
+`practice.bounceToContactMs`. A missed ball, simultaneous contact or
+missing bounce gives no value. These samples measure contact timing.
+They cannot determine how quickly a person saw the incoming ball.
+
+A second pass compares 311 overlapping ten-feed windows from 320 seeds
+using a regular short block, an eight-tick delay, and the two alternating.
+The benchmark deliberately keeps both constant schedules as controls.
+With main 0b0176b, engine a7753ba, AI 32eb579 and controls 0aa1013, neither
+constant schedule produced a timing cue. In the alternating set, 32 windows
+showed later contact on faults and none showed earlier contact. Many mixed
+blocks lack enough comparable samples. Never force a timing conclusion.
