@@ -108,6 +108,30 @@ void aroundTable() {
   }
 }
 
+void supportAtStop() {
+  int count = 0, shortest = Hz;
+  for (const double next : {0., -1.}) {
+    for (int first = 30; first <= 160; ++first) {
+      Motion m{};
+      auto p = athlete();
+      p.position.x = -1;
+      int since = 0;
+      for (int i = 1; i < first + 100; ++i) {
+        const auto previous = m.support;
+        step(m, p, 0, {i <= first ? 1. : next});
+        if (m.support == previous) continue;
+        if (previous != Support::both) {
+          ++count;
+          shortest = std::min(shortest, i - since);
+        }
+        since = i;
+      }
+    }
+  }
+  assert(shortest > 6 && count >= 800);
+  std::printf("tracking support intervals %d, shortest %d ticks\n", count, shortest);
+}
+
 void reversal() {
   int changes = 0;
   for (int first = 30; first <= 160; ++first) {
@@ -710,6 +734,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  supportAtStop();
   reversal();
   pursuit();
   laneEntry();

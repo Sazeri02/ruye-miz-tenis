@@ -131,6 +131,11 @@ double supportBias(Motion& m, double s) {
     m.stepPhase = 0;
     return 0;
   }
+  // If braking will bring both feet down within 30 ms, finish the
+  // present interval without scheduling a transient opposite plant.
+  const double along = (m.acceleration.x * m.velocity.x + m.acceleration.z * m.velocity.z) / speed;
+  const bool settling = speed + .03 * along < .15;
+  if (m.support == Support::both && settling) return 0;
   if (m.support == Support::both || m.support == Support::flight) {
     const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
     m.support = s * push > 0 ? Support::left : Support::right;
@@ -139,6 +144,11 @@ double supportBias(Motion& m, double s) {
   const double cadence = crossing ? 4.8 + .42 * speed : 2.4 + 1.05 * speed;
   m.stepPhase += cadence * Dt;
   if (m.stepPhase >= 1) {
+    if (settling) {
+      m.stepPhase = 0;
+      m.support = Support::both;
+      return 0;
+    }
     m.stepPhase -= 1;
     m.support = m.support == Support::left ? Support::right : Support::left;
   }

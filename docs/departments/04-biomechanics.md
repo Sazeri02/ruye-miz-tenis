@@ -418,3 +418,15 @@ intervals, with all releases settling correctly. Moving-target gait
 changes fell from 68 to 22. Native, WASM, browser, 640 restores, 7,200
 release samples and seeks and 2,400 parity frames passed again. Next,
 inspect short primary-foot intervals during release and reversal.
+
+### 4 · Finish support cleanly at a stop
+
+Across 131 releases and 131 reversals, twelve primary-foot intervals
+were six ticks or shorter, with a two-tick minimum. Predict speed
+30 ms ahead from the along-motion acceleration as each interval ends.
+Settle into double support when a new interval would end immediately.
+The same probe retained 875 intervals with a minimum of eight ticks and
+zero intervals of six ticks or less. The pursuit test still had 22 gait
+changes and 11 acceleration spikes. Browser movement, 640 restores, 7,200
+live samples and seeks and 2,400 parity frames passed. Next, measure how
+much braking and push-off time is spent on the tick that reverses direction.
