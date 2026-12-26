@@ -299,12 +299,18 @@ export class PlayerRig {
     // unweight the racket leg before the wrist reaches the waistband.
     const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
     const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
-    const tuck =
-      action.stroke === 'chop' ? centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep) : 0
+    const waist = Math.max(0, Math.min(1, (0.94 - player.paddle.y) / 0.18))
+    const sit = action.stroke === 'chop' ? 1 : action.stroke === 'serve' ? 0 : waist * waist * (3 - 2 * waist)
+    const tuck = sit * centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep)
+    // As the blade crosses onto the free side, keep the pelvis
+    // centred instead of shifting it into the path of the blade.
+    const freeSide = Math.max(0, Math.min(1, (lane - 0.05) / 0.16))
+    const hipRoom = tuck * (1 - freeSide * freeSide * (3 - 2 * freeSide))
     // A standing forehand can also finish against the shirt. Keep
     // knee compression but shorten the step when the grip is inside.
     const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
-    const shorten = centre * centre * (3 - 2 * centre) * tight * tight * (3 - 2 * tight)
+    const cushion = Math.max(0, Math.min(1, (0.38 - Math.abs(lane)) / (0.38 - 0.06)))
+    const shorten = cushion * cushion * (3 - 2 * cushion) * tight * tight * (3 - 2 * tight)
     // Reclaim space through the knees over several frames. Following
     // a fast handle reversal directly would snap the chest backward.
     const limit = dt * (shorten > this.#withdraw ? 12 : 5)
@@ -324,7 +330,7 @@ export class PlayerRig {
     const lean =
       0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
-      action.shift + 0.035 * drive - 0.12 * tuck,
+      action.shift + 0.035 * drive - 0.12 * hipRoom,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
       0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
     )

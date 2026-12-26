@@ -25,7 +25,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     const { default: init } = await import(/* @vite-ignore */ url)
     const wasm: Engine = await init()
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
-    let runningGap = Infinity, torsoGap = Infinity, sleeveGap = Infinity
+    let runningGap = Infinity, torsoGap = Infinity, sleeveGap = Infinity, bodyGap = Infinity
     const axis = new Vector3(), base = new Vector3(), arm = new Vector3()
     let worst = 0,
       drift = 0,
@@ -94,6 +94,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
           if (returning) {
             rig.leftArm.top.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
             sleeveGap = Math.min(sleeveGap, clearance(elbow, base))
+            rig.hips.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
+            rig.chest.getWorldPosition(axis).sub(blade).applyQuaternion(inverse)
+            bodyGap = Math.min(bodyGap, clearance(base, axis))
           }
           if (running || returning) {
             // Compare against the finite segment from the hips to the
@@ -131,7 +134,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       expect(Number.isFinite(runningGap)).toBe(true)
       expect(runningGap).toBeGreaterThan(0.125)
     }
-    console.info({ torsoGap, sleeveGap })
+    console.info({ torsoGap, sleeveGap, bodyGap })
+    expect(Number.isFinite(bodyGap)).toBe(true)
+    expect(bodyGap).toBeGreaterThan(0.115)
     expect(Number.isFinite(torsoGap) && Number.isFinite(sleeveGap)).toBe(true)
     expect(torsoGap).toBeGreaterThan(0.125)
     expect(sleeveGap).toBeGreaterThan(0.085)
