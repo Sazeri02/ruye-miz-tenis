@@ -9,8 +9,8 @@ export interface VisualEffects extends StudioModule {
   /** Arena can sample this once per frame. Zero is the resting crowd. */
   readonly crowd: number;
   emit(event: Emission, tick: number): void;
-  /** Pass undefined after the replay. */
-  replay(rate?: number, dipProgress?: number): void;
+  /** Optional interpolated source time in seconds. Pass undefined after the replay. */
+  replay(rate?: number, dipProgress?: number, sourceTime?: number): void;
   reset(): void;
 }
 
@@ -30,6 +30,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
   const contactTicks = new Float64Array(64).fill(-Infinity);
   let contactCursor = 0;
   let lastContact = -Infinity;
+  let sourceTime: number | undefined;
   let lastTick = -Infinity;
   let disposed = false;
   ctx.scene.add(effects.root);
@@ -43,7 +44,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
   function reset() {
     clearContacts();
     lastTick = -Infinity;
-    frame.playbackRate = frame.dip = undefined;
+    sourceTime = frame.playbackRate = frame.dip = undefined;
     effects.reset();
     for (const athlete of athletes) athlete.reset();
   }
@@ -62,7 +63,8 @@ export function createModule(ctx: StudioContext): VisualEffects {
   const module: VisualEffects = {
     get crowd() { return effects.crowd; },
     emit(event, tick) { effects.emit(event, tick * DT); },
-    replay(rate, dipProgress) {
+    replay(rate, dipProgress, seconds) {
+      sourceTime = seconds;
       frame.playbackRate = rate;
       frame.dip = dipProgress;
     },
@@ -88,7 +90,11 @@ export function createModule(ctx: StudioContext): VisualEffects {
       // tick here is a camera edit, not a restart of the match.
       const reviewing = frame.playbackRate !== undefined;
       if (!reviewing) observe(state.tick);
-      frame.time = state.tick * DT;
+      const tickTime = state.tick * DT;
+      // Broadcast interpolates between this pose and the next native tick.
+      // Ignore a stale clock or a source timestamp from a different pose.
+      frame.time = reviewing && sourceTime !== undefined && sourceTime >= tickTime && sourceTime < tickTime + DT
+        ? sourceTime : tickTime;
       frame.camera = ctx.camera;
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;

@@ -1,4 +1,4 @@
-import type { createModule as createDirector, Playback } from '../broadcast';
+import type { createModule as createDirector, Playback, ReplayClip } from '../broadcast';
 import type { Snapshot } from '../contracts';
 import type { VisualEffects } from './index';
 
@@ -6,8 +6,7 @@ type Director = Pick<ReturnType<typeof createDirector>, 'selectFrame'>;
 
 /** Match the director's local source speed, even when scrubbing across a cut.
  * Only sample the edit list. Pose selection stays with the director. */
-function shutterRate({ clip, elapsed }: Playback) {
-  const here = clip.at(elapsed);
+function shutterRate({ clip, elapsed }: Playback, here: ReturnType<ReplayClip['at']>) {
   for (const dt of [0.0001, -0.0001]) {
     const t = elapsed + dt;
     if (t < 0 || t > clip.duration) continue;
@@ -27,6 +26,9 @@ export function selectReviewFrame(
 ) {
   const pose = director.selectFrame(live, playback);
   if (!playback || pose === live) fx.replay();
-  else fx.replay(paused ? 0 : shutterRate(playback), dipProgress);
+  else {
+    const edit = playback.clip.at(playback.elapsed);
+    fx.replay(paused ? 0 : shutterRate(playback, edit), dipProgress, edit.sourceTime);
+  }
   return pose;
 }

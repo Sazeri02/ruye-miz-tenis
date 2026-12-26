@@ -247,3 +247,7 @@ With paddle, table, net and floor events recorded, only the final floor contact 
 ## Cycle 4 · Broadcast edit speed
 
 Replayed the seed-zero WASM rally through the broadcast selector, arena, court light, match ball, materials and renderer in Chromium at 640×360. Applying a constant rate of one changed 113 red samples with a peak of 43 at tick 317 during the close slow-motion angle. The optional selectReviewFrame adapter selects the pose once and derives the local shutter speed from the edit, clearing it when the director resumes live. All five slow contact views now matched the sharp pass. Tick 338 still changed ten samples at peak eleven on the follow angle. No lost core samples. Inspected both angles. Twenty-three tests and TypeScript passed. Next compare the sub-tick clock with interpolated ball position.
+
+## Cycle 5 · Sub-tick detail
+
+Through the native review adapter the ball moved 33.50 mm along Z between ticks 314 and 315. A controlled three-droplet fixture stayed stationary through eight subframes and jumped 5.894 mm along X at tick 315. Accept the optional source timestamp only within the selected native tick. The same eight substeps now cover 0.737 mm each with the same final transform. Inspected the 640×360 contact frame, where the millimetre-scale drops remain barely perceptible. This measures transforms on an opt-in test emission, not detection of sweat from native strikes. Twenty-four tests and TypeScript passed. Next check repeats, discontinuities and resume through a durable native review test.
