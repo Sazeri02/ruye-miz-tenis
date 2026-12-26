@@ -6,9 +6,15 @@ import { createBoard, element, label } from './board'
 import type { Pair, Score } from './score'
 import css from './hud.css?inline'
 
+// A host can delegate tournament setup to this module with one shared actions object.
+export const handlesTournament = true
+
 export interface UIOptions {
+  /** Host engine readiness. Set false to suppress tournament launch on calibration builds. */
+  competition?: boolean
   /** Public event description, e.g. the tournament round. */
   eventTitle?: string
+  round?: string
   actions?: MatchActions
   names?: Pair<string>
   /** Explicit broadcast labels. Full names remain in the menu and live region. */
@@ -27,6 +33,12 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const mark = element('span', 'tt-mark', 'RMT')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')
   const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
+  if (options.round && options.eventTitle) {
+    eventBug.classList.add('tt-circuit')
+    eventBug.title = options.eventTitle
+    eventBug.setAttribute('aria-label', options.eventTitle)
+    label(eventTitle, options.round)
+  }
   eventBug.append(mark, eventTitle)
   const format = element('span', 'tt-format', options.bestOf ? 'Best of ' + options.bestOf : '')
   format.hidden = !options.bestOf
@@ -39,7 +51,12 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   ctx.root.append(hud)
   const stats = new MatchStatistics()
   const actions = options.actions ?? {}
-  const season = circuit(ctx.root, actions, match => {
+  // Transitional hosts with installMatchMenu own their own session and append a launch
+  // action. Do not open a second slot. An explicit capability flag opts into this UI.
+  const hostAdapter = import.meta.glob('../app/tournamentHost.ts')
+  const enabled = options.competition ?? !Object.keys(hostAdapter).length
+  const careerDesk = !!ctx.root.querySelector('dialog.tt-career')
+  const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, match => {
     if (!match) {
       names.splice(0, 2, ...original)
       labels.splice(0, 2, ...(options.shortNames ?? original))

@@ -9,7 +9,7 @@ import type { Pair, Score } from './score'
 /** Only the host can suspend stepping or reset the engine. */
 export interface MatchActions {
   setPaused?(paused: boolean): void
-  restart?(): void
+  restart?(engineSeed?: number): void
 }
 
 function button(text: string, action: () => void, className = '') {
@@ -371,6 +371,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   }
 
   function toggle() {
+    if (!dialog.open && hud.ownerDocument.querySelector('dialog[open]')) return
     if (dialog.open) return close()
     previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     paused = result === undefined && !!actions.setPaused
@@ -410,6 +411,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return
     if (event.key === 'Escape') {
+      if (!dialog.open && hud.ownerDocument.querySelector('dialog[open]')) return
       event.preventDefault()
       if (!event.repeat) dialog.open ? back() : toggle()
       return
