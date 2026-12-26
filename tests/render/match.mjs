@@ -1,5 +1,6 @@
 // Run after npm run release in an integration checkout with the match UI.
 import assert from 'node:assert/strict';
+import { rejectColorOnce } from './reject-color.mjs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 
@@ -19,6 +20,8 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
+  const fault = Boolean(process.env.REJECT_HISTORY);
+  if (fault) await page.addInitScript(rejectColorOnce);
   await page.goto(server.resolvedUrls.local[0] + '?render=high&renderAO=.55');
   await page.waitForSelector('canvas[data-tick]');
   // Access the same module instance as the running application, including
@@ -29,6 +32,7 @@ try {
     const canvas = document.querySelector('canvas[data-tick]');
     window.sampleCourt = () => ({
       tick: Number(canvas.dataset.tick), paused: canvas.dataset.paused,
+      rejectedPixels: Number(canvas.dataset.colorRejection ?? 0),
       presenter: canvas.dataset.presenter, ...readRenderStats(canvas),
     });
   });
@@ -42,7 +46,7 @@ try {
   if (live.hdr) {
     await page.waitForFunction(() => {
       const frame = window.sampleCourt();
-      return frame.accumulated === 8 && frame.calls === 1;
+      return (frame.accumulated === 8 || frame.fallback === 'no-history') && frame.calls === 1;
     });
   }
   const settled = await page.evaluate(() => window.sampleCourt());
@@ -59,7 +63,12 @@ try {
   assert.equal(live.targetBytes, bytes(live));
   if (live.hdr) {
     assert.equal(settled.occlusion, .55);
-    assert.equal(settled.targetBytes - bytes(settled), 8 * settled.width * settled.height);
+    // The performance controller can shrink the surface before pause
+    // settles. A smaller target may successfully retry accumulation.
+    if (fault) assert.ok(settled.rejectedPixels > 0);
+    const held = fault && settled.width * settled.height >= settled.rejectedPixels;
+    assert.equal(settled.fallback, held ? 'no-history' : null);
+    assert.equal(settled.targetBytes - bytes(settled), held ? 0 : 8 * settled.width * settled.height);
     assert.ok(settled.targetBytes <= 128 * 1024 * 1024);
   }
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'paused.png' });
@@ -70,6 +79,8 @@ try {
   }, settled.tick);
   const resumed = await page.evaluate(() => window.sampleCourt());
   assert.equal(resumed.paused, 'false');
+  assert.equal(resumed.hdr, live.hdr);
+  assert.equal(resumed.fallback, live.fallback);
   assert.equal(resumed.targetBytes, bytes(resumed));
   assert.deepEqual(errors, []);
   console.log({ live, settled, resumed });

@@ -196,6 +196,8 @@ export class Optics {
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
+  private historyLimit = Infinity;
+  holdingWithoutHistory = false;
 
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
@@ -266,6 +268,7 @@ export class Optics {
   private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean, occlusion: number) {
     const { width, height } = this.image;
     if (stillId === undefined) {
+      this.holdingWithoutHistory = false;
       if (this.history || this.sequence.count) this.releaseHistory();
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
@@ -286,7 +289,23 @@ export class Optics {
       this.environmentVersion = env?.version;
       this.environmentIntensity = scene.environmentIntensity;
     }
-    if (!accumulate) {
+    this.holdingWithoutHistory = accumulate && width * height >= this.historyLimit;
+    if (accumulate && !this.holdingWithoutHistory &&
+        (this.history?.width !== width || this.history.height !== height)) {
+      this.history ??= this.a.clone();
+      this.history.setSize(width, height);
+      try {
+        // Probe before jittering the lens or submitting the court. An
+        // unsupported history texture must not discard a valid HDR scene.
+        this.bind(renderer, this.history);
+      } catch (error) {
+        if (!(error instanceof IncompleteTarget)) throw error;
+        renderer.setRenderTarget(null);
+        this.historyLimit = width * height;
+        this.holdingWithoutHistory = true;
+      }
+    }
+    if (!accumulate || this.holdingWithoutHistory) {
       if (this.history) this.releaseHistory();
       this.sequence.sample(camera, stillId, width, height, () => {
         this.haloExposure = undefined;
@@ -295,8 +314,6 @@ export class Optics {
       }, false);
       return this.image;
     }
-    this.history ??= this.a.clone();
-    this.history.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
@@ -328,7 +345,7 @@ export class Optics {
         renderer.autoClear = clear;
       }
     });
-    return this.history;
+    return this.history!;
   }
 
   render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId) {

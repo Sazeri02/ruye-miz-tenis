@@ -7,7 +7,7 @@ import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, reques
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
 
-export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'no-depth' | 'incomplete-target' | null;
+export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'no-depth' | 'no-history' | 'incomplete-target' | null;
 
 export interface RenderModule extends StudioModule {
   resize(width: number, height: number, pixelRatio: number): void;
@@ -177,7 +177,8 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   function stats() {
     return {
       tier: profile.tier, exposure, occlusion: optics?.depth ? profile.occlusion : 0,
-      fallback: optics && depthRejected && profile.occlusion > 0 ? 'no-depth' as const : fallback,
+      fallback: optics && depthRejected && profile.occlusion > 0 ? 'no-depth' as const :
+        optics?.holdingWithoutHistory ? 'no-history' as const : fallback,
       width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
