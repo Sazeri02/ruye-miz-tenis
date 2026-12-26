@@ -785,3 +785,39 @@ It provides no basis for changing drag globally or forcing a trajectory.
 The group had no genuinely double-bouncing serves. Next, test independent
 legal short-service launch examples, ball interception windows and
 sensitivity to measurement time before proposing an impact target.
+
+## Receive 6 · short-service interception
+
+No live grid serve supplied a double bounce. Added three synthetic
+post-strike states with a server bounce, net clearance and two receiver
+bounces. Their nominal receiver-side apices remain below 0.9325 m even
+after an interpolation-error allowance. These fixtures test the flight
+sequence only. They say nothing about service toss legality.
+
+The paddle module represents an extruded ellipse. Even with arbitrary
+rotation, the distance from ball centre to paddle centre at contact
+cannot exceed `0.020 + hypot(0.079,0.006)` m for default equipment.
+Bound speed from energy and subtract the maximum possible longitudinal
+drag and lift impulse to obtain a positive lower travel speed. If this
+fails, withhold the result. Otherwise the last bounce depth plus the
+centre-distance bound limits the deepest possible paddle position.
+Dividing the remaining reachable distance by the lower speed bounds
+the time window from above.
+
+GCC and Wasm matched the analytical vacuum window within 1e-10 s.
+Three inputs × two ends × five air settings produced 30 double bounces
+and all 30 excluded a paddle held at or beyond 1.35 m from the net.
+The nominal last bounces were 1.1142–1.1208 m deep, bounding centre
+depth at 1.2134–1.2201 m. At a 1.10 m paddle depth limit the nominal
+time windows were at most 70.68–78.11 ms, compared with 311–337 ms
+between the post-bounce packet and second receiver bounce.
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/short.cpp -o build/ball-short
+build/ball-short
+```
+
+The prior 1,050-serve release grid and five-model launch comparison
+still passed. A planned stroke target can differ from the achieved
+paddle pose during follow-through. Next, compare these bounds against
+the actual paddle sweep and measured blade-centre paths in the game.
