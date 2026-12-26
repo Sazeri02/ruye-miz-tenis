@@ -92,7 +92,7 @@ export function body(
         const drop = i === 16 ? 0.12 : i === 17 ? 0.46 : i === 18 ? 0.84 : 1
         p[1] -= cut * drop * 0.036
         if (i === 19 || i === 20) p[2] += cut * (i === 19 ? 0.004 : 0.002)
-        if (i === 23 || i === 24) p[1] += 0.0015 * cut
+        // Preserve a constant binding rise along the full cut for cloth.
       }
       if (i > 10 && i < 18) {
         const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2

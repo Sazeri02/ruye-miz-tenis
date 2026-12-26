@@ -477,3 +477,9 @@ requires multiples of four for both tick numbers.
    A dark waist patch was also visible on the far player's shirt in the
    centre trace. Next, verify against integrated physics and isolate
    the waistband before changing any garment surfaces.
+
+### Cloth compatibility after the shoulder and head revisions
+
+Combined main 956c56e and character e93e9aa with the unchanged cloth sources and tests of PR 61 at 628ccc0 in a separate test checkout. Eight failures in twelve collar/posed cases reproduced. All browser observations below use the character integration fixture, Chromium WebGL and release simulation.
+
+1. Two binding rows lifted the center front independently by 1.5 mm, preventing the cloth fit. Restored a common cut and added a rise regression at both detail levels. Both neckline smoothing tests now pass, including under 6% yoke strain. At tick 212 in compact detail the red front binding now rounds through the center while the stripe remains continuous. Six failures remain, starting with sleeve normals.
