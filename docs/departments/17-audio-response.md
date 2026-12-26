@@ -26,3 +26,15 @@ claps caused the two sides of one bank to normalize to 0.0878 and
 0.094 RMS per channel. The 60 tests passed and the broadcast-view
 point had a 0.082 response peak. Next reduce the high-frequency
 crackle under the palm attacks.
+
+## 3 · Distant palm hiss
+
+Repeated close noise bursts produced a continuous bright band.
+Strengthen both stages of distance filtering in the hand bank.
+Between 350 and 1100 ms, power from 5 to 11 kHz as a fraction of
+the total fell from −14.54 and −13.84 dB to −19.26 and −18.43 dB.
+A second-difference regression checks for excess high-frequency
+power in each channel. All 61 audio tests and the build passed. The
+production reaction peaked at 0.083 and kept a +2.21 dB rightward
+bias in its loudest quarter second. Its background still sounded like
+a stationary wash. Next model the changing vowel bands of a cheer.

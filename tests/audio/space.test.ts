@@ -132,3 +132,14 @@ it('shares claps across the stands while retaining a stereo audience', () => {
     expect(correlation).toBeLessThan(0.65)
   }
 })
+
+it('keeps the aggregate palm attacks out of the bright shell band', () => {
+  for (const samples of renderSpace(48000).reactions.flat()) {
+    let total = 0, bright = 0
+    for (let n = 8400; n < 26400; n++) {
+      total += samples[n] ** 2
+      bright += (samples[n] - 2 * samples[n - 1] + samples[n - 2]) ** 2
+    }
+    expect(bright / total).toBeLessThan(0.2)
+  }
+})

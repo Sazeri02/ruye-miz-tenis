@@ -252,14 +252,16 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
           mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
         }
       }
-      // Distance rolls off the top end and softens the individual transients.
+      // The hand bank represents a whole stand. Two low-pass
+      // stages keep the dozens of small palm attacks from forming
+      // a continuous hiss above the speech band.
       let near = 0;
       let far = 0;
       for (let i = 0; i < out.length; i++) {
         const t = i / BANK_RATE;
         if ((i & 4095) === 4095) yield;
-        near += 0.65 * (out[i]! - near);
-        far += 0.51 * (near - far);
+        near += 0.51 * (out[i]! - near);
+        far += 0.38 * (near - far);
         // Coincident near claps can otherwise set the gain of an
         // entire side. Round their peaks before the overall envelope.
         const pressure = far / (1 + Math.abs(far) * 0.42);
