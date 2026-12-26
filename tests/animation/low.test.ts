@@ -83,3 +83,21 @@ it('loads the knees progressively when the handle descends over a short swing', 
   }
   expect(turn).toBeLessThan((15 * Math.PI) / 180)
 })
+
+it('relaxes the free fingers along the forearm in the deep pose', () => {
+  const { animation, state, frame } = fixture()
+  state.players[0] = structuredClone(lowReturn)
+  animation.cue(0, 'forehand', 564, 546)
+  const arm = animation.rigs[0].leftArm
+  const a = new Vector3(),
+    b = new Vector3(),
+    q = new Quaternion()
+  for (let t = 548; t <= 720; t += 4) {
+    frame(t)
+    const fingers = new Vector3(0, -Math.cos(1.1), -Math.sin(1.1)).applyQuaternion(
+      arm.end.getWorldQuaternion(q),
+    )
+    const forearm = arm.end.getWorldPosition(a).sub(arm.middle.getWorldPosition(b))
+    expect(forearm.angleTo(fingers)).toBeLessThan(Math.PI / 5)
+  }
+})

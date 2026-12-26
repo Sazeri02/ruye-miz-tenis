@@ -27,6 +27,8 @@ function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
 const yAxis = new Vector3(0, 1, 0)
 const xAxis = new Vector3(1, 0, 0)
 const identity = new Quaternion()
+// Long axis of the open hand after the character's bind correction.
+const palmAxis = new Vector3(0, -Math.cos(1.1), -Math.sin(1.1))
 
 /** Pose space faces -Z. Root transform takes it into the shared court. */
 export class PlayerRig {
@@ -56,6 +58,7 @@ export class PlayerRig {
   #nextService = Infinity
   #released = -Infinity
   readonly #releasePoint = new Vector3()
+  readonly #balanceHand = new Quaternion()
   readonly #wrist = new Vector3()
   readonly #openPalm = new Quaternion()
     .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
@@ -330,6 +333,14 @@ export class PlayerRig {
       .slerp(this.#openPalm, weight)
     this.#apply(this.leftArm, chest, q, hand)
 
+    // Follow the solved forearm outside the presentation pose. Leave a
+    // small amount of relaxed flexion and preserve the flat serving palm.
+    const forearm = this.leftArm.solve
+    const directionToFingers = this.#target.subVectors(forearm.end, forearm.hinge).normalize()
+    const aligned = this.#tilt.setFromUnitVectors(palmAxis, directionToFingers)
+    aligned.slerp(hand, 0.16 + 0.84 * weight)
+    this.#balanceHand.rotateTowards(aligned, seek || weight >= 1 ? Math.PI : 22 * dt)
+    this.leftArm.end.quaternion.copy(forearm.distal).invert().multiply(this.#balanceHand)
     for (let sign = -1; sign <= 1; sign += 2) {
       target.copy((sign < 0 ? this.feet.left : this.feet.right).local)
       this.#pole.set(sign * 0.27, 0, -1)
