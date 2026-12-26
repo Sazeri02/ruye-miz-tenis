@@ -91,7 +91,14 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             elapsed += prefix;
             continue;
         }
-        if (earliest.time < 0 || earliest.time > remaining || events.count == capacity) return false;
+        if (earliest.time < 0 || earliest.time > remaining) return false;
+        const auto sameBlade = [&](int slot) {
+            const auto& e = events.items[slot];
+            return e.kind == Kind::paddle && e.side == actor;
+        };
+        if (events.count-initial >= 3 && sameBlade(events.count-3) &&
+            sameBlade(events.count-2) && sameBlade(events.count-1)) --events.count;
+        if (events.count == capacity) return false;
         // Start from the most recent response, even if several impacts
         // share this tick. Only the selected blade needs an umpire sample.
         if (approach)

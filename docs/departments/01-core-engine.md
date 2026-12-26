@@ -743,3 +743,8 @@ All 57,600 standard paths resolved. Seven rejected ticks replayed successfully i
 
 The compressed blade reappeared at zero time after a tape reaction. Keep the previous compression witness for a continuing zero-time hit.
 Thin net failures fell from 14 to 8 in 28,800. Inspect consecutive hits on one blade.
+
+## Pressure cycle 4 — Preserve first taps and final rebound during repeated blade contact
+
+A rotating blade could generate dozens of tiny same-side taps. Keep the initial two and most recent taps in a continuous same-blade sequence.
+All 115,200 thin and standard paths completed. Verify the surface normal on rim contacts.
