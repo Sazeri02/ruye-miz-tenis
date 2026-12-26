@@ -743,3 +743,19 @@ are required by the waist fit. The probe runs on the test page only.
     to cycle 62, with no missed rays or penetration. The registered
     rig and animation on bde767a match 956c56e. Next, verify the
     synchronized department head against the entire production build.
+
+### Integrated serve and recovery inspection
+
+64. The synthetic drill could miss the native low backhand. Added
+    an optional WASM path to the inspection page. Build the game
+    first, then use `/tests/cloth/?native&knit&belt&audit&rate=60&frame=121&angle=164`
+    in Vite. The game loop accepts input only. Paddle events occurred
+    at ticks 139, 342 and 483. Compared with d7888f8 across three
+    browser runs (15 and 60 Hz desktop, 15 Hz portrait), 190 inside
+    top samples became zero of 28,736. Worst top gap improved from
+    −4.25 to +9.81 mm. Of the 28,736 lower samples, 2,308 were
+    uncovered and excluded from gap statistics. Neither variant
+    reversed a face in 2,298,880 comparisons. The four direct page
+    views show an intact neck and sleeves but the landscape view
+    cuts off the waistband. All 71 tests and the build passed.
+    Next, center the inspection camera on the actual moving belt.

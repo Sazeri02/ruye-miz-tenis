@@ -4,6 +4,7 @@ import {
 import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/contracts'
 import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
+import { nativeRally } from './native'
 import { rally } from './fixture'
 import { auditSurface } from './surface'
 import { sampleTime, mixedRate } from './cadence'
@@ -36,7 +37,7 @@ rim.position.set(2, 1, 3)
 scene.background = new Color(0x222833)
 scene.add(key, rim, new HemisphereLight(0xffffff, 0x8390ab, 1.55))
 
-const state: Snapshot = {
+let state: Snapshot = {
   tick: 0, score: [0,0], games: [0,0], phase: 'rally', server: 0,
   players: [
     { position: {x:0,y:0,z:2}, paddle: {x:0.35,y:1.18,z:1.53}, rotation: {x:0,y:1,z:0,w:0} },
@@ -69,6 +70,9 @@ const audits = args.has('audit') && athletes
   })) : []
 const hidden = scene.getObjectByName('athlete-1')
 if (hidden) hidden.visible = false
+const native = args.has('native') && fixed && athletes && animation
+  ? await nativeRally(ctx, [...(materials ? [materials] : []), animation, athletes, cloth])
+  : undefined
 const impacts = [0.52, 1.2, 1.64, 2.08]
 let step = 0
 let next = 0
@@ -76,8 +80,9 @@ let peak = 0
 let initial: Float32Array | undefined
 function advance() {
   const { dt, time: t } = sampleTime(step, rate, mixed)
-  state.tick = Math.round(HZ*t)
-  if (standIn) standIn.drive(t, dt)
+  if (!native) state.tick = Math.round(HZ*t)
+  if (native) state = native(t)
+  else if (standIn) standIn.drive(t, dt)
   else {
     if (next < impacts.length && t >= impacts[next] - 0.3) {
       animation?.cue?.((next%2) as Side, 'forehand', Math.round(impacts[next]*HZ), state.tick)
@@ -102,7 +107,7 @@ function advance() {
   step++
 }
 function draw() {
-  const z = athletes ? 1.93 : 0
+  const z = native ? state.players[0].position.z : athletes ? 1.93 : 0
   const y = athletes ? (close ? 1.10 : 1.05) : 1.25
   const x = standIn?.root.position.x ?? state.players[0].position.x
   const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
@@ -116,7 +121,7 @@ function draw() {
     canvas.dataset.neck = JSON.stringify(neck.report())
   }
   renderer.render(scene, camera)
-  const source = athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
+  const source = native ? 'Native rally' : athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'
   if (close) output.textContent += ' · ' + canvas.dataset.knit
   if (audits.length) {
