@@ -4,6 +4,7 @@ import { Quaternion, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
+import { lateReturn } from './late'
 import { retreat, serveVariant } from './serve'
 
 interface Engine {
@@ -222,6 +223,47 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     expect(peak).toBeLessThan(9)
     expect(plants).toBeGreaterThan(300)
     expect(drift).toBeLessThan(1e-5)
+    animation.dispose!()
+  },
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'anticipates the first forehand return before the blade accelerates',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const animation = createModule({ scene: new Scene() } as StudioContext)
+    const rig = animation.rigs[0]
+    let { state } = packet(wasm._tt_reset(0))
+    animation.frame!(state, 0, 0)
+    const last = new Vector3(), point = new Vector3()
+    let peakLoad = 0, peakReturn = 0, grip = 0, hit = false
+    for (let tick = 1; tick <= 540; tick++) {
+      const c = lateReturn(tick)
+      animation.input!(c, state)
+      const step = packet(wasm._tt_step(0, 0, 0, 0, c.power, c.spin, +c.swing, +c.serve))
+      state = step.state
+      for (const e of step.events) {
+        if (e.kind === 'paddle' && e.side === 0 && tick > 400) hit = true
+        animation.event!(e, state)
+      }
+      animation.frame!(state, 1 / HZ, 0)
+      rig.chest.getWorldPosition(point)
+      const speed = point.distanceTo(last) * HZ
+      if (tick >= 375 && tick < 435) peakLoad = Math.max(peakLoad, speed)
+      if (tick >= 435) peakReturn = Math.max(peakReturn, speed)
+      grip = Math.max(grip, rig.gripError)
+      last.copy(point)
+    }
+    console.info({ peakLoad, peakReturn, grip })
+    expect(hit).toBe(true)
+    expect(peakLoad).toBeLessThan(2.5)
+    expect(peakReturn).toBeLessThan(4)
+    expect(grip).toBeLessThan(1e-5)
+    expect(rig.motion.forward).toBe(0)
     animation.dispose!()
   },
 )

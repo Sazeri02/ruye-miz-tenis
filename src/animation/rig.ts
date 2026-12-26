@@ -243,9 +243,9 @@ export class PlayerRig {
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room,
+      0.055 + 0.025 * depth + 0.12 * room - 0.107 * action.forward,
     )
-    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
+    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.032 * action.forward
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw * (1 - 1.22 * room)
