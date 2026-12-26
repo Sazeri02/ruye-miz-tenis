@@ -199,3 +199,9 @@ Inspected #aisle and the compact entry. The steps now lead directly to a pair of
 The new exits lacked direction cues and identical stairways were difficult to tell apart. Modelled custom raised stroke numbers on the first posts and chevrons on the rear housings. The physical signs share the venue colour and stay out of the play area.
 
 In Chromium the #aisle view shows a clear 4 and an overhead chevron. At 640×360 the two front numbers 3 and 4 remain separate from the table and do not overlap the score panel. All eight signs align with their door pairs. Typecheck, 23 tests and six cuts passed. Graphite costs 244,028 triangles full and 65,834 in 41 broadside colour calls. Next, address the diamond-shaped eyes on spectators at the front of those sections.
+
+## Stands 05 · Facial relief
+
+The front-row #seats crop showed diamond wedges in place of eyes. Built an arched lid surface with an octagonal iris, finer brows and paired nose details into the existing indexed face geometry. Applied this only to the 245 close spectators. The distant and compact paths retain the simpler facial treatment.
+
+Inspected the close view and actual 1280×720 game. Irises are now distinct at three-quarter angles. They still read as dark dots at close range and the clothing remains uniformly smooth. Typecheck and 23 tests passed with six matching cuts. The full graphite draw gained 3,430 triangles and is still 1,834 below the initial full cost. The visible broadside is 66,716 triangles in 41 calls. Next, break up the flat clothing with integrated collar and sleeve detail.
