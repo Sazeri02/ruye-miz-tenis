@@ -559,3 +559,7 @@ Compact applause wrists ended 25 to 74 mm apart with 22 mm maximum vertical mism
 ## Geometry 03 · Knuckle contact
 
 In the closed pose, measuring the nearest support point of each hand against the meeting plane showed signed gaps from −3 to +13 mm. Recut the palm with a two-vertex contact edge, rolled the transverse axis into the wrist plane and scaled by its projection. Browser inspection of the rest and moving gallery and live compact game showed the closed hands meeting. Both edge endpoints now match within 5 μm in the authored meshes, with no vertex beyond this tolerance through the plane across all measured pairs. Typecheck, 51 tests and six compact cut comparisons passed. The compact broadcast remains at 40,466 triangles. Next measure contact across the animation samples.
+
+## Geometry 04 · Sampled applause
+
+The sinusoidal animation sampled at 24 Hz reached the common edge within 10 μm on only 294/1,118 compact and 198/768 desktop gallery closures in the fixture. Reserved one sample for contact and biased the remaining travel toward a faster closing stroke. All 1,118 and 768 closures now meet, including with an off-grid event at tick 123. Replaced one-sample participation inference with full-cycle counting because a correct closed pose otherwise hides active spectators. Inspected live compact, desktop, applause and gallery cameras. Typecheck, 51 tests and twelve cut comparisons passed. Compact celebration still transferred 12,544 bytes and paused 0. The front three desktop rows still have fist-like palms.

@@ -701,12 +701,29 @@ describe('tournament venue', () => {
           .fromBufferAttribute(position, vertex)
           .applyMatrix4(m.fromArray(closed, 16 * instance))
       const rest = Array.from({ length: hands.count }, (_, i) => wrist(i))
-      const state = { score: [0, 1], tick: 324, phase: 'point' } as Snapshot
-      arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
-      arena.frame!(state, 1 / 60, 0)
-      let count = 0
-      for (let i = 0; i < hands.count; i += 2) {
-        if (wrist(i).distanceTo(rest[i]!) < 0.000001) continue
+      const state = { score: [0, 1], tick: 123, phase: 'point' } as Snapshot
+      arena.event!({ kind: 'point', tick: state.tick } as StudioEvent, state)
+      // A single sample can fall on the closed pose. Count whole strokes
+      // from release to impact, including the last return to rest.
+      const open = new Set<number>(),
+        participants = new Set<number>()
+      let contacts = 0
+      for (let tick = 130; tick <= 1010; tick += 10) {
+        arena.frame!({ ...state, tick }, 1 / 60, 0)
+        for (let i = 0; i < hands.count; i += 2) {
+          if (wrist(i).distanceTo(rest[i]!) > 0.035) {
+            open.add(i)
+            participants.add(i)
+          }
+          if (open.has(i) && wrist(i).distanceTo(rest[i]!) < 0.000001) {
+            open.delete(i)
+            contacts++
+          }
+        }
+      }
+      expect(open.size).toBe(0)
+      expect(contacts).toBe(width === 640 ? 1118 : 768)
+      for (const i of participants) {
         expect(rest[i]!.distanceTo(rest[i + 1]!)).toBeCloseTo(0.054, 5)
         // Opposite edge order because the palm frames face each other.
         expect(point(i, 6).distanceTo(point(i + 1, 7))).toBeLessThan(0.000005)
@@ -725,9 +742,8 @@ describe('tournament venue', () => {
         }
         expect(overlap).toBeLessThan(0.000005)
         expect(Math.abs(rest[i]!.y - rest[i + 1]!.y)).toBeLessThan(0.006)
-        count++
       }
-      expect(count).toBeGreaterThan(150)
+      expect(participants.size).toBe(width === 640 ? 249 : 168)
       arena.dispose!()
     },
   )

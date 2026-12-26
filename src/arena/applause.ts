@@ -3,6 +3,7 @@ import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4, Vector3 } fr
 import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 
 const amplitude = 0.194
+const poseRate = 24
 export type Arm = { forearm: number; palm?: number; actor: number; side: number; sign: number }
 
 // Precompute an elbow pivot and outward hinge direction per arm. Rotating the
@@ -44,8 +45,8 @@ export function bindApplause(root: Group, actors: Arm[], compact = false) {
   function frame({ tick, phase }: Snapshot) {
     if (!Number.isFinite(tick)) return
     if (phase === 'rally' || tick < triggered) triggered = -Infinity
-    const step = Math.floor(tick / (HZ / 24))
-    const t = step / 24 - triggered / HZ
+    const step = Math.floor(tick / (HZ / poseRate))
+    const t = step / poseRate - triggered / HZ
     const animate = t >= 0 && t < 3.6
     if (!animate && !active) return
     if (step === previous && active === animate) return
@@ -53,12 +54,19 @@ export function bindApplause(root: Group, actors: Arm[], compact = false) {
     active = animate
     for (const { arm, hand, axis, elbow, forearm, palm, delay, rate, count } of hinges) {
       const cycle = (t - delay) * rate
-      if (!animate || cycle <= 0 || cycle >= count) {
+      // The two contact edges should actually meet on a presented pose.
+      // Reserve one sample around each impact, including off-grid events.
+      const halfContact = (0.5 * rate) / poseRate
+      const beat = cycle - Math.floor(cycle)
+      if (!animate || cycle <= 0 || cycle >= count || Math.min(beat, 1 - beat) <= halfContact) {
         sleeves.setMatrixAt(forearm, arm)
         if (palm !== undefined) hands.setMatrixAt(palm, hand)
         continue
       }
-      const angle = amplitude * (1 - Math.cos(2 * Math.PI * cycle))
+      // Slightly longer release, faster closing stroke.
+      const travel = (beat - halfContact) / (1 - 2 * halfContact)
+      const swing = travel - 0.32 * travel * (1 - travel)
+      const angle = amplitude * (1 - Math.cos(2 * Math.PI * swing))
       rotation.makeRotationAxis(axis, angle)
       offset.copy(elbow).applyMatrix4(rotation).negate().add(elbow)
       rotation.setPosition(offset)
