@@ -4,18 +4,60 @@ import assert from 'node:assert/strict'
 import create from '../../public/wasm/studio.mjs'
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false },
-  optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom' })
+  cacheDir: 'node_modules/.vite-controls-tests', optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom' })
 try {
-  const { PlayerInput, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { PlayerInput, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const engine = await create()
   const read = ptr => decode(engine.HEAPF64, ptr)
+  // Replay the same physical hold and aim with late receipt. Keep the
+  // controller timestamp distinct from the poll, as in the browser adapter.
+  let comparisons = 0
+  function compareLateDevices(expected, initial, aim, depth, spin, duration) {
+    const x = aim === 'aimRight' ? 1 : aim ? -1 : 0
+    const y = depth === 'deep' ? 1 : depth ? -1 : 0
+    const trim = spin === 'topspin' ? 1 : spin ? -1 : 0
+    const start = 10, end = start + duration, receipt = end + 450
+    const touch = new PlayerInput({ serveBufferMs: 400 })
+    touch.analog('touch', { x: 0, y: 0 }, { x, y }, trim)
+    touch.button('touch', 'serve', 'serve', true, start)
+    touch.button('touch', 'serve', 'serve', false, end, receipt)
+    const sources = [touch]
+    // Two polls cannot observe distinct states at the same instant.
+    if (duration) {
+      const pad = new PlayerInput({ serveBufferMs: 400 })
+      const reader = gamepadReader(pad)
+      const device = { index: 0, id: 'test', connected: true, mapping: 'standard',
+        timestamp: 1, axes: [0, 0, x, -y], buttons: [] }
+      reader.poll([device], 1)
+      device.timestamp = start
+      device.buttons[5] = { pressed: true, value: 1 }
+      if (trim) device.buttons[trim < 0 ? 6 : 7] = { pressed: true, value: 1 }
+      reader.poll([device], start)
+      device.timestamp = end
+      device.buttons[5] = { pressed: false, value: 0 }
+      reader.poll([device], receipt)
+      sources.push(pad)
+    }
+    for (const source of sources) {
+      const late = commandFor(source.sample(receipt), initial)
+      assert.equal(source.timing()?.dispatchMs, 450)
+      assert.equal(source.sample(receipt + 1).strike, null)
+      for (const key of Object.keys(expected)) {
+        assert(Math.abs(Number(expected[key]) - Number(late[key])) < 1e-12,
+          key + ' differs after delayed ' + source.timing().source + ' release')
+      }
+      comparisons++
+    }
+  }
+
   function serve(aim, depth, spin, duration) {
     const p = new PlayerInput()
     const initial = read(engine._tt_reset(0)).state
     for (const a of [aim, depth, spin, 'serve']) if (a) p.button('keyboard', a, a, true, 0)
     p.button('keyboard', 'serve', 'serve', false, duration)
     const cmd = commandFor(p.sample(duration), initial)
+    compareLateDevices(cmd, initial, aim, depth, spin, duration)
     assert(cmd.serve && !cmd.swing)
     assert.equal(cmd.spin, spin === 'backspin' ? -1 : spin === 'topspin' ? 1 : 0)
     let rotation
@@ -58,6 +100,8 @@ try {
     assert(values.length > 20, 'too few paired far-side bounces for ' + axis)
     assert(ordered > values.length / 2, 'no reliable response to ' + axis)
   }
+  assert.equal(comparisons, 243)
+  console.log('Matched late service commands', comparisons)
   console.log('Spin pairs with opposite rotation', reversed, 'of', spin.length)
   if (!reversed) console.warn('Native service changes spin intensity only in this starting stance')
   if (process.env.CONTROLS_REQUIRE_REVERSAL) assert(reversed > 0, 'no service spin reversal')
