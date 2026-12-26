@@ -37,6 +37,15 @@ it.each(['match','compact'] as const)('softens the front %s neckline without sep
       expect(Math.abs(width-cut)).toBeLessThan(2e-7)
     }
   }
+  let strain = 0
+  for (let row = 17; row < 20; row++) {
+    for (let c = 0; c < n; c++) {
+      const cut = point(row,c,before).distanceTo(point(row+1,c,before))
+      const fit = point(row,c).distanceTo(point(row+1,c))
+      strain = Math.max(strain, Math.abs(fit/cut-1))
+    }
+  }
+  expect(strain).toBeLessThan(0.06)
   kit.dispose()
   expect(mesh.geometry).toBe(source)
   athlete.dispose()

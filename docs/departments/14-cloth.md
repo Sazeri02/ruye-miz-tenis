@@ -491,3 +491,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     comparisons preserved the previous result. The first adjacent
     chest span changed length by up to 13.31% match and 18.85% compact,
     exceeding the 6% target. Next, spread that strain through the yoke.
+
+42. Spread the press over the adjoining chest-weighted yoke, giving
+    less freedom to the stripe. Maximum length change across the three
+    adjacent rows fell from 13.31% to 5.01% match and from 18.85% to
+    3.69% compact. A new regression check enforces 6%. Three replay
+    views showed a gentler transition to the front panel. Build and 49
+    tests passed. Across match and compact replay, no failed face or
+    outer trim ray checks. Next, make collar and edge-midpoint checks
+    reproducible directly from the browser fixture.

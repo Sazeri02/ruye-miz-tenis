@@ -18,7 +18,7 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
   if (n < 12 || n > 48 || n % 2 || uv.getX(n) !== 1) return
   let end = stride
   while (end + n < uv.count && uv.getY(end) > uv.getY(end-stride) && uv.getY(end) < 1) end += stride
-  if (end + n >= uv.count || uv.getY(end) !== 1 || end < 8*stride) return
+  if (end + n >= uv.count || uv.getY(end) !== 1 || end < 9*stride) return
 
   // The inner neck return is narrower than the visible trim. Check
   // that the final rows follow a common seam profile before shaping.
@@ -27,17 +27,22 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
   const width = p.getZ(start) - p.getZ(start + n/2)
   if (drop < 0.015 || drop > 0.06 || width < 0.12 || width > 0.2 ||
       p.getZ(end) - p.getZ(end + n/2) > width*0.6) return
-  for (let v = start; v <= end; v += stride) {
+  // The two yoke rows below the binding must also be chest-weighted.
+  const yoke = start - 2*stride
+  for (let v = yoke; v <= end; v += stride) {
     if (Math.abs(uv.getY(v)-v/end) > 1e-6 ||
         p.getX(v) !== p.getX(v+n) || p.getY(v) !== p.getY(v+n) || p.getZ(v) !== p.getZ(v+n)) return
     for (let c = 0; c <= n; c++) {
       const i = v+c
-      if (Math.abs(uv.getX(i)-c/n) > 1e-6 || uv.getY(i) !== uv.getY(v) ||
-          Math.abs(p.getY(i)-p.getY(v)-p.getY(start+c)+p.getY(start)) > 0.0001) return
+      if (Math.abs(uv.getX(i)-c/n) > 1e-6 || uv.getY(i) !== uv.getY(v)) return
+      if (v >= start && Math.abs(p.getY(i)-p.getY(v)-p.getY(start+c)+p.getY(start)) > 0.0001) return
       const anchored = skinIndex.getX(i) === chest && skinWeight.getX(i) === 1 ||
         skinIndex.getY(i) === chest && skinWeight.getY(i) === 1
       if (!anchored) return
     }
+  }
+  function span(i: number) {
+    return Math.hypot(p.getX(i)-p.getX(i-stride), p.getY(i)-p.getY(i-stride), p.getZ(i)-p.getZ(i-stride))
   }
   // The tight binding resists the short radial ripples of the free
   // shirt. Recover the mean ellipse of the trim from its first harmonic.
@@ -69,11 +74,19 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
     const angle = c * step
     const dx = 0.85 * (rx*Math.sin(angle) - p.getX(trim+c))
     const dz = 0.85 * (rz*Math.cos(angle) - p.getZ(trim+c))
+    // Distribute the offset over the three spans, with less give
+    // at the chest stripe where the fabric is pulled lengthwise.
+    const a = 0.75*span(yoke+c), b = span(yoke+stride+c)
+    const length = a+b+span(start+c)
+    if (length > 0) for (let i = yoke+c; i < start+c; i += stride) {
+      const w = (i === yoke+c ? a : a+b)/length
+      p.setXYZ(i, p.getX(i)+w*dx, p.getY(i)+w*dy, p.getZ(i)+w*dz)
+    }
     for (let v = start+c; v <= end+c; v += stride) {
       p.setXYZ(v, p.getX(v)+dx, p.getY(v)+dy, p.getZ(v)+dz)
     }
   }
-  for (let v = start; v <= end; v += stride) {
+  for (let v = yoke; v <= end; v += stride) {
     p.setXYZ(v+n, p.getX(v), p.getY(v), p.getZ(v))
   }
 }
