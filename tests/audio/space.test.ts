@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { prepareSpace, renderSpace, type Space } from '../../src/audio/space'
+import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from '../../src/audio/space'
 
 it('can cancel a blocked-worker fallback and reproduce the offline venue in slices', async () => {
   let cancelled = false
@@ -55,5 +55,66 @@ it('matches sustained response level across the four independent applause seeds'
     const power = channel.reduce((s, v) => s + v * v, 0)
     expect(Math.sqrt(power / channel.length)).toBeCloseTo(0.094, 5)
     expect(channel.every(v => Math.abs(v) <= 1)).toBe(true)
+  }
+})
+
+it('damps the bright part of the diffuse tail faster than the body of the hit', () => {
+  for (const rate of [24000, 44100, 48000, 96000]) {
+    for (const signal of renderSpace(rate).ir) {
+      function measure(start: number, end: number) {
+        const range = signal.subarray(Math.round(start * rate), Math.round(end * rate))
+        let body = 0, power = 0, treble = 0
+        const mix = 1 - Math.exp(-2 * Math.PI * 1300 / rate)
+        for (const sample of range) {
+          body += (sample - body) * mix
+          power += body * body
+          treble += (sample - body) ** 2
+        }
+        return { level: 10 * Math.log10(power / range.length), colour: 10 * Math.log10(treble / power) }
+      }
+      const early = measure(0.065, 0.12)
+      const late = measure(0.27, 0.38)
+      expect(early.colour - late.colour).toBeGreaterThan(3)
+      expect(early.level - late.level).toBeGreaterThan(12)
+      expect(early.level - late.level).toBeLessThan(22)
+    }
+  }
+})
+
+it('keeps the blocked-worker wash near the regular audience level and closes the loop', () => {
+  for (const seed of [2039, 2971]) {
+    const data = onsetWash(seed)
+    const power = data.reduce((s, x) => s + x * x, 0) / data.length
+    expect(Math.sqrt(power)).toBeGreaterThan(0.075)
+    expect(Math.sqrt(power)).toBeLessThan(0.13)
+    expect(Math.abs(data[0] - data.at(-1)!)).toBeLessThan(2 * Math.sqrt(power))
+  }
+})
+
+it('bounds provisional reaction envelopes until the full hall arrives', () => {
+  for (const seed of [3659, 3923, 7891, 8155]) {
+    const data = earlyClaps(seed)
+    const rms = Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length)
+    expect(data.every(v => Math.abs(v) <= 1)).toBe(true)
+    expect(data[0]).toBeCloseTo(0)
+    expect(data[data.length - 1]).toBeCloseTo(0)
+    expect(rms).toBeGreaterThan(0.072)
+    expect(rms).toBeLessThan(0.105)
+  }
+})
+
+it('borrows the startup bed without editing the playing buffer', () => {
+  for (const source of [2039, 2971]) {
+    const wash = onsetWash(source)
+    const before = wash.slice()
+    for (const seed of [3659, 3923, 7891, 8155]) {
+      const reaction = earlyClaps(seed, wash)
+      expect(reaction.every(v => Math.abs(v) <= 1)).toBe(true)
+      const energy = reaction.reduce((sum, v) => sum + v * v, 0)
+      const rms = Math.sqrt(energy / reaction.length)
+      expect(rms).toBeGreaterThan(0.07)
+      expect(rms).toBeLessThan(0.115)
+      expect(wash.every((v, i) => v === before[i])).toBe(true)
+    }
   }
 })

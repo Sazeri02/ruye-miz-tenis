@@ -19,9 +19,19 @@ function mode(out: Float32Array, frequency: number, decay: number, level: number
   const step = TAU * frequency / BANK_RATE;
   const pole = Math.exp(-1 / (decay * BANK_RATE));
   const start = Math.round(offset * BANK_RATE);
-  for (let i = start; i < out.length && level > 0.00002; i++) {
-    out[i] = out[i]! + level * Math.sin(step * (i - start));
-    level *= pole;
+  // A damped sinusoid follows a two-sample recurrence. Seed its first
+  // two samples once, avoiding a sine evaluation for every palm mode.
+  const gain = 2 * pole * Math.cos(step);
+  const loss = pole * pole;
+  const count = Math.ceil(Math.log(level / 0.00002) * decay * BANK_RATE);
+  const end = Math.min(out.length, start + count);
+  let previous = 0;
+  let current = level * pole * Math.sin(step);
+  for (let i = start + 1; i < end; i++) {
+    out[i] = out[i]! + current;
+    const next = gain * current - loss * previous;
+    previous = current;
+    current = next;
   }
 }
 
