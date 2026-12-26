@@ -250,3 +250,30 @@ on 2,400 ticks, 801 shuffled replay packets matched, both Chromium layouts
 passed and Space produced a serve at 141 and point at 640. Next, assess
 how much a fitted air model can be distinguished at broadcast cadence
 using the same launch and camera across competing hypotheses.
+
+# Reference timing and camera checks
+
+These are offline diagnostics, outside the production source glob. Timing
+windows use the aggregate review reported by department 22 at f4153aa.
+No original video or automatic blob detection is used as ground truth.
+
+## Timing 1 · receiver-plane crossing
+
+The first-contact predictor stopped at table impact. Measuring the later
+arrival at a nominal receiver by the first full tick introduces up to
+4.17 ms of one-sided rounding. Added `calibration::track` in
+`ball/calibration/pass.hpp`. It requires one clean opposite-court bounce,
+then solves the crossing of an off-table depth plane inside the final tick.
+A crossing says nothing about the position or reach of a real paddle.
+Both GCC and Node Wasm measured under 1e-12 s peak error over 200 analytic
+vacuum returns in both directions. Net, missed court, floor and expired
+horizon returned separate outcomes. Next, test whether consecutive intervals
+actually admit a single shared set of contact times.
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/tests/calibration.cpp -o build/calibration
+build/calibration
+em++ -std=c++17 -O2 -UNDEBUG -ffp-contract=off -Inative native/ball/tests/calibration.cpp -o build/calibration.cjs
+node build/calibration.cjs
+```
