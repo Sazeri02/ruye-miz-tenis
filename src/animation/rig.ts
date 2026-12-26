@@ -58,6 +58,7 @@ export class PlayerRig {
   #nextService = Infinity
   #released = -Infinity
   #serviceClear = 0
+  #passed = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -189,6 +190,7 @@ export class PlayerRig {
     this.#nextService = Infinity
     this.#released = -Infinity
     this.#serviceClear = 0
+    this.#passed = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -257,7 +259,15 @@ export class PlayerRig {
     // retracting blade does not pull the chest back in a single frame.
     // During a running return, root travel already supplies the reach.
     // Adding the standing preload can put a short grip behind the ribs.
-    const preload = action.forward * (1 - effort)
+    // Once the ball carries past the player, keep the hips over the
+    // stance even when another swing arrives. The grip still follows
+    // the authoritative paddle on the trailing side of the body.
+    const past = direction * (state.ball.position.z - player.position.z)
+    const miss = Math.max(0, Math.min(1, (past + 0.22) / 0.94))
+    if (seek || !action.forward) this.#passed = 0
+    if (state.phase === 'rally' && action.forward)
+      this.#passed = Math.max(this.#passed, miss * miss * (3 - 2 * miss))
+    const preload = action.forward * (1 - effort) * (1 - this.#passed)
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean = 0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax
