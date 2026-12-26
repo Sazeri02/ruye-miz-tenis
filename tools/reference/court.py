@@ -43,8 +43,49 @@ def score(rgb, probes):
     return np.mean(contrast >= 20, axis=1)
 
 
+def patches(data):
+    """Use equal table-plane area per sample, staying clear of stripes and the net."""
+    corners = pixel_array(data["corners"], 4)
+    source = np.array([[-1, 1], [1, 1], [1, -1], [-1, -1]], np.float32)
+    transform = cv2.getPerspectiveTransform(source, corners.astype(np.float32))
+    grid = np.stack(
+        np.meshgrid(np.linspace(0.17, 0.80, 9), np.linspace(0.41, 0.83, 7)), axis=-1
+    )
+    xy = np.array([grid.reshape(-1, 2) * sign for sign in source])
+    probes = np.rint(cv2.perspectiveTransform(xy, transform)).astype(int)
+    if (probes < 0).any() or (probes >= data["size"]).any():
+        raise ValueError("Patch outside frame")
+    return probes[..., 1], probes[..., 0]
+
+
+def chroma(rgb):
+    # Ratio of encoded values cancels a uniform gain before clipping.
+    return rgb / np.maximum(1.0, rgb.sum(axis=-1, keepdims=True))
+
+
+def appearance(rgb, probes, anchor):
+    surface = np.median(rgb[probes], axis=1)
+    median = np.median(surface, axis=0)
+    if anchor is None:
+        return median, None
+    delta = np.max(np.abs(chroma(surface) - chroma(anchor)), axis=1)
+    return median, int(np.count_nonzero(delta <= 0.08))
+
+
 def scan(path, annotation):
     probes = perimeter(annotation)
+    grid = patches(annotation)
+    anchor = annotation.get("surface_rgb")
+    if anchor is not None:
+        anchor = np.asarray(anchor, dtype=float)
+        if (
+            anchor.shape != (3,)
+            or not np.isfinite(anchor).all()
+            or anchor.min() < 0
+            or anchor.max() > 255
+            or anchor.sum() < 30
+        ):
+            raise ValueError("Expected a visible RGB reference in [0,255]")
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         stream.codec_context.thread_type = "AUTO"
@@ -55,9 +96,20 @@ def scan(path, annotation):
         for i, t, frame in frames(container, stream):
             if i == 0:
                 start = t
-            strength = score(frame.to_ndarray(format="rgb24"), probes)
-            match = np.count_nonzero(strength >= 0.6) >= 3
-            yield i, seconds(t - start), *np.round(strength, 4), int(match)
+            rgb = frame.to_ndarray(format="rgb24")
+            strength = score(rgb, probes)
+            median, supported = appearance(rgb, grid, anchor)
+            match = np.count_nonzero(strength >= 0.6) >= 3 and (
+                supported is None or supported >= 3
+            )
+            yield (
+                i,
+                seconds(t - start),
+                *np.round(strength, 4),
+                *median,
+                supported,
+                int(match),
+            )
 
 
 if __name__ == "__main__":
@@ -66,5 +118,19 @@ if __name__ == "__main__":
     parser.add_argument("annotation", type=Path)
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["frame", "elapsed_s", "near", "right", "far", "left", "match"])
+    writer.writerow(
+        [
+            "frame",
+            "elapsed_s",
+            "near",
+            "right",
+            "far",
+            "left",
+            "r",
+            "g",
+            "b",
+            "supported",
+            "match",
+        ]
+    )
     writer.writerows(scan(args.video, json.loads(args.annotation.read_text())))

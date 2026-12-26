@@ -74,3 +74,12 @@ RGB probes per perimeter edge retrieved all 30 generated frames despite a backgr
 change. Masking the lower edge still left three supported sides. Horizontal shifts
 of −12, +12 and +26 px were rejected. Both court tests pass. Next, probe a false
 match with the same edges but a different playing surface.
+
+## Court audit 02 · Surface consistency
+
+A color-swapped table scored 1.00 on every edge. Added four perspective-normalized
+surface patches and an optional encoded RGB ratio check. It rejected the changed
+surface with zero supported patches and gave four of four at 0.5×, 1× and 1.5×
+unclipped gain. Three tests pass. An occluder leaving only two patches moves the
+raw median from [40,75,120] to [140,157.5,180]. Next, withhold unreliable samples
+and quantify spatial variability on accepted frames.

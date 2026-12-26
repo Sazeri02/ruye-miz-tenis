@@ -9,7 +9,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from court import perimeter, score
+from court import appearance, patches, perimeter, score
 from test_reference import fixture, run_cli
 
 ANNOTATION = {
@@ -32,13 +32,26 @@ class CourtTest(unittest.TestCase):
             path = Path(tmp) / "fixture.mkv"
             fixture(path)
             annotation = Path(tmp) / "court.json"
-            annotation.write_text(json.dumps(ANNOTATION))
+            annotation.write_text(
+                json.dumps({**ANNOTATION, "surface_rgb": [40, 75, 120]})
+            )
             rows = list(
                 csv.DictReader(io.StringIO(run_cli("court.py", path, annotation)))
             )
         self.assertEqual(len(rows), 30)
         self.assertEqual(sum(int(r["match"]) for r in rows), 30)
         self.assertEqual(rows[15]["elapsed_s"], "0.62")
+
+    def test_appearance(self):
+        grid = patches(ANNOTATION)
+        base = court()
+        anchor = np.array([40.0, 75.0, 120.0])
+        for factor in (0.5, 1.0, 1.5):
+            med, count = appearance((base * factor).astype(np.uint8), grid, anchor)
+            self.assertEqual(count, 4)
+            np.testing.assert_allclose(med, anchor * factor, atol=0.5)
+        cv2.fillConvexPoly(base, np.array(ANNOTATION["corners"]), (200, 60, 20))
+        self.assertEqual(appearance(base, grid, anchor)[1], 0)
 
     def test_occluded_side_and_pan(self):
         probes = perimeter(ANNOTATION)
