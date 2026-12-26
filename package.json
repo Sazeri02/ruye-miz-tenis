@@ -1,0 +1,22 @@
+{
+  "name": "ruye-miz-tenis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "wasm": "emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release && cmake --build build/wasm --parallel 2",
+    "build": "npm run check && vite build",
+    "release": "npm run wasm && npm run build",
+    "preview": "vite preview"
+  },
+  "dependencies": {"three": "0.180.0"},
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "@types/node": "22.18.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.5",
+    "vitest": "4.1.5"
+  }
+}

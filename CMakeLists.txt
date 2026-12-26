@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.20)
+project(ruye LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+file(GLOB DEPARTMENTS CONFIGURE_DEPENDS native/*/src/*.cpp)
+add_executable(studio native/contracts/bridge.cpp ${DEPARTMENTS})
+target_include_directories(studio PRIVATE native)
+target_compile_options(studio PRIVATE -ffp-contract=off)
+if(EMSCRIPTEN)
+  set_target_properties(studio PROPERTIES SUFFIX ".mjs"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/public/wasm")
+  target_link_options(studio PRIVATE --no-entry -sMODULARIZE=1 -sEXPORT_ES6=1
+    "-sEXPORTED_FUNCTIONS=['_tt_hz']")
+endif()
