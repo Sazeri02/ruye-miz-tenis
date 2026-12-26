@@ -361,3 +361,42 @@ it('mirrors movement lean, lowers the pelvis and recovers without translating th
   expect(a.hips.position.y).toBeGreaterThan(0.81)
   expect(a.feet.drive).toBeCloseTo(0, 3)
 })
+
+it.each([0, 1] as const)(
+  'weights a wide block on side %i without hand separation, planted drift or bone stretch',
+  (side) => {
+    const { animation, state, frame } = fixture()
+    const p = state.players[side]
+    const rig = animation.rigs[side]
+    const sign = side ? -1 : 1
+    p.paddle = { x: -0.53 * sign, y: 0.99, z: p.position.z - sign * 0.57 }
+    animation.cue(side, 'block', 30, 0)
+    let separation = 0,
+      error = 0,
+      clearance = Infinity
+    for (let tick = 1; tick <= 90; tick++) {
+      frame(tick)
+      const palm = rig.rightArm.end.getWorldPosition(new Vector3())
+      const off = rig.leftArm.end.getWorldPosition(new Vector3())
+      separation = Math.max(separation, palm.distanceTo(rig.gripTarget))
+      clearance = Math.min(clearance, palm.distanceTo(off))
+      for (const [foot, leg] of [
+        [rig.feet.left, rig.leftLeg],
+        [rig.feet.right, rig.rightLeg],
+      ] as const) {
+        error = Math.max(error, foot.anchor.distanceTo(leg.end.getWorldPosition(new Vector3())))
+      }
+    }
+    expect(separation).toBeLessThan(1e-6)
+    expect(clearance).toBeGreaterThan(0.25)
+    expect(error).toBeLessThan(1e-6)
+    expect(rig.hips.position.x).toBeLessThan(-0.07)
+    p.paddle.x = -2.5 * sign
+    frame(91)
+    expect(rig.gripError).toBeGreaterThan(1)
+    expect(rig.rightArm.solve.hinge.distanceTo(rig.rightArm.start)).toBeCloseTo(
+      rig.rightArm.solve.upper,
+      8,
+    )
+  },
+)

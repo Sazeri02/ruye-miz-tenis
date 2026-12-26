@@ -101,8 +101,31 @@ export class PlayerRig {
       .subVectors(this.gripTarget, chest)
       .applyQuaternion(local.copy(q).invert())
       .sub(arm.top.position)
-    const slide = Math.min(0.055, Math.max(0, reach.length() - limit))
+    const extra = Math.max(0, reach.length() - limit)
+    const slide = Math.min(0.055, extra)
     arm.top.position.addScaledVector(reach.normalize(), slide)
+    if (extra > slide) {
+      // Load through the knees instead of extending the bones or moving
+      // the authoritative paddle. Resolve leg reach again after translation.
+      const transfer = reach.applyQuaternion(q).multiplyScalar(Math.min(0.205, extra - slide))
+      chest.sub(hips)
+      hips.add(transfer)
+      hips.y = Math.max(0.6, hips.y)
+      this.#constrainLegs()
+      chest.add(hips)
+    }
+  }
+
+  #constrainLegs() {
+    for (const limb of [this.leftLeg, this.rightLeg]) {
+      const offset = this.#target.copy(limb.top.position).applyQuaternion(this.hips.quaternion)
+      this.feet.constrain(
+        this.hips.position,
+        offset,
+        limb.solve.upper + limb.solve.lower,
+        Math.sign(limb.top.position.x),
+      )
+    }
   }
 
   constructor(side: Side) {
@@ -186,15 +209,7 @@ export class PlayerRig {
       0.055 + 0.025 * depth,
     )
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
-    for (const limb of [this.leftLeg, this.rightLeg]) {
-      const offset = this.#target.copy(limb.top.position).applyQuaternion(this.hips.quaternion)
-      this.feet.constrain(
-        this.hips.position,
-        offset,
-        limb.solve.upper + limb.solve.lower,
-        Math.sign(limb.top.position.x),
-      )
-    }
+    this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, action.yaw * 0.42, -0.185 * drive, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
@@ -243,11 +258,13 @@ export class PlayerRig {
     target.copy(this.gripTarget)
     this.#pole.set(0.63, -1, 0.48 + action.elevation)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
+    const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
+    const clear = across * across * (3 - 2 * across)
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
-      -0.3 - action.yaw * 0.16,
-      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax,
-      -0.41 - 0.1 * action.toss + 0.16 * relax,
+      -0.3 - action.yaw * 0.16 - 0.32 * clear,
+      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax + 0.08 * clear,
+      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear,
     )
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.

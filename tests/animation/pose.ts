@@ -25,6 +25,7 @@ interface Engine {
 const query = new URLSearchParams(location.search)
 const useWasm = query.has('wasm')
 const reversal = query.has('move')
+const series = query.has('series')
 const bridge = Object.values(
   import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
 )[0]
@@ -110,7 +111,7 @@ for (const key of Object.keys(strokes)) stroke.add(new Option(key, key))
 if (useWasm) {
   stroke.value = 'serve'
   travel.disabled = stroke.disabled = true
-  tick.max = '1000'
+  tick.max = series ? '16000' : '1000'
   if (!engine) throw Error('This checkout has no architecture engine adapter')
 }
 function draw() {
@@ -129,13 +130,32 @@ function draw() {
       swing: false,
       serve: false,
     }
+    let ready = 0,
+      points = 0,
+      last = 0
     for (let i = 1; i <= f; i++) {
       command.serve = !reversal && i === 30
       if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
+      if (series) {
+        ready = state.phase === 'ready' ? ready + 1 : 0
+        command.serve = ready === 55 && state.server === 0
+        command.swing =
+          state.phase === 'rally' &&
+          state.ball.velocity.z > 0 &&
+          Math.abs(state.ball.position.z - 1.25) < 0.19 &&
+          i - last > 60
+        if (command.swing) last = i
+        command.power = 0.45 + 0.3 * Math.cos(points)
+        command.spin = 0.6 * Math.sin(points)
+        command.aimX = Math.sin(points)
+      }
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
-      for (const e of packet.events) animation.event!(e, state)
+      for (const e of packet.events) {
+        if (e.kind === 'point') points++
+        animation.event!(e, state)
+      }
       if (!reversal || i % 16 === 0) frame(i)
     }
     ball.visible = true
