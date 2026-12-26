@@ -14,7 +14,7 @@ async function play(page) {
       import { PlayerInput } from '/src/controls/input.ts'
       import { commandFor } from '/src/controls/commands.ts'
       export function createLoop(engine, modules) {
-        const log = window.__series = { events: [], tick: 0, done: false, reset: false }
+        const log = window.__series = { events: [], tick: 0, done: false, reset: false, again: [] }
         const original = engine.step
         engine.step = cmd => {
           const result = original(cmd)
@@ -23,6 +23,8 @@ async function play(page) {
             if (state.tick !== ++log.tick) throw Error('skipped WASM tick')
             for (const e of events) log.events.push({ ...e, score: state.score })
             log.done = state.phase === 'match'
+          } else if (log.reset) {
+            for (const e of events) log.again.push({ ...e, score: state.score })
           }
           return result
         }
@@ -43,10 +45,15 @@ async function play(page) {
           for (let i = 0; i < 64; ++i) {
             result = advance(Math.ceil(tick * 1e6 / 240) / 1000)
             if (result.dropped) throw Error('dropped simulation steps')
-            if (log.done) {
-              if (result.tick < log.tick) log.reset = true
+            if (log.done && !log.reset) {
+              if (result.tick < log.tick) {
+                log.reset = true
+                tick = 0
+                armed = false
+              }
               break
             }
+            if (log.reset && (!log.continue || log.again.some(e => e.kind === 'point'))) break
             tick += 16
             if (tick > 160000) throw Error('match did not finish')
           }
@@ -121,8 +128,19 @@ async function run() {
     await dialog.getByRole('button', { name: 'Play again' }).click();
     await page.waitForFunction(() => window.__series.reset);
     assert.deepEqual(await page.locator('.tt-points').allTextContents(), ['0', '0']);
+    assert.deepEqual(await page.locator('.tt-games').allTextContents(), ['0', '0']);
+    await page.evaluate(() => { window.__series.continue = true; });
+    await page.waitForFunction(() => window.__series.again.some(e => e.kind === 'point'));
+    const again = await page.evaluate(() => window.__series.again);
+    const first = events.findIndex(e => e.kind === 'point');
+    assert.deepEqual(again, events.slice(0, first + 1));
+    await page.getByRole('button', { name: 'Pause match' }).click();
+    await dialog.getByRole('button', { name: 'Match stats' }).click();
+    const fresh = await dialog.locator('tbody tr').first().locator('td').allTextContents();
+    assert.deepEqual(fresh, again.at(-1).score.map(String));
+    assert.equal(await dialog.locator('.tt-result-row').count(), 0);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ tick, games, rows: cells, longest: exp.longest, reset: true }));
+    console.log(JSON.stringify({ tick, games, fresh, firstPoint: again.at(-1).tick, rows: cells, longest: exp.longest, reset: true }));
   } finally {
     await browser.close();
   }

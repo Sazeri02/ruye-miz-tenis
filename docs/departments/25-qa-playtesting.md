@@ -321,3 +321,9 @@ Cycle 2 at `3547b78` could not distinguish an early ready state from a correct r
 Cycle 3 at `d7cff87` had no browser coverage. Start Vite at a local origin after the release build. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/` with the browser setup above. Optional `QA_CAPTURE` names a local PNG path outside the checkout. The test wraps the dev loop to feed mapped controls and advances up to 64 normal 16-step batches per presentation. Timing here is unsuitable for latency or frame-rate claims.
 
 Inspected the real 640×360 Chromium result for seed 2 after 34,641 ticks and 375 events. The panel matched all 46 decisions. Points were 34–12, service wins 15/23 and 4/23, fastest shots 32 and 50 km/h, longest rally four shots. The games read 11–0, 11–2 and 12–10. Play again returned to 0–0. That alone cannot detect stale match history after the first new point. Next, replay that point and compare its events and totals.
+
+### 5 · Reject stale statistics after Play again
+
+At `5f51797` the screen could reset the visible score and still carry the previous 46 points into the next game. The browser check now releases the old control state, confirms both games and points reset, replays the original opening and compares every event through the first new point.
+
+Seed 2 reproduced the original first point at tick 408. The fresh panel recorded 1–0, with no completed game rows. This matched the original ordered events, including positions and speeds. A final total alone could still hide a stale live score or an incorrect winner label. Next, check each point as the HUD receives it and test a far-side winner.
