@@ -251,3 +251,20 @@ follow-through cancelled the remaining commitment. Recovery finished within
 1 mm in both cases. Native, Node WASM, cycle 13 overlay, 7,200 packet and
 seek checks, and Chromium D/W/A/S passed. Next, test switching between
 short strokes and wider counters using the reference timing envelopes.
+
+### 3 · Counter exchange
+
+In a stationary 0.85-power four-counter drill, 4d25b1a maintained a flat
+0.56 toe share and zero shoulder travel throughout. Added a forward
+pressure pulse over preparation, impact and follow-through. Use the
+[reference](../reference/calibration.md) midpoint spacings as a stress
+case, rounded to 163, 101 and 115 ticks. At each contact toe share was
+0.63485 and shoulder travel 13.11 mm. At 16 more ticks travel reached
+23.01 mm, recovering below 1 mm by 72 ticks. This test checks timing
+and direction. The amplitudes remain model choices.
+
+Native and WASM passed. In an overlay of main cf14115, core e7eff58 and
+AI 84634f1 with this module, the engine release checks, 7,200 live and
+7,200 replay comparisons and the Chromium D/W/A/S test passed. Chromium
+Space generated one serve at tick 177 and a point at 673. Next, check
+balance under a heavily loaded stationary shot.

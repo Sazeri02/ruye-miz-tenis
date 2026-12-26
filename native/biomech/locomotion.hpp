@@ -27,6 +27,7 @@ struct Motion {
   bool airborne{};        // no ground force or weight on either foot
   int splitTicks{};
   int strokeTicks{};       // remaining ticks including toss preparation
+  double strokeDrive{};    // forward commitment latched independently of blade side
   double stepIn{};         // approach carried into a short stroke, 0..1
   double strokeLoad{};     // signed load amplitude latched at commitment
 };

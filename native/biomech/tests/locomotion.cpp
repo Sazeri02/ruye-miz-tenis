@@ -227,6 +227,37 @@ void splitFlight() {
   }
 }
 
+void counterExchange() {
+  Motion motion[2]{};
+  PlayerState players[2]{athlete(), athlete(-2)};
+  players[1].paddle.x = -.18;
+  // Midpoint stress case in docs/reference/calibration.md rounded to
+  // 240 Hz, relative to the first predicted contact. No inferred speeds.
+  constexpr int contact[]{17, 180, 281, 396};
+  for (int tick = 0; tick <= contact[3] + 72; ++tick) {
+    for (int side = 0; side < 2; ++side) {
+      InputCommand input{};
+      input.power = .85;
+      bool split = false;
+      for (int i = 0; i < 4; ++i) {
+        if (i % 2 == side) input.swing |= tick == contact[i] - 17;
+        else split |= tick == contact[i] + 1;
+      }
+      Motion& m = motion[side];
+      step(m, players[side], side, input, split);
+      for (int i = side; i < 4; i += 2) {
+        const int elapsed = tick - contact[i];
+        if (elapsed == 0) assert(m.forefootLoad > .62 && m.forwardShift > .012);
+        if (elapsed == 16) assert(m.forwardShift > .02 && m.rightLoad < .4);
+        if (elapsed == 72) {
+          assert(m.strokeTicks == 0 && std::abs(m.forefootLoad - .56) < .001);
+          assert(m.forwardShift < .001 && m.compression < .001);
+        }
+      }
+    }
+  }
+}
+
 void stepIntoStroke() {
   for (bool withdraw : {false, true}) {
     PlayerState player = athlete(2.05);
@@ -451,6 +482,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  counterExchange();
   stepIntoStroke();
   longitudinalLoad();
   plantedStroke();
