@@ -1297,3 +1297,15 @@ it('keeps the lower-score insert stable on a rising return past 1.25 m', () => {
   }
   expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.5)
 })
+
+it('prepares the phone point title on lateral misses before the ball crosses the baseline', () => {
+  for (const x of [-2.11, 2.11]) {
+    const rig = new BroadcastRig()
+    const cue = { shot: 'wide', subjects: state(0).players, dt: 1 / HZ,
+      score: { top: 0.04, bottom: 0.137, right: 0.57 } } as const
+    const before = rig.frame({ ...cue, ball: { x, y: 0.04, z: 0.4 } }, 390 / 844)
+    const net = new Vector3(0, 0.76, 0).project(before).y
+    const call = rig.frame({ ...cue, titleBottom: 0.216 }, 390 / 844)
+    expect(Math.abs(new Vector3(0, 0.76, 0).project(call).y - net) * 422).toBeLessThan(3)
+  }
+})
