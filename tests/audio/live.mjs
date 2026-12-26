@@ -1,5 +1,6 @@
 // After npm run release, run node tests/audio/live.mjs. With an active
 // gameplay engine and keyboard controls, add --play to exercise a serve.
+// Use --compact for a 320 by 180 low tier on software renderers.
 // Add --no-worker to test a browser policy that blocks the audio worker.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -13,13 +14,16 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader']
   })
-  const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+  const compact = process.argv.includes('--compact')
+  const viewport = compact ? { width: 320, height: 180 } : { width: 960, height: 540 }
+  const page = await browser.newPage({ viewport })
+  page.setDefaultTimeout(120000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
 
-  // Mirror only the game output. A disconnected analyser still measures
-  // its input, so the test never plays a second copy or opens a microphone.
+  // Mirror only the game output. The worklet has no outputs.
+  // The test plays no second copy and never opens a microphone.
   await page.addInitScript(() => {
     window.meters = []
     window.cues = []
@@ -40,50 +44,67 @@ try {
       }
       return result
     }
-    const capacity = 32768
+    // Forward only levels and clock counts, never sample data. Measuring
+    // on the audio thread keeps coverage independent of WebGL frame time.
+    const meterCode = `
+      registerProcessor('court-meter', class extends AudioWorkletProcessor {
+        frames = 0
+        peak = 0
+        left = 0
+        right = 0
+        count = 0
+        missed = 0
+        previous = -1
+        lastGap = 0
+        process([input]) {
+          if (input.length === 0) return true
+          const [l, r] = input
+          if (this.previous >= 0 && currentFrame > this.previous) {
+            this.missed += currentFrame - this.previous
+            this.lastGap = currentFrame / sampleRate
+          }
+          this.previous = currentFrame + l.length
+          for (let i = 0; i < l.length; i++) {
+            const right = r ? r[i] : 0
+            this.peak = Math.max(this.peak, Math.abs(l[i]), Math.abs(right))
+            this.left += l[i] * l[i]
+            this.right += right * right
+          }
+          this.count += l.length
+          this.frames++
+          if (this.count >= 4096) {
+            this.port.postMessage({
+              time: this.previous / sampleRate, peak: this.peak,
+              left: Math.sqrt(this.left / this.count), right: Math.sqrt(this.right / this.count),
+              frames: this.frames, missed: this.missed, lastGap: this.lastGap
+            })
+            this.left = this.right = this.count = 0
+          }
+          return true
+        }
+      })
+    `
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (...args) {
       const result = connect.apply(this, args)
       const ctx = this.context
       if (args[0] !== ctx.destination) return result
-      const splitter = ctx.createChannelSplitter(2)
-      connect.call(this, splitter)
-      const ears = [0, 1].map(i => {
-        const analyser = ctx.createAnalyser()
-        analyser.fftSize = capacity
-        splitter.connect(analyser, i)
-        const data = new Float32Array(analyser.fftSize)
-        return count => {
-          analyser.getFloatTimeDomainData(data)
-          let max = 0, sum = 0
-          for (let j = data.length - count; j < data.length; j++) {
-            max = Math.max(max, Math.abs(data[j]))
-            if (j >= data.length - 8192) sum += data[j] ** 2
-          }
-          return { max, rms: Math.sqrt(sum / 8192) }
-        }
-      })
-      const stats = { roomAge: 0, peak: 0, left: 0, right: 0, frames: 0, largestGap: 0, missed: 0 }
+      const stats = { roomAge: 0, peak: 0, left: 0, right: 0, frames: 0, missed: 0 }
       window.meters.push(stats)
-      let previous = Math.round(ctx.currentTime * ctx.sampleRate)
-      const read = () => {
-        const samples = Math.round(ctx.currentTime * ctx.sampleRate)
-        const gap = samples - previous
-        stats.largestGap = Math.max(stats.largestGap, gap)
-        stats.missed += Math.max(0, gap - capacity)
-        previous = samples
-        // Include guard samples at render-quantum boundaries. Keep the
-        // RMS horizon short while covering the entire gap for peaks.
-        const count = Math.min(capacity, Math.max(8192, gap + 512))
-        const [l, r] = ears.map(f => f(count))
-        stats.peak = Math.max(stats.peak, l.max, r.max)
-        stats.left = l.rms
-        stats.right = r.rms
-        stats.roomAge = Math.max(0, ctx.currentTime - roomStarted)
-        stats.frames++
-        requestAnimationFrame(read)
-      }
-      read()
+      const url = URL.createObjectURL(new Blob([meterCode], { type: 'text/javascript' }))
+      ctx.audioWorklet.addModule(url).then(() => {
+        const meter = new AudioWorkletNode(ctx, 'court-meter', { numberOfOutputs: 0 })
+        meter.port.onmessage = ({ data }) => {
+          // Chromium can leave the worklet idle after a menu click
+          // and before room installation. Report the uncovered span and
+          // fail for any gap overlapping continuous venue playback.
+          Object.assign(stats, data, {
+            roomAge: Math.max(0, data.time - roomStarted),
+            gapInRoom: data.lastGap > roomStarted
+          })
+        }
+        connect.call(this, meter)
+      }).finally(() => URL.revokeObjectURL(url))
       return result
     }
   })
@@ -102,14 +123,14 @@ try {
       }
     })
   }
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + (compact ? '?render=low' : ''))
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
   await page.waitForFunction(() => +document.querySelector('canvas[data-tick]')?.dataset.tick > 8)
   assert.equal(await page.evaluate(() => window.meters.length), 0, 'Sound before gesture')
   const menu = page.getByRole('button', { name: 'Pause match', exact: true })
   const hasMenu = await menu.count() > 0
   if (hasMenu) await menu.click()
-  else await page.mouse.click(480, 270)
+  else await page.mouse.click(viewport.width / 2, viewport.height / 2)
   // A menu transient can satisfy an RMS check for one frame. Inspect
   // the sustained bed after its fade and the click have both finished.
   await page.waitForFunction(() => window.meters.some(s =>
@@ -133,6 +154,7 @@ try {
     console.log({ ui })
   }
   if (play) {
+    await page.mouse.click(viewport.width / 2, viewport.height / 2)
     const start = await tick()
     await page.keyboard.down('Space')
     await page.waitForFunction(t => +document.querySelector('canvas[data-tick]').dataset.tick > t + 30, start)
@@ -148,8 +170,8 @@ try {
     assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
     assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
-  assert.equal(await page.evaluate(() => window.meters[0].missed), 0,
-    'Audio output was unobserved between slow presentation frames')
+  assert.equal(await page.evaluate(() => window.meters[0].gapInRoom), false,
+    'Audio processing clock skipped samples')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

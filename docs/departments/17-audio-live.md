@@ -66,3 +66,17 @@ point had distinct blade, board, shoe, floor and reaction sources, no
 page errors and −12.7 dBFS mono peak. The 960 by 540 trial at high load
 missed the serve and the presentation meter left gaps above 80000 samples.
 Next decouple monitoring from visual frame delivery.
+
+## 7 · Continuous audio coverage
+
+The full scene can exceed the analyser history between presentation
+frames. Move test-only peak and RMS measurement to an AudioWorklet
+without outputs, report any initial gap and reject gaps in continuous
+venue playback. No samples are exported. The first attempt reported a
+16768-sample gap. A repeat identified a gap entirely before venue
+installation. At 320 by 180 with the production low tier, the final
+run's 8832 uncovered samples ended at audio time 0.264 s, preceding
+the room start at 1.231 s. Over the next 11.38 s there were no gaps.
+Both UI cues, two blade and two board sources registered, peak 0.272.
+The desktop software renderer could not reliably deliver the keyboard
+gesture within its window. Next compare actual pan to camera placement.
