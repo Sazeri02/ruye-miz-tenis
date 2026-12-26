@@ -41,3 +41,33 @@ The latter allow six micrometres for native decimal serialization and
 the report's five-place rounding. All eight candidate windows reproduced
 with maximum range difference below 4.87 micrometres. This checks the
 release simulation, not the camera, animation or physical scanout.
+
+## Check the actual court
+
+From a built game with the matching WASM in both public and dist, run
+
+```sh
+node tools/reference/review.mjs "$PRIVATE/fits.json" 3 "$PRIVATE/new-review"
+```
+
+Use the zero-based fit index in your own file. This Chromium fixture
+requires an existing parent outside both checkouts and a new output
+directory. It injects previously verified pilot inputs after normal
+controls in a temporary Vite transform. No poses, events, camera or
+pixels are supplied. Native state is advanced to one second before the
+selected window. Animation and presentation history begin there.
+The fixture compares app events against the standalone WASM run.
+
+In a 640×360 low-quality replay of candidate seed 6, ten events matched
+exactly. From tick 13346 through 13922 there were 52 submitted frames.
+All projected near edges were 31.50% wide, matching the approximate
+31–32% width estimate. At the start the tabletop spanned y=.525–.675.
+Both complete players, central umpire and lower-left score were visible
+in the six wide captures inspected. The last capture showed the winner
+close-up. Projected skinned vertices (8,903 per athlete per draw) had
+median vertical extents of 31.55% and 32.69%, above the rough 25–30%
+estimate. No projected vertex fell under the score or beyond the
+viewport in that window. This checks geometry including hidden vertices,
+not unobscured pixels. Do not apply a global zoom correction on that
+basis. Requested 40 ms steps sometimes yielded gaps up to 29 simulated
+ticks between submissions. Inspect the actual tick field per capture.

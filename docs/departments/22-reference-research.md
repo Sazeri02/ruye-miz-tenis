@@ -652,3 +652,13 @@ windows matched their exact paddle ticks, players and serve boundaries.
 Largest root-range error was below 4.87 micrometres. Wrong serve, actor
 and 1 mm root drift were rejected. Next, inspect the actual presented
 character geometry in the earliest left-first exchange.
+
+## Alignment test 03 · Inspect the presented court
+
+Standalone state did not establish the composition. Added an app-level
+pilot replay and projected both skinned meshes after presentation.
+Chromium showed both full bodies and the centered table in six wide
+captures, then the point close-up. Ten events matched with zero position
+error. Table width was 31.50%, but median body extents exceeded 30%.
+Eight of 51 draw intervals exceeded ten ticks. Next, account for skipped
+draws when comparing visible poses with apparent stroke windows.
