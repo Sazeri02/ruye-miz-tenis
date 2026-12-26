@@ -78,3 +78,24 @@ it.each([
     expect(animation.rigs[0].motion.stroke).toBe(expected)
   },
 )
+
+it('ignores a second tap until the native return is free, including the last committed step', () => {
+  const { state, animation, frame } = fixture()
+  const { motion } = animation.rigs[0]
+  frame(412)
+  animation.input!(lateReturn(413), state)
+  const repeat = lateReturn(430, true)
+  for (let i = 413; i < 445; i++) {
+    frame(i)
+    animation.input!(repeat, state)
+    expect(motion.impact).toBe(430)
+    expect(motion.stroke).toBe('forehand')
+  }
+  frame(445)
+  animation.input!(repeat, state)
+  expect(motion.stroke).toBe('chop')
+  expect(motion.impact).toBe(463)
+  frame(0)
+  animation.input!(lateReturn(413), state)
+  expect(motion.impact).toBe(18)
+})

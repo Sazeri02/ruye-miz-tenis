@@ -197,7 +197,7 @@ function draw() {
         command.spin = 0.1
       }
       if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
-      if (query.has('late')) Object.assign(command, lateReturn(i))
+      if (query.has('late')) Object.assign(command, lateReturn(i, query.has('repeat')))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)

@@ -3,6 +3,9 @@ import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } fro
 export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
 export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
 
+// Native returns() retains the first command through 33 simulation steps.
+export const returnSteps = 33
+
 // Authored seconds relative to impact. Contact is a short window around the
 // simulation event, never an instruction to create a collision.
 export const strokes = {
@@ -102,7 +105,7 @@ export class Motion {
     if (
       this.stroke === stroke &&
       Number.isFinite(this.#commandImpact) &&
-      tick <= this.#transition + 33
+      tick <= this.#transition + returnSteps
     ) {
       // Keep the blend source and its velocity through the impact frame.
       // Replacing it with the previous displayed pose stalls the trunk.
@@ -128,7 +131,8 @@ export class Motion {
     // and the last outbound sample inside the ±18 ms strike window.
     let t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
     if (Number.isFinite(this.#commandImpact)) {
-      const predicted = (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / 33)) / HZ
+      const predicted =
+        (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
       const correction = this.#confirmed ? ease(elapsed / 0.075) : 0
       t = predicted + (elapsed - predicted) * correction
     }

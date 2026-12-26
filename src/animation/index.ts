@@ -1,7 +1,7 @@
 import { bindAthlete } from './athlete'
 import { HZ, type Side, type StudioContext, type StudioModule } from '../contracts'
 import { PlayerRig } from './rig'
-import { classify, type Stroke } from './strokes'
+import { classify, returnSteps, type Stroke } from './strokes'
 
 export { PlayerRig } from './rig'
 export { strokes, type Stroke, type Stage } from './strokes'
@@ -27,10 +27,10 @@ export function createModule(ctx: StudioContext): AnimationModule {
     return athlete ? bindAthlete(athlete, rig) : undefined
   })
   let lastTick = -1
-  let serviceEnd = -Infinity
+  let committedUntil = -Infinity
   function advance(tick: number) {
     if (tick < lastTick) {
-      serviceEnd = -Infinity
+      committedUntil = -Infinity
       for (const rig of rigs) rig.reset()
     }
     lastTick = tick
@@ -44,8 +44,9 @@ export function createModule(ctx: StudioContext): AnimationModule {
     input(command, state) {
       advance(state.tick)
       const serving = state.phase === 'ready' && state.server === 0 && command.serve
-      const returning = state.phase === 'rally' && state.tick >= serviceEnd && command.swing
+      const returning = state.phase === 'rally' && state.tick >= committedUntil && command.swing
       if (!serving && !returning) return
+      if (returning) committedUntil = state.tick + returnSteps
       rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
       const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
       rigs[0].motion.cue(
@@ -65,7 +66,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const rig = rigs[event.side]
       const action = rig.motion
       if (event.kind === 'serve') {
-        serviceEnd = event.tick + serviceDuration
+        committedUntil = event.tick + serviceDuration
         rig.release(event)
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return
