@@ -1,4 +1,5 @@
 // Run from the project root after npm run wasm.
+import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
@@ -31,10 +32,16 @@ try {
   }
   if (process.argv.includes('--court')) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    console.log('court sweep', await page.evaluate(async () => {
+    const prefix = process.env.VFX_CAPTURE
+    const { sweep, images } = await page.evaluate(async capture => {
       const { courtSweep } = await import('/tests/vfx/court.ts')
-      return courtSweep()
-    }))
+      const images = []
+      const save = (id, canvas) => images.push([id, canvas.toDataURL('image/png').split(',')[1]])
+      return { sweep: courtSweep(capture ? save : undefined), images }
+    }, !!prefix)
+    console.log('court sweep', JSON.stringify(sweep))
+    for (const [id, png] of images)
+      await writeFile(prefix + id + '.png', Buffer.from(png, 'base64'))
   }
   if (process.argv.includes('--review')) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })

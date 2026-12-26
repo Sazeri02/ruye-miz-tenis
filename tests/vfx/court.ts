@@ -1,3 +1,4 @@
+import { TABLE } from '../../src/contracts'
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { matchBall } from '../../src/app/matchBall'
 import { createModule as materials } from '../../src/materials'
@@ -8,7 +9,7 @@ import { BroadcastRig } from '../../src/broadcast/camera'
 import { fixture } from './fixture'
 
 // Compare the same lit scene twice per tick, varying only the shutter mesh.
-export function courtSweep() {
+export function courtSweep(capture?: (id: string, canvas: HTMLCanvasElement) => void) {
   const renderer = new WebGLRenderer({ antialias: true })
   const canvas = renderer.domElement
   const camera = new PerspectiveCamera(25, 16 / 9, .04, 50)
@@ -57,30 +58,50 @@ export function courtSweep() {
     }
     const min = Math.min(...totals), max = Math.max(...totals)
     if (!min || max > min * 3 || lost) throw Error(JSON.stringify({ totals, lost }))
-    // A close replay cut after the wide sweep. Hold lighting fixed to
-    // isolate presentation, then exercise a fallback in the same scene.
+    // Compare both presentation paths across the broadcast cut and a
+    // resolution change. Low → high → low must restore direct rendering.
+    const exposures = []
     Object.assign(position, { x: .12, y: 1.04, z: .65 })
     Object.assign(velocity, { x: 0, y: -1.3, z: 9.6 })
-    rig.frame({ shot: 'contact', impact: position, ball: position, relativeTime: 0 }, 16 / 9)
-    step(69)
-    for (const m of [library, court, ball, lights]) m.frame?.(state, 1 / 60, 0)
-    const peaks: { hdr: boolean, peak: number, core: number }[] = []
-    const enabled = shell.visible
-    for (const tier of ['low', 'high', 'low'] as const) {
-      render.configure({ tier, shadows: false })
-      const before = read(false), after = read(enabled)
-      let peak = 0, core = 0
-      for (let j = 0; j < after.length; j += 4) {
-        const delta = after[j] - before[j]
-        peak = Math.max(peak, delta)
-        if (Math.hypot(j / 4 % 48 - 23.5, Math.floor(j / 192) - 23.5) < 9)
-          core = Math.max(core, Math.abs(delta))
+    for (const scale of [1, .8]) {
+      render.configure({ resolutionScale: scale })
+      for (const shot of ['sideline', 'approach', 'contact'] as const) {
+        new BroadcastRig(1, camera).frame({ shot, impact: position, ball: position, relativeTime: 0 }, 16 / 9)
+        fx.reset()
+        fx.resize!(640, 360, 1)
+        step(69)
+        for (const m of [library, court, ball, lights]) m.frame?.(state, 1 / 60, 0)
+        const enabled = shell.visible
+        const depth = -screen.copy(position).applyMatrix4(camera.matrixWorldInverse).z
+        const radius = TABLE.ballRadius * canvas.height * camera.projectionMatrix.elements[5] * .5 / depth
+        const rows = []
+        for (const tier of ['low', 'high', 'low'] as const) {
+          render.configure({ tier, shadows: false })
+          const before = read(false), after = read(enabled)
+          if (rows.length < 2) capture?.(`${shot}-${scale}-${tier}`, canvas)
+          const x = (screen.x + 1) * canvas.width / 2
+          const y = (screen.y + 1) * canvas.height / 2
+          let peak = 0, core = 0, variation = 0
+          for (let j = 0; j < after.length; j += 4) {
+            const delta = after[j] - before[j]
+            peak = Math.max(peak, delta)
+            if (Math.abs(delta) > 1) variation += Math.abs(delta)
+            const dx = j / 4 % 48 - 23.5 + Math.round(x) - x
+            const dy = Math.floor(j / 192) - 23.5 + Math.round(y) - y
+            if (Math.hypot(dx, dy) < radius * .7)
+              for (let c = j; c < j + 3; c++) core = Math.max(core, Math.abs(after[c] - before[c]))
+          }
+          rows.push({ hdr: render.stats().hdr, peak, core, variation })
+        }
+        const [direct, high, fallback] = rows
+        if (rows.some(p => p.core > 1 || p.peak < 2 || p.peak > 1.5 * direct.peak)
+            || high.variation < direct.variation * .65 || high.variation > direct.variation * 1.45
+            || Math.abs(fallback.peak - direct.peak) > 1 || fallback.variation !== direct.variation)
+          throw Error(JSON.stringify({ shot, scale, rows }))
+        exposures.push({ shot, scale, rows })
       }
-      peaks.push({ hdr: render.stats().hdr, peak, core })
     }
-    if (peaks.some(p => p.core > 1 || p.peak < 2 || p.peak > 1.5 * peaks[0].peak)
-        || Math.abs(peaks[2].peak - peaks[0].peak) > 1) throw Error(JSON.stringify(peaks))
-    return { min, max, lost, peaks }
+    return { min, max, lost, exposures }
   } finally {
     for (const m of [fx, lights, ball, court, library, render]) m.dispose?.()
     renderer.dispose()

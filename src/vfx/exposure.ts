@@ -1,6 +1,7 @@
+import { bladeClipper } from './blade';
 import { clipShutter } from './shutter';
 import { createCameraMotion } from './camera';
-import { TABLE, type BallState } from '../contracts';
+import { DT, TABLE, type BallState, type Snapshot } from '../contracts';
 import { type PerspectiveCamera, FloatType, HalfFloatType, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
@@ -15,15 +16,17 @@ const maxTravel = 0.026;
 // The opaque, separately lit ball remains sharp and owns its silhouette.
 export function createExposure() {
   const motion = createCameraMotion();
+  const clipBlades = bladeClipper();
   const displacement = new Vector3();
   const linearTarget = { value: false };
   const response = { value: 1 };
+  const resampled = { value: 0 };
   const interval = new Vector2(-0.5, 0.5);
   const centre = new Vector3();
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, resampled, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -79,7 +82,7 @@ export function createExposure() {
         #endif
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
-      uniform float radius, response;
+      uniform float radius, response, resampled;
       uniform bool linearTarget;
       uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
@@ -135,8 +138,19 @@ export function createExposure() {
         // blends before the display curve, which lifts faint edges on a dark
         // court. Compress these small coverage weights in linear light.
         float alpha = 0.56 * coverage * response;
-        // Keep subpixel motion on the distant three-pixel ball legible.
-        if (linearTarget) alpha *= mix(sqrt(alpha), 1., smoothstep(0.007, 0.016, footprint));
+        if (linearTarget) {
+          // With a resolved rim, the presenter already softens the fringe.
+          float weight = sqrt(sqrt(alpha));
+          // The optical footprint taps have already averaged small silhouettes.
+          alpha *= mix(weight, 1., smoothstep(0.0035, 0.013, footprint));
+          // Below four pixels the presenter distributes a broad sweep over
+          // neighbouring samples. Preserve faint, nearly axial movement.
+          float distant = smoothstep(0.010, 0.015, footprint);
+          alpha *= 1. - 0.28 * distant * smoothstep(0.009, 0.018, span);
+          // The upscaler restores peak contrast. Taper only the brighter
+          // part of the fringe to avoid a flash as the drawing buffer shrinks.
+          alpha *= 1. - 0.28 * resampled * smoothstep(0.008, 0.065, alpha);
+        }
         gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -148,15 +162,26 @@ export function createExposure() {
   mesh.onBeforeRender = renderer => {
     const type = renderer.getRenderTarget()?.texture.type;
     linearTarget.value = type === HalfFloatType || type === FloatType;
+    resampled.value = MathUtils.clamp((1 - renderer.getPixelRatio()) * 5, 0, 1);
   };
   mesh.visible = false;
   // The vertex shader expands geometry in view space, including on camera cuts.
   mesh.geometry.computeBoundingSphere();
   mesh.geometry.boundingSphere!.radius = 0.042;
 
-  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0) {
+  function reset() {
+    motion.reset();
+    clipBlades.reset();
+  }
+
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0,
+                  players?: Snapshot['players'], preceding?: Snapshot['players']) {
     mesh.visible = false;
-    if (!ball || !(playbackRate > 0)) return motion.reset();
+    if (!ball || !(playbackRate > 0)) return reset();
+    // Keep blade motion across a speed ramp or a subpixel frame where
+    // the shutter mesh will be culled before fragment work is submitted.
+    if (preceding) clipBlades.record(preceding, time - DT);
+    clipBlades.record(players, time);
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
     mesh.position.set(p.x, p.y, p.z);
@@ -195,10 +220,12 @@ export function createExposure() {
       screenLimit = Math.min(1, 0.018 * height / pixels);
     }
     if (response.value < 0.005) return;
-    clipShutter(interval, ball, duration * (travel / distance) * screenLimit);
+    const seconds = duration * (travel / distance) * screenLimit;
+    clipShutter(interval, ball, seconds);
+    clipBlades.clip(interval, ball, seconds, players);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }
 
-  return { mesh, update, reset: motion.reset, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
+  return { mesh, update, reset, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
 }

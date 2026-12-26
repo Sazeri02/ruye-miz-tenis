@@ -271,3 +271,47 @@ Adding both rigged athletes and match paddles exposed a false positive. A red th
 ### Host integration
 
 Import `selectReviewFrame` from `src/vfx`. Use `const pose = selectReviewFrame(director, fx, live, playback, paused)` once before rendering each review frame. Pass this pose to scene layers including the camera and VFX, keeping scores on the held native snapshot. Omit playback on resume. Only live events populate the effects timeline. The adapter reads the existing broadcast playback contract and leaves control of replay and native advancement with the host.
+
+# Equipment and shutter travel · seventh review
+
+## Cycle 1 · Rubber faces
+
+Between native contacts the shutter extrapolated into the paddle. A controlled 15 m/s oblique insert with the production court, host blade and match ball showed 260 summed red-channel changes above one level on the rubber side at the face. Transform the optical path into paddle coordinates and limit its interval at either elliptical face. The same capture now measures zero on that side and retains 893 on the open side. At 1 mm separation the departure residual dropped from 354 to 31. The 21 mm clear-flight comparison remained 930 and 1102. Inspected the 640×360 oblique contact. This is a display constraint only, with no new physics events. TypeScript and 26 VFX tests passed. Next inspect rounded edge grazes beyond the ellipse.
+
+## Cycle 2 · Elliptical rim
+
+At an offset of 84 mm the centre misses the rubber face while the finite ball can still meet its edge. The old exposure kept both complete halves and contributed 252 summed red levels on the obstructed side. Compute the closest point of the finite elliptical cylinder and advance the optical path toward its tangent plane, for at most eight steps. The same oblique view retained 927 on the open side and zero on the obstructed side. A 102 mm lateral miss was unchanged at 859 and 330. Inspected two rim views. TypeScript and 27 VFX tests passed. Next evaluate actual native strokes and measure how often this bound changes the exposure under current render settings.
+
+## Cycle 3 · Closing motion
+
+Sampled 160 WASM serves with varied aim, power and spin on 956c56e, logging 416 paddle events. In an oblique Chromium insert from seed 137 at tick 621 the ball closed a 4.74 mm gap at 4.14 m/s while the blade travelled toward it at 4.71 m/s. A stationary surface allowed the entire 0.625 ms front shutter. Bound that side by the observed closing speed as well as the displayed surface, discarding stale, implausible and reset samples. The measured front duration fell to 0.535 ms. Variation on the blade side fell from 147 to 140 with the other side unchanged at 398. Reviewed seed 24 tick 401 as well, 527 to 517 and no change in the distal peak. Three unobstructed comparisons were unchanged. TypeScript and 28 VFX tests passed. Next check whether render cadence or slow motion loses this estimate on threshold crossings.
+
+## Cycle 4 · Speed ramps
+
+When the director ramped from 0.15× to normal speed the culled slow frames did not update blade positions. Seed 137 tick 621 went back to the full half shutter with a summed blade-side change of 147 instead of 140. Record paddle centres before rejecting low exposure. Reviewed the contact insert and compared the seven full-resolution Chromium captures against constant-rate controls. All seven now matched byte for byte. TypeScript and 30 VFX tests passed. Next check the 16-tick host catch-up interval on this same native sequence.
+
+## Cycle 5 · Batched native updates
+
+The host may advance up to sixteen native steps per rendered frame. In a seven-case reproduction that sampled the last pose of each batch, two oblique inserts differed from per-tick rendering. Observe the pre-step snapshot in the ordinary module input hook without changing the command. Accept it only for adjacent live rally ticks. A repeated run matched all seven per-tick captures byte for byte. Inspected both versions of tick 621 in Chromium. Thirty-one VFX tests and TypeScript passed, including actual loop strides of 1, 2, 4, 8 and 16. The unit fixture now gives each side its own paddle instead of sharing the player reference. Next verify the complete native release and the keyboard entry through a winner cut.
+
+# Exposure across presentation modes · eighth review
+
+## Cycle 1 · Resolved inserts
+
+In 640×360 Chromium captures with the production court, camera, match ball and venue lights the close view at a controlled 9.6 m/s down-table speed had 2377 summed red levels of edge change on direct output and only 1322 on high. For this measure compare enabled and disabled draws, summing absolute differences above one level in a 48 px square. Ease compression for resolved rims where the high presenter already filters contrast. The same 25 px insert reached 2168, peak 47 against direct 46, no centre change. At 4.2 m/s it rose from 472 to 785 versus direct 1146. Inspected both inserts and the unchanged approach. Thirty-one VFX tests and TypeScript passed. Next examine the four-pixel approach where the high presenter loses more than half the edge signal.
+
+## Cycle 2 · Approach shot
+
+In the approach shot the high path attenuated the averaged four-tap edge again. The 4.3 px ball had only 16 levels of edge variation at 9.6 m/s against 53 direct. Release the linear compression gradually as the footprint starts using filtered coverage. The same browser view now measured 43, peak 10 against 11. At 6 m/s the signed total was 36 against 34. Inspected the angled view, sideline and end-on. The latter remained inactive at 6 m/s. The sideline high sum rose from 60 to 62 against direct 37. Next bound excess on that nearly horizontal path.
+
+## Cycle 3 · Broadside spread
+
+At the reference 640×360 resolution the filtered high sideline activated twelve samples above one level against five direct. Reduce the gain smoothly below a four-pixel silhouette for broad projected travel. The sideline sum at 9.6 m/s fell from 62 to 40 against 37 direct, with eight affected pixels. At 6 and 16 m/s, high measured 24 and 33 against 23 and 37. The centre stayed unchanged for all three. In the end-on view peak change was three levels at 9.6 m/s and just one at 16 m/s. Inspected the same sideline and end-on captures. Next check adaptive resolution.
+
+## Cycle 4 · Adaptive resolution
+
+At a 512×288 drawing buffer inside a 640×360 layout, the high presenter restores local contrast. In Chromium at 9.6 m/s this raised the close peak to 73 against direct 50 and the approach to 19 against 12. Follow the renderer pixel ratio at draw time and smoothly taper only brighter linear samples. The new peaks were 57 and 14. The sideline retained a peak of seven on both paths and the contact core stayed unchanged. At 6 m/s the close sum declined from 1116 to 830 against direct 1133. Inspected all three high captures. Next make the cross-tier checks permanent and verify the other colour channels and return to direct rendering.
+
+## Cycle 5 · Projected colour masks and repeatable captures
+
+The existing close-only check passed the first sideline imbalance. Exercise direct, high and direct fallback with production materials, lights and three camera positions at two buffer scales. Project the true ball centre and test all RGB channels within 70% of its radius. Against the previous shader this gate failed at 60 versus 37 in the first shot. The revised shader passed all six and reproduced direct variation exactly after each fallback. The largest RGB core change was one level on the scaled sideline. Reviewed those browser frames and the approach and contact inserts. Set VFX_CAPTURE to an output filename prefix when running node tests/vfx/browser.mjs --court to save all twelve frames locally. TypeScript, 31 VFX tests, the motion preference checks and native point review passed. Next verify the release through the keyboard entry on the integrated branch.
