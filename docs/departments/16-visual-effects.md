@@ -227,3 +227,11 @@ Even with zero extra draws, both smaller reaction shots still allocated a bead m
 ## Cycle 8 · Re-entering a close-up
 
 A reset discarded the CPU projection even if the same geometry and pose returned. Weakly cache the twelve immutable sample matrices and vertex classification for each athlete, validating bind matrix, attribute identity and revision before reuse. GPU meshes still release. In a 24-preparation run, the first 900p shot read 40,581 indices. The following eleven and all twelve 1080p shots read zero indices. Repeated 1080p medians measured 0.2 ms. The 900p medians varied between 0.5 and 3.8 ms, so the tests check actual reads. All four captures matched. Twenty tests and TypeScript passed, including a zero-read rebind and a forced rescan after a 2 mm geometry edit. Next run the complete match, recovery and court suite on the combined work.
+
+# Replay continuity · sixth review
+
+Review measurements exercise the explicit VFX API. The main loop at a079f7d does not yet select a replay. Live play was checked separately on the preceding portrait work, with release passing 644 tests, seven skips, both entry sizes, recovery at tick 256 and resumption at tick 368. No review controls or UI are introduced here.
+
+## Cycle 1 · Holding a point
+
+A 3000 → 2800 → 2500 → 3000 tick review reset the live point. Crowd weight fell from 0.65 to zero and both athlete overlays vanished. Track the source and held live clocks separately. In Chromium the returned frame matched the original byte for byte, both layers returned and the weight recovered to 0.65. An ordinary live rewind still cleared it. Twenty-one tests and TypeScript passed. Next check early source frames for cues from later strikes.

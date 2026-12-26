@@ -69,13 +69,16 @@ export function createModule(ctx: StudioContext): VisualEffects {
     },
     frame(state) {
       if (disposed) return;
-      observe(state.tick);
+      // Explicit replay samples borrow the live scene. A backwards source
+      // tick here is a camera edit, not a restart of the match.
+      const reviewing = frame.playbackRate !== undefined;
+      if (!reviewing) observe(state.tick);
       frame.time = state.tick * DT;
       frame.camera = ctx.camera;
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;
       // The shutter must not project the post-contact vector into a paddle or table.
-      frame.ball = state.phase === 'rally' && state.tick > lastContact ? state.ball : undefined;
+      frame.ball = state.phase === 'rally' && (reviewing ? state.tick !== lastContact : state.tick > lastContact) ? state.ball : undefined;
       effects.update(frame);
       for (const athlete of athletes) athlete.update(frame);
     },

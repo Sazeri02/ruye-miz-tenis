@@ -149,3 +149,22 @@ it('keeps scuffs at a sliding sole and clears grains after landing', () => {
   expect(dust.count).toBe(0);
   fx.dispose!();
 });
+
+it('returns from an explicit backward replay without clearing the held point', () => {
+  const { fx, state, position, render } = fixture();
+  fx.event!({ kind: 'point', tick: 2900, side: 1, position, speed: 0 }, state);
+  state.phase = 'point';
+  render(3000);
+  expect(fx.crowd).toBeCloseTo(0.65);
+  fx.replay(0.1);
+  render(2800);
+  render(2500);
+  expect(fx.crowd).toBe(0);
+  fx.replay();
+  render(3000);
+  expect(fx.crowd).toBeCloseTo(0.65);
+  render(0);
+  render(3000);
+  expect(fx.crowd).toBe(0);
+  fx.dispose!();
+});
