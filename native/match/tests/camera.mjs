@@ -2,14 +2,11 @@
 // output to this program in an app tree containing the broadcast module.
 import assert from 'node:assert/strict'
 import { text } from 'node:stream/consumers'
-import { createServer } from 'vite'
+import { loadModules } from './release_modules.mjs'
 
 const lines = (await text(process.stdin)).split('\n').filter(line => line.startsWith('cut '))
 assert(lines.length > 0)
-const vite = await createServer({
-  server: { middlewareMode: true }, appType: 'custom',
-  optimizeDeps: { noDiscovery: true, include: [] }
-})
+const vite = await loadModules()
 try {
   const { planReplay } = await vite.ssrLoadModule('/src/broadcast/replay.ts')
   for (const line of lines) {

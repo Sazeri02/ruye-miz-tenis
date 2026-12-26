@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { text } from 'node:stream/consumers'
-import { createServer } from 'vite'
+import { loadModules } from './release_modules.mjs'
 import init from '../../../dist/wasm/studio.mjs'
 
 const rows = (await text(process.stdin)).split(/\r?\n/)
@@ -12,10 +12,7 @@ const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).s
 const calls = rows.filter(s => s.startsWith('call ')).map(s => s.slice(5).split(' ').map(Number))
 assert.equal(expected.length, 16)
 assert(calls.length >= decisions.length)
-const server = await createServer({
-  optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom'
-})
+const server = await loadModules()
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { captureScorecard } = await server.ssrLoadModule('/src/career/scorecard.ts')

@@ -2,7 +2,7 @@
 // real net service found, without depending on a specific opponent.
 import assert from 'node:assert/strict'
 import { text } from 'node:stream/consumers'
-import { createServer } from 'vite'
+import { loadModules } from './release_modules.mjs'
 import init from '../../../dist/wasm/studio.mjs'
 
 const rows = (await text(process.stdin)).trim().split(/\r?\n/)
@@ -15,10 +15,7 @@ assert.equal(rows.length, probes)
 assert.equal(rows.filter(row => row.startsWith('net ')).length, lets + faults)
 if (!lets || !faults) console.warn('No natural let/fault pair. Also run the controlled officiating test.')
 
-const server = await createServer({
-  optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom'
-})
+const server = await loadModules()
 try {
   const { PlayerInput } = await server.ssrLoadModule('/src/controls/input.ts')
   const { keyboardLayout } = await server.ssrLoadModule('/src/controls/devices.ts')
