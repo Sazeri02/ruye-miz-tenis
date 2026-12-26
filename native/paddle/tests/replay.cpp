@@ -29,6 +29,8 @@ void emit(const paddle::Contact& c) {
     if (c.hit) {
         emit(c.time);
         emit(c.faceWeight);
+        emit(c.normalImpulse);
+        std::printf("%d",int(c.frictionLimited));
         emit(c.point);
         emit(c.normal);
         emit(c.surfaceVelocity);
