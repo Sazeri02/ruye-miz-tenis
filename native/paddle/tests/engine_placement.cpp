@@ -2,6 +2,7 @@
 #include "ball/solver.hpp"
 #include "paddle/counter.hpp"
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 
 namespace {
@@ -31,7 +32,7 @@ PlayerState turn(PlayerState p) {
 int noHit=0,boundary=0,openedLow=0;
 double mirrorPeak=0;
 double distance=0, peak=0;
-int brushed=0, limited=0, limitedLow=0, unaltered=0;
+int opposed=0, brushed=0, limited=0, limitedLow=0, unaltered=0;
 double angularPeak=0,linearPeak=0,sudden=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
@@ -170,6 +171,7 @@ void measure(const Snapshot& before, const Snapshot& after, double spin) {
     const double expected=-cross(out.spin,v).y/std::hypot(v.x,v.z);
     peak=std::max(peak,std::abs(b->top-expected));
     check(std::abs(norm(out.spin)-norm({b->top,b->side,b->axial}))<1e-8);
+    opposed+=b->top*spin<0;
     wrong+=b->top*out.spin.x*v.z<0;
     world+=incoming.spin.x*out.spin.x<0;
     travel+=a->top*b->top<0;
@@ -307,23 +309,13 @@ void forecast() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     forecast();
     static_assert(engine::Features==31, "Run with full gameplay adapters");
     check(!paddle::spinFrame({{}, {0,3,0},{10,20,30}}));
     check(!paddle::spinFrame({{}, {0,0,1},{NAN,0,0}}));
-    // Same inputs as the reference service survey. Replay the real CPU
-    // decision and swing. Evaluate the actual sub-tick at the first return.
-    for (double hold : {0.,180.,360.}) for (int aim=0;aim<5;++aim)
-    for (double spin : {-1.,0.,1.}) for (unsigned seed=0;seed<16;seed+=2) {
+    const auto replay=[](InputCommand serve, unsigned seed) {
         ++trial;
-        InputCommand serve{};
-        serve.serve=true;
-        serve.aimX=aim==1 ? -.88 : aim==2 ? .88 : 0;
-        serve.aimZ=aim==3 ? -.88 : aim==4 ? .88 : 0;
-        const double base=.28+.72*hold/360;
-        serve.power=.76*(base-serve.aimZ*.25*(serve.aimZ<0 ? 1-base : base));
-        serve.spin=spin;
         engine::Components components;
         Snapshot state{};
         Events events{};
@@ -337,9 +329,46 @@ int main() {
             }
             if (state.phase==Phase::point) break;
         }
+    };
+    if (argc==2 && std::strcmp(argv[1],"--analog")==0) {
+        std::uint32_t state=128355;
+        const auto uniform=[&]() {
+            state=1664525u*state+1013904223u;
+            return state/4294967296.;
+        };
+        for (unsigned i=0;i<2000;++i) {
+            double theta=uniform()*(2*paddle::detail::pi);
+            if (theta>paddle::detail::pi) theta-=2*paddle::detail::pi;
+            const auto aim=paddle::detail::sinCos(theta);
+            const double radius=.88*std::sqrt(uniform());
+            InputCommand serve{};
+            serve.serve=true;
+            serve.aimX=radius*aim.sin;
+            serve.aimZ=radius*aim.cos;
+            const double base=.28+.72*uniform();
+            serve.power=.76*(base-serve.aimZ*.25*(serve.aimZ<0 ? 1-base : base));
+            serve.spin=2*uniform()-1;
+            replay(serve,16+2*i);
+        }
+    } else {
+        if (argc!=1) return 2;
+        // Same inputs as the reference service survey. Replay the real CPU
+        // decision and swing. Evaluate the actual sub-tick at the first return.
+        for (double hold : {0.,180.,360.}) for (int aim=0;aim<5;++aim)
+        for (double spin : {-1.,0.,1.}) for (unsigned seed=0;seed<16;seed+=2) {
+            InputCommand serve{};
+            serve.serve=true;
+            serve.aimX=aim==1 ? -.88 : aim==2 ? .88 : 0;
+            serve.aimZ=aim==3 ? -.88 : aim==4 ? .88 : 0;
+            const double base=.28+.72*hold/360;
+            serve.power=.76*(base-serve.aimZ*.25*(serve.aimZ<0 ? 1-base : base));
+            serve.spin=spin;
+            replay(serve,seed);
+        }
     }
     std::printf("receptions %d low %d heading errors %d world X reversals %d travel reversals %d peak %.3g rad/s\n",
                 total,low,wrong,world,travel,peak);
+    std::printf("original spin opposed to command %d\n",opposed);
     std::printf("direct %d low direct %d net %d max location error %.3g m\n",direct,lowDirect,blocked,distance);
     std::printf("opening 0.08 rad missing %d initial %d direct low %d mirror %.3g rad/s\n",
                 noHit,boundary,openedLow,mirrorPeak);

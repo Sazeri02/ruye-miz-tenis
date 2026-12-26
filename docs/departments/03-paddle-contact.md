@@ -721,3 +721,75 @@ Next, bound planned adjustments to the caller's available motion.
 
 The planner offered a full correction even when the caller had less motion available. Accept explicit upper limits for face elevation and added brush speed. 312 of 360 feasible at 0.08 rad and 0.5 m/s, 95 with both locked and 360 at full range. Browser serve 145 led to point 671.
 Next, replay analog service inputs through the native and WASM receiver.
+
+### Placement cycle 16 · Replay analog service inputs through the native and WASM receiver
+
+Only discrete keyboard commands could be reproduced from the public fixture. Add deterministic analog inputs and measure the original command sign. 4,000 mirrored records matched on pose decisions, landing and impulse. Peak spin difference 1.42e-14 rad/s. Browser serve 161 led to point 686.
+Next, verify with the integrating controller after adoption.
+
+### How the engine and AI can use the result
+
+1. At swing commitment, forecast a base stroke at the game's fixed step.
+   Supply the starting pose followed by one pose per tick, with at least
+   12 ticks of preparation and recovery around the contact tick. Apply
+   existing movement, reach and skill constraints in the forecast.
+2. Call `planCounter(startBall, path, actor, goal, maxSpeed)` once. Actor 0
+   aims toward negative Z and actor 1 toward positive Z. A missing result
+   means keep the original stroke. A plan is advisory. Preserve its motion
+   and contact tick in the rollback state only if adopting it.
+3. Call `plan.sample(basePose, tickOffset)` on each original forecast pose.
+   Do not feed the adjusted pose back into the base motion. Enforce the
+   live reach, speed and stroke limits and let ordinary collision decide the
+   result. Do not assign the preview's outgoing ball to the game. The
+   lower-level `counter` studies a single tick without validating the whole
+   swing. Neither helper reads future player input.
+4. `spinFrame` reports transverse topspin from horizontal travel. Positive
+   top contributes downward lift, side is world Y, and axial is along the
+   horizontal heading. A vertical flight has no reliable horizontal heading.
+   `CounterGoal::signedTop` sets a signed threshold in rad/s. Zero leaves
+   spin unconstrained. The 10 rad/s threshold, 5 cm inset, two perturbations
+   of 0.01 rad and movement ranges are exploratory parameters. They are
+   neither calibrated human limits nor difficulty presets.
+
+The search considers elevations in alternating 0.02 rad steps up to 0.24
+rad and vertical speed changes of 0.5 m/s up to 2 m/s in the requested
+direction. It stops at the first qualifying face hit. A rim or grip impact,
+an earlier competing event or inadequate room can rule out a plan. Net and
+tape first contacts fall outside the direct-landing objective even when a
+later bounce would be legal. A two-second forecast ignores future player
+contacts. Optional coarse screening can discard feasible angles and defaults
+off. No estimate bypasses exact evaluation. Two sampled perturbations do
+not prove stability over the entire angular interval.
+
+### Controller experiments outside this branch
+
+A local engine copy projected the unadjusted 33-tick far-side stroke using
+the current stance at commitment. It stored only the adjustment, base pose
+and contact tick, then reapplied live reach and the 8.5 m/s limit. The
+ball solver and AI commands were unchanged. Native and WASM replays used
+the same inputs. This separates achievable transfer from decision quality.
+
+The reference sweep originally had 188 of 360 far-half landings, including
+one after a net touch. Of 24 low contacts, 20 landed on the receiver's own
+half and four missed. The baseline had 84 spin signs opposed to the swing
+command, measured on the packet immediately after the receiving tick.
+
+With coarse screening and full motion available, the local controller
+landed all 360. Two returns still had the opposite sign when plans were
+infeasible. The short and deep keyboard serves led to backspin of
+26.99 rad/s and topspin of 13.37 rad/s respectively. With the tighter
+0.08 rad and 0.5 m/s budget it landed 312 and recorded 33 opposite signs.
+These are placement experiments, not proposed win rates.
+
+An additional 2,000 analog trials used separate even seeds 16 through
+4014 and the same power law. Uniform disk aim up to 0.88, continuous
+charge and spin replaced the discrete grid. The original engine landed
+1,314 with 310 opposite signs. The full adjustment landed 2,000 with
+zero opposite signs in this set. A perfect result here would make a poor
+difficulty policy. The CPU owner should preserve errors in anticipation,
+choice and execution. The extra sample and controller integration are
+private controller experiments. Run the public fixture with
+`bash native/paddle/tests/engine_placement.sh --analog` to replay the
+additional inputs and mirrored pose tests on the current engine. The
+fixture measures first surface, which excludes post-net landings and
+subsequent blade contacts.
