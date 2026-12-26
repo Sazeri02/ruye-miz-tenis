@@ -87,10 +87,11 @@ int main() {
             }
             if(!std::isfinite(test.energyError))return 2;
             energyError=std::max(energyError,test.energyError);
-            if (test.depth>depth) std::printf("depth %u k %d j %d %.8g\n",scenario.seed,k,j,test.depth);
             depth=std::max(depth,test.depth);
         }
     }
     std::printf("pressure: %d original stalls, %d perturbed, %d failed, %d unsettled, peak %d, energy %.4g J, penetration %.4g m\n",
                 baseline,total,failed,unsettled,peak,energyError,depth);
+    // A deciding rally can append point, game and match to this packet.
+    return failed || peak>13 || energyError>1e-9 || depth>1e-8;
 }

@@ -21,9 +21,9 @@ class Support {
     static constexpr double tolerance = 1e-6;
     static constexpr double collapse = 5e-5;
     // A fourth progressively closer blade return leaves little space
-    // for another resolved flight. Keep the extended envelope at or below
-    // one percent of the ball radius and local to the same witness.
-    static constexpr double persistent = 2e-4;
+    // for another resolved flight. Use a 0.25 mm envelope only after these
+    // contractions and require the same finite support.
+    static constexpr double persistent = 2.5e-4;
     bool opposed(const Contact& hit, double limit) const {
         if (!hit.hit || dot(normal_,hit.normal)>=0) return false;
         // A previous support plane extends beyond the net tape. Only
