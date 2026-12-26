@@ -1,6 +1,6 @@
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, clipKey, synthesize, type Cue } from './synthesis'
-import { renderSpace, type Space } from './space'
+import { prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -48,13 +48,15 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   let disposed = false
 
   let worker: Worker | undefined
+  let cancelFallback: (() => void) | undefined
   let ready = false
   let pending: Sound | undefined
   let expires = 0
   function install(space: Space) {
     worker?.terminate()
     worker = undefined
-    if (disposed) return
+    if (disposed || ready) return
+    cancelFallback = undefined
     const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
     ir.getChannelData(0).set(space.ir[0])
     ir.getChannelData(1).set(space.ir[1])
@@ -69,6 +71,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     pending = undefined
   }
 
+  function fallback() {
+    worker?.terminate()
+    worker = undefined
+    if (!disposed && !ready && !cancelFallback) cancelFallback = prepareSpace(ctx.sampleRate, install)
+  }
+
   if (background) {
     try {
       worker = new Worker(new URL('./space.worker.ts', import.meta.url), { type: 'module' })
@@ -80,10 +88,14 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
           }
         } else install(e.data)
       }
-      worker.onerror = () => { if (!disposed) install(renderSpace(ctx.sampleRate)) }
+      worker.onerror = event => {
+        event.preventDefault()
+        fallback()
+      }
+      worker.onmessageerror = fallback
       worker.postMessage(ctx.sampleRate)
     } catch {
-      install(renderSpace(ctx.sampleRate))
+      fallback()
     }
   } else install(renderSpace(ctx.sampleRate))
 
@@ -212,6 +224,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (disposed) return
     disposed = true
     worker?.terminate()
+    cancelFallback?.()
     if (ready) bed.stop()
     stopVoices()
     for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()

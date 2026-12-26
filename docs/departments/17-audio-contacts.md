@@ -67,3 +67,17 @@ for gestures that precede worker delivery. All 30 audio tests passed with
 a matching worker seed and bounded memory. Integrated Chromium keyboard
 point, release bundle and listening passed, peak −12.7 dBFS after the same
 conversion. Next check unsupported-worker behavior and peak room stability.
+
+## 6 · Browser fallback
+
+Missing or policy-blocked workers ran venue synthesis during unlock.
+Those Chromium cases took 395 and 291 ms and did not yield a frame. Use
+the same deterministic generators in cancellable message tasks when
+workers fail. A three-path rerun (missing, blocked, asynchronous error)
+showed 11.6/1.9/1.2 ms setup with 28/15/17 presentation frames before
+completion. Largest observed batches were 35.3/6.6/33.4 ms despite a 3 ms
+yield target, so this is not a hard budget. An earlier cold run had a
+123 ms gap. All eight generated channels matched the synchronous version
+sample by sample, cancellation passed and 31 audio checks passed. Release
+build and a keyboard point completed with no browser errors. Next profile
+and reduce scratch allocations on the fallback path.

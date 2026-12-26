@@ -95,7 +95,7 @@ function slide(out: Float32Array, random: () => number, loaded: boolean) {
 
 // Diffuse, speech-free spectator wash. Use independent seeds for each ear.
 // Crossfade the loop end into the preceding noise history at the start.
-export function audience(seed: number, seconds: number, loop: boolean) {
+export function* audience(seed: number, seconds: number, loop: boolean): Generator<void, Float32Array> {
   const overlap = loop ? BANK_RATE / 8 : 0;
   const count = Math.round(seconds * BANK_RATE);
   const data = new Float32Array(count + overlap);
@@ -105,6 +105,7 @@ export function audience(seed: number, seconds: number, loop: boolean) {
   let air = 0;
   let swell = 0;
   for (let i = 0; i < data.length; i++) {
+    if ((i & 4095) === 4095) yield;
     const white = random();
     low += 0.044 * (white - low);
     mid += 0.24 * (white - mid);
@@ -119,7 +120,17 @@ export function audience(seed: number, seconds: number, loop: boolean) {
   return data.subarray(overlap);
 }
 
+export function finish<T>(job: Generator<void, T>): T {
+  let part = job.next()
+  while (!part.done) part = job.next()
+  return part.value
+}
+
 export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
+  return finish(renderCue(cue, seed, hard))
+}
+
+export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void, Float32Array> {
   const random = noise(seed);
   const duration = { racket: 0.11, brush: 0.044, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
   const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
@@ -179,11 +190,12 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
     case 'applause': {
       // Separate spectators settle into different clap intervals. A minority
       // of close claps sit over a darker, more distant non-verbal wash.
-      const crowd = audience(seed + 12, duration.applause, false);
+      const crowd = yield* audience(seed + 12, duration.applause, false);
       let body = 0;
       let upper = 0;
       let lower = 0;
       for (let i = 0; i < out.length; i++) {
+        if ((i & 4095) === 4095) yield;
         body += 0.19 * (crowd[i]! - body);
         // A slow swell in the lower speech band behind the clapping.
         const t = i / BANK_RATE;
@@ -192,6 +204,7 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
         out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
       }
       for (let person = 0; person < 17; person++) {
+        yield;
         const step = 0.235 + 0.068 * random();
         const level = person < 3 ? 0.82 : 0.31 + 0.13 * random();
         const palm = 965 + 470 * random();
@@ -209,6 +222,7 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
       let far = 0;
       for (let i = 0; i < out.length; i++) {
         const t = i / BANK_RATE;
+        if ((i & 4095) === 4095) yield;
         near += 0.65 * (out[i]! - near);
         far += 0.51 * (near - far);
         out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
@@ -217,11 +231,15 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
   }
   let peak = 0;
   for (let i = 0; i < out.length; i++) {
+    if ((i & 4095) === 4095) yield;
     const fade = Math.min(1, i / 5, (out.length - 1 - i) / 300);
     out[i] = out[i]! * fade;
     peak = Math.max(peak, Math.abs(out[i]!));
   }
-  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = out[i]! / peak;
+  if (peak > 0) for (let i = 0; i < out.length; i++) {
+    if ((i & 4095) === 4095) yield;
+    out[i] = out[i]! / peak;
+  }
   return out;
 }
 
