@@ -30,6 +30,12 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   expect(head.children).toHaveLength(0);
   fx.resize!(1280, 720, 1);
   render(0);
+  expect(head.children).toHaveLength(0);
+  for (let tick = 1; tick <= 2; tick++) {
+    fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
+    render(tick);
+    if (tick === 1) expect(head.children).toHaveLength(0);
+  }
   const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const sites: Vector3[] = [];
   for (let i = 0; i < detail.count; i++) {
@@ -42,7 +48,7 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   }
   expect(new Set(sites.map(p => p.y.toFixed(4))).size).toBeGreaterThan(6);
   expect(detail.visible).toBe(false);
-  for (let tick = 1; tick <= 8; tick++)
+  for (let tick = 3; tick <= 8; tick++)
     fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
   state.phase = 'point';
   render(8);
@@ -104,16 +110,16 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(true);
   expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
   fx.reset();
-  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(false);
-  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(false);
+  expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
+  expect(head.getObjectByName('vfx.skinSweat')).toBeUndefined();
   for (let n = 1; n <= 7; n++)
     fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: n * 120 }, state);
+  render(934);
   const drops = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const radius = (id: number) => {
     drops.getMatrixAt(id, shifted);
     return new Vector3().setFromMatrixScale(shifted).x;
   };
-  render(934);
   expect(drops.count).toBe(6);
   render(935);
   expect(drops.count).toBe(7);

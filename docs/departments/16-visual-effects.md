@@ -193,3 +193,9 @@ A drive at x = 0.927 m and 12 m/s beside a post brightened 70 samples on the pos
 ## Cycle 9 · Economy rendering
 
 In the keyboard-served WASM trial the live buffer fell from 640×360 to 512×288. Freezing the same 5.35 m/s sideline shot at the smaller size measured a shutter weight of 0.031 and zero changed samples. Use display height for the motion threshold during upscaling, limited to 1.6 times the buffer height. The 65–100% sweep now holds weight 0.694 and changes 1–5 samples. The economy tier changes four with a six-level peak. Inspected 65%, 85% and full renders. Twenty VFX tests and TypeScript passed including an extreme downscale cutoff. The cycle 8 release passed 401 tests with two skips, desktop/mobile entry and WebGL restoration at tick 288 followed by tick 400. Next check the same live rally from the portrait angle and repeat exact-head validation.
+
+# Broadcast detail and frame cost · fifth review
+
+## Cycle 1 · Dry athlete setup
+
+The first desktop frame eagerly scanned both match rigs and created four hidden skin meshes with 996 source triangles. Across 16 fresh VFX mounts this step measured a 5.2 ms median in Chromium. Gate binding on the exertion envelope and free inactive geometry at reset. Zero hidden meshes now exist before exertion and after reset. The first-update median fell below timer precision. Five browser captures covering dry, active, angled, rear and reset frames matched byte for byte. The active athlete still uses two draws without clearcoat. Twenty tests and TypeScript passed. Next check the first qualifying stroke while the subject is still distant.

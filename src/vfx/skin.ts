@@ -160,6 +160,10 @@ export function athleteDetail(scene: Scene, side: number) {
     const dt = Math.max(0, now - time);
     return load * Math.exp(-dt / 90) - pending * Math.exp(-dt / 0.8);
   }
+  function unbind() {
+    binding?.dispose();
+    geometry = binding = undefined;
+  }
   return {
     strike(now: number, speed: number) {
       if (!skin?.isSkinnedMesh || now <= time || !Number.isFinite(now + speed)) return;
@@ -172,11 +176,9 @@ export function athleteDetail(scene: Scene, side: number) {
     update(frame: EffectsFrame) {
       // Resize and media preferences are only known on the first frame.
       // Avoid scanning a whole rig for a layer that will never be visible.
-      if (frame.lowPower || frame.reducedMotion) {
-        binding?.dispose();
-        geometry = binding = undefined;
-        return;
-      }
+      // Even the maximum effort of one stroke is below the visible
+      // threshold. Wait for a qualifying rally before scanning either rig.
+      if (frame.lowPower || frame.reducedMotion || load < 0.16) return unbind();
       // The character module swaps compact and full skin buffers in place.
       // Keep exertion, but never reuse sample sites from a different surface.
       if (skin?.isSkinnedMesh && geometry !== skin.geometry) {
@@ -187,10 +189,10 @@ export function athleteDetail(scene: Scene, side: number) {
       binding?.update(frame, level(frame.time));
     },
     reset() {
-      binding?.hide();
+      unbind();
       time = -Infinity;
       load = pending = 0;
     },
-    dispose() { binding?.dispose(); },
+    dispose: unbind,
   };
 }
