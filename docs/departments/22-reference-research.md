@@ -1,0 +1,13 @@
+# Department 22 · Reference research
+
+## 01 · Frame integrity
+
+The first risk was treating a nominal frame rate as a clock. Added a sequential decoder
+with an interval histogram, cut candidates and per-frame CSV. Tested via both command
+line modes using a generated, variable-cadence clip. Two tests pass. All 30 frames
+appear in order, with 28 intervals of 40 ms and one of 60 ms, last PTS 1.18 s.
+The only flagged cut was the scripted change at frame 25. No input name in JSON.
+
+These figures are synthetic test evidence. Source decoding is pending private access.
+No footage-derived calibration is claimed. Next, measure table perspective with
+independent control points and bound sensitivity to corner annotation errors.
