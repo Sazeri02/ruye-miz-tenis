@@ -358,3 +358,13 @@ test('a standalone draw can launch through the same adapter without a new circui
   expect(match.ids).toEqual(['p8', 'p1'])
   expect(observer.activeMatchId).toBe(match.id)
 })
+
+test('a failed host check blocks launch and preserves the empty slot', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage, key: 'probe' })
+  await expect(session.checkHost()).rejects.toThrow()
+  await expect(session.start('Rin')).rejects.toThrow('Check tournament host')
+  expect(storage.getItem('probe')).toBeNull()
+  expect(calls).toEqual([])
+})

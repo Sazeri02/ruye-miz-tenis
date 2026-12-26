@@ -99,7 +99,15 @@ try {
     }
     let problem = null
     try { await session.checkHost() } catch (e) { problem = e.message }
-    return { problem, phase: session.phase, paused: document.querySelector('canvas').dataset.paused }
+    if (problem) {
+      const rejection = await session.start('Unsupported').catch(e => e.message)
+      if (!session.hostError || session.phase !== 'blocked' || !rejection.includes('Check tournament host') ||
+          session.tour || localStorage.getItem('rmt.tournament.v1')) throw Error('Failed probe still launched')
+      session.dispose()
+      // Test a separate callback-only session on the calibration shell.
+      window.session = openTournament(root, window.menuActions, { otherTable() { throw Error('No rival jobs') } })
+    }
+    return { problem, phase: window.session.phase, paused: document.querySelector('canvas').dataset.paused }
   })
   assert.equal(capability.phase, 'empty')
   assert.equal(capability.paused, 'true')

@@ -152,6 +152,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
   let active: PlayerMatch | null = null
+  let hostError: string | null = null
   let matchError: string | null = null
   let playing: AbortController | null = null
   let disposed = false
@@ -180,6 +181,11 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (pending || active || observer?.activeMatchId || preparing.has(observer!)) throw new Error('Match already active')
   }
 
+  function launchable() {
+    idle()
+    if (hostError) throw new Error('Check tournament host before launching')
+  }
+
   function reserve() {
     const operation = pending = new AbortController()
     preparing.set(observer!, operation)
@@ -198,7 +204,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   }
 
   async function resume() {
-    idle()
+    launchable()
     if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
     if (unsupported()) throw new Error('This host requires best of five')
@@ -263,7 +269,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   return {
     get phase() {
-      if (saveError) return 'blocked'
+      if (saveError || hostError) return 'blocked'
       if (pending) return 'preparing'
       if (active) return 'playing'
       if (matchError) return 'interrupted'
@@ -284,11 +290,16 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         await worker.check(gate)
         gate.throwIfAborted()
         live()
+        hostError = null
+      } catch (error) {
+        if (!gate.aborted) hostError = error instanceof Error ? error.message : 'Host unavailable'
+        throw error
       } finally {
         release(operation)
         notify()
       }
     },
+    get hostError() { return hostError },
     get matchError() { return matchError },
     get saveError() { return saveError },
     /** Re-read only if the menu has no local tournament to lose. */
@@ -327,7 +338,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       }
     },
     async start(name: string, startsAt = Date.now()) {
-      idle()
+      launchable()
       if (tour || loaded.status !== 'empty') throw new Error('Tournament slot occupied or unreadable')
       tour = invitation(name, startsAt)
       checkpoint()
@@ -335,7 +346,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     },
     /** Explicitly replace a finished season. Keep the old tour if the write fails. */
     async newSeason(name: string, startsAt = Date.now()) {
-      idle()
+      launchable()
       if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
       const next = invitation(name, startsAt)
       const result = slot.replace(next)
@@ -345,7 +356,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     },
     resume,
     async nextEvent() {
-      idle()
+      launchable()
       if (!tour || saveError) throw new Error('No settled event')
       if (unsupported()) throw new Error('This host requires best of five')
       tour.nextEvent()
