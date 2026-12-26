@@ -55,3 +55,9 @@ CAREER_STREAM=build/career/events.jsonl node tests/career/browser.cjs
 ```
 
 Next, check the actual app and controls loading path and address any integration mismatch.
+
+## Cycle 7 · Host-to-UI activation
+
+Cycle 6 commit `581d5082af83ae7ae172a1294a559775c72de8f9`. The host constructed the module without exposing its instance to UI. A fresh module would have been disconnected from match events. Use `careerFor(ctx.root)` in UI after host registration. Subscribe on the same root to `careerchange` for changes to the current fixture or career. A remount invalidates the old binding. For single-player mode use `launchCareerMatch(ctx.root, actions)` with the host's `restart` and `setPaused` callbacks. It arms the fixture, requests the reset and resumes. Show the returned fixture's names in the UI. Call `leaveMatch()` before switching to exhibition. Active career input should follow controls and precede animation sampling.
+
+In a local run of architecture's actual `createLoop` from `cd4afabaf98e3349f9f7410d892c459803bf8ae9` with a replay of cycle 6 native events, 796 ticks produced one 3–2 win and five change notifications (creation, two sessions, launch and settlement). Power scaled from 1 to 0.9 through tick 655 only. `npm test` passed 21/21, production build and Chromium recovery passed. Actual menu buttons require UI integration. Next, inspect long-running training and player progression for a stagnant endgame.

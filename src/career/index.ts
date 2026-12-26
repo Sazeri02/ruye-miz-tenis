@@ -29,6 +29,33 @@ export interface CareerModule extends StudioModule {
   leaveMatch(): void
 }
 
+const instances = new WeakMap<HTMLElement, CareerModule>()
+
+/** UI receives the same root as the host. Never instantiate a second career to reach it. */
+export function careerFor(root: HTMLElement) {
+  return instances.get(root)
+}
+
+export interface MatchActions {
+  restart(): void
+  setPaused(paused: boolean): void
+}
+
+/** Request a fresh match at the next frame boundary through the app's own controls. */
+export function launchCareerMatch(root: HTMLElement, actions: MatchActions): Fixture {
+  const career = careerFor(root)
+  if (!career) throw new Error('Career module unavailable')
+  const fixture = career.beginMatch()
+  try {
+    actions.restart()
+    actions.setPaused(false)
+    return fixture
+  } catch (error) {
+    career.leaveMatch()
+    throw error
+  }
+}
+
 function browserStorage(ctx: StudioContext) {
   try { return ctx.root.ownerDocument.defaultView?.localStorage } catch { return undefined }
 }
@@ -40,14 +67,23 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
   let active: Fixture | null = null
+  let disposed = false
   let drawBound = false
+  let lastInputTick = -1
+  function ensureMounted() {
+    if (disposed) throw new Error('Career module disposed')
+  }
+  function notify() {
+    if (ctx.root?.dispatchEvent) ctx.root.dispatchEvent(new Event('careerchange'))
+  }
   let scoringError: string | null = null
   let capture = captureScorecard()
   function update(next: CareerSave) {
     save = next
     status = journal?.checkpoint(next) ?? 'unavailable'
+    notify()
   }
-  return {
+  const module: CareerModule = {
     get state() { return save?.state ?? null },
     get active() { return active },
     get status() { return status },
@@ -57,36 +93,45 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       return exportCareer(save)
     },
     recover(encoded) {
+      ensureMounted()
       if (save) throw new Error('Career slot occupied')
       const restored = importCareer(encoded)
       status = journal?.checkpoint(restored, true) ?? 'unavailable'
       if (status === 'conflict') throw new Error('Career changed in another tab')
       save = restored
+      notify()
     },
     start(player) {
+      ensureMounted()
       if (save || status === 'corrupt') throw new Error('Career slot occupied')
       update(startCareer(player))
     },
     train(practice) {
+      ensureMounted()
       if (!save) throw new Error('Create a player first')
       update(advance(save, practice))
     },
     beginMatch() {
+      ensureMounted()
       const fixture = save && nextMatch(save.state)
       if (!fixture || active) throw new Error('Fixture unavailable')
       scoringError = null
       capture = captureScorecard()
       drawBound = false
       active = fixture
-      return active
+      lastInputTick = -1
+      notify()
+      return fixture
     },
     beginDrawMatch(draw) {
+      ensureMounted()
       if (active || !save) throw new Error('Fixture unavailable')
       const binding = drawFixture(save.state, draw)
       if (!binding) throw new Error('Waiting for the bracket')
       scoringError = null
       drawBound = true
       active = binding.fixture
+      notify()
       return {
         ...binding,
         onRecorded() {
@@ -97,9 +142,16 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
         }
       }
     },
-    leaveMatch() { active = null },
-    input(command) {
+    leaveMatch() {
       if (!active) return
+      active = null
+      notify()
+    },
+    input(command, state) {
+      if (!active) return
+      // The host can restart between frames after an abandoned partial match.
+      if (!drawBound && state.tick < lastInputTick) capture = captureScorecard()
+      lastInputTick = state.tick
       // Only constrain the player's command. Physics and contact remain native.
       const { power, spin, footwork, precision } = active.attributes
       command.power *= 0.7 + 0.3 * power / 99
@@ -116,6 +168,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
         scoringError = error instanceof Error ? error.message : 'Invalid scoring stream'
         // A broken stream must not affect the render loop or advance the bracket.
         active = null
+        notify()
         return
       }
       if (!outcome) return
@@ -123,6 +176,15 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       active = null
       update(next)
     },
-    dispose() { active = null }
+    dispose() {
+      active = null
+      disposed = true
+      if (ctx.root && instances.get(ctx.root) === module) instances.delete(ctx.root)
+    }
   }
+  if (ctx.root) {
+    instances.get(ctx.root)?.dispose?.()
+    instances.set(ctx.root, module)
+  }
+  return module
 }
