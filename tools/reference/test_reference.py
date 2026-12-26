@@ -67,6 +67,22 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(sum(int(r["cut_candidate"]) for r in rows), 1)
 
 
+    def test_track(self):
+        rows = list(csv.DictReader(io.StringIO(
+            run_cli("track.py", self.path, "0", "29", "--diameter", "6"))))
+        self.assertEqual(len(rows), 30)
+        for i, state in [(0,"initial"), (9,"missing"), (10,"missing"),
+                         (12,"ambiguous"), (25,"cut")]:
+            self.assertEqual(rows[i]["state"], state)
+            self.assertEqual((rows[i]["u"], rows[i]["v"]), ("",""))
+        measured = [r for r in rows if r["state"] == "candidate"]
+        self.assertEqual(len(measured), 25)
+        for r in measured:
+            self.assertAlmostEqual(float(r["u"]), 202+9*int(r["frame"]))
+            self.assertAlmostEqual(float(r["v"]), 190)
+        self.assertEqual(float(rows[15]["elapsed_s"]), .62)
+
+
 def camera_fixture():
     # Independent projection using a look-at basis in studio world coordinates.
     pos = np.array([1.2, 3.5, 7.1])

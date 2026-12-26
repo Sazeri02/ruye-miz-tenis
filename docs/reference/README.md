@@ -66,3 +66,23 @@ uniform perturbations of each corner coordinate at the chosen bound. It excludes
 systematic crop, camera-model and annotation bias and is not a confidence interval.
 Check all four parameter ranges before tuning camera distance or zoom. Never
 intersect the airborne ball with the table plane to infer a 3D trajectory.
+
+## Review a ball track
+
+```sh
+python -B tools/reference/track.py "$VIDEO" 0 29 --diameter 6 > "$PRIVATE/candidates.csv"
+```
+
+Replace the inclusive frame indices with a reviewed, stationary shot. Measure
+the visible diameter in pixels at that depth. Iterate for long depth changes.
+The detector retains bright connected components that gained ≥30 gray levels
+and match the size filter. The output includes elapsed seconds, candidate count,
+centroid (u,v) in pixels, bounding box width and height, and changed-pixel area.
+Time zero remains the start of the video even when the range starts later.
+
+A unique candidate can still be clothing or a graphic. Reject false positives by
+reviewing the original frame and its neighbors. A missing observation has no
+coordinates. Causes include low contrast, occlusion, stationary ball, overlap,
+motion blur, cuts and competing highlights. Keep gaps through scoring and label
+occlusion only if confirmed by review. This detector cannot recover depth, spin
+or contact timing independently.

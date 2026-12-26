@@ -23,3 +23,12 @@ gave a vertical field range of 22.85°–24.41° around the fixture's 23.64° va
 These numbers demonstrate sensitivity only. Initial frontend build passed, while
 the baseline Vitest command found zero tests. Next, distinguish moving ball
 candidates from static lines and explicitly represent gaps.
+
+## 03 · Ball observations
+
+Whole-frame change did not localize the ball. Added a temporal contrast and size
+filter for selected shots. Five CLI and geometry tests pass. On the artificial
+30-frame sequence, 25 of 26 eligible visible locations were recovered at zero
+centroid error. The first frame and cut were excluded. Both hidden frames were
+blank. At frame 12 a white marking split the ball into two competing components.
+Next, test a narrowly constrained repair and challenge it with a second moving dot.
