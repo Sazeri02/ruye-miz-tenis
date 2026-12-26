@@ -1,6 +1,6 @@
 import type { Placement } from './placement'
-import type { Difficulty } from './balance'
-import { drills, type Challenge, type Drill, type Result } from './practice'
+import { difficulties, type Difficulty } from './balance'
+import { blockSize, drills, practiceGoal, type Challenge, type Drill, type Result } from './practice'
 
 interface RecordCard {
   blocks: number
@@ -67,5 +67,36 @@ export function createProgression() {
   function read(level: Difficulty) {
     return drills.map(drill => ({ drill, ...card(level, drill) }))
   }
-  return { read, record, challenge }
+  function serialize() {
+    const entries = difficulties.flatMap(difficulty => read(difficulty)
+      .filter(entry => entry.blocks > 0)
+      .map(entry => ({ difficulty, ...entry })))
+    return JSON.stringify({ version: 1, entries })
+  }
+
+  function restore(text: string): boolean {
+    if (typeof text !== 'string' || text.length > 8192) return false
+    let data
+    try { data = JSON.parse(text) } catch { return false }
+    if (data?.version !== 1 || !Array.isArray(data.entries) ||
+        data.entries.length > difficulties.length * drills.length) return false
+
+    const restored = new Map<string, RecordCard>()
+    for (const entry of data.entries) {
+      if (!entry || !difficulties.includes(entry.difficulty) || !drills.includes(entry.drill)) return false
+      const { difficulty, drill, blocks, best, consecutivePasses, mastered } = entry
+      const key = difficulty + '/' + drill
+      if (restored.has(key) || !Number.isSafeInteger(blocks) || blocks < 1 ||
+          !Number.isInteger(best) || best < 0 || best > blockSize ||
+          !Number.isSafeInteger(consecutivePasses) || consecutivePasses < 0 ||
+          consecutivePasses > blocks || typeof mastered !== 'boolean') return false
+      if ((mastered || consecutivePasses > 0) && best < practiceGoal(drill)) return false
+      if ((mastered && blocks < 2) || (!mastered && consecutivePasses >= 2)) return false
+      restored.set(key, { blocks, best, consecutivePasses, mastered })
+    }
+    cards.clear()
+    for (const [key, entry] of restored) cards.set(key, entry)
+    return true
+  }
+  return { read, record, challenge, serialize, restore }
 }

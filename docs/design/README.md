@@ -192,3 +192,11 @@ keyboard states with no footwork. Recheck after movement or strike tuning.
 On this particular opening, reducing loop spin with the existing backspin trim
 restored a usable return. Investigate across more incoming heights before
 changing any default. Controls and engine own the stroke bindings and response.
+
+## Moving a training record between arenas
+
+Call `exportProgress()` for a compact versioned JSON string containing completed
+practice cards only. At session setup, `restoreProgress(text)` replaces these
+records as one operation and enters a fresh match. On invalid data it returns
+false and leaves the current session unchanged. Neither live rallies, partial
+blocks, scores nor external player identifiers are included. The host owns storage.

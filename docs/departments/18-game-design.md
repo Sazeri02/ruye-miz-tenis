@@ -158,3 +158,13 @@ fixture supports `--menu`. 44 tests passed. Standalone and isolated integrated
 builds passed, with a 523 kB Vite bundle warning in the latter. The 2,232-stroke
 calibration reproduced the prior loop result on the updated peers. Next, check
 whether settings and results survive a full arena replacement.
+
+## 15 · Transfer earned progress between arenas
+
+At deaf2e0 arena replacement lost earned skills. Add a versioned record of
+completed cards and validate it fully before restoring. No external persistence
+is assumed. All 46 tests and production build passed. On the cycle 14 browser
+fixture, 20 separately reset WASM returns replayed on a continuous event clock
+produced two perfect depth blocks. A new arena restored mastery from 126 bytes
+with no active block. Invalid records left existing data unchanged. Next, check
+old and malformed records against all difficulty and skill combinations.

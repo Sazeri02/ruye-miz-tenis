@@ -22,7 +22,8 @@ const plans = {
   touch: { title: 'Take off the pace', cue: 'Land the first bounce close to the net.', goal: 6 },
   switch: { title: 'Change direction', cue: 'Alternate deep corners. Recover to the centre.', goal: 5 },
 } as const
-const blockSize = 10
+export const blockSize = 10
+export function practiceGoal(drill: Drill) { return plans[drill].goal }
 
 export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness'], challenge: Challenge = 'build'): Target {
   switch (drill) {

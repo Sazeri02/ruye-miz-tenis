@@ -32,6 +32,13 @@ export function createModule(ctx: StudioContext) {
   }
 
   const api = {
+    exportProgress: progression.serialize,
+    restoreProgress(text: string) {
+      if (!progression.restore(text)) return false
+      activeDrill = undefined
+      restart()
+      return true
+    },
     configure(raw: unknown, drill?: Drill) {
       if (drill !== undefined && !drills.includes(drill)) throw new RangeError('Unknown practice drill')
       settings = resolveSettings(raw, drill !== undefined)
