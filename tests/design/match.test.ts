@@ -451,3 +451,43 @@ test('a third ball that clips the tape and lands is legal and a tied diagnosis s
   })
   expect(read().thirdBallAdvice?.cue).not.toMatch(/net|deeper/)
 })
+
+function serviceCollapse(received: number, receiveWins: number, options: {
+  level?: Difficulty, unknown?: boolean, winner?: Side
+} = {}) {
+  const { send, read } = match(options.level)
+  for (let i = 0; i < 18; i++) {
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, -0.6)
+    send('paddle', 1)
+    send('table', 0, 1)
+    send('point', 1)
+  }
+  for (let i = 0; i < received; i++) {
+    if (!options.unknown) send('serve', 1)
+    send('point', i < receiveWins ? 0 : 1)
+  }
+  expect(read().suggestedDifficulty).toBeNull()
+  send('match', options.winner ?? 1)
+  return read()
+}
+
+test.each([
+  [16, 2, 'club'], [16, 3, null], [17, 2, 'club'], [18, 3, 'club'], [18, 4, null],
+  [15, 0, null], [18, 9, null],
+] as const)('distinguish a broader mismatch with %d receives and %d wins', (played, wins, expected) => {
+  const report = serviceCollapse(played, wins)
+  expect(report.suggestedDifficulty).toBe(expected)
+  expect(report.thirdBallAdvice === null).toBe(expected !== null)
+  expect(report.followUp.serving.thirdBallLosses).toBe(18)
+  expect(report.fullMatch).toEqual({ played: played + 18, wins })
+})
+
+test('missing roles, contradictory official wins and the lowest level cannot trigger relief', () => {
+  for (const settings of [{ level: 'club' }, { unknown: true }, { winner: 0 }] as const) {
+    expect(serviceCollapse(18, 1, settings).suggestedDifficulty).toBeNull()
+  }
+  expect(serviceCollapse(18, 1, { level: 'club' }).thirdBallAdvice?.server).toBe(0)
+  expect(serviceCollapse(18, 1, { level: 'elite' }).suggestedDifficulty).toBe('advanced')
+})

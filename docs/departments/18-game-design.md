@@ -808,3 +808,7 @@ An Arrow Down tap on the wide app produced a longer bounce that the former eithe
 ## Difficulty 1 · Split service roles
 
 PR #96 release validation passed on 37cd949 with 885 release QA tests and three skips. The production browser checked desktop, portrait, pause and restart. The old service comparison showed only overall scores. Add --pressure to measure 16 seeds per service choice and score receiving points independently. On 80 WASM matches the stationary player lost every match 0–3. Of 25 with concentrated third-ball losses and a strong separate deficit on receive, 21 withheld a lower-level suggestion. Next test a conservative independent receiving check.
+
+## Difficulty 2 · Check the opposite role
+
+The opening guard blocked 21 strong receiving deficits because removing third-ball losses left fewer than 20 points. Require 16 or more official receiving points, a deficit larger than 2.576 times the square root of their count, and agreement between the current and pooled result. This can only offer one lower step. All 47 match tests passed after four failed before the change. Replaying 80 WASM matches gave 72 lower suggestions instead of 51 and none higher. All 25 broad deficits were recognized. The 72 native rematch results matched byte for byte. Next measure false suggestions with a controlled single weakness.

@@ -53,6 +53,8 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
   let lastPointTick = -1
   let played = 0
   let winsTotal = 0
+  let received = 0
+  let receivedWins = 0
   let complete = false
   let wonMatch = false
   const pointLog: number[] = []
@@ -91,6 +93,10 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
         if (played < maxPooledPoints) pointLog.push(2 * event.tick + event.side)
         played++
         if (current.won) winsTotal++
+        if (current.server === 1) {
+          received++
+          if (current.won) receivedWins++
+        }
         points.push(current)
         if (points.length > windowSize) points.shift()
         current = newPoint()
@@ -117,13 +123,21 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     // A win on game count can coexist with a deficit on point count. Require
     // both the official result and this match's points to support the change.
     const serviceAdvice = complete ? openings.read(wonMatch ? 0 : 1, played, winsTotal) : null
-    const thirdBallAdvice = complete && !serviceAdvice
+    const followUpIssue = complete && !serviceAdvice
       ? openings.thirdBallAdvice(wonMatch ? 0 : 1, played, winsTotal) : null
-    const candidate = difficultySample && !serviceAdvice && !thirdBallAdvice && !repeated && !history.at(-1)?.suggested
+    // A 0–3 loss can leave fewer than 20 points after removing a service
+    // pattern. Check the independent receiving role across the full match.
+    // Only offer a lower level if both the current and pooled margins agree.
+    const receiveDeficit = followUpIssue?.server === 0 && !wonMatch && received >= 16 &&
+      received - 2 * receivedWins > 2.576 * Math.sqrt(received) &&
+      recommend(level, winsTotal, played) !== null
+    const candidate = difficultySample && !serviceAdvice && (!followUpIssue || receiveDeficit) &&
+      !repeated && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1
     const supported = candidate && sign * (2 * winsTotal - played) > 0 &&
       sign * (difficulties.indexOf(candidate) - difficulties.indexOf(level)) > 0
+    const thirdBallAdvice = supported ? null : followUpIssue
     const wins = points.filter(p => p.won).length
     const misses = points.filter(p => p.missed).length
     const returns = points.reduce((sum, p) => sum + p.returns, 0)
