@@ -1,3 +1,4 @@
+import { floorInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
 import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
@@ -436,6 +437,16 @@ describe('tournament venue', () => {
     expect(lit()).toEqual([0, 6, 0, 6])
   })
 
+  it('keeps the single matte side print contained and clear of the table', () => {
+    expect(sideMark.width * sideMark.height).toBeLessThan(2.5)
+    expect(sideMark.x - sideMark.height / 2).toBeGreaterThan(TABLE.width / 2)
+    expect(floorInk(1.6, 0.753)).toBeCloseTo(0.54, 4)
+    expect(floorInk(-1.6, 0.753)).toBe(1)
+    for (const s of [-1, 1]) {
+      expect(floorInk(1.6, s * 0.89)).toBe(1)
+      expect(floorInk(1.6 + s * 0.28, 0)).toBe(1)
+    }
+  })
   it('grounds the feet and releases the procedural map on teardown', () => {
     const { arena, batch } = mount()
     const mat = batch('floor').material as MeshStandardMaterial

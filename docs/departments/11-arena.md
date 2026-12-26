@@ -229,3 +229,9 @@ In the 1280×720 graphite probe a fixed patch at x570–714 y510–524 by the de
 The old material offset its four dye transitions by half a roll from the nearest weld. Built five 1.68 m lanes centred across the court with four subdued welds. An overhead #mat render exposed 393 pixels below 70 grey where highlighted map samples wrapped to zero. Clamped the linear intensity and added a test spanning the full width of the vinyl.
 
 The same 1280×720 probe now has zero pixels below 70 and a minimum of 90. All four seams pass averaged column tests. Inspected the 640×360 entry without dotted lines, matched six camera cuts, and passed typecheck and 23 tests. Next, lay a restrained original event mark into the foreground roll without changing floor height or friction.
+
+## Floor 03 · Event mark
+
+The wide and portrait entries had a bare foreground. Applied one original monochrome split-stripe RMT mark to the physical floor material. Its envelope is 1.76 × 0.54 m beside the table, below the 2.5 m² side limit of ITTF 3.2.5.5. The table, ground plane, friction, player positions and collision shapes are unchanged.
+
+At 640×360 the mark sits near x252–385 under the table, clear of the HUD. Verified full 1280×720 and portrait 390×844 browser entries. Typecheck, 24 tests and six camera cuts passed. No extra geometry or draw. The mark is softer than the board type at 1280×720, with the R stem taking about five pixels to reach its interior grey value. Next, separate ink sampling density from the floor grain.

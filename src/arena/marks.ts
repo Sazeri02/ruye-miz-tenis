@@ -3,7 +3,7 @@ import type { Parts } from './batches'
 // A bespoke stroke alphabet cut into physical LED bars. Coordinates are
 // normalized to cap height. No raster or third-party type asset.
 type Path = [number, number][]
-const letters: Record<string, Path[]> = {
+export const letters: Record<string, Path[]> = {
   R: [
     [
       [0, 0],
@@ -17,6 +17,16 @@ const letters: Record<string, Path[]> = {
     [
       [0.34, 0.5],
       [0.73, 0],
+    ],
+  ],
+  T: [
+    [
+      [0, 1],
+      [0.7, 1],
+    ],
+    [
+      [0.35, 1],
+      [0.35, 0],
     ],
   ],
   U: [

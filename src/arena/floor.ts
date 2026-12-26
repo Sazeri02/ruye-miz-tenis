@@ -1,3 +1,4 @@
+import { floorInk } from './floorPrint'
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial } from 'three'
 import { COURT } from './court'
 
@@ -27,6 +28,7 @@ export function sportsFloor() {
     const groove = 0.106 * Math.exp(-sq(weld / 0.014))
     const shoulder = 0.024 * Math.exp(-sq((Math.abs(weld) - 0.026) / 0.013))
     return {
+      worldX,
       // The official and towel stations are on opposite court edges.
       desk: 0.52 * fall(worldX + COURT.width / 2 - 0.616, 0.036, 0.072),
       toe: 0.63 * fall(worldX + COURT.width / 2 - 0.479, 0.193, 0.046),
@@ -41,7 +43,8 @@ export function sportsFloor() {
   })
   let seed = 11
   for (let row = 0; row < height; row++) {
-    const z = Math.abs(((row + 0.5) / height - 0.5) * h)
+    const worldZ = (0.5 - (row + 0.5) / height) * h
+    const z = Math.abs(worldZ)
     const foot = Math.exp(-sq((z - 0.745) / 0.065))
     const bar = Math.exp(-sq((z - 0.745) / 0.123))
     const table = Math.exp(-sq(z / 1.33))
@@ -56,11 +59,12 @@ export function sportsFloor() {
       const contact = props * (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
+      const ink = floorInk(c.worldX, worldZ)
       const i = 4 * (row * width + col)
       pixels[i] =
         pixels[i + 1] =
         pixels[i + 2] =
-          Math.round(255 * Math.min(1, dye * c.strip * contact * border))
+          Math.round(255 * Math.min(1, ink * dye * c.strip * contact * border))
       pixels[i + 3] = 255
     }
   }
