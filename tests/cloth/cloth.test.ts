@@ -173,3 +173,27 @@ it.each([25, 60, 144])('recovers after a four-stroke sequence at %i Hz', hz => {
   expect(peak).toBeLessThan(0.03301)
   expect(recovery).toBeLessThan(0.001)
 })
+
+it.each(['full', 'distant'] as const)('damps direction changes with %s detail', quality => {
+  const mesh = new Mesh(new CylinderGeometry(0.17, 0.16, 0.55, 24, 12, true))
+  const kit = bindGarment(mesh, 'jersey')
+  const fit = positions(mesh).array.slice()
+  const last = fit.slice()
+  let jump = 0, peak = 0
+  for (let f = 0; f < 100; f++) {
+    mesh.position.set(0.14*Math.sin(f*0.42), 0.03*Math.cos(f*0.4), 0)
+    mesh.rotation.y = 0.7*Math.cos(f*0.24)
+    kit.update(1/60, quality)
+    const current = positions(mesh).array
+    for (let i = 0; i < current.length; i += 3) {
+      const dx = current[i] - last[i], dy = current[i+1] - last[i+1], dz = current[i+2] - last[i+2]
+      jump = Math.max(jump, Math.hypot(dx, dy, dz))
+      peak = Math.max(peak, displacement(mesh, fit, i/3).length())
+    }
+    last.set(current)
+  }
+  expect(jump).toBeLessThan(0.01301)
+  expect(peak).toBeLessThan(0.032)
+  expect(peak).toBeGreaterThan(0.018)
+  kit.dispose()
+})

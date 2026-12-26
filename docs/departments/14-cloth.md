@@ -129,3 +129,14 @@ observations, not portable frame budgets. No external assets were used.
    and rear Chromium views showed continuous shoulder trim at the third
    stroke and its follow-through. Next, guard against the residual 33 mm
    travel saturation under strong direction changes.
+
+10. In a 183-frame paired browser exercise on ef8c7f0, 439 jersey
+    vertex samples reached 32.95 mm and one vertex moved 26.68 mm in
+    a frame. Replaced the abrupt tether with a smooth transition above
+    72% travel and limited relative particle speed. Same exercise now had
+    zero samples at 32.95 mm, 28.11 mm peak displacement and 13.92 mm
+    peak frame difference including pose creases. Front and rear views
+    retained a continuous hem. The full and distant stress cases both kept
+    unskinned motion below 13.01 mm per 60 Hz frame. Seventeen tests and
+    build passed. Next, make the multi-angle checks reproducible without
+    requiring the full game build.

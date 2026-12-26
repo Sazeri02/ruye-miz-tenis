@@ -183,6 +183,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     // Verlet stores displacement. Convert it back to speed across LOD changes.
     const decay = Math.exp(-spec.damping * dt) * dt / previousStep
     previousStep = dt
+    const maxDrift = 0.78 * dt
     for (let j = 0; j < count; j++) {
       const i = j*3
       const w = weight[j]
@@ -218,13 +219,32 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
         const dx = x[i] - fit[i], dy = x[i+1] - fit[i+1], dz = x[i+2] - fit[i+2]
         const travel = spec.travel * weight[j]
         const length = Math.sqrt(dx*dx + dy*dy + dz*dz)
-        const limit = length > travel ? travel / length : 1
+        // Straighten the yarn gradually as slack runs out. A rational tail
+        // joins the free range with unit slope, approaching but never crossing
+        // the safety tether even after a sharp change of direction.
+        const slack = travel * 0.72
+        const extra = length - slack
+        const limit = extra > 0
+          ? (slack + extra * (travel - slack) / (travel - slack + extra)) / length
+          : 1
         const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
         const signed = (dx*nx + dy*ny + dz*nz) * limit
         const push = Math.max(0, -clearance[j] - signed)
         x[i] = fit[i] + dx*limit + nx*push
         x[i+1] = fit[i+1] + dy*limit + ny*push
         x[i+2] = fit[i+2] + dz*limit + nz*push
+        if (pass + 1 === passes) {
+          // Limit relative sliding after abrupt pose changes. This segment
+          // stays in the convex intersection of tether and contact limits.
+          const sx = x[i]-previous[i], sy = x[i+1]-previous[i+1], sz = x[i+2]-previous[i+2]
+          const drift2 = sx*sx + sy*sy + sz*sz
+          if (drift2 > maxDrift*maxDrift) {
+            const factor = maxDrift / Math.sqrt(drift2)
+            x[i] = previous[i] + sx*factor
+            x[i+1] = previous[i+1] + sy*factor
+            x[i+2] = previous[i+2] + sz*factor
+          }
+        }
       }
     }
   }
