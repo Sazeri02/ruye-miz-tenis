@@ -301,3 +301,9 @@ Inspected the new #tape view at roughly 10 cm from the cloth, and the compact en
 The crown showed a sliver of dark post sleeve and the cloth lacked surface relief at replay distance. Tucked the sleeve under the tape, added two 2.5 mm lockstitch rows and a fine weave, fading the two details independently with screen footprint.
 
 Inspected the stitched #tape close-up and 640×360 graphite game. The tape meets the post cleanly and the stitches disappear at broadcast distance. Typecheck and 27 tests passed with identical pixels on six camera cuts. Graphite broadside submitted 67,676 of 248,418 triangles in 42 draws. Next, validate the integrated scene against the current main cameras and profile spectator geometry.
+
+## Spectator silhouettes 01 · Bent knee
+
+The first-row inspection exposed long spikes where each shin crossed the thigh. A geometry profile found 492 legs costing 29,520 triangles. Replaced the stacked cross sections with a watertight bent sweep, rotating the sections around the knee. Both seated officials and spectators use the same stock.
+
+Inspected #rest, #seats and the compact game after the change. The knees follow the lap with a continuous surface. Tested the sole, knee normals and closed edges. Typecheck and 28 tests passed. Six graphite cuts had zero changed pixels against uncropped rendering. Broadside fell from 67,676 to 65,856 triangles, full from 248,418 to 241,530. The compact point close-up still shows angular heads and bare open forearms. Next, repair the open wrists and attach hands in the compact gallery.

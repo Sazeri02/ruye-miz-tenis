@@ -145,19 +145,35 @@ export function galleryJacket() {
   return mesh
 }
 
+// Sweep from the court surface towards the hip. Turning the section at
+// the knee avoids folding a vertical cylinder back across itself.
 export function trouserLeg() {
-  return profile(
-    [
-      [0.004, 0.056, 0.107, 0.365],
-      [0.09, 0.056, 0.125, 0.365],
-      [0.099, 0.052, 0.06, 0.312],
-      [0.411, 0.068, 0.074, 0.319],
-      [0.428, 0.08, 0.224, 0.166],
-      [0.526, 0.075, 0.231, 0.156],
-      [0.551, 0.061, 0.191, 0.125],
-    ],
-    5,
-  )
+  const rings = [
+    // Height, depth, horizontal radius, vertical and depth components of the forward radius.
+    [0.003, 0.366, 0.061, 0, 0.137],
+    [0.084, 0.349, 0.061, -0.033, 0.123],
+    [0.126, 0.316, 0.055, 0, 0.065],
+    [0.466, 0.316, 0.077, 0.065, 0.086],
+    [0.489, 0.015, 0.092, 0.068, 0],
+  ] as const
+  const xyz: number[] = [],
+    faces: number[] = []
+  for (const [height, z, rx, ry, rz] of rings) {
+    const first = xyz.length / 3
+    for (let i = 0; i < 5; i++) {
+      const angle = Math.PI * 0.4 * i
+      xyz.push(rx * Math.sin(angle), height + ry * Math.cos(angle), z + rz * Math.cos(angle))
+      const j = first + i,
+        k = first + ((i + 1) % 5)
+      if (first) faces.push(j - 5, k - 5, j, k - 5, k, j)
+    }
+  }
+  for (let j = 1; j < 4; j++) faces.push(0, j + 1, j, 20, 20 + j, 21 + j)
+  const leg = new BufferGeometry()
+  leg.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  leg.setIndex(faces)
+  leg.computeVertexNormals()
+  return leg
 }
 export function shirt() {
   return profile([

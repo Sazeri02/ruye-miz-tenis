@@ -432,6 +432,29 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('closes both ends of the bent legs with a smooth knee and a flat sole', () => {
+    const { batch, arena } = mount()
+    const mesh = batch('fabric-leg')
+    const index = mesh.geometry.index!
+    const edges = new Map<string, number>()
+    expect(index.count / 3).toBeLessThanOrEqual(46)
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = index.getX(i + j),
+          b = index.getX(i + ((j + 1) % 3))
+        const key = Math.min(a, b) + '/' + Math.max(a, b)
+        edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
+      }
+    }
+    expect([...edges.values()].every((n) => n === 0)).toBe(true)
+    const p = mesh.geometry.attributes.position,
+      n = mesh.geometry.attributes.normal
+    for (let i = 0; i < 5; i++) expect(p.getY(i)).toBeCloseTo(0.003, 5)
+    expect(n.getY(15)).toBeGreaterThan(0.3)
+    expect(n.getZ(15)).toBeGreaterThan(0.3)
+    arena.dispose!()
+  })
+
   it('preserves occupancy and cuts the triangle count on small screens', () => {
     const desktop = mount(),
       phone = mount(400)
