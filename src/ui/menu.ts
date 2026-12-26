@@ -25,6 +25,12 @@ export function createMenu(
   shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed,
 ) {
   const prefs = preferences(hud)
+  // Read the same startup options as the input module, including direct links.
+  const controls = import.meta.glob<{
+    controlOptions(search: string): { tuning?: { trigger?: string } }
+  }>('../controls/index.ts', { eager: true })['../controls/index.ts']
+  const tap = controls?.controlOptions?.(hud.ownerDocument.defaultView?.location.search ?? '')
+    .tuning?.trigger === 'press'
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
   mount.setAttribute('aria-haspopup', 'dialog')
@@ -406,9 +412,13 @@ export function createMenu(
   function guide(index: number, touch = matchMedia('(any-pointer: coarse)').matches) {
     page = 'guide'
     const sections = [
-      ['First serve', 'The bright ball marks the server. Hold to build power, then release to serve.',
+      ['First serve', tap
+        ? 'Tap mode. Aim first, then press Serve within one second. No need to hold both.'
+        : 'The bright ball marks the server. Hold to build power, then release to serve.',
         ['Serve', 'Space', 'RB'], ['Aim', 'Arrows', 'Right stick']],
-      ['Play a return', 'Move into position and release your shot after the first bounce.',
+      ['Play a return', tap
+        ? 'Move into position. Aim, then press Drive or Loop after the first bounce.'
+        : 'Move into position and release your shot after the first bounce.',
         ['Move', 'WASD', 'Left stick'], ['Drive', 'J', 'A'], ['Loop', 'K', 'X']],
       ['Vary the spin', 'Push low with backspin or block a fast shot. Smash a high ball.',
         ['Push', 'L', 'B'], ['Block', 'U', 'LB'], ['Smash', 'I', 'Y']],
