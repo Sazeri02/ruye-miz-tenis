@@ -109,6 +109,9 @@ export class PlayerInput {
   metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
 
   private active: Stroke | null = null;
+  // A polled gamepad can report a press older than a keyboard/touch edge
+  // already processed this frame. Keep the decision time even after sampling.
+  private decisionAt = -Infinity;
   private allowed: (shot: Shot) => boolean = () => true;
   private resumedAt = -Infinity;
   /** Events queued while a modal had focus cannot initiate play on its dismissal. */
@@ -175,6 +178,8 @@ export class PlayerInput {
       if (keys.has(id)) return;
       keys.set(id, action);
       if (action === 'cancel') {
+        if (time < this.decisionAt) return;
+        this.decisionAt = time;
         this.active = null;
         this.pending = null;
         this.releasedAim = null;
@@ -184,6 +189,11 @@ export class PlayerInput {
       if (directions.includes(action) || action === 'precision') this.releasedAim = null;
       if (action === 'topspin' || action === 'backspin') this.releasedTrim = null;
       if (!isShot(action) || !this.allowed(action)) return;
+      if (time < this.decisionAt) {
+        this.counters.superseded++;
+        return;
+      }
+      this.decisionAt = time;
       const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time, received);
       else this.active = stroke;
@@ -258,6 +268,8 @@ export class PlayerInput {
   }
 
   private commit(stroke: Stroke, time: number, received: number) {
+    if (time < this.decisionAt) return;
+    this.decisionAt = time;
     const live = this.controls();
     const recent = this.releasedAim;
     const aim = recent && recent.source === stroke.source && time >= recent.time &&
@@ -269,10 +281,6 @@ export class PlayerInput {
     this.releasedTrim = null;
     this.releasedAim = null;
     if (this.pending) {
-      if (time < this.pending.time) {
-        this.counters.superseded++;
-        return;
-      }
       if (time > this.pending.expires) this.counters.expired++;
       else this.counters.superseded++;
     }

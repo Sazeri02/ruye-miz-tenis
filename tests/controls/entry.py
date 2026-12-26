@@ -147,4 +147,22 @@ with sync_playwright() as pw:
         assert shot[2:4] == [-0.88, -0.88] and shot[5] == -1
         print("Simultaneous stick, trigger and service release passed.", shot)
         assert not errors, errors
+    if getenv("CONTROLS_MIXED"):
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        # Older RB is first observed by the app after a newer keyboard press.
+        p.evaluate("""() => {
+          pad.buttons[5] = {pressed:true, value:1}
+          pad.timestamp = performance.now() - 0.5
+          window.dispatchEvent(new KeyboardEvent('keydown', {code:'Space'}))
+        }""")
+        advance()
+        p.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', {code:'Space'}))")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        p.evaluate("pad.buttons=[]")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        assert not errors, errors
+        print("Newer keyboard release served once before the older controller released.")
     browser.close()

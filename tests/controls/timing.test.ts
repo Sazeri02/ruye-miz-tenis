@@ -225,3 +225,31 @@ it('respects deliberate early precision release and a later change of aim', () =
     expect(p.sample(70).strike?.aim.x).toBe(reverse ? 0.88 : -0.88);
   }
 });
+
+it.each(['preparing', 'queued', 'cancelled'] as const)('discards stale pad presses during a newer %s stroke', phase => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([event(1, false)], 1);
+  p.button('keyboard', 'K', 'loop', true, 60);
+  if (phase === 'queued') p.button('keyboard', 'K', 'loop', false, 62);
+  if (phase === 'cancelled') p.button('keyboard', 'R', 'cancel', true, 62);
+  pad.poll([event(40, true)], 70);
+  if (phase === 'preparing') expect(p.sample(70).preparing).toBe('loop');
+  p.button('keyboard', 'K', 'loop', false, 74);
+  expect(p.sample(75).strike?.shot).toBe(phase === 'cancelled' ? undefined : 'loop');
+  pad.poll([event(80, false)], 85);
+  expect(p.sample(85).strike).toBeNull();
+  pad.poll([event(90, true)], 91);
+  pad.poll([event(100, false)], 102);
+  expect(p.sample(105).strike?.shot).toBe('drive');
+});
+
+it('respects only cancellation at or after the start of a stroke', () => {
+  const p = new PlayerInput();
+  p.button('keyboard', 'K', 'loop', true, 50);
+  p.button('gamepad', '11', 'cancel', true, 30);
+  expect(p.sample(60).preparing).toBe('loop');
+  p.button('gamepad', '11', 'cancel', false, 65);
+  p.button('gamepad', '11', 'cancel', true, 70);
+  expect(p.sample(80).preparing).toBeNull();
+});
