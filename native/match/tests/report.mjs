@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { text } from 'node:stream/consumers'
 import { loadModules } from './release_modules.mjs'
+import { scoreHistory } from './score_history.mjs'
 import init from '../../../dist/wasm/studio.mjs'
 
 const rows = (await text(process.stdin)).split(/\r?\n/)
@@ -23,6 +24,7 @@ try {
   const display = existsSync('src/ui/score.ts')
     ? await server.ssrLoadModule('/src/ui/score.ts') : null
   const wasm = await init()
+  const history = process.argv.includes('--history') ? scoreHistory(wasm) : null
   let games = 0, points = 0, ticks = 0, extendedGames = 0, decidingGames = 0
   let longest = { seed: -1, ticks: 0 }
   const contactDifferences = []
@@ -38,12 +40,19 @@ try {
     let striker, court, bounces, strikes, lastServer
     const initial = wasm._tt_reset(seed)
     let frame = decode(wasm.HEAPF64, initial)
+    history?.record(initial, 0)
     while (frame.state.phase !== 'match' && frame.state.tick < tick) {
       const { phase, server, tick: previous } = frame.state
       const serve = phase === 'ready' && server === 0
       const offset = wasm._tt_step(0, 0, 0, 0, .55, 0, +((previous + 1) % 43 === 0), +serve)
       frame = decode(wasm.HEAPF64, offset)
       assert.equal(frame.state.tick, previous + 1)
+      history?.record(offset, frame.state.tick)
+      if (history) {
+        const crossed = phase === 'game' && frame.state.phase === 'ready'
+        if (crossed || frame.events.some(e => e.kind === 'point' || e.kind === 'let'))
+          history.inspect(frame.state.tick, crossed)
+      }
       for (const event of frame.events) {
         stats?.observe(event, frame.state.score)
         // Independent v1 presentation check. A raw contact can be
@@ -144,8 +153,13 @@ try {
   assert.equal(points, decisions.length)
   assert.equal(announced, calls.length)
   if (display) assert.equal(labels, calls.length)
+  if (history) {
+    assert.equal(history.totals.crossings, games - expected.length)
+    assert.equal(history.totals.resets, expected.length)
+    assert.equal(history.totals.seeks, expected.length + 5 * (announced + history.totals.crossings))
+  }
   const summary = {
-    matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
+    history: history?.totals, matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
     labels, formatSensitive, announced, signals, lets, extended, matchPoints, ui: !!ui, contactDifferences
   }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
