@@ -13,6 +13,7 @@ export type SkinJoint =
   | `${Side}Wrist`
   | `${Side}Deltoid`
   | `${Side}Elbow`
+  | `${Side}Elbow${'Upper' | 'Lower'}`
   | `knuckle${number}`
   | `middle${number}`
 
@@ -107,24 +108,34 @@ export function bindRig(root: Group) {
     bones.head.add(bone)
     return bone
   })
-  // Divide the relative rotation between two shorter skinning spans.
+  // Divide the relative rotation between shorter skinning spans.
   // The helper follows the original joint pivot, including IK translations.
-  function support(arm: Bone, name: SkinJoint) {
+  function support(arm: Bone, name: SkinJoint, fraction = 0.5) {
     const helper = new Bone()
     helper.name = name
     helper.position.copy(arm.position)
     arm.parent!.add(helper)
-    return { arm, helper }
+    return { arm, helper, fraction }
   }
   const supports = [
     ...sides.map((side) => support(bones[`${side}UpperArm`], `${side}Deltoid`)),
     ...sides.map((side) => support(bones[`${side}LowerArm`], `${side}Elbow`)),
+    ...sides.map((side) =>
+      support(bones[`${side}LowerArm`], `${side}ElbowUpper`, 0.25),
+    ),
+    ...sides.map((side) =>
+      support(bones[`${side}LowerArm`], `${side}ElbowLower`, 0.75),
+    ),
   ]
   function supportJoints() {
-    for (const { arm, helper } of supports) {
+    for (const { arm, helper, fraction } of supports) {
       helper.position.copy(arm.position)
       // Fade the bisector at the antipode where its two paths exchange.
-      const t = 0.5 * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
+      const t = MathUtils.lerp(
+        fraction > 0.5 ? 1 : 0,
+        fraction,
+        MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15),
+      )
       helper.quaternion.identity().slerp(arm.quaternion, t)
     }
   }

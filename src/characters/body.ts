@@ -144,11 +144,18 @@ export function body(
     function mirror(rings: Ring[]): Ring[] {
       return rings.map(([y, w, d, x = 0, z]) => [y, w, d, x * s, z])
     }
-    const elbow: SkinJoint = `${side}Elbow`
+    const bend: SkinJoint[] = [
+      lower,
+      `${side}ElbowLower`,
+      `${side}Elbow`,
+      `${side}ElbowUpper`,
+      upper,
+    ]
     const arm = (y: number): Weight => {
       if (y < 1.04) return mix(wrist, lower, y, 0.885, 1.04)
-      const t = 2 * MathUtils.smoothstep(y, 1.073, 1.201)
-      return t < 1 ? [lower, elbow, t] : [elbow, upper, t - 1]
+      const t = 4 * MathUtils.smoothstep(y, 1.057, 1.217)
+      const i = Math.min(Math.floor(t), 3)
+      return [bend[i], bend[i + 1], t - i]
     }
     skin.loft(
       mirror([
@@ -161,9 +168,11 @@ export function body(
         [0.986, 0.039, 0.043, 0.29, 0.006],
         [1.04, 0.047, 0.051, 0.283, 0],
         [1.08, 0.044, 0.048, 0.275, -0.006],
-        [1.116, 0.036, 0.041, 0.27, -0.012],
-        [1.137, 0.038, 0.044, 0.267, -0.012],
-        [1.161, 0.037, 0.042, 0.261, -0.007],
+        [1.116, 0.039, 0.044, 0.27, -0.012],
+        [1.127, 0.037, 0.042, 0.268, -0.013],
+        [1.137, 0.036, 0.041, 0.267, -0.012],
+        [1.149, 0.037, 0.042, 0.264, -0.01],
+        [1.161, 0.039, 0.044, 0.261, -0.007],
         [1.203, 0.047, 0.057, 0.25, -0.003],
         [1.25, 0.052, 0.06, 0.237, 0],
         [1.302, 0.053, 0.059, 0.224, 0],
@@ -187,11 +196,17 @@ export function body(
         [0.932, 0.033, 0.038, 0.298, 0.013],
         [0.931, 0.029, 0.034, 0.2981, 0.0131],
       ]
-      shoes.loft(mirror(cuff), arm, ivory, (_p, _a, i) => {
-        if (i < 2 || i > 8) return k.ink
-        if (i === 4 || i === 5) return k.trim
-        return i === 3 || i === 6 ? k.ink : ivory
-      })
+      shoes.loft(
+        mirror(cuff),
+        arm,
+        ivory,
+        (_p, _a, i) => {
+          if (i < 2 || i > 8) return k.ink
+          if (i === 4 || i === 5) return k.trim
+          return i === 3 || i === 6 ? k.ink : ivory
+        },
+        Math.min(shoes.detail, 20),
+      )
     }
     jersey.loft(
       mirror([

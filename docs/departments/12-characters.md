@@ -366,3 +366,11 @@ The two kit designs are original. The director measured athlete height at about 
    cloth in Chromium at ticks 304 and 44 with the new elbow view
    `?trace=304&cloth&materials&side=1&elbow=left&angle=70`. The outside
    point is still too sharp. Next, round that transition.
+2. On the outside of a flexed elbow the longitudinal surface direction
+   changed by up to 73.58° at a single ring. Added two contour rows
+   and quarter-turn supports around each elbow. Reduced the cuff to
+   20 radial sections in match to keep the triangle budget. Peak
+   bend on the same stretched skin strips fell below 39°. Inspected
+   ticks 304 and 44 again in Chromium. The point is rounder, but tick
+   304 shows a small dark notch inside the elbow. Next, quantify
+   and reduce self-intersection in the flexor crease.
