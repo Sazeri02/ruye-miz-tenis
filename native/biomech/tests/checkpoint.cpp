@@ -14,7 +14,7 @@ auto pose(const biomech::Motion& m) {
                          m.balance, m.rightLoad, m.forefootLoad, m.forwardShift, m.shiftVelocity,
                          m.compression, m.compressionVelocity, m.stanceWidth, m.plantTicks, m.depthPlant,
                          m.lift, m.airborne, m.splitTicks, m.strokeTicks, m.strokeDrive,
-                         m.stepIn, m.strokeLoad, m.service);
+                         m.stepIn, m.strokeLoad, m.service, m.recoveringGrip);
 }
 
 engine::Checkpoint advance(engine::Simulation& sim) {

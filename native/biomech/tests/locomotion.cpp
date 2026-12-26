@@ -809,7 +809,7 @@ void crossBodyRecovery() {
     error = std::max(error, required - (p.position.z - a.z));
     step(m, p, 0, {});
   }
-  assert(error < .05 && std::abs(p.paddle.x - target.x) < .001);
+  assert(!m.recoveringGrip && error < 1e-8 && std::abs(p.paddle.x - target.x) < .001);
   std::printf("body clearance path deficit %.3f mm\n", error * 1000);
 }
 

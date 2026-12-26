@@ -584,3 +584,13 @@ still showed the blade in front of the shirt. No jersey vertices entered
 the blade across 37 frames. A slow 3 m/s test still fell short of the
 clearance by 28.458 mm after weight recovery. Next, decouple grip recovery
 from weight transfer.
+
+### 3 · Retain routing through the entire recovery
+
+The weight shift ended before the slower blade arrived at guard. Preserve
+a separate grip recovery flag in the rollback state, clearing it as the
+blade returns forward. With a 3 m/s return from a wide backswing, maximum
+clearance shortfall fell from 28.458 mm to below 0.001 mm. Across 49,972
+game samples the shortfall count fell from 321 to 276. The worst still
+reached 48.10 mm on low returns. The same 37-frame late-drive check
+showed no sampled intrusion. Next, cover vertical transitions.

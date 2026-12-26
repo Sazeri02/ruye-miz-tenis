@@ -439,7 +439,11 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   }
   if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
+  // A long swing can leave the blade out of position even after
+  // weight transfer ends. Retain routing until it returns in front.
+  if (m.strokeTicks || s * (p.z - player.paddle.z) >= .28) m.recoveringGrip = false;
   if (m.strokeTicks && --m.strokeTicks == 0) {
+    m.recoveringGrip = !m.service && s * (p.z - player.paddle.z) < .28;
     m.strokeLoad = m.stepIn = m.strokeDrive = 0;
     m.service = false;
   }
@@ -477,7 +481,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const double x1 = result.x - p.x;
   const double z0 = s * (p.z - from.z);
   const double z1 = s * (p.z - result.z);
-  if (m.strokeTicks && !m.service && std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 &&
+  if ((m.strokeTicks || m.recoveringGrip) && !m.service && std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 &&
       from.y > .2 && from.y < 2. && std::abs(x1 - x0) > .001) {
     const double edge = x0 < -.19 ? -.19 : x0 > .19 ? .19 : std::copysign(.19, x1);
     const double t = (edge - x0) / (x1 - x0);
