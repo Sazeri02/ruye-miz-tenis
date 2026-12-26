@@ -4,8 +4,10 @@ import { preview } from 'vite'
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { diagonal } from './diagonal.mjs'
 
-const [destination] = process.argv.slice(2)
+const [destination, route = 'retreat'] = process.argv.slice(2)
+if (!['retreat', 'wide'].includes(route)) throw Error('Choose retreat or wide')
 if (!destination) throw Error('Supply a new private output directory outside the checkout')
 const repo = realpathSync(fileURLToPath(new URL('../../', import.meta.url)))
 const folder = resolve(destination)
@@ -32,12 +34,19 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?render=low')
   await page.waitForSelector('canvas[data-presenter]', { state: 'attached', timeout: 30000 })
   const frames = []
-  for (let step = 0; step <= 44; step++) {
-    if (step === 3) await page.keyboard.press('Space')
-    if (step === 6) await page.keyboard.down('s')
-    if (step === 42) await page.keyboard.up('s')
-    await page.clock.fastForward(60)
-    if (![2, 18, 27, 32, 37, 41].includes(step)) continue
+  const wide = route === 'wide'
+  const stops = wide ? [68, 72, 75, 77, 79, 81, 84, 87, 90, 94] : [2, 18, 27, 32, 37, 41]
+  if (wide) await page.clock.fastForward(20)
+  for (let step = 0; step <= (wide ? 94 : 44); step++) {
+    if (wide) {
+      await diagonal(page.keyboard, step * 20)
+    } else {
+      if (step === 3) await page.keyboard.press('Space')
+      if (step === 6) await page.keyboard.down('s')
+      if (step === 42) await page.keyboard.up('s')
+    }
+    await page.clock.fastForward(wide ? 20 : 60)
+    if (!stops.includes(step)) continue
     const state = await page.locator('canvas[data-presenter]').evaluate(c => ({
       tick: Number(c.dataset.tick), presented: Number(c.dataset.presented),
     }))

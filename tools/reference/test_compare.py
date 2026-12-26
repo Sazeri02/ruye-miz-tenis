@@ -4,11 +4,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare import compare
+from compare import compare, paired
 from test_reference import run_cli
 
 
 class ExchangeTest(unittest.TestCase):
+    def test_pairs(self):
+        a = self.trace([(1, 10, 0), (1, 110, 1), (1, 200, 0), (1, 310, 1), (1, 410, 0)])
+        b = self.trace([(1, 10, 0), (1, 110, 1), (1, 205, 0), (1, 310, 1), (1, 410, 0)])
+        c = self.trace([(1, 10, 0)], seed=2)
+        data = json.loads(run_cli("compare.py", "--baseline", a, c, "--", c, b))
+        self.assertEqual((data["pairs"], data["eligible"]), (2, 1))
+        self.assertEqual(data["x"]["unchanged"], 1)
+        self.assertEqual(data["z"]["decreased"], 1)
+        self.assertEqual(data["z"]["median_range_delta_m_p05_p50_p95"][1], -0.2)
+        with self.assertRaises(ValueError):
+            paired([a], [c])
+
     def trace(self, rows, seed=1):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -98,6 +110,17 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(out["windows"], 2)
         self.assertEqual(out["shared_offset_matches"], 1)
 
+    def test_one_window_per_rally(self):
+        path = self.trace(
+            [(1, t, i % 2) for i, t in enumerate(range(10, 90, 10))]
+            + [(200, t, i % 2) for i, t in enumerate(range(210, 260, 10))]
+        )
+        out = json.loads(run_cli("compare.py", "--opening", path))
+        self.assertEqual(out["contacts"], 13)
+        self.assertEqual(out["windows"], 2)
+        self.assertEqual(out["alternating_gaps"], 6)
+        self.assertEqual(compare([path])["windows"], 5)
+
     def test_between_hits(self):
         sample = self.trace(
             [(1, 10, 1), (1, 200, 0), (1, 363, 1), (1, 464, 0), (1, 579, 1)]
@@ -106,6 +129,21 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(movement["z0"], [0.1, 0.1, 0.1])
         self.assertEqual(movement["z1"], [0.5, 0.5, 0.5])
         self.assertEqual(movement["x0"], [0, 0, 0])
+
+    def test_equal_match_weight(self):
+        long_match = self.trace(
+            [(1, t, i % 2) for i, t in enumerate(range(10, 90, 10))]
+        )
+        short_match = self.trace(
+            [(2, 10, 1), (2, 120, 0), (2, 200, 1), (2, 300, 0), (2, 400, 1)], seed=3
+        )
+        no_window = self.trace([(2, 20, 1)], seed=4)
+        estimates = compare([long_match, short_match, no_window])
+        self.assertEqual(estimates["matches_with_windows"], 2)
+        self.assertEqual(estimates["windows"], 5)
+        movement = estimates["larger_excursion_per_window_m"]["z"]
+        self.assertEqual(movement["match_median_p05_p50_p95"][1], 0.6)
+        self.assertEqual(movement["match_max_p05_p50_p95"][1], 0.6)
 
     def test_repeated_event_at_edge_of_window(self):
         sample = self.trace(

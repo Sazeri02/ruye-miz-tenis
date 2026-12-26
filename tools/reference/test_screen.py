@@ -7,7 +7,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from screen import measure, sequence
+from screen import floor_wedge, measure, sequence
 from test_reference import run_cli
 
 
@@ -24,6 +24,29 @@ def pattern():
 
 
 class ScreenTest(unittest.TestCase):
+    def test_off_axis_sideline(self):
+        im = np.zeros_like(pattern())
+
+        def draw(offset):
+            im.fill(0)
+            corners = [[220, 240], [420, 244], [415, 194], [220 + offset, 190]]
+            cv2.fillConvexPoly(im, np.int32(corners), (170, 99, 23))
+            return measure(im)
+
+        self.assertAlmostEqual(draw(14)["width"], 201 / 640, delta=2 / 640)
+        self.assertEqual(draw(27)["status"], "missing")
+
+    def test_floor_wedge(self):
+        im = pattern()
+        self.assertFalse(floor_wedge(im))
+        navy = (43, 23, 5)
+        im[125:230, 485:630] = navy
+        self.assertFalse(floor_wedge(im))
+        cv2.fillConvexPoly(im, np.int32([[50, 94], [630, 94], [630, 343]]), navy)
+        for scale in [1, 1.5, 2]:
+            enlarged = cv2.resize(im, None, fx=scale, fy=scale)
+            self.assertTrue(floor_wedge(enlarged))
+
     def test_sequence_uses_presented_interval(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

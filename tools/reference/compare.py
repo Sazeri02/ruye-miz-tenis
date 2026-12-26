@@ -25,6 +25,7 @@ def read(path, seen):
             if key != run or not 0 <= key[0] <= 2**32 - 1 or key[1] not in range(3):
                 raise ValueError("Invalid or mixed match identity")
             hit = {name: int(row[name]) for name in ("serve_tick", "hit_tick", "side")}
+            hit["run"] = run
             serve, tick, side = hit["serve_tick"], hit["hit_tick"], hit["side"]
             if not (last_serve <= serve < tick and previous < tick and side in (0, 1)):
                 raise ValueError("Invalid match event order or actor")
@@ -69,7 +70,7 @@ def same_side_pairs(hits, key):
     return [[a[key], b[key]] for a, b in pairwise(hits) if a["side"] == b["side"]]
 
 
-def compare(paths):
+def compare(paths, *, records=None, opening=False):
     gaps = []
     bounds = live_bounds()
     slack = []
@@ -77,6 +78,8 @@ def compare(paths):
     total = repeated_count = 0
     runs = set()
     best = []
+    match_medians = {"x": [], "z": []}
+    match_maxima = {"x": [], "z": []}
     for path in paths:
         start_index = len(slack)
         for _, events in groupby(read(path, runs), key=lambda r: r["serve_tick"]):
@@ -85,7 +88,8 @@ def compare(paths):
             repeated = same_side_pairs(rally, "hit_tick")
             repeated_count += len(repeated)
             ambiguous = {t for pair in repeated for t in pair}
-            for start in range(1, len(rally) - len(bounds) + 1):
+            end = len(rally) - len(bounds) + 1
+            for start in range(1, min(2, end) if opening else end):
                 window = rally[start : start + len(bounds)]
                 if all(r["hit_tick"] not in ambiguous for r in window):
                     for key, values in movement.items():
@@ -95,16 +99,36 @@ def compare(paths):
                         values.append(hi - lo)
                     slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
             # Start with reception. Omit the service flight.
-            for a, b in pairwise(rally[1:]):
+            for a, b in pairwise(rally[1 : 1 + len(bounds)] if opening else rally[1:]):
                 if ambiguous.isdisjoint([a["hit_tick"], b["hit_tick"]]):
                     gaps.append(b["hit_tick"] - a["hit_tick"])
+        key = rally[0]["run"]
+        if records is not None:
+            records[key] = None
         if len(slack) > start_index:
             best.append(min(slack[start_index:]))
+            for axis in ("x", "z"):
+                larger = np.maximum(
+                    movement[axis + "0"][start_index:],
+                    movement[axis + "1"][start_index:],
+                )
+                match_medians[axis].append(float(np.median(larger)))
+                match_maxima[axis].append(float(max(larger)))
+            if records is not None:
+                records[key] = (match_medians["x"][-1], match_medians["z"][-1])
     return {
+        "opening_only": opening,
         "matches_with_windows": len(best),
         "matches_with_fit": best.count(0),
         "match_best_ms_p05_p50_p95": percentiles(best),
         "matches": len(paths),
+        "larger_excursion_per_window_m": {
+            axis: {
+                "match_median_p05_p50_p95": percentiles(match_medians[axis]),
+                "match_max_p05_p50_p95": percentiles(match_maxima[axis]),
+            }
+            for axis in match_medians
+        },
         "root_excursion_m_p05_p50_p95": {
             k: percentiles(v) for k, v in movement.items()
         },
@@ -119,8 +143,37 @@ def compare(paths):
     }
 
 
+def paired(before, after, *, opening=False):
+    old, new = {}, {}
+    compare(before, records=old, opening=opening)
+    compare(after, records=new, opening=opening)
+    if old.keys() != new.keys():
+        raise ValueError("Use the same seeds and skills in both sets")
+    keys = [key for key in old if old[key] is not None and new[key] is not None]
+    info = {"pairs": len(old), "eligible": len(keys), "opening_only": opening}
+    for i, axis in enumerate(("x", "z")):
+        changes = [new[k][i] - old[k][i] for k in keys]
+        info[axis] = {
+            "median_range_delta_m_p05_p50_p95": percentiles(changes),
+            "decreased": sum(v < 0 for v in changes),
+            "unchanged": changes.count(0),
+        }
+    return info
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--opening",
+        action="store_true",
+        help="Only compare the first four contacts after the service",
+    )
+    parser.add_argument("--baseline", type=Path, nargs="+")
     parser.add_argument("csv", type=Path, nargs="+")
     args = parser.parse_args()
-    print(json.dumps(compare(args.csv), indent=2, allow_nan=False))
+    result = (
+        paired(args.baseline, args.csv, opening=args.opening)
+        if args.baseline
+        else compare(args.csv, opening=args.opening)
+    )
+    print(json.dumps(result, indent=2, allow_nan=False))
