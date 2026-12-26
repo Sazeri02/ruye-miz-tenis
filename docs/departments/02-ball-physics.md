@@ -121,3 +121,27 @@ Chromium loaded the baseline app, confirmed the 240 Hz export and ran a
 separately compiled physics fixture. The baseline does not yet expose a
 playable rally. Next, quantify collision-prediction errors around edge
 contacts and evaluate calibration uncertainty when tracking data exists.
+
+## Cycle 6 · oblique net stability and integration
+
+Spin held the ball against the mesh and repeated sub-millimetre impacts
+aborted 212 of 25,000 eight-tick corner trials. Extending support to the
+flat mesh still left two tape failures among 5,000 longer 100-tick shots.
+The support projection now follows the nearest point of a finite surface.
+A small separating velocity is removed only under inward acceleration.
+The two sweeps then had zero aborted trajectories. Two reduced cases and
+their mirrors aborted 4/4 before this change and 0/4 after it in the
+native regression. Emscripten also passed all four.
+
+An isolated combined build used architecture f2385f6, engine 7359e64,
+paddle 8ac7375, biomech b5911dd, AI 4252015 and match c0eea4b. Native
+engine tests passed, including rollback. Release Wasm matched 1,201
+packets across repeats. With 0.55 power and neutral spin the serve trace
+was release 1, strike 96, bounces 125 and 248, floor and point 408.
+All 605 scripted near-side serves on an 11 power × 11 spin × 5 aim
+grid hit both courts in order without a stalled tick. At power 0.5 and
+central aim, interpolated bottom clearance over the tape spanned 0.161–
+0.267 m across spin commands. These are simulation outputs, pending a
+comparison with real serving technique. The architecture Chromium entry
+check passed at 960 × 540 and 390 × 844 with WebGL2. Next, verify whether
+time and position uncertainty can distinguish candidate trajectories.

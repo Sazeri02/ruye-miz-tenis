@@ -140,6 +140,37 @@ void transaction() {
     assert(!step(s,stream) && !stream.count);
 }
 
+void sustainedPressure() {
+    // Reproductions from an oblique, spinning net/table corner sweep.
+    const State seeds[] = {
+        {{-0.0962629723,0.7851241388,0.0212230274},
+         {-10.0417396059,-5.9683723506,-5.0931614920},
+         {-550.3068840976,-429.0590864490,-103.2161755250}},
+        {{-0.3424930542,0.7875451817,0.0200779263},
+         {2.8380931975,-3.9470192602,-4.7870509727},
+         {-206.2860817243,181.6136710916,-159.3754298465}}
+    };
+    unsigned rejected = 0;
+    for (const auto& seed : seeds) {
+        for (double mirror : {-1.,1.}) {
+            auto b = seed;
+            b.position.z *= mirror;
+            b.velocity.z *= mirror;
+            b.spin.x *= mirror;
+            b.spin.y *= mirror;
+            for (int i=0; i<100; ++i) {
+                auto r = advance(b);
+                if (r.exhausted) { ++rejected; break; }
+                const double vertical = std::max(0.,b.position.y-netY);
+                if (std::abs(b.position.x)<netX && b.position.y>=tableY)
+                    assert(std::hypot(vertical,b.position.z) >= radius-1e-8);
+            }
+        }
+    }
+    std::printf("Aborted mesh and tape trajectories %u / 4\n",rejected);
+    assert(rejected == 0);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -185,6 +216,7 @@ int main() {
     plasticBall();
     transaction();
     highSpeedTiming();
+    sustainedPressure();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);

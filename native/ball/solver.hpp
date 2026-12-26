@@ -154,14 +154,19 @@ inline void resolve(State& b, Vector n, Surface surface) {
 inline constexpr double settleSpeed = 0.03;
 inline bool supported(const State& b, const Rectangle& rect) {
     const auto d = b.position - rect.nearest(b.position);
-    return d.x == 0 && d.z == 0 && std::abs(d.y-radius) < 2e-9
-        && b.velocity.y == 0;
+    if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
+    // Roundoff from a curved rim projection can leave a residual velocity.
+    return std::abs(dot(b.velocity,d)) < radius*1e-10;
 }
 
-inline void support(State& b, double height, double friction) {
-    if (b.velocity.y >= 0) return; // aerodynamic lift can break contact
-    resolve(b,{0,1,0},{0,friction});
-    b.position.y = height + radius;
+inline void support(State& b, const Rectangle& rect, double friction) {
+    const auto point = rect.nearest(b.position);
+    const auto d = b.position-point;
+    const double distance = norm(d);
+    if (distance > radius || distance == 0) return; // detached, e.g. rolling off a rim
+    const Vector n = d*(1/distance);
+    if (dot(b.velocity,n) < 0) resolve(b,n,{0,friction});
+    b.position = point + n*radius;
 }
 
 } // namespace detail
@@ -175,12 +180,16 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     while (elapsed < dt) {
         const double step = std::min(dt-elapsed, fixedStep*0.5);
         const bool rolling = detail::supported(b,detail::table);
-        const bool balanced = detail::supported(b,detail::net);
+        const bool onNet = detail::supported(b,detail::net);
+        const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
+        auto constrain = [&](State& at) {
+            if (rolling) detail::support(at,detail::table,m.table.friction);
+            if (onNet) detail::support(at,detail::net,netFriction);
+        };
         State end = flight(b,step,m.air);
-        if (rolling) detail::support(end,tableY,m.table.friction);
-        if (balanced) detail::support(end,netY,m.tape.friction);
+        constrain(end);
         auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true);
-        const auto net = balanced ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);
+        const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);
         if (net.time < hit.time) hit = net;
         if (hit.time > step) {
             b = end;
@@ -189,13 +198,18 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         }
         if (out.count == out.contacts.size()) { out.exhausted = true; break; }
         b = flight(b,hit.time,m.air);
-        elapsed += hit.time;
         b.position = hit.centre;
+        constrain(b);
+        elapsed += hit.time;
         const Vector before = b.velocity;
         detail::resolve(b,hit.normal,hit.kind == Impact::Table ? m.table :
                         hit.kind == Impact::Net ? m.mesh : m.tape);
-        if (hit.normal.y == 1 && b.velocity.y < detail::settleSpeed)
-            b.velocity.y = 0;
+        // Suppress a train of tiny impacts when spin or gravity holds
+        // the ball against a surface. Preserve free motion away from it.
+        const double separatingSpeed = dot(b.velocity,hit.normal);
+        if (separatingSpeed < detail::settleSpeed &&
+            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0)
+            b.velocity = b.velocity - hit.normal*separatingSpeed;
         out.contacts[out.count++] = {hit.kind,elapsed,b.position,hit.normal,before,b.velocity};
     }
     return out;
