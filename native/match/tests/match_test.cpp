@@ -983,6 +983,8 @@ void measuredPlacements() {
     CHECK(r.openingPlacement && r.openingPlacement->rightMm == 400);
     CHECK(r.firstReturnPlacement && r.firstReturnPlacement->depthMm == 431);
     CHECK(r.returns == 2);
+    CHECK(r.firstReturnStrike == 4 && r.firstReturnBounce == 5);
+    CHECK(r.lastStrike == 6 && r.lastBounce == 7 && !r.firstReturnNet);
 }
 
 void targets() {
@@ -1371,6 +1373,7 @@ void firstReturns() {
         CHECK(f.send(A::Net).accepted());
         CHECK(f.send(A::TopBounce, receiver).reason == Reason::BadReturn);
         check(Opening::Failed);
+        CHECK(f.rules.lastRally().firstReturnNet && !f.rules.lastRally().firstReturnBounce);
         CHECK(f.land().accepted());
         CHECK(f.send(A::TopBounce, receiver).reason == Reason::NoReturn);
         check(Opening::Unreturned);

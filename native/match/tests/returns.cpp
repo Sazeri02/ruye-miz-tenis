@@ -6,6 +6,7 @@
 #include "match/report.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 using namespace tt;
 using match::Opening;
@@ -107,7 +108,8 @@ match::Replay play(unsigned seed, InputCommand serve, Evidence& total, Evidence&
     std::abort();
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool trace = argc == 2 && std::strcmp(argv[1], "--trace") == 0;
     Evidence evidence, shortEvidence;
     Bucket total, shortTap, neutralTap;
     for (int z : {1, 0, -1}) for (int spin : {-1, 0, 1})
@@ -123,6 +125,14 @@ int main() {
         Bucket row;
         for (unsigned seed = 0; seed < 64; seed += 2) {
             const auto r = play(seed, cmd, evidence, shortEvidence);
+            if (trace) {
+                const auto marker = [](std::optional<match::Tick> t) { return unsigned(t.value_or(0)); };
+                std::printf("case %u %d %d %d %d %.17g %.17g %.17g %.17g %u %u %u %u %u %u %u %u\n",
+                            seed, x, z, spin, hold, cmd.aimX, cmd.aimZ, cmd.power, cmd.spin,
+                            unsigned(r.end), unsigned(r.winner), marker(r.serviceStrike),
+                            marker(r.serverBounce), marker(r.receiverBounce), marker(r.firstReturnStrike),
+                            marker(r.firstReturnBounce), unsigned(r.firstReturnNet));
+            }
             row.add(r);
             total.add(r);
             if (!hold && z == 1) shortTap.add(r);

@@ -22,12 +22,18 @@ inline bool completed(const Replay& r) {
         return false;
     }
     for (auto marker : {r.serviceStrike, r.serverBounce, r.receiverBounce,
-                        r.lastStrike, r.lastBounce, r.lastNet}) {
+                        r.lastStrike, r.lastBounce, r.lastNet,
+                        r.firstReturnStrike, r.firstReturnBounce}) {
         if (marker && (*marker < r.begin || *marker > r.end)) return false;
     }
     if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
     if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
     if (r.receiverBounce && (!r.serverBounce || r.receiverBounce < r.serverBounce)) return false;
+    if (r.firstReturnStrike && (r.firstReturnStrike < r.receiverBounce ||
+                                r.firstReturnStrike > r.lastStrike)) return false;
+    if (r.firstReturnBounce && (!r.firstReturnStrike || r.firstReturnBounce < r.firstReturnStrike ||
+                                r.firstReturnBounce > r.lastBounce)) return false;
+    if (r.firstReturnNet && (!r.firstReturnStrike || r.lastNet < r.firstReturnStrike)) return false;
     return true;
 }
 

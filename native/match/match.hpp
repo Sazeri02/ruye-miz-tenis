@@ -135,6 +135,10 @@ struct Replay {
     // distinct from zero so a missed toss cannot create a replay marker.
     std::optional<Tick> serviceStrike, serverBounce, receiverBounce, lastStrike;
     std::optional<Tick> lastBounce, lastNet;
+    // Preserve the receive across subsequent contacts, including passive
+    // blade collisions when the server has not requested another swing.
+    std::optional<Tick> firstReturnStrike, firstReturnBounce;
+    bool firstReturnNet = false;
     std::optional<Placement> openingPlacement, firstReturnPlacement;
     Toss strokeToss{};
     bool gameWon = false, matchWon = false, changedEnds = false;
@@ -284,6 +288,7 @@ private:
         } else if (phase_ == Phase::Playable && e.player == hitter_) {
             ++current_.strokes;
             current_.lastStrike = e.tick;
+            if (!current_.returns) current_.firstReturnStrike = e.tick;
             phase_ = Phase::ReturnFlight;
         } else {
             // A second raw contact isn't proof of intent. Report deliberate
@@ -321,7 +326,10 @@ private:
             if (e.player != hitter_) return miss(e.tick, Reason::BadReturn);
             // Feed isn't a player's return. Only a legal landing completes one.
             if (current_.strokes == 0) current_.openingPlacement = e.placement;
-            else if (++current_.returns == 1) current_.firstReturnPlacement = e.placement;
+            else if (++current_.returns == 1) {
+                current_.firstReturnPlacement = e.placement;
+                current_.firstReturnBounce = e.tick;
+            }
             if (hitter_ == score_.server && ++current_.receiverReturns == 13 && score_.expedite)
                 return finish(e.tick, Reason::ReturnLimit, other(score_.server));
             phase_ = Phase::Playable;
@@ -405,6 +413,8 @@ private:
             return finish(e.tick, Reason::Unready);
         case Action::Net:
             current_.lastNet = e.tick;
+            if (phase_ == Phase::ReturnFlight && current_.firstReturnStrike && !current_.returns)
+                current_.firstReturnNet = true;
             ++current_.nets;
             if (phase_ == Phase::Tossing) return finish(e.tick, Reason::MissedToss, other(score_.server));
             return {Call::Continue};
