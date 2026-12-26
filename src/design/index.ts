@@ -27,6 +27,7 @@ export function createModule(ctx: StudioContext) {
   let settings = resolveSettings()
   let practice: ReturnType<typeof createPractice> | undefined
   let activeDrill: Drill | undefined
+  let milestoneGoal: number | null = null
   let lastTick = -1
   let phase: Phase = 'ready'
   let server: Side | undefined
@@ -37,6 +38,7 @@ export function createModule(ctx: StudioContext) {
     server = undefined
     review = null
     match = createMatchReview(newSeries ? [] : match.forRematch(settings.difficulty))
+    milestoneGoal = activeDrill ? progression.milestoneGoal(settings.difficulty, activeDrill) : null
     practice = activeDrill && createPractice(
       activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
     )
@@ -95,10 +97,13 @@ export function createModule(ctx: StudioContext) {
       }
     },
     read() {
+      const block = practice?.read()
+      const milestone = block && milestoneGoal !== null
+        ? { goal: milestoneGoal, reached: block.hits >= milestoneGoal } : null
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         match: !practice && settings.guidance !== 'off' ? match.read(settings.difficulty) : null,
-        practice: practice ? { ...practice.read(), canServe: canServe() } : null,
+        practice: block ? { ...block, milestone, canServe: canServe() } : null,
         progress: progression.read(settings.difficulty),
         review: review && settings.guidance !== 'off'
           ? { ...review, placement: review.placement && { ...review.placement }, errors: { ...review.errors } } : null,

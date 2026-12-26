@@ -608,3 +608,14 @@ blocks beat an earlier personal best. All counts and error partitions
 matched. These CPU policies do not aim for the drill. Treat the results
 as incidental performance. Next, test intermediate milestones without
 changing any pass or mastery threshold.
+
+## Practice milestones 2 · Separate short goals from passes
+
+Four failing tests exposed the absence of a smaller goal before a first
+pass. Add a per-level, per-drill target of three for depth, two for touch
+and one for switch. Advance with a new best and freeze the target for
+the entire block. Confirmation and mastery use the full criterion only.
+All 109 tests passed. In early seeds 65/266 depth, 54/295 touch and 61/254
+switch milestones were reached. A single exceptional score can leave the
+next milestone out of reach. Next, measure adaptation after several weak
+blocks while retaining personal best and mastery.

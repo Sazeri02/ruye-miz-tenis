@@ -21,7 +21,7 @@ try {
     for (const drill of drills) {
       const game = createModule({ root: {} })
       const row = rows[cohort + '/' + drill] ??= {
-        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0,
+        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0, offered: 0, reached: 0,
       }
       game.configure({ difficulty }, drill)
       let blocks = 0
@@ -43,6 +43,11 @@ try {
         assert.equal(card.blocks, ++blocks)
         assert.ok(review)
         assert.equal(hits + Object.values(review.errors).reduce((sum, n) => sum + n, 0), 10)
+        if (practice.milestone) {
+          row.offered++
+          row.reached += +practice.milestone.reached
+          assert.ok(practice.milestone.goal < practice.goal)
+        }
         row.hits += hits
         row.passes += +passed
         row.blocks++

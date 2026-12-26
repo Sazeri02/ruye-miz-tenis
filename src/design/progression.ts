@@ -44,6 +44,12 @@ export function createProgression() {
     const current = card(level, drill)
     return current.mastered || current.consecutivePasses > 0 ? 'confirm' : 'build'
   }
+  function milestoneGoal(level: Difficulty, drill: Drill) {
+    if (challenge(level, drill) === 'confirm') return null
+    const start = { depth: 3, touch: 2, switch: 1 }
+    const goal = Math.max(start[drill], card(level, drill).best + 1)
+    return goal < practiceGoal(drill) ? goal : null
+  }
   function record(level: Difficulty, block: CompletedBlock) {
     const { drill, hits, passed, results } = block
     const previous = card(level, drill)
@@ -111,5 +117,5 @@ export function createProgression() {
     for (const [key, entry] of restored) cards.set(key, entry)
     return true
   }
-  return { read, record, challenge, serialize, restore }
+  return { read, record, challenge, milestoneGoal, serialize, restore }
 }
