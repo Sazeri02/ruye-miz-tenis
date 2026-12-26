@@ -39,3 +39,20 @@ At 640×360, 20 warm-up and 120 measured frames of an isolated table and ball:
 frames, 2 calls, 364 triangles and 2 geometries. Canvas cleanup assertion passed.
 This checks instrumentation only. The real / entry displayed Three r180 and 240 Hz. Gameplay, physical GPU and WASM were unverified.
 Next step is to measure GPU time asynchronously and exercise sustained overload.
+
+## Cycle 2 | GPU back-pressure
+
+The first capture had no way to distinguish missing GPU instrumentation from
+unsupported hardware. GpuTimer now checks EXT_disjoint_timer_query_webgl2,
+pools six WebGL2 queries, skips occupied/saturated frames and rejects disjoint
+results. Call begin() just before drawing and end() only when it returns true.
+Pass ms => profiler.recordGpu(ms) to the constructor. Call poll() after the
+last render on subsequent frames if outstanding, then dispose(). Recreate on
+context restoration. No synchronous waits for GPU completion.
+
+Base 3dc64f4. Build passed, 6/6 Vitest tests passed. A two-query test with
+delayed availability skipped the third frame, then returned two 1.5 ms values
+and reused its slots. Lost/disjoint samples emitted no values. Chromium /
+plus the same control returned unsupported, gpuMs null, 17.30 ms interval
+p95 and 0.70 ms CPU p95. Physical GPU timings remain unverified.
+Next step is to bound presentation work under load without changing the clock.

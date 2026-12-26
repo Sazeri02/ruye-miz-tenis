@@ -188,3 +188,4 @@ export function createModule(ctx: StudioContext, options: {
     },
   };
 }
+export { GpuTimer } from './gpu';

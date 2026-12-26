@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createModule } from '../../src/perf/index.ts';
+import { createModule, GpuTimer } from '../../src/perf/index.ts';
 
 // Small render-path control, isolated from the game. No surrogate physics.
 export async function measureFixture({ width = 640, height = 360, frames = 120, warmup = 20 } = {}) {
@@ -23,16 +23,25 @@ export async function measureFixture({ width = 640, height = 360, frames = 120, 
   const device = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : null;
   const monitor = createModule({ scene, camera, renderer, canvas: renderer.domElement, root: document.body }, { manual: true });
   const profiler = monitor.profiler;
+  const timer = new GpuTimer(gl, ms => profiler.recordGpu(ms));
   try {
     for (let i = -warmup; i < frames; i++) {
       await new Promise(requestAnimationFrame);
       if (i >= 0) profiler.begin();
       ball.position.z = Math.sin(i / 10);
+      const timed = i >= 0 && timer.begin();
       renderer.render(scene, camera);
+      if (timed) timer.end();
       if (i >= 0) profiler.end(renderer.info);
     }
-    return { device, width, height, revision: THREE.REVISION, report: profiler.report() };
+    for (let i = 0; i < 6 && timer.outstanding; i++) {
+      await new Promise(requestAnimationFrame);
+      timer.poll();
+    }
+    const gpu = { supported: timer.supported, pending: timer.outstanding, skipped: timer.skipped, invalidated: timer.invalidated };
+    return { gpu, device, width, height, revision: THREE.REVISION, report: profiler.report() };
   } finally {
+    timer.dispose();
     monitor.dispose();
     for (const mesh of [table, ball]) {
       mesh.geometry.dispose();

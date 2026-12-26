@@ -24,6 +24,12 @@ try {
   console.log(JSON.stringify({ chromium: browser.version(), ...result }, null, 2));
   assert.equal(result.report.intervalMs.count, 119);
   assert.equal(result.report.cpuMs.count, 120);
+  if (result.gpu.supported) {
+    const { pending, skipped, invalidated } = result.gpu;
+    assert.equal((result.report.gpuMs?.count ?? 0) + pending + skipped + invalidated, 120);
+  } else {
+    assert.equal(result.report.gpuMs, null);
+  }
   assert.equal(result.report.calls.mean, 2);
   assert.equal(result.report.geometries.max, 2);
   assert.equal(await page.locator('body > canvas').count(), 0);
