@@ -1,0 +1,61 @@
+# 08 · Singles match rules
+
+## Integration
+
+Include `match/studio.hpp`. Keep one `tt::match::Match` per contest, initialized
+with an odd best-of length and the resolved choices of server and ends.
+Player A and B are stable IDs 0 and 1. Resolve world Z to a court with
+`occupant(rules, z)`. Use `score().nearEnd` for changes of end, including
+at five in a decider. Never swap the score arrays.
+
+1. In time order call `auto d = rules.apply({snapshot.tick, action, player, toss})`.
+   Use `Action::TossBall` at intentional launch, then `Strike` with measured
+   `Toss` facts for the service. Missing facts fail closed. A doubtful service
+   can receive one warning per server in a match. A clearly illegal serve
+   always costs a point.
+2. Route each distinct contact once. `TopBounce` includes top edges, excludes
+   vertical faces. Send `Net` for the ball, `PlayerNet` for an offending person,
+   and `ThroughNet` for a ball through the assembly. Out means definitively
+   dead, including missed toss, vertical face, floor or missed end line.
+   Net alone never decides a service. A ball returning over the net after
+   a legal bounce is still playable. Use `Obstruction` only for an unbounced
+   ball above or moving toward the surface. Coalesce accidental double contacts.
+   Send `ReceiverUnready` only after verifying no attempt to play.
+3. For each accepted event call `tt::match::publish(rules, d, snapshot, events)`.
+   This appends scoring calls to existing physics events. Reserve three slots.
+   Overflow returns false after writing the score, without appending a partial
+   set. Warnings map to let. Rich reasons and drill outcomes stay in Decision.
+   The engine owns contact and serve notifications and presentation delay.
+4. On `d.rallyEnded()` archive `lastRally()` with the engine input stream and
+   reset the physical ball. The record contains tick bounds, seed, unique
+   attempt number, stroke/return/net counts, reason, winner and both scores.
+   Retain the final score until `NextGame`. Match completion is terminal.
+   ServePractice ends on legal landing or fault. RallyPractice begins with
+   `Feed` from the configured server. Drills never advance the score.
+
+Basis: [ITTF Statutes 2026, chapter 2, pp. 40–45](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=40),
+especially 2.5–2.14. Standing singles only. Equipment, visibility and
+officiating judgements require external observations.
+
+## Verification
+
+From the repository root with C++17 and Emscripten 4.0.10 activated:
+
+```sh
+mkdir -p build/match
+sources="native/match/src/studio.cpp native/match/tests/match_test.cpp"
+g++ -std=c++17 -Wall -Wextra -Werror -pedantic -Inative -fsanitize=address,undefined $sources -o build/match/test
+build/match/test
+em++ -std=c++17 -Inative -O2 $sources -o build/match/test.cjs
+node build/match/test.cjs
+```
+
+## Iterations
+
+1. Baseline 103eb86 had no match adjudication. Added C++ state machine,
+   practice modes, replay summary and v1 adapter. GCC 14.2 ASan/UBSan and
+   Emscripten 4.0.10 under Node each passed 2,431 checks, including a 112–110
+   decider, serve legality, net obstruction and atomic point/game/match calls.
+   Native CMake executable and npm run release passed. npm test found zero
+   frontend tests. The app only displays a status line on this baseline.
+   Next gap is ITTF 2.15, including time, interruption and return counts.

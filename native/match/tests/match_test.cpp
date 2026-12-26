@@ -1,0 +1,214 @@
+#include "match/studio.hpp"
+#include <initializer_list>
+#include <cstdio>
+#include <cstdlib>
+
+using namespace tt::match;
+using A = Action;
+constexpr auto left = Player::A, right = Player::B;
+constexpr Toss legal{160, true, true, true, true, true, true, true, true};
+static int checks = 0;
+#define CHECK(test) do { ++checks; if (!(test)) { \
+    std::fprintf(stderr, "line %d failed: %s\n", __LINE__, #test); std::abort(); } } while (0)
+
+struct Fixture {
+    Match rules;
+    Tick tick = 0;
+    explicit Fixture(Config config = {}) : rules(config) {}
+    Player server() const { return rules.score().server; }
+    Decision send(A action, Player player = Player::None, Toss toss = {}) {
+        return rules.apply({++tick, action, player, toss});
+    }
+    Decision serve(Toss toss = legal) {
+        CHECK(send(A::TossBall, server()).call == Call::Continue);
+        return send(A::Strike, server(), toss);
+    }
+    Decision land(bool net = false) {
+        CHECK(serve().call == Call::Continue);
+        CHECK(send(A::TopBounce, server()).call == Call::Continue);
+        if (net) CHECK(send(A::Net).call == Call::Continue);
+        return send(A::TopBounce, other(server()));
+    }
+    Decision point(Player winner) {
+        CHECK(land().call == Call::Continue);
+        if (winner != server()) {
+            CHECK(send(A::Strike, winner).call == Call::Continue);
+            CHECK(send(A::TopBounce, server()).call == Call::Continue);
+        }
+        auto result = send(A::Out);
+        CHECK(result.call == Call::Point && result.winner == winner);
+        return result;
+    }
+};
+
+void service() {
+    Fixture f;
+    CHECK(!f.send(A::Out).accepted());
+    CHECK(f.send(A::TossBall, right).reason == Reason::WrongServer);
+    CHECK(f.rules.score().points.total() == 0);
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(f.send(A::Out).reason == Reason::MissedToss);
+    auto low = legal;
+    low.riseMm = 159;
+    CHECK(f.serve(low).reason == Reason::TossLow);
+    CHECK(f.server() == right && f.rules.score().points.b == 2);
+    auto doubtful = legal;
+    doubtful.doubtful = true;
+    CHECK(f.serve(doubtful).call == Call::Warning);
+    CHECK(f.serve(doubtful).winner == left);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::TopBounce, left).reason == Reason::BadServe);
+    CHECK(f.server() == left);
+    CHECK(f.serve(doubtful).call == Call::Warning);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::ReceiverUnready, right).call == Call::Let);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::TopBounce, left).accepted());
+    CHECK(f.send(A::Net).accepted());
+    CHECK(f.send(A::Out).winner == right);
+    CHECK(f.land(true).call == Call::Let);
+    CHECK(f.server() == left);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::TopBounce, left).accepted());
+    CHECK(f.send(A::Net).accepted());
+    CHECK(f.send(A::Obstruction, right).call == Call::Let);
+    CHECK(f.rules.score().points.total() == 5);
+
+    for (auto field : {&Toss::openStationaryPalm, &Toss::nearVertical, &Toss::spinFree,
+                       &Toss::behindEnd, &Toss::aboveSurface, &Toss::visible,
+                       &Toss::freeArmClear, &Toss::falling}) {
+        Fixture test;
+        auto illegal = legal;
+        illegal.*field = false;
+        CHECK(test.serve(illegal).winner == right);
+    }
+}
+
+void rally() {
+    Fixture f({3, right, left, Mode::Singles, 42});
+    CHECK(f.land().call == Call::Continue);
+    CHECK(!f.send(A::Strike, right).accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(!f.send(A::Strike, left).accepted());
+    CHECK(!f.rules.apply({1, A::Out}).accepted());
+    CHECK(f.send(A::Net).accepted());
+    CHECK(f.send(A::TopBounce, right).call == Call::Continue);
+    CHECK(f.send(A::TopBounce, left).winner == left);
+    auto replay = f.rules.lastRally();
+    CHECK(replay.seed == 42 && replay.begin == 1 && replay.end == f.tick);
+    CHECK(replay.before.points.a == 0 && replay.after.points.a == 1);
+    CHECK(replay.nets == 1 && replay.strokes == 2 && replay.returns == 1);
+    CHECK(!f.send(A::Out).accepted());
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(f.send(A::TopBounce, left).winner == right);
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Interrupt).call == Call::Let);
+    CHECK(f.rules.lastRally().id == 3);
+    for (auto fault : {A::FreeHandOnTop, A::PlayerNet, A::TableMoved, A::IllegalBlade}) {
+        CHECK(f.land().accepted());
+        CHECK(f.send(fault, left).winner == right);
+    }
+    CHECK(f.serve().accepted());
+    const auto winner = f.server();
+    CHECK(f.send(A::Obstruction, other(winner)).winner == winner);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::ThroughNet).reason == Reason::ThroughNet);
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::DeliberateDouble, f.server()).reason == Reason::DoubleHit);
+}
+
+void matchPlay() {
+    Fixture f({3});
+    for (int game = 0; game < 2; ++game) {
+        Player first = game == 0 ? left : right;
+        CHECK(f.server() == first && f.rules.score().nearEnd == first);
+        for (int i = 0; i < 11; ++i) {
+            CHECK(f.server() == ((i / 2) % 2 ? other(first) : first));
+            auto result = f.point(first);
+            CHECK(result.gameWon == (i == 10) && !result.matchWon && !result.changedEnds);
+        }
+        CHECK(f.rules.phase() == Phase::BetweenGames);
+        CHECK(!f.send(A::TossBall, first).accepted());
+        CHECK(f.send(A::NextGame).changedEnds);
+        CHECK(f.rules.score().points.total() == 0);
+    }
+    for (int i = 0; i < 10; ++i) {
+        CHECK(f.point(right).changedEnds == (i == 4));
+        CHECK(!f.point(left).changedEnds);
+    }
+    CHECK(f.rules.score().nearEnd == right && f.rules.score().deuce());
+    for (int i = 0; i < 100; ++i) {
+        CHECK(f.server() == left);
+        CHECK(!f.point(left).gameWon && f.server() == right);
+        CHECK(f.land(true).call == Call::Let && f.server() == right);
+        CHECK(!f.point(right).gameWon);
+    }
+    CHECK(!f.point(right).matchWon);
+    CHECK(f.point(right).matchWon);
+    CHECK(f.rules.score().points.b == 112 && f.rules.score().games.b == 2);
+    CHECK(f.rules.phase() == Phase::Complete);
+    CHECK(!f.send(A::NextGame).accepted());
+    CHECK(!f.send(A::TossBall, right).accepted());
+    Fixture invalid({2});
+    CHECK(!invalid.send(A::TossBall, left).accepted());
+}
+
+void practice() {
+    Fixture serves({1, right, left, Mode::ServePractice});
+    for (int i = 0; i < 15; ++i) CHECK(serves.land().reason == Reason::ServeLanded);
+    CHECK(serves.rules.score().points.total() == 0 && serves.server() == right);
+    Fixture rallies({1, left, left, Mode::RallyPractice});
+    CHECK(!rallies.send(A::TossBall, left).accepted());
+    CHECK(rallies.send(A::Feed, left).accepted());
+    CHECK(rallies.send(A::TopBounce, right).accepted());
+    CHECK(rallies.send(A::Strike, right).accepted());
+    CHECK(rallies.send(A::Out).call == Call::Drill);
+    CHECK(rallies.rules.score().points.total() == 0);
+}
+
+void integration() {
+    Fixture f({1});
+    tt::Snapshot snapshot{};
+    tt::Events events{};
+    snapshot.ball.position.z = 1.2;
+    for (int i = 0; i < 11; ++i) {
+        events.count = 0;
+        auto serve = f.land(i == 0);
+        snapshot.tick = static_cast<unsigned>(f.tick);
+        CHECK(publish(f.rules, serve, snapshot, events));
+        if (i == 0) {
+            CHECK(events.items[0].kind == tt::Kind::let && events.count == 1);
+            CHECK(snapshot.phase == tt::Phase::ready);
+            CHECK(f.land().call == Call::Continue);
+        } else CHECK(snapshot.phase == tt::Phase::rally);
+        if (f.server() == right) {
+            CHECK(f.send(A::Strike, left).accepted());
+            CHECK(f.send(A::TopBounce, right).accepted());
+        }
+        auto result = f.send(A::Out);
+        snapshot.tick = static_cast<unsigned>(f.tick);
+        if (i == 10) {
+            events.count = 14;
+            CHECK(!publish(f.rules, result, snapshot, events));
+            CHECK(events.count == 14 && snapshot.games[0] == 1);
+            events.count = 0;
+        }
+        CHECK(publish(f.rules, result, snapshot, events));
+        CHECK(snapshot.score[0] == i + 1 && snapshot.score[1] == 0);
+        CHECK(occupant(f.rules, 0.2) == (i < 4 ? left : right));
+    }
+    CHECK(events.count == 3 && snapshot.phase == tt::Phase::match);
+    CHECK(events.items[0].kind == tt::Kind::point && events.items[1].kind == tt::Kind::game);
+    CHECK(events.items[2].kind == tt::Kind::match && events.items[2].side == 0);
+    CHECK(events.items[2].tick == snapshot.tick && events.items[2].position.z == 1.2);
+}
+
+int main() {
+    integration();
+    service();
+    rally();
+    matchPlay();
+    practice();
+    std::printf("match: %d checks passed\n", checks);
+}
