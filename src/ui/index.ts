@@ -3,7 +3,7 @@ import { MatchStatistics } from './statistics'
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { createBoard, element, label } from './board'
-import { stakes, type Pair, type Score } from './score'
+import type { Pair, Score } from './score'
 import css from './hud.css?inline'
 
 export interface UIOptions {
@@ -108,7 +108,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.winner = winner
       board.update(score)
       menu.update(score)
-      const canServe = state.phase === 'ready' && state.server === 0 && !stakes(score)
+      const canServe = state.phase === 'ready' && state.server === 0
       const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
       board.prompt(canServe ? serve : '')

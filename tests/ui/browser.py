@@ -17,6 +17,13 @@ with sync_playwright() as api:
         assert 0 <= rect['x'] <= width - rect['width']
         assert 0 <= rect['y'] <= height - rect['height']
         assert page.locator('.tt-stakes').text_content() == 'Match point'
+        cue = page.locator('.tt-cue')
+        assert cue.text_content() == 'Serve · Space'
+        left = cue.bounding_box()
+        right = page.locator('.tt-stakes').bounding_box()
+        assert left['x'] + left['width'] <= right['x'] - 4, (width, left, right)
+        assert left['y'] == right['y']
+        assert page.locator('.tt-heading').evaluate('el => el.scrollWidth <= el.clientWidth')
         assert page.locator('.tt-serving .tt-name').text_content() == 'A. Kaya'
         page.wait_for_function('document.querySelector("canvas").width === innerWidth')
         top, bottom = page.locator('canvas').evaluate('el => JSON.parse(el.dataset.table)')
@@ -39,6 +46,13 @@ with sync_playwright() as api:
     assert count == 0
     page.evaluate('fixture.state.score[1]++; fixture.paint()')
     assert 'Deuce' in page.get_by_role('status').text_content()
+    assert page.locator('.tt-cue').text_content() == 'Serve · Space'
+    page.evaluate("fixture.ui.input({power:.5,serve:false}, fixture.state); fixture.paint()")
+    assert page.locator('.tt-cue').text_content() == 'Release'
+    page.evaluate("fixture.ui.input({power:0,serve:false}, fixture.state); fixture.state.server=1; fixture.paint()")
+    assert page.locator('.tt-cue').text_content() == ''
+    assert page.locator('.tt-game').is_visible()
+    page.evaluate('fixture.state.server=0; fixture.paint()')
     page.evaluate("fixture.ui.event({kind:'game',side:1},fixture.state)")
     assert page.locator(".tt-flash").text_content() == "Game · S. Ventura"
     page.evaluate("fixture.state.phase='rally'; fixture.paint()")

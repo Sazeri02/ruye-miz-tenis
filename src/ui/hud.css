@@ -376,3 +376,16 @@
 .tt-fixture .tt-sets span { color: var(--ice); font-weight: 700; }
 .tt-fixture b { color: var(--signal); }
 .tt-progress { width: 100%; accent-color: var(--signal); }
+/* On a critical serve, keep both instructions on the same baseline. */
+.tt-heading:has(.tt-stakes:not(:empty) + .tt-cue:not(:empty)) {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: .45em;
+  padding-inline: .8em;
+}
+.tt-heading:has(.tt-stakes:not(:empty) + .tt-cue:not(:empty)) .tt-game { display: none; }
+.tt-stakes:not(:empty) + .tt-cue:not(:empty) {
+  order: -1;
+  color: var(--ice);
+  text-align: left;
+}
