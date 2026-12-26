@@ -24,13 +24,14 @@ const top = H + TABLE.netHeight
 function makeNet(p: Parts) {
   const outer = W + TABLE.overhang,
     radius = 0.009
-  const sleeve = outer - radius * 2
+  const sleeve = outer - radius * 2 + 0.0004
+  const capHeight = 0.009
   const binding = 0.014,
     tape = 0.015,
     half = sleeve - binding
   const strands = 192,
     rows = 15
-  p.box('fabric', white, [0, top - tape / 2, 0], [2 * sleeve, tape, 0.0024], undefined, 'net-tape')
+  p.solid('tape', 'binding', white, [0, top - tape / 2, 0], [2 * sleeve, 1, 1], undefined, 'net-tape')
   p.box('fabric', black, [0, H + 0.0015, 0], [2 * sleeve, 0.003, 0.0018])
   for (let i = 1; i < strands; i++) {
     const x = half * ((2 * i) / strands - 1)
@@ -65,20 +66,28 @@ function makeNet(p: Parts) {
     p.box(
       'fabric',
       0x233246,
-      [s * (sleeve - binding / 2), H + TABLE.netHeight / 2, 0],
-      [binding, TABLE.netHeight, 0.002],
+      [s * (sleeve - binding / 2), H + (TABLE.netHeight - tape + 0.001) / 2, 0],
+      [binding, TABLE.netHeight - tape + 0.001, 0.0018],
     )
     p.solid(
       'round',
       'alloy',
       silver,
-      [x, H + TABLE.netHeight / 2, 0],
-      [radius * 2, TABLE.netHeight, radius * 2],
+      [x, H + (TABLE.netHeight - capHeight + 0.001) / 2, 0],
+      [0.0176, TABLE.netHeight - capHeight + 0.001, 0.0176],
       undefined,
       'net-posts',
     )
-    p.solid('round', 'lacquer', black, [x, top - 0.0045, 0], [0.0185, 0.008, 0.0185])
-    // Cantilever, jaw, rubber pad, threaded adjuster and cross knob.
+    p.solid(
+      'round',
+      'alloy',
+      black,
+      [x, top - capHeight / 2, 0],
+      [0.018, capHeight, 0.018],
+      undefined,
+      'net-posts',
+    )
+    // Cantilever, jaw, rubber pad and height adjuster.
     p.box(
       'lacquer',
       black,
@@ -89,8 +98,45 @@ function makeNet(p: Parts) {
     p.box('lacquer', black, [s * (W - 0.016), H - 0.057, 0], [0.065, 0.01, 0.03])
     p.solid('round', 'alloy', silver, [s * (W - 0.019), H - 0.062, 0], [0.008, 0.061, 0.008])
     p.solid('round', 'lacquer', black, [s * (W - 0.019), H - 0.031, 0], [0.021, 0.006, 0.021])
-    p.solid('round', 'lacquer', jade, [s * (W - 0.019), H - 0.092, 0], [0.024, 0.013, 0.024])
-    p.solid('round', 'alloy', silver, [x, 0.747, 0], [0.027, 0.018, 0.027])
+    // Tangential ribs on a moulded thumbwheel, contrasting recessed boss
+    // and a short sliding bar for the last turn of the lower jaw.
+    const axis = s * (W - 0.019)
+    const knob = H - 0.092
+    p.solid('screw', 'alloy', silver, [axis, H - 0.0736, 0], [1, 1, 1])
+    p.solid('round', 'lacquer', black, [axis, knob, 0], [0.023, 0.013, 0.023])
+    for (let tooth = 0; tooth < 10; tooth++) {
+      const a = (tooth * Math.PI) / 5
+      p.box(
+        'lacquer',
+        0x354259,
+        [axis + 0.0116 * Math.sin(a), knob, 0.0116 * Math.cos(a)],
+        [0.0034, 0.011, 0.0026],
+        [0, a, 0],
+      )
+    }
+    p.solid('round', 'alloy', silver, [axis, knob - 0.006, 0], [0.017, 0.004, 0.017])
+    p.solid('round', 'lacquer', jade, [axis, knob - 0.008, 0], [0.013, 0.002, 0.013])
+    p.solid('round', 'alloy', silver, [axis, knob, 0.003], [0.004, 0.055, 0.004], [Math.PI / 2, 0, 0])
+    for (const end of [-1, 1])
+      p.solid(
+        'round',
+        'lacquer',
+        black,
+        [axis, knob, 0.003 + end * 0.027],
+        [0.008, 0.004, 0.008],
+        [Math.PI / 2, 0, 0],
+      )
+    // Move the collar inboard by the difference in radii and overlap the
+    // underside of the cantilever by 1 mm. Its outside face stays on limit.
+    p.solid(
+      'round',
+      'alloy',
+      silver,
+      [s * (outer - 0.0135), H - 0.012, 0],
+      [0.027, 0.026, 0.027],
+      undefined,
+      'net-posts',
+    )
   }
 }
 
