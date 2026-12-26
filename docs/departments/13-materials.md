@@ -74,3 +74,9 @@ The prior red default did not cover the two requested matte competition looks. A
 ## Iteration 13 · wide-shot floor response
 
 On 41ecaa7 the broadside fixture showed a repeated floor pattern. Replaced coarse colour changes with fine embossed relief and increased matte roughness. The fixture now uses a wider key shadow filter and reduced shadow strength. In the same 150 × 85 charcoal-floor sample at 1,100 CSS pixels wide, green-channel standard deviation fell from 1.36 to 0.37. The shadowed region's mean green rose from 20.6 to 41.2. The playing surface spans about 31% of the frame and its top boundary lies at about 54% frame height. Both front and side key renders retained a visible white ball. Twenty-three tests, build, root and 30/30 fixture samples passed. Next, check whether UV-free hair's broad highlights can follow the groom.
+
+## Iteration 14 · painted hair
+
+The UV-free fallback lacked directional highlights. Added `hairTangents(geometry, optionalGrowthAxis)` which returns a new tangent attribute without mutating the mesh. Install it with `geometry.setAttribute('tangent', hairTangents(geometry))` before requesting `library.instantiate('hair', { uv: false, vertexColors: true, hairTangents: true })`. Without that opt-in, untextured hair remains isotropic. This projects a growth axis onto the local surface and approximates the groom.
+
+Twenty-four tests, build, root and 30/30 WebGL samples passed. Tests covered unit length, normal orthogonality and poles. Side-by-side skinned heads from characters 5da6e9e showed narrower side-light streaks with the new tangent frame. A stale development-server cache initially returned HTTP 504. The clean Vite session succeeded under both key positions. Next, automate browser assertions for the visual checks.

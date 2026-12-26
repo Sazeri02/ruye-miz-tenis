@@ -298,3 +298,28 @@ it('keeps flooring matte and limits coarse colour variation across the entire ti
   expect(floor.roughness * min / 255).toBeGreaterThan(0.62);
   lib.dispose();
 });
+
+it('supplies skinning-ready unit hair tangents even at growth-axis poles', async () => {
+  const { SphereGeometry, Vector3 } = await import('three');
+  const { hairTangents } = await import('../../src/materials');
+  const geom = new SphereGeometry(1, 16, 8);
+  const tangents = hairTangents(geom);
+  const normal = new Vector3(), tangent = new Vector3();
+  for (let i = 0; i < tangents.count; i++) {
+    normal.fromBufferAttribute(geom.attributes.normal, i);
+    tangent.fromBufferAttribute(tangents, i);
+    expect(tangent.length()).toBeCloseTo(1, 5);
+    expect(tangent.dot(normal)).toBeCloseTo(0, 5);
+    expect(tangents.getW(i)).toBe(1);
+  }
+  expect(geom.hasAttribute('tangent')).toBe(false);
+  expect(() => hairTangents(geom, new Vector3())).toThrow(RangeError);
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const hair = lib.instantiate('hair', { uv: false, hairTangents: true }) as MeshPhysicalMaterial;
+  expect(hair.anisotropy).toBeGreaterThan(0);
+  expect(hair.anisotropyRotation).toBe(0);
+  expect(hair.map).toBeNull();
+  hair.dispose();
+  lib.dispose();
+  geom.dispose();
+});

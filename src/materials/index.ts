@@ -16,6 +16,8 @@ export interface InstanceOptions {
   vertexColors?: boolean;
   /** Set false for generated or imported geometry without texture coordinates. */
   uv?: boolean;
+  /** Presence of an explicit tangent attribute running along the hair. */
+  hairTangents?: boolean;
 }
 
 interface Recipe {
@@ -120,7 +122,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     return true;
   }
 
-  function create(kind: Surface, color: Color, uv: boolean, vertexColors: boolean) {
+  function create(kind: Surface, color: Color, uv: boolean, vertexColors: boolean, groomed = false) {
     const recipe = recipes[kind];
     const physical = quality === 'high' && ['hair', 'skin', 'eye', 'textile', 'sweat'].includes(kind);
     const material = physical ? new MeshPhysicalMaterial() : new MeshStandardMaterial();
@@ -135,7 +137,8 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       applyBeadOptics(material);
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
-      material.anisotropy = 0;
+      if (groomed) material.anisotropyRotation = 0;
+      else material.anisotropy = 0;
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
@@ -150,10 +153,10 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
   }
 
   /** An editable material owned by the caller. Its maps still belong to this library. */
-  function instantiate(kind: Surface, { tint, vertexColors = false, uv = true }: InstanceOptions = {}) {
+  function instantiate(kind: Surface, { tint, vertexColors = false, uv = true, hairTangents = false }: InstanceOptions = {}) {
     if (disposed) throw new Error('Material library disposed');
     const color = new Color(tint ?? (vertexColors ? 0xffffff : recipes[kind].color));
-    return create(kind, color, uv, vertexColors);
+    return create(kind, color, uv, vertexColors, hairTangents);
   }
 
   function get(kind: Surface, tint?: ColorRepresentation): MeshStandardMaterial {
@@ -216,3 +219,4 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
 }
 
 export { courtFinish, courtPalettes, type CourtPalette } from './court';
+export { hairTangents } from './groom';
