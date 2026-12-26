@@ -171,3 +171,15 @@ test('a malformed binding never acquires the live court', () => {
   expect(module.activeMatchId).toBeNull()
   expect(module.bind(draw, id).aborted).toBe(false)
 })
+
+test.each([0, 1] as const)('reject swapped game totals with native side zero in slot %i', nearIndex => {
+  const { draw, module, emit } = liveMatch()
+  module.bind(draw, draw.next[0].id, nearIndex)
+  emit('game', first)
+  module.frame?.(first as Snapshot, 1 / 60, 0)
+  expect(module.error).toBeNull()
+  module.frame?.({ ...first, tick: 11, games: [0, 1] } as Snapshot, 1 / 60, 0)
+  expect(module.error).toBe('Inconsistent game totals')
+  expect(module.activeMatchId).toBeNull()
+  expect(draw.results).toEqual([])
+})

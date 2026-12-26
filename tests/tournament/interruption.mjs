@@ -6,7 +6,8 @@ import { createServer } from 'vite'
 import { probe } from './probe.mjs'
 
 const invalidSide = process.argv.includes('--side')
-const missing = invalidSide || process.argv.includes('--game') ? 'game' : 'match'
+const swapped = process.argv.includes('--totals') ? 'games' : null
+const missing = swapped || invalidSide || process.argv.includes('--game') ? 'game' : 'match'
 const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4189 } })
 let browser
 try {
@@ -27,12 +28,18 @@ try {
   await button('Start circuit').click()
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   const original = await slot()
-  const report = await page.evaluate(async ({ missing, invalidSide }) => {
+  const report = await page.evaluate(async ({ missing, invalidSide, swapped }) => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const observer = tournamentModule(document.getElementById('app'))
     const event = observer.event
+    const frame = observer.frame
     let lost = false
-    observer.event = (e, state) => {
+    if (swapped) observer.frame = (state, dt, alpha) => {
+      if (lost || state.phase !== 'game') return frame(state, dt, alpha)
+      lost = true
+      frame({ ...state, [swapped]: [...state[swapped]].reverse() }, dt, alpha)
+    }
+    else observer.event = (e, state) => {
       if (e.kind !== missing) return event(e, state)
       lost = true
       if (invalidSide) event({ ...e, side: 2 }, state)
@@ -43,11 +50,12 @@ try {
       return { lost, decision, id: observer.activeMatchId, reason: observer.error, seed: window.lastReset }
     } finally {
       observer.event = event
+      observer.frame = frame
     }
-  }, { missing, invalidSide })
+  }, { missing, invalidSide, swapped })
   assert.equal(report.lost, true)
   assert.equal(report.id, null)
-  assert.match(report.reason, invalidSide ? /side/ : new RegExp('Missing ' + missing))
+  assert.match(report.reason, swapped ? /Inconsistent game/ : invalidSide ? /side/ : new RegExp('Missing ' + missing))
   if (missing === 'game') {
     assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
     await page.keyboard.press('Escape')
