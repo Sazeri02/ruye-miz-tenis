@@ -124,3 +124,38 @@ it.each([0, 1] as const)('guides the free hand through the end of the lateral wi
     velocity = speed
   }
 })
+
+it.each([0, 1] as const)('keeps the racket forearm in front of the abdomen during service, side %i', (side) => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[side]
+  const sign = side ? -1 : 1
+  const position = { x: -0.16 * sign, y: 1.02, z: 1.54 * sign }
+  state.tick = 30
+  animation.event!({ tick: 30, kind: 'serve', side, position, speed: 2.2 }, state)
+  const p = state.players[side]
+  p.position.z = 1.92 * sign
+  const hip = new Vector3()
+  const axis = new Vector3()
+  const elbow = new Vector3()
+  const wrist = new Vector3()
+  const test = new Vector3()
+  // A compact grip path through the service wind-up, in metres.
+  for (let i = 0; i <= 80; i++) {
+    const f = Math.min(1, i / 70)
+    p.paddle.x = sign * (0.31 - 0.47 * f)
+    p.paddle.y = 1 + 0.11 * f
+    p.paddle.z = sign * (1.57 + 0.252 * f)
+    frame(i + 30)
+    if (i < 40) continue
+    rig.hips.getWorldPosition(hip)
+    rig.chest.getWorldPosition(axis).sub(hip).normalize()
+    rig.rightArm.middle.getWorldPosition(elbow)
+    rig.rightArm.end.getWorldPosition(wrist)
+    for (let j = 0; j <= 10; j++) {
+      test.lerpVectors(elbow, wrist, j / 10).sub(hip)
+      test.addScaledVector(axis, -axis.dot(test))
+      expect(test.length()).toBeGreaterThan(0.17)
+    }
+    expect(rig.gripError).toBeLessThan(1e-5)
+  }
+})

@@ -232,16 +232,21 @@ export class PlayerRig {
     const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
     this.feet.update(player.position, direction, tick)
     const { drive, depth, load } = this.feet
+    // Move the pelvis back over the heels as the paddle draws across
+    // the abdomen. Keep the racket elbow in front of the ribcage.
+    const service = (tick - this.#released) / HZ - 0.395
+    const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.13 - service) / 0.19))
+    const room = fold * fold * (3 - 2 * fold)
     const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth,
+      0.055 + 0.025 * depth + 0.12 * room,
     )
     this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
-    const turn = -action.yaw
+    const turn = -action.yaw * (1 - 0.95 * room)
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
@@ -308,7 +313,7 @@ export class PlayerRig {
     // If the wrist drops behind the shoulder, bias the elbow outward.
     // Keep the usual pole on strokes reaching forward over the table.
     const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
-    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
+    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48 - 2 * room)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
     // toward that line slightly ahead of the blade so the guide wrist
