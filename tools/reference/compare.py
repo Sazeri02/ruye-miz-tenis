@@ -22,6 +22,13 @@ def read(path):
             if serve != last_serve and serve <= previous:
                 raise ValueError("Serve boundary crosses an earlier contact")
             last_serve, previous = serve, tick
+            for key in ("x0", "z0", "x1", "z1"):
+                x, lo, hi = (
+                    float(row[key + suffix]) for suffix in ("", "_min", "_max")
+                )
+                if not -np.inf < lo <= x <= hi < np.inf:
+                    raise ValueError("Position outside sampled root excursion")
+                hit[key] = (x, lo, hi)
             yield hit
     if previous < 0:
         raise ValueError("Empty match sample")
@@ -52,6 +59,7 @@ def compare(paths):
     gaps = []
     bounds = live_bounds()
     slack = []
+    movement = {key: [] for key in ("x0", "z0", "x1", "z1")}
     total = 0
     for path in paths:
         for _, events in groupby(read(path), key=lambda r: r["serve_tick"]):
@@ -60,6 +68,11 @@ def compare(paths):
             for start in range(1, len(rally) - len(bounds) + 1):
                 window = rally[start : start + len(bounds)]
                 if all(a["side"] != b["side"] for a, b in pairwise(window)):
+                    for key, values in movement.items():
+                        # The first row also contains motion before the window.
+                        lo = min(r[key][1] for r in window[1:])
+                        hi = max(r[key][2] for r in window[1:])
+                        values.append(hi - lo)
                     slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
             # Start with reception. Omit the service flight.
             for a, b in pairwise(rally[1:]):
@@ -67,6 +80,9 @@ def compare(paths):
                     gaps.append(b["hit_tick"] - a["hit_tick"])
     return {
         "matches": len(paths),
+        "root_excursion_m_p05_p50_p95": {
+            k: percentiles(v) for k, v in movement.items()
+        },
         "contacts": total,
         "windows": len(slack),
         "shared_offset_matches": slack.count(0),

@@ -36,3 +36,9 @@ These sequences overlap and are not independent samples. An apparent stroke
 phase may differ from the physical impact even outside its stated bracket.
 A mismatch identifies a case to inspect. One short sample cannot establish
 a target distribution or justify slowing every stroke.
+
+For each event the sampler also holds the X/Z minima and maxima of both roots
+from the preceding event to the current event, inclusive, across every tick.
+Four-stroke windows pool only the last three intervals. Values describe
+positional range, not distance travelled or which foot was planted. X means
+cross-court, Z means depth at both ends. Screen side depends on camera choice.

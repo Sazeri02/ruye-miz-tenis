@@ -226,3 +226,13 @@ contacts. Added a common-offset intersection check. Three tests pass. Gaps
 145, 77 and 87 ticks require 96.25 ms of phase expansion despite fitting
 individually. None of 274 overlapping simulated windows fit as recorded. The
 best needed 56.25 ms per end. Next, examine lateral and depth excursions.
+
+## Exchange comparison 04 · Movement between impacts
+
+Contact positions alone can miss recovery steps. The native probe now samples
+both roots at every tick. Four comparison tests pass, including a constant
+endpoint case with significant motion in between. Across 274 windows, median
+lateral excursions were 0.421 and 0.400 m. Depth excursions were just 0.037
+and 0.029 m. The reviewed shot shows a retreat without a measured distance.
+Next, check rarity across independent matches and avoid counting overlapping
+windows as independent evidence.

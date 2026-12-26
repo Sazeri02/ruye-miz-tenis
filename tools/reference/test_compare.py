@@ -17,9 +17,33 @@ class ExchangeTest(unittest.TestCase):
             writer = csv.writer(stream)
             writer.writerow(
                 ["serve_tick", "hit_tick", "side", "speed_m_s", "x0", "z0", "x1", "z1"]
+                + [
+                    key + suffix
+                    for key in ("x0", "z0", "x1", "z1")
+                    for suffix in ("_min", "_max")
+                ]
             )
             for serve, tick, side in rows:
-                writer.writerow([serve, tick, side, 8, 0, 1.9, 0, -1.9])
+                writer.writerow(
+                    [
+                        serve,
+                        tick,
+                        side,
+                        8,
+                        0,
+                        1.9,
+                        0,
+                        -1.9,
+                        0,
+                        0,
+                        1.9,
+                        2.6 if tick == 200 else 2,
+                        0,
+                        0,
+                        -2.3,
+                        -1.8,
+                    ]
+                )
         return path
 
     def test_gaps(self):
@@ -60,6 +84,15 @@ class ExchangeTest(unittest.TestCase):
         out = compare([path])
         self.assertEqual(out["windows"], 2)
         self.assertEqual(out["shared_offset_matches"], 1)
+
+    def test_between_hits(self):
+        sample = self.trace(
+            [(1, 10, 1), (1, 200, 0), (1, 363, 1), (1, 464, 0), (1, 579, 1)]
+        )
+        movement = compare([sample])["root_excursion_m_p05_p50_p95"]
+        self.assertEqual(movement["z0"], [0.1, 0.1, 0.1])
+        self.assertEqual(movement["z1"], [0.5, 0.5, 0.5])
+        self.assertEqual(movement["x0"], [0, 0, 0])
 
     def test_bad_order(self):
         for rows in [[(2, 8, 1), (2, 7, 0)], [(2, 8, 1), (5, 10, 0)], []]:
