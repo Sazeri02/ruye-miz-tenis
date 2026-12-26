@@ -1,3 +1,4 @@
+import { checkDeferredServe } from './fence.mjs';
 // Run from repository root with playwright-core available to Node.
 import { measureKeyboardServe } from './serve.mjs';
 import { existsSync } from 'node:fs';
@@ -19,7 +20,8 @@ try {
   const target = process.env.PERF_TARGET ?? 'desktop';
   assert.ok(['desktop', 'mobile'].includes(target), 'Unknown PERF_TARGET');
   let verdict;
-  const keyboardServe = process.env.PERF_SERVE === '1';
+  const held = Number(process.env.PERF_HELD_POLLS ?? 0);
+  const keyboardServe = process.env.PERF_SERVE === '1' || held !== 0;
   const adapter = existsSync('src/app/engine.ts');
   if ((gate || keyboardServe || requireRally) && !adapter) throw Error('Studio check requested without app engine adapter');
   await server.listen();
@@ -50,7 +52,8 @@ try {
     assert.equal(game.submitted?.count ?? 0, game.calls.count - 1);
     assert.ok(game.simulation?.count <= samples);
     assert.equal(game.progress?.observed, game.last - game.first);
-    if (keyboardServe) await measureKeyboardServe(page);
+    if (held !== 0) await checkDeferredServe(page, held);
+    else if (keyboardServe) await measureKeyboardServe(page);
     assert.ok(game.last > game.first && game.steady.count === samples && game.simulation?.count > 0);
   } else {
     console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');

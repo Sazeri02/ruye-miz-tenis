@@ -27,10 +27,23 @@ export function summarize(history, warmup = 0) {
     };
   }
   const inputs = {};
+  const submissions = {};
   for (const device of new Set(history.map(row => row.device))) {
     const trials = history.filter(row => row.device === device);
     const accepted = trials.filter(row => row.delivered === 1);
     const times = accepted.map(row => row.latencyMs);
+    const valid = accepted.filter(r =>
+      Number.isFinite(r.latencyMs) && r.latencyMs >= 0 &&
+      Number.isFinite(r.submissionMs) && r.submissionMs >= r.latencyMs &&
+      Number.isFinite(r.engineToSubmissionMs) && r.engineToSubmissionMs >= 0 &&
+      Math.abs(r.latencyMs + r.engineToSubmissionMs - r.submissionMs) < 1e-5 &&
+      Number.isSafeInteger(r.extraTicks) && r.extraTicks >= 0);
+    const maximum = k => valid.length ? Math.max(...valid.map(r => r[k])) : null;
+    submissions[device] = {
+      observed: valid.length, invalid: accepted.length - valid.length,
+      maxMs: maximum('submissionMs'), maxAfterEngineMs: maximum('engineToSubmissionMs'),
+      maxExtraTicks: maximum('extraTicks'),
+    };
     inputs[device] = {
       attempts: trials.length, accepted: accepted.length,
       misses: trials.filter(row => row.delivered === 0).length,
@@ -38,5 +51,5 @@ export function summarize(history, warmup = 0) {
       maxMs: times.length && times.every(Number.isFinite) ? Math.max(...times) : null,
     };
   }
-  return { inputs, changes, warmup, measuredRounds: steady.length };
+  return { inputs, submissions, changes, warmup, measuredRounds: steady.length };
 }

@@ -25,3 +25,16 @@ test('the retention estimate excludes startup and resists one large spike', () =
   assert.equal(r.measuredRounds, 6);
   assert.throws(() => summarize(data, 6), RangeError);
 });
+
+test('detects missing, inconsistent and stale submissions independently from engine delivery', () => {
+  const row = { device: 'pad', delivered: 1, latencyMs: 9, submissionMs: 17, engineToSubmissionMs: 8, extraTicks: 3 };
+  const r = summarize([
+    row, { ...row, latencyMs: -1 }, { ...row, submissionMs: null },
+    { ...row, engineToSubmissionMs: 17 }, { ...row, extraTicks: -1 },
+    { ...row, delivered: 0 },
+  ]);
+  assert.equal(r.inputs.pad.accepted, 5);
+  assert.deepEqual(r.submissions.pad, {
+    observed: 1, invalid: 4, maxMs: 17, maxAfterEngineMs: 8, maxExtraTicks: 3,
+  });
+});
