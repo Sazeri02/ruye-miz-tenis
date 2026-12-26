@@ -1268,3 +1268,24 @@ includes sliding on late hits and differed by up to 4.31 µm/s.
 Both command grids passed on a079f7d and on the staged slice build.
 Native and Wasm agreed for 2,400 game ticks on each build. Next,
 verify which grazing outcomes remain stable under small launch errors.
+
+## Boundary 10 · Launch perturbations
+
+For each distinct launch and air-model pair crossing the target plane
+within ±20 mm of the outer lines, compare nine combinations of
+height (−1, 0, +1 mm) and pitch (−0.1°, 0, +0.1°). Hold speed,
+lateral velocity and spin fixed. These are conditional sensitivity
+probes. They do not estimate footage resolution or probability.
+
+The a079f7d grids gave 52 mixed outcomes in 81 selected pairs. The
+staged builds gave 171 mixed outcomes among 191 selected pairs summed
+over both grids. Height alone changed 39, pitch alone changed 147,
+with possible overlap. One of three selected genuine double-bounce
+pairs was sensitive to pitch, including the previously observed
+edge contact. Nominal launch identities and results across grids
+are counted separately. Native and Wasm rotation tests passed.
+Chromium on the preceding identical production physics rendered at
+960×540 and 390×844 and passed pause and restart. Across 31 active
+rally submissions the observed Three.js centre matched the Wasm
+packet exactly, with peak projection difference below 2e-13 px.
+Next, recheck the new integrated main after synchronization.

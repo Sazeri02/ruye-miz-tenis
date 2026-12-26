@@ -124,6 +124,38 @@ Difference compare(const Crossing& c, const Rim& r, const Observed& o) {
     return {std::abs(o.time-time),norm(o.centre-point),norm(o.normal-d*(1/norm(d)))};
 }
 
+// Resolve near-line sensitivity separately for every air model.
+// The perturbations are design probes, not camera precision estimates.
+State perturb(State b, int height, int pitch) {
+    const double angle = pitch*3.141592653589793/1800;
+    const double c = std::cos(angle), s = std::sin(angle);
+    const auto v = b.velocity;
+    b.position.y += .001*height;
+    b.velocity = {v.x,v.y*c+v.z*s,v.z*c-v.y*s};
+    return b;
+}
+
+struct Stability {
+    int targets = -1; // outside the selected band
+    int flipHeight{}, flipPitch{};
+};
+
+Stability sensitivity(const State& b, double lag, const Model& m,
+                      const Crossing& c, const Observed& nominal) {
+    if (!(c.time>0 && c.arc.position.z>0 && std::abs(std::min(c.end,c.side))<=radius))
+        return {};
+    Stability result{0};
+    for (int h=-1; h<=1; ++h) for (int p=-1; p<=1; ++p) {
+        const auto test = h || p ? observe(perturb(b,h,p),lag,m) : nominal;
+        result.targets += test.kind==1;
+        if ((test.kind==1)!=(nominal.kind==1)) {
+            result.flipHeight += p==0;
+            result.flipPitch += h==0;
+        }
+    }
+    return result;
+}
+
 void analytic() {
     Air vacuum{};
     vacuum.density = 0;
@@ -141,6 +173,9 @@ void analytic() {
     for (double sign : {-1.,1.}) for (double vx : {0.,2.,5.})
         for (double vz : {3.,6.,12.}) for (double vy : {-1.,0.,2.}) {
             const State b{{0,1.,-sign},{vx,vy,sign*vz},{}};
+            const auto changed = perturb(b,1,-1);
+            assert(std::abs(norm(changed.velocity)-norm(b.velocity))<1e-12);
+            assert(changed.velocity.x==vx && std::abs(changed.position.y-1.001)<1e-12);
             const auto c = crossing(b,vacuum);
             const auto t = (vy+std::sqrt(vy*vy+2*gravity*(1-tableY-radius)))/gravity;
             assert(std::abs(t-c.time)<1e-11);
@@ -165,11 +200,13 @@ int main(int argc, char**) {
             const auto r = rim(c,m.air);
             const auto event = observe(b,lag,m);
             const auto diff = compare(c,r,event);
+            const auto stable = sensitivity(b,lag,m,c,event);
             std::printf("%.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g "
-                        "%d %.15g %.15g %.15g\n",
+                        "%d %.15g %.15g %.15g %d %d %d\n",
                         c.time,c.side,c.end,c.arc.position.x,c.arc.position.z,
                         r.gap,r.seconds,r.centre.x,r.centre.y,r.centre.z,
-                        event.kind,diff.time,diff.position,diff.normal);
+                        event.kind,diff.time,diff.position,diff.normal,
+                        stable.targets,stable.flipHeight,stable.flipPitch);
         }
     }
 }

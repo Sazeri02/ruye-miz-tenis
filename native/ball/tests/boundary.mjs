@@ -11,7 +11,7 @@ export function boundary(grid) {
   const rows = execFileSync('build/ball-boundary',[],{input,encoding:'utf8',maxBuffer:4*1024*1024})
     .trim().split('\n').map(line=>line.split(' ').map(Number))
   assert.equal(rows.length,entries.length*5)
-  assert.ok(rows.every(r=>r.length===14 && r.every(Number.isFinite)))
+  assert.ok(rows.every(r=>r.length===17 && r.every(Number.isFinite)))
   let checked = 0, worst = 0, edges = 0, edgeError = 0
   for (const [i,s] of entries.entries()) {
     const [t,side,end,x,z] = rows[5*i]
@@ -45,6 +45,13 @@ export function boundary(grid) {
     const all = subset.flatMap(({i})=>rows.slice(5*i,5*i+5))
     const errors = [11,12,13].map(j=>Math.max(...all.map(r=>r[j])))
     assert.ok(errors[0]<1e-7 && errors[1]<1e-7 && errors[2]<1e-5)
+    const near = trials.filter(r=>r[14]>=0)
+    assert.ok(near.every(r=>r[14]<=9 && (r[10]===1 ? r[14]>=1 : r[14]<=8)))
+    if (near.length) console.log({ nearBoundary:carry, tested:near.length,
+      mixed:near.filter(r=>r[14]>0 && r[14]<9).length,
+      heightSensitive:near.filter(r=>r[15]).length,
+      angleSensitive:near.filter(r=>r[16]).length,
+      edgeLost:near.filter(r=>edgeCount(r) && r[14]<9).length })
     const misses = subset.filter(({s})=>!s.first)
     const descending = misses.filter(({row})=>row[0]>0 && row[4]>0)
     console.log({boundary:carry, total:subset.length, misses:misses.length,
