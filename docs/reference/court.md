@@ -16,3 +16,11 @@ The homography only maps the playing surface. Use a clear matching frame to obta
 second scan. The appearance check needs at least three patches within 0.08 in every
 RGB channel after normalizing by their sum. This is a heuristic for display colors
 under similar grading. It cannot determine radiance or fixture power.
+
+The `nl,nr,fr,fl` columns hold near-left, near-right, far-right and far-left
+display-code levels, computed as 0.2126R + 0.7152G + 0.0722B on per-patch medians.
+`spread` is the range and `mid` the median of usable levels. A rejected patch has
+no level and contributes to neither the median color nor spread. Rejected frames
+retain geometric scores but no color measurements. Without an anchor, all four
+patches are unverified and `supported` stays blank. Use an anchored scan for
+comparison. Check how compression shifts values before setting tolerances.

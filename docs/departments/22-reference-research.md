@@ -83,3 +83,13 @@ surface with zero supported patches and gave four of four at 0.5×, 1× and 1.5�
 unclipped gain. Three tests pass. An occluder leaving only two patches moves the
 raw median from [40,75,120] to [140,157.5,180]. Next, withhold unreliable samples
 and quantify spatial variability on accepted frames.
+
+## Court audit 03 · Photometric validity
+
+Excluded unsupported patches from the median and withheld all color on failed
+matches. Added a display-code brightness proxy for four spatial zones. Five
+tests pass. One obscured patch left [40,75,120] unchanged. Two obscured patches
+yielded blanks. Four zones stepped by 5 values recovered a 15-level range.
+The H.264 fixture shifted [40,75,120] to [37,73,116]. Even with unchanged court
+color, frame 25 changed background abruptly. Next, isolate cuts before aggregating
+appearance across time.

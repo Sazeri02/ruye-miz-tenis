@@ -47,11 +47,35 @@ class CourtTest(unittest.TestCase):
         base = court()
         anchor = np.array([40.0, 75.0, 120.0])
         for factor in (0.5, 1.0, 1.5):
-            med, count = appearance((base * factor).astype(np.uint8), grid, anchor)
+            med, count, _ = appearance((base * factor).astype(np.uint8), grid, anchor)
             self.assertEqual(count, 4)
             np.testing.assert_allclose(med, anchor * factor, atol=0.5)
         cv2.fillConvexPoly(base, np.array(ANNOTATION["corners"]), (200, 60, 20))
         self.assertEqual(appearance(base, grid, anchor)[1], 0)
+
+    def test_obscured_patches(self):
+        grid = patches(ANNOTATION)
+        im = court()
+        anchor = np.array([40.0, 75.0, 120.0])
+        im[grid[0][0], grid[1][0]] = 240
+        med, count, levels = appearance(im, grid, anchor)
+        np.testing.assert_equal(med, anchor)
+        self.assertEqual(count, 3)
+        self.assertIsNone(levels[0])
+        im[grid[0][1], grid[1][1]] = 240
+        med, count, levels = appearance(im, grid, anchor)
+        self.assertEqual(count, 2)
+        self.assertTrue(all(v is None for v in [*med, *levels]))
+
+    def test_gradient(self):
+        grid = patches(ANNOTATION)
+        im = court()
+        for i in range(4):
+            im[grid[0][i], grid[1][i]] += i * 5
+        _, count, levels = appearance(im, grid, np.array([40.0, 75.0, 120.0]))
+        self.assertEqual(count, 4)
+        self.assertEqual(levels[-2], 15)
+        np.testing.assert_allclose(np.diff(levels[:4]), [5, 5, 5])
 
     def test_occluded_side_and_pan(self):
         probes = perimeter(ANNOTATION)

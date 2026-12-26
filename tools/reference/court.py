@@ -65,11 +65,25 @@ def chroma(rgb):
 
 def appearance(rgb, probes, anchor):
     surface = np.median(rgb[probes], axis=1)
-    median = np.median(surface, axis=0)
-    if anchor is None:
-        return median, None
-    delta = np.max(np.abs(chroma(surface) - chroma(anchor)), axis=1)
-    return median, int(np.count_nonzero(delta <= 0.08))
+    valid = np.ones(4, dtype=bool)
+    if anchor is not None:
+        valid = np.max(np.abs(chroma(surface) - chroma(anchor)), axis=1) <= 0.08
+    count = int(valid.sum())
+    if count < 3:
+        return (None,) * 3, count, (None,) * 6
+    median = np.median(surface[valid], axis=0)
+    # Weighted display-code proxy, independent of the source codec's YUV matrix.
+    levels = surface @ [0.2126, 0.7152, 0.0722]
+    visible = levels[valid]
+    levels = [
+        round(value, 2) if mask else None
+        for value, mask in zip(levels, valid, strict=True)
+    ]
+    return (
+        median,
+        count if anchor is not None else None,
+        (*levels, round(np.ptp(visible), 2), round(np.median(visible), 2)),
+    )
 
 
 def scan(path, annotation):
@@ -98,16 +112,19 @@ def scan(path, annotation):
                 start = t
             rgb = frame.to_ndarray(format="rgb24")
             strength = score(rgb, probes)
-            median, supported = appearance(rgb, grid, anchor)
+            median, supported, levels = appearance(rgb, grid, anchor)
             match = np.count_nonzero(strength >= 0.6) >= 3 and (
                 supported is None or supported >= 3
             )
+            if not match:
+                median, levels = (None,) * 3, (None,) * 6
             yield (
                 i,
                 seconds(t - start),
                 *np.round(strength, 4),
                 *median,
                 supported,
+                *levels,
                 int(match),
             )
 
@@ -130,6 +147,12 @@ if __name__ == "__main__":
             "g",
             "b",
             "supported",
+            "nl",
+            "nr",
+            "fr",
+            "fl",
+            "spread",
+            "mid",
             "match",
         ]
     )
