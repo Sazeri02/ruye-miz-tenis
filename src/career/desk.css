@@ -175,3 +175,17 @@
 .tt-career .event-record { padding:10px 12px;background:#13273e;color:#c4d6ea;font-size:14px }
 .tt-career .event-record strong {font-size:16px}
 .tt-career .event-record p {margin:4px 0 0}
+.tt-career button.draw-details { display:flex;align-items:center;justify-content:space-between;text-transform:none }
+.tt-career button.draw-details::after {content:'View ›';color:#c3f75a}
+.tt-career .bracket .back { margin:12px 0 10px;text-transform:none }
+.tt-career .bracket-tabs { display:grid;grid-template-columns:1.4fr 1.2fr .7fr;gap:6px }
+.tt-career .bracket-tabs button { padding:11px 2px;font-size:14px }
+.tt-career .bracket-match { margin-top:10px;padding:10px 12px;background:#10253d;border-left:3px solid #37536a }
+.tt-career .bracket-match.route { border-left-color:#c3f75a }
+.tt-career .bracket .meta { font-size:12px;font-weight:650;color:#a6bdd8;letter-spacing:.05em;text-transform:uppercase }
+.tt-career .bracket-match.route .meta span:first-child { color:#c3f75a }
+.tt-career .entrant { display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:6px;margin-top:4px }
+.tt-career .entrant bdi { overflow-wrap:anywhere }
+.tt-career .entrant.mine { color:#c3f75a }
+.tt-career .entrant.winner { font-weight:750 }
+.tt-career .entrant.pending { color:#94aeca }

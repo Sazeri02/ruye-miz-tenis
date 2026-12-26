@@ -1,3 +1,4 @@
+import { bracket } from './bracket'
 import { seasonPanel } from './seasonPanel'
 import { rankingTable } from './rankingTable'
 import { drawService, type PreparedAppearance } from './appearance'
@@ -248,11 +249,13 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   let operation: AbortController | undefined
   let appearance: PreparedAppearance | undefined
   let drawError = false
+  let exploring = false
 
   function discardDraw() {
     operation?.abort()
     operation = undefined
     appearance = undefined
+    exploring = false
     drawError = false
   }
   async function requestDraw() {
@@ -291,6 +294,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     for (const name of pages) {
       const item = button(name, () => {
         page = name
+        exploring = false
         planning = false
         render()
         navActive()
@@ -326,12 +330,24 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
         else section.append(node('p', 'Tournament support is needed to resume this bracket.', 'warning'))
         return
       }
+      if (appearance && exploring) {
+        section.append(bracket(appearance, () => {
+          exploring = false
+          render()
+          section.querySelector<HTMLButtonElement>('.draw-details')?.focus()
+        }))
+        return
+      }
       const rivals = node('div', '', 'rivals')
       rivals.append(node('h2', state.player.name), node('span', 'VS'), node('h2', match.opponent))
       section.append(node('p', match.round + '   ·   Best of five', 'caption'), rivals,
         node('p', 'Energy ' + state.energy + ' / 100'), energy,
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
-      if (appearance) section.append(node('p', 'Seeded draw · 8 players', 'caption'))
+      if (appearance) section.append(button('Seeded draw · 8 players', () => {
+        exploring = true
+        render()
+        section.querySelector<HTMLButtonElement>('.bracket .back')?.focus()
+      }, 'draw-details'))
       const launch = button('Play match', () => {
         try {
           const fixture = play(appearance)
