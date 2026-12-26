@@ -357,3 +357,29 @@ The integrated release matched 2,400 native and Wasm frames with 24 events
 and three points. Chromium Space served at tick 81, paddle contacts at
 176 and 381 led to a point at 605. Next, test grazing trajectories that
 start at rest on a surface and return during the same tick.
+
+## Shallow counter strokes
+
+World Y is up. A topspin shot moving toward +Z has positive X spin.
+After a return toward −Z, the same positive X component is backspin.
+Some contacts reverse the angular velocity and others preserve it,
+depending on the available friction impulse. The tests use specified
+inputs to check the equations. None of these outputs measures a player's
+spin or sets a target frequency for particular shots.
+
+Each cycle also exercised the app with main 0b0176b and paddle d253b64
+plus the work in that cycle, engine a7753ba, opponent 32eb579 and match
+f37a6d7. In every cycle all 8,192 contact records matched across C++
+and Wasm. The 2,400-frame game trace had 24 events, three points and
+no measured target difference. Chromium used Space to serve.
+
+### Counter cycle 1 · Normal projection
+
+The contact point velocity included spin before projection onto the
+normal. In 4,091 of 4,096 nearly tangential pairs the computed impulse
+changed with spin even on a frictionless face. The largest relative
+error was 1.4e-10 at these deliberately small closing speeds. This
+is a numerical invariant, with no claim of perceptible shot error.
+Now project the center velocity before adding the rotational term
+to slip. No differences remained for the prescribed blade. Browser
+serve 177 led to point 701. Next, test blade recoil.

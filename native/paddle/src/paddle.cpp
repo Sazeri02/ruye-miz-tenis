@@ -278,9 +278,13 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const Vec point = blade.center + blade.velocity*hit.t + arm;
     const Vec surfaceV = blade.velocity + cross(blade.omega,arm);
     const Vec n = hit.normal, r = n*(-radius);
-    const Vec rel = ball.velocity + cross(ball.spin,r) - surfaceV;
-    const double vn = dot(rel,n);
-    const Vec slip = rel - n*vn;
+    // A spherical ball's spin contributes only to slip. Project center
+    // velocity before adding the much larger tangential velocity, so a
+    // shallow hit cannot lose normal precision to cancellation.
+    const Vec centerRel = ball.velocity - surfaceV;
+    const double vn = dot(centerRel,n);
+    const Vec rolling = cross(ball.spin,r);
+    const Vec slip = (centerRel - n*vn) + rolling;
     const double slipSpeed = norm(slip);
     // Weight by the squared projection of the contact normal on the
     // blade axis. This blends face and rim response continuously as the
@@ -308,7 +312,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const double grip = blend(transfer(blade.rim),transfer(rubber));
     Recoil response{};
     if (blade.effectiveMass>0) {
-        response = freeBlade(path,hit,arm,rel,e,mu,grip);
+        response = freeBlade(path,hit,arm,centerRel+rolling,e,mu,grip);
     } else {
         // For a prescribed surface and thin shell I = 2mr²/3 the
         // tangential inverse mass is 2.5/m.
