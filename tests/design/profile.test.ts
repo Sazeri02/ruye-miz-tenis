@@ -80,8 +80,8 @@ test('a record must represent a possible sequence of completed practice blocks',
       for (const card of previous) {
         const [oldBest, streak, earned] = card.split('/').map(Number)
         for (let hits = 0; hits <= 10; hits++) {
-          // Five or six switch hits can still fail with too few on one side.
-          const results = drill === 'switch' && (hits === 5 || hits === 6)
+          // Any switch result can lack an actual change of direction.
+          const results = drill === 'switch' && hits >= goal
             ? [false, true] : [hits >= goal]
           for (const passed of results) {
             const next = passed ? streak + 1 : 0

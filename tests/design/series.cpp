@@ -1,0 +1,33 @@
+// Optional integration fixture. The engine owns every point and match outcome.
+#include "engine/engine.hpp"
+#include <cstdio>
+
+int main() {
+    using namespace tt;
+    constexpr int matches = 8;
+    const char* kinds[] = {"paddle", "table", "net", "floor", "serve", "point", "let", "game", "match"};
+    for (int near = 0; near < 3; ++near)
+    for (int far = 0; far < 3; ++far)
+    for (unsigned seed = 0; seed < matches; ++seed) {
+        Snapshot s;
+        engine::Components components;
+        engine::initialize(s, components, seed);
+        components.cpu.reset(seed, ai::Skill(far));
+        ai::Opponent partner(seed + 324, ai::Skill(near), 0);
+        const auto p = ai::profile(ai::Skill(far));
+        std::printf("M %d %d %u %d %.4f %.4f\n", near, far, seed, p.latencyTicks, p.aimError, p.attack);
+        Events events;
+        while (s.phase != Phase::match && s.tick < 200000) {
+            // Same observation as engine::tick supplies to its built-in opponent.
+            auto view = s;
+            ++view.tick;
+            if (!engine::tick(s, components, partner.step(view), events)) return 2;
+            for (int i = 0; i < events.count; ++i) {
+                const auto& e = events.items[i];
+                std::printf("%u %s %d %.7f %.7f %.7f %.7f\n", e.tick, kinds[int(e.kind)], e.side,
+                            e.position.x, e.position.y, e.position.z, e.speed);
+            }
+        }
+        if (s.phase != Phase::match) return 3;
+    }
+}
