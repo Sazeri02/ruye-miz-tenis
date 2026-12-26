@@ -1,0 +1,62 @@
+import type { Parts } from './batches'
+
+export const COURT = Object.freeze({ width: 8.4, length: 15.4, board: 0.76 })
+
+// From each boundary the local +Z axis points toward the net.
+export function boundaries(p: Parts, build: (width: number, side: number) => void) {
+  for (let side = 0; side < 4; side++) {
+    const yaw = (Math.PI * side) / 2
+    const offset = (side % 2 ? COURT.width : COURT.length) / 2
+    p.at(-Math.sin(yaw) * offset, -Math.cos(yaw) * offset, yaw)
+    build(side % 2 ? COURT.length : COURT.width, side)
+  }
+  p.at(0, 0)
+}
+
+// Split-arrow monogram in solid, gently emissive strips. No texture requests
+// or changes to the boards during play.
+function emblem(p: Parts, x: number, z: number) {
+  for (let i = -1; i <= 1; i++) {
+    const a = x + i * 0.17
+    p.span(
+      'diode',
+      i === 1 ? 0x48c8bb : 0x9bbfce,
+      [a - 0.08, 0.27, z],
+      [a + 0.08, 0.51, z],
+      0.076,
+      0.006,
+    )
+  }
+}
+
+export function makeCourt(p: Parts) {
+  const { width, length, board } = COURT
+  p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
+  p.box('vinyl', 0x932c43, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
+  for (let i = -2; i <= 2; i++) {
+    p.box('vinyl', 0x802739, [i * 1.68, 0.00005, 0], [0.003, 0.0001, length])
+  }
+  boundaries(p, (span, side) => {
+    const count = side % 2 ? 8 : 4
+    const pitch = span / count
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5 - count / 2) * pitch
+      p.box(
+        'lacquer',
+        0x101928,
+        [x, board / 2, -0.058],
+        [pitch - 0.008, board, 0.11],
+        undefined,
+        'surrounds',
+      )
+      p.box('lacquer', 0x182b41, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
+      p.box('alloy', 0x384252, [x, 0.737, 0], [pitch - 0.012, 0.012, 0.016])
+      p.box('diode', 0x398d98, [x, 0.099, 0.004], [pitch - 0.035, 0.012, 0.008])
+      emblem(p, x, 0.009)
+      for (const s of [-1, 1]) {
+        p.span('alloy', 0x253445, [x + s * 0.68, 0.58, -0.09], [x + s * 0.68, 0.01, -0.395], 0.035)
+        p.box('vinyl', 0x151621, [x + s * 0.68, 0.006, -0.225], [0.072, 0.035, 0.41])
+      }
+    }
+  })
+}

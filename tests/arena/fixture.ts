@@ -1,0 +1,52 @@
+import {
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+  PCFSoftShadowMap,
+} from 'three'
+import { createModule } from '../../src/arena'
+
+const scene = new Scene()
+const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+const renderer = new WebGLRenderer({ antialias: true })
+renderer.setSize(1280, 720, false)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = PCFSoftShadowMap
+const canvas = renderer.domElement
+document.body.appendChild(canvas)
+const light = new DirectionalLight(0xfff4e8, 2.55)
+light.position.set(-3, 8, 2)
+light.castShadow = true
+light.shadow.mapSize.set(2048, 2048)
+light.shadow.normalBias = 0.002
+scene.add(light, new HemisphereLight(0xdde7ff, 0xffc4be, 1.2))
+const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
+switch (location.hash) {
+  case '#net':
+    camera.position.set(1.16, 1.06, 0.68)
+    camera.lookAt(0.69, 0.8, 0)
+    break
+  case '#wide':
+    camera.position.set(5.7, 5.9, 8.1)
+    camera.lookAt(0, 1.25, 0)
+    break
+  case '#side':
+    camera.position.set(3.85, 1.4, 1.8)
+    camera.lookAt(0, 0.72, 0)
+    break
+  default:
+    camera.position.set(0.22, 2.9, 6.05)
+    camera.lookAt(0, 0.66, 0)
+}
+renderer.render(scene, camera)
+canvas.dataset.stats = JSON.stringify(renderer.info.render)
+window.addEventListener(
+  'pagehide',
+  () => {
+    arena.dispose?.()
+    renderer.dispose()
+  },
+  { once: true },
+)

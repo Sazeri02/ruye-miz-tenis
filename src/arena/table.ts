@@ -1,0 +1,162 @@
+import { TABLE as SPEC } from '../contracts'
+import type { Parts } from './batches'
+
+// ITTF Statutes 2026 §§2.1–2.2. Post offset is measured to the outside edge.
+export const TABLE = Object.freeze({
+  ...SPEC,
+  border: 0.02,
+  centre: 0.003,
+  overhang: 0.1525,
+})
+
+const black = 0x151b25,
+  silver = 0x9eacb3,
+  jade = 0x43bfb2,
+  white = 0xf6f7f3
+const W = TABLE.width / 2,
+  L = TABLE.length / 2,
+  H = TABLE.height
+const top = H + TABLE.netHeight
+
+function makeNet(p: Parts) {
+  const outer = W + TABLE.overhang,
+    radius = 0.009
+  const sleeve = outer - radius * 2
+  const binding = 0.014,
+    tape = 0.015,
+    half = sleeve - binding
+  const strands = 192,
+    rows = 15
+  p.box('fabric', white, [0, top - tape / 2, 0], [2 * sleeve, tape, 0.0024], undefined, 'net-tape')
+  p.box('fabric', black, [0, H + 0.0015, 0], [2 * sleeve, 0.003, 0.0018])
+  for (let i = 1; i < strands; i++) {
+    const x = half * ((2 * i) / strands - 1)
+    p.span('fabric', black, [x, H + 0.002, 0.00032], [x, top - tape, 0.00032], 0.00088, 0.00088, 'wire')
+  }
+  for (let i = 1; i < rows; i++) {
+    const y = H + 0.002 + ((TABLE.netHeight - tape - 0.002) * i) / rows
+    p.span('fabric', black, [-half, y, -0.00032], [half, y, -0.00032], 0.00088, 0.00088, 'wire')
+  }
+  for (const s of [-1, 1]) {
+    const x = s * (outer - radius)
+    p.box(
+      'fabric',
+      0x233246,
+      [s * (sleeve - binding / 2), H + TABLE.netHeight / 2, 0],
+      [binding, TABLE.netHeight, 0.002],
+    )
+    p.solid(
+      'round',
+      'alloy',
+      silver,
+      [x, H + TABLE.netHeight / 2, 0],
+      [radius * 2, TABLE.netHeight, radius * 2],
+      undefined,
+      'net-posts',
+    )
+    p.solid('round', 'lacquer', black, [x, top - 0.0045, 0], [0.0185, 0.008, 0.0185])
+    // Cantilever, jaw, rubber pad, threaded adjuster and cross knob.
+    p.box(
+      'lacquer',
+      black,
+      [(s * (outer + W - 0.025)) / 2, H + 0.004, 0],
+      [outer - W + 0.025, 0.008, 0.032],
+    )
+    p.box('lacquer', black, [s * (W + 0.01), H - 0.03, 0], [0.017, 0.065, 0.031])
+    p.box('lacquer', black, [s * (W - 0.016), H - 0.057, 0], [0.065, 0.01, 0.03])
+    p.solid('round', 'alloy', silver, [s * (W - 0.019), H - 0.062, 0], [0.008, 0.061, 0.008])
+    p.solid('round', 'lacquer', black, [s * (W - 0.019), H - 0.031, 0], [0.021, 0.006, 0.021])
+    p.solid('round', 'lacquer', jade, [s * (W - 0.019), H - 0.092, 0], [0.024, 0.013, 0.024])
+    p.solid('round', 'alloy', silver, [x, 0.747, 0], [0.027, 0.018, 0.027])
+  }
+}
+
+export function makeTable(p: Parts) {
+  const { border, centre, length, width } = TABLE
+  p.box('lacquer', 0x162333, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-slab', true)
+  // Adjacent inlays finish at exactly the physics height. No coplanar decals.
+  const field = W - border - centre / 2
+  for (const s of [-1, 1]) {
+    p.box(
+      'vinyl',
+      0x175178,
+      [(s * (field + centre)) / 2, H - 0.001, 0],
+      [field, 0.002, length - 2 * border],
+      undefined,
+      'table-fields',
+    )
+    p.box(
+      'vinyl',
+      white,
+      [s * (W - border / 2), H - 0.001, 0],
+      [border, 0.002, length],
+      undefined,
+      'table-lines',
+    )
+    p.box(
+      'vinyl',
+      white,
+      [0, H - 0.001, s * (L - border / 2)],
+      [width - 2 * border, 0.002, border],
+      undefined,
+      'table-lines',
+    )
+    p.box(
+      'lacquer',
+      black,
+      [s * (W - 0.064), H - 0.06, 0],
+      [0.033, 0.064, length - 0.1],
+      undefined,
+      '',
+      true,
+    )
+    p.box(
+      'lacquer',
+      black,
+      [0, H - 0.06, s * (L - 0.066)],
+      [width - 0.16, 0.064, 0.033],
+      undefined,
+      '',
+      true,
+    )
+    p.box('lacquer', jade, [s * (W - 0.046), H - 0.083, 0], [0.003, 0.004, length - 0.105])
+    p.box('lacquer', jade, [0, H - 0.083, s * (L - 0.048)], [width - 0.16, 0.004, 0.003])
+
+    // Paired V supports, inset anodized blades and levelling feet.
+    p.box('lacquer', black, [0, 0.082, s * 0.745], [1.19, 0.088, 0.134], undefined, '', true)
+    p.box('alloy', silver, [0, 0.635, s * 0.85], [1.31, 0.066, 0.073], undefined, '', true)
+    for (const r of [-1, 1]) {
+      p.span(
+        'lacquer',
+        0x253143,
+        [r * 0.19, 0.105, s * 0.745],
+        [r * 0.539, 0.669, s * 0.85],
+        0.137,
+        0.116,
+        'block',
+        true,
+      )
+      p.span('lacquer', jade, [r * 0.19, 0.122, s * 0.806], [r * 0.486, 0.596, s * 0.899], 0.018, 0.006)
+      p.solid('round', 'alloy', silver, [r * 0.522, 0.033, s * 0.745], [0.039, 0.04, 0.039])
+      p.solid('round', 'vinyl', black, [r * 0.522, 0.011, s * 0.745], [0.092, 0.022, 0.092])
+      p.solid(
+        'round',
+        'alloy',
+        silver,
+        [r * 0.49, 0.61, s * 0.91],
+        [0.029, 0.015, 0.029],
+        [Math.PI / 2, 0, 0],
+      )
+    }
+  }
+  p.box(
+    'vinyl',
+    white,
+    [0, H - 0.001, 0],
+    [centre, 0.002, length - 2 * border],
+    undefined,
+    'table-lines',
+  )
+  p.box('lacquer', black, [0, 0.198, 0], [0.47, 0.16, 1.48], undefined, '', true)
+  makeNet(p)
+}

@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest'
+import { Box3, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
+import { createModule } from '../../src/arena'
+import { TABLE, type StudioContext } from '../../src/contracts'
+
+function mount() {
+  const scene = new Scene()
+  const arena = createModule({ scene } as StudioContext)
+  const root = scene.getObjectByName('Arena')!
+  function batch(name: string) {
+    return root.getObjectByName(name) as InstancedMesh
+  }
+  function bounds(name: string) {
+    return new Box3().setFromObject(batch(name))
+  }
+  return { scene, arena, root, batch, bounds }
+}
+
+describe('tournament venue', () => {
+  it('aligns all seven inlays with the authoritative collision plane', () => {
+    const { batch, bounds } = mount()
+    const lines = bounds('table-lines')
+    expect(lines.max.y).toBeCloseTo(TABLE.height, 6)
+    expect(lines.getSize(new Vector3()).x).toBeCloseTo(TABLE.width, 6)
+    expect(lines.getSize(new Vector3()).z).toBeCloseTo(TABLE.length, 6)
+    const widths: number[] = []
+    let area = 0
+    for (const name of ['table-fields', 'table-lines']) {
+      const g = batch(name)
+      for (let i = 0; i < g.count; i++) {
+        const matrix = new Matrix4()
+        g.getMatrixAt(i, matrix)
+        const size = new Vector3().setFromMatrixScale(matrix)
+        expect(matrix.elements[13] + size.y / 2).toBeCloseTo(TABLE.height, 6)
+        area += size.x * size.z
+        if (name === 'table-lines') widths.push(Math.round(1000 * Math.min(size.x, size.z)))
+      }
+    }
+    expect(widths).toEqual([20, 20, 20, 20, 3])
+    expect(area).toBeCloseTo(TABLE.width * TABLE.length, 6)
+  })
+
+  it('anchors the tape and outside post limits to the table', () => {
+    const { bounds, batch } = mount()
+    for (const name of ['net-posts', 'net-tape']) {
+      expect(bounds(name).max.y).toBeCloseTo(TABLE.height + TABLE.netHeight, 6)
+      expect(bounds(name).getCenter(new Vector3()).z).toBeCloseTo(0, 6)
+    }
+    const posts = bounds('net-posts')
+    expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
+    expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)
+    expect(batch('fabric-wire').count).toBe(205)
+  })
+
+  it('leaves international floor clearance inside dark boards', () => {
+    const { bounds, batch } = mount()
+    expect(bounds('floor').max.y).toBeCloseTo(0, 6)
+    const boards = batch('surrounds')
+    boards.geometry.computeBoundingBox()
+    for (let i = 0; i < boards.count; i++) {
+      const matrix = new Matrix4()
+      boards.getMatrixAt(i, matrix)
+      const b = boards.geometry.boundingBox!.clone().applyMatrix4(matrix)
+      expect(b.max.y).toBeGreaterThanOrEqual(0.5)
+      expect(b.max.y).toBeLessThanOrEqual(1)
+      expect(b.intersectsBox(new Box3(new Vector3(-3.5, 0, -7), new Vector3(3.5, 5, 7)))).toBe(false)
+    }
+  })
+
+  it('releases shared resources once, preserving the host scene', () => {
+    const { scene, arena, batch, root } = mount()
+    const sibling = new Scene()
+    scene.add(sibling)
+    const spy = vi.spyOn(batch('floor').geometry, 'dispose')
+    const material = vi.spyOn(batch('floor').material as Material, 'dispose')
+    const instances = root.children.map((child) => vi.spyOn(child as InstancedMesh, 'dispose'))
+    arena.dispose!()
+    arena.dispose!()
+    expect(scene.children).toEqual([sibling])
+    for (const release of [...instances, spy, material]) expect(release).toHaveBeenCalledTimes(1)
+  })
+})

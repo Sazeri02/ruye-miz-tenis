@@ -1,0 +1,155 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Euler,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+} from 'three'
+
+export type Point = [number, number, number]
+export type Finish = 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+type Shape = 'block' | 'round' | 'wire' | 'head'
+
+function makeGeometry(shape: Shape): BufferGeometry {
+  switch (shape) {
+    case 'block':
+      return new BoxGeometry()
+    case 'wire':
+      return new CylinderGeometry(0.5, 0.5, 1, 5, 1, true)
+    case 'round':
+      return new CylinderGeometry(0.5, 0.5, 1, 16)
+    case 'head':
+      return new SphereGeometry(0.5, 8, 5)
+  }
+}
+
+function makeSurface(finish: Finish) {
+  const properties = {
+    lacquer: { roughness: 0.56, metalness: 0.12 },
+    alloy: { roughness: 0.35, metalness: 0.62 },
+    glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },
+    diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
+    vinyl: { roughness: 0.82 },
+    fabric: { roughness: 0.95 },
+  }
+  const material = new MeshStandardMaterial(properties[finish])
+  material.name = 'arena/' + finish
+  return material
+}
+
+type Batch = {
+  geometry: BufferGeometry
+  surface: MeshStandardMaterial
+  matrices: Matrix4[]
+  tints: number[]
+  shadow: boolean
+}
+
+const up = new Vector3(0, 1, 0)
+
+// Build in local metres. Transform each stand once at construction, then draw
+// identical parts on all four sides in a single batch, including their colours.
+export class Parts {
+  private readonly groups = new Map<string, Batch>()
+  private readonly shapes = new Map<Shape, BufferGeometry>()
+  private readonly surfaces = new Map<Finish, MeshStandardMaterial>()
+  private readonly frame = new Matrix4()
+
+  at(x: number, z: number, yaw = 0) {
+    this.frame.makeRotationY(yaw).setPosition(x, 0, z)
+  }
+
+  solid(
+    shape: Shape,
+    finish: Finish,
+    tint: number,
+    centre: Point,
+    size: Point,
+    rotation: Point | Quaternion = [0, 0, 0],
+    name = '',
+    shadow = false,
+  ) {
+    const key = name || finish + '-' + shape + (shadow ? '-shadow' : '')
+    let batch = this.groups.get(key)
+    if (!batch) {
+      const geometry = this.shapes.get(shape) ?? makeGeometry(shape)
+      const surface = this.surfaces.get(finish) ?? makeSurface(finish)
+      this.shapes.set(shape, geometry)
+      this.surfaces.set(finish, surface)
+      batch = { geometry, surface, matrices: [], tints: [], shadow }
+      this.groups.set(key, batch)
+    }
+    const q =
+      rotation instanceof Quaternion ? rotation : new Quaternion().setFromEuler(new Euler(...rotation))
+    batch.matrices.push(
+      new Matrix4().compose(new Vector3(...centre), q, new Vector3(...size)).premultiply(this.frame),
+    )
+    batch.tints.push(tint)
+  }
+
+  box(
+    finish: Finish,
+    tint: number,
+    centre: Point,
+    size: Point,
+    rotation: Point = [0, 0, 0],
+    name = '',
+    shadow = false,
+  ) {
+    this.solid('block', finish, tint, centre, size, rotation, name, shadow)
+  }
+
+  span(
+    finish: Finish,
+    tint: number,
+    start: Point,
+    end: Point,
+    width: number,
+    depth = width,
+    shape: Shape = 'block',
+    shadow = false,
+  ) {
+    const a = new Vector3(...start),
+      b = new Vector3(...end)
+    const delta = b.clone().sub(a)
+    const length = delta.length()
+    const orientation = new Quaternion().setFromUnitVectors(up, delta.normalize())
+    this.solid(
+      shape,
+      finish,
+      tint,
+      a.lerp(b, 0.5).toArray(),
+      [width, length, depth],
+      orientation,
+      '',
+      shadow,
+    )
+  }
+
+  build() {
+    const root = new Group()
+    root.name = 'Arena'
+    const tint = new Color()
+    for (const [name, { geometry, surface, matrices, tints, shadow }] of this.groups) {
+      const mesh = new InstancedMesh(geometry, surface, matrices.length)
+      mesh.name = name
+      mesh.castShadow = shadow
+      mesh.receiveShadow = !surface.transparent
+      matrices.forEach((m, i) => {
+        mesh.setMatrixAt(i, m)
+        mesh.setColorAt(i, tint.setHex(tints[i]!))
+      })
+      mesh.computeBoundingSphere()
+      root.add(mesh)
+    }
+    this.groups.clear()
+    return root
+  }
+}
