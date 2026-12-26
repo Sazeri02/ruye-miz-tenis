@@ -343,3 +343,7 @@ The three-game run at `724e3fc` never opened a second history page. The browser 
 ### 1 · Detect stalled ticks under sustained pressure
 
 The 2,400-frame parity test passed on an integration candidate that rejected native tick 49,476 for club seed 117. After a release build, run `bash tests/qa/pressure.sh` to replay whole matches through the shipped bridge. A persistent public opponent instance supplies the near-side commands. The test fails on the first frozen tick and records ten neutral retries for diagnosis. On a079f7d with 5e761b6, e78884f and 2ffe2fc it detected all eight previously located stalls and returned failure. On the new clean main all eight reached Match in 606,092 ticks. Next distinguish a mismatched binary that reaches the same terminal tick.
+
+### 2 · Compare ball, match and event data in the same replay
+
+At `193185b`, feeding a release built without the updated biomechanics the newer native commands passed for club seed 133. Both ended at tick 59,010. Compare every score, server, phase and ordered event, plus position, velocity and spin with 1e-8 absolute or relative tolerance. The mixed builds now diverge at 3,359 on ball X. Matching native and WASM on 956c56e agreed exactly across 606,092 steps and 6,619 events. Next locate the player movement that precedes the ball divergence.

@@ -1,8 +1,14 @@
-#include <string>
 #include "engine/engine.hpp"
 #include "ai/opponent.hpp"
 #include <cstdio>
-#include <cstdlib>
+#include <string>
+
+// Binary pipe to a process on this host. Include the observed packet
+// explicitly, never serialize C++ object storage or bool padding.
+template<std::size_t N>
+bool write(const double (&data)[N]) {
+    return std::fwrite(data, sizeof(double), N, stdout) == N;
+}
 
 int main(int argc, char** argv) {
     using namespace tt;
@@ -12,16 +18,29 @@ int main(int argc, char** argv) {
     if (skill < 0 || skill > 2) return 2;
     Snapshot s{};
     engine::Components world;
-    engine::initialize(s,world,seed);
-    ai::Opponent pilot(seed*881,ai::Skill(skill),0);
+    engine::initialize(s, world, seed);
+    ai::Opponent pilot(seed * 881, ai::Skill(skill), 0);
     while (s.phase != Phase::match && s.tick < 200000) {
-        auto c = pilot.step(s);
+        const auto c = pilot.step(s);
         Events events{};
-        double row[]{c.moveX,c.moveZ,c.aimX,c.aimZ,c.power,c.spin,double(c.swing),double(c.serve)};
-        if (std::fwrite(row,sizeof(double),8,stdout) != 8) return 2;
-        if (!engine::tick(s,world,c,events)) {
-            std::fprintf(stderr,"seed %u skill %d rejected tick %u\n",seed,skill,s.tick+1);
+        const bool accepted = engine::tick(s, world, c, events);
+        const auto& b = s.ball;
+        const double row[]{
+            c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, double(c.swing), double(c.serve),
+            double(s.tick), double(s.phase), double(s.server), double(s.score[0]), double(s.score[1]),
+            double(s.games[0]), double(s.games[1]), b.position.x, b.position.y, b.position.z,
+            b.velocity.x, b.velocity.y, b.velocity.z, b.spin.x, b.spin.y, b.spin.z, double(events.count)
+        };
+        if (!write(row)) return 2;
+        if (!accepted) {
+            std::fprintf(stderr, "seed %u skill %d rejected tick %u\n", seed, skill, s.tick + 1);
             return 1;
+        }
+        for (int i = 0; i < events.count; ++i) {
+            const auto& e = events.items[i];
+            const double event[]{double(e.tick), double(e.kind), double(e.side), e.position.x,
+                                 e.position.y, e.position.z, e.speed};
+            if (!write(event)) return 2;
         }
     }
     return s.phase == Phase::match ? 0 : 1;
