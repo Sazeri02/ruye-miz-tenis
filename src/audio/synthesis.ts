@@ -133,7 +133,11 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
 export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void, Float32Array> {
   const random = noise(seed);
   const duration = { racket: 0.11, brush: 0.044, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
-  const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
+  // The generated wash is consumed once from left to right. Filter it in
+  // place before adding individual palms, avoiding a second 2.35 s slab.
+  const out = cue === 'applause'
+    ? yield* audience(seed + 12, duration.applause, false)
+    : new Float32Array(Math.round(duration[cue] * BANK_RATE));
   switch (cue) {
     case 'table':
     case 'racket':
@@ -190,13 +194,12 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
     case 'applause': {
       // Separate spectators settle into different clap intervals. A minority
       // of close claps sit over a darker, more distant non-verbal wash.
-      const crowd = yield* audience(seed + 12, duration.applause, false);
       let body = 0;
       let upper = 0;
       let lower = 0;
       for (let i = 0; i < out.length; i++) {
         if ((i & 4095) === 4095) yield;
-        body += 0.19 * (crowd[i]! - body);
+        body += 0.19 * (out[i]! - body);
         // A slow swell in the lower speech band behind the clapping.
         const t = i / BANK_RATE;
         upper += 0.24 * (body - upper);
