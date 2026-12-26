@@ -523,3 +523,13 @@ but some ended on official points with a valid review. Test the actual
 phase. No cues in either set of 311 fixed-release blocks, and 32 later
 comparisons with no earlier comparisons in the alternating set. Next,
 revalidate after the integration merge and share the measured findings.
+
+## Service and stroke validation 1 · Real input order
+
+On a079f7d the previous stroke probe failed at the first nonzero service
+hold. It moved the input clock back to zero. Use the real keyboard bindings
+and release each chord in order on one monotonic clock. The complete
+10,632-trial sweep passed. Deeper aim moved 67 of 72 matched legal triples
+farther, with median displacement 31.37 cm. All 465 rightward tap openings
+lacked a playable feed. Next, investigate the 176 unreturned deep backspin
+deliveries in 192 observed openings.

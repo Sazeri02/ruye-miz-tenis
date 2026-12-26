@@ -7,7 +7,7 @@ const server = await createServer({ optimizeDeps: { noDiscovery: true, include: 
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
-  const { PlayerInput, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { PlayerInput, keyboardLayout, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
   const { createReturnObserver } = await server.ssrLoadModule('/src/design/return.ts')
   const { practiceTarget, insideTarget } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
@@ -16,19 +16,22 @@ try {
   function trial(shot, holdMs, offset, aim, trim, serveHold = 0, depth = null, serveAim = null) {
     const keyboard = new PlayerInput()
     const idle = commandFor(keyboard.sample(0), { phase: 'ready', server: 0 })
-    function release(action, held) {
-      keyboard.button('keyboard', action, action, true, 0)
-      keyboard.button('keyboard', action, action, false, held)
+    // Commands share one physical keyboard. A later stroke must also have
+    // a later timestamp, including after the longest service hold.
+    function release(action, modifiers, start, held) {
+      const chord = [...modifiers.filter(Boolean), action].map(name => {
+        const code = Object.keys(keyboardLayout).find(key => keyboardLayout[key] === name)
+        assert.ok(code, 'Unbound keyboard action ' + name)
+        return code
+      })
+      for (const code of chord) keyboard.button('keyboard', code, keyboardLayout[code], true, start)
+      const end = start + held
+      for (const code of chord.reverse()) keyboard.button('keyboard', code, keyboardLayout[code], false, end)
       const phase = action === 'serve' ? 'ready' : 'rally'
-      return commandFor(keyboard.sample(held), { phase, server: 0 })
+      return commandFor(keyboard.sample(end), { phase, server: 0 })
     }
-    if (serveAim) keyboard.button('keyboard', serveAim, serveAim, true, 0)
-    const serve = release('serve', serveHold)
-    keyboard.cancel()
-    if (depth) keyboard.button('keyboard', depth, depth, true, 0)
-    if (aim) keyboard.button('keyboard', aim, aim, true, 0)
-    if (trim) keyboard.button('keyboard', 'KeyQ', 'backspin', true, 0)
-    const strike = release(shot, holdMs)
+    const serve = release('serve', [serveAim], 0, serveHold)
+    const strike = release(shot, [depth, aim, trim && 'backspin'], serveHold + 500, holdMs)
     assert.ok(serve.serve && strike.swing)
     game._tt_reset(0)
     observer.configure({}, 'depth')
