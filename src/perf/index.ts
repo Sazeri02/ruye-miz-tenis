@@ -351,7 +351,11 @@ export function createModule(ctx: StudioContext, options: {
         batchStart = performance.now();
       }
     },
-    resize: releasePresentation,
+    resize() {
+      shadows.clear();
+      palettes.clear();
+      contacts.resize();
+    },
     frame(state, dt) {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();

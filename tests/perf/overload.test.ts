@@ -72,3 +72,21 @@ test('never switch shadows during a rally or drop a second casting light', () =>
   policy.frame(true, 'point');
   expect(map.enabled).toBe(true);
 });
+
+test('retains overload across resize without taking ownership of native contact-only settings', () => {
+  const { map, policy, scene } = system();
+  policy.frame(true, 'ready');
+  scene.getObjectByName('Court key')!.castShadow = false;
+  policy.resize();
+  // Unchanged lighting tier does not touch the shadow switch on resize.
+  policy.frame(true, 'rally');
+  expect(map.enabled).toBe(false);
+  policy.frame(true, 'point');
+  expect(map.enabled).toBe(false);
+  policy.resize();
+  // Independent lighting owner selected a narrow contact-only viewport.
+  map.enabled = false;
+  policy.frame(true, 'ready');
+  policy.frame(false, 'ready');
+  expect(map.enabled).toBe(false);
+});

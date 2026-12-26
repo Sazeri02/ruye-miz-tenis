@@ -774,3 +774,23 @@ four 16-draw windows, with one accepted serve. The medium 640×360 forced
 refresh redrew 25 depth calls and differed at zero RGB pixels compared
 with the retained frame. All 50 department tests passed. Next check the
 overload policy across actual automatic-quality viewport changes.
+
+## Cycle 42 | Keep the active quality budget through a viewport resize
+
+On the current integrated court a width change from 960 to 976 CSS pixels
+re-enabled 125 depth calls over five draws even though the economy policy
+continued to request projected contacts. The host resizes performance
+before lighting. The previous reset re-enabled the map while the key still
+used the projected path, and lighting deliberately skipped a redundant
+same-tier resize.
+
+Return the switch to lighting during resize and check its selection before
+the first subsequent draw. Preserve the previous overload choice when a map
+would otherwise resume. Yield control if the new viewport has its own
+contact-only budget. The ready-phase SwiftShader regression on the real
+entry (node tests/perf/resize-pressure.mjs) counted zero depth calls before
+and after, at 768×432 and 774×428. Inspected both frames against the same
+two widths before the change. Both athletes, shoe contacts, net, table,
+service ball and scoreboard remained visible. This gate specifically
+requires a machine with sustained severe misses in automatic quality mode.
+Next check interruption of the same path and measure the active queue.
