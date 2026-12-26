@@ -676,3 +676,8 @@ Next, reject counter poses vulnerable to a small angular error.
 
 86 candidates failed at one or both 0.01 rad perturbations. Resweep at the two perturbed angles and enforce sign and landing. 360 feasible including 82 brush changes. All 720 perturbed flights passed. Browser serve 161 led to point 686.
 Next, shape counter adjustments across a committed stroke.
+
+### Placement cycle 7 · Shape counter adjustments across a committed stroke
+
+One-tick pose replacement would add up to 52.8 rad/s. Ease wrist orientation and brush around the planned impact. Peak added angular rate 6.539 rad/s and vertical speed change 1.0 m/s on the grid. Browser serve 177 led to point 701.
+Next, screen obvious misses before exact placement evaluation.

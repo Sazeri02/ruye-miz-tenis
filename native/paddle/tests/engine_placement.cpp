@@ -27,6 +27,7 @@ int noHit=0,boundary=0,openedLow=0;
 double mirrorPeak=0;
 double distance=0, peak=0;
 int brushed=0;
+double angularPeak=0,linearPeak=0,sudden=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
     const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10., .01};
@@ -46,17 +47,40 @@ void preview(const Snapshot& before, const Snapshot& after, bool isLow, double s
         check(test.hit && landing.first==paddle::Landing::Table && landing.centre.z>0);
         check(spinCheck && (goal.signedTop==0 || spinCheck->top/goal.signedTop>=1));
     }
+    const auto& motion=choice->motion;
+    const auto pose=before.players[1];
+    const auto angle=[](Quat a,Quat b) {
+        const double dot=a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w;
+        return 2*std::acos(std::min(1.,std::abs(dot)));
+    };
+    auto prev=pose;
+    for (int i=-12;i<=13;++i) {
+        const auto now=motion.sample(pose,i*Dt);
+        if (i==-12 || i==13) {
+            check(norm(now.paddle-pose.paddle)==0 && angle(now.rotation,pose.rotation)<1e-7);
+        }
+        const double rate=angle(now.rotation,prev.rotation)/Dt;
+        const double speed=norm(now.paddle-prev.paddle)/Dt;
+        angularPeak=std::max(angularPeak,rate);
+        linearPeak=std::max(linearPeak,speed);
+        check(rate<7.21 && speed<2.1);
+        prev=now;
+    }
+    sudden=std::max(sudden,std::abs(motion.radians)/Dt);
+    const auto x=motion.sample(pose,0), y=motion.sample(after.players[1],Dt);
+    check(norm(x.paddle-choice->from.paddle)<1e-10 && norm(y.paddle-choice->to.paddle)<1e-10);
+    check(angle(x.rotation,choice->from.rotation)<1e-7 && angle(y.rotation,choice->to.rotation)<1e-7);
     ++placed;
     placedLow+=isLow;
-    brushed+=choice->brushDelta!=0;
-    check(choice->radians==other->radians && choice->brushDelta==other->brushDelta);
+    brushed+=choice->motion.brushDelta!=0;
+    check(choice->motion.radians==other->motion.radians && choice->motion.brushDelta==other->motion.brushDelta);
     check(norm(turn(choice->landing.centre)-other->landing.centre)<1e-8);
     const auto top=paddle::spinFrame(choice->strike.outgoing);
     check(top.has_value());
     check(goal.signedTop==0 || top->top/goal.signedTop>=1);
     const auto actualDelta=(choice->to.paddle.y-choice->from.paddle.y)-
                            (after.players[1].paddle.y-before.players[1].paddle.y);
-    check(std::abs(actualDelta/Dt-choice->brushDelta)<1e-10);
+    check(std::abs(actualDelta/Dt-choice->motion.brushDelta)<1e-10);
     mismatch+=top->top*spin<0;
     mismatchLow+=isLow && top->top*spin<0;
     for (int side : {0,1}) {
@@ -199,6 +223,7 @@ int main() {
     std::printf("preview feasible %d low %d incorrect signed spin %d low %d\n",
                 placed,placedLow,mismatch,mismatchLow);
     std::printf("brush changed %d\n",brushed);
+    std::printf("sudden %.3f eased %.3f rad/s, vertical change %.3f m/s\n",sudden,angularPeak,linearPeak);
     check(placed>0 && !mismatch);
     check(total>0 && peak<1e-8);
 }

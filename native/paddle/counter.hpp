@@ -77,6 +77,27 @@ inline PlayerState reorient(PlayerState pose, Quat rotation) {
     return pose;
 }
 
+// Store this small, immutable adjustment at stroke commitment, if feasible.
+// Sample against the ORIGINAL planned pose at each tick. The instant t=0
+// begins the anticipated contact tick. No samples of the moving ball
+// are needed after commitment. Apply reach and speed limits separately.
+struct CounterMotion {
+    Vec3 reference{};
+    double radians{}, brushDelta{}, anchor{};
+
+    PlayerState sample(PlayerState base, double t) const {
+        constexpr double ramp=12*Dt;
+        if (!(t>-ramp && t<Dt+ramp)) return base;
+        const double edge=t<0 ? -t : (t>Dt ? t-Dt : 0);
+        const double u=1-edge/ramp;
+        const double weight=u*u*(3-2*u);
+        const auto q=elevation(reference,radians*weight);
+        if (!q) return base;
+        base.paddle.y+=brushDelta*(t-anchor)*weight;
+        return reorient(base,*q);
+    }
+};
+
 // Offline pose study on one predicted stroke tick. A candidate must
 // produce its own closing contact and a direct first table bounce. Reject
 // uncertain starts, earlier surface hits and transfers to the rim or grip.
@@ -84,8 +105,7 @@ struct Counter {
     PlayerState from{}, to{};
     Contact strike{};
     Placement landing{};
-    double radians{};
-    double brushDelta{}; // change in vertical blade speed (m/s)
+    CounterMotion motion{};
 };
 
 struct CounterGoal {
@@ -128,13 +148,13 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
         const double depth=land.centre.z*direction;
         if (land.first!=Landing::Table || depth<=margin || depth>=ball::halfLength-margin ||
             std::abs(land.centre.x)>=ball::halfWidth-margin) return std::nullopt;
-        return Counter{a,b,h,land,angle,brush};
+        return Counter{a,b,h,land,{ref.normal,angle,brush,ref.time}};
     };
     const auto robust=[&](const Counter& c, double delta) {
         const auto q=elevation(c.strike.normal,delta);
         if (!q) return false;
-        const auto test=evaluate(reorient(c.from,*q),reorient(c.to,*q),c.radians+delta,
-                                 c.brushDelta,0,goal.signedTop);
+        const auto test=evaluate(reorient(c.from,*q),reorient(c.to,*q),c.motion.radians+delta,
+                                 c.motion.brushDelta,0,goal.signedTop);
         return test.has_value();
     };
     // First preserve the original centre trajectory. Try a faster or
@@ -143,12 +163,10 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
     for (int j=0;j<=(goal.signedTop==0 ? 0 : 4);++j)
     for (int i=0;i<=24;++i) {
         const double angle=(i%2 ? 1 : -1)*((i+1)/2)*.02;
-        const auto q=elevation(ref.normal,angle);
-        if (!q) return std::nullopt;
-        auto a=reorient(from,*q), b=reorient(to,*q);
+        if (!elevation(ref.normal,angle)) return std::nullopt;
         const double brush=(goal.signedTop<0 ? -1. : 1.)*.5*j;
-        a.paddle.y-=brush*ref.time;
-        b.paddle.y+=brush*(Dt-ref.time);
+        const CounterMotion motion{ref.normal,angle,brush,ref.time};
+        const auto a=motion.sample(from,0), b=motion.sample(to,Dt);
         const auto result=evaluate(a,b,angle,brush,inset,goal.signedTop);
         if (result && (!goal.tolerance ||
                        (robust(*result,-goal.tolerance) && robust(*result,goal.tolerance))))
