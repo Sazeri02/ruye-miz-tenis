@@ -181,7 +181,7 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   const rig = createModule(ctx)
   expect(scene.environment).toBeNull()
   expect(renderer.shadowMap.enabled).toBe(true)
-  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.16)
+  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.64)
   rig.dispose!()
 })
 
@@ -213,4 +213,33 @@ it('projects the posed sole, rotates its long axis, fades on lift and unbinds re
   actor.removeFromParent()
   contacts.sample(scene)
   expect(sole.length()).toBe(0)
+})
+
+it('retains even direct coverage on the playing surface at each tier', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  for (const width of [640, 960, 1440]) {
+    rig.resize!(width, width * 9 / 16, 1)
+    const direct = []
+    for (const x of [-TABLE.width / 2, 0, TABLE.width / 2]) {
+      for (const z of [-TABLE.length / 2, 0, TABLE.length / 2]) {
+        let sum = 0
+        for (const name of ['Court key', 'Court fill']) {
+          const light = scene.getObjectByName(name) as SpotLight
+          const delta = light.position.clone()
+          delta.x -= x
+          delta.y -= TABLE.height
+          delta.z -= z
+          const normal = light.position.clone().sub(light.target.position)
+          expect(delta.angleTo(normal)).toBeLessThan(light.angle * (1 - light.penumbra))
+          const distance = delta.length()
+          const cutoff = 1 - (distance / light.distance) ** 4
+          sum += light.intensity * cutoff ** 2 * delta.y / distance ** 3
+        }
+        direct.push(sum)
+      }
+    }
+    expect(Math.min(...direct) / Math.max(...direct)).toBeGreaterThan(0.88)
+  }
+  rig.dispose!()
 })

@@ -30,8 +30,8 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
 
   // Aggregate the long banks into two cones. The second bank opens the
   // shadows without requiring a second shadow-map pass.
-  const key = new SpotLight(0xfff8ed, 112, 18, 0.85, 0.48, 2)
-  const fill = new SpotLight(0xe3efff, 65, 18, 0.91, 0.48, 2)
+  const key = new SpotLight(0xfff8ed, 100, 18, 0.85, 0.48, 2)
+  const fill = new SpotLight(0xe3efff, 54, 18, 0.91, 0.48, 2)
   key.name = 'Court key'
   fill.name = 'Court fill'
   key.position.set(railX, height, 0)
@@ -75,8 +75,8 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     }
     // Replace lost indirect light even on wide displays lacking HDR support.
     sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
-    sky.groundColor.setHex(scene.environment ? 0xb78b82 : 0xa67570)
-    sky.intensity = scene.environment ? 0.55 : 2.16
+    sky.groundColor.setHex(scene.environment ? 0xffcbb7 : 0xbf998f)
+    sky.intensity = scene.environment ? 1.12 : 2.64
   }
   resize(canvas.clientWidth || canvas.width || 1)
   return {
