@@ -49,9 +49,15 @@ try {
   async function invitation(action) {
     await pause()
     await button('Tournament').click()
+    if (action === 'Start circuit') {
+      await button('Change name').click()
+      await page.getByLabel('Player name').fill('Mina')
+      await button('Use name').click()
+      assert.equal(await slot(), null)
+    }
     await button(action).click()
     await page.waitForFunction(() => window.resets === 2)
-    assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['You', 'Dara Veil'])
+    assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Mina', 'Dara Veil'])
     return { seed: await page.evaluate(() => window.lastReset), saved: await slot() }
   }
   await page.goto(server.resolvedUrls.local[0])
@@ -78,7 +84,7 @@ try {
     const ai = window.localOpponent = createModule({})
     ai.bind(await init(), seed, 'elite', 0)
     return window.finishFixture()
-  }, Number(process.env.LOCAL_SEED ?? 0))
+  }, Number(process.env.LOCAL_SEED ?? 1))
   console.log({ opening, first })
   assert.equal(first.side, 0)
   await page.getByRole('dialog', { name: 'Rin wins' }).waitFor()
