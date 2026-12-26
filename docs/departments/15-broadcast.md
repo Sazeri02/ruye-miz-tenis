@@ -397,3 +397,7 @@ The 390×844 shoulder view peaked at 88.16°/s. Let it shift laterally like the 
 ## Flight 8 · First frame of the result
 
 A delayed ResizeObserver let the first point frame land just above the receiver’s hair. Recheck layout once after the HUD processes the event and reserve a header on the shoulder view only. Generalizing the reserve to the court view exposed the lighting bank on deep retreats, so that version was rejected. Chromium at 390×844, tick 685, now places the projected 1.9 m receiver marker 38.95 px below the title (previously −20.88) and the court marker 41.26 px below. The visible winner face clears both overlays at tick 750. The shoulder movement trace now peaks at 37.70°/s and 1.23 px/tick. 94 broadcast tests passed. Next check whether the pinned point replay actually includes the landing.
+
+## Flight 9 · Whole return in replay
+
+HIGH=1 node tests/broadcast/replay.mjs exercises the same drive with a separate native review cursor and held official score. The ordinary 0.95 s stroke edit ended at tick 627, 57 ticks before the final rally sample. Point highlights now extend through 684 while individual stroke edits still end at 627. Chromium at 740×440 verified 686 packets, held 739, rewind to 399 and return to 739. 95 tests passed. Visual inspection still found the low barrier in front of the finish. Also the wrist intersects the table in the contact shot, outside camera ownership. Next adjust replay position to clear the barrier.

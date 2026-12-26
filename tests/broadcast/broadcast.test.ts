@@ -1015,3 +1015,19 @@ it.each(['player', 'wide'] as const)('releases the %s pan smoothly on a wide flo
   const x = new Vector3(0, 0.76, 0).project(camera).x
   expect(Math.abs(x - net) * 195).toBeLessThan(1)
 })
+
+it('includes the final pre-decision pose on a high return without lengthening individual stroke edits', () => {
+  const history = new ReplayBuffer<Snapshot>(500, x => x)
+  const hit = { ...event, tick: 399, kind: 'paddle' } as const
+  const point = { ...event, tick: 685 }
+  for (let tick = 290; tick <= point.tick; ++tick) {
+    history.record(tick / HZ, state(tick, tick === point.tick ? 'point' : 'rally'))
+  }
+  const stroke = createReplay(history, hit)!
+  const full = createPointReplay(history, [hit], point)!
+  expect(stroke.frame(stroke.duration).state.tick).toBe(627)
+  expect(full.frame(full.duration).state.tick).toBe(684)
+  expect(full.frame(full.duration).state.phase).toBe('rally')
+  expect(full.impactTime).toBe(stroke.impactTime)
+  expect(full.at(full.duration - 0.01).shot).toBe('follow')
+})

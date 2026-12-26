@@ -11,7 +11,7 @@ import { createReviewReplay, BroadcastRig, createModule } from '../../src/broadc
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
 // Use a separate engine and render context so a scrub cannot advance live play.
-export async function mount(root) {
+export async function mount(root, high = false) {
   const engine = await loadEngine()
   // Run the normal app binding as an independent control while the review
   // cursor is tested on a second instance of the same native binary.
@@ -20,13 +20,16 @@ export async function mount(root) {
   const wasm = await init()
   wasm._tt_reset(0)
   engine.reset(0)
-  const stepNative = serve => decode(wasm.HEAPF64, wasm._tt_step(0, 0, 0, 0, 0.45, 0, 0, +serve))
+  const stepNative = c => decode(wasm.HEAPF64,
+    wasm._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve))
   const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: false }
   let point, held
   const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
-    const { state, events } = engine.step({ ...idle, serve: step === 1 })
-    stepNative(step === 1)
+    const command = { ...idle, serve: step === 1 }
+    if (high && step === 372) Object.assign(command, drive)
+    const { state, events } = engine.step(command)
+    stepNative(command)
     tape.push(...events)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
@@ -44,7 +47,7 @@ export async function mount(root) {
   }, 0, point)
   if (!clip) throw Error('No contiguous native rally around the deciding stroke')
   if (reads !== point.tick + 1) throw Error('Unexpected review window')
-  if (JSON.stringify(stepNative(false)) !== JSON.stringify(engine.step(idle))) {
+  if (JSON.stringify(stepNative(idle)) !== JSON.stringify(engine.step(idle))) {
     throw Error('Review changed the next live packet')
   }
 
@@ -73,7 +76,7 @@ export async function mount(root) {
     renderer.render(scene, camera)
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, reads, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
@@ -99,6 +102,8 @@ function court(root) {
   return { camera, renderer, scene, layers, hud, director: createModule(ctx) }
 }
 
+const drive = { swing: true, power: 1, aimZ: -1, spin: -0.75 }
+
 // Feed commands, never positions, into the actual host loop. The C++
 // engine resolves the high return, landing, winner and restart.
 export async function mountFlight(root) {
@@ -114,11 +119,8 @@ export async function mountFlight(root) {
     input(command, pose) {
       command.serve = pose.tick === 0
       command.swing = pose.tick === 371
-      command.power = command.swing ? 1 : 0.45
-      if (command.swing) {
-        command.aimZ = -1
-        command.spin = -0.75
-      }
+      command.power = 0.45
+      if (command.swing) Object.assign(command, drive)
     },
     event(event) {
       if (event.kind === 'point') calls++
