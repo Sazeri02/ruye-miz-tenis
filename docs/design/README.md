@@ -470,3 +470,13 @@ and redirection. The equivalent field for a personal milestone is
 `practice.milestone.reachable`. When a milestone is no longer possible,
 the coaching line gives the remaining count and focuses on the next
 return. Players still finish all ten attempts and keep the actual score.
+
+To repeat a finished block in the same match, call
+`session.continuePractice()`. Pass another drill ID to change exercise.
+The method returns false during a rally, before the block ends, at match
+end or for invalid input. It keeps guidance, handedness, difficulty and
+the last native server. At match end use the normal host restart.
+The browser check additionally plays a separate WASM session on the page
+with scripted keyboard commands through PlayerInput. It checks readiness
+immediately after a continuation, saves progress and restores it in a new
+arena. The active match in the page stays separate.

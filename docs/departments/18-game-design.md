@@ -664,3 +664,14 @@ change. TypeScript and 115 design tests now pass. The switch calculation
 matched all 4,094 target/miss prefixes across both hands with redirected
 hits. All 946 observed prompts now give the remaining count. Next, check
 multiple blocks and profile restore in a single running WASM match.
+
+## Practice milestones 7 · Keep the live server between blocks
+
+Reconfiguring the module after a block temporarily hid readiness in 14
+cases over 16 native seeds. Add continuePractice for completed blocks
+between points. Preserve the last frame, settings and active match.
+Reject duplicate requests and requests during a rally or after the match.
+The same 606 points and 47 completed blocks gave identical scores and zero
+readiness errors. All 117 design tests passed. Both compact browser sizes
+also replayed three WASM blocks in 38 points and restored their records.
+Next, retest the current peer engine and opponent against the same probes.

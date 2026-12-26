@@ -37,8 +37,12 @@ export function createModule(ctx: StudioContext) {
     lastTick = -1
     phase = 'ready'
     server = undefined
-    review = null
     match = createMatchReview(newSeries ? [] : match.forRematch(settings.difficulty))
+    startBlock()
+  }
+
+  function startBlock() {
+    review = null
     milestoneGoal = activeDrill ? progression.milestoneGoal(settings.difficulty, activeDrill) : null
     practice = activeDrill && createPractice(
       activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
@@ -83,6 +87,13 @@ export function createModule(ctx: StudioContext) {
       settings = resolveSettings(raw, drill !== undefined)
       activeDrill = drill
       restart(true)
+    },
+    /** Repeat the drill or choose another one without resetting the engine. */
+    continuePractice(drill = activeDrill) {
+      if (!review || !drill || !drills.includes(drill) || phase === 'rally' || phase === 'match') return false
+      activeDrill = drill
+      startBlock()
+      return true
     },
     frame(state: Snapshot) {
       // A menu restart renders the reset frame before any new serve is emitted.

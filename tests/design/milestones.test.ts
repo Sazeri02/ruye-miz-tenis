@@ -138,3 +138,29 @@ test('both corner schedules agree with every reachable prefix of a successful te
     }
   }
 })
+
+test('continue a completed block once between points, preserving settings and server', () => {
+  const { api, ball } = training()
+  api.configure({ guidance: 'practice', handedness: 'left', difficulty: 'club' }, 'depth')
+  expect(api.continuePractice()).toBe(false)
+  for (let i = 0; i < 10; i++) ball(true)
+  const saved = api.exportProgress()
+  const frame = { tick: 52, server: 0, phase: 'rally' } as const
+  api.frame(frame as Parameters<typeof api.frame>[0])
+  expect(api.continuePractice('switch')).toBe(false)
+  api.frame({ ...frame, phase: 'ready' } as Parameters<typeof api.frame>[0])
+  expect(api.continuePractice('switch')).toBe(true)
+  expect(api.continuePractice('touch')).toBe(false)
+  expect(api.read().practice).toMatchObject({ drill: 'switch', results: [], canServe: true })
+  expect(api.read().practice?.target?.maxX).toBeLessThan(0)
+  expect(api.read().settings.difficulty).toBe('club')
+  expect(api.exportProgress()).toBe(saved)
+})
+
+test('continuation after the match defers to restart', () => {
+  const { api, play } = training()
+  play('depth', 5)
+  api.event({ tick: 87, kind: 'match', side: 1, speed: 0, position: { x: 0, y: 0, z: 0 } })
+  expect(api.continuePractice()).toBe(false)
+  expect(api.read().practice?.hits).toBe(5)
+})
