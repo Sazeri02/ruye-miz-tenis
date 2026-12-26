@@ -409,3 +409,9 @@ Inspected #hands and the compact game. The full sweep now reports 0.34 mm minimu
 The fingertip ends read as bare tubes. Added local nail, cuticle and fold shading with filtered edges and a separate nail roughness response across the moving finger pieces. Inspected #hands, #knuckles and the compact game. Nails catch highlights at rest and on the thumb across the fist. The palm is still faceted at macro zoom.
 
 Typecheck, 37 arena tests and 12 visible-to-full comparisons passed. Graphite broadcast used 60,667 of 248,047 triangles in 43 colour calls. The signal uploaded 19,136 bytes in seven matrix writes. Next, inspect updated main lighting and measure the complete entry point.
+
+## Broadcast audience 01 · First-row visibility
+
+On main 956c56e, the front rows sank into the dark rail in the actual game. Added gentler low-tier falloff for skin and cloth under cool lighting and reduced the glazed rail tint. The palette is constructed once with the same stable seat seed.
+
+At 1280×720 inspected the blue game, the 640×360 game, #seats and #gallery. In x=340–949 and y=55–97, luma standard deviation went from 9.4 to 15.7 with p90 from 31 to 39. The y=320–480 region stayed at 30.4. Typecheck and 37 tests passed. The gallery silhouettes still hold the same arm poses. Next, vary their seated posture.

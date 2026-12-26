@@ -315,12 +315,17 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       ]
     : clothes
   const house = warm ? new Color(1, 0.92, 0.79) : new Color(0.46, 0.66, 1)
+  // Cool aisle spill reaches the lower tiers. Preserve some warmth in skin
+  // while the seats and upper canopy stay on the house colour.
+  const fill = new Color(0.67, 0.84, 1)
   function pick(palette: number[], row: number) {
     // The upper banks sit under the gallery canopy.
+    const face = !warm && palette === skin
+    const exposure = warm ? 0.96 - row * 0.093 : face ? 0.88 - row * 0.117 : 0.73 - row * 0.092
     return tint
       .setHex(palette[Math.floor(random() * palette.length)]!)
-      .multiply(house)
-      .multiplyScalar(warm ? 0.96 - row * 0.093 : 0.57 - row * 0.066)
+      .multiply(face ? fill : house)
+      .multiplyScalar(exposure)
       .getHex()
   }
   boundaries(p, (span, side) => {

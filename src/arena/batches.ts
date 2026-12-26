@@ -147,7 +147,7 @@ function makeSurface(finish: Finish) {
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
-    glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },
+    glass: { roughness: 0.14, transparent: true, opacity: 0.145, depthWrite: false },
     diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
     vinyl: { roughness: 0.82 },
     face: { vertexColors: true, roughness: 0.91 },
