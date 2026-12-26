@@ -30,6 +30,12 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
     // tick. Keep the first two pairs and the latest pair, then
     // report any change of actor, side or surface immediately.
     const int initial = events.count;
+    const auto before = end.ball;
+    const auto reject = [&] {
+        end.ball = before;
+        events.count = initial;
+        return false;
+    };
     const auto repeatPair = [&](const StudioEvent& next) {
         const auto same = [](const StudioEvent& a, const StudioEvent& b) {
             return a.kind == b.kind && a.side == b.side;
@@ -69,19 +75,18 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         // An initial miss does not rule out a blade on the rebound.
         // Reuse the complete probe for the ordinary free-flight case.
         if (!earliest.hit && !surfaces.count) {
-            if (surfaces.exhausted) return false;
+            if (surfaces.exhausted) return reject();
             end.ball = probe;
             return true;
         }
         if (surfaces.count && (!earliest.hit || surfaces.contacts[0].seconds <= earliest.time)) {
-            // Let the ball adapter publish just this prefix, allowing
-            // a nanosecond for the surface root's time tolerance.
+            // Allow a nanosecond for the surface root tolerance.
             const double prefix = std::min(remaining, surfaces.contacts[0].seconds + 1e-9);
             // Reintegrate only the committed prefix. A shorter flight
             // can have a slightly different root on the tape or rim.
             // Obtain both the event and its support from that same root.
             const auto segment = ball::advance(end.ball, {}, prefix);
-            if (segment.exhausted) return false;
+            if (segment.exhausted) return reject();
             // A shorter sweep may finish just before the predicted
             // root. Charge its real flight time, then sweep again.
             // No impact or support was observed in that interval.
@@ -95,22 +100,22 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
                 const StudioEvent event{end.tick, kind, c.centre.z < 0 ? 1 : 0,
                                         c.centre, ball::norm(c.incoming)};
                 if (repeatPair(event)) events.count -= 2;
-                if (events.count == capacity) return false;
+                if (events.count == capacity) return reject();
                 events.items[events.count++] = event;
             }
             const auto& last = segment.contacts[segment.count-1];
-            if (!support.observe(last.centre, last.normal)) return false;
+            if (!support.observe(last.centre, last.normal)) return reject();
             elapsed += prefix;
             continue;
         }
-        if (earliest.time < 0 || earliest.time > remaining) return false;
+        if (earliest.time < 0 || earliest.time > remaining) return reject();
         const auto sameBlade = [&](int slot) {
             const auto& e = events.items[slot];
             return e.kind == Kind::paddle && e.side == actor;
         };
         if (events.count-initial >= 3 && sameBlade(events.count-3) &&
             sameBlade(events.count-2) && sameBlade(events.count-1)) --events.count;
-        if (events.count == capacity) return false;
+        if (events.count == capacity) return reject();
         // Start from the most recent response, even if several impacts
         // share this tick. Only the selected blade needs an umpire sample.
         if (approach)
@@ -120,7 +125,8 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (compressed) held = support;
         elapsed += earliest.time;
     }
-    return elapsed >= Dt;
+    if (elapsed < Dt) return reject();
+    return true;
 #elif defined(TT_ENGINE_BALL)
     return ball::step(end, events);
 #else

@@ -90,6 +90,19 @@ int main() {
         b.tick = f.tick;
         b.players[f.side].paddle = f.to;
         b.players[f.side].rotation = f.finish;
+        // Direct adapter users may have an existing packet. Partial
+        // contact sequences cannot consume its slots on rejection.
+        for (int n : {14, 15, 16}) {
+            auto candidate = b;
+            Events full{};
+            full.count = n;
+            full.items[n-1] = {f.tick, Kind::serve, 0, {}, 2.2};
+            assert(!engine::contacts(a, candidate, full));
+            assert(full.count == n && full.items[n-1].kind == Kind::serve);
+            assert(candidate.ball.position.y == b.ball.position.y);
+            assert(candidate.ball.velocity.y == b.ball.velocity.y);
+            assert(candidate.ball.spin.x == b.ball.spin.x);
+        }
         auto replay = b;
         Events events{}, again{};
         engine::PaddleApproach incoming;

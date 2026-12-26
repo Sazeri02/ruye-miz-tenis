@@ -758,3 +758,8 @@ Seven historical paths completed. The stricter root check exposed 30 thin net fa
 
 A shorter flight could end just before a predicted root. Advance by the actual free-flight duration and retry from the resulting state.
 All 115,200 paths resolved with at most nine events. Check rejection with occupied packet slots.
+
+## Pressure cycle 7 — Roll back rejected contact batches with pre-existing events
+
+A rejected direct adapter call changed the ball and partly filled the packet. Restore the incoming ball and original event count on failure.
+All 21 insufficient-capacity probes preserve their callers. Confirm final travel and passive energy.
