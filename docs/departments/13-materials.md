@@ -156,3 +156,9 @@ Release, 22 WebGL views and both game entry sizes passed at ticks 176/432 with p
 Profiled the initial default ball followed by the four character finishes used by the integrated game. The timing harness creates and disposes a fresh library 27 times in Chromium, discards the first and reports the lower median of warm CPU times. The high ball accounted for 9.2 of 14.4 ms. The medium ball used 4.3 of 5.0 ms. Precomputed each stroke direction and inverse squared length. The inner loop now compares squared distances and evaluates one square root after reduction. Ball preparation measured 7.2 ms high and 2.1 ms medium. Timing varies by host.
 
 Compared all map bytes to dcaacd4 on every tier at seeds 13, 0 and −183. All matched, as did the captured high-tier macro image byte for byte. Vitest passed 162 with one skip. Build and entry passed at ticks 175/387 with pause and restart. Next, remove redundant work from ball texels outside the stamp.
+
+## Startup 2 · dense and sparse passes
+
+A first attempt to hoist latitude and reduce branches inside one texel loop measured 8.6 ms for high ball generation, slower than the preceding 7.2 ms. Instead split the regular grain and seam from the sparse ink and signed-distance patches. Base RGB and relief use bounded positive values and round during the byte store. High ball generation now measured 1.4 ms and medium 1.0 ms. The five match surfaces measured 6.4 ms and 1.8 ms respectively.
+
+The same three-seed comparison matched every texture byte against dcaacd4. The resting stamp remained sharp and its WebGL capture matched byte for byte. Build, 162 tests with one skip, and game entry passed at ticks 180/380 with pause and restart. Next, reduce redundant work in the athlete relief path.

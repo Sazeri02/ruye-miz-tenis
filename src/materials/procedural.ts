@@ -82,6 +82,51 @@ function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number
   out[i + 2] = byte(blue);
 }
 
+// Ball rows have constant seam, latitude and print bounds. Most of the
+// sphere only needs the base grain, with no distance or trigonometry work.
+function paintBallRow(color: Uint8Array, relief: Uint8Array, width: number, y: number, v: number, seed: number) {
+  const size = width / 2;
+  const lat = Math.PI * (v - 0.5);
+  const seam = 1 - ramp(0, 0.014, Math.abs(lat));
+  const row = y * width;
+  // Base ranges stay strictly inside a byte (RGB 243..255, height
+  // 49..247, roughness 235..254). Uint8 writes truncate after the offset.
+  for (let x = 0; x < width; x++) {
+    const grain = noise(x, y, seed) - 0.5;
+    const i = (row + x) * 4;
+    const gray = 252 + 5 * grain - 6 * seam + 0.5;
+    color[i] = color[i + 1] = color[i + 2] = gray;
+    color[i + 3] = 255;
+    relief[i / 2] = 255 * (0.61 * grain + 0.16 * seam + 0.5) + 0.5;
+    relief[i / 2 + 1] = 255 * (0.96 + 0.07 * grain) + 0.5;
+  }
+  if (size === 128 && y < 64) {
+    // Medium has fewer than one texel across a stroke. Pack a separate
+    // magnified cap in alpha for the macro shader.
+    const py = ((y + 0.5) / 64 - 0.5) * 0.60;
+    for (let x = 0; x < 64; x++) {
+      const px = ((x + 0.5) / 64 - 0.5) * 0.60;
+      color[4 * (row + x) + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
+    }
+  }
+  if (Math.abs(lat) > 0.28) return;
+  const cos = Math.cos(lat), sin = Math.sin(lat);
+  for (let x = Math.ceil(width * 0.2 - 0.5); x + 0.5 <= width * 0.3; x++) {
+    const i = 4 * (row + x);
+    const distance = stampDistance(Math.sin(tau * ((x + 0.5) / width - 0.25)) * cos, sin);
+    // The ball is opaque. Encode signed distance (±0.03 radii) in alpha.
+    if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
+    const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
+    if (!ink) continue;
+    const grain = noise(x, y, seed) - 0.5;
+    const value = 252 + 5 * grain - 6 * seam - 194 * ink;
+    color[i] = byte(value - 7 * ink);
+    color[i + 1] = byte(value);
+    color[i + 2] = byte(value + 7 * ink);
+    relief[i / 2 + 1] = byte(255 * (0.96 + 0.07 * grain - 0.12 * ink));
+  }
+}
+
 /** Yields between short row groups, before creating any Three resources. */
 export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
   // Equirectangular eye UVs cover twice as much longitude as latitude.
@@ -93,6 +138,10 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
+    if (kind === 'ball' && relief) {
+      paintBallRow(color, relief, width, y, v, seed);
+      continue;
+    }
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;
       color[i + 3] = 255;
@@ -101,7 +150,7 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
         continue;
       }
       const grain = noise(x, y, seed) - 0.5;
-      const patch = kind === 'ball' ? 0 : field(u, v, 5, 5, seed + 1) - 0.5;
+      const patch = field(u, v, 5, 5, seed + 1) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
       switch (kind) {
         case 'skin': {
@@ -166,28 +215,6 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           value = 250 + 6 * grain + 3 * patch;
           rough = 0.92 + 0.08 * grain + 0.05 * patch;
           break;
-        case 'ball': {
-          const lat = Math.PI * (v - 0.5);
-          const seam = 1 - ramp(0, 0.014, Math.abs(lat));
-          const distance = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 1 :
-            stampDistance(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat));
-          const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
-          // The ball is opaque. Encode signed distance (±0.03 radii) in the
-          // otherwise unused linear alpha channel for subtexel edge recovery.
-          if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
-          else if (x < 64 && y < 64) {
-            // The medium globe has fewer than one texel across a stroke.
-            // Pack a magnified cap in alpha for the macro shader instead.
-            const px = ((x + 0.5) / 64 - 0.5) * 0.60;
-            const py = ((y + 0.5) / 64 - 0.5) * 0.60;
-            color[i + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
-          }
-          value = 252 + 5 * grain - 6 * seam - 194 * ink;
-          warmth = -7 * ink;
-          height = 0.61 * grain + 0.16 * seam;
-          rough = 0.96 + 0.07 * grain - 0.12 * ink;
-          break;
-        }
       }
       color[i] = byte(value + warmth);
       color[i + 1] = byte(value);
