@@ -281,3 +281,13 @@ The two kit designs are original. The director measured athlete height at about 
    Inspected 90°, compact −118° and a tracked head turn at 145° in Chromium.
    Removed two hidden scalp rows to stay below 32,000 triangles in match.
    Next, refine the hard hairline and nape taper.
+5. The lower cut ended abruptly and used full head weights above the
+   articulated nape. Added asymmetric fringe and graded the stubble
+   colour and lift along each lock. Shared the neck falloff with the scalp.
+   Across 454 posed samples at ±0.75 rad yaw and 0.2 rad pitch, rigid
+   attachment would drift up to 7.44 mm from the interpolated skin
+   response. Measured at most 0.109 mm after blending. Inspected rear
+   and turned profiles at 165°, 54°, 164° and 135° in Chromium, including
+   compact. The chin and nape stay connected. Compact still shows angular
+   edges around the ear. Next, check the shoulder and upper-arm transition
+   in a loaded pose under cloth deformation.

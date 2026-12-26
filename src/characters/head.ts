@@ -1,6 +1,14 @@
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
 import type { Kit } from './body'
 import { mix, type Point, type Ring, type Surface } from './surface'
+
+// The lowest hairs and the skin beneath them must turn together.
+function neckWeight(y: number, angle: number) {
+  const chin = Math.max(0, Math.cos(angle)) ** 4
+  return y < 1.495
+    ? mix('chest', 'neck', y, 1.448, 1.495)
+    : mix('neck', 'head', y, 1.495, 1.596 - 0.036 * chin)
+}
 
 /** Original anatomical cross sections. Chin to crown, in metres. */
 export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
@@ -113,10 +121,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     if (x >= 0 && Math.cos(a) > 0)
       outline[Math.round(v * (face.length - 1))].push([x, y, depth])
     const chin = Math.max(0, Math.cos(a)) ** 4
-    const bone =
-      y < 1.495
-        ? mix('chest', 'neck', y, 1.448, 1.495)
-        : mix('neck', 'head', y, 1.495, 1.596 - 0.036 * chin)
+    const bone = neckWeight(y, a)
     const height = y - 0.006 * chin * gauss(y - 1.535, 0.013)
     return [[x, height, depth], bone, color]
   })
@@ -389,6 +394,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
   const swept = k.shirt !== 0x116094
   const shade = new Color(k.hair).multiplyScalar(0.72)
   const shine = new Color(k.hair).multiplyScalar(1.8)
+  const stubble = new Color(k.hair).lerp(new Color(k.tone), 0.28)
   function strand(a: number, v: number): Point {
     const front = Math.cos(a),
       side = Math.sin(a)
@@ -398,7 +404,10 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
       (front > 0 ? 0.043 : 0.083) * front -
       0.022 * fade +
       0.004 * Math.sin(4 * a) +
-      0.0018 * Math.sin(21 * a)
+      0.0018 * Math.sin(21 * a) +
+      Math.max(front, 0) ** 3 *
+        (swept ? -0.011 * Math.sin(2 * a + 0.47) : 0.006 * Math.sin(3 * a)) +
+      0.004 * Math.max(-front, 0) ** 2
     // Follow the upper rim so the hairline clears the hollow of the ear.
     const earLine = 1.656 - 0.024 * ((front + 0.085) / 0.22) ** 2
     const base = Math.max(line, earLine)
@@ -418,8 +427,10 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const tilt = (swept ? 0.021 : -0.008) * v * v
     // Retain coverage on the trailing side of the part as the crown shifts.
     const support = Math.max(0, -tilt * side - 0.01 * v * v * front)
+    const taper = MathUtils.smoothstep(v, 0, 0.18 - 0.098 * Math.max(0, front))
     const margin =
-      (v === 0 ? -0.004 : lift + support * 0.56 + comb * 0.00064) *
+      (-0.0016 * (1 - taper) +
+        (lift + support * 0.56 + comb * 0.00064) * taper) *
       (1 - v ** 10)
     return [
       side * (w0 + (w1 - w0) * t + margin) + tilt,
@@ -433,11 +444,12 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
   const count = hair.detail * (hair.detail < 20 ? 2 : 3)
   hair.grid(count, hair.detail < 20 ? 14 : 21, (u, v) => {
     const a = 2 * Math.PI * u
+    const p = strand(a, v)
     return [
-      strand(a, v),
-      'head',
-      v < 0.1
-        ? shade
+      p,
+      neckWeight(p[1], a),
+      v < 0.16
+        ? stubble.clone().lerp(shade, MathUtils.smoothstep(v, 0, 0.16))
         : Math.sin((hair.detail < 20 ? 13 : 31) * a - v * 7) > 0.7
           ? shine
           : k.hair,
@@ -476,7 +488,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
       const shade = pigment
         .clone()
         .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
-      return [p, 'head', shade]
+      return [p, neckWeight(p[1], a), shade]
     })
   }
 }

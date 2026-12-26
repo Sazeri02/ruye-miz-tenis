@@ -134,3 +134,68 @@ it('uses one continuous skin surface from the collar around the nape to the crow
     athlete.dispose()
   }
 })
+
+it('keeps the nape fixed to the moving skin through a sharp head turn', () => {
+  for (const detail of ['match', 'compact'] as const)
+    for (const side of [0, 1] as const) {
+      const {
+        bones,
+        meshes: { hair, skin },
+        skeleton,
+        root,
+        dispose,
+      } = createAthlete(side, detail)
+      const head = skeleton.bones.indexOf(bones.head)
+      const {
+        position: p,
+        skinWeight: w,
+        skinIndex: b,
+      } = skin.geometry.attributes
+      const rows = new Map<number, number>()
+      for (let i = 0; i < p.count; i++) {
+        if (p.getZ(i) > -0.054 || p.getY(i) < 1.55 || p.getY(i) > 1.61) continue
+        const influence =
+          b.getX(i) === head ? w.getX(i) : b.getY(i) === head ? w.getY(i) : 0
+        rows.set(p.getY(i), influence)
+      }
+      const ordered = [...rows].sort(([a], [b]) => a - b)
+      const points = hair.geometry.attributes.position
+      const rest = new Vector3(),
+        moved = new Vector3(),
+        target = new Vector3(),
+        pivot = new Vector3()
+      bones.head.getWorldPosition(pivot)
+      let worst = 0,
+        rigid = 0,
+        count = 0
+      for (const yaw of [-0.75, 0.75]) {
+        bones.head.rotation.set(0.2, yaw, 0)
+        root.updateMatrixWorld(true)
+        for (let i = 0; i < points.count; i++) {
+          rest.fromBufferAttribute(points, i)
+          if (rest.y >= 1.596 || rest.z > -0.054) continue
+          const hi = ordered.findIndex(([y]) => y >= rest.y)
+          const [y0, f0] = ordered[hi - 1],
+            [y1, f1] = ordered[hi]
+          const f = f0 + ((f1 - f0) * (rest.y - y0)) / (y1 - y0)
+          moved
+            .copy(rest)
+            .sub(pivot)
+            .applyQuaternion(bones.head.quaternion)
+            .add(pivot)
+          target.lerpVectors(rest, moved, f)
+          rigid = Math.max(rigid, moved.distanceTo(target))
+          worst = Math.max(
+            worst,
+            hair.getVertexPosition(i, moved).distanceTo(target),
+          )
+          count++
+        }
+      }
+      console.info('nape drift', detail, side, { count, worst, rigid })
+      expect(count).toBeGreaterThan(10)
+      expect(rigid).toBeGreaterThan(0.003)
+      expect(worst).toBeLessThan(0.00025)
+      dispose()
+    }
+})
