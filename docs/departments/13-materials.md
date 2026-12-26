@@ -292,3 +292,9 @@ At native tick 511 on the integrated a079f7d presentation, peak green on the bri
 The wet winner showed a specular change but nearly constant diffuse cheek colour. Blend a localized warmer response with the existing shared activity signal and the original vertex paint. The forced activity sweeps of 0, 0.5 and 1 gave red minus green means of 73.74, 78.10 and 81.65 at (476,351), 56×23. The prior full-activity result was 73.51. The dry winner stayed byte-identical. This is an artistic response shared across players and does not model fatigue.
 
 Tested the three levels and the second actor's damp pose. Type check, 49 material tests and 800×450 entry at ticks 112 → 256 passed. Next compare the thin ear rim against adjacent opaque skin.
+
+## Portrait 3 · ear transmission
+
+The ear rim had the same reflection as opaque skin on the jaw. Use a soft mask around the outer ear, redirecting part of the normalized diffuse lobe to the far side with higher transmission in red. This depends on the existing direct lighting. No emissive term or extra light is used. In the 36×80 winner ear crop at (327,286), the red channel gained up to 13 levels at back-facing edges and lost up to 10 on front-lit skin. Mean red changed by −2.62. The other athlete showed the same limits with mean −2.73.
+
+Compared the winner on both courts and the second player. Type checking, 49 tests and the 800×450 entry passed at ticks 112 → 256. Next address the smooth lip surface in reaction framing.

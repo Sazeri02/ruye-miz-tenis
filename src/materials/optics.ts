@@ -15,6 +15,12 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
     float cosNL = dot(geometryNormal, directLight.direction);
     vec3 diffuseWrap = max(vec3(0.0), cosNL + wrapWidth) / (widthScale * widthScale);
     vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
+    #ifdef STUDIO_PROJECTED
+      // Thin cartilage redirects part of the incident lobe through the
+      // far side. Redistribute the lobe per channel without adding energy.
+      vec3 transmitted = directLight.color * max(-cosNL, 0.0);
+      scatteredLight = mix(scatteredLight, transmitted, faceZones.z * vec3(0.18, 0.043, 0.018));
+    #endif
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
   material.customProgramCacheKey = () => 'studio.skin.diffusion.v3';
@@ -96,9 +102,9 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
   const varying = /* glsl */ `
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
-    varying vec2 faceZones;
+    varying vec3 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v8';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v9';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
