@@ -185,7 +185,9 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (input.serve || (input.swing && m.strokeTicks <= 22)) {
     m.strokeTicks = strokeDuration + (input.serve ? serviceImpact - returnImpact : 0);
     const double bladeSide = std::clamp(s * (finite(player.paddle.x, p.x) - p.x) / .18, -1., 1.);
-    m.strokeLoad = bladeSide * (.15 + .16 * std::clamp(finite(input.power), 0., 1.));
+    const double power = std::clamp(finite(input.power), 0., 1.);
+    m.strokeLoad = bladeSide * (.15 + .16 * power);
+    m.stepIn = input.serve ? 0 : std::clamp(-s * v.z / 1.3, 0., 1.) * (.65 + .35 * power);
   }
   if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
     m.splitTicks = splitDuration;
@@ -246,10 +248,14 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // At braking, pressure moves forward before the torso settles back.
   if (!m.airborne) {
     const double forward = -s * m.velocity.z / toward;
-    const double pressure = std::clamp(.56 + .24 * forward + .22 * s * m.acceleration.z / braking,
-                                       .18, .94);
+    // Retain forward transfer after a short approach stops. A withdrawal
+    // cancels the remaining commitment instead of adding free reach.
+    if (forward < -.1) m.stepIn = 0;
+    const double commit = m.stepIn * std::min(1., m.strokeTicks / 34.);
+    const double pressure = std::clamp(.56 + .24 * forward + .22 * s * m.acceleration.z / braking
+                                       + .13 * commit, .18, .94);
     m.forefootLoad += (pressure - m.forefootLoad) * Dt / .042;
-    const double shift = .078 * forward + .038 * (m.forefootLoad - .56);
+    const double shift = .078 * forward + .038 * (m.forefootLoad - .56) + .048 * commit;
     m.forwardShift += (std::clamp(shift, -.055, .08) - m.forwardShift) * Dt / .057;
   }
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
@@ -274,7 +280,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   }
   if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
-  if (m.strokeTicks && --m.strokeTicks == 0) m.strokeLoad = 0;
+  if (m.strokeTicks && --m.strokeTicks == 0) m.strokeLoad = m.stepIn = 0;
 }
 
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {

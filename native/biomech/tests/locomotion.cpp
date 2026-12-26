@@ -227,6 +227,29 @@ void splitFlight() {
   }
 }
 
+void stepIntoStroke() {
+  for (bool withdraw : {false, true}) {
+    PlayerState player = athlete(2.05);
+    Motion m{};
+    double impact = 0;
+    for (int i = 0; i < 140; ++i) {
+      InputCommand command{};
+      command.moveZ = i < 25 ? -.65 : (withdraw && i < 60 ? .65 : 0.);
+      command.swing = i == 18;
+      command.power = .9;
+      step(m, player, 0, command);
+      if (i == 35) impact = m.forwardShift;
+      if (i == 55) {
+        if (withdraw) assert(m.stepIn == 0);
+        else assert(m.stepIn > .5 && m.forwardShift > .025);
+      }
+      assert(m.forwardShift <= .08 && m.forwardShift >= -.055);
+    }
+    assert(impact > .035 && m.stepIn == 0 && std::abs(m.forwardShift) < .001);
+    std::printf("short stroke shoulder displacement %.3fmm\n", impact * 1000);
+  }
+}
+
 void longitudinalLoad() {
   for (double axis : {-.55, .55}) {
     Motion a{}, b{};
@@ -428,6 +451,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  stepIntoStroke();
   longitudinalLoad();
   plantedStroke();
   retreatAndPlant();

@@ -239,3 +239,15 @@ samples pass, and neutral recovery is within 0.1 mm by tick 192. Values
 are model responses. GCC, Node WASM, the cycle 13 overlay release, 7,200
 live and replay samples each, and Chromium D/W/A/S passed. Next, check
 the response to rapid direction changes and braking under a short stroke.
+
+### 2 · Short approach and strike
+
+At 248e135 the short stroke carried the shoulders only 15.8 mm forward
+at impact while a no-swing control carried 17.0 mm. Carry positive depth
+momentum through the plant on commitment, decay during recovery and clear
+on withdrawal. In the 25-tick approach, swing at elapsed tick 18 and 0.9
+power, displacement reached 38.2 mm at elapsed tick 35. Retreating before
+follow-through cancelled the remaining commitment. Recovery finished within
+1 mm in both cases. Native, Node WASM, cycle 13 overlay, 7,200 packet and
+seek checks, and Chromium D/W/A/S passed. Next, test switching between
+short strokes and wider counters using the reference timing envelopes.
