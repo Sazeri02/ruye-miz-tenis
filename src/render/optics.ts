@@ -5,6 +5,7 @@ import {
 } from 'three';
 import { contactPass, liveSector, stillSectors } from './contacts';
 import { targetBytes, type settings } from './settings';
+import { scatterKernel } from './scatter';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -44,11 +45,17 @@ const gather = /* glsl */ `
 const diffuse = /* glsl */ `
   uniform sampler2D source;
   uniform vec2 stepUV;
+  uniform vec2 taps[4];
+  uniform float centre;
   varying vec2 vUv;
   void main() {
-    vec3 c = .375 * texture2D(source, vUv).rgb;
-    c += .25 * (texture2D(source, vUv + stepUV).rgb + texture2D(source, vUv - stepUV).rgb);
-    c += .0625 * (texture2D(source, vUv + 2. * stepUV).rgb + texture2D(source, vUv - 2. * stepUV).rgb);
+    vec3 c = centre * texture2D(source, vUv).rgb;
+    for (int i = 0; i < 4; ++i) {
+      vec2 tap = taps[i];
+      if (tap.y == 0.) break;
+      vec2 offset = tap.x * stepUV;
+      c += tap.y * (texture2D(source, vUv + offset).rgb + texture2D(source, vUv - offset).rgb);
+    }
     gl_FragColor = vec4(c, 1.);
   }`;
 
@@ -181,6 +188,7 @@ export class Optics {
   // A cached halo depends on radiance and exposure. Its presentation strength
   // is applied later, so changing only that value needs no blur pass.
   private haloExposure?: number;
+  private shortSide = 0;
   private shadowMode?: number;
   private environment?: number;
   private environmentVersion?: number;
@@ -326,6 +334,12 @@ export class Optics {
         this.b.setSize(w, h);
         this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
         this.draw(renderer, this.down, source, this.a);
+        if (this.shortSide !== Math.min(width, height)) {
+          this.shortSide = Math.min(width, height);
+          const { centre, taps } = scatterKernel(this.shortSide);
+          this.blur.uniforms.centre = { value: centre };
+          this.blur.uniforms.taps = { value: taps };
+        }
         this.blur.uniforms.stepUV!.value.set(1 / w, 0);
         this.draw(renderer, this.blur, this.a, this.b);
         this.blur.uniforms.stepUV!.value.set(0, 1 / h);

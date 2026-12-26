@@ -20,9 +20,11 @@ try {
   await page.goto(server.resolvedUrls.local[0] + 'tests/render/?shot=broadside&render=high');
   await page.waitForSelector('canvas[data-report]');
   const results = [];
-  for (const extra of [0, 1, 2, 3]) {
-    await page.setViewportSize({ width: 640 + extra, height: 360 + extra });
-    await page.waitForFunction(w => document.querySelector('canvas').width === w, 640 + extra);
+  const sizes = [[640, 360], [641, 361], [642, 362], [643, 363],
+    [512, 288], [960, 540], [1280, 720]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(w => document.querySelector('canvas').width === w, width);
     const measurement = await page.evaluate(async () => {
       const url = performance.getEntriesByType('resource').find(r => r.name.includes('/tests/render/fixture.ts')).name;
       const { meterLight } = await import(url);
@@ -38,7 +40,7 @@ try {
         return data;
       }
       const base = read(0), lit = read(.18);
-      let sum = 0, sx = 0, sy = 0;
+      let sum = 0, sx = 0, sy = 0, moment = 0;
       for (let y = 0; y < 72; ++y) for (let x = 0; x < 72; ++x) {
         const i = 4 * ((71 - y) * 72 + x);
         const power = Math.max(0, lit[i + 1] - base[i + 1] - 1);
@@ -46,15 +48,17 @@ try {
         if (dx * dx + dy * dy > 32 * 32) continue;
         sx += dx * power;
         sy += dy * power;
+        moment += (dx * dx + dy * dy) * power;
         sum += power;
       }
-      return { width: innerWidth, dx: sx / sum, dy: sy / sum, sum };
+      return { width: innerWidth, dx: sx / sum, dy: sy / sum, sum, rms: Math.sqrt(moment / sum) / innerHeight };
     });
     results.push(measurement);
-    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + extra + '.png' });
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + width + '.png' });
   }
   console.table(results);
-  for (const {dx, dy, sum} of results) {
+  for (const { dx, dy, sum, rms } of results) {
+    assert.ok(Math.abs(rms / results[0].rms - 1) < .05, 'Scatter varies with resolution');
     assert.ok(sum > 1000);
     assert.ok(Math.hypot(dx, dy) < .5);
   }
