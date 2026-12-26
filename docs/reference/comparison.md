@@ -17,3 +17,9 @@ completed match per CSV. Discard output on any nonzero process exit. Each row
 records one paddle event with its serve tick, event tick, side, event speed
 and both players' X/Z positions at the end of the tick. The first contact
 after a toss is the service.
+
+Run `python -B tools/reference/compare.py "$PRIVATE"/elite-*.csv` to aggregate
+completed traces. The program groups by match and serve tick. A gap starts
+no earlier than reception, ends on the other side's next contact and excludes
+the serve flight. The three reported percentiles weight each eligible gap
+equally. Avoid duplicate files or overlapping traces.

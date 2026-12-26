@@ -1,0 +1,49 @@
+import csv
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from compare import compare
+from test_reference import run_cli
+
+
+class ExchangeTest(unittest.TestCase):
+    def trace(self, rows):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "match.csv"
+        with path.open("w") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(
+                ["serve_tick", "hit_tick", "side", "speed_m_s", "x0", "z0", "x1", "z1"]
+            )
+            for serve, tick, side in rows:
+                writer.writerow([serve, tick, side, 8, 0, 1.9, 0, -1.9])
+        return path
+
+    def test_gaps(self):
+        path = self.trace(
+            [
+                (1, 10, 0),
+                (1, 200, 1),
+                (1, 310, 0),
+                (1, 410, 1),
+                (900, 950, 1),
+                (900, 1100, 0),
+            ]
+        )
+        path2 = self.trace([(1, 5, 1), (1, 220, 0), (1, 340, 1)])
+        out = json.loads(run_cli("compare.py", path, path2))
+        self.assertEqual(out["contacts"], 9)
+        self.assertEqual(out["alternating_gaps"], 3)
+        self.assertEqual(out["gap_ticks_p05_p50_p95"], [101, 110, 119])
+
+    def test_bad_order(self):
+        for rows in [[(2, 8, 1), (2, 7, 0)], [(2, 8, 1), (5, 10, 0)], []]:
+            with self.assertRaises(ValueError):
+                compare([self.trace(rows)])
+
+
+if __name__ == "__main__":
+    unittest.main()

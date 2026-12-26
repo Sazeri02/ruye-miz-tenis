@@ -210,3 +210,11 @@ stroke spacing. Added a read-only trace at the engine tick interface and ran
 24 full matches using separately staged module snapshots. An elite seed-1
 recheck reproduced all 347 contacts byte-for-byte. A malformed skill argument
 failed. Next, remove cross-point and service intervals before comparing timings.
+
+## Exchange comparison 02 · Eligible gaps
+
+Raw event deltas include service flights and intervals between points. Added
+file, toss and side boundaries with two passing tests. The 24-match sample
+contains 5,252 paddle events and 2,252 eligible gaps. The 5th, 50th and
+95th percentiles are 87, 111 and 121 ticks. Next, check whether whole
+four-stroke sequences align to one common origin within the observed bounds.
