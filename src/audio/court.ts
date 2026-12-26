@@ -49,6 +49,24 @@ export function edgeWeight(point: Vec3, player?: PlayerState) {
   return t * t * (3 - 2 * t)
 }
 
+// V1 reports outgoing speed on the blade. A reversal has greater
+// compression than a glancing stroke at the same exit speed. Use the
+// change along the rotated local Z axis, retaining some shell excitation.
+function bladeLoading(event: StudioEvent, before: Vec3, state: Snapshot) {
+  const q = state.players?.[event.side]?.rotation
+  const after = state.ball?.velocity
+  if (!q || !after) return event.speed
+  const exit = Math.hypot(after.x, after.y, after.z)
+  // The end-of-tick velocity may belong to a second collision.
+  if (Math.abs(exit - event.speed) > Math.max(0.3, 0.05 * event.speed)) return event.speed
+  const { x, y, z, w } = q
+  const k = 2 / (x * x + y * y + z * z + w * w)
+  const normal = (after.x - before.x) * k * (x * z + w * y)
+    + (after.y - before.y) * k * (y * z - w * x)
+    + (after.z - before.z) * (1 - k * (x * x + y * y))
+  return Number.isFinite(normal) ? Math.hypot(0.86 * normal, 0.28 * event.speed) : event.speed
+}
+
 export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): Sound | undefined {
   const { kind, position, tick } = event
   let speed = event.speed
@@ -132,7 +150,9 @@ export class Court {
       this.rally = 0
       return
     }
-    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined, this.view)
+    const incoming = this.velocityTick >= 0 && this.velocityTick === e.tick - 1 ? this.incoming : undefined
+    const loaded = e.kind === 'paddle' && incoming ? { ...e, speed: bladeLoading(e, incoming, state) } : e
+    const sound = contact(loaded, incoming, this.view)
     // Only the first physical event can trust the previous tick's velocity.
     if (sound && e.kind !== 'let') {
       const spin = state.ball?.spin

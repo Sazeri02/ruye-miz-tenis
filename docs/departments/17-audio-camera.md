@@ -54,3 +54,17 @@ and +0.845 dB right/left energy at 0.29–0.65 s. Their 1.75–2.12 s balances
 differed by under 0.001 dB. The release exchange triggered one reaction
 at pan +0.24 with no page errors. All 42 tests passed. Next use actual
 changes in normal velocity to distinguish glance from reversal.
+
+## 5 · Return timbre
+
+The native blade event reports exit speed. In 24 WASM serves and 24
+returns the magnitude of the change along local blade Z averaged 0.922
+and 1.317 times exit speed respectively. Derive a response from that
+component with some excitation from exit speed. Fall back to exit speed
+when snapshots disagree or a prior velocity is missing. At fixed 10 m/s
+output a five-level glance-to-reversal sweep moved the energy centroid
+from 1648 to 2308 Hz, increasing RMS by 4.52 dB. The 43 audio checks
+and browser point passed. The first seven recorded seconds contained only
+room sound on this slow run. Listening used the full recording starting
+at the first transient. Next compare the spectral balance at opposite
+microphone distances and retain a repeatable browser test.

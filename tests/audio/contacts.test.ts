@@ -84,3 +84,26 @@ it('bounds worker memory and matches immediate playback during startup', async (
   expect(clipKey('net', true, 1)).toBe(clipKey('net', false, 1))
   expect(clipKey('shoe', true, 1)).not.toBe(clipKey('shoe', false, 1))
 })
+
+it('distinguishes a blade reversal from a glance and rejects an incompatible exit snapshot', () => {
+  const event = { ...hit, kind: 'paddle' as const }
+  const sample = (incoming: number, outgoing: number, turned = false) => {
+    const court = new Court()
+    const a = before(121, 0)
+    const b = before(122, 0)
+    const axis = turned ? 'x' : 'z'
+    a.ball.velocity = { x: 0, y: 0, z: 0, [axis]: incoming }
+    b.ball.velocity = { x: 0, y: 0, z: 0, [axis]: outgoing }
+    b.players[1].rotation = { x: 0, y: turned ? 1 : 0, z: 0, w: 1 }
+    court.step(a, () => {})
+    return court.event(event, b)!
+  }
+  const glance = sample(9, 10)
+  const reversal = sample(-8, 10)
+  expect(reversal.gain).toBeGreaterThan(1.7 * glance.gain)
+  expect(reversal.hardness).toBeGreaterThan(0.9)
+  expect(glance.hardness).toBeLessThan(0.03)
+  expect(sample(-8, 10, true).gain).toBeCloseTo(reversal.gain)
+  expect(sample(-8, 3).gain).toBeCloseTo(contact(event)!.gain)
+  expect(event.speed).toBe(10)
+})
