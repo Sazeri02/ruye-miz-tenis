@@ -22,6 +22,7 @@ try {
   for (const [tier, width, height, params] of [
     ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
+    ['high', 640, 360, 'shot=end&switch'],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(server.resolvedUrls.local[0] + 'tests/render/?tier=' + tier + '&' + params);
@@ -39,6 +40,19 @@ try {
       assert.equal(report.accumulated, report.hdr ? 8 : 0);
       assert.equal(after.accumulated, after.hdr ? 1 : 0);
       assert.ok(after.triangles > 1000, 'Restored draw must contain court geometry');
+    }
+    if (params.includes('switch')) {
+      const trace = JSON.parse(await canvas.getAttribute('data-trace'));
+      assert.deepEqual(trace.slice(0, 4), trace.slice(4));
+      const [still, live, off, direct] = trace;
+      if (still.hdr) {
+        assert.equal(still.accumulated, 2);
+        assert.equal(live.accumulated, 0);
+        assert.equal(still.textures - live.textures, 2);
+        assert.equal(live.textures - off.textures, 2);
+      }
+      assert.equal(direct.targetBytes, 0);
+      assert.equal(direct.width, 480);
     }
     const png = await page.screenshot();
     const metrics = await page.evaluate(async ({ data, ballX, ballY }) => {

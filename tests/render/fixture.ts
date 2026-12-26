@@ -77,3 +77,30 @@ if (query.has('recover')) {
   }, { once: true });
   extension.loseContext();
 }
+
+// Repeated quality and still/live transitions on the same renderer and camera.
+if (query.has('switch')) {
+  const trace: Array<ReturnType<typeof stack.stats> & { label: string; textures: number }> = [];
+  function record(label: string) {
+    trace.push({ label, textures: renderer.info.memory.textures, ...stack.stats() });
+  }
+  for (let round = 0; round < 2; ++round) {
+    stack.configure({ tier: 'high', temporal: true, glare: .045, shadows: false });
+    ball.position.x = .32;
+    stack.present('hold');
+    stack.present('hold');
+    record('still');
+    ball.position.x = -.32;
+    stack.present();
+    record('live');
+    stack.configure({ glare: 0 });
+    stack.present();
+    record('no-glare');
+    stack.configure({ tier: 'low', temporal: false, resolutionScale: .75 });
+    stack.present();
+    record('direct');
+    stack.configure({ resolutionScale: 1 });
+  }
+  draw();
+  canvas.dataset.trace = JSON.stringify(trace);
+}

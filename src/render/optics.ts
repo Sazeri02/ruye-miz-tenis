@@ -100,10 +100,25 @@ export class Optics {
     this.quad.frustumCulled = false;
   }
 
+  releaseGlare() {
+    this.a.dispose();
+    this.b.dispose();
+    this.blur.uniforms.source!.value = null;
+    this.display.uniforms.halo!.value = null;
+  }
+
+  private releaseHistory() {
+    this.sequence.reset();
+    this.history?.dispose();
+    this.next?.dispose();
+    this.history = this.next = undefined;
+    this.blend.uniforms.history!.value = null;
+  }
+
   private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
     const { width, height } = this.image;
     if (!this.temporal || stillId === undefined) {
-      this.sequence.reset();
+      if (this.history) this.releaseHistory();
       renderer.setRenderTarget(this.image);
       renderer.render(scene, camera);
       return this.image;
@@ -158,8 +173,7 @@ export class Optics {
   }
 
   dispose() {
-    this.history?.dispose();
-    this.next?.dispose();
+    this.releaseHistory();
     for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
       resource.dispose();
   }

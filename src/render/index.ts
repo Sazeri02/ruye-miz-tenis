@@ -87,11 +87,13 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const { colorSamples, depthSamples, canvasSamples, hasHDR } = device;
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
-    const needsHDR = hasHDR && !preserveCanvasAA && (profile.glare > 0 || samples > 0 || profile.temporal);
+    const needsHDR = hasHDR && !preserveCanvasAA &&
+      (profile.glare > 0 || samples > canvasSamples || profile.temporal);
     if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
     }
+    if (profile.glare === 0 && previous.glare > 0) optics?.releaseGlare();
     if (size) resize(...size);
   }
 
@@ -117,7 +119,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
-      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, profile.temporal) : 0,
+      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
     };
   }
 
