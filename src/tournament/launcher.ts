@@ -1,4 +1,6 @@
 import { beginAppearance, tournamentModule, type PlayerMatch } from './module'
+import { advanceToPlayer, type OtherTable } from './player'
+import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
 
 /** The two existing menu callbacks are required to launch a fresh match. */
@@ -31,6 +33,7 @@ export function invitation(name: string, startsAt: number): Tour {
 export interface SessionOptions {
   storage?: TourStorage
   key?: string
+  otherTable?: OtherTable
 }
 
 /** Open once when installing the menu. Loading the slot never starts a match. */
@@ -43,6 +46,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let tour = loaded.status === 'loaded' ? loaded.tour : null
   let active: PlayerMatch | null = null
   let disposed = false
+  let pending: AbortController | null = null
+  const worker = options.otherTable ? null : createWorkerTable()
+  const resolve = options.otherTable ?? worker!.run
+  function notify() { root.dispatchEvent(new Event('tournamentchange')) }
 
   function live() {
     if (disposed || tournamentModule(root) !== observer) throw new Error('Tournament menu detached')
@@ -56,23 +63,47 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   async function resume() {
     live()
     if (!tour) throw new Error('No tournament in progress')
-    const request = await launchTournament(root, actions, tour, () => {
-      active = null
-      checkpoint()
-    })
-    active = request
-    return request
+    if (pending || active || observer?.activeMatchId) throw new Error('Match already active')
+    const operation = pending = new AbortController()
+    notify()
+    try {
+      const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
+        signal: operation.signal, onRecorded: checkpoint,
+      })
+      operation.signal.throwIfAborted()
+      live()
+      if (step.kind === 'finished') return null
+      const request = await launchTournament(root, actions, tour, () => {
+        active = null
+        try { checkpoint() } finally { notify() }
+      })
+      active = request
+      return request
+    } finally {
+      if (pending === operation) pending = null
+      notify()
+    }
   }
 
   function leave() {
+    pending?.abort()
+    pending = null
     if (active && observer?.activeMatchId === active.id) {
       observer.cancel()
       actions.setPaused(true)
     }
     active = null
+    notify()
   }
 
   return {
+    get phase() {
+      if (pending) return 'preparing'
+      if (active) return 'playing'
+      if (!tour) return 'empty'
+      if (tour.complete) return 'complete'
+      return tour.current.champion ? 'results' : 'ready'
+    },
     get tour() { return tour },
     get active() { return active },
     async start(name: string, startsAt = Date.now()) {
@@ -83,7 +114,14 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       return resume()
     },
     resume,
+    async nextEvent() {
+      live()
+      if (!tour || active || pending) throw new Error('No settled event')
+      tour.nextEvent()
+      checkpoint()
+      return resume()
+    },
     leave,
-    dispose() { leave(); disposed = true },
+    dispose() { disposed = true; leave(); worker?.dispose() },
   }
 }

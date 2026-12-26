@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { StudioContext } from '../../src/contracts'
-import { createModule, launchTournament, Tour } from '../../src/tournament'
+import { createModule, launchTournament, Tour, openTournament } from '../../src/tournament'
 import { field, spec } from './fixture'
 
 function setup() {
@@ -19,7 +19,7 @@ test('launch uses the live host observer and schedules reset before resume', asy
   const tour = new Tour('p8', field(8), spec.startsAt, 5)
   const match = await launchTournament(root, actions, tour)
   expect(calls).toEqual(['reset', 'resume'])
-  expect(match.ids).toEqual(['p8', 'p1'])
+  expect(match!.ids).toEqual(['p8', 'p1'])
   expect(match.eventTitle).toBe('Opal Quay Open · Quarterfinals')
   expect(observer.activeMatchId).toBe(match.id)
   await expect(launchTournament(root, actions, tour)).rejects.toThrow('unavailable')
@@ -38,7 +38,6 @@ test('format and reset failures leave the match available for retry', async () =
   await expect(launchTournament(root, actions, tour)).resolves.toMatchObject({ bestOf: 5 })
 })
 
-import { openTournament } from '../../src/tournament'
 
 function memory() {
   const map = new Map<string, string>()
@@ -50,8 +49,8 @@ test('an abandoned invitation resumes exactly the same players and event', async
   const home = setup()
   const session = openTournament(home.root, home.actions, { storage })
   const match = await session.start('Hana', spec.startsAt)
-  expect(match.names).toEqual(['Hana', 'Dara Veil'])
-  expect(match.ids).toEqual(['local', 'guest-1'])
+  expect(match!.names).toEqual(['Hana', 'Dara Veil'])
+  expect(match!.ids).toEqual(['local', 'guest-1'])
   session.leave()
   expect(home.calls).toEqual(['reset', 'resume', 'pause'])
   expect(home.observer.activeMatchId).toBeNull()
@@ -63,4 +62,30 @@ test('an abandoned invitation resumes exactly the same players and event', async
   expect(next.calls).toHaveLength(0)
   await expect(reload.start('Wrong')).rejects.toThrow('occupied')
   expect(await reload.resume()).toEqual(match)
+})
+
+test('elimination settles the event, exposes standings and advances only on request', async () => {
+  const { root, actions, observer } = setup()
+  const storage = memory()
+  const phases: string[] = []
+  const session = openTournament(root, actions, { storage,
+    otherTable: () => [[11, 5], [11, 4], [11, 2]],
+  })
+  root.addEventListener('tournamentchange', () => phases.push(session.phase))
+  await session.start('Hana', spec.startsAt)
+  for (let game = 1; game <= 3; game++) {
+    const snapshot = { tick: game, games: [0, game], score: [7, 11], phase: game === 3 ? 'match' : 'game' }
+    observer.event!({ tick: game, side: 1, kind: 'game' } as never, snapshot as never)
+    if (game === 3) observer.event!({ tick: game, side: 1, kind: 'match' } as never, snapshot as never)
+  }
+  expect(session.phase).toBe('ready')
+  expect(session.tour!.current.results[0].games[0]).toEqual([11, 7])
+  expect(await session.resume()).toBeNull()
+  expect(session.phase).toBe('results')
+  expect(session.tour!.current.results).toHaveLength(7)
+  expect(session.tour!.current.rankings.find(p => p.id === 'local')).toMatchObject({ place: 5, award: 31 })
+  expect(phases).toContain('playing')
+  expect(phases).toContain('preparing')
+  expect((await session.nextEvent())!.eventTitle).toContain('Cinder Arch Masters')
+  expect(session.tour!.events).toHaveLength(2)
 })

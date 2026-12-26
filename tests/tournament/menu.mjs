@@ -62,6 +62,44 @@ try {
   })
   assert.equal(resumed.id, opening.id)
   assert.deepEqual(resumed.names, ['Hana', 'Dara Veil'])
+  if (process.argv.includes('--native')) {
+    // Keep the visible match paused while a second real WASM loop drives the
+    // same registered observer synchronously. No synthetic points or game scores.
+    const result = await page.evaluate(async () => {
+      const { loadEngine } = await import('/src/app/engine.ts')
+      const { createLoop } = await import('/src/app/loop.ts')
+      const { tournamentModule } = await import('/src/tournament/index.ts')
+      window.menuActions.setPaused(true)
+      const observer = tournamentModule(document.getElementById('app'))
+      const engine = await loadEngine()
+      const session = window.session
+      const fixture = session.active
+      let winner = null
+      const controls = {
+        input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
+        event(e) { if (e.kind === 'match') winner = fixture.ids[e.side] },
+      }
+      const loop = createLoop(engine, [controls, observer], 0)
+      for (let i = 0; i < 15000 && !winner; i++) loop.advance(i * 50)
+      if (!winner || observer.error || observer.notificationError) throw Error('No clean decision')
+      const row = session.tour.current.matches.find(m => m.id === fixture.id)
+      await session.resume()
+      return { winner, recorded: row.winner.id, phase: session.phase, count: session.tour.current.results.length }
+    })
+    assert.equal(result.winner, result.recorded)
+    assert.equal(result.phase, 'results')
+    assert.equal(result.count, 7)
+    await page.reload()
+    await page.waitForFunction(() => !!window.menuActions)
+    const next = await page.evaluate(async () => {
+      const { openTournament } = await import('/src/tournament/index.ts')
+      const session = openTournament(document.getElementById('app'), window.menuActions)
+      if (session.phase !== 'results') throw Error('Did not recover the final')
+      return session.nextEvent()
+    })
+    assert.match(next.eventTitle, /Cinder Arch Masters/)
+    console.log('Native score, settlement and next event passed', result, next.id)
+  }
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
 } finally {
