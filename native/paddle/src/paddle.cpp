@@ -435,9 +435,25 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
 
 Contact query(const BallState& ball, const PlayerState& from, const PlayerState& to,
               double seconds, const Equipment& equipment, Arc arc) {
-    Quat a = from.rotation, b = to.rotation;
     if (!(seconds>0 && std::isfinite(seconds) && finite(ball) &&
-          finite(from.paddle) && finite(to.paddle) && normalize(a) && normalize(b))) return {};
+          finite(from.paddle) && finite(to.paddle))) return {};
+    // Most queries have a ball well away from both players. Reject those
+    // before computing a rotation or testing the three convex components.
+    // This L1 radius bounds the head and the shifted grip in every pose.
+    const double head = std::max(equipment.halfWidth,equipment.halfHeight)+equipment.halfDepth;
+    const double handle = equipment.includeHandle ? equipment.halfHeight+.126 : 0;
+    const double reach = std::max(head,handle)+radius+1e-12;
+    const auto clear = [=](double a, double b, double q, double c) {
+        const double pad = reach+seconds*seconds*(std::abs(q)+seconds*std::abs(c));
+        return std::min(a,b)>pad || std::max(a,b)<-pad;
+    };
+    const Vec start = ball.position-from.paddle;
+    const Vec end = ball.position+ball.velocity*seconds-to.paddle;
+    if (clear(start.z,end.z,arc.quadratic.z,arc.cubic.z) ||
+        clear(start.x,end.x,arc.quadratic.x,arc.cubic.x) ||
+        clear(start.y,end.y,arc.quadratic.y,arc.cubic.y)) return {};
+    Quat a = from.rotation, b = to.rotation;
+    if (!normalize(a) || !normalize(b)) return {};
     const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
     Contact hit = solve(ball,blade,seconds,arc,nullptr);

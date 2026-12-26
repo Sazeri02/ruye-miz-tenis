@@ -335,3 +335,25 @@ isolated build with engine d27f091, opponent 84634f1 and the merged
 cf14115 dependencies, 256 seeded matches recorded 17 grip contacts
 among 8,602 paddle strikes. The native and Wasm totals agreed. Next,
 reduce the cost of queries far from the paddle.
+
+### Grip cycle 7 · Distant queries and game tick
+
+Most flight queries missed but still constructed the full rotational
+motion. Bound the entire assembly against the ball segment expanded by
+a per-axis cubic deviation limit before evaluating either quaternion.
+Median time over seven paired local native runs of 500,000 queries fell
+from 239.4 to 45.2 ns per query. The fixture also covers 128 curved
+entries with the initial tangent and both endpoints clear. No false
+hits or missed entries on either target.
+
+With the gameplay departments present, run
+`bash native/paddle/tests/engine_grip.sh`. On engine 5026727, opponent
+d25878e, match 08d2690 and app 1d85306 over the same base, 1,024
+mirrored shots through engine::tick produced one paddle event each.
+Maximum velocity difference from the direct curved sweep and residual
+flight was 3.96e-7 m/s on both targets.
+
+The integrated release matched 2,400 native and Wasm frames with 24 events
+and three points. Chromium Space served at tick 81, paddle contacts at
+176 and 381 led to a point at 605. Next, test grazing trajectories that
+start at rest on a surface and return during the same tick.
