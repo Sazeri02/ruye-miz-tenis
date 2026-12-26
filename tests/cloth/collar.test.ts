@@ -1,7 +1,8 @@
-import { Vector3 } from 'three'
+import { Vector3, Texture } from 'three'
 import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
 import { bindGarment } from '../../src/cloth'
+import { fitCollar } from '../../src/cloth/collar'
 
 it.each(['match','compact'] as const)('softens the front %s neckline without separating layers', detail => {
   const athlete = createAthlete(0, detail)
@@ -40,3 +41,29 @@ it.each(['match','compact'] as const)('softens the front %s neckline without sep
   expect(mesh.geometry).toBe(source)
   athlete.dispose()
 })
+
+it.each(['asymmetric','painted','custom-uv','morph'] as const)(
+  'preserves a %s garment in the collar fitting pass', variant => {
+    const athlete = createAthlete(0)
+    const mesh = athlete.meshes.jersey
+    const geometry = mesh.geometry.clone()
+    const { position, uv } = geometry.attributes
+    if (variant === 'asymmetric') {
+      for (let row = 20; row <= 26; row++) {
+        const v = row*25+3
+        position.setX(v,position.getX(v)+0.008)
+      }
+    }
+    if (variant === 'painted') mesh.material.map = new Texture()
+    if (variant === 'custom-uv') {
+      for (let c = 0; c <= 24; c++) uv.setY(21*25+c,0.81)
+    }
+    if (variant === 'morph') geometry.morphAttributes.position = [position.clone()]
+    const source = position.array.slice()
+    fitCollar(mesh, geometry)
+    expect(position.array).toEqual(source)
+    mesh.material.map?.dispose()
+    geometry.dispose()
+    athlete.dispose()
+  },
+)

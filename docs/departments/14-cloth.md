@@ -483,3 +483,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     replays passed with minimum outer-band clearance 8.64 mm. Next,
     challenge recognition with asymmetric cuts and custom UVs before
     relying on this fit with additional costumes.
+
+41. Four negative tests failed when the fitter saw an asymmetric
+    profile, painted kit, custom UVs and morph targets. The fitter
+    now checks all rows before writing and declines these cuts.
+    Build and 49 tests passed. Three byte-identical rendered replay
+    comparisons preserved the previous result. The first adjacent
+    chest span changed length by up to 13.31% match and 18.85% compact,
+    exceeding the 6% target. Next, spread that strain through the yoke.
