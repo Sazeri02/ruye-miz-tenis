@@ -74,7 +74,11 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     head.getWorldPosition(centre).applyMatrix4(camera.matrixWorldInverse);
     if (centre.z >= 0) return;
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
-    if (pixelsPerMetre < 650) return;
+    if (pixelsPerMetre <= 650) return;
+    // Fade before culling to prevent a simultaneous sparkle across the brow
+    // during the broadcast camera's post-point dolly.
+    const t = Math.min(1, (pixelsPerMetre - 650) / 550);
+    beads.material.opacity = 0.32 * t * t * (3 - 2 * t);
     beads.count = Math.ceil(count * load);
     beads.visible = true;
   }

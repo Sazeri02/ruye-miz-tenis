@@ -55,3 +55,7 @@ Rebuilt the isolated Emscripten release with these changes. Entry test passed at
 ## Cycle 8 · Break up the brow pattern
 
 The frontal close-up revealed two rows of beads tied to the rig tessellation. Switched to per-side deterministic area sampling within triangles and enforced 3 mm separation. The synthetic skin fixture checks that sites lie on the surface, span more than six distinct 0.1 mm height bins and respect minimum spacing. Chromium frontal and rotated views showed an irregular distribution, with 150 changed pixels at the same close camera. Six tests and build passed. Next remove the abrupt bead visibility threshold during camera travel.
+
+## Cycle 9 · Distance fade
+
+A direct transition from opacity 0.32 to hidden made a whole cluster appear in one frame. Smoothstep now fades the material between 650 and 1200 projected pixels per metre. The camera test measured 0.167 at 1.23 m and 0.000405 at 1.73 m, and both Chromium views were inspected. The unit test verifies midpoint and cutoff behaviour. Six tests and build passed. Next measure the shutter in the latest multi-department match build through keyboard serve.

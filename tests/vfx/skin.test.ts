@@ -42,6 +42,14 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   state.phase = 'point';
   render(12);
   expect(detail.visible).toBe(true);
+  const opacity = () => Array.isArray(detail.material) ? 0 : detail.material.opacity;
+  const full = opacity();
+  camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 925);
+  render(13);
+  expect(opacity()).toBeCloseTo(full * 0.5);
+  camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 651);
+  render(14);
+  expect(opacity()).toBeLessThan(0.00001);
   camera.position.z = 5;
   render(18);
   expect(detail.visible).toBe(false);
