@@ -190,7 +190,7 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
         return false;
     for (const auto& stroke : c.stroke) {
         if ((stroke.age && s.phase != Phase::rally) ||
-            stroke.age < 0 || stroke.age > 33 || !finite(stroke.target) ||
+            stroke.age < 0 || stroke.age > 33 || !std::isfinite(stroke.rise) || !finite(stroke.target) ||
             !valid_input(stroke.command)) return false;
     }
 #endif

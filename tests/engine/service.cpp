@@ -53,6 +53,7 @@ int main() {
     reject([](auto& c) { c.stance.z = 0; });
     reject([](auto& c) { c.stance.x = 95; });
     reject([](auto& c) { c.service.serve = false; });
+    reject([](auto& c) { c.stroke[0].rise = NAN; });
     auto finish = [&]() {
         int toss = 0, hit = 0;
         auto observe = [&](const Snapshot& state, const Events& events) {

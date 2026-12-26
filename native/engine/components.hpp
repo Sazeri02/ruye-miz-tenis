@@ -69,6 +69,7 @@ struct Components {
 #ifdef TT_ENGINE_MATCH
     struct Stroke {
         int age{};
+        double rise{};
         Vec3 target{};
         InputCommand command{};
     } stroke[2]{};

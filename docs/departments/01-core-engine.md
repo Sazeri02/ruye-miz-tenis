@@ -501,3 +501,22 @@ test retained 45/45 reversals and all 729 moving placement trials landed.
 Release grip passed all widths and Space reached a point at 687. None
 of those 1,050 serves would double bounce on the receiving half. Next,
 inspect the low reply before introducing a shorter touch.
+
+## Service cycle 7 — low drives
+
+In 12 seeded matches with a near-side CPU pilot, 401/1,060 returns
+below 1 m landed cleanly in the initial signed-serve build. Constant
+extra upward brush improved net clearance but produced 531 misses in
+1,440 attempts. Commit the predicted vertical velocity along with
+the original swing target. Give falling balls more upward brush, reduce
+forward drive at low heights and retain high strokes and deep chops.
+Reject non-finite saved predictions. A separate sweep of identical
+incoming balls gave 1,241/1,465 clean trajectories in the tuning set
+and 1,410/1,646 for twelve held-out seeds.
+
+With the full-charge taper, both binaries counted 1,986/2,636 clean
+low returns, 211 net, 80 own side and 359 other misses. High returns
+were 707/1,022. The 2,400-frame parity test covered 29 events, three
+points and zero error. Grip passed at all three widths and real Space
+served at 177, point 703. The first-reply service grid exposed a weak
+soft push, 33/34 reaching the hitter's half first. Inspect separately.

@@ -142,6 +142,7 @@ void returns(Components& c, Snapshot& s) {
                 }
                 if (complete && sign * prediction.position.z > 0 &&
                     sign * prediction.velocity.z > 0) {
+                    stroke.rise = prediction.velocity.y;
                     stroke.target = prediction.position;
                     stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
                 }
@@ -154,10 +155,18 @@ void returns(Components& c, Snapshot& s) {
             const auto& shot = stroke.command;
             const double dt = std::clamp((stroke.age - impact)*Dt, -.030, .044);
             const double depth = -sign * shot.aimZ;
-            const double forward = 1.60 + 2.4*shot.power + .15*depth;
+            // At low contact trade some forward drive for an upward
+            // brush. Keep the deliberate chop and high strokes intact.
+            const double low = std::clamp((1.015 - stroke.target.y)/.095, 0., 1.)
+                             * std::clamp((shot.spin + .72)/.52, 0., 1.);
+            const double forward = 1.60 + 2.4*shot.power + .15*depth - 1.20*low;
             target = stroke.target;
             target.z += sign*(.026 - dt*forward);
-            target.y += dt*(.65 + shot.spin*1.8);
+            // A ball still rising off the table needs less help than
+            // one dropping below the tape. Use the prediction at commit,
+            // never a correction based on the ball after the swing starts.
+            const double lift = std::clamp(2.25 - 2*stroke.rise, .15, 2.9);
+            target.y += dt*(.65 + shot.spin*1.8 + lift*low);
             // Close the face a little on strong, close-to-table drives.
             // Deeper contact positions need a more open face for clearance.
             const double reach = std::clamp((sign*stroke.target.z - 1.50)*.085
