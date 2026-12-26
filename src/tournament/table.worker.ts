@@ -1,6 +1,6 @@
 import type { InputCommand, Snapshot, StudioEvent } from '../contracts'
 import { HZ } from '../contracts'
-import { nativeTable } from './native'
+import { assertTableReset, nativeTable } from './native'
 import type { TableRequest, TableReply } from './worker'
 
 interface Wasm {
@@ -35,10 +35,11 @@ async function initialize(url: string) {
   // Exercise native exports on this isolated worker before offering the mode.
   cpu.bind(wasm, 0, 'advanced', 0)
   const initial = engine.decode(wasm.HEAPF64, wasm._tt_reset(0)).state
+  assertTableReset(initial)
   const command = cpu.command(initial)
   const after = wasm._tt_step(command.moveX, command.moveZ, command.aimX, command.aimZ,
     command.power, command.spin, +command.swing, +command.serve)
-  if (initial.tick !== 0 || engine.decode(wasm.HEAPF64, after).state.tick !== 1) {
+  if (engine.decode(wasm.HEAPF64, after).state.tick !== 1) {
     throw new Error('Invalid engine startup')
   }
   return nativeTable({

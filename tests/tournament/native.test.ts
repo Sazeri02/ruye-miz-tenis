@@ -3,6 +3,10 @@ import type { InputCommand, Snapshot, StudioEvent } from '../../src/contracts'
 import { advanceToPlayer, nativeTable, type NativeTable } from '../../src/tournament'
 import { fixture } from './fixture'
 
+function ready() {
+  return { tick: 0, phase: 'ready', score: [0, 0], games: [0, 0] } as Snapshot
+}
+
 test('an off-screen native table runs only delegated matches and copies each game', async () => {
   const draw = fixture()
   const seeds = new Set<number>()
@@ -11,8 +15,7 @@ test('an off-screen native table runs only delegated matches and copies each gam
     reset(seed, bestOf) {
       seeds.add(seed)
       expect(bestOf).toBe(3)
-      state.tick = 0
-      return state
+      return Object.assign(state, ready())
     },
     command: () => ({} as InputCommand),
     step() {
@@ -36,7 +39,7 @@ test('a stalled, over-budget or incomplete native simulation never invents a res
   const draw = fixture()
   const state = {} as Snapshot
   const host: NativeTable = {
-    reset() { state.tick = 0; return state },
+    reset() { return Object.assign(state, ready()) },
     command: () => ({} as InputCommand),
     step() { return { state, events: [] } },
   }
@@ -44,7 +47,7 @@ test('a stalled, over-budget or incomplete native simulation never invents a res
   await expect(advanceToPlayer(draw, 'p1', table)).rejects.toThrow('Non-consecutive')
   host.step = () => ({ state: { ...state, tick: ++state.tick }, events: [] })
   await expect(advanceToPlayer(draw, 'p1', table)).rejects.toThrow('tick limit')
-  state.phase = 'match'
+  host.step = () => ({ state: { ...state, tick: ++state.tick, phase: 'match' }, events: [] })
   await expect(advanceToPlayer(draw, 'p1', table)).rejects.toThrow('Missing terminal')
   expect(draw.results.length).toBe(0)
 })
@@ -53,7 +56,7 @@ test.each(['rally', 'late', 'duplicate', 'contradictory'])('rejects a %s scoring
   const draw = fixture()
   let tick = 0
   const host: NativeTable = {
-    reset() { tick = 0; return { tick } as Snapshot },
+    reset() { tick = 0; return ready() },
     command: () => ({} as InputCommand),
     step() {
       tick++
@@ -73,5 +76,22 @@ test.each(['rally', 'late', 'duplicate', 'contradictory'])('rejects a %s scoring
     },
   }
   await expect(advanceToPlayer(draw, 'p1', nativeTable(host))).rejects.toThrow()
+  expect(draw.results).toHaveLength(0)
+})
+
+test.each(['tick', 'phase', 'games', 'score'])('a stale reset with invalid %s cannot consume a command', async field => {
+  const draw = fixture()
+  let commands = 0
+  const state = ready()
+  if (field === 'tick') state.tick = 1
+  else if (field === 'phase') state.phase = 'rally'
+  else state[field as 'games' | 'score'] = [1, 0]
+  const table = nativeTable({
+    reset: () => state,
+    command: () => { commands++; return {} as InputCommand },
+    step: () => { throw new Error('Consumed stale input') },
+  })
+  await expect(advanceToPlayer(draw, 'p1', table)).rejects.toThrow('Invalid table reset')
+  expect(commands).toBe(0)
   expect(draw.results).toHaveLength(0)
 })

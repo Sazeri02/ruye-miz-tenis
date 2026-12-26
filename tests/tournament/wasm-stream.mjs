@@ -115,6 +115,14 @@ try {
     if (issue !== 'Repeated match decision' || damaged.current.results.length) {
       throw Error('Accepted a contradictory native winner')
     }
+    // Deliberately skip the reset after a completed native match.
+    const stale = nativeTable({
+      ...host,
+      reset() { return other.step({ moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0 }).state },
+      command() { throw Error('Consumed stale input') },
+    })
+    const refused = await advanceToPlayer(damaged.current, damaged.playerId, stale).catch(e => e.message)
+    if (refused !== 'Invalid table reset' || damaged.current.results.length) throw Error('Reused a finished table')
     const snapshots = []
     const run = async (runner = resolve, secondTable) => {
       const draw = new Tour('p1', field(6), spec.startsAt, 5)

@@ -35,6 +35,13 @@ export function fixtureSeed(id: string) {
   return seed
 }
 
+export function assertTableReset(state: Snapshot) {
+  if (state.tick !== 0 || state.phase !== 'ready' || state.score[0] !== 0 || state.score[1] !== 0 ||
+      state.games[0] !== 0 || state.games[1] !== 0) {
+    throw new Error('Invalid table reset')
+  }
+}
+
 /** Drive native physics and both opponents until the authoritative match event. */
 export function nativeTable(host: NativeTable, options: TableOptions = {}): OtherTable {
   const { maxTicks = 240 * 60 * 60, yieldControl = yieldToBrowser } = options
@@ -49,6 +56,7 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
     active = task
     try {
       let state = host.reset(fixtureSeed(match.id), event.bestOf)
+      assertTableReset(state)
       const games: GameScore[] = []
       const wins: [number, number] = [0, 0]
       let slice = performance.now()
