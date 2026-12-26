@@ -1,3 +1,5 @@
+import { series } from './series'
+import { headToHead } from './rival'
 import { bracket } from './bracket'
 import { seasonPanel } from './seasonPanel'
 import { rankingTable } from './rankingTable'
@@ -343,6 +345,8 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       section.append(node('p', match.round + '   ·   Best of five', 'caption'), rivals,
         node('p', 'Energy ' + state.energy + ' / 100'), energy,
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
+      const meetings = headToHead(state, match.opponent)
+      if (meetings) section.append(series(meetings))
       if (appearance) section.append(button('Seeded draw · 8 players', () => {
         exploring = true
         render()

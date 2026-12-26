@@ -199,3 +199,8 @@
 .tt-career .game-scores span { min-width:1.6em;text-align:center }
 .tt-career .game-scores .won { color:#fff;font-weight:750 }
 .tt-career .game-scores + .game-total { border-left:1px solid #49617b }
+.tt-career .series { margin-bottom:10px }
+.tt-career .series-details { background:#10253d;padding:12px 14px }
+.tt-career .series-details p { margin:0 0 3px }
+.tt-career .series-row { display:flex;gap:8px;justify-content:space-between;margin:8px 0 2px;padding-top:8px;border-top:1px solid #37536a }
+.tt-career .series-row b { white-space:nowrap }

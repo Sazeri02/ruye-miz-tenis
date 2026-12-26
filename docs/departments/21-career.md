@@ -299,3 +299,7 @@ A restored draw now displays each game's points beside its entrant, including a 
 ### Seeded opponents pass 5
 
 Recent form forgets an opponent after 24 more matches and archive finishes omit earlier rounds. Credit every actual opponent once in the existing reducer. Keep totals and three cards per rival, rebuilding from version 1 actions without expanding saves. A 33-match restore recovered a 1–3 series missing entirely from recent form, with 6–9 games. All 54 career tests and typecheck passed. In the browser, the accelerated native player faced 24 seeded opponents across 78 games in eight draws. Each result matched an independent grouping by actual opponent. The full season replay matched the live state. Next surface that record when selecting a fixture and verify changing the draw cannot leave a stale opponent.
+
+### Seeded opponents pass 6
+
+The fixture now offers the player's series record when the opponent has appeared before. It shows match and game totals plus the three latest tournament stops, including individual games only when recorded. The browser restored a 1–0 series against Ines Valo with 3 games won and none lost. Entering the seeded field replaced Ines with Sol Marin and removed the previous record. Returning to schedule and reloading restored it. Zero overflow at 1060×760 and 320×568. Typecheck and 54 career tests passed. Next check the full record when an opponent has multiple five-game encounters and support controller inspection without losing the launch action.
