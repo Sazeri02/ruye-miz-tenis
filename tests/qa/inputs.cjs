@@ -26,7 +26,12 @@ async function observe(page) {
       '    const ptr = step(...input)',
       '    const state = mod.HEAPF64.subarray(ptr/8, ptr/8 + 39)',
       '    const log = window.__qa.log',
-      '    log.push({ time: performance.now(), input, tick: state[2], phase: state[3], server: state[4], x: state[18] })',
+      '    const events = Array.from({length: state[38]}, (_, i) => {',
+      '      const start = ptr/8 + 39 + i*7',
+      '      return Array.from(mod.HEAPF64.subarray(start, start+3))',
+      '    })',
+      '    log.push({ time: performance.now(), input, tick: state[2], phase: state[3], server: state[4],',
+      '               score: [state[5], state[6]], x: state[18], ball: Array.from(state.slice(9, 12)), events })',
       '    if (log.length > 4096) log.splice(0, 1024)',
       '    return ptr',
       '  }',
@@ -111,4 +116,5 @@ async function run() {
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { observe };
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });

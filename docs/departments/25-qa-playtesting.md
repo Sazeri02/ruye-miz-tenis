@@ -185,3 +185,19 @@ c62c30d45 5da6e9e55 14b7c3801 e66f55854 88845170e c54233fb5 e3dbd9030 d8cf0391f 
 Supplied reference observations describe a broadside view with the table occupying approximately 31–32% of width and Y=53–67% of frame height. The 16:9 down-table view measured 18.15% and Y=37.2–63.4%. These are different viewpoints, so this comparison is descriptive. Alternating contacts occurred 875 and 500 ms apart in the simulated sequence. The second interval lies inside a supplied 400–700 ms example of rapid play, sampled at 40 ms resolution. Neither example establishes a universal limit. No direct footage decoding by QA.
 
 Next, check controller-initiated play from the real browser and remeasure the grip against the next pose revision.
+
+## Cycle 7 · Score an entire point through the browser
+
+A movement trace and offline packet checks could both pass with a stale scoreboard. Added `node tests/qa/point.cjs http://127.0.0.1:4173/` to drive a standard emulated controller through an actual match on a released build. The test checks the opening score and server, holds the right bumper through a charge sample, releases once, then checks service landing order, tick continuity, event actor, point tick, rendered score and updated accessibility status. It requires the production UI and near-player opening service. No keyboard stroke is injected.
+
+The second cycle 6 candidate delivered a single serve at tick 225 and score 0–1 at tick 724. On the next 25-head candidate below the same workflow passed with one service pulse at 209, racket at 304, bounces at 332 and 456, opponent racket at 514, near racket at 650 and point for side 1 at 708. The near player never pressed a swing button. The extra near contact occurred with the stationary ready paddle. Observing contact alone cannot establish a successful swing.
+
+Candidate heads in department order 01–25 on `103eb86`:
+
+```
+01166a042 239aa0cfb 8a59597b3 1201df692 f85db3451 0dfea3a7b b71a4e400 5fd4213d4 e5fe4a779 0b6c74527
+c3febc795 a7ac58c13 e66897916 eecfbfc6d b44e5512a c54233fb5 7791b04ee 4235b971a 21611aa47 416bc3fd3
+21a7168ea a715a9dc7 09a1d751c 723333f60 752b66e4a
+```
+
+Default suite passed 306 tests with the one opt-in view check skipped. Native, release, six mirrored serve paths and strict replay passed. Running the view check separately confirmed the near grip issue at tick 260. The revised 16:9 camera now projects the table over 31.50% width and Y 52.92–66.96%, consistent with the supplied broadside example. The smallest projected ball diameter during sampled over-table frames increased from 4.61 to 5.54 CSS pixels at 1280×720. Next, test history rollover during live scoring.
