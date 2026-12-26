@@ -25,14 +25,17 @@ export function spectatorCloth() {
         '#include <color_fragment>',
         `
       #include <color_fragment>
-      float style = cut.x;
+      // Even a constant per-instance value can drift under perspective
+      // interpolation. Recover the integral style before testing the cut.
+      float style = floor(cut.x+0.5);
       float x = abs(garment.x);
       float y = garment.y;
       vec2 aa = clamp(fwidth(garment.xy),vec2(0.002),vec2(0.095));
       float front = smoothstep(0.09,0.27,garment.z);
       float vneck = float(style == 2.0 || style == 4.0);
       float neck = y - mix(1.94*x*x+0.37,0.81*x+0.287,vneck);
-      float piping = 1.0-smoothstep(0.014-aa.y,0.014+aa.y,abs(neck+0.028));
+      float span = clamp(fwidth(neck)*0.63,0.002,0.09);
+      float piping = 1.0-smoothstep(0.014-span,0.014+span,abs(neck+0.028));
       float rim = smoothstep(-0.009-aa.y,-0.009+aa.y,neck);
       float placket = (1.0-smoothstep(0.011-aa.x,0.011+aa.x,x))*front;
       float raglan = smoothstep(0.49-aa.x,0.49+aa.x,x+0.58*y);
@@ -66,7 +69,7 @@ export function spectatorCloth() {
       float folds = sin(47.0*bend+cut.y*7.0)*exp2(-42.0*bend*bend);
       float pinch = y+0.095-0.72*x+cut.y*0.084;
       float sleeve = sin(37.0*pinch)*exp2(-107.0*pinch*pinch);
-      shade *= 1.0+front*detail*(0.2*folds+0.17*sleeve);
+      shade *= 1.0+front*detail*(0.14*folds+0.13*sleeve);
       shade *= 1.0-front*0.33*smoothstep(0.22,0.435,y-1.6*x*x);
       float collar = (style<1.5 || style==4.0) ? 0.55 : 0.0;
       fabric = mix(fabric,trim,collar*piping*front);

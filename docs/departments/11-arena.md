@@ -445,3 +445,9 @@ Inspected the graphite game and #gallery. The front panel spans 41.1% of the loc
 The new front panel made the four unbroken shirt finishes conspicuous. Expanded them to six cuts with curved and V collars, plackets, shoulder panels, side bands, seat-compression folds and diagonal arm tension. The creases fade with projected size and the same seat keeps its cut through camera changes.
 
 Inspected #gallery and the compact graphite game. Both modes retained the previous broadside cost of 60,667 / 40,274 triangles, with 43 tests and twelve cuts passing. The inspection found dotted collar trim in the closer view. Next, address the interpolated garment style and collar filtering.
+
+## Broadcast audience 07 · Collar stability
+
+At an oblique angle, equality tests against an interpolated cut number changed within single triangles. Rounded the interpolated style back to its integral value, filtered neckline trim along its own slope and softened the compression creases.
+
+Inspected #gallery and the graphite game again. Across four 41×24 patches starting at (819,249), (285,235), (1133,477) and (352,543), interior pixels differing from the 3×3 luma median by over 9 fell from 108 to 8. Typecheck, 43 tests and twelve cut comparisons passed. Next, improve the continuity of the backboard LEDs in the main camera.
