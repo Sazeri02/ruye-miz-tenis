@@ -38,11 +38,12 @@ try {
   })
   assert(Number.isFinite(tick), 'Root failed to present an engine tick')
   let contact
-  for (const shot of ['approach', 'contact', 'follow', 'contact']) {
+  for (const shot of ['reaction', 'approach', 'contact', 'follow', 'contact', 'sideline']) {
     const result = await page.evaluate(shot => window.scrub(shot), shot)
     console.log(result)
     assert.equal(result.shot, shot)
     assert(result.triangles > 0)
+    if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
     if (shot === 'contact') {
       assert.equal(result.tick, result.impact)
       const [x, y, z] = result.ndc

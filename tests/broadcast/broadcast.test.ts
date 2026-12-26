@@ -703,3 +703,32 @@ it('holds the net in normal play and follows a retreat with a limited pan and zo
   }
   expect(follow(30)).toBeCloseTo(follow(120), 8)
 })
+
+it('pairs a held-point replay with its camera and restores live priority on release', () => {
+  const camera = new PerspectiveCamera()
+  const director = createModule({ camera } as StudioContext)
+  director.resize(960, 540)
+  const history = new ReplayBuffer<Snapshot>(2 * HZ, structuredClone)
+  for (let i = 1; i <= 2 * HZ; ++i) history.record(i / HZ, state(i))
+  const clip = createReplay(history, { ...event, kind: 'paddle' })!
+  const held = state(3 * HZ, 'point')
+  const before = structuredClone(held)
+  director.event({ ...event, tick: held.tick - 50 })
+  director.frame(held)
+  expect(director.shot).toBe('reaction')
+  const playback = { clip, heldTick: held.tick, elapsed: clip.impactTime }
+  for (const [elapsed, shot] of [[0, 'approach'], [clip.impactTime, 'contact'],
+    [clip.duration - 0.01, 'follow'], [clip.duration, 'sideline']] as const) {
+    const frame = director.selectFrame(held, { ...playback, elapsed })
+    director.frame(frame)
+    expect(director.shot).toBe(shot)
+    if (elapsed === clip.duration) expect(frame).toBe(held)
+  }
+  expect(held).toEqual(before)
+  for (const current of [state(held.tick), state(held.tick, 'ready'), state(held.tick + 1, 'point')]) {
+    expect(director.selectFrame(current, playback)).toBe(current)
+  }
+  director.selectFrame(held, playback)
+  director.frame(state(held.tick + 1))
+  expect(director.shot).toBe('sideline')
+})

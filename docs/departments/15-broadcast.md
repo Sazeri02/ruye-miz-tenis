@@ -18,10 +18,12 @@ eligible 48 ticks after a point or 132 after a game or match. Restart cancels it
 To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
 structuredClone)` and `record(state.tick / HZ, state)` on each tick. Recording may continue after
 pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
-exposes duration, impactTime and `frame(elapsedSeconds)`. Pass the detached `sample.state` to scene modules, leaving simulation and
-scoring untouched. Construct `new BroadcastRig(1, ctx.camera)` once, then
-`rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
-Resume live rendering on skip or done. Replay is opt-in so it cannot advance or
+exposes duration, impactTime and `frame(elapsedSeconds)`. Hold simulation at a scored point and keep the HUD on live data.
+Call `const pose = director.selectFrame(live, {clip, heldTick, elapsed})`
+with elapsed seconds and the original pause tick, then pass that same pose
+to the visual layers and `director.frame(pose)` in order. For a skip, omit
+the second argument. A changed tick, live play or end of clip returns live
+state. The host resumes simulation and handles replay controls. Replay is opt-in so it cannot advance or
 overwrite the authoritative state. The integration fixture lives in
 `tests/broadcast/broadcast.test.ts`.
 
@@ -303,3 +305,7 @@ At 390×844 the first face crop retained almost the whole athlete, with 125 pixe
 ## Direction 3 · Sideline tracking
 
 The fixed axis left both athletes weighted toward the left during a deep diagonal retreat. Use a 2.18 m neutral zone, then ease the aim toward the retreating end by at most 0.33 m, adding up to 1.35° lens width before existing safety framing. The reference observation was a gentle widening on retreat. These bounds are authored. In the Chromium D+S sequence the net stayed near centre at tick 94, then moved about 8 pixels right at 188. The toe remained above the score. At a sustained 3.5 m retreat the synthetic net displacement matched at 30 and 120 Hz to eight decimals in NDC. All 68 broadcast tests passed. Next join the point cut, replay timeline and live return in one browser fixture.
+
+## Direction 4 · Live handoff
+
+The native integration fixture ran only the replay rig, leaving the transition and restoration untested. Added opt-in director.selectFrame for hosts holding the current score. Stale ticks, a different object, resumed play and clip end cannot take the replay camera. Inspected the animated reaction at 579, approach at 1, contact at 96, follow at 323, scrub at 96 and live sideline at 579 in Chromium. Impact returned to NDC (0.04106, −0.02713). All 69 tests passed. Playback controls in the shared app remain a host integration step. Next check which stroke this clip presents.

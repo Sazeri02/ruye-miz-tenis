@@ -38,6 +38,9 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   }
 }
 
+export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>
+export type Playback = { clip: ReplayClip; elapsed: number; heldTick: number }
+
 /**
  * Keep the master angle through gameplay. A point event arms a delayed
  * reaction cut. A live restart always wins over the pending edit.
@@ -58,7 +61,30 @@ export const createModule = ((ctx: StudioContext) => {
   let shot: CameraCue['shot'] = 'wide'
   const wide: Extract<CameraCue, { shot: 'wide' | 'sideline' }> = { shot: 'wide' }
 
+  let selected: ReturnType<ReplayClip['frame']> | undefined
+
+  // The host owns the replay clock and freezes the native game. Select
+  // once before rendering scene layers. Keep HUD/score on the live state.
+  function selectFrame(live: Snapshot, playback?: Playback) {
+    selected = undefined
+    if (playback && live.tick === playback.heldTick &&
+        (live.phase === 'point' || live.phase === 'game' || live.phase === 'match') &&
+        playback.elapsed >= 0 && playback.elapsed < playback.clip.duration) {
+      selected = playback.clip.frame(playback.elapsed)
+    }
+    return selected?.state ?? live
+  }
+
   function frame(state: Snapshot) {
+    const edit = selected
+    selected = undefined
+    if (edit && state === edit.state) {
+      winner = undefined
+      head = undefined
+      shot = edit.cue.shot
+      rig.frame(edit.cue, aspect, safe)
+      return
+    }
     const live = state.phase === 'ready' || state.phase === 'rally'
     if (live || state.tick < lastTick) {
       winner = undefined
@@ -98,6 +124,7 @@ export const createModule = ((ctx: StudioContext) => {
 
   const module = {
     get shot() { return shot },
+    selectFrame,
     setView(value: View) { view = value },
     setInsets(value?: Insets) { safe = value },
     dispose: overlay.dispose,
