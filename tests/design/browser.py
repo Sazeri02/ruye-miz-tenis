@@ -58,7 +58,7 @@ def practice_after_restart(page):
     page.evaluate("sessionUnderTest.configure({guidance:'practice'}, 'switch')")
     initial = page.evaluate("sessionUnderTest.read().practice.target")
     milestone = page.evaluate("sessionUnderTest.read().practice.milestone")
-    assert milestone == {"goal": 1, "redirectDue": True, "reached": False}
+    assert milestone == {"goal": 1, "redirectDue": True, "reached": False, "reachable": True}
     for expected in (1, 2):
         page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
         page.keyboard.down("ArrowDown")

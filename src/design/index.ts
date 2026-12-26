@@ -51,14 +51,21 @@ export function createModule(ctx: StudioContext) {
   function milestone(block: Block) {
     if (milestoneGoal === null) return null
     const redirectDue = block.corners?.redirected === 0
-    return { goal: milestoneGoal, redirectDue, reached: block.hits >= milestoneGoal && !redirectDue }
+    const reached = block.hits >= milestoneGoal && !redirectDue
+    const reachable = reached || (!block.complete && block.hits + block.remaining >= milestoneGoal)
+    return { goal: milestoneGoal, redirectDue, reached, reachable }
   }
   function progressLine(block: Block) {
     const step = milestone(block)
     if (!step || phase === 'rally' || block.passed) return {}
+    if (!block.complete && !step.reachable) {
+      const left = block.remaining === 1 ? '1 attempt left' : block.remaining + ' attempts left'
+      return { progress: left + ' · Focus on the next return.' }
+    }
     const score = block.complete ? block.hits + '/' + block.blockSize : block.hits + (block.hits === 1 ? ' hit' : ' hits')
     const goal = step.reached ? 'Milestone reached' : 'Milestone ' + step.goal
     const redirect = step.redirectDue ? ' Redirect one feed.' : ''
+    if (!block.complete && !block.canPass) return { progress: goal + ' · ' + score + '.' + redirect }
     const requirement = block.corners ? ' · Full goal ' : ' · Pass at '
     return { progress: goal + ' · ' + score + requirement + block.goal + '.' + redirect }
   }

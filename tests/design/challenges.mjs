@@ -21,7 +21,7 @@ try {
     for (const drill of drills) {
       const game = createModule({ root: {} })
       const row = rows[cohort + '/' + drill] ??= {
-        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0, offered: 0, reached: 0, straight: 0,
+        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0, offered: 0, reached: 0, straight: 0, redirectedPrompts: 0,
       }
       game.configure({ difficulty }, drill)
       let blocks = 0
@@ -31,7 +31,20 @@ try {
         game.event({ tick: +tick, kind, side: +side, position: { x: +x, y: +y, z: +z }, speed: +speed })
         if (kind !== 'point') continue
         const { practice, progress, review } = game.read()
-        if (!practice.complete) continue
+        if (!practice.complete) {
+          const progress = game.coaching()?.progress
+          if (progress && practice.milestone) {
+            const max = practice.hits + 10 - practice.results.length
+            if (max < practice.milestone.goal) {
+              assert.equal(practice.milestone.reachable, false)
+              assert.ok(progress.includes('left'))
+              row.redirectedPrompts++
+            }
+            if (!practice.canPass) assert.doesNotMatch(progress, /Pass at|Full goal/)
+          }
+          continue
+        }
+        assert.equal(practice.canPass, practice.passed)
         const card = progress.find(c => c.drill === drill)
         const { hits, passed } = practice
         if (blocks) {

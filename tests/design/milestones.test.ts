@@ -98,3 +98,43 @@ test('a milestone never interrupts play, reveals a target in quiet mode or eclip
   play('depth', 10)
   expect(api.coaching()?.progress).toBeUndefined()
 })
+
+test('after a milestone is mathematically out of reach, give a remaining-ball cue', () => {
+  const { api, ball } = training()
+  api.configure({}, 'depth')
+  for (let i = 0; i < 7; i++) ball(false)
+  expect(api.read().practice?.milestone?.reachable).toBe(true)
+  expect(api.coaching()?.progress).toContain('Milestone 3')
+  expect(api.coaching()?.progress).not.toMatch(/Pass at/)
+  ball(false)
+  expect(api.read().practice?.milestone?.reachable).toBe(false)
+  expect(api.coaching()?.progress).toContain('2 attempts left')
+  expect(api.coaching()?.progress).not.toContain('Milestone')
+  ball(true)
+  expect(api.coaching()?.progress).toContain('1 attempt left')
+  ball(true)
+  expect(api.read().practice?.milestone).toMatchObject({ goal: 3, reached: false })
+  expect(api.coaching()?.progress).toContain('2/10')
+})
+
+test('both corner schedules agree with every reachable prefix of a successful ten-shot block', () => {
+  for (const hand of ['left', 'right'] as const) {
+    const possible = new Set<string>()
+    for (let mask = 0; mask < 1024; mask++) {
+      const bits = mask.toString(2).padStart(10, '0')
+      const count = [...bits].filter(c => c === '1').length
+      const even = [...bits].filter((c, i) => c === '1' && i % 2 === 0).length
+      if (count < 5 || Math.min(even, count - even) < 2 || !bits.includes('11')) continue
+      for (let i = 0; i <= 10; i++) possible.add(bits.slice(0, i))
+    }
+    // Every on-target stroke here redirects a middle feed.
+    for (let mask = 1; mask < 2048; mask++) {
+      const bits = mask.toString(2).slice(1)
+      const { api, ball } = training()
+      api.configure({ handedness: hand }, 'switch')
+      for (const c of bits) ball(c === '1')
+      if (api.read().practice?.canPass !== possible.has(bits)) throw Error(hand + ' prefix ' + bits)
+      api.dispose()
+    }
+  }
+})

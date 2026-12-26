@@ -461,3 +461,12 @@ are divided at seed four and replayed once per drill. Each run uses the
 same official events and starts another block after the point ends.
 CPU players are trying to win points. Incidental hit counts help tune
 early goals and cannot estimate human completion rates.
+
+Use `practice.remaining` for the number of feeds left. A true
+`practice.canPass` means at least one successful finish still fits
+the target schedule. It assumes ideal future feeds and does not predict
+a return. For switch it accounts for both corners, the linked pair
+and redirection. The equivalent field for a personal milestone is
+`practice.milestone.reachable`. When a milestone is no longer possible,
+the coaching line gives the remaining count and focuses on the next
+return. Players still finish all ten attempts and keep the actual score.

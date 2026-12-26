@@ -653,3 +653,14 @@ switch milestone across two unanswered keyboard serves following a menu
 restart and API drill selection. A further trace inspection found 946
 of 13,337 incomplete-block prompts displayed an unreachable milestone.
 Next, account for the exact remaining opportunities.
+
+## Practice milestones 6 · Reachability after a miss
+
+A perfect finish was already insufficient for 946 live prompts.
+Count remaining feeds, alternating lanes, possible links and pending
+redirection. Give a next-return cue after a milestone becomes impossible
+and suppress unreachable pass goals. The two new tests failed before the
+change. TypeScript and 115 design tests now pass. The switch calculation
+matched all 4,094 target/miss prefixes across both hands with redirected
+hits. All 946 observed prompts now give the remaining count. Next, check
+multiple blocks and profile restore in a single running WASM match.

@@ -130,6 +130,16 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     const needsSwitch = drill === 'switch' && (!alternated || needsRedirect)
     const next = complete ? null : target()
     const redirectDue = drill === 'switch' && !corners.redirected
+    const remaining = blockSize - results.length
+    let canPass = hits + remaining >= plan.goal
+    if (canPass && drill === 'switch') {
+      // A perfect finish is the upper bound for each direction, including
+      // the possibility of linking the next hit to the previous stroke.
+      const right = Math.floor(remaining / 2) + (remaining % 2 && next && next.minX > 0 ? 1 : 0)
+      const linked = corners.changes > 0 || remaining >= 2 || (remaining === 1 && results.at(-1) === 'target')
+      canPass = linked && (!redirectDue || remaining > 0) &&
+        corners.right + right >= corners.minimumEach && corners.left + remaining - right >= corners.minimumEach
+    }
     const cue = redirectDue
       ? 'Alternate deep corners. Redirect one ball from the middle or opposite side.'
       : plan.cue
@@ -143,7 +153,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       : null
     return {
       drill, ...plan, cue, criteria, stage: observer.stage(), results: results.slice(), hits, blockSize,
-      complete, passed: complete && hits >= plan.goal && !needsSwitch,
+      remaining, canPass, complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue,
