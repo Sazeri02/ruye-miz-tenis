@@ -13,19 +13,29 @@ const bridge = import.meta.glob<{
   decode: (data: Float64Array) => { state: Snapshot; events: StudioEvent[] }
 }>('../../src/app/engine.ts')
 
-function trace() {
+// The opening rally alone can end before an attempted return on a ball
+// already leaving the court. Keep reproducing late swings as depth, AI
+// and shot trajectories evolve.
+const scenarios = [
+  { name: 'opening', seed: 0, aimX: 0, aimZ: -.5, power: .7, offset: 0 },
+  { name: 'late centre swing', seed: 0, aimX: 0, aimZ: 0, power: .4, offset: 0 },
+  { name: 'late wide swing', seed: 2, aimX: .55, aimZ: 0, power: .4, offset: 0 },
+  { name: 'deep return', seed: 2, aimX: -.55, aimZ: .5, power: .85, offset: 10 },
+]
+
+function trace({ seed, aimX, aimZ, power, offset }: typeof scenarios[number]) {
   const inputs = Array.from({ length: 720 }, (_, i) =>
-    [0, 0, 0, -.5, .7, .1, Number(i % 80 === 66), Number(i === 0)])
+    [0, 0, aimX, aimZ, power, .1, Number(i % 80 === 66 + offset), Number(i === 0)])
   const data = execFileSync(process.execPath, ['tests/qa/packets.mjs'], {
-    input: JSON.stringify([{ seed: 0, inputs }]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+    input: JSON.stringify([{ seed, inputs }]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
   })
   return { rows: (JSON.parse(data) as number[][][])[0], inputs }
 }
 
 const verify = test.skipIf(process.env.QA_RELEASE !== '1')
-verify('real release keeps both players, grip targets and table in frame during a service', async () => {
+verify.each(scenarios)('real release projects players, grips and table · $name', async scenario => {
   const { decode } = await bridge['../../src/app/engine.ts']()
-  const { rows, inputs } = trace()
+  const { rows, inputs } = trace(scenario)
   const packets = rows.map(row => decode(new Float64Array(row)))
   expect(packets.length).toBe(721)
   const strikes = packets.flatMap(p => p.events.filter(e => e.kind === 'paddle'))
@@ -33,7 +43,7 @@ verify('real release keeps both players, grip targets and table in frame during 
     [(hit.tick - strikes[i].tick) * 1000 / HZ])
   console.log({ alternatingMs })
   const failures: string[] = []
-  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+  for (const [width, height] of (scenario.name === 'opening' ? [[1280, 720], [844, 390], [390, 844]] : [[1280, 720]])) {
     const scene = new Scene()
     const camera = new PerspectiveCamera(34, width / height, .04, 120)
     const context = { scene, camera } as StudioContext
@@ -78,7 +88,7 @@ verify('real release keeps both players, grip targets and table in frame during 
           if (!Number.isFinite(error)) throw Error('invalid grip coordinates')
           if (error > .02) misses[side]++
           if (error > maxGripError) {
-            worst = JSON.stringify({ tick: state.tick, side, hand, desired, root: player.position })
+            worst = JSON.stringify({ tick: state.tick, side, hand, desired, root: player.position, ball: state.ball.position })
             maxGripError = error
           }
           for (const joint of ['head', 'leftFoot', 'rightFoot', 'rightHand']) {

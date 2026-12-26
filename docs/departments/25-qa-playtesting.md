@@ -235,3 +235,16 @@ e8f04a3c6 f4153aa73 48e0af828 5e974cc01 0f5034cae
 ```
 
 With the new probe applied to this build, zero of 18,032 projected shoe vertices overlapped the score in six samples. At 640×360 tick 244, the ankle centre cleared by 9.78 px while the closest shoe vertex cleared by only 2.02 px. The minimum shoe gaps at 960×540 and 390×844 were 15.56 and 242.23 px. The combined candidate passed 348 default tests with the opt-in release test skipped, 18 C++17 header checks, native executable, release, both entry sizes, pause/restart, strict replay and history rollover. The explicit view check still measured the same 102.1 mm hand error at tick 260. Next, retest that defect on the integrated main line and sample motion between pose endpoints.
+
+## Grip regression · 1 · Late swing coverage
+
+Main `cf14115fc4fc636b2d9da6bb7256909ea226d661` passed 154 default tests, native, release and real browser pause/restart. It lacked the production engine, characters, animation and broadcast required for the opt-in check. The next checks use this base plus the following pinned candidates, in PR order 26, 24, 22, 21, 18, 15, 12, 8, 5, 4, 2, 1. Apply the QA changes on top.
+
+```
+f9ccbb516f b2f63551bd 9667abddcd f27b800800 84634f1516 c8d7fb2e22
+2d269897eb 8448c52701 881bf30f1a b6a56c53af 78b2554f12 e7eff58f54
+```
+
+The previous 78 mm miss at tick 568 disappeared when the rally ended at 403. Earlier, at 568, the ball was already at Z −3.11 m while the near grip target dropped to Y 0.263 m. A 1,200-input search across two seeds, five powers, five depths, three lateral aims and eight swing offsets found 37 runs with blade centre below 0.43 m, 35 while the ball was past the far end. Added three low-target cases. Run `QA_RELEASE=1 npm test -- tests/qa/view.test.ts --reporter=verbose` after release. The original case passed. All three additions failed the unchanged 20 mm gate, reaching 74.19 and 91.12 mm at 564 and 138.28 mm at 580. The deepest miss had target Y 0.228 m and hand Y 0.358 m. The ball was under the table, so ignoring only shots past the far end would be insufficient.
+
+The unmodified combined candidate passed 381 default tests, native and release. The browser entry timed out once at 12 s. Direct inspection at 960×540 on the production root showed the game running, both players on screen, a visible ball and the official behind the net. Next, sample every simulation tick and quantify the duration of each failure.
