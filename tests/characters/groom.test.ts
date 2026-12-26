@@ -199,3 +199,25 @@ it('keeps the nape fixed to the moving skin through a sharp head turn', () => {
       dispose()
     }
 })
+
+it('retains the throat relief and symmetric clavicle ridges in the lower-detail bind mesh', () => {
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(1, detail)
+    const skin = new Mesh(player.meshes.skin.geometry, material)
+    const ray = new Raycaster(new Vector3(), new Vector3(0, 0, -1), 0, 0.09)
+    const depth = (x: number) => {
+      ray.ray.origin.set(x, 1.49, 0.11)
+      return 0.11 - ray.intersectObject(skin, false)[0].distance
+    }
+    const prominence = depth(0) - depth(0.014)
+    console.info(detail, { prominence })
+    expect(prominence).toBeGreaterThan(0.004)
+    expect(prominence).toBeLessThan(0.008)
+    const symmetry = Math.abs(depth(0.031) - depth(-0.031))
+    console.info(detail, { symmetry })
+    expect(symmetry).toBeLessThan(0.00065)
+    player.dispose()
+  }
+  material.dispose()
+})

@@ -291,3 +291,16 @@ The two kit designs are original. The director measured athlete height at about 
    compact. The chin and nape stay connected. Compact still shows angular
    edges around the ear. Next, check the shoulder and upper-arm transition
    in a loaded pose under cloth deformation.
+6. The V neckline exposed a plain cylinder with a visible ring across
+   the throat. Moved the budget of five hair locks to two neck rows and
+   modelled the paired neck muscles and central prominence. Frontal
+   surface rays measured 5.24 mm relief in match, 5.21 mm in compact and
+   a maximum 0.28 mm left/right difference at ±31 mm. The total is now
+   31,913 or 17,977 triangles per athlete. Added optional cloth replay
+   and collar inspection at `?trace=288&cloth&collar&angle=25&side=0&materials`.
+   The full-body inspection view now tracks the floor and crown, keeping
+   the planted shoes in view at tick 432. Chromium inspection used WASM
+   built with engine a7753ba and opponent 32eb579, animation cc388b9
+   and cloth 4f15f7d in an isolated assembly. The neckline stayed covered.
+   The overlapping sleeve cap still shows a hard edge where it meets
+   the chest. Next, examine the cap under rapid arm elevation.

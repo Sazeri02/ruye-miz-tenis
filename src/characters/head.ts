@@ -49,6 +49,8 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   const face: Ring[] = [
     [1.412, 0.087, 0.071],
     [1.46, 0.072, 0.064],
+    [1.476, 0.065, 0.059],
+    [1.486, 0.061, 0.057],
     [1.495, 0.059, 0.056],
     [1.509, 0.056, 0.058, 0, 0.003],
     [1.521, 0.055, 0.06, 0, 0.005],
@@ -77,19 +79,29 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     const [y, w, d, , z = 0] = face[Math.round(v * (face.length - 1))]
     const phi = (u - 0.5) * Math.PI * 2
     const a = phi - 0.64 * Math.sin(phi)
+    // Paired sternocleidomastoid ridges sweep from the clavicles to
+    // behind each ear. Keep them continuous around the sides in profile.
+    const path = MathUtils.smoothstep(y, 1.433, 1.602)
+    const muscle =
+      0.0035 *
+      gauss(Math.abs(a) - (0.19 + 1.46 * path), 0.21) *
+      gauss(y - 1.51, 0.056)
     const x =
-      w *
+      (w + muscle) *
       Math.sin(a) *
       (1 +
         (wide ? 0.068 : -0.005) * gauss(y - 1.566, 0.032) +
         (wide ? 0.024 : 0.015) * gauss(y - 1.617, 0.018) -
         0.016 * gauss(y - 1.59, 0.016))
     const ax = Math.abs(x)
-    let depth = z + d * Math.cos(a)
+    let depth = z + (d + muscle) * Math.cos(a)
     let color = tone
     if (Math.cos(a) > 0) {
       const spot = (cx: number, cy: number, rx: number, ry: number) =>
         gauss(ax - cx, rx) * gauss(y - cy, ry)
+      depth +=
+        0.0035 * spot(0, 1.49, 0.012, 0.011) -
+        0.002 * spot(0.014, 1.487, 0.008, 0.018)
       // Under the chin the jaw narrows more sharply than the nape.
       depth -= 0.025 * Math.sin(a) ** 2 * gauss(y - 1.538, 0.021) * Math.cos(a)
       depth += 0.007 * spot(0.042, 1.618, 0.027, 0.023)
@@ -460,7 +472,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
   // Vary its starting line, arc length and taper so the parting does not
   // read as parallel round cords in replay.
   const compact = hair.detail < 20
-  const locks = compact ? 32 : 82
+  const locks = compact ? 32 : 77
   for (let i = 0; i < locks; i++) {
     const jitter = Math.sin(i * 71.39 + 1.7)
     const azimuth = ((i + 0.26 * jitter) * 2 * Math.PI) / locks
