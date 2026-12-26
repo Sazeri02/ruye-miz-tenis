@@ -119,3 +119,20 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
       `);
   };
 }
+
+// The knitted albedo is stored in sRGB and averages ~0.82 after mip filtering.
+// Preserve the artist's paint as the mean reflectance across quality tiers.
+export function preserveTextilePaint(material: MeshStandardMaterial) {
+  const shading = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '/paint.v1';
+  material.onBeforeCompile = (shader, renderer) => {
+    shading.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      #include <color_fragment>
+      #if defined(USE_MAP) && (defined(USE_COLOR) || defined(USE_COLOR_ALPHA))
+        diffuseColor.rgb = min(vec3(1.0), diffuseColor.rgb * 1.215);
+      #endif
+    `);
+  };
+}

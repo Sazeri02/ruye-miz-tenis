@@ -1,5 +1,5 @@
 import { createMoistureResponse } from './moisture';
-import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin } from './optics';
+import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -143,6 +143,8 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     material.vertexColors = vertexColors;
     material.color.copy(color);
     material.roughness = recipe.roughness;
+    // Match the mean knitted roughness when a painted jersey has no surface maps.
+    if (kind === 'textile' && vertexColors && (!uv || quality === 'low')) material.roughness *= 0.89;
     if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material, moisture);
 
     if (kind === 'sweat') {
@@ -161,6 +163,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
       material.map = maps.map;
+      if (kind === 'textile' && vertexColors) preserveTextilePaint(material);
       material.roughnessMap = maps.relief;
       if (quality === 'high') {
         material.bumpMap = maps.relief;

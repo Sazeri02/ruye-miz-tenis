@@ -110,3 +110,9 @@ On cf14115, 159 tests passed and one was skipped. Build, ten material browser ch
 ## Athlete shading 4 · limiting hot spots
 
 In the same side-lit face crop used for 965e9cd the maximum green fell from 253 to 222, and the count above 220 fell from 315 to 15. Updated clearcoat response to blend toward a water-like F0 of 0.02037, retain curvature roughness, and use the filtered skin normal for local reflection breakup. Dry highlights were unchanged. In the synthetic `?view=portrait` stress test, a wet sphere retained 985 pixels above 225 green compared with 890 dry and used a single texture in one draw. Twelve browser checks passed along with release and the entry test (ticks 172/389 including pause and restart). Vitest passed 159 with one skip. Next, check the integrated jersey at distance for texture crawl.
+
+## Athlete shading 5 · team colours
+
+The front-lit f4901b0 athlete's 190 × 164 chest patch averaged 128.0 blue on high and 139.7 on low. The knitted albedo and roughness modulation had no equivalent on low. Compensated paint after the texture and vertex colour multiplications, capped the reflected colour at unity and matched the mean roughness on plain cloth. The same patch now averages 141.5 and 140.0 respectively. With side lighting it averages 80.2 and 80.4. The painted two-tone folded-panel check passed with at most 3.05 levels of difference in the mean of any channel between tiers. All 15 WebGL checks passed.
+
+On cf14115, Vitest passed 159 tests with one skipped. The release build and entry passed at ticks 168/378, including pause and restart. A separate 01–15 integration with architecture 48e0af8, characters f4901b0 and broadcast b449cb1 passed 38 tests, release and entry at ticks 176/448. The wide desktop and end-on portrait views retained distinct blue and red kits. Both builds emitted a combined chunk size warning. These are software WebGL2 results. Next, measure knit motion under magnification and minification.

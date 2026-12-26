@@ -29,6 +29,17 @@ try {
         return Array.from(data.subarray(p, p + 3));
       };
       const view = new URLSearchParams(location.search).get('view');
+      if (view === 'fabric') {
+        function measure(x0) {
+          const mean = [0, 0, 0];
+          for (let y = 80; y < 360; y++) for (let x = x0; x < x0 + 340; x++) {
+            const p = 4 * (y * width + x);
+            for (let i = 0; i < 3; i++) mean[i] += data[p + i];
+          }
+          return mean.map(v => v / (280 * 340));
+        }
+        return { paint: [...measure(80), ...measure(670)] };
+      }
       if (view === 'portrait') {
         let peak = 0, bright = 0;
         for (let y = 0; y < height; y++) for (let x = 350; x < 750; x++) {
@@ -76,6 +87,12 @@ try {
       assert.deepEqual(history, [[17, 0, 0], [17, 0, 0], [1, 0, 0]]);
       assert.deepEqual(prepared.centres, result.centres);
     }
+  }
+  const base = await inspect('view=fabric&paint&quality=low');
+  for (const tier of ['medium', 'high']) {
+    const { paint } = await inspect('view=fabric&paint&quality=' + tier);
+    assert.ok(paint.every((value, i) => Math.abs(value - base.paint[i]) < 6),
+      'Quality change altered the vertex-painted jersey');
   }
   const dry = await inspect('view=portrait&moisture=0');
   const wet = await inspect('view=portrait&moisture=1');
