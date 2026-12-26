@@ -48,7 +48,8 @@ export class Motion {
   compression = 0
   elevation = 0
   toss = 0
-  #previous = [0, 0, 0, 0, 0, 0]
+  forward = 0
+  #previous = [0, 0, 0, 0, 0, 0, 0]
   #transition = -Infinity
   #commandImpact = -Infinity
   #confirmed = false
@@ -100,13 +101,21 @@ export class Motion {
     this.#previous[3] = this.elevation
     this.#previous[4] = this.toss
     this.#previous[5] = this.pelvis
-    this.#blendDuration = impactTick > nowTick && impactTick - nowTick < 0.1 * HZ ? 0.089 : 0.055
+    this.#previous[6] = this.forward
+    const lead = (impactTick - nowTick) / HZ
+    // At release the serve is partway into its authored wind-up. Build
+    // the load during the rising toss instead of snapping into that pose.
+    this.#blendDuration =
+      stroke === 'serve' && lead > 0.24 ? 0.135 : lead > 0 && lead < 0.1 ? 0.089 : 0.055
     this.stroke = stroke
     this.impact = impactTick
     this.#transition = nowTick
   }
 
   confirm(stroke: Stroke, tick: number) {
+    // A service hit on the predicted tick already has the correct clock.
+    // A new cue would hold the previous sample and restart the shoulders.
+    if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
     if (
       this.stroke === stroke &&
       Number.isFinite(this.#commandImpact) &&
@@ -175,6 +184,10 @@ export class Motion {
     this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
     this.compression = from[2] * (1 - blend) + sink * (load + 0.17 * release) * blend
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend
+    // Transfer toward the table before the grip starts moving. Hold the
+    // preload through the stroke, then release it with the shoulders.
+    const stepIn = this.stroke === 'forehand' ? ease(preload / 0.68) * settle : 0
+    this.forward = from[6] * (1 - blend) + stepIn * blend
     this.toss = from[4] * (1 - blend) + toss * blend
   }
 }

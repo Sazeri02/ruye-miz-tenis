@@ -4,6 +4,8 @@ import { Quaternion, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
+import { lateReturn } from './late'
+import { retreat, serveVariant } from './serve'
 
 interface Engine {
   HEAPF64: Float64Array
@@ -22,6 +24,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     const { default: init } = await import(/* @vite-ignore */ url)
     const wasm: Engine = await init()
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    let runningGap = Infinity
+    const axis = new Vector3(), base = new Vector3(), arm = new Vector3()
     let worst = 0,
       drift = 0,
       samples = 0,
@@ -82,6 +86,19 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             armGap = Math.min(armGap, clearance(palm, elbow))
             fingerGap = Math.min(fingerGap, clearance(palm, fingers))
           }
+          if (travel && rig.side === 0 && rig.motion.stroke === 'forehand') {
+            // Compare against the finite segment from the hips to the
+            // chest. Below the waistband the axis must stop at the hips.
+            rig.hips.getWorldPosition(base)
+            rig.chest.getWorldPosition(axis).sub(base)
+            rig.rightArm.middle.getWorldPosition(arm)
+            rig.rightArm.end.getWorldPosition(target)
+            for (let j = 0; j <= 20; j++) {
+              point.lerpVectors(arm, target, j / 20).sub(base)
+              const t = Math.max(0, Math.min(1, point.dot(axis) / axis.lengthSq()))
+              runningGap = Math.min(runningGap, point.addScaledVector(axis, -t).length())
+            }
+          }
           const gap = rig.rightArm.end.getWorldPosition(point).distanceTo(rig.gripTarget)
           if (gap > worst) at = 'seed ' + seed + ' tick ' + tick + ' side ' + rig.side
           worst = Math.max(worst, gap)
@@ -98,6 +115,11 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       animation.dispose!()
     }
     console.log({ travel, samples, worst, at, drift, closest, armGap, fingerGap })
+    if (travel) {
+      console.info({ runningGap })
+      expect(Number.isFinite(runningGap)).toBe(true)
+      expect(runningGap).toBeGreaterThan(0.125)
+    }
     expect(armGap).toBeGreaterThan(0.04)
     expect(fingerGap).toBeGreaterThan(0.03)
     expect(closest).toBeGreaterThan(0.145)
@@ -106,4 +128,162 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     expect(drift).toBeLessThan(1e-6)
   },
   30000,
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'keeps the serving arm clear and trunk speed bounded across 81 prescribed services',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const chest = new Vector3(), previous = new Vector3(), hip = new Vector3()
+    const axis = new Vector3(), point = new Vector3(), elbow = new Vector3(), hand = new Vector3()
+    const shoulder = new Vector3(), guide = new Vector3(), inverse = new Quaternion()
+    let sleeve = Infinity
+    let minGap = Infinity, maxSpeed = 0, maxGrip = 0, contacts = 0
+    for (let id = 0; id < 81; id++) {
+      const animation = createModule({ scene: new Scene() } as StudioContext)
+      const rig = animation.rigs[0]
+      let { state } = packet(wasm._tt_reset(0))
+      animation.frame!(state, 0, 0)
+      rig.chest.getWorldPosition(previous)
+      for (let tick = 1; tick <= 165; tick++) {
+        const c = serveVariant(id, tick)
+        animation.input!(c, state)
+        const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, 0, +c.serve))
+        state = step.state
+        for (const e of step.events) {
+          if (e.kind === 'paddle' && e.side === 0) contacts++
+          animation.event!(e, state)
+        }
+        animation.frame!(state, 1 / HZ, 0)
+        rig.chest.getWorldPosition(chest)
+        maxSpeed = Math.max(maxSpeed, chest.distanceTo(previous) * HZ)
+        previous.copy(chest)
+        rig.rightArm.end.getWorldPosition(hand)
+        maxGrip = Math.max(maxGrip, hand.distanceTo(rig.gripTarget))
+        const player = state.players[0]
+        inverse.copy(player.rotation).invert()
+        rig.leftArm.top.getWorldPosition(shoulder).sub(player.paddle).applyQuaternion(inverse)
+        rig.leftArm.middle.getWorldPosition(guide).sub(player.paddle).applyQuaternion(inverse)
+        for (let k = 0; k <= 30; k++) {
+          point.lerpVectors(shoulder, guide, k / 30)
+          const edge = Math.max(0, Math.hypot(point.x, point.y) - 0.079)
+          sleeve = Math.min(sleeve, Math.hypot(edge, Math.max(0, Math.abs(point.z) - 0.006)))
+        }
+        rig.hips.getWorldPosition(hip)
+        rig.rightArm.middle.getWorldPosition(elbow)
+        axis.subVectors(chest, hip).normalize()
+        for (let k = 0; k <= 40; k++) {
+          point.lerpVectors(elbow, hand, k / 40).sub(hip)
+          minGap = Math.min(minGap, point.addScaledVector(axis, -axis.dot(point)).length())
+        }
+      }
+      animation.dispose!()
+    }
+    console.info({ minGap, maxSpeed, maxGrip, contacts, sleeve })
+    expect(sleeve).toBeGreaterThan(0.085)
+    expect(contacts).toBe(81)
+    expect(maxGrip).toBeLessThan(1e-5)
+    expect(maxSpeed).toBeLessThan(2)
+    expect(minGap).toBeGreaterThan(0.16)
+  },
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'braces for the diagonal retreat without a sudden head or chest jerk',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const animation = createModule({ scene: new Scene() } as StudioContext)
+    const rig = animation.rigs[0]
+    let { state } = packet(wasm._tt_reset(0))
+    animation.frame!(state, 0, 0)
+    const nodes = [rig.chest, rig.head, rig.leftLeg.end, rig.rightLeg.end].map((joint) => ({
+      joint, point: joint.getWorldPosition(new Vector3()), speed: new Vector3(),
+    }))
+    const next = new Vector3(), velocity = new Vector3()
+    let trunk = 0, drift = 0, peak = 0, plants = 0
+    let hinge = Infinity
+    for (let tick = 1; tick <= 500; tick++) {
+      const c = retreat(tick)
+      animation.input!(c, state)
+      const step = packet(wasm._tt_step(c.moveX, c.moveZ, 0, 0, c.power, 0, 0, +c.serve))
+      state = step.state
+      for (const e of step.events) animation.event!(e, state)
+      animation.frame!(state, 1 / HZ, 0)
+      for (const [i, node] of nodes.entries()) {
+        if (i === 0 && tick >= 220 && tick <= 330)
+          hinge = Math.min(hinge, rig.root.position.z - rig.chest.getWorldPosition(next).z)
+        node.joint.getWorldPosition(next)
+        velocity.subVectors(next, node.point).multiplyScalar(HZ)
+        if (tick > 145) {
+          if (i < 2) trunk = Math.max(trunk, velocity.distanceTo(node.speed) * HZ)
+          else {
+            peak = Math.max(peak, velocity.length())
+            if (next.y <= 0.083001 && node.point.y <= 0.083001) {
+              plants++
+              drift = Math.max(drift, next.distanceTo(node.point))
+            }
+          }
+        }
+        node.point.copy(next)
+        node.speed.copy(velocity)
+      }
+    }
+    console.info({ trunk, peak, drift, plants, hinge })
+    expect(hinge).toBeGreaterThan(0.03)
+    expect(state.players[0].position.x).toBeGreaterThan(1)
+    expect(trunk).toBeLessThan(40)
+    expect(peak).toBeLessThan(9)
+    expect(plants).toBeGreaterThan(300)
+    expect(drift).toBeLessThan(1e-5)
+    animation.dispose!()
+  },
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'anticipates the first forehand return before the blade accelerates',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const animation = createModule({ scene: new Scene() } as StudioContext)
+    const rig = animation.rigs[0]
+    let { state } = packet(wasm._tt_reset(0))
+    animation.frame!(state, 0, 0)
+    const last = new Vector3(), point = new Vector3()
+    let peakLoad = 0, peakReturn = 0, grip = 0, hit = false
+    for (let tick = 1; tick <= 540; tick++) {
+      const c = lateReturn(tick)
+      animation.input!(c, state)
+      const step = packet(wasm._tt_step(0, 0, 0, 0, c.power, c.spin, +c.swing, +c.serve))
+      state = step.state
+      for (const e of step.events) {
+        if (e.kind === 'paddle' && e.side === 0 && tick > 400) hit = true
+        animation.event!(e, state)
+      }
+      animation.frame!(state, 1 / HZ, 0)
+      rig.chest.getWorldPosition(point)
+      const speed = point.distanceTo(last) * HZ
+      if (tick >= 375 && tick < 435) peakLoad = Math.max(peakLoad, speed)
+      if (tick >= 435) peakReturn = Math.max(peakReturn, speed)
+      grip = Math.max(grip, rig.gripError)
+      last.copy(point)
+    }
+    console.info({ peakLoad, peakReturn, grip })
+    expect(hit).toBe(true)
+    expect(peakLoad).toBeLessThan(2.5)
+    expect(peakReturn).toBeLessThan(2.2)
+    expect(grip).toBeLessThan(1e-5)
+    expect(rig.motion.forward).toBe(0)
+    animation.dispose!()
+  },
 )

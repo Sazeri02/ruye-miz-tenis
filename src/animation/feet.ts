@@ -35,7 +35,13 @@ class Foot {
       this.goal.x += gain * (root.x + dir * this.sign * 0.32 + vx * lead - this.goal.x)
       this.goal.z += gain * (root.z + dir * this.sign * 0.065 + vz * lead - this.goal.z)
       const weight = f * f * (3 - 2 * f)
-      this.anchor.lerpVectors(this.from, this.goal, weight)
+      // Distribute travel across the middle half of the step. A short
+      // acceleration and braking phase give zero endpoint velocity and
+      // reduce the high mid-swing speed of a cubic on long strides.
+      const edge = Math.min(f, 1 - f)
+      const distance = edge < 0.25 ? 2 * edge * edge : edge - 0.125
+      const travel = distance / 0.75
+      this.anchor.lerpVectors(this.from, this.goal, f < 0.5 ? travel : 1 - travel)
       this.yaw = this.#takeoff * (1 - weight) + this.#landing * weight
       // Heel rises first, toe lifts before plant. Bound by the same
       // clearance envelope as the ankle so neither end clips the court.
@@ -177,8 +183,12 @@ export class Footwork {
       const follow = 1 - Math.exp(-dt * 18)
       this.#ax += follow * ((this.#vx - vx) / dt - this.#ax)
       this.#az += follow * ((this.#vz - vz) / dt - this.#az)
-      this.drive = dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax)
-      this.depth = dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az)
+      // A new lateral command during retreat changes acceleration on
+      // a single tick. Let the trunk respond over the next few frames
+      // while the root and planted shoes stay on the observed path.
+      const brace = 1 - Math.exp(-dt * 32)
+      this.drive += brace * (dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax) - this.drive)
+      this.depth += brace * (dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az) - this.depth)
       const effort = Math.min(
         1,
         Math.hypot(this.#vx, this.#vz) / 4 + Math.hypot(this.#ax, this.#az) / 38,
