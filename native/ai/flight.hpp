@@ -1,0 +1,141 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace tt::ai::detail {
+
+// Observer coordinates, metres. Origin on the table at the net centre.
+// +z towards the receiver, y upwards. No access to simulation velocity or spin.
+struct Position {
+    float x{}, y{}, z{};
+};
+
+struct Sighting {
+    double seconds{};
+    Position ball{};
+    float rivalX{};
+};
+
+struct Intercept {
+    Position ball{};
+    float eta{};       // time remaining at the decision, not at the delayed observation
+    float speed{};     // estimated incoming depth speed
+    float spinCue{};   // apparent kick after bounce, not measured angular velocity
+    bool playable{};
+};
+
+class Flight {
+    static constexpr float surface = .020f;
+    static constexpr float drag = .12f; // approximate drag per metre in the observer
+    static constexpr float gravity = 9.81f;
+    static constexpr float step = 1.f / 240;
+    std::array<Sighting, 16> history{};
+    int count{};
+    int bounces{};
+    float priorDepthSpeed{};
+    float spinCue{};
+    bool falling{};
+
+    Position estimate() const {
+        const auto& last = history[count - 1];
+        Position velocity{};
+        float weight = 0;
+        // Linear fit through the latest position. Correct gravity before fitting
+        // and apply a first-order drag correction at the mean sample age.
+        float age = 0;
+        for (int i = count - 2; i >= 0; --i) {
+            float dt = static_cast<float>(last.seconds - history[i].seconds);
+            if (dt > .037f) break;
+            const auto& p = history[i].ball;
+            velocity.x += (last.ball.x - p.x) * dt;
+            velocity.y += (last.ball.y - p.y - gravity * dt * dt * .5f) * dt;
+            velocity.z += (last.ball.z - p.z) * dt;
+            weight += dt * dt;
+            age += dt * dt * dt;
+        }
+        if (weight < 1e-7f) return {};
+        float vz = velocity.z / weight;
+        float scale = (1.f - drag * std::abs(vz) * age / weight * .5f) / weight;
+        return {velocity.x * scale, velocity.y * scale, velocity.z * scale};
+    }
+
+public:
+    // Returns +1 on an observed incoming reversal, -1 on outgoing, else 0.
+    int observe(Sighting frame) {
+        if (count == 0) {
+            history[count++] = frame;
+            return 0;
+        }
+        const auto prev = history[count - 1];
+        const float dt = static_cast<float>(frame.seconds - prev.seconds);
+        if (dt <= 0) return 0;
+        const float dz = (frame.ball.z - prev.ball.z) / dt;
+        const float dy = (frame.ball.y - prev.ball.y) / dt;
+        int reversal = 0;
+        if ((dz > .6f && priorDepthSpeed <= 0.f) || (dz < -.6f && priorDepthSpeed >= 0.f)) {
+            reversal = dz > 0 ? 1 : -1;
+            bounces = 0;
+            spinCue = 0;
+            falling = false;
+            count = 1;
+            history[0] = prev;
+        }
+        if (falling && dy > .08f && prev.ball.y < .105f && prev.ball.z > 0 && dz > .6f) {
+            ++bounces;
+            spinCue = std::clamp((dz / std::max(.6f, priorDepthSpeed) - .92f) * 4.f, -1.f, 1.f);
+            // Do not fit a single curve through an impulse.
+            count = 1;
+            history[0] = prev;
+            falling = false;
+        }
+        if (dy < -.08f) falling = true;
+        if (std::abs(dz) > .6f) priorDepthSpeed = dz;
+        if (count == static_cast<int>(history.size())) {
+            std::move(history.begin() + 1, history.end(), history.begin());
+            --count;
+        }
+        history[count++] = frame;
+        return reversal;
+    }
+
+    Intercept predict(double now, float contactDepth) const {
+        if (count < 3 || bounces > 1 || priorDepthSpeed <= 0) return {};
+        auto p = history[count - 1].ball;
+        auto v = estimate();
+        if (v.z < .6f || v.z > 35.f || std::abs(v.x) > 30 || std::abs(v.y) > 20) return {};
+        float age = static_cast<float>(now - history[count - 1].seconds);
+        int hits = bounces;
+        Intercept best{};
+        float bestCost = 100.f;
+        for (int i = 1; i <= 240; ++i) {
+            const float oldZ = p.z;
+            const float air = 1.f - drag * std::sqrt(v.x*v.x + v.y*v.y + v.z*v.z) * step;
+            p.x += v.x * step;
+            p.z += v.z * step;
+            p.y += (v.y - gravity * step * .5f) * step;
+            v = {v.x * air, v.y * air - gravity * step, v.z * air};
+            if (oldZ < 0 && p.z >= 0 && p.y < .17f && std::abs(p.x) < .92f) break;
+            if (p.y <= surface && v.y < 0) {
+                if (std::abs(p.x) > .7625f || std::abs(p.z) > 1.37f || hits) break;
+                if (p.z > 0) ++hits; // a service can first bounce on the server's side
+                p.y = surface + (surface - p.y) * .88f;
+                v.y *= -.88f;
+                v.x *= .92f;
+                v.z *= .92f;
+            }
+            if (p.z > contactDepth + .36f) break;
+            const float eta = i * step - age;
+            if (hits != 1 || eta < -.02f || p.y < .075f || p.y > .72f || p.z < .62f) continue;
+            float cost = std::abs(p.z - contactDepth) + .5f * std::abs(p.y - .24f);
+            if (cost < bestCost) {
+                bestCost = cost;
+                best = {p, eta, v.z, spinCue, true};
+            }
+        }
+        return best;
+    }
+};
+
+} // namespace tt::ai::detail
