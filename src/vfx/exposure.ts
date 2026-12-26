@@ -137,8 +137,12 @@ export function createExposure() {
         // blends before the display curve, which lifts faint edges on a dark
         // court. Compress these small coverage weights in linear light.
         float alpha = 0.56 * coverage * response;
-        // Keep subpixel motion on the distant three-pixel ball legible.
-        if (linearTarget) alpha *= mix(sqrt(alpha), 1., smoothstep(0.007, 0.016, footprint));
+        if (linearTarget) {
+          // With a resolved rim, the presenter already softens the fringe.
+          float weight = sqrt(alpha);
+          weight = mix(sqrt(weight), weight, smoothstep(0.0035, 0.007, footprint));
+          alpha *= mix(weight, 1., smoothstep(0.007, 0.016, footprint));
+        }
         gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

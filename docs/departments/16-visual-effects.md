@@ -293,3 +293,9 @@ When the director ramped from 0.15× to normal speed the culled slow frames did 
 ## Cycle 5 · Batched native updates
 
 The host may advance up to sixteen native steps per rendered frame. In a seven-case reproduction that sampled the last pose of each batch, two oblique inserts differed from per-tick rendering. Observe the pre-step snapshot in the ordinary module input hook without changing the command. Accept it only for adjacent live rally ticks. A repeated run matched all seven per-tick captures byte for byte. Inspected both versions of tick 621 in Chromium. Thirty-one VFX tests and TypeScript passed, including actual loop strides of 1, 2, 4, 8 and 16. The unit fixture now gives each side its own paddle instead of sharing the player reference. Next verify the complete native release and the keyboard entry through a winner cut.
+
+# Exposure across presentation modes · eighth review
+
+## Cycle 1 · Resolved inserts
+
+In 640×360 Chromium captures with the production court, camera, match ball and venue lights the close view at a controlled 9.6 m/s down-table speed had 2377 summed red levels of edge change on direct output and only 1322 on high. For this measure compare enabled and disabled draws, summing absolute differences above one level in a 48 px square. Ease compression for resolved rims where the high presenter already filters contrast. The same 25 px insert reached 2168, peak 47 against direct 46, no centre change. At 4.2 m/s it rose from 472 to 785 versus direct 1146. Inspected both inserts and the unchanged approach. Thirty-one VFX tests and TypeScript passed. Next examine the four-pixel approach where the high presenter loses more than half the edge signal.
