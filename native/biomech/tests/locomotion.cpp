@@ -46,14 +46,42 @@ void targets() {
   Motion near{}, far{};
   for (Vec3 goal : {Vec3{.6, 0, 2.4}, Vec3{-1.8, 0, 1.7}, Vec3{3, 0, 5.2}}) {
     for (int i = 0; i < 3 * Hz; ++i) {
-      step(near, a, 0, track(a, 0, goal));
-      step(far, b, 1, track(b, 1, {-goal.x, 0, -goal.z}));
+      step(near, a, 0, track(near, a, 0, goal));
+      step(far, b, 1, track(far, b, 1, {-goal.x, 0, -goal.z}));
       assert(a.position.x == -b.position.x && a.position.z == -b.position.z);
       assert(near.rightLoad == far.rightLoad && near.balance == far.balance);
       assert(a.position.y == 0 && a.position.z >= 1.61 && a.position.z <= 5.2);
       assert(std::abs(a.position.x) <= 3);
     }
     assert(std::abs(a.position.x - goal.x) < 1e-6 && std::abs(a.position.z - goal.z) < 1e-6);
+  }
+}
+
+void retarget() {
+  const Vec3 goal{.35, 0, 3.7};
+  for (int runUp : {0, 40}) {
+    PlayerState p = athlete();
+    Motion m{};
+    for (int i = 0; i < runUp; ++i) step(m, p, 0, {1});
+    const double dx = goal.x - p.position.x;
+    const double dz = goal.z - p.position.z;
+    double over = 0, deviation = 0;
+    int settling = 0;
+    for (int i = 0; i < Hz * 2; ++i) {
+      InputCommand shot{};
+      shot.spin = -.6;
+      const auto input = track(m, p, 0, goal, shot);
+      assert(input.spin == shot.spin && std::hypot(input.moveX, input.moveZ) <= 1.000001);
+      step(m, p, 0, input);
+      const double x = p.position.x - goal.x, z = p.position.z - goal.z;
+      over = std::max(over, x);
+      deviation = std::max(deviation, std::abs(x * dz - z * dx) / std::hypot(dx, dz));
+      if (std::hypot(x, z) > .005 || std::hypot(m.velocity.x, m.velocity.z) > .05)
+        settling = i + 1;
+    }
+    assert(settling <= 216 && over < .005 && deviation < (runUp ? .18 : 1e-9));
+    std::printf("run-up %d, deviation %.6fm, overshoot %.6fm, settle %d ticks\n",
+                runUp, deviation, over, settling);
   }
 }
 
@@ -108,6 +136,7 @@ void cuesAndReach() {
 int main() {
   sprint();
   targets();
+  retarget();
   boundarySteering();
   cuesAndReach();
 }

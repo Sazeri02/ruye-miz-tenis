@@ -25,7 +25,8 @@ void step(Motion&, PlayerState&, int side, const InputCommand&, bool splitCue = 
 
 // World-space root target for CPU players / assisted practice. Preserves
 // stroke controls. Recompute each tick until the target is reached.
-InputCommand track(const PlayerState&, int side, Vec3 target, InputCommand = {}) noexcept;
+InputCommand track(const Motion&, const PlayerState&, int side, Vec3 target,
+                   InputCommand = {}) noexcept;
 
 struct Reach {
   Vec3 closest{};    // closest feasible paddle centre along the requested ray

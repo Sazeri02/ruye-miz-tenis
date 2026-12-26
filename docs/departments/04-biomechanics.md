@@ -13,7 +13,7 @@ tt::biomech::step(motion[side], snapshot.players[side], side, input, opponentHit
 
 Use world X/Z, near side 0. Supply an opponent impact pulse for the split
 step. For a root target replace input with
-`tt::biomech::track(player, side, target, input)` every tick. Query
+`tt::biomech::track(motion, player, side, target, input)` every tick. Query
 `tt::biomech::reach(motion, player, side, requested)` for a paddle centre
 limit, separately from collision detection. The envelope is an approximation
 including arm, torso and blade. It provides no guarantee of a legal contact.
@@ -51,3 +51,14 @@ GCC, Node WASM and Chromium WASM all recorded a 14.000000 m/s² peak and
 no violations. The 107/73 tick sprint and stop are unchanged. Native and
 release builds pass. Next, reduce target overshoot after a change in direction
 and measure settling time.
+
+### 3 · Target tracking and direction changes
+
+At 9ba2b8a, driving from (0, 2) to (.35, 3.7) deviated 128 mm from the
+direct path and required 225 ticks to settle. Turning onto that target after
+40 lateral ticks overshot X by 69.73 mm. Steering now uses a common stopping
+speed along the displacement and damps velocity perpendicular to that ray.
+Pass Motion to track for this feedback. GCC, Node WASM and Chromium WASM
+reported less than 1 µm deviation from rest, 4.530 mm turn overshoot and
+212/213 ticks to settle (within 5 mm and 0.05 m/s). Native smoke and release
+builds pass. Next, test split-step ground reaction and loading.

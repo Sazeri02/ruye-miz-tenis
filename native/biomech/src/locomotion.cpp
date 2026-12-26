@@ -39,12 +39,25 @@ double constrain(double speed, double pos, double lo, double hi) {
 }
 } // namespace
 
-InputCommand track(const PlayerState& player, int side, Vec3 target, InputCommand input) noexcept {
+InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 target,
+                   InputCommand input) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
   const Vec3 t = bound(target, s);
-  input.moveX = approach(t.x - p.x) / lateral;
-  input.moveZ = approach(t.z - p.z) / ((t.z - p.z) * s > 0 ? retreat : toward);
+  // Follow the displacement ray in metres before converting it to axes.
+  // A separate braking law per axis pulls short diagonals off course.
+  const double dx = t.x - p.x;
+  const double dz = t.z - p.z;
+  const double distance = norm(dx, dz);
+  constexpr double a = .90 * braking;
+  const double gain = 2 * a / (std::sqrt(square(a * Dt) + 2 * a * distance) + a * Dt);
+  // Use the component of velocity across that ray to redirect the push
+  // when a target changes mid-stride. Taper feedback close to the target.
+  const double cross = (m.velocity.x * dz - m.velocity.z * dx) / (square(distance) + .0025);
+  const double vx = gain * dx - cross * dz;
+  const double vz = gain * dz + cross * dx;
+  input.moveX = vx / lateral;
+  input.moveZ = vz / (vz * s > 0 ? retreat : toward);
   const double scale = std::max(1., norm(input.moveX, input.moveZ));
   input.moveX /= scale;
   input.moveZ /= scale;
