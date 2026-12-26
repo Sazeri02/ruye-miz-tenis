@@ -73,7 +73,7 @@ export function soleContacts() {
       if (body?.parent && roots[i >> 1]?.visible) {
         point.setFromMatrixPosition(body.matrixWorld)
         const scale = height / (height - Math.min(height / 2, Math.max(0, point.y)))
-        bodies[i].set(railX + scale * (point.x - railX), scale * point.z, scale, (mapped ? 0.065 : 0.125) / scale)
+        bodies[i].set(railX + scale * (point.x - railX), scale * point.z, scale, (mapped ? 0.065 : 0.11) / scale)
       } else {
         bodies[i].set(0, 0, 0, 0)
       }

@@ -214,3 +214,11 @@ function shadowContrast() {
   ]
 }
 Object.assign(window, { shadowContrast })
+
+Object.assign(window, {
+  shadowMode: (enabled: boolean) => {
+    renderer.shadowMap.enabled = enabled
+    inspect('wide', false, true)
+    return shadowContrast()
+  },
+})

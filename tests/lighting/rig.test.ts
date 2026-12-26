@@ -392,7 +392,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   expect(chest.x).toBeCloseTo(-0.4125)
   expect(chest.y).toBeCloseTo(2.5)
   expect(chest.z).toBeCloseTo(1.25)
-  expect(chest.w).toBeCloseTo(0.1)
+  expect(chest.w).toBeCloseTo(0.088, 3)
   actor.visible = false
   contacts.sample(scene)
   expect(chest.length()).toBe(0)
@@ -401,7 +401,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   expect(chest.x).toBeCloseTo(-0.4125)
   expect(chest.w).toBeCloseTo(0.052)
   contacts.sample(scene)
-  expect(chest.w).toBeCloseTo(0.1)
+  expect(chest.w).toBeCloseTo(0.088, 3)
 })
 
 it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
