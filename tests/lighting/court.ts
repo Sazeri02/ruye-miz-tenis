@@ -78,6 +78,15 @@ const state: Snapshot = {
   players: [player(2.25), player(-2.25)],
   ball: { position: { x: 0.22, y: top + TABLE.ballRadius + 0.018, z: 0.85 }, velocity: zero, spin: zero },
 }
+if (mode === 'edge') {
+  const offsetMM = Number(new URLSearchParams(location.search).get('mm') ?? '0')
+  const x = TABLE.width / 2
+  state.ball.position = { x: x + offsetMM / 1000, y: top + 0.033, z: 0.85 }
+  camera.position.set(x, 1.35, 1.03)
+  camera.lookAt(x, top, 0.85)
+  camera.fov = 17
+  camera.updateProjectionMatrix()
+}
 const ball = new Mesh(new SphereGeometry(TABLE.ballRadius, 32, 16), new MeshStandardMaterial({ color: 0xfaf8f2 }))
 ball.position.copy(state.ball.position)
 ball.castShadow = true
@@ -101,4 +110,7 @@ const sample = (x: number, y: number, z: number) => {
 canvas.dataset.meter = JSON.stringify(mode === 'meter'
   ? [-0.6, 0, 0.6].flatMap(x => [-1.2, -0.68, 0.68, 1.2].map(z => sample(x, top + 0.01, z)))
   : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85), floor: [0, 0.35, 0.8, 1, 1.3].map(x => sample(x, 0, 0.36)) })
+if (mode === 'edge') {
+  canvas.dataset.stripe = JSON.stringify(sample(TABLE.width / 2 - 0.006, top + 0.0005, 0.865))
+}
 canvas.dataset.shadow = String(renderer.shadowMap.enabled)

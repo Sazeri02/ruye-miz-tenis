@@ -20,6 +20,8 @@ Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lightin
 
 6. The unfiltered table stripe appeared dotted on the polished test sphere. Projected texel footprints now weight partial coverage of panels and both edges of the stripe. The 1280×720 reflection showed a continuous line through the middle with some residual aliasing near the rim at 960×540. Mean gray spread was 1.47 codes or less. Updated the bank test to compare mirrored peak channels after filtering, since equal red thresholds bias the cool side. Build and 7 tests passed. Next test the shadow as the ball crosses the edge.
 
+7. The mobile sideline sample jumped from green 177 to 233 on a 2 mm displacement across the edge. Clipped the full projected contact to the table and computed floor occlusion independently. At ?view=edge&mm=-1, 1, 12, 36 the green codes became 177, 181, 212 and 233 at 640×360. The same crossing now changes by four codes. Build and 8 tests passed. Next test resizing and unsupported HDR targets.
+
 ## Limits and integration
 
 The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, supplied venue materials, physical mobile devices, and source-footage matching remain unverified. The static probe assumes a central viewpoint above a blue table on a red court. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Both other tiers require floating-point render target support. The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.

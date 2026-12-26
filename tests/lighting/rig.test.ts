@@ -72,7 +72,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.getIndex()?.count).toBe(24)
+    expect(contacts.geometry.getIndex()?.count).toBe(30)
     rig.dispose!()
   }
 })
@@ -129,5 +129,27 @@ it('filters the table sideline across more than one texel before PMREM', () => {
   }
   // More than the four flat fill values (floor, table, white and stands).
   expect(green.size).toBeGreaterThan(4)
+  rig.dispose!()
+})
+
+it('clips a departing ball continuously and switches to floor contact below the table', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: TABLE.width / 2, y: TABLE.height + TABLE.ballRadius, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { ball, players } as Snapshot
+  for (const mm of [-1, 1, 12, 36]) {
+    ball.position.x = TABLE.width / 2 + mm / 1000
+    rig.frame!(state, 0, 0)
+    const width = position.getX(2) - position.getX(0)
+    expect(width).toBeCloseTo(Math.max(0, 0.029 - mm / 1000), 6)
+    expect(position.getX(2)).toBeCloseTo(TABLE.width / 2, 6)
+  }
+  ball.position.y = TABLE.ballRadius
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toEqual(0)
+  expect(profile.getZ(16)).toBeCloseTo(0.51)
   rig.dispose!()
 })
