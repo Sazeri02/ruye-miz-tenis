@@ -483,3 +483,18 @@ practice mode and supply targets before players can access it through UI.
    4 and 11 in this newer sample. No changes were made to UI.
    Next, exercise actual toss observations, deuce and interruptions
    against complete matches, including decisions after a replay seek.
+
+## Officiating and replay verification
+
+1. The service ruling exposed only its first fault. reviewToss now
+   reports every observed issue and feeds the same primary decision
+   into Match. First doubtful observations can warn only without any
+   definite fault. Exhaustive tests covered 1,024 permutations. Both
+   builds passed 2,181,197 checks. The new officiating.cpp fixture
+   completed 16 matches with engine a7753ba and AI 32eb579 on 0b0176b.
+   All 1,210 serves had a 239 mm measured rise, downward pre-contact
+   velocity and a legal landing. Palm, visibility and arm observations
+   are still supplied by the engine's scripted release. This evidence
+   cannot establish their visual compliance. Next, replay actual
+   release-to-impact frames to distinguish the measured toss from
+   a post-strike sample.

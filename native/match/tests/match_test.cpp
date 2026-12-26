@@ -1174,7 +1174,31 @@ void reportRuns() {
     CHECK(report.game(2)->bestRun.b == 1 && report.totals().lastWinner == right);
 }
 
+void serviceReviews() {
+    // Independent, exhaustive combinations of the two position checks,
+    // the 160 mm boundary and every explicit umpire observation.
+    for (unsigned mask = 0; mask < 1024; ++mask) {
+        const auto fails = [=](unsigned bit) { return bool(mask & (1u << bit)); };
+        Toss facts{160 - int(fails(0)), !fails(1), !fails(2), !fails(3), !fails(4),
+                   !fails(5), !fails(6), !fails(7), !fails(8), fails(9)};
+        const auto review = reviewToss(facts);
+        CHECK(review.includes(Reason::TossPosition) == (fails(4) || fails(5)));
+        CHECK(review.includes(Reason::TossLow) == fails(0));
+        CHECK(review.includes(Reason::Doubtful) == fails(9));
+        CHECK(review.includes(Reason::Hidden) == fails(6));
+        CHECK(review.includes(Reason::NotFalling) == fails(8));
+        CHECK(!review.includes(Reason::None) && !review.includes(Reason::ReturnLimit));
+        Fixture f;
+        const auto result = f.serve(facts);
+        CHECK(result.reason == review.primary);
+        if (mask == 0) CHECK(result.call == Call::Continue);
+        else if (mask == 512) CHECK(result.call == Call::Warning);
+        else CHECK(result.call == Call::Point && result.winner == right);
+    }
+}
+
 int main() {
+    serviceReviews();
     reportRuns();
     reportExchanges();
     serviceReport();
