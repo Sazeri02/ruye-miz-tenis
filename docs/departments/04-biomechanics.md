@@ -163,3 +163,18 @@ at tick 210 and recovers to 0.570 m at tick 380. These SI numbers are
 simulation choices, not footage measurements. The native and WASM suites,
 scratch engine tests, 7,200 packet comparisons and Chromium D input passed.
 Next, measure weight transfer during a planted swing and a serve.
+
+### 11 · Planted stroke and toss
+
+The studio's review of a 60-frame replay described asymmetric loading
+and a weight transfer with planted feet. Replay duration was excluded
+from timing estimates. At 1201df6 a stationary swing held right load at
+0.5 and the service drive expired 40 ticks before contact. Latch the
+starting blade side and requested power. Transfer load across the base,
+using the core cb1ad35 contact ages (17 return, 95 serve) and recover.
+At power 0.9 the planted right-side return load moved from 0.6136 at
+impact to 0.3389 fifteen ticks later. The service moved from 0.6365 to
+0.3454. Mirrored runs agreed, displacement stayed zero, and both settled
+within 0.001 of neutral after 105 ticks. Native and WASM suites, 7,200
+packet comparisons, Chromium D and native rally replay passed. Next,
+test short balls outside the sideline against the rectangular root limits.

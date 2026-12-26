@@ -15,6 +15,9 @@ constexpr double endLine = 1.37 + .24;
 constexpr double depth = 5.2;
 constexpr int splitDuration = 36;
 constexpr int strokeDuration = 56;
+// Match the core's return and service poses (elapsed ticks at impact).
+constexpr int returnImpact = 17;
+constexpr int serviceImpact = 95;
 constexpr int plantDuration = 48;
 constexpr int landing = 10;
 constexpr int flight = 16;
@@ -63,6 +66,17 @@ double tableLimit(Vec3 origin, Vec3 delta, double s, double limit) {
   }
   // Leave a roundoff margin on the approach side of the limiting plane.
   return entry + 1e-12 < exit ? entry * (1 - 1e-12) : limit;
+}
+
+// During preparation, load the side the blade started on. Transfer to
+// the opposite foot through contact, then ease back toward shared support.
+double strokeBias(const Motion& m) {
+  if (!m.strokeTicks) return 0;
+  const int age = strokeDuration - m.strokeTicks;
+  if (age < 0) return m.strokeLoad * .35;
+  const double transfer = std::clamp((age - (returnImpact - 9)) / 15., 0., 1.);
+  const double recovery = std::min(1., m.strokeTicks / 24.);
+  return m.strokeLoad * (1 - 2 * transfer) * recovery;
 }
 
 // Resolve weight transfer in the athlete frame. A contact can span
@@ -138,7 +152,11 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const Vec3 v = m.velocity;
   const double speed = norm(v.x, v.z);
 
-  if (input.swing || input.serve) m.strokeTicks = strokeDuration;
+  if (input.serve || (input.swing && m.strokeTicks <= 22)) {
+    m.strokeTicks = strokeDuration + (input.serve ? serviceImpact - returnImpact : 0);
+    const double bladeSide = std::clamp(s * (finite(player.paddle.x, p.x) - p.x) / .18, -1., 1.);
+    m.strokeLoad = bladeSide * (.15 + .16 * std::clamp(finite(input.power), 0., 1.));
+  }
   if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
     m.splitTicks = splitDuration;
   if (m.strokeTicks && m.splitTicks > liftOff) m.splitTicks = 0;
@@ -161,7 +179,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     m.lift = 0;
   }
   const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
-  const double support = m.splitTicks > landing ? .38 : m.strokeTicks > 22 ? .7 : 1.;
+  const bool drivingStroke = m.strokeTicks <= strokeDuration && m.strokeTicks > 22;
+  const double support = m.splitTicks > landing ? .38 : drivingStroke ? .7 : 1.;
   // Reserve the minimum velocity change needed to stay inside both
   // stopping envelopes. Spending the whole budget on steering and then
   // clamping near a wall would exceed the acceleration limit.
@@ -190,7 +209,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
 
   // The foot opposite the direction of acceleration supplies the push.
-  const double bias = supportBias(m, s);
+  const double bias = supportBias(m, s) + strokeBias(m);
   const double load = std::clamp(.5 + bias - s * .40 * m.acceleration.x / drive, .06, .94);
   if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
@@ -206,7 +225,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double retreating = std::max(0., s * m.velocity.z) / retreat;
   const double plant = std::min(1., m.plantTicks / 16.);
   const double stance = .57 + .16 * plant + .06 * retreating;
-  const double crouch = .043 * effort + (m.strokeTicks ? .034 : 0.)
+  const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
+  const double crouch = .043 * effort + preparation
                        + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
   if (!m.airborne) {
     m.compression += (crouch - m.compression) * Dt / .041;
@@ -214,7 +234,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   }
   if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
-  if (m.strokeTicks) --m.strokeTicks;
+  if (m.strokeTicks && --m.strokeTicks == 0) m.strokeLoad = 0;
 }
 
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {

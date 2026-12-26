@@ -190,6 +190,36 @@ void splitFlight() {
   }
 }
 
+void plantedStroke() {
+  for (bool service : {false, true}) {
+    auto right = athlete(), left = athlete(), far = athlete(-2);
+    right.paddle.x = .31;
+    left.paddle.x = far.paddle.x = -.31;
+    Motion a{}, b{}, other{};
+    const int impact = service ? 95 : 17;
+    double contactLoad = 0, followLoad = 0;
+    for (int t = 0; t <= impact + 105; ++t) {
+      InputCommand shot{};
+      shot.power = .9;
+      shot.serve = service && t == 0;
+      shot.swing = !service && t == 0;
+      step(a, right, 0, shot);
+      step(b, left, 0, shot);
+      step(other, far, 1, shot);
+      assert(a.rightLoad == other.rightLoad);
+      assert(std::abs(a.rightLoad + b.rightLoad - 1) < 1e-12);
+      if (t == impact) {
+        contactLoad = a.rightLoad;
+        assert(a.strokeTicks == 38 && a.compression > .025 && a.rightLoad > .6);
+      }
+      if (t == impact + 15) followLoad = a.rightLoad;
+    }
+    assert(followLoad < .4 && std::abs(a.rightLoad - .5) < .001);
+    assert(a.strokeTicks == 0 && a.strokeLoad == 0 && right.position.x == 0);
+    std::printf("stroke at %d, right load %.4f to %.4f\n", impact + 1, contactLoad, followLoad);
+  }
+}
+
 void retreatAndPlant() {
   Motion m{}, other{};
   PlayerState near = athlete(), far = athlete(-2);
@@ -334,6 +364,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  plantedStroke();
   retreatAndPlant();
   midStepReplay();
   forecastTiming();

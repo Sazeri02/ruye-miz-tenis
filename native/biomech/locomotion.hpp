@@ -24,7 +24,8 @@ struct Motion {
   double lift{};          // ballistic vertical displacement during flight (m)
   bool airborne{};        // no ground force or weight on either foot
   int splitTicks{};
-  int strokeTicks{};
+  int strokeTicks{};       // remaining ticks including toss preparation
+  double strokeLoad{};     // signed load amplitude latched at commitment
 };
 
 // side 0 near (+Z), 1 far (-Z). Call once per fixed tick.
