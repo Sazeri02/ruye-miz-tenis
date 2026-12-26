@@ -38,10 +38,10 @@ class Support {
     // Numerical contact envelope, not a measured deformation.
     static constexpr double tolerance = 1e-6;
     static constexpr double collapse = 5e-5;
-    // A fourth progressively closer blade return leaves little space
-    // for another resolved flight. Use a 0.25 mm envelope only after these
-    // contractions and require the same finite support.
+    // Numerical tolerances in metres. The larger envelopes require
+    // repeated loss of clearance or normal speed at the same support.
     static constexpr double persistent = 2.5e-4;
+    static constexpr double extended = 3.5e-4;
     bool opposed(const Contact& hit, double limit) const {
         if (!hit.hit || dot(normal_,hit.normal)>=0) return false;
         // A previous support plane extends beyond the net tape. Only
@@ -86,18 +86,25 @@ public:
         pinned_=-1;
         return true;
     }
-    // For the horizontal playing surface only. Finite boundaries and
-    // outward normal come from the caller's accepted surface result.
-    // Oblique edge normals receive ordinary point support.
+    // The engine provides the finite horizontal extent and the last
+    // committed centre and outward normal. An edge normal must point
+    // from the closest point on the rectangle to that centre.
     bool observeTable(Vec3 centre, Vec3 normal, double halfWidth, double halfLength) {
         if (!observe(centre,normal)) return false;
-        if (normal_.x==0 && normal_.z==0 && normal_.y>0 &&
-            std::abs(centre.x)<=halfWidth && std::abs(centre.z)<=halfLength &&
-            std::isfinite(halfWidth) && std::isfinite(halfLength)) {
+        const auto matches=[](double x,double n,double half) {
+            if (!(half>0 && std::isfinite(half))) return false;
+            const double offset=x-std::clamp(x,-half,half);
+            return std::abs(offset-.020*n)<=tolerance;
+        };
+        if (!(normal_.y>0 && matches(centre.x,normal_.x,halfWidth) &&
+                             matches(centre.z,normal_.z,halfLength))) {
+            *this={};
+            return false;
+        }
+        if (normal_.x==0 && normal_.z==0) {
             halfWidth_=halfWidth;
             halfLength_=halfLength;
-        } else if (normal_.y>0 && halfWidth>0 && halfLength>0 &&
-                   std::isfinite(halfWidth) && std::isfinite(halfLength)) {
+        } else {
             rimWidth_=halfWidth;
             rimLength_=halfLength;
         }
@@ -151,7 +158,7 @@ public:
         // can enter contact twice more if its gap is corrected late.
         // Use the same extended envelope after three strongly converging edge hits.
         const bool rolling=rimWidth_>0 && shrinking_>=2 && gap<firstGap_*.4;
-        const double limit=(slow || rolling) ? .00035 : (shrinking_>=3 || narrowing) ? persistent :
+        const double limit=(slow || rolling) ? extended : (shrinking_>=3 || narrowing) ? persistent :
                            shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
         // Projecting an overlap upward costs potential energy. A support

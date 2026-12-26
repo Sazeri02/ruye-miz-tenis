@@ -5,7 +5,7 @@
 int main() {
     using namespace tt;
     using namespace tt::ball;
-    int missing=0, excess=0, lost=0, reversed=0;
+    int invalid=0, missing=0, excess=0, lost=0, reversed=0;
     double error=0;
     for (int axis : {0,1}) for (int sign : {-1,1}) for (int j=1;j<=128;++j) {
         const double angle=.1+j*.007;
@@ -15,6 +15,10 @@ int main() {
         };
         const auto n=normal(angle), next=normal(angle+.05);
         const Vec3 tangent{axis ? 1. : 0.,0.,axis ? 0. : 1.};
+        // A copied edge normal is not evidence of a curved support
+        // underneath a point elsewhere on the playing surface.
+        paddle::Support stale;
+        invalid+=stale.observeTable({0,tableY+radius,0},n,halfWidth,halfLength);
         for (int kind=0;kind<3;++kind) {
             paddle::Support s;
             s.observeTable(edge+n*radius,n,halfWidth,halfLength);
@@ -35,5 +39,6 @@ int main() {
     }
     std::printf("rounded support: %d missing, %d deep, %d reversed, %d spin changes, "
                 "max residual %.3g\n",missing,excess,reversed,lost,error);
-    return missing || excess || reversed || lost || error>1e-11;
+    std::printf("inconsistent rim inputs accepted %d\n",invalid);
+    return invalid || missing || excess || reversed || lost || error>1e-11;
 }

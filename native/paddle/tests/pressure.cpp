@@ -144,16 +144,22 @@ bool play(unsigned seed) {
 
 int main(int argc,char** argv) {
     static_assert(engine::Features==31);
-    const bool requireLive=argc==2 && std::strcmp(argv[1],"--require-live")==0;
-    if (argc!=1 && !requireLive) return 2;
+    bool requireLive=false;
+    int span=10;
+    for (int i=1;i<argc;++i) {
+        if (std::strcmp(argv[i],"--require-live")==0) requireLive=true;
+        else if (std::strcmp(argv[i],"--wide")==0) span=30;
+        else return 2;
+    }
     int total=0, failed=0, baseline=0, peak=0, live=0, matched=0;
     for (const auto& scenario:cases) {
         const auto r=trace(scenario,true);
         if (!r.complete || !r.settled || !r.blades || r.events<2) return 4;
         live+=agrees(scenario,r);
         baseline+=!trace(scenario,false).complete;
-        // Vary blade height by +/- 1 mm and vertical velocity by +/- 0.20 m/s.
-        for (int k=-10;k<=10;++k) for (int j=-10;j<=10;++j) {
+        // The wide sweep extends the height range from +/- 1 to +/- 3 mm
+        // and vertical speed from +/- 0.2 to +/- 0.6 m/s at the same spacing.
+        for (int k=-span;k<=span;++k) for (int j=-span;j<=span;++j) {
             auto pose=scenario;
             for (int actor : {0,1}) {
                 pose.from[actor].paddle.y+=k*.0001;
