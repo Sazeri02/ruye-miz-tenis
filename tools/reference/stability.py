@@ -33,10 +33,27 @@ def strokes(rally):
     results = []
     for a, b in zip(hits, hits[1:] + [len(events)]):
         flight = events[a + 1 : b]
-        if b < len(events):
-            results.append("continued")
-            continue
         tables = [e["side"] for e in flight if e["kind"] == 1]
+        if b < len(events):
+            required = (
+                [events[a]["side"], events[b]["side"]]
+                if not results
+                else [events[b]["side"]]
+            )
+            if tables == required:
+                results.append("continued")
+                continue
+            # Physical contact on the way out can accompany a point. Keep
+            # that event out of bounce-qualified shot counts.
+            if events[b]["tick"] != rally["decision"] or b != hits[-1]:
+                raise ValueError("Unexpected intervening bounce order")
+            if tables == required + [events[b]["side"]]:
+                results.append("late_blade")
+            elif not tables:
+                results.append("blade_before_bounce")
+            else:
+                raise ValueError("Unexpected terminal bounce order")
+            break
         if 1 - events[a]["side"] in tables:
             results.append("unreturned")
         elif any(e["kind"] == 2 for e in flight):

@@ -723,3 +723,13 @@ changed, 250/943 did. Of the 693 stops there, 354 included a net event
 without a receiving-side bounce and 203 ended on the floor without a
 net or table event. Three negative and classification tests passed.
 Next, separate physical events from actual bounce-qualified returns.
+
+## Rally diagnosis 03 · Require the intervening bounce
+
+Alternation alone counted touches before the first bounce and one late
+blade simultaneous with a second bounce at tick 12056. Validate both
+service bounces then a single receiving-side bounce before each later
+stroke. All 96 matches parse and five tests pass. Fourth-to-fifth
+continuation was 1,007/1,127 on main and 201/871 with both controllers
+changed. Six-count totals fall to 745 and 19 respectively. Next,
+compare the individual opponent revisions against this same engine.

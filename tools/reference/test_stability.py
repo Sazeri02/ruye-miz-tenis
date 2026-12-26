@@ -37,6 +37,20 @@ class Stability(unittest.TestCase):
         with self.assertRaises(ValueError):
             strokes(broken)
 
+    def test_touch_before_bounce(self):
+        point = rally((0, 1), (1, 1), (1, 0), (0, 0), (0, 1))
+        with self.assertRaises(ValueError):
+            strokes(point)
+        point["decision"] = 10
+        self.assertEqual(strokes(point), ["continued", "blade_before_bounce"])
+        with self.assertRaises(ValueError):
+            strokes(rally((0, 1), (1, 0), (0, 0)))
+
+    def test_second_bounce_and_blade_in_one_tick(self):
+        point = rally((0, 1), (1, 1), (1, 0), (0, 0), (1, 1), (1, 1), (0, 1))
+        point["events"][-1]["tick"] = point["decision"] = 11
+        self.assertEqual(strokes(point), ["continued", "late_blade"])
+
     def test_pair(self):
         self.assertIsNone(strokes(rally((0, 1), (0, 1))))
         point = rally((0, 1), (0, 0))
