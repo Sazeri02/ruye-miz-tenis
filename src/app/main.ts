@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
+import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
 import { display, type Presenter } from './display'
 import { paddles } from './paddles'
@@ -33,6 +34,7 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
   const actions = {
@@ -63,12 +65,14 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
       }
       else if (name === 'arena') modules.push(calibration(ctx))
       else if (name === 'lighting') modules.push(fallbackLights(ctx))
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
+    connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
     let lost = false
