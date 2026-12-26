@@ -4,18 +4,8 @@ import type { Attributes, Award, Career, Hand, Practice, Style } from './progres
 import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
-  const el = document.createElement(tag)
-  if (text) el.textContent = text
-  if (className) el.className = className
-  return el
-}
-function button(label: string, action: () => void, className = '') {
-  const control = node('button', label, className)
-  control.type = 'button'
-  control.onclick = action
-  return control
-}
+import { button, node } from './elements'
+import { rankPreview } from './strategy'
 
 function ratings(attributes: Attributes, permanent = attributes) {
   const skills = node('div', '', 'skills')
@@ -252,7 +242,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     }
     section.append(line, nav, storageNotice())
     desk.scrollTop = 0
-    if (page === 'Calendar') return section.append(schedule(state))
+    if (page === 'Calendar') return section.append(rankPreview(state), schedule(state))
     if (page === 'Record') {
       section.append(record(state))
       if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {

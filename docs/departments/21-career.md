@@ -133,3 +133,9 @@ The production gameplay overlay at 643a41b completed a full match through Space 
 #### Reproduction
 
 After `npm run release`, run `node tests/career/desk.mjs` and `node tests/career/controller.mjs`. With the gameplay engine present, run `node tests/career/live.mjs` for the full host or `node tests/career/continue.mjs` and `node tests/career/wasm.mjs` for accelerated scoring. Set CHROME to the Chromium executable. Only the optional capture flag writes images locally. Next, check the opt-in experience against further merged modules and make training and rank forecasts available during planning.
+
+## Season planning · Pass 1
+
+At a53acd5 Calendar showed a maximum event award without explaining what each earlier finish would earn. Added Rank forecast for the active event, including aging points, the rolling total and only the remaining reachable finishes. No progression is committed by opening it.
+
+The 390×844 Chromium 3D inspection showed all eight stops when collapsed. Expanded at the first River Open, all four rows were visible, from 10 points and rank 99 for the quarterfinal to 80 and rank 92 for the title. The remaining stops scroll beneath. The career suite passed 32/32, including 96 finish comparisons against the reducer across three seasons. Next, make drill order and recovery transparent before committing sessions.

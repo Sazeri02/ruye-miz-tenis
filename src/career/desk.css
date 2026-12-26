@@ -87,3 +87,12 @@
 .tt-career.has-controller input:focus:placeholder-shown + .pad-hint { display:block }
 .tt-career.has-controller :is(button,input,a):focus,
 .tt-career-summary button:focus { outline:2px solid white;outline-offset:2px }
+.tt-career .rank-preview { margin-block:12px }
+.tt-career .rank-preview button { text-transform:none;display:flex;align-items:center;justify-content:space-between;font-weight:650 }
+.tt-career .rank-preview button::after { content:'+';color:#c3f75a }
+.tt-career .rank-preview button[aria-expanded=true]::after { content:'−' }
+.tt-career .rank-preview table { border-collapse:collapse;width:100%;font-size:14px;margin-top:12px }
+.tt-career .rank-preview :is(th,td) { text-align:right;font-weight:500;padding:8px 0;border-bottom:1px solid #31445a }
+.tt-career .rank-preview th:first-child { text-align:left }
+.tt-career .rank-preview thead { font-weight:700;color:#a6bdd8 }
+.tt-career .rank-preview td:last-child { color:#c3f75a;font-weight:750 }
