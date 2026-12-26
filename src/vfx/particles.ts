@@ -45,7 +45,8 @@ export function createEmitter(kind: Emission['kind']) {
 
   function emit(event: Emission, time: number) {
     const { origin, velocity, strength } = event;
-    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    // A vertical foot plant has no sliding contact patch.
+    const speed = Math.hypot(velocity.x, sweat ? velocity.y : 0, velocity.z);
     if (!Number.isFinite(origin.x + origin.y + origin.z + speed + time + strength)
       || strength < 0.45 || speed < 1.3 || (!sweat && Math.abs(origin.y) > 0.04)) return;
     let seed = event.seed | 0;
@@ -60,11 +61,24 @@ export function createEmitter(kind: Emission['kind']) {
       p.start = time;
       p.life = sweat ? 0.18 + random() * 0.18 : 0.09 + random() * 0.14;
       expires = Math.max(expires, p.start + p.life);
-      p.radius = sweat ? 0.00055 + random() * 0.00065 : 0.0006 + random() * 0.0008;
-      p.origin.set(origin.x, sweat ? origin.y : 0.002, origin.z);
+      p.radius = sweat ? 0.00055 + random() * 0.00065 : 0.00025 + random() * 0.0004;
+      p.origin.set(origin.x, sweat ? origin.y : p.radius, origin.z);
+      if (!sweat) {
+        // Spread grains over a narrow strip of the outsole, in slip space.
+        // Stratifying along the slip direction prevents a bright clump on frame zero.
+        const along = ((i + random()) / count - 0.5) * 0.042;
+        const across = (random() - 0.5) * 0.016;
+        p.origin.x += (velocity.x * along - velocity.z * across) / speed;
+        p.origin.z += (velocity.z * along + velocity.x * across) / speed;
+      }
       p.velocity.set(velocity.x, sweat ? velocity.y : 0, velocity.z)
         .clampLength(0, 5).multiplyScalar(sweat ? 0.35 + random() * 0.35 : 0.06)
         .add(direction.set(random() - 0.5, 0.18 + random() * 0.44, random() - 0.5));
+      if (!sweat) {
+        p.velocity.x *= 0.6;
+        p.velocity.z *= 0.6;
+        p.velocity.y = 0.32 + random() * 0.19;
+      }
     }
   }
 
@@ -77,16 +91,21 @@ export function createEmitter(kind: Emission['kind']) {
       return;
     }
     let count = 0;
-    const gravity = sweat ? 9.81 : 3.6;
+    const gravity = 9.81;
+    const drag = 6;
     for (const p of particles) {
       const age = time - p.start;
       if (age < 0 || age >= p.life) continue;
-      transform.position.copy(p.origin).addScaledVector(p.velocity, age);
-      transform.position.y -= 0.5 * gravity * age * age;
+      // Closed-form linear drag for light grains. Water follows a short
+      // ballistic arc. Both are sampled at simulation time, independent of FPS.
+      const decay = sweat ? 1 : Math.exp(-drag * age);
+      const travel = sweat ? age : (1 - decay) / drag;
+      transform.position.copy(p.origin).addScaledVector(p.velocity, travel);
+      transform.position.y -= gravity * (sweat ? 0.5 * age * age : (age - travel) / drag);
       if (transform.position.y < p.radius) continue;
       const r = p.radius * Math.min(1, (1 - age / p.life) * 2.5);
-      direction.copy(p.velocity);
-      direction.y -= gravity * age;
+      direction.copy(p.velocity).multiplyScalar(decay);
+      direction.y -= gravity * travel;
       transform.scale.set(r, r + Math.min(1.2, direction.length() * 0.38) * r, r);
       transform.quaternion.setFromUnitVectors(up, direction.normalize());
       transform.updateMatrix();

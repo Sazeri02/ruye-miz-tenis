@@ -125,3 +125,27 @@ it('keeps actual wide-angle rally speeds visible while preserving the travel cap
   expect(exposure.visible).toBe(false);
   fx.dispose!();
 });
+
+it('keeps scuffs at a sliding sole and clears grains after landing', () => {
+  const { scene, fx, render } = fixture();
+  const dust = scene.getObjectByName('vfx.shoe') as InstancedMesh;
+  const event = { kind: 'shoe' as const, seed: 42, strength: 1, origin: { x: 0, y: 0, z: 0 } };
+  fx.emit({ ...event, velocity: { x: 0, y: -3, z: 0 } }, 0);
+  render(0);
+  expect(dust.count).toBe(0);
+  fx.emit({ ...event, velocity: { x: 3, y: 0, z: 0 } }, 1);
+  render(1);
+  const centres = new Set<number>();
+  for (let i = 0; i < dust.count; i++) {
+    const matrix = dust.instanceMatrix.array;
+    centres.add(matrix[i * 16 + 12]);
+    expect(Math.abs(matrix[i * 16 + 14])).toBeLessThanOrEqual(0.008);
+  }
+  expect(centres.size).toBe(7);
+  render(9);
+  for (let i = 0; i < dust.count; i++)
+    expect(dust.instanceMatrix.array[16 * i + 13]).toBeLessThan(0.014);
+  render(28);
+  expect(dust.count).toBe(0);
+  fx.dispose!();
+});
