@@ -1,0 +1,250 @@
+// Test-only Vite probe forwards the real UI factory and retains the two private
+// menu actions. No changes to app, menu, native events or the production bundle.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const probe = {
+  name: 'tournament-menu-probe',
+  enforce: 'pre',
+  resolveId(id, importer) {
+    if (!importer?.endsWith('/src/app/main.ts')) return
+    if (id === './loop') return '\0test-loop'
+    if (id.endsWith('/ui/index.ts')) return '\0test-menu'
+  },
+  load(id) {
+    if (id === '\0test-loop') return `
+      import { createLoop as install } from '/src/app/loop.ts'
+      export function createLoop(engine, modules, seed) {
+        // The merged v1 host accepts a no-argument restart. Exercise a possible
+        // seed-aware reset in this test only, passing through the real loop.
+        const loop = install(window.variation ? {
+          ...engine, reset(defaultSeed) {
+            const requested = window.nextFixtureSeed
+            window.nextFixtureSeed = undefined
+            return engine.reset(requested ?? defaultSeed)
+          },
+        } : engine, modules, seed)
+        window.finishFixture = () => {
+          let decision
+          const driver = {
+            input(c, s) {
+              if (window.localOpponent) return Object.assign(c, window.localOpponent.command(s))
+              c.serve = s.phase === 'ready' && s.server === 0
+              c.power = 0.55
+            },
+            event(e, s) {
+              if (e.kind === 'match') decision = { side: e.side, games: s.games, points: s.score }
+            },
+          }
+          modules.push(driver)
+          loop.pause()
+          try {
+            for (let i = 0; i < 15000 && !decision; i++) {
+              if (loop.advance(i * 50).dropped) throw Error('Dropped simulation steps')
+            }
+            return decision
+          } finally {
+            modules.pop()
+            loop.pause()
+          }
+        }
+        return loop
+      }
+    `
+    if (id === '\0test-menu') return `
+      import { createModule as install } from '/src/ui/index.ts'
+      export function createModule(ctx, options) {
+        window.menuActions = window.variation ? {
+          ...options.actions,
+          restart(seed) {
+            window.nextFixtureSeed = seed
+            options.actions.restart()
+          },
+        } : options.actions
+        return install(ctx, options)
+      }
+    `
+  },
+}
+
+const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4185 } })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  const errors = []
+  const variation = process.argv.includes('--variation')
+  await page.addInitScript(enabled => { window.variation = enabled }, variation)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForFunction(() => window.menuActions && Number(document.querySelector('canvas')?.dataset.tick) > 100)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
+  const capability = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
+    const session = window.session = openTournament(root, window.menuActions)
+    const first = session.checkHost()
+    if (session.phase !== 'preparing') throw Error('Unavailable host gate')
+    const duplicate = session.start('Too early').catch(e => e.message)
+    session.leave()
+    const cancellation = await first.then(() => null, e => e.name)
+    if (cancellation !== 'AbortError' || await duplicate !== 'Match already active') {
+      throw Error('Host check did not isolate its state')
+    }
+    let problem = null
+    try { await session.checkHost() } catch (e) { problem = e.message }
+    return { problem, phase: session.phase, paused: document.querySelector('canvas').dataset.paused }
+  })
+  assert.equal(capability.phase, 'empty')
+  assert.equal(capability.paused, 'true')
+  if (process.argv.includes('--native') || variation) assert.equal(capability.problem, null)
+  if (process.argv.includes('--partial')) assert.match(capability.problem, /Missing engine|Incomplete native/)
+  console.log('Native capability', capability.problem ?? 'ready')
+  const opening = await page.evaluate(async () => {
+    const { tournamentModule } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
+    const match = await window.session.start('Hana', Date.UTC(2027, 0, 1))
+    return { ids: match.ids, active: tournamentModule(root).activeMatchId, id: match.id }
+  })
+  assert.deepEqual(opening.ids, ['local', 'guest-1'])
+  assert.equal(opening.id, opening.active)
+  await page.getByRole('button', { name: 'Resume', exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('canvas')?.dataset.paused === 'false')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
+  const count = await page.evaluate(() => {
+    window.session.leave()
+    return window.session.tour.current.results.length
+  })
+  assert.equal(count, 0)
+  await page.reload()
+  await page.waitForFunction(() => !!window.menuActions)
+  const cancelled = await page.evaluate(async () => {
+    const { openTournament, tournamentModule } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
+    const actions = window.menuActions
+    actions.setPaused(true)
+    const cancelled = openTournament(root, {
+      ...actions, restart() { actions.restart(); cancelled.leave() },
+    })
+    try { await cancelled.resume() } catch (e) {
+      return [e.name, cancelled.phase, tournamentModule(root).activeMatchId, document.querySelector('canvas').dataset.paused]
+    } finally { cancelled.dispose() }
+  })
+  assert.deepEqual(cancelled, ['AbortError', 'ready', null, 'true'])
+  const resumed = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    window.session = openTournament(document.getElementById('app'), window.menuActions)
+    return window.session.resume()
+  })
+  assert.equal(resumed.id, opening.id)
+  assert.deepEqual(resumed.names, ['Hana', 'Dara Veil'])
+  if (process.argv.includes('--native') || variation) {
+    // Drive the actual host loop in 50 ms slices with serve-only or native AI input.
+    // Every game and match comes from the same WASM instance as the visible HUD.
+    const scoresSeen = new Set()
+    for (let stop = 1; stop <= 3; stop++) {
+      const result = await page.evaluate(async () => {
+        const { tournamentModule } = await import('/src/tournament/index.ts')
+        const observer = tournamentModule(document.getElementById('app'))
+        const session = window.session
+        const winners = []
+        const played = []
+        let local
+        if (window.variation) {
+          const { createModule } = await import('/src/ai/index.ts')
+          const { default: init } = await import('/wasm/studio.mjs')
+          const wasm = await init()
+          const ai = createModule({})
+          local = () => { ai.bind(wasm, 87321, 'elite', 0); window.localOpponent = ai }
+        }
+        while (session.active) {
+          const fixture = session.active
+          local?.()
+          const decision = window.finishFixture()
+          if (!decision || observer.error || observer.notificationError) throw Error('No clean decision')
+          const winner = fixture.ids[decision.side]
+          const result = session.lastResult
+          const scores = [...document.querySelectorAll('dialog[open] tbody tr')].map(
+            row => [...row.querySelectorAll('td')].map(cell => Number(cell.textContent)))
+          const expected = decision.games.map((games, i) => [games, decision.points[i]])
+          if (JSON.stringify(scores) !== JSON.stringify(expected)) throw Error('Incorrect HUD score')
+          if (winner !== result?.winner || result.id !== fixture.id ||
+              JSON.stringify(decision.games) !== JSON.stringify(result.games) ||
+              JSON.stringify(decision.points) !== JSON.stringify(result.scores.at(-1))) {
+            throw Error('Incorrect score identity')
+          }
+          winners.push(winner)
+          played.push(result.scores)
+          // Cancel on the first saved rival result. Start the retry before the
+          // cancelled task has unwound, then check both outcomes independently.
+          if (session.tour.events.length === 1 && winners.length === 1) {
+            const root = document.getElementById('app')
+            let retry
+            function interrupt() {
+              if (session.phase !== 'preparing' || session.tour.current.results.length !== 2) return
+              root.removeEventListener('tournamentchange', interrupt)
+              session.leave()
+              retry = session.resume()
+            }
+            root.addEventListener('tournamentchange', interrupt)
+            try { await session.resume() } catch (error) {
+              if (error.name !== 'AbortError') throw error
+            }
+            if (!retry) throw Error('Missing rival checkpoint')
+            await retry
+          } else {
+            await session.resume()
+          }
+        }
+        return {
+          winners, played, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
+          count: session.tour.events.reduce((sum, event) => sum + event.results.length, 0),
+        }
+      })
+      assert.ok(result.winners.length > 0)
+      result.played.forEach(games => scoresSeen.add(JSON.stringify(games)))
+      assert.equal(result.phase, stop === 3 ? 'complete' : 'results')
+      assert.equal(result.count, stop * 7)
+      await page.reload()
+      await page.waitForFunction(() => !!window.menuActions)
+      const next = await page.evaluate(async ({ saved, phase, last }) => {
+        const { openTournament } = await import('/src/tournament/index.ts')
+        const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
+        if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
+        if (JSON.stringify(session.lastResult) !== JSON.stringify(last)) throw Error('Score lost on reload')
+        if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
+        return session.nextEvent()
+      }, result)
+      assert.ok(!result.saved.includes(next.id))
+      if (stop === 1) assert.match(next.eventTitle, /Cinder Arch Masters/)
+      if (stop === 3) assert.equal(next.names[0], 'Mina')
+      console.log('Native winners, saved results and next match', result.winners, result.count, next.id)
+    }
+    if (variation) {
+      console.log('Distinct game transcripts', scoresSeen.size)
+      assert.ok(scoresSeen.size >= 2)
+    }
+  }
+  const conflict = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    window.session.leave()
+    const key = 'test.other-tab'
+    const stale = openTournament(document.getElementById('app'), window.menuActions, { key })
+    localStorage.setItem(key, window.session.tour.save())
+    const previous = localStorage.getItem(key)
+    try { await stale.start('Late tab') } catch { /* checked below */ }
+    return [stale.phase, stale.saveError, previous === localStorage.getItem(key)]
+  })
+  assert.deepEqual(conflict, ['blocked', 'conflict', true])
+  assert.deepEqual(errors, [])
+  console.log('Menu root, pause and launch passed', opening)
+} finally {
+  await browser?.close()
+  await server.close()
+}
