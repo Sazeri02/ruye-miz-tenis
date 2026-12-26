@@ -1251,3 +1251,20 @@ sideline and corner. All 36 early and 36 late cases agreed within
 A related spinning trajectory into the tape makes a similar reversal
 perpendicular to the mesh, which still selected a late mesh contact
 at 2.355 ms instead of the tape at 0.055 ms. Next, cover net entry.
+
+## Boundary 9 · Curved net entries
+
+Use signed velocity away from the local face for both table and net.
+Query a potential earlier rim entry only when the flight reverses,
+starts within one radius of the plane, projects outside the face and
+overlaps the broad-phase region. In the 700 rad/s spin reproduction
+the 2.355 ms mesh event becomes the correct 0.054818 ms tape contact.
+
+24 high-spin trials covered tape and both lateral boundaries from
+both sides. Twelve clipped early and twelve reached the mesh later.
+GCC and Wasm agreed with 128-way splits within 1.15e-11 s. Instant
+outgoing velocities agreed within 1 µm/s. End-of-step velocity also
+includes sliding on late hits and differed by up to 4.31 µm/s.
+Both command grids passed on a079f7d and on the staged slice build.
+Native and Wasm agreed for 2,400 game ticks on each build. Next,
+verify which grazing outcomes remain stable under small launch errors.

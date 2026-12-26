@@ -438,6 +438,44 @@ void rimPhases() {
     assert(samples>11000 && peakPosition<2e-5 && peakVelocity<.001);
 }
 
+void curvedNetEntry() {
+    double worst = 0;
+    int early = 0, late = 0;
+    for (double z : {-1.,1.}) for (double x : {-1.,0.,1.}) {
+        for (double d : {.0005,.001,.0015,.002}) {
+            State b{{x*(netX+d),x ? .85 : netY+d,z*(radius-1e-6)},
+                    {-6*x,x ? 0. : -6.,z*.005},{x ? 0. : z*700,-x*z*700,0}};
+            auto fine = b;
+            const auto r = advance(b);
+            assert(!r.exhausted && r.count==1);
+            const auto& event = r.contacts[0];
+            const bool clip = d<=.001;
+            assert(event.kind==(clip && !x ? Impact::Tape : Impact::Net));
+            assert(std::abs(event.normal.z)<=(clip ? .99999999 : 1.));
+            assert((event.seconds<.0002)==clip);
+            if (clip) ++early;
+            else ++late;
+            int count = 0;
+            for (int j=0; j<128; ++j) {
+                const auto sub = advance(fine,{},fixedStep/128);
+                assert(!sub.exhausted);
+                for (unsigned k=0; k<sub.count; ++k) {
+                    assert(event.kind==sub.contacts[k].kind);
+                    assert(norm(event.outgoing-sub.contacts[k].outgoing)<1e-6);
+                    const double time = j*fixedStep/128+sub.contacts[k].seconds;
+                    worst = std::max(worst,std::abs(time-event.seconds));
+                    ++count;
+                }
+            }
+            // Late contacts slide under sustained mesh pressure, while
+            // early clips exit into free flight after one impulse.
+            assert(count==1 && norm(fine.velocity-b.velocity)<(clip ? 1e-6 : 1e-5));
+        }
+    }
+    std::printf("Curved net entry %d early and %d late, max split %.4g s\n",early,late,worst);
+    assert(worst<1e-10);
+}
+
 void risingEntry() {
     Model vacuum{};
     vacuum.air.density = 0;
@@ -678,6 +716,7 @@ int main() {
     spunEscape();
     rimPhases();
     risingEntry();
+    curvedNetEntry();
     changingSlip();
     recapture();
     curvedSupport();

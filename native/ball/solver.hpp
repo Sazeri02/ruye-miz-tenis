@@ -145,24 +145,33 @@ inline Hit sweepSpan(State start, State end, double dt, const Air& air,
     return {t, kind, n, point + n*(radius+separation)};
 }
 
-// A ball rising in from outside can clip the rim before reaching
-// its apex, separate, then approach the face again within one step.
-// An inward final velocity alone cannot exclude the earlier hit.
+// On a rim the outward normal rotates. Shorten integration there to
+// resolve when inward acceleration stops supplying the centripetal
+// acceleration. A flat face does not need this refinement.
+inline bool onRim(Vector p, const Rectangle& rect) {
+    const auto d = p-rect.nearest(p);
+    return d.x!=0 || (rect.lo.y!=rect.hi.y ? d.y!=0 : d.z!=0);
+}
+
+// A ball rising onto the table or curving onto the net can clip a
+// rim, separate and approach the face again within the same step.
+// Check the first leg before an inward final velocity can mask it.
 template<class Path>
 inline Hit sweep(State start, State end, double dt, const Air& air,
                  const Rectangle& rect, bool isTable, const Path& path) {
-    if (isTable && start.velocity.y>0 && end.velocity.y<0 &&
-        start.position.y>=tableY && start.position.y<tableY+radius &&
-        (std::abs(start.position.x)>halfWidth || std::abs(start.position.z)>halfLength) &&
-        rect.overlaps(start.position,end.position,radius+.001)) {
+    const double sign = start.position.z<0 ? -1. : 1.;
+    const auto outward = [&](const State& b) { return isTable ? b.velocity.y : sign*b.velocity.z; };
+    const auto plane = isTable ? start.position.y-tableY : std::abs(start.position.z);
+    if (plane>=0 && plane<radius && outward(start)>0 && outward(end)<0 &&
+        onRim(start.position,rect) && rect.overlaps(start.position,end.position,radius+.001)) {
         double lo = 0, hi = dt;
         for (int i=0; i<36; ++i) {
             const double mid = (lo+hi)*.5;
-            if (path(mid).velocity.y>0) lo = mid;
+            if (outward(path(mid))>0) lo = mid;
             else hi = mid;
         }
         if (lo>0) {
-            const auto first = sweepSpan(start,path(lo),lo,air,rect,true,path);
+            const auto first = sweepSpan(start,path(lo),lo,air,rect,isTable,path);
             if (first.time<=lo) return first;
         }
     }
@@ -217,14 +226,6 @@ inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
     // Roundoff from a curved rim projection can leave a residual velocity.
     return std::abs(dot(b.velocity,d)) < radius*normalTolerance
         && dot(d,acceleration(b.velocity,b.spin,air))<=0;
-}
-
-// On a rim the outward normal rotates. Shorten integration there to
-// resolve when inward acceleration stops supplying the centripetal
-// acceleration. A flat face does not need this refinement.
-inline bool onRim(Vector p, const Rectangle& rect) {
-    const auto d = p-rect.nearest(p);
-    return d.x!=0 || (rect.lo.y!=rect.hi.y ? d.y!=0 : d.z!=0);
 }
 
 // Near rolling, drag and spin decay can reverse local slip during a
