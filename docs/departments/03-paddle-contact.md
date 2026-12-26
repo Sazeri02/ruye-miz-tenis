@@ -620,3 +620,13 @@ envelope and require a velocity into the support to suppress continued
 pressure. Both counts dropped to zero and the other player's candidate
 was always preserved. Browser serve 177 led to point 701. Next, test
 caller-provided normal vectors of different lengths.
+
+### Support cycle 6 · Stable support directions
+
+Scaled normals missed 192 of 256 constraints. Normalize on observation
+and reject zero or nonfinite data. The 256 cases now leave zero measured
+normal velocity. All three invalid directions are rejected. In the final
+28,800-case run both targets completed with at most 12 events per tick
+and no positive energy residual relative to the work performed by the
+paddle. Browser serve 161 led to point 685. The helper remains opt-in.
+Next, verify with the integrated engine after adoption.
