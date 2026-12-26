@@ -61,6 +61,7 @@ export class PlayerRig {
   #passed = 0
   #trailing = 0
   #crossLoad = 0
+  #withdraw = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -195,6 +196,7 @@ export class PlayerRig {
     this.#passed = 0
     this.#trailing = 0
     this.#crossLoad = 0
+    this.#withdraw = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -297,12 +299,19 @@ export class PlayerRig {
     // unweight the racket leg before the wrist reaches the waistband.
     const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
     const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
-    const tuck = action.stroke === 'chop' ? centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep) : 0
+    const tuck =
+      action.stroke === 'chop' ? centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep) : 0
     // A standing forehand can also finish against the shirt. Keep
     // knee compression but shorten the step when the grip is inside.
     const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
     const shorten = centre * centre * (3 - 2 * centre) * tight * tight * (3 - 2 * tight)
-    const step = preload * (1 - 0.82 * shorten)
+    // Reclaim space through the knees over several frames. Following
+    // a fast handle reversal directly would snap the chest backward.
+    const limit = dt * (shorten > this.#withdraw ? 12 : 5)
+    this.#withdraw += seek
+      ? shorten - this.#withdraw
+      : Math.max(-limit, Math.min(limit, shorten - this.#withdraw))
+    const step = preload * (1 - 0.82 * this.#withdraw)
     const cross = action.stroke === 'serve' ? 0 : Math.max(space, tuck)
     // The blade can cross the waistband in a few simulation ticks.
     // Turn the shoulders promptly, but load the hips over a longer step.

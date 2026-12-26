@@ -92,9 +92,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
           // Also measure the upper sleeve, missed by the free-hand check.
           const returning = rig.side === 0 && tick > 155 && rig.motion.stroke !== 'serve'
           if (returning) {
-            const forearmStart = arm.copy(elbow)
             rig.leftArm.top.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
-            sleeveGap = Math.min(sleeveGap, clearance(forearmStart, base))
+            sleeveGap = Math.min(sleeveGap, clearance(elbow, base))
           }
           if (running || returning) {
             // Compare against the finite segment from the hips to the
