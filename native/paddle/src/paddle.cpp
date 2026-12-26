@@ -77,6 +77,55 @@ inline Vec closest(Vec q, const Blade& b) {
     return {q.x*u/(hi+u),q.y*v/(hi+v),q.z};
 }
 
+// Twelve-sided grip profile of the match mesh, in blade coordinates.
+constexpr double unit = 0.86602540378443864676;
+constexpr Vec profile[] = {
+    {0,0,.73},{.5,0,.73*unit},{unit,0,.365},{1,0,0},
+    {unit,0,-.365},{.5,0,-.73*unit},{0,0,-.73},{-.5,0,-.73*unit},
+    {-unit,0,-.365},{-1,0,0},{-unit,0,.365},{-.5,0,.73*unit}
+};
+Vec segment(Vec p, Vec a, Vec b) {
+    const Vec v = b-a;
+    return a+v*std::clamp(dot(p-a,v)/dot(v,v),0.0,1.0);
+}
+struct GripShape {
+    double low, high, bottom, top;
+};
+constexpr GripShape grip{-.186,-.066,.018,.013};
+constexpr GripShape band{-.184,-.178,.0181,.0181};
+
+Vec closestHandle(Vec q, const GripShape& geometry) {
+    const auto [low,high,bottom,top] = geometry;
+    const double slope = (top-bottom)/(high-low);
+    const double y = std::clamp(q.y,low,high);
+    const double radiusAtY = bottom+slope*(y-low);
+    Vec best{0,y,0};
+    bool outside = false;
+    const auto consider = [&](Vec test) {
+        if (dot(test-q,test-q)<dot(best-q,best-q)) best = test;
+    };
+    // Each side is a flat trapezoid. Project to its plane and test the
+    // span between both tapered generators. Edge segments cover corners.
+    for (int i=0; i<12; ++i) {
+        const Vec a = profile[i], b = profile[(i+1)%12], v = b-a;
+        const double k = -v.z*a.x+v.x*a.z;
+        const Vec n{-v.z,-slope*k,v.x};
+        if (v.x*q.z-v.z*q.x>radiusAtY*k) outside = true;
+        const Vec p0 = a*bottom+Vec{0,low,0}, p1 = a*top+Vec{0,high,0};
+        const double distance = dot(q-p0,n);
+        const Vec p = q-n*(distance/dot(n,n));
+        if (p.y>=low && p.y<=high) {
+            const double r = bottom+slope*(p.y-low);
+            const double along = dot(p-a*r,v);
+            if (along>=0 && along<=r*dot(v,v)) consider(p);
+        }
+        consider(segment(q,p0,p1));
+        consider(segment(q,p0,p0+v*bottom));
+        consider(segment(q,p1,p1+v*top));
+    }
+    return outside ? best : Vec{q.x,y,q.z};
+}
+
 struct Sample {
     double t, gap, rate;
     Vec closestPoint, normal;
@@ -100,6 +149,7 @@ struct Sweep {
     Vec offset, speed;
     double accelerationBound, duration;
     Arc arc;
+    const GripShape* handle;
 
     // A rotation around the supporting normal cannot accelerate its
     // associated plane. In this case only projected flight curvature counts.
@@ -112,9 +162,30 @@ struct Sweep {
     Sample sample(double t) const {
         const Vec d = offset + speed*t + arc.displacement(t);
         const Vec q = axes.local(rotate(d,blade.omega,-t));
-        const Vec p = closest(q,blade);
+        const Vec p = handle ? closestHandle(q,*handle) : closest(q,blade);
         const Vec delta = q-p;
         const double length = norm(delta);
+        // After a restore a center can be inside a grip. Reconstruct a
+        // valid contact by tracing backward along relative motion until
+        // the whole sphere clears this convex part. Never run this for
+        // recursive interior samples after time zero.
+        if (handle && t==0 && length<=1e-14) {
+            const Vec velocity = axes.local(speed-cross(blade.omega,d));
+            const double magnitude = norm(velocity);
+            if (magnitude<=1e-8) return {0,-radius,0,q,{}};
+            const Vec direction = velocity*(-1/magnitude);
+            double lo = 0, hi = handle->high-handle->low+2*(handle->bottom+radius);
+            for (int i=0; i<38; ++i) {
+                const double mid = (lo+hi)*.5;
+                const Vec center = q+direction*mid;
+                if (norm(center-closestHandle(center,*handle))<radius) lo = mid;
+                else hi = mid;
+            }
+            const Vec center = q+direction*hi;
+            const Vec point = closestHandle(center,*handle);
+            const Vec n = axes.world((center-point)*(1/norm(center-point)));
+            return {0,-radius,dot(n,speed-cross(blade.omega,axes.world(point))),point,n};
+        }
         // A center already inside the blade is invalid input for first impact.
         // Use the nearer face for deterministic recovery of a deep overlap.
         const Vec localNormal = length > 1e-14 ? delta*(1/length)
@@ -216,8 +287,8 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     // ball rolls around the sharp geometric corner.
     const Vec axis = rotate(path.axes.z,blade.omega,hit.t);
     const double projection = std::clamp(dot(n,axis),-1.0,1.0);
-    const double weight = projection*projection;
-    const Surface side = weight<0.5 ? Surface::Edge :
+    const double weight = path.handle ? 0 : projection*projection;
+    const Surface side = path.handle ? Surface::Handle : weight<0.5 ? Surface::Edge :
                          (projection<0 ? Surface::Back : Surface::Front);
     const Rubber rubber = projection<0 ? blade.back : blade.front;
     const auto blend = [weight](double rim, double face) {
@@ -257,7 +328,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
 
 // Returns the first closing contact on a linear or cubic flight segment.
 // Each segment must be uninterrupted by other collisions.
-Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc) {
+Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc, const GripShape* handle) {
     if (!(blade.effectiveMass>=0 && std::isfinite(blade.effectiveMass) &&
           blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
           std::isfinite(blade.halfWidth+blade.halfHeight+blade.halfDepth))) return {};
@@ -267,8 +338,9 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
     const double acceleration = arc.acceleration(seconds);
     const double deviation = 0.5*acceleration*seconds*seconds;
-    const double bound = detail::norm2(std::max(blade.halfWidth,blade.halfHeight),
-                                    blade.halfDepth)+radius+deviation;
+    const double extent = handle ? detail::norm2(handle->low,handle->bottom) :
+        detail::norm2(std::max(blade.halfWidth,blade.halfHeight),blade.halfDepth);
+    const double bound = extent+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
           std::isfinite(bound) && finite(blade.front) && finite(blade.back) &&
           finite(blade.rim))) return {};
@@ -276,16 +348,30 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     if (!(norm(right)>1e-10 && norm(blade.normal)>1e-10)) return {};
     const Vec x = right*(1/norm(right)), z = blade.normal*(1/norm(blade.normal));
     const double omega = norm(blade.omega);
+    if (handle) {
+        // Any point of the grip moves at most extent*angle under rotation.
+        // Bound the entire translated segment in the initial blade frame.
+        const double pad = radius+deviation+extent*omega*seconds;
+        const auto gap = [&](Vec axis, double lo, double hi) {
+            const double a = dot(axis,offset), b = a+dot(axis,speed)*seconds;
+            return std::max(0.0,std::max(lo-std::max(a,b),std::min(a,b)-hi));
+        };
+        const double dy = gap(blade.up,handle->low,handle->high);
+        if (dy>pad) return {};
+        const double dx = gap(x,-handle->bottom,handle->bottom);
+        const double dz = gap(z,-.73*handle->bottom,.73*handle->bottom);
+        if (dx*dx+dy*dy+dz*dz>pad*pad) return {};
+    }
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc};
+                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc,handle};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
-    if (path.projectedBound(z)==0 && dot(speed,z)==0 &&
+    if (!handle && path.projectedBound(z)==0 && dot(speed,z)==0 &&
         std::abs(dot(offset,z))>=blade.halfDepth+radius-1e-13) return {};
-    if (omega == 0 && acceleration == 0) {
+    if (!handle && omega == 0 && acceleration == 0) {
         const double height = dot(offset,z);
         const double side = height<0 ? -1 : 1;
         const double gap = std::abs(height)-blade.halfDepth-radius;
@@ -349,12 +435,45 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
 
 Contact query(const BallState& ball, const PlayerState& from, const PlayerState& to,
               double seconds, const Equipment& equipment, Arc arc) {
-    Quat a = from.rotation, b = to.rotation;
     if (!(seconds>0 && std::isfinite(seconds) && finite(ball) &&
-          finite(from.paddle) && finite(to.paddle) && normalize(a) && normalize(b))) return {};
+          finite(from.paddle) && finite(to.paddle))) return {};
+    // Most queries have a ball well away from both players. Reject those
+    // before computing a rotation or testing the three convex components.
+    // This L1 radius bounds the head and the shifted grip in every pose.
+    const double head = std::max(equipment.halfWidth,equipment.halfHeight)+equipment.halfDepth;
+    const double handle = equipment.includeHandle ? equipment.halfHeight+.126 : 0;
+    const double reach = std::max(head,handle)+radius+1e-12;
+    const auto clear = [=](double a, double b, double q, double c) {
+        const double pad = reach+seconds*seconds*(std::abs(q)+seconds*std::abs(c));
+        return std::min(a,b)>pad || std::max(a,b)<-pad;
+    };
+    const Vec start = ball.position-from.paddle;
+    const Vec end = ball.position+ball.velocity*seconds-to.paddle;
+    if (clear(start.z,end.z,arc.quadratic.z,arc.cubic.z) ||
+        clear(start.x,end.x,arc.quadratic.x,arc.cubic.x) ||
+        clear(start.y,end.y,arc.quadratic.y,arc.cubic.y)) return {};
+    Quat a = from.rotation, b = to.rotation;
+    if (!normalize(a) || !normalize(b)) return {};
     const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
-    const Contact hit = solve(ball,blade,seconds,arc);
+    Contact hit = solve(ball,blade,seconds,arc,nullptr);
+    if (equipment.includeHandle) {
+        for (GripShape shape : {grip,band}) {
+            // Keep the same neck overlap when changing head height.
+            const double shift = .079-blade.halfHeight;
+            shape.low += shift;
+            shape.high += shift;
+            // Nothing later than a known contact can change the winner.
+            const double horizon = hit.hit ? hit.time : seconds;
+            const Contact handle = solve(ball,blade,horizon,arc,&shape);
+            if (!handle.hit) continue;
+            // At the blade/neck or shaft/band overlap, choose the deeper
+            // time-zero correction rather than selecting by part order.
+            if (!hit.hit || handle.time<hit.time ||
+                (horizon==0 && norm(handle.outgoing.position-ball.position)>
+                               norm(hit.outgoing.position-ball.position))) hit = handle;
+        }
+    }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
                      finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
