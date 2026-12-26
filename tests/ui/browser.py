@@ -205,5 +205,13 @@ with sync_playwright() as api:
         fixture.paint()
     }''')
     assert page.locator('h2').text_content() == 'Match stats'
+    page.goto(sys.argv[1].rstrip('/') + '/tests/ui/fixture.html?pair')
+    page.set_viewport_size(dict(width=640, height=360))
+    page.wait_for_function('!!window.fixture')
+    page.wait_for_function("document.querySelector('.tt-name').textContent === 'Wentworth'")
+    labels = page.locator('.tt-name')
+    assert labels.all_text_contents() == ['Wentworth', 'Franklin']
+    assert labels.first.get_attribute('title') == 'Maximiliana Wentworth'
+    assert 'Maximiliana Franklin' in page.locator('.tt-sr').text_content()
     assert not errors, errors
     browser.close()

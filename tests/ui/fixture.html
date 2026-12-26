@@ -14,7 +14,9 @@
     const root = document.querySelector('main')
     const calls = []
     const actions = { setPaused: value => calls.push(value), restart: () => calls.push("restart") }
-    const names = location.search === '?long'
+    const names = location.search === '?pair'
+      ? ['Maximiliana Wentworth', 'Maximiliana Franklin']
+      : location.search === '?long'
       ? ['Alexandria Nakashimura', 'سمیرا رضایی'] : ['A. Kaya', 'S. Ventura']
     const shortNames = location.search === '?long' ? ['Nakashimura', 'س. رضایی'] : undefined
     const ui = createModule(court(root), { actions, names, shortNames, bestOf: 3 })

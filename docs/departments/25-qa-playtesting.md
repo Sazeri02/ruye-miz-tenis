@@ -293,3 +293,47 @@ d25878e01c 491050ed23 0035ae8168 5d4a3b8f48 8e5ff51d2f 71b050d5ab abd97ab87e 017
 ```
 
 With this new probe the candidate passed in Chromium at tick 703, seed 0, blade Y 0.47909 m and less than 0.001 mm displacement. The cycle 1 overlay still failed at 575 with a 129.76 mm gap. Next, validate this on merged main and complete the scoring workflow.
+
+## Complete match and scoreboard validation
+
+Based on main `a079f7da8239a6372edbc35d48cd09ad9341546b`. The 574 tracked file contents matched the pre-merge 25-revision integration. The gameplay tests below need all five engine features in the release. Run from the repository root with the project Node version after `npm run release`.
+
+### 1 · Verify match scoring independently of the interface
+
+The point and grip probes ended before a complete match. Added `node tests/qa/series.mjs` to reconstruct game and match winners, two-point service turns, deuce service, first server rotation and the final event order from point decisions. It compares the scoreboard on every tick and keeps sending nonzero commands for one second after the result to catch terminal drift.
+
+The release passed eight fixed-cadence trials over 278,096 ticks, 341 points, 24 games and 16 game breaks. The far player won all eight. No deuce occurred. The next check needs meaningful variation through the actual control mapping and both sides winning.
+
+### 2 · Exercise control mapping and actual deuce
+
+Cycle 1 at `92db26f` missed deuce and near-side winners. Replaced its scheduled swings with deterministic controller intent through PlayerInput and commandFor. Movement follows ball position, the return decision latches once per approach, and production code handles shot power and eligibility. This exercises simulated controller input at the mapping boundary, without a physical gamepad.
+
+Two runs of the eight-seed release produced identical reports over 327,608 ticks, 427 points, 27 games, 1,004 contacts, three deuce ties and six near-side wins. Seed 5 played all five games. The longest gap between decisions was 1,570 ticks. The next check needs to distinguish a single-tick early restart from a normal break.
+
+### 3 · Check the clock through each point and game break
+
+Cycle 2 at `3547b78` could not distinguish an early ready state from a correct reset. Added event silence and phase checks on every tick of the 240-tick point break and 480-tick game break, plus a 128-seed stress run. A deliberately one-tick-short expected break failed at seed 0, tick 649. The production engine was unchanged.
+
+`node tests/qa/series.mjs --stress` passed 5,197,591 live ticks, 6,813 points, 421 games, 293 inter-game breaks, 72 deuce ties and 128 match results. The controlled near player won 90. No lets occurred in this run. The separate mirrored native and WASM rally fixture covered 48 lets apiece. These packet checks do not prove that a viewer sees the correct winner or totals. Next, compare the rendered match result to the ordered engine events.
+
+### 4 · Compare Match stats with every completed rally
+
+Cycle 3 at `d7cff87` had no browser coverage. Start Vite at a local origin after the release build. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/` with the browser setup above. Optional `QA_CAPTURE` names a local PNG path outside the checkout. The test wraps the dev loop to feed mapped controls and advances up to 64 normal 16-step batches per presentation. Timing here is unsuitable for latency or frame-rate claims.
+
+Inspected the real 640×360 Chromium result for seed 2 after 34,641 ticks and 375 events. The panel matched all 46 decisions. Points were 34–12, service wins 15/23 and 4/23, fastest shots 32 and 50 km/h, longest rally four shots. The games read 11–0, 11–2 and 12–10. Play again returned to 0–0. That alone cannot detect stale match history after the first new point. Next, replay that point and compare its events and totals.
+
+### 5 · Reject stale statistics after Play again
+
+At `5f51797` the screen could reset the visible score and still carry the previous 46 points into the next game. The browser check now releases the old control state, confirms both games and points reset, replays the original opening and compares every event through the first new point.
+
+Seed 2 reproduced the original first point at tick 408. The fresh panel recorded 1–0, with no completed game rows. This matched the original ordered events, including positions and speeds. A final total alone could still hide a stale live score or an incorrect winner label. Next, check each point as the HUD receives it and test a far-side winner.
+
+### 6 · Verify every live score and both winner labels
+
+Cycle 5 at `cafe47d` only reviewed totals after the last rally. The dev fixture now accepts a seed from 0 to 7, checks each board update within its 16-step presentation batch, and validates starting server, game winners and match title. Run the completion command above with `7` after the URL to exercise a far-side win.
+
+Seed 7 showed all 54 updates accurately over 41,603 ticks. Player 2 won 11–8, 11–4 and 11–9, scoring 33 of 54 points. After Play again, the first decision matched tick 678 and only one point appeared in the panel. Inspected both Chromium panels at 640×360. Those three games fit on one page. The next check needs a full five-game match, both history pages and a smaller portrait layout.
+
+### 7 · Cover the deciding game and responsive results
+
+The three-game run at `724e3fc` never opened a second history page. The browser probe now reads all five winners and scores across both pages, navigates back and checks clipping and overlap at 640×360, 390×844 and 960×540. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/ 5` against a development server with built WASM. In Chromium on the same base, seed 5 reached tick 65,440 with 696 events. All 85 score updates and 81 box checks passed. Player 1 won games 1, 2 and 5. The rematch repeated the opening decision at 658, with fresh 1–0 totals and no old results. Next verify short placement with an unopposed flight and check paired spin inputs on the integrated candidates.
