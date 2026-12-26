@@ -93,3 +93,12 @@ yielded blanks. Four zones stepped by 5 values recovered a 15-level range.
 The H.264 fixture shifted [40,75,120] to [37,73,116]. Even with unchanged court
 color, frame 25 changed background abruptly. Next, isolate cuts before aggregating
 appearance across time.
+
+## Court audit 04 · Segment boundaries
+
+The previous detector conflated two matching camera views around an edit. Join
+the anchored scan against the frame audit, check exact indices and presentation
+times, and split on unmatched frames and cut candidates. Seven tests pass.
+The lossless fixture separated [0,24] and [25,29] into 0.98 and 0.16 s spans,
+and the default cutoff removed the short span. A 40 ms clock mismatch failed.
+Next, check for large unsampled time gaps inside apparently continuous views.

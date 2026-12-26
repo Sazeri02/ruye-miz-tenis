@@ -24,3 +24,12 @@ no level and contributes to neither the median color nor spread. Rejected frames
 retain geometric scores but no color measurements. Without an anchor, all four
 patches are unverified and `supported` stays blank. Use an anchored scan for
 comparison. Check how compression shifts values before setting tolerances.
+
+Run `python -B tools/reference/segments.py "$PRIVATE/frames.csv" "$PRIVATE/court.csv"`
+with an anchored court scan and the frame scan for the same source. The output
+gives inclusive geometric candidate spans, level percentiles and a spread p90.
+Each rejected match or detected edit ends the previous interval. The threshold
+`--minimum` defaults to a 0.5 s span from first to last PTS. Set it to zero to
+include single-frame candidates. Matching timestamps cannot prove two inputs
+are the same video. Keep separate private working directories for different
+sources. Playing and nonplaying periods can share the same shot.

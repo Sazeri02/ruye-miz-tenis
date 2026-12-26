@@ -53,6 +53,41 @@ class CourtTest(unittest.TestCase):
         cv2.fillConvexPoly(base, np.array(ANNOTATION["corners"]), (200, 60, 20))
         self.assertEqual(appearance(base, grid, anchor)[1], 0)
 
+    def test_cuts_and_cadence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fixture.mkv"
+            fixture(path)
+            a, b, ann = [
+                Path(tmp) / n for n in ("scan.csv", "court.csv", "annotation.json")
+            ]
+            ann.write_text(json.dumps({**ANNOTATION, "surface_rgb": [40, 75, 120]}))
+            a.write_text(run_cli("analyze.py", path, "--frames"))
+            b.write_text(run_cli("court.py", path, ann))
+            result = json.loads(run_cli("segments.py", a, b, "--minimum", "0.16"))
+            self.assertEqual([r["frames"] for r in result], [[0, 24], [25, 29]])
+            self.assertEqual([r["span_s"] for r in result], [0.98, 0.16])
+            self.assertEqual(len(json.loads(run_cli("segments.py", a, b))), 1)
+
+    def test_clock_mismatch(self):
+        from segments import segments
+
+        scan = [
+            {
+                "frame": 0,
+                "pts": 1234,
+                "time_base": "1/25",
+                "elapsed_s": "0",
+                "cut_candidate": 0,
+            }
+        ]
+        court_rows = [{"frame": 0, "elapsed_s": ".04", "match": 0, "supported": 3}]
+        with self.assertRaisesRegex(ValueError, "Mismatched"):
+            list(segments(scan, court_rows, 0))
+        court_rows[0]["elapsed_s"] = "0"
+        court_rows[0]["supported"] = ""
+        with self.assertRaisesRegex(ValueError, "anchored"):
+            list(segments(scan, court_rows, 0))
+
     def test_obscured_patches(self):
         grid = patches(ANNOTATION)
         im = court()
