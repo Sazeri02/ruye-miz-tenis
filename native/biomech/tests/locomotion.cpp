@@ -86,6 +86,28 @@ void retarget() {
   }
 }
 
+void aroundTable() {
+  Motion m{};
+  PlayerState p = athlete();
+  for (Vec3 goal : {Vec3{1.2, 0, .84}, Vec3{-.5, 0, 2}, Vec3{-1.1, 0, .65},
+                    Vec3{1.1, 0, .65}, Vec3{0, 0, 2}}) {
+    int arrival = 0;
+    for (int i = 1; i <= 540; ++i) {
+      step(m, p, 0, track(m, p, 0, goal));
+      assert(std::hypot(m.acceleration.x, m.acceleration.z) <= 14.000001);
+      assert(p.position.z >= 1.61 || std::abs(p.position.x) >= 1.0025);
+      if (std::hypot(p.position.x - goal.x, p.position.z - goal.z) > .005)
+        arrival = i;
+    }
+    assert(arrival < 480);
+    if (goal.z < 1.37) {
+      const Vec3 low{std::copysign(.72, goal.x), .7, goal.z};
+      assert(reach(m, p, 0, low).obstructed);
+    }
+    std::printf("corner %.2f %.2f, settle %d ticks\n", goal.x, goal.z, arrival);
+  }
+}
+
 void boundarySteering() {
   Motion m{};
   PlayerState p = athlete();
@@ -107,7 +129,8 @@ void boundarySteering() {
     assert(a <= 14.000001);
     assert(std::hypot(m.velocity.x / 4.2, m.velocity.z / (m.velocity.z > 0 ? 2.65 : 3.15))
            <= 1.000001);
-    assert(p.position.z >= 1.61 && p.position.z <= 5.2 && std::abs(p.position.x) <= 3);
+    assert(p.position.z >= .55 && p.position.z <= 5.2 && std::abs(p.position.x) <= 3);
+    assert(p.position.z >= 1.61 || std::abs(p.position.x) >= 1.0025);
   }
   std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
 }
@@ -360,6 +383,7 @@ int main() {
   sprint();
   targets();
   retarget();
+  aroundTable();
   boundarySteering();
   analogStability();
   weightTransfer();

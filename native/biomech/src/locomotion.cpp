@@ -13,6 +13,8 @@ constexpr double braking = 14.0;
 constexpr double width = 3.0;
 constexpr double endLine = 1.37 + .24;
 constexpr double depth = 5.2;
+constexpr double sideline = .7625 + .24;
+constexpr double sideDepth = .55;
 constexpr int splitDuration = 36;
 constexpr int strokeDuration = 56;
 // Match the core's return and service poses (elapsed ticks at impact).
@@ -29,8 +31,9 @@ double norm(double x, double z) { return std::sqrt(square(x) + square(z)); }
 double finite(double x, double fallback = 0) { return std::isfinite(x) ? x : fallback; }
 
 Vec3 bound(Vec3 p, double s) {
-  return {std::clamp(finite(p.x), -width, width), 0,
-          s * std::clamp(finite(p.z, s * 2) * s, endLine, depth)};
+  const double x = std::clamp(finite(p.x), -width, width);
+  const double front = std::abs(x) >= sideline ? sideDepth : endLine;
+  return {x, 0, s * std::clamp(finite(p.z, s * 2) * s, front, depth)};
 }
 
 // Reserve braking distance for the next change of intent. Each axis gets
@@ -45,26 +48,42 @@ double constrain(double speed, double pos, double lo, double hi) {
   return std::clamp(speed, approach(lo - pos), approach(hi - pos));
 }
 
-// Clip a reach ray at the first overlap with the space under the tabletop.
-// The origin is above the surface and behind the end line on the player's
-// side. Blade extent and rotation remain the paddle solver's responsibility.
-double tableLimit(Vec3 origin, Vec3 delta, double s, double limit) {
-  constexpr double halfWidth = .7625;
-  constexpr double halfLength = 1.37;
-  constexpr double surface = .76;
-  if (delta.y >= 0 || s * delta.z >= 0) return limit;
-  double entry = std::max((surface - origin.y) / delta.y,
-                          (s * halfLength - origin.z) / delta.z);
+// The legal floor is the union of three rectangles. In the overlap,
+// change corridor only when the current momentum permits a safe stop.
+struct Court {
+  double left{-width}, right{width}, front{endLine};
+};
+
+Court corridor(Vec3 p, Vec3 velocity, Vec3 request, double s) {
+  const double x = std::abs(p.x);
+  if (x < sideline) return {};
+  const Court side = p.x > 0 ? Court{sideline, width, sideDepth}
+                             : Court{-width, -sideline, sideDepth};
+  if (s * p.z < endLine) return side;
+  const double inward = p.x > 0 ? -velocity.x : velocity.x;
+  const double brakeX = std::max(0., inward - approach(x - sideline));
+  const double brakeZ = std::max(0., -s * velocity.z - approach(s * p.z - endLine));
+  if (brakeX > 0 || brakeZ > 0) return brakeZ > brakeX ? side : Court{};
+  if (request.z * s >= 0 || (x < sideline + .01 && request.x * p.x < 0)) return {};
+  return side;
+}
+
+// Clip straight reach at the first overlap with the volume under the top.
+// A side approach can enter through either lateral face. Blade extent and
+// rotation remain the paddle solver's responsibility.
+double tableLimit(Vec3 origin, Vec3 delta, double limit) {
+  if (delta.y >= 0) return limit;
+  double entry = (.76 - origin.y) / delta.y;
   double exit = limit;
-  if (delta.x == 0) {
-    if (std::abs(origin.x) >= halfWidth) return limit;
-  } else {
-    const double a = (-halfWidth - origin.x) / delta.x;
-    const double b = (halfWidth - origin.x) / delta.x;
+  auto slab = [&](double pos, double travel, double extent) {
+    if (travel == 0) return std::abs(pos) < extent;
+    const double a = (-extent - pos) / travel;
+    const double b = (extent - pos) / travel;
     entry = std::max(entry, std::min(a, b));
     exit = std::min(exit, std::max(a, b));
-  }
-  // Leave a roundoff margin on the approach side of the limiting plane.
+    return entry + 1e-12 < exit;
+  };
+  if (!slab(origin.x, delta.x, .7625) || !slab(origin.z, delta.z, 1.37)) return limit;
   return entry + 1e-12 < exit ? entry * (1 - 1e-12) : limit;
 }
 
@@ -109,7 +128,14 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
                    InputCommand input) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
-  const Vec3 t = bound(target, s);
+  Vec3 t = bound(target, s);
+  // To switch flanks, retreat behind the end line before cutting across.
+  if (s * p.z < endLine && (p.x * t.x < 0 || std::abs(t.x) < sideline)) {
+    t.x = std::copysign(sideline + .03, p.x);
+    t.z = s * (endLine + .12);
+  } else if (s * t.z < endLine && (p.x * t.x < 0 || std::abs(p.x) < sideline)) {
+    t.z = s * (endLine + .12);
+  }
   // Follow the displacement ray in metres before converting it to axes.
   // A separate braking law per axis pulls short diagonals off course.
   const double dx = t.x - p.x;
@@ -147,9 +173,10 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   } else {
     m.driveRequest = raw;
   }
-  double vx = constrain(m.driveRequest.x, p.x, -width, width);
-  double vz = s * constrain(s * m.driveRequest.z, s * p.z, endLine, depth);
   const Vec3 v = m.velocity;
+  const Court court = corridor(p, v, m.driveRequest, s);
+  double vx = constrain(m.driveRequest.x, p.x, court.left, court.right);
+  double vz = s * constrain(s * m.driveRequest.z, s * p.z, court.front, depth);
   const double speed = norm(v.x, v.z);
 
   if (input.serve || (input.swing && m.strokeTicks <= 22)) {
@@ -165,8 +192,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     // inside the stopping envelope after the entire unpowered interval.
     const double xLand = p.x + v.x * (flight * Dt);
     const double zLand = s * (p.z + v.z * (flight * Dt));
-    if (constrain(v.x, xLand, -width, width) != v.x ||
-        constrain(s * v.z, zLand, endLine, depth) != s * v.z)
+    if (constrain(v.x, xLand, court.left, court.right) != v.x ||
+        constrain(s * v.z, zLand, court.front, depth) != s * v.z)
       m.splitTicks = landing;
   }
   m.airborne = m.splitTicks > landing && m.splitTicks <= liftOff;
@@ -184,8 +211,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // Reserve the minimum velocity change needed to stay inside both
   // stopping envelopes. Spending the whole budget on steering and then
   // clamping near a wall would exceed the acceleration limit.
-  const double bx = constrain(v.x, p.x, -width, width) - v.x;
-  const double bz = s * constrain(v.z * s, p.z * s, endLine, depth) - v.z;
+  const double bx = constrain(v.x, p.x, court.left, court.right) - v.x;
+  const double bz = s * constrain(v.z * s, p.z * s, court.front, depth) - v.z;
   const double dx = vx - (v.x + bx);
   const double dz = vz - (v.z + bz);
   const double budget = (stopping ? braking : drive * support * (.72 + .28 * m.balance)) * Dt;
@@ -249,7 +276,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
                                   + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
   if (!std::isfinite(effort)) return {center, 2., false};
   const double limit = 1 / std::max(1., effort);
-  const double k = tableLimit(center, {dx, dy, dz}, s, limit);
+  const double k = tableLimit(center, {dx, dy, dz}, limit);
   const bool obstructed = k < limit;
   return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
           effort, !obstructed && effort <= 1 + 1e-12, obstructed};

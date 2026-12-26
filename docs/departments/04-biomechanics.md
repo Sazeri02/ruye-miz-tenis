@@ -178,3 +178,20 @@ impact to 0.3389 fifteen ticks later. The service moved from 0.6365 to
 within 0.001 of neutral after 105 ticks. Native and WASM suites, 7,200
 packet comparisons, Chromium D and native rally replay passed. Next,
 test short balls outside the sideline against the rectangular root limits.
+
+### 12 · Side approaches
+
+At eafbaf2 the end-line clamp stopped a player 0.77 m short of the
+legal wide target (1.2, 0.84). Allow movement beside the table with a
+0.24 m root clearance and a 0.55 m minimum depth from the net. Pick
+a safe braking corridor in the overlap and route flank changes behind
+the end line. Also clip lateral reach rays against the tabletop sides.
+The same approach now settles within 5 mm after 244 ticks. Switching
+flanks at 0.65 m depth takes 465 ticks. Five million native stress ticks
+with direction changes, swings and splits produced no root incursions,
+airborne steering or acceleration above 14.00001 m/s². Native and WASM
+fixtures, the full native rally suite and 7,200 packet checks passed.
+In the scratch release, Chromium D/W/A/S reached 0.5522 m depth,
+stopped at X = 1.0025 m and returned to Z = 1.9481 m. Serving legality
+remains the match system's responsibility. Next, check sideline court
+coverage and stability during actual replay seeks.
