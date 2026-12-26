@@ -67,3 +67,9 @@ In a 1280 × 720 Chromium capture of the compact fixture, sampled x = [500,620) 
 The blue court was the sole venue, despite the second set of reference observations describing charcoal, orange-red edge trim and teal floors. Added an explicit venue option and a validated ?venue=graphite browser selector using the shared materials palette. Unknown input retains blue. The existing table boundaries and seven inlays are unchanged.
 
 In the local game composition described in cycle 11, inspected broadside, three-quarter side, end and compact cameras. Broadside medians at 1280 × 720 changed from RGB (24,109,179) to (42,52,65) in x = [505,590), y = [400,420) and (54,63,73) to (54,97,102) on the floor in x = [95,290), y = [415,565). These are rendered samples only. The compact stripe fixture detected 63/63, typecheck and 13 tests passed. The V frame and blue lights still belong to the first design. Next, give graphite a dedicated crossed frame.
+
+## Graphite 02 · Crossed frame
+
+The initial graphite side view retained the enclosed V base. The shared transoms also stopped 27 mm short of the apron. Extended them into the rails, built four graphite blades staggered around two pivot pins with end caps and mounting blocks, and preserved all four foot contacts. Inspected the actual combined broadside frame and #side. The revised silhouette opens the floor beneath the lower rails.
+
+14 tests and typecheck passed. The blade centres leave 6 mm nominal lateral clearance between 102 mm members. Broadside #cuts submitted 64,070 of 249,622 triangles, with zero channel differences above tolerance across five views. Next, replace the blue boundary and staircase accents retained by the second venue.

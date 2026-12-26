@@ -43,6 +43,27 @@ describe('tournament venue', () => {
     }
     for (const scene of [blue, alternate, forced, unknown]) scene.arena.dispose!()
   })
+  it('carries both aprons and keeps the crossed blades clear of each other', () => {
+    for (const venue of ['blue', 'graphite'] as const) {
+      const { arena, bounds, batch } = mount(1280, { venue })
+      const beam = bounds('transoms')
+      expect(beam.max.y).toBeGreaterThan(TABLE.height - 0.092)
+      expect(beam.max.x).toBeGreaterThan(TABLE.width / 2 - 0.08)
+      if (venue === 'graphite') {
+        const legs = batch('scissor-legs')
+        expect(legs.count).toBe(4)
+        const centres = Array.from({ length: 4 }, (_, i) => {
+          const m = new Matrix4()
+          legs.getMatrixAt(i, m)
+          expect(m.elements[13]).toBeCloseTo(0.376, 5)
+          expect(m.elements[14]).toBeCloseTo(0, 5)
+          return m.elements[12]
+        }).sort((a, b) => a - b)
+        for (let i = 1; i < 4; i++) expect(centres[i] - centres[i - 1]).toBeGreaterThan(0.102)
+      }
+      arena.dispose!()
+    }
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')
