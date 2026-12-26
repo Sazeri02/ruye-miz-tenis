@@ -675,3 +675,17 @@ The same 606 points and 47 completed blocks gave identical scores and zero
 readiness errors. All 117 design tests passed. Both compact browser sizes
 also replayed three WASM blocks in 38 points and restored their records.
 Next, retest the current peer engine and opponent against the same probes.
+
+## Practice milestones 8 · Diagnose rejected native samples
+
+The longer match fixture stopped without identifying the pairing or tick
+on a combined candidate. Add failure diagnostics with seed, profiles,
+score, position and velocity. The baseline a079f7d rerun still produced
+byte-identical events over all 72 matches. Combining engine e78884f and
+AI 5e761b6 returned 402/432 close serves and passed the receiving benchmark.
+But a club/club seed 0 match rejected tick 56,373 at 10–7. Both compilers
+agreed. A detached diagnostic observed eight alternating paddle/table pairs
+in that tick. Adding paddle e3cf237 and then ball 2ffe2fc with match 4e87200
+reproduced the stop. Both individual branches alone completed that seed.
+Reported the combination in the integration review. Next, measure which
+third-ball options lead to sustained returns on the revised CPU.
