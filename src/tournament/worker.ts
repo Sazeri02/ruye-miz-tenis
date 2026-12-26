@@ -73,13 +73,19 @@ export function createWorkerTable(
   }
 
   const run: OtherTable = (match, event, signal) => send({ match, event }, signal)
+  function release() {
+    cancel?.()
+    terminate()
+  }
+
   return {
     run,
+    /** Drop WASM memory on menu exit. A later check or match can restart this worker. */
+    release,
     async check(signal?: AbortSignal) { await send({ check: true }, signal) },
     dispose() {
       disposed = true
-      cancel?.()
-      terminate()
+      release()
     },
   }
 }
