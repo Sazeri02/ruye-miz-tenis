@@ -66,3 +66,30 @@ test('quota failures, malformed saves and a second writer preserve existing data
   expect(a.write(tour)).toBe('conflict')
   expect(raw).toBe('{')
 })
+
+test('128-player calendars keep every table in the daily window with time for rest', () => {
+  const tour = new Tour('p1', field(128), spec.startsAt)
+  for (const event of tour.schedule) {
+    if (tour.current.event.id !== event.id) tour.nextEvent()
+    const draw = tour.current
+    const rested = new Map<string, number>()
+    const bookings = new Set<string>()
+    while (draw.next.length) {
+      for (const match of draw.next) {
+        const start = match.start!
+        const elapsedMinutes = (start - event.startsAt) / 60_000
+        expect(elapsedMinutes % 1440 + event.slotMinutes).toBeLessThanOrEqual(600)
+        expect(elapsedMinutes + event.slotMinutes).toBeLessThan(7 * 1440)
+        const booking = start + '-' + match.table
+        expect(bookings.has(booking)).toBe(false)
+        bookings.add(booking)
+        for (const player of match.players) {
+          expect(start).toBeGreaterThanOrEqual(rested.get(player!.id) ?? event.startsAt)
+          rested.set(player!.id, start + (event.slotMinutes + event.restMinutes) * 60_000)
+        }
+        draw.record(result(match, event.bestOf))
+      }
+    }
+    expect(bookings.size).toBe(127)
+  }
+})

@@ -6,7 +6,7 @@ import { field, result, spec } from './fixture'
 export async function runCheckpoint(storage: Storage) {
   const ctx = {} as StudioContext
   const module = createModule(ctx)
-  const slot = tourSlot(storage)
+  const slot = tourSlot(storage, 'rmt.test.tournament')
   const restored = slot.read()
   if (restored.status !== 'loaded' && restored.status !== 'empty') throw Error(restored.status)
   const tour = restored.status === 'loaded' ? restored.tour : new Tour('p8', field(8), spec.startsAt)

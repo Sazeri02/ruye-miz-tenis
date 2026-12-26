@@ -12,6 +12,8 @@ export interface EventSpec {
   readonly tables: number
   readonly slotMinutes: number
   readonly restMinutes: number
+  /** Daily window from the UTC opening time. Omit for a continuous schedule. */
+  readonly dailyMinutes?: number
   readonly bestOf: 3 | 5 | 7
   readonly championPoints: number
 }
@@ -71,6 +73,9 @@ export function validateEvent(spec: EventSpec): EventSpec {
     tables: integer(spec.tables, 1, 64, 'table count'),
     slotMinutes: integer(spec.slotMinutes, 1, 1440, 'slot duration'),
     restMinutes: integer(spec.restMinutes, 0, 1440, 'rest duration'),
+    ...(spec.dailyMinutes === undefined ? {} : {
+      dailyMinutes: integer(spec.dailyMinutes, spec.slotMinutes, 1440, 'daily window'),
+    }),
     bestOf: spec.bestOf,
     championPoints: integer(spec.championPoints, 1, 1_000_000, 'champion points'),
   })
@@ -125,16 +130,26 @@ function seedOrder(count: number) {
   return slots
 }
 
+// Rest and slot durations are lower bounds. If a full match cannot fit,
+// use the next opening at the same UTC time, including for a partial wave.
+function nextOpening(event: EventSpec, earliest: number): number {
+  if (event.dailyMinutes === undefined) return earliest
+  const elapsed = (earliest - event.startsAt) % 86_400_000
+  return elapsed + event.slotMinutes * 60_000 <= event.dailyMinutes * 60_000
+    ? earliest : earliest + 86_400_000 - elapsed
+}
+
 export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
   const order = seedOrder(seeds.length)
   const matches: DrawMatch[] = []
   let previous: DrawMatch[] = []
-  let roundStart = event.startsAt
+  let earliest = event.startsAt
   for (let size = order.length; size >= 2; size /= 2) {
     const round = size === 2 ? 'Final' : size === 4 ? 'Semifinals' :
       size === 8 ? 'Quarterfinals' : `Round of ${size}`
     const current: DrawMatch[] = []
     let scheduled = 0
+    let wave = earliest
     for (let i = 0; i < size; i += 2) {
       const id = `${event.id}-R${size}-M${i / 2 + 1}`
       const a = previous[i]
@@ -142,7 +157,11 @@ export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
       const left = a ? a.winner : seeds[order[i]! - 1] ?? null
       const right = b ? b.winner : seeds[order[i + 1]! - 1] ?? null
       const bye = !a && !right
-      const start = bye ? null : roundStart + Math.floor(scheduled / event.tables) * event.slotMinutes * 60_000
+      if (!bye && scheduled % event.tables === 0) {
+        wave = nextOpening(event, earliest)
+        earliest = wave + event.slotMinutes * 60_000
+      }
+      const start = bye ? null : wave
       const match: DrawMatch = {
         id, round, roundSize: size, position: i / 2 + 1,
         feedsFrom: a && b ? Object.freeze([a.id, b.id] as const) : null,
@@ -157,7 +176,7 @@ export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
     }
     matches.push(...current)
     previous = current
-    roundStart += (Math.ceil(scheduled / event.tables) * event.slotMinutes + event.restMinutes) * 60_000
+    earliest += event.restMinutes * 60_000
   }
   return Object.freeze(matches)
 }

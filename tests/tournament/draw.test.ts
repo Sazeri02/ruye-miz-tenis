@@ -84,3 +84,10 @@ test('readiness mirrors the playable wave and old snapshots remain stable', () =
   assert.equal(draw.matches[64].status, 'scheduled')
   assert.deepEqual(Tournament.load(draw.save()).matches, draw.matches)
 })
+
+test('daily close is inclusive and rest can carry the final into tomorrow', () => {
+  const draw = fixture(4, { ...spec, dailyMinutes: 60, tables: 1 })
+  assert.deepEqual(draw.matches.map(m => (m.start! - spec.startsAt) / 60_000), [0, 30, 1440])
+  assert.deepEqual(Tournament.load(draw.save()).matches, draw.matches)
+  assert.throws(() => fixture(4, { ...spec, dailyMinutes: 29 }))
+})

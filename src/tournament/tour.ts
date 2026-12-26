@@ -5,7 +5,7 @@ import type { Entrant, EventSpec, Result } from './tournament'
 export function calendar(startsAt: number): readonly EventSpec[] {
   return circuit.map((stop, index) => ({
     ...stop, startsAt: startsAt + index * 7 * 86_400_000,
-    id: stop.id + '-' + startsAt, slotMinutes: 45, restMinutes: 30,
+    id: stop.id + '-' + startsAt, slotMinutes: 45, restMinutes: 30, dailyMinutes: 600,
   }))
 }
 
