@@ -49,7 +49,7 @@ test('a stalled, over-budget or incomplete native simulation never invents a res
   expect(draw.results.length).toBe(0)
 })
 
-test.each(['rally', 'late', 'duplicate'])('rejects a %s scoring packet on a background table', async fault => {
+test.each(['rally', 'late', 'duplicate', 'contradictory'])('rejects a %s scoring packet on a background table', async fault => {
   const draw = fixture()
   let tick = 0
   const host: NativeTable = {
@@ -68,6 +68,7 @@ test.each(['rally', 'late', 'duplicate'])('rejects a %s scoring packet on a back
       const events: StudioEvent[] = late && done ? [] : [game]
       if (fault === 'duplicate') events.push(game)
       if (state.phase === 'match') events.push({ ...game, kind: 'match' })
+      if (fault === 'contradictory' && done) events.push({ ...game, kind: 'match', side: 1 })
       return { state, events }
     },
   }

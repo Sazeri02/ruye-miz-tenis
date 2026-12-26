@@ -63,8 +63,10 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
         state = packet.state
         if (state.tick !== expected) throw new Error('Non-consecutive table tick')
         let gameAtTick = false
+        let matchAtTick = false
         for (const call of packet.events) {
           if (call.kind !== 'game' && call.kind !== 'match') continue
+          if (matchAtTick) throw new Error('Repeated match decision')
           if (call.tick !== state.tick) throw new Error('Stale scoring event')
           if (state.phase !== 'game' && state.phase !== 'match') throw new Error('Invalid game phase')
           if (call.kind === 'game') {
@@ -81,9 +83,10 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
             if (!gameAtTick || state.phase !== 'match' || call.side !== validateScore(games, event.bestOf)) {
               throw new Error('Inconsistent table winner')
             }
-            return games
+            matchAtTick = true
           }
         }
+        if (matchAtTick) return games
         if (state.phase === 'match') throw new Error('Missing terminal event')
       }
       throw new Error('Native table exceeded tick limit')
