@@ -1,7 +1,9 @@
 // Optional integration probe. Requires the complete engine and match adapters.
 #include "engine/engine.hpp"
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <tuple>
 
@@ -79,10 +81,70 @@ void approachServe() {
   }
   std::printf("%u approach serves at age 95, maximum plant %d ticks\n", cases, maxPlant);
 }
+
+// Probe actual game commands, including a successful short receive,
+// a late miss, and both directions of travel under a turning wrist.
+void returnContinuity() {
+  auto grip = [](const PlayerState& p) {
+    const auto& q = p.rotation;
+    // Transform local handle centre (0,-.13,0) using the same
+    // rotation as the game snapshot consumed by the skinned hand.
+    return Vec3{p.paddle.x - .26 * (q.x * q.y - q.w * q.z),
+                p.paddle.y - .13 * (1 - 2 * (q.x * q.x + q.z * q.z)),
+                p.paddle.z - .26 * (q.y * q.z + q.w * q.x)};
+  };
+  auto delta = [](Vec3 a, Vec3 b) { return Vec3{a.x - b.x, a.y - b.y, a.z - b.z}; };
+  auto speed = [](Vec3 d) { return std::hypot(d.x, d.y, d.z) * Hz; };
+  double hand = 0, change = 0, guard = 0, root = 0;
+  int samples = 0, hits = 0;
+  for (int dir : {-1, 1}) {
+    for (int duration : {25, 75, 100}) {
+      for (int swing : {374, 384, 408, 418, 424, 456, 480, 492, 500}) {
+        for (int retreat : {0, 1}) {
+          Snapshot s{};
+          engine::Components c{};
+          engine::initialize(s, c, 0);
+          Vec3 previous{};
+          for (int t = 1; t <= swing + 60; ++t) {
+            InputCommand cmd{};
+            cmd.moveX = t > 300 && t <= 300 + duration ? dir : 0;
+            cmd.moveZ = t > 160 && t <= 270 ? -1 : t > 405 && t < 480 ? retreat : 0;
+            cmd.serve = t == 1;
+            cmd.swing = t == swing;
+            cmd.power = cmd.serve ? .2128 : cmd.swing ? .238 : 0;
+            cmd.spin = cmd.swing ? .26 : 0;
+            const auto before = s.players[0];
+            Events ev{};
+            assert(engine::tick(s, c, cmd, ev));
+            const auto& p = s.players[0];
+            const auto movement = delta(grip(p), grip(before));
+            if (t >= swing && s.phase == Phase::rally) {
+              ++samples;
+              const auto current = speed(movement);
+              assert(std::isfinite(current));
+              hand = std::max(hand, current);
+              change = std::max(change, speed(delta(movement, previous)));
+              root = std::max(root, speed(delta(p.position, before.position)));
+              if (t >= swing + 33) guard = std::max(guard, current);
+              for (int i = 0; i < ev.count; ++i)
+                hits += ev.items[i].kind == Kind::paddle && !ev.items[i].side;
+            }
+            previous = movement;
+          }
+        }
+      }
+    }
+  }
+  std::printf("108 drives, %d rally samples, %d hits, hand %.3f, change %.3f, guard %.3f, root %.3f m/s\n",
+              samples, hits, hand, change, guard, root);
+  assert(samples > 4500 && hits > 0);
+  assert(hand < 13 && change < 12 && guard < 9 && root < 4.5);
+}
 } // namespace
 
 int main() {
   approachServe();
+  returnContinuity();
   engine::Simulation live;
   int returns = 0, flights = 0, plants = 0;
   for (unsigned tick = 1; tick <= 640; ++tick) {
