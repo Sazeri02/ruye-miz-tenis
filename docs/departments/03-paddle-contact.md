@@ -666,3 +666,8 @@ Next, screen real blade pitches for direct half-table landings.
 
 One opening angle could not correct both short and long misses. Try signed elevations with a fresh closing face hit and a 5 cm table inset. 360 feasible poses including all 24 low. 77 still had incorrect spin signs. Browser serve 177 led to point 701.
 Next, select vertical brush using signed spin and physical traction.
+
+### Placement cycle 5 · Select vertical brush using signed spin and physical traction
+
+Four of 24 low candidates and 77 overall gave the wrong spin. Search vertical blade speeds anchored to predicted impact and require signed transfer. 62 brush changes. All 360 reached 10 rad/s in the requested direction. Browser serve 145 led to point 669.
+Next, reject counter poses vulnerable to a small angular error.

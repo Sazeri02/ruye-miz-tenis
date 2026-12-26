@@ -26,18 +26,25 @@ PlayerState turn(PlayerState p) {
 int noHit=0,boundary=0,openedLow=0;
 double mirrorPeak=0;
 double distance=0, peak=0;
+int brushed=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
-    const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1);
-    const auto other=paddle::counter(turn(before.ball),turn(before.players[1]),turn(after.players[1]),0);
+    const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10.};
+    const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1,goal);
+    const auto other=paddle::counter(turn(before.ball),turn(before.players[1]),turn(after.players[1]),0,goal);
     check(bool(choice)==bool(other));
     if (!choice) return;
     ++placed;
     placedLow+=isLow;
-    check(choice->radians==other->radians);
+    brushed+=choice->brushDelta!=0;
+    check(choice->radians==other->radians && choice->brushDelta==other->brushDelta);
     check(norm(turn(choice->landing.centre)-other->landing.centre)<1e-8);
     const auto top=paddle::spinFrame(choice->strike.outgoing);
     check(top.has_value());
+    check(goal.signedTop==0 || top->top/goal.signedTop>=1);
+    const auto actualDelta=(choice->to.paddle.y-choice->from.paddle.y)-
+                           (after.players[1].paddle.y-before.players[1].paddle.y);
+    check(std::abs(actualDelta/Dt-choice->brushDelta)<1e-10);
     mismatch+=top->top*spin<0;
     mismatchLow+=isLow && top->top*spin<0;
     for (int side : {0,1}) {
@@ -179,5 +186,7 @@ int main() {
                 noHit,boundary,openedLow,mirrorPeak);
     std::printf("preview feasible %d low %d incorrect signed spin %d low %d\n",
                 placed,placedLow,mismatch,mismatchLow);
+    std::printf("brush changed %d\n",brushed);
+    check(placed>0 && !mismatch);
     check(total>0 && peak<1e-8);
 }
