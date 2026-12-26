@@ -442,3 +442,20 @@ are validation samples under load, unsuitable for device rankings. All
 29 performance tests passed, including mismatched timestamps and stale ticks.
 Next force the pacer to skip submissions and verify that updates alone cannot
 satisfy this test.
+
+## Cycle 24 | Delayed GPU fence regression
+
+The previous trials had no forced submission backlog. PERF_HELD_POLLS=6
+withholds six zero-timeout polls on the test page after Space release only.
+It verifies the engine actually served during the hold and refuses any
+submission older than that update. The real host still owns all simulation,
+presentation and stamps. The WebGL method is restored after the test.
+
+On main 0b0176b with #1 a7753ba and #18 32eb579 locally overlaid, the real
+browser entry passed PERF_TARGET=mobile PERF_SAMPLES=30 REQUIRE_RALLY=1
+PERF_HELD_POLLS=6 node tests/perf/browser.mjs. Simulation advanced 1376–1408
+while the submission stayed at 1360. The event at 1377 reached submission
+1424 after the hold. Exclude the injected 160.5 ms from benchmarks.
+Before injection p95 was 137.1 ms submitted, 1.2 ms simulation, 62 calls
+and 62,972 triangles on SwiftShader. Next test sustained stale frames that
+outlast the diagnostic window.
