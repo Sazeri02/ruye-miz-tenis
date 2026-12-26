@@ -1,5 +1,6 @@
 #include "match/studio.hpp"
 #include <iterator>
+#include <cmath>
 
 namespace tt::match {
 
@@ -34,6 +35,55 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
         append(Kind::let, score.server);
     }
     return true;
+}
+
+TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
+                           const Toss* service) noexcept {
+    if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)))
+        return {Status::BadContact};
+    if (events.count == 0) return {Status::Ok};
+    auto candidate = rules;
+    auto next = snapshot;
+    auto buffer = events;
+    Decision last{};
+    for (int i = 0; i < events.count; ++i) {
+        const auto& raw = events.items[i];
+        if (raw.tick != snapshot.tick || raw.side < 0 || raw.side > 1 ||
+            !std::isfinite(raw.speed) || raw.speed < 0 ||
+            !std::isfinite(raw.position.x) || !std::isfinite(raw.position.y) ||
+            !std::isfinite(raw.position.z)) return {Status::BadContact};
+        // The first decisive contact wins. Further same-tick physics events
+        // belong to the dead ball and may never advance the next point.
+        if (last.rallyEnded()) continue;
+        Event event{raw.tick, Action::Out, static_cast<Player>(raw.side)};
+        switch (raw.kind) {
+        case Kind::serve:
+            event.action = candidate.config().mode == Mode::RallyPractice
+                ? Action::Feed : Action::TossBall;
+            break;
+        case Kind::paddle:
+            event.action = Action::Strike;
+            if (candidate.phase() == Phase::Tossing) {
+                if (!service) return {Status::MissingToss};
+                event.toss = *service;
+            }
+            break;
+        case Kind::table:
+            event.action = raw.position.y > 0.76 ? Action::TopBounce : Action::Out;
+            event.player = occupant(candidate, raw.position.z);
+            break;
+        case Kind::net: event.action = Action::Net; break;
+        case Kind::floor: event.action = Action::Out; break;
+        default: return {Status::BadContact};
+        }
+        last = candidate.apply(event);
+        if (!last.accepted()) return {Status::InvalidSequence};
+        if (!publish(candidate, last, next, buffer)) return {Status::Overflow};
+    }
+    rules = candidate;
+    snapshot = next;
+    events = buffer;
+    return {Status::Ok, last};
 }
 
 } // namespace tt::match

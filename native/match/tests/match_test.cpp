@@ -163,6 +163,7 @@ void practice() {
     CHECK(!rallies.send(A::TossBall, left).accepted());
     CHECK(rallies.send(A::Feed, left).accepted());
     CHECK(rallies.send(A::TopBounce, right).accepted());
+    CHECK(rallies.rules.currentRally().returns == 0);
     CHECK(rallies.send(A::Strike, right).accepted());
     CHECK(rallies.send(A::Out).call == Call::Drill);
     CHECK(rallies.rules.score().points.total() == 0);
@@ -303,7 +304,63 @@ void tossTracking() {
     CHECK(!broken.sample(4, ball, true, true) && !broken.read(facts));
 }
 
+void contactBatch() {
+    Match rules({1});
+    tt::Snapshot state{};
+    tt::Events events{};
+    using K = tt::Kind;
+    auto add = [&](K kind, int side, double y = 0.78) {
+        events.items[events.count++] = {state.tick, kind, side, {0, y, side ? -0.5 : 0.5}, 1};
+    };
+    for (int point = 0; point < 11; ++point) {
+        ++state.tick;
+        events = {};
+        const int server = state.server;
+        const int end = rules.score().nearEnd == left ? 0 : 1;
+        add(K::serve, server);
+        add(K::paddle, server);
+        CHECK(consumeContacts(rules, state, events).status == Status::MissingToss);
+        CHECK(rules.phase() == Phase::Ready && events.count == 2);
+        add(K::table, end ^ server);
+        add(K::table, end ^ server ^ 1);
+        if (server) {
+            add(K::paddle, 0);
+            add(K::table, end ^ 1);
+        }
+        add(K::floor, 0);
+        const int input = events.count;
+        while (events.count < 16) add(K::floor, 0);
+        CHECK(consumeContacts(rules, state, events, &legal).status == Status::Overflow);
+        CHECK(rules.score().points.a == unsigned(point) && rules.phase() == Phase::Ready);
+        CHECK(state.score[0] == point && events.count == 16);
+        CHECK(rules.lastRally().id == unsigned(point));
+        events.count = input + 1;
+        auto result = consumeContacts(rules, state, events, &legal);
+        CHECK(result.ok() && result.last.winner == left);
+        CHECK(events.count == input + (point == 10 ? 4 : 2));
+        CHECK(state.score[0] == point + 1 && rules.lastRally().id == unsigned(point + 1));
+    }
+    CHECK(state.phase == tt::Phase::match && state.games[0] == 1);
+
+    Match fresh;
+    state = {};
+    events = {};
+    add(K::serve, 0);
+    add(K::paddle, 0);
+    add(K::table, 0, 0.76);
+    events.items[1].tick = 1;
+    CHECK(consumeContacts(fresh, state, events, &legal).status == Status::BadContact);
+    events.items[1].tick = 0;
+    CHECK(consumeContacts(fresh, state, events, &legal).last.winner == right);
+    CHECK(state.score[1] == 1);
+    events.count = 1;
+    events.items[0].kind = K::paddle;
+    CHECK(consumeContacts(fresh, state, events).status == Status::InvalidSequence);
+    CHECK(!fresh.live() && state.score[1] == 1);
+}
+
 int main() {
+    contactBatch();
     tossTracking();
     expedite();
     integration();

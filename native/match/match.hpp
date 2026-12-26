@@ -236,8 +236,8 @@ private:
             break;
         case Phase::ReturnFlight:
             if (e.player != hitter_) return finish(e.tick, Reason::BadReturn, hitter_);
-            ++current_.returns;
             // Feed isn't a player's return. Only a legal landing completes one.
+            if (current_.strokes != 0) ++current_.returns;
             if (hitter_ == score_.server && ++current_.receiverReturns == 13 && score_.expedite)
                 return finish(e.tick, Reason::ReturnLimit, other(score_.server));
             phase_ = Phase::Playable;
