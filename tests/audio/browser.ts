@@ -232,3 +232,39 @@ export async function audienceDrift(rate = 48000) {
     mix.dispose()
   }
 }
+
+// The engine can release the next toss one second after a point.
+// Compare identical seeded crowd renders with and without a second serve.
+export async function nextServe() {
+  const rate = 48000
+  const render = async (serve: boolean) => {
+    const ctx = new OfflineAudioContext(2, rate * 3, rate)
+    const mix = createMix(ctx)
+    const reaction = { tick: 0, cue: 'applause', pan: 0, hard: false, gain: 0.39, rate: 1 } as const
+    mix.play(reaction)
+    const toss = ctx.suspend(1).then(() => {
+      if (serve) mix.hush()
+      return ctx.resume()
+    })
+    const fresh = ctx.suspend(2).then(() => {
+      mix.play({ ...reaction, tick: 480 })
+      return ctx.resume()
+    })
+    const [out] = await Promise.all([ctx.startRendering(), toss, fresh])
+    mix.dispose()
+    return out.getChannelData(0)
+  }
+  const control = await render(false)
+  const play = await render(true)
+  const energy = (x: Float32Array, from: number, to: number) =>
+    x.subarray(Math.round(from * rate), Math.round(to * rate)).reduce((s, a) => s + a * a, 0)
+  const change = (from: number, to: number) =>
+    10 * Math.log10(energy(play, from, to) / energy(control, from, to))
+  const before = change(0.4, 0.9)
+  const contact = change(1.32, 1.5)
+  const after = change(2.6, 2.98)
+  if (!(Math.abs(before) < 0.01 && contact < -8 && Math.abs(after) < 0.01)) {
+    throw new Error(JSON.stringify({ before, contact, after }))
+  }
+  return { before, contact, after }
+}

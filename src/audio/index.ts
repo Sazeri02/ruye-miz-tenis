@@ -84,6 +84,7 @@ export function createModule(ctx: StudioContext): AudioModule {
     },
     event(event, state) {
       advance(event.tick)
+      if (event.kind === 'serve') active()?.hush()
       const sound = court.event(event, state)
       if (sound) active()?.play(sound)
     },

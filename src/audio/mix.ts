@@ -59,6 +59,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   const buffers = new Map<string, AudioBuffer>()
   const voices = new Map<AudioBufferSourceNode, () => void>()
+  const reactions = new Set<GainNode>()
   // Independent round robins keep alternating racket/table patterns from
   // locking to one timbre per player. UI clicks never change a court voice.
   const next: Record<Cue, number> = { racket: 0, brush: 0, rim: 0, table: 0, floor: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
@@ -175,6 +176,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const variation = next[cue]++ % 5
     source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
+    if (cue === 'applause') reactions.add(fader)
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
     stereoPan.pan.value = pan
     source.connect(fader).connect(stereoPan).connect(channel)
@@ -188,6 +190,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const release = () => {
       source.onended = null
       source.disconnect()
+      reactions.delete(fader)
       fader.disconnect()
       stereoPan.disconnect()
       send?.disconnect()
@@ -213,6 +216,13 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       }
       param.linearRampToValueAtTime(Math.max(0, Math.min(1, level)), now + 0.005)
     }
+  }
+
+  // A fast restart can put the next toss under the previous applause.
+  // Fade only existing reactions. New scoring events keep their full level.
+  function hush() {
+    pending = undefined
+    for (const fader of reactions) fader.gain.setTargetAtTime(0, ctx.currentTime, 0.115)
   }
 
   function stopVoices() {
@@ -258,5 +268,5 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     clock.frame(tick, ctx.currentTime)
   }
 
-  return { play, frame, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
+  return { play, frame, hush, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
 }

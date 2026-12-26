@@ -37,3 +37,15 @@ within 0.001 dB of the idle level after settling. The 33 tests include
 let, long-rally and ready levels. Listening to the keyboard point gave
 clear contact transients and a mono peak of −13.2 dBFS, without page
 errors. Next check reaction overlap when a new serve starts after 1 s.
+
+## 4 · Fast restarts
+
+Applause ran through a second serve with 0 dB change. At a toss, dismiss
+queued applause and ease existing reaction gains toward zero with a 115 ms
+time constant. A paired Chromium nextServe() render reduced total crowd
+energy by 11.14 dB around the next strike. The initial response and a
+subsequent reaction were unchanged. The first device test pressed Space
+before input was re-enabled and did not serve. Repeating after ready
+triggered the fade at displayed tick 1232 and a blade source at 1324.
+Both exchanges were audible. The 33 tests and build passed with no browser
+errors. Next evaluate score pressure and match versus game reactions.
