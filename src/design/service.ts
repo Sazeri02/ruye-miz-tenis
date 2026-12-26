@@ -61,3 +61,31 @@ export function servicePatterns(points: readonly { won: boolean, service?: Servi
   }
   return { serving, receiving }
 }
+
+/** Track a concentrated opening pattern separately from recent rally stats. */
+export function createOpeningReview() {
+  const sides = [
+    { close: 0, unreturnedWins: 0 },
+    { close: 0, unreturnedWins: 0 },
+  ]
+  function record(sample: Service, winner: Side) {
+    if (sample.band !== 'close') return
+    const row = sides[sample.server]
+    row.close++
+    if (winner === sample.server && !sample.returned) row.unreturnedWins++
+  }
+
+  function read(winner: Side, played: number, nearWins: number) {
+    const { close, unreturnedWins } = sides[winner]
+    const wins = winner === 0 ? nearWins : played - nearWins
+    // Withhold a level change only when the match winner would have no
+    // point advantage outside these unreturned serves. Keep official totals.
+    if (unreturnedWins < 8 || unreturnedWins < close * 0.8 ||
+        2 * wins - played > unreturnedWins) return null
+    const cue = winner === 0
+      ? 'Your close serves often went unanswered. Try serving deeper and playing the next ball.'
+      : 'Work on close serves. Step in to receive, then recover before the next stroke.'
+    return { server: winner, close, unreturnedWins, cue }
+  }
+  return { record, read }
+}

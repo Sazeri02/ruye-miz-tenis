@@ -1,4 +1,4 @@
-import { createServiceTracker, servicePatterns, type Service } from './service'
+import { createOpeningReview, createServiceTracker, servicePatterns, type Service } from './service'
 import { createReturnObserver, shortZoneM } from './return'
 import type { Side, StudioEvent } from '../contracts'
 import { difficulties, type Difficulty } from './balance'
@@ -49,6 +49,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
   let current = newPoint()
   const observer = createReturnObserver()
   const services = createServiceTracker()
+  const openings = createOpeningReview()
   let lastPointTick = -1
   let played = 0
   let winsTotal = 0
@@ -81,7 +82,10 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
         break
       case 'point':
         lastPointTick = event.tick
-        if (service) current.service = service
+        if (service) {
+          current.service = service
+          openings.record(service, event.side)
+        }
         current.won = event.side === 0
         // Tick and winner fit exactly in a JS integer for a uint32 tick.
         if (played < maxPooledPoints) pointLog.push(2 * event.tick + event.side)
@@ -110,7 +114,8 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     } : null
     // A win on game count can coexist with a deficit on point count. Require
     // both the official result and this match's points to support the change.
-    const candidate = difficultySample && !repeated && !history.at(-1)?.suggested
+    const serviceAdvice = complete ? openings.read(wonMatch ? 0 : 1, played, winsTotal) : null
+    const candidate = difficultySample && !serviceAdvice && !repeated && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1
     const supported = candidate && sign * (2 * winsTotal - played) > 0 &&
@@ -138,7 +143,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
       played: points.length, wins, serving: split(0), receiving: split(1),
       returns, misses, shortFeeds, practice, complete, servicePatterns: servicePatterns(points),
       fullMatch: { played, wins: winsTotal },
-      difficultySample,
+      difficultySample, serviceAdvice,
       suggestedDifficulty: supported ? candidate : null,
     }
   }

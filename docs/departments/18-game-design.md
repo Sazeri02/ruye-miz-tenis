@@ -389,3 +389,15 @@ at 640×360 and 390×844, short aim plus Space, pause, confirmed restart
 and WASM replays. Both short serves won without a legal reply. The idle
 replay missed, and the commanded stroke landed outside its target.
 Next, check whether a repeated opening can distort a difficulty suggestion.
+
+## Service review 4 · Separate opening wins from rally skill
+
+A synthetic match split evenly on the other player's serve still suggested
+elite after 20 unanswered close serves. A mirrored trace suggested club.
+Added a full-match check to withhold changes where these points alone
+account for the advantage. Both tests now pass. Strong results elsewhere
+still allow a change. 81 tests, build, 1,728 WASM openings and 72 native
+matches passed. A pilot with four short-service matches won every service
+point. Two of the four still suggested elite on small remaining samples.
+Next, check uncertainty after separating those points and prevent their
+reuse in rematch advice.

@@ -285,3 +285,39 @@ test.each([0, 1] as const)('trace service bounces and the legal first reply from
     beyond: { played: 1, returned: 1, won: 1 },
   })
 })
+
+test.each([0, 1] as const)('a close-serve advantage alone cannot move difficulty for server %d', server => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (let i = 0; i < 20; i++) {
+    send('serve', server)
+    send('paddle', server)
+    send('table', server, sign)
+    send('table', other, -sign * 0.56)
+    send('paddle', other)
+    send('net', other)
+    send('point', server)
+    send('serve', other)
+    send('point', i % 2 ? 0 : 1)
+  }
+  expect(read().suggestedDifficulty).toBeNull()
+  send('match', server)
+  expect(read().fullMatch).toEqual({ played: 40, wins: server === 0 ? 30 : 10 })
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice).toMatchObject({ server, unreturnedWins: 20 })
+})
+
+test('strong results away from the serve still support moving up', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 20; i++) {
+    send('serve', 0)
+    send('table', 0, 0.96)
+    send('table', 1, -0.59)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 15 ? 0 : 1)
+  }
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBe('elite')
+})
