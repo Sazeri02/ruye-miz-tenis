@@ -155,3 +155,17 @@ it('never resumes the engine if presentation interrupts a queued launch', async 
   expect(calls).toEqual(['restart', 'present'])
   expect(career.active).toBeNull()
 })
+
+it('preserves the full event and round for menus with a separate round label', async () => {
+  const { installCareerMenu } = await import('../../src/career')
+  const { ctx, root } = setup()
+  const actions = { restart() {}, setPaused() {} }
+  const labels: string[] = []
+  const menu = installCareerMenu(ctx, actions, (_ctx, options) => {
+    if (options.eventTitle && options.round) labels.push(options.eventTitle, options.round)
+    return {}
+  }, { separateRound: true })
+  launchCareerMatch(root, actions)
+  expect(labels).toEqual(['River Open · Quarterfinal', 'Quarterfinal'])
+  menu.dispose!()
+})

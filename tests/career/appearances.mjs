@@ -58,12 +58,24 @@ try {
     const outcomes = []
     const driver = { input(c, s) { Object.assign(c, cpu.command(s)) } }
     career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
-    for (let week = 1; week <= 4; week++) {
+    const seeds = new Set()
+    for (let week = 1; week <= api.calendar.length; week++) {
+      if (career.state.week !== week) throw Error('Wrong week after settlement')
       career.trainPlan(['precision', 'rest'])
       for (let round = 0; round < 3; round++) {
         const binding = await prepareAppearance(career, observer, adapter, new AbortController().signal)
         const loop = createLoop(engine, [driver, observer, career], 0)
-        const match = api.launchCareerMatch(root, loop, binding)
+        let request
+        const match = api.launchCareerMatch(root, {
+          restart(seed, skill) {
+            request = { seed, skill }
+            loop.restart(seed)
+          },
+          setPaused: loop.setPaused
+        }, binding)
+        if (request.seed !== match.engineSeed || request.skill !== match.skill) throw Error('Launch request mismatch')
+        if (seeds.has(request.seed)) throw Error('Repeated match seed')
+        seeds.add(request.seed)
         if (match.engineSeed !== tournament.fixtureSeed(binding.matchId)) throw Error('Seed mismatch')
         if (match.names[0] !== 'Sia' || match.names[1] !== binding.fixture.opponent) throw Error('Names mismatch')
         let ticks = 0
@@ -80,9 +92,12 @@ try {
         if (!record.won) break
       }
     }
-    return { outcomes, other, rank: career.state.rank }
+    const replay = api.importCareer(career.backup())
+    if (JSON.stringify(replay.state) !== JSON.stringify(career.state)) throw Error('Season replay diverged')
+    return { outcomes, other, rank: career.state.rank, season: replay.state.season, stops: api.calendar.length }
   })
-  assert.equal(result.outcomes.filter(m => m.round === 0).length, 4)
+  assert.equal(result.season, 2)
+  assert.equal(result.outcomes.filter(m => m.round === 0).length, result.stops)
   for (const match of result.outcomes) assert.equal(Math.max(...match.games), 3)
   console.log(JSON.stringify(result))
 } finally {

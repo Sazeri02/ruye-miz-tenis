@@ -31,7 +31,8 @@ function onAirTitle(match: CareerMatch, width: number) {
 /** Alternative for a host that installs a new HUD per appearance. Use only
  * instead of the standard menu on the career route. One HUD owns all input. */
 export function installCareerMenu(ctx: StudioContext, actions: MatchActions,
-  install: (ctx: StudioContext, options: HudOptions) => StudioModule): StudioModule {
+  install: (ctx: StudioContext, options: HudOptions) => StudioModule,
+  layout: { separateRound?: boolean } = {}): StudioModule {
   const options = { actions, competition: false as const }
   if (careerHost(ctx.root)) throw new Error('Career host already attached')
   let hud = install(ctx, options)
@@ -43,7 +44,10 @@ export function installCareerMenu(ctx: StudioContext, actions: MatchActions,
       // An exhibition restart would silently discard this fixture's seed and
       // allow the result menu to start an unrelated match under the same names.
       const next = install(ctx, {
-        ...options, ...match, eventTitle: onAirTitle(match, ctx.canvas?.clientWidth ?? 900),
+        ...options, ...match,
+        // Newer HUDs put the full event title in the menu and use the round
+        // alone on court. Older HUDs share one short title in both places.
+        eventTitle: layout.separateRound ? match.eventTitle : onAirTitle(match, ctx.canvas?.clientWidth ?? 900),
         actions: { setPaused: value => actions.setPaused(value) }
       })
       hud.dispose?.()

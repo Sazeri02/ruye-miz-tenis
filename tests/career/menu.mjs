@@ -1,6 +1,5 @@
-// Integration fixture for architecture's installMatchMenu slot. Select the
-// proposed career installer on the Vite test server only. Requires a checkout
-// that imports ./tournamentHost from src/app/main.ts and gameplay WASM.
+// Verify both generations of the shared HUD on a test-only Vite slot.
+// Requires gameplay WASM and the UI module.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { testCareerHost } from './testHost.mjs'
@@ -27,12 +26,15 @@ try {
   assert.equal(await page.locator('.tt-hud').count(), 1)
   assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Sia Noor', 'Ines Valo'])
   const event = page.locator('.tt-event bdi')
-  assert.equal(await event.textContent(), 'River Open · QF')
+  const separate = await page.locator('.tt-event.tt-circuit').count() === 1
+  assert.equal(await event.textContent(), separate ? 'Quarterfinal' : 'River Open · QF')
+  if (separate) assert.equal(await page.locator('.tt-event').getAttribute('title'), 'River Open · Quarterfinal')
   assert.ok(await event.evaluate(el => el.clientWidth >= el.scrollWidth))
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'hud.png' })
   await page.keyboard.press('Escape')
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
   assert.deepEqual(await page.locator('.tt-menu tbody th').allTextContents(), ['Sia Noor', 'Ines Valo'])
+  if (separate) assert.equal(await page.locator('.tt-menu .tt-kicker').innerText().then(t => t.toLowerCase()), 'river open · quarterfinal')
   assert.equal(await page.getByRole('button', { name: 'Restart match' }).count(), 0)
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'paused.png' })
   await page.setViewportSize({ width: 390, height: 844 })
