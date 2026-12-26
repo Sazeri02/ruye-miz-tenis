@@ -65,8 +65,10 @@ With guidance enabled and practice inactive, `read().match` exposes results for 
 last 32 official points. Split by server only when the serve event was observed.
 Count missed or faulted returns only after a playable near-side bounce. Six points
 and six observed opportunities are the minimum for a drill recommendation.
-Frequent losses on the return lead to depth work. Sustained exchanges lead to
-switching direction. Otherwise the player can work on touch.
+If three or more short feeds cause misses, they account for most misses and
+at least half of short feeds were missed, suggest touch first. Other frequent
+misses lead to depth work. Sustained exchanges lead to switching direction.
+Withhold a suggestion if none of these patterns is present.
 
 After a match event, suggest at most one difficulty step when at least 20 points
 have been recorded and a Wilson interval (z = 2.24) for the full match win share excludes

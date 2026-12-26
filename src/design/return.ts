@@ -1,12 +1,16 @@
 import type { StudioEvent } from '../contracts'
 
+export const shortZoneM = 0.48
+
 /** Single source of truth for a near-side return in practice and match analysis. */
 export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
+  let feedDepthM = 0
+
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    return outcome
+    return { ...outcome, feedDepthM }
   }
 
   function observe(event: StudioEvent) {
@@ -27,7 +31,10 @@ export function createReturnObserver() {
         }
         if (z > 0) {
           if (stage === 'received') return finish({ kind: 'miss' } as const)
-          if (stage === 'incoming') stage = 'received'
+          if (stage === 'incoming') {
+            stage = 'received'
+            feedDepthM = z
+          }
         }
         return
       }

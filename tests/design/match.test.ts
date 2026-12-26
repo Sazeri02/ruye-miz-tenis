@@ -91,3 +91,43 @@ test('practice advice requires six observed opportunities and addresses repeat m
   }
   expect(read().practice).toBe('depth')
 })
+
+test('a run of short-feed misses recommends touch instead of deep targets', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    send('serve', 1)
+    send('table', 1, -0.63)
+    send('table', 1, 0.35)
+    send('table', 1, 0.87)
+    send('point', 1)
+  }
+  expect(read().practice).toBe('touch')
+  expect(read().shortFeeds).toEqual({ played: 6, misses: 6 })
+})
+
+test('clean one-shot wins alone do not imply weak touch', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    send('paddle', 1)
+    send('table', 1, 1)
+    send('paddle', 0)
+    send('table', 0, -1)
+    send('point', 0)
+  }
+  expect(read().practice).toBeNull()
+})
+
+test('sustained exchanges without repeated misses suggest changing direction', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    for (let n = 0; n < 3; n++) {
+      send('paddle', 1)
+      send('table', 1, 0.48)
+      send('paddle', 0)
+      send('table', 0, -1)
+    }
+    send('point', 0)
+  }
+  expect(read().practice).toBe('switch')
+  expect(read().shortFeeds).toEqual({ played: 18, misses: 0 })
+})

@@ -1,5 +1,5 @@
 import { createPlacementReview } from './placement'
-import { createReturnObserver } from './return'
+import { createReturnObserver, shortZoneM } from './return'
 import { TABLE, type StudioEvent } from '../contracts'
 import type { DesignSettings } from './balance'
 
@@ -26,7 +26,7 @@ const blockSize = 10
 export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness']): Target {
   switch (drill) {
     case 'depth': return { minX: -0.52, maxX: 0.52, minZ: -end, maxZ: -0.81 }
-    case 'touch': return { minX: -side, maxX: side, minZ: -0.48, maxZ: 0 }
+    case 'touch': return { minX: -side, maxX: side, minZ: -shortZoneM, maxZ: 0 }
     case 'switch': {
       const right = (attempt % 2 === 0) === (hand === 'right')
       return { minX: right ? 0.19 : -side, maxX: right ? side : -0.19, minZ: -end, maxZ: -0.72 }

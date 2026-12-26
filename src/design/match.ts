@@ -1,4 +1,4 @@
-import { createReturnObserver } from './return'
+import { createReturnObserver, shortZoneM } from './return'
 import type { Side, StudioEvent } from '../contracts'
 import { difficulties, type Difficulty } from './balance'
 import type { Drill } from './practice'
@@ -8,6 +8,8 @@ interface Point {
   won: boolean
   returns: number
   missed: boolean
+  shortFeeds: number
+  shortMisses: number
 }
 
 const windowSize = 32
@@ -26,7 +28,7 @@ function recommend(level: Difficulty, wins: number, count: number): Difficulty |
 }
 
 function newPoint(server?: Side): Point {
-  return { server, won: false, returns: 0, missed: false }
+  return { server, won: false, returns: 0, missed: false, shortFeeds: 0, shortMisses: 0 }
 }
 
 /** Read-only match review. Report the last 32 point events, not a shadow scoreboard. */
@@ -46,6 +48,10 @@ export function createMatchReview() {
       return
     }
     const outcome = observer.observe(event)
+    if (outcome && outcome.feedDepthM <= shortZoneM) {
+      current.shortFeeds++
+      if (outcome.kind !== 'landed') current.shortMisses++
+    }
     if (outcome?.kind === 'landed') current.returns++
     else if (outcome) current.missed = true
     switch (event.kind) {
@@ -73,12 +79,21 @@ export function createMatchReview() {
       const subset = points.filter(p => p.server === side)
       return { played: subset.length, won: subset.filter(p => p.won).length }
     }
-    const practice: Drill | null = points.length < 6 || returns + misses < 6 ? null
-      : misses >= points.length / 2 ? 'depth'
-      : returns >= points.length * 2 ? 'switch' : 'touch'
+    const shortFeeds = {
+      played: points.reduce((sum, p) => sum + p.shortFeeds, 0),
+      misses: points.reduce((sum, p) => sum + p.shortMisses, 0),
+    }
+    const strugglingShort = shortFeeds.misses >= 3 && shortFeeds.misses > misses / 2
+      && shortFeeds.misses >= shortFeeds.played / 2
+    let practice: Drill | null = null
+    if (points.length >= 6 && returns + misses >= 6) {
+      if (strugglingShort) practice = 'touch'
+      else if (misses >= points.length / 2) practice = 'depth'
+      else if (returns >= points.length * 2) practice = 'switch'
+    }
     return {
       played: points.length, wins, serving: split(0), receiving: split(1),
-      returns, misses, practice, complete,
+      returns, misses, shortFeeds, practice, complete,
       fullMatch: { played, wins: winsTotal },
       suggestedDifficulty: complete ? recommend(level, winsTotal, played) : null,
     }

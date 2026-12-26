@@ -87,3 +87,13 @@ for resistance to outliers. Synthetic blocks recovered short, left, right and
 deep offsets of 20, 10, 20 and 25 cm respectively. A left/right tie returned
 no diagnosis. All 30 tests, production build and Chromium checks passed, including
 a 23 cm short block. Next, assess short-feed versus deep-feed recommendations.
+
+## 9 · Select a drill from observed feeds
+
+At f028626 six missed short serves suggested depth, and six clean one-shot wins
+suggested touch. Three regression tests failed. Capture the first near-side
+bounce depth for each feed, require repeated short-feed misses before suggesting
+touch and suppress advice with insufficient evidence. The revised traces returned
+touch and no suggestion respectively. A third trace counted all 18 short feeds
+without a miss and suggested switching. All 33 tests, build and browser fixture
+passed. Next, replay a native trace to check observer assumptions.
