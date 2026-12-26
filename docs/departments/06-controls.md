@@ -137,3 +137,7 @@ At 0766b14, losing WebGL context mid-service left the panel active. On restorati
 ### Iteration 25 · Service reliability, cycle 10
 
 At 6d426f4 a connected idle pad in slot zero suppressed an entire slot-one service in the integrated game. Read the first deliberate transition after a neutral observation when the selected controller is idle. Preserve held-button ownership through release and respect explicit slot selection. The two-pad fixture now uses independent arrays for both devices. All 47 controls tests and both TypeScript builds passed. Chromium with CONTROLS_PAD=1 and CONTROLS_CONTEXT=1 sent exactly one keyboard serve after context recovery and a second-slot service with aim (-0.88, -0.88) and spin -1 in the separate gamepad run. The UI menu's first-controller policy remains outside gameplay controls. Next check handoff during a queued event and analog input across suspension.
+
+### Iteration 26 · Service reliability, cycle 11
+
+At 770e57e two equally pressed triggers masked one another when the menu closed. Releasing one leaked +0.4 spin to the engine without a new pull. Rearm both independently at the configured dead zone. In Chromium with the real Wasm release, the same sequence now sent zero. One legal keyboard serve and one slot-one gamepad serve reached rally with spin -1 in separate runs. Both release orders, independent fresh pulls, all 48 controls tests and both builds passed. Next measure whether the signed service command yields distinct spin directions at native contact.

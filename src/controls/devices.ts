@@ -75,7 +75,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
   let current: string | undefined;
   const idle = new Set<string>();
   let lastPoll = 0;
-  let blockMove = false, blockAim = false, blockTrim = false;
+  let blockMove = false, blockAim = false, blockLeft = false, blockRight = false;
   const held = new Set<string>();
   // Process placement and precision first, independent of button numbering.
   const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
@@ -100,7 +100,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;
     lastPoll = 0;
-    blockMove = blockAim = blockTrim = false;
+    blockMove = blockAim = blockLeft = blockRight = false;
     held.clear();
   }
   function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
@@ -127,7 +127,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       current = key;
       held.clear();
       lastPoll = 0;
-      blockMove = blockAim = blockTrim = false;
+      blockMove = blockAim = blockLeft = blockRight = false;
     }
     // A controller timestamp describes the latest reading. A changed button can
     // only be newer than the previous poll. Fall back on clocks that do not advance.
@@ -136,16 +136,19 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     lastPoll = time;
     const move = { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) };
     const aim = { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) };
-    const trim = trigger(pad, 7) - trigger(pad, 6);
+    const left = trigger(pad, 6), right = trigger(pad, 7);
     // A held menu stick can otherwise make the athlete take an unintended step.
     // Neutralize only the controls active at dismissal, leaving the others usable.
     const dead = input.tuning.deadZone;
     blockMove = (resuming || blockMove) && Math.hypot(move.x, move.y) > dead;
     blockAim = (resuming || blockAim) && Math.hypot(aim.x, aim.y) > dead;
-    blockTrim = (resuming || blockTrim) && Math.abs(trim) > 0.05;
+    // Equal trigger pressure still represents two held controls.
+    blockLeft = (resuming || blockLeft) && left > 0;
+    blockRight = (resuming || blockRight) && right > 0;
+    const trim = (blockRight ? 0 : right) - (blockLeft ? 0 : left);
     if (blockMove) move.x = move.y = 0;
     if (blockAim) aim.x = aim.y = 0;
-    input.analog('gamepad', move, aim, blockTrim ? 0 : trim, observed);
+    input.analog('gamepad', move, aim, trim, observed);
     for (const [id, action] of bindings) {
       const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);

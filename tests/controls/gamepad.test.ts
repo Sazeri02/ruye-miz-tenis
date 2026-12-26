@@ -136,3 +136,18 @@ it('ignores drift and held connections, and honors pinned slots', () => {
     expect(p.sample(30).move.x).toBe(index === undefined ? 1 : 0);
   }
 });
+
+it('rearms simultaneous menu triggers separately and accepts a new pull', () => {
+  for (const first of [6, 7]) {
+    const p = new PlayerInput();
+    const pad = gamepadReader(p);
+    pad.poll([sample([6, 7])], 0, true);
+    pad.poll([sample([first])], 10);
+    expect(p.sample(10).trim).toBe(0);
+    pad.poll([sample([6, 7])], 20);
+    expect(p.sample(20).trim).toBe(first === 6 ? 1 : -1);
+    pad.poll([sample([])], 30);
+    pad.poll([sample([first])], 40);
+    expect(p.sample(40).trim).toBe(first === 6 ? -1 : 1);
+  }
+});

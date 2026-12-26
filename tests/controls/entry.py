@@ -96,7 +96,15 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.length === start")
     else:
         assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
+    # Matched triggers cancel numerically. Both still need to rearm independently.
+    p.evaluate("pad.buttons[6]=pad.buttons[7]={pressed:true,value:1}")
     p.keyboard.press("Escape")
+    advance()
+    p.evaluate("pad.buttons[6]={pressed:false,value:0}")
+    advance()
+    print("After menu, remaining trigger spin", p.evaluate("calls.at(-1).args[5]"))
+    assert p.evaluate("calls.at(-1).args[5] === 0")
+    p.evaluate("pad.buttons=[]")
     p.evaluate("() => { for (const e of edges) document.body.dispatchEvent(e) }")
     advance()
     assert p.evaluate("calls.every(c => !c.args[7])"), "a pre-menu release started play"
