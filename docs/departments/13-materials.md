@@ -196,3 +196,9 @@ The first variant passed 397 tests with two skips and both entry views. The revi
 The visible loop detail in a macro view disappeared under the mip filter in reaction framing. Added lower-frequency, lengthwise yarn variation coupled to roughness. Tested the actual athletes under the studio light banks. In a 44 × 28 region of the red sleeve at (570,344), mean absolute red deviation from the two vertical neighbours' average grew from 1.18 to 2.53 levels while mean red moved from 181.49 to 182.12. On the blue reaction panel at (370,359), the same blue-channel measure changed 1.19 → 1.67 and mean blue moved less than one level. Both shirt colours remained within the six-level tier limit in the folded-panel tests.
 
 The production build, 397 tests with two skips, entry ticks 176/448 with pause and restart, and 22 WebGL checks passed. Rechecked both athlete reactions and the contact framing. Next, compare the host paddle with the library rubber on the same geometry.
+
+## Integrated finishes 4 · racket face
+
+The old repeated rubber tile read as a uniform panel in the contact replay. One UV island now spans one blade with a smoother elliptical strike zone and restrained variations around the rim. Borrow both rubbers and the handle finish through `paddleFinish(library)`. In the 960×540 production contact fixture, the red-channel standard deviation over x463–502, y240–300 increased from 1.47 to 2.46 levels, with mean 143.2 → 150.0 (host solid red 154.3). The edge and hand remained separate. The fixture's `equipment` switch borrows the materials and restores the original meshes before teardown. The app's paddle factory still supplies its own surfaces.
+
+399 tests passed, two skipped. Build and both entry sizes passed with pause and restart. The contact fixture measured 67.7% lit, no white clipping. Next check the arena inlay and coated paint against both host venues.

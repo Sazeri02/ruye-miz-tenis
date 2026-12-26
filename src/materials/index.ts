@@ -35,7 +35,7 @@ const recipes: Record<Surface, Recipe> = {
   skin:    { color: 0xc68560, roughness: 0.60, bump: 0.19, repeat: [6, 4] },
   hair:    { color: 0x372720, roughness: 0.52, bump: 0.22, repeat: [5, 1] },
   eye:     { color: 0xffffff, roughness: 0.18, bump: 0,    repeat: [1, 1] },
-  rubber:  { color: 0xbf1626, roughness: 0.59, bump: 0.06, repeat: [4, 4] },
+  rubber:  { color: 0xc91a29, roughness: 0.62, bump: 0.08, repeat: [1, 1] },
   wood:    { color: 0xe0af72, roughness: 0.55, bump: 0.12, repeat: [2, 1] },
   ball:    { color: 0xf9f7ef, roughness: 0.46, bump: 0.02, repeat: [1, 1] },
   table:   { color: 0x174e72, roughness: 0.67, bump: 0.03, repeat: [14, 25] },
@@ -261,3 +261,13 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
 
 export { courtFinish, courtPalettes, type CourtPalette } from './court';
 export { hairTangents } from './groom';
+
+/** Shared paddle surfaces. Each face needs one UV island spanning the sheet.
+ * The host retains ownership of geometry, grip orientation and edge tape. */
+export function paddleFinish(library: MaterialLibrary) {
+  return {
+    wood: library.get('wood'),
+    red: library.get('rubber'),
+    black: library.get('rubber', 0x19171a),
+  };
+}

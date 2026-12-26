@@ -238,10 +238,17 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           rough = 0.96 - 0.16 * loop + 0.035 * grain - 0.04 * yarn;
           break;
         }
-        case 'rubber':
-          value = 246 + 7 * grain + 7 * patch;
-          rough = 0.86 + grain * 0.14 + patch * 0.12;
+        case 'rubber': {
+          // A pressed sheet is one UV island. Repeated strikes polish the
+          // central oval more than the outer margin. Keep the edge matte.
+          const x = (u - 0.49) * 2.55, y = (v - 0.52) * 2.3;
+          const polish = 1 - ramp(0.06, 1, x * x + y * y + 0.24 * patch);
+          const dust = field(u, v, 37, 43, seed + 18) - 0.5;
+          value = 246 + 10 * grain + 12 * patch + 9 * dust - 4 * polish;
+          height = grain * 0.26 + dust * 0.43;
+          rough = 0.95 + grain * 0.06 + dust * 0.08 - 0.18 * polish;
           break;
+        }
         case 'floor': {
           // Keep embossing in the normal response. Large albedo differences
           // produce obvious tiles when viewed across a full court.

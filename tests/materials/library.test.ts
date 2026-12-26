@@ -415,3 +415,24 @@ it('upgrades projected skin to UV skin without changing the live relief', () => 
   face.dispose();
   reference.dispose();
 });
+
+it.each(['medium', 'high'] as const)('keeps the %s rubber centre smoother than its rim', async quality => {
+  const { paddleFinish } = await import('../../src/materials');
+  const lib = createMaterialLibrary({ quality });
+  const { wood, red, black } = paddleFinish(lib);
+  expect(red.map).toBe(black.map);
+  expect(red.map!.repeat.toArray()).toEqual([1, 1]);
+  expect(wood.map).not.toBe(red.map);
+  const { width, height, data } = (red.roughnessMap as DataTexture).image;
+  const centre = [], edge = [];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const r = Math.hypot((x + 0.5) / width - 0.5, (y + 0.5) / height - 0.5);
+    const roughness = data[2 * (y * width + x) + 1] * red.roughness / 255;
+    if (r < 0.1) centre.push(roughness);
+    if (r > 0.44 && r < 0.49) edge.push(roughness);
+  }
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  expect(mean(centre)).toBeGreaterThan(0.42);
+  expect(mean(edge) - mean(centre)).toBeGreaterThan(0.08);
+  lib.dispose();
+});

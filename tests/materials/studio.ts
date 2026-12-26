@@ -1,9 +1,9 @@
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { loadEngine } from '../../src/app/engine';
 import { matchBall } from '../../src/app/matchBall';
 import { paddles } from '../../src/app/paddles';
 import { createModule as createRender } from '../../src/render';
-import { createModule as createLibrary } from '../../src/materials';
+import { createModule as createLibrary, paddleFinish } from '../../src/materials';
 import { createModule as createArena } from '../../src/arena';
 import { createModule as createLighting } from '../../src/lighting';
 import { createModule as createAnimation } from '../../src/animation';
@@ -30,6 +30,23 @@ const animation = createAnimation(ctx);
 const characters = createCharacters(ctx);
 const cloth = createCloth(ctx);
 const rackets = paddles(ctx);
+// Opt-in fixture only. Keep the host's meshes, UVs, inlay shader, lights
+// and transforms. Surface ownership remains with the original modules.
+const restore: Array<() => void> = [];
+if (params.has('equipment')) {
+  const { wood, red, black } = paddleFinish(library);
+  const finishes = [wood, red, black, wood];
+  for (const side of [0, 1]) {
+    const paddle = scene.getObjectByName('Match paddle ' + side);
+    finishes.forEach((finish, index) => {
+      const part = paddle?.children[index];
+      if (!(part instanceof Mesh)) throw new Error('Match paddle layout changed');
+      const original = part.material;
+      part.material = finish;
+      restore.push(() => { part.material = original; });
+    });
+  }
+}
 const modules: StudioModule[] = [render, library, ball, arena, lighting, animation, characters, cloth, rackets];
 for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
 let state = engine.reset(0);
@@ -54,6 +71,7 @@ if (params.has('moisture')) library.setMoisture(Number(params.get('moisture')));
 render.present();
 canvas.dataset.ready = library.quality;
 window.addEventListener('pagehide', () => {
+  for (const reset of restore) reset();
   for (const module of modules.reverse()) module.dispose?.();
   renderer.dispose();
 }, { once: true });
