@@ -195,10 +195,19 @@ def track(path, start, stop, diameter, blur=False, continuity=False):
                 elif found:
                     state = "ambiguous"
             if continuity:
+                if history and pts - history[-1][0] > 0.125:
+                    history = []
+                    fields, state = ("",) * 5, "gap"
                 if state == "ambiguous" and len(history) == 2:
                     selected = gate(history, pts, found, diameter)
                     if selected is not None:
                         fields, state = selected, "gated"
+                elif (
+                    fields[0] != ""
+                    and len(history) == 2
+                    and gate(history, pts, [fields], diameter) is None
+                ):
+                    fields, state = ("",) * 5, "discontinuity"
                 if fields[0] != "":
                     history = [*history[-1:], (pts, fields[:2])]
                 else:

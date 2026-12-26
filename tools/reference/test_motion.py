@@ -18,15 +18,18 @@ def sample(x, blur=0):
     return cv2.blur(im, (blur + 1, 1))
 
 
-def capture(images, *options):
+def capture(images, *options, pts=None):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "generated.mkv"
         with av.open(str(path), mode="w") as out:
             stream = out.add_stream("ffv1", rate=25)
             c = stream.codec_context
             c.width, c.height, c.pix_fmt = 320, 96, "gray"
-            for im in images:
-                out.mux(stream.encode(av.VideoFrame.from_ndarray(im, format="gray")))
+            for i, im in enumerate(images):
+                frame = av.VideoFrame.from_ndarray(im, format="gray")
+                if pts:
+                    frame.pts = pts[i]
+                out.mux(stream.encode(frame))
             out.mux(stream.encode())
         csv_text = run_cli(
             "track.py", path, "0", str(len(images) - 1), "--diameter", "6", *options
@@ -66,6 +69,17 @@ class MotionTest(unittest.TestCase):
         history = [(0, (0, 5)), (40, (10, 5))]
         self.assertIsNone(gate(history, 80, [(16, 5), (24, 5)], 6))
         self.assertEqual(gate(history, 120, [(20, 5), (30, 5)], 6), (30, 5))
+
+    def test_discontinuity(self):
+        images = [sample(x) for x in [30, 50, 70, 260, 110, 130]]
+        rows = capture(images, "--continuity")
+        self.assertEqual(rows[3]["state"], "discontinuity")
+        self.assertEqual(rows[3]["u"], "")
+        self.assertEqual(rows[4]["u"], "110.0")
+        rows = capture(images, "--continuity", pts=[0, 1, 2, 10, 11, 12])
+        self.assertEqual(rows[3]["state"], "gap")
+        self.assertEqual(rows[3]["u"], "")
+        self.assertEqual(rows[4]["u"], "110.0")
 
     def test_slow(self):
         xs = [80, 81, 83, 86, 91, 98, 97, 95, 92, 87, 80]

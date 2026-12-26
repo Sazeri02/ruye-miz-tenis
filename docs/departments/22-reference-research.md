@@ -184,3 +184,12 @@ the frame. Optional short-flight continuity recovered the four unique
 candidates in the predicted neighborhood. Three motion tests pass, including
 an unresolved tie and a doubled inter-frame time. Next, test what happens
 when only the distractor remains and the actual ball is hidden.
+
+## Motion review 04 · Distractor during occlusion
+
+The synthetic ball was hidden at expected x = 90, but the tracker output a
+lone unrelated highlight at x = 260. Added an explicit discontinuity state
+and guarded against a long clock gap. Four motion tests pass. The outlier
+and a separate 320 ms gap stayed blank. The next real detection at x = 110
+was available for review. Next, challenge the detector at the observed
+broadcast scale of roughly three pixels per ball.

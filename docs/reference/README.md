@@ -146,3 +146,8 @@ one expected diameter of a constant-velocity prediction. A `gated` location
 is still an observed blob. Neither ambiguous candidates nor missing samples
 are filled with forecast positions. Restart the reviewed range at a cut,
 bounce, or stroke. The predictor does not model deflections.
+
+With continuity active, a lone outlier after two measurements is a
+`discontinuity`. An interval over 125 ms following a measurement triggers
+`gap`. Both leave coordinates blank and reset history. Review detections after
+a reset, especially in clutter. A new first detection remains unverified.
