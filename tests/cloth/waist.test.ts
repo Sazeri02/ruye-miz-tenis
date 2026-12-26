@@ -1,3 +1,4 @@
+import { Vector3 } from 'three'
 import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
 import { bindGarment } from '../../src/cloth'
@@ -50,5 +51,30 @@ it.each(['match','compact'] as const)('covers the posed %s waistband through a l
   upper.dispose()
   lower.dispose()
   expect(jersey.geometry).toBe(source)
+  actor.dispose()
+})
+
+it.each(['match','compact'] as const)('bounds %s vertical waist strain on a deep planted turn', detail => {
+  const actor = createAthlete(0,detail)
+  const { jersey } = actor.meshes
+  const upper = bindGarment(jersey,'jersey')
+  const p = jersey.geometry.getAttribute('position')
+  const stride = detail === 'match' ? 25 : 17
+  const a = new Vector3(), b = new Vector3()
+  const lengths = Array.from({length: stride*9}, (_,i) =>
+    a.fromBufferAttribute(p,i).distanceTo(b.fromBufferAttribute(p,i+stride)))
+  let maximum = 0
+  for (let i = 0; i < 40; i++) {
+    const t = i/30
+    actor.bones.spine.rotation.set(-0.34-0.19*Math.cos(9*t),0.32*Math.sin(t*4),0.18*Math.sin(t*8))
+    actor.root.updateMatrixWorld(true)
+    // Isolate skinning from the inertia already checked above.
+    for (let j = 2*stride; j < lengths.length; j++) {
+      const length = jersey.getVertexPosition(j,a).distanceTo(jersey.getVertexPosition(j+stride,b))
+      maximum = Math.max(maximum,Math.abs(length/lengths[j]-1))
+    }
+  }
+  expect(maximum).toBeLessThan(0.45)
+  upper.dispose()
   actor.dispose()
 })

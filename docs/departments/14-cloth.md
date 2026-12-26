@@ -668,6 +668,18 @@ app interval. Read `data-tick` and `data-audit` on the canvas.
     a live binding. Build and 65 tests passed. Next, smooth the strong
     contraction at the transition to spinal motion in the side view.
 
+57. The first hip transition contracted one row to 23.7% of its
+    original spacing in a planted lean. A wider linear blend starting
+    too low reintroduced up to 3.81 mm intrusion in a stress test.
+    Start 2 mm above the waistband, limit spinal influence over
+    188 mm and use the mean row height. In the 40-pose match check,
+    the minimum spacing is now 58.6% across rows two through eight.
+    Both detail tests also include the row above and bound all
+    longitudinal changes below 45%. Build and 67 tests passed.
+    Browser side view shows a softer transition, front shows no
+    patch, and the smallest top-edge gap in the four camera runs
+    was 6.09 mm. Next, check the interior of the belt strip.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the

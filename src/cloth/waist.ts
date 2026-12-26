@@ -66,8 +66,8 @@ export function seatHem(mesh: Mesh, upper: BufferGeometry, lower: BufferGeometry
   // around each row. Validate all rows before modifying any of them.
   let stride = 0
   while (stride < uv.count && uv.getY(stride) === 0) stride++
-  if ((stride !== 17 && stride !== 25) || uv.count < 8*stride) return
-  for (let row = 0; row < 8; row++) {
+  if ((stride !== 17 && stride !== 25) || uv.count < 9*stride) return
+  for (let row = 0; row < 9; row++) {
     const start = row*stride
     if (Math.abs(uv.getY(start) - row/26) > 1e-6) return
     for (let col = 0; col < stride; col++) {
@@ -85,11 +85,16 @@ export function seatHem(mesh: Mesh, upper: BufferGeometry, lower: BufferGeometry
     if (band.position.getY(i) < top - 0.04) continue
     if (band.skinIndex.getX(i) !== hip || band.skinWeight.getX(i) !== 1) return
   }
-  for (let i = 0; i < 8*stride; i++) {
-    const y = position.getY(i)
-    if (y < top - 0.065 || y > top + 0.128) continue
-    const u = Math.max(0, (y - top - 0.008) / 0.12)
-    const w = skinWeight.getY(i) * u*u*(3 - 2*u)
-    skinWeight.setXY(i,1-w,w)
+  // Limit the change of weight per metre, distributing the load over
+  // the trunk. Use the centre height of each ring to avoid introducing
+  // extra strain where the edge was sculpted higher or lower.
+  const start = top + 0.002
+  for (let row = 0; row < 9; row++) {
+    const offset = row*stride
+    let height = 0
+    for (let col = 0; col < stride-1; col++) height += position.getY(offset+col)
+    height /= stride-1
+    const w = Math.min(skinWeight.getY(offset), Math.max(0, (height-start)/0.188))
+    for (let i = offset; i < offset+stride; i++) skinWeight.setXY(i,1-w,w)
   }
 }
