@@ -255,3 +255,7 @@ Through the native review adapter the ball moved 33.50 mm along Z between ticks 
 ## Cycle 6 · Frozen emissions
 
 Holding the native contact frame for nine presentations increased instance matrix version every frame even though no particle moved. Reuse the sample until source time changes or a new emission arrives. Nine version increments became one. All eighteen before and after captures matched byte for byte. Inspected the held angle. Twenty-five tests and TypeScript passed, including a 120-frame hold, a second emission at the same tick, expiry and a backwards seek. Next turn the native point sequence into a repeatable browser check.
+
+## Cycle 7 · Native regression
+
+The earlier timing checks depended on a scratch runner. After a WASM build, run `node tests/vfx/browser.mjs --review` to open the real entry, check both motion preferences, then isolate a separate engine in the same browser. Record a point, select the final stroke and read the rendered 48×48 region under court lighting. The contact and two holds at tick 314 showed zero changed samples, the 338 follow showed ten at peak eleven, and the repeated hold matched exactly. TypeScript and 25 VFX tests passed. The inspected approach, contact and follow views exposed the next gap, absent athlete and paddle occluders in this fixture. Add the host rig and equipment.
