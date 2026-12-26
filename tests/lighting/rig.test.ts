@@ -84,7 +84,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(114)
+    expect(contacts.geometry.drawRange.count).toBe(138)
     rig.dispose!()
   }
 })
@@ -732,4 +732,36 @@ it('aligns the four lamp arrays to the incident rays used on seating', () => {
     expect(normal.x * centre.x + normal.z * centre.z).toBeGreaterThan(2)
   }
   release()
+})
+
+it('projects the calf between the ankle and knee and follows a bent leg', () => {
+  const scene = new Scene()
+  const root = new Group(), foot = new Bone(), knee = new Bone()
+  root.name = 'athlete-0'
+  knee.name = 'leftLowerLeg'
+  foot.name = 'leftFoot'
+  root.add(knee, foot)
+  scene.add(root)
+  knee.position.set(0.1, 0.48, 1.78)
+  foot.position.set(0, 0.09, 2.1)
+  const contacts = soleContacts()
+  const sample = (mapped = false) => {
+    scene.updateMatrixWorld()
+    contacts.sample(scene, mapped)
+    return contacts.calves[0].clone()
+  }
+  const planted = sample()
+  expect(planted.x).toBeLessThan(0)
+  expect(planted.y).toBeGreaterThan(knee.position.z)
+  expect(planted.y).toBeLessThan(foot.position.z)
+  expect(planted.w).toBeGreaterThan(0.09)
+  expect(sample(true).w).toBeLessThan(planted.w)
+  knee.position.x += 0.2
+  expect(sample().x - planted.x).toBeGreaterThan(0.08)
+  root.position.y += 0.3
+  const airborne = sample()
+  expect(airborne.z).toBeGreaterThan(planted.z)
+  expect(airborne.w).toBeLessThan(planted.w)
+  root.visible = false
+  expect(sample().length()).toBe(0)
 })

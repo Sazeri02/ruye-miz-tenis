@@ -10,8 +10,8 @@ export function contactShadows(parent: Group) {
   const feet = soleContacts()
   const blades = bladeContacts()
   const geometry = new BufferGeometry()
-  const positions = new BufferAttribute(new Float32Array(19 * 4 * 3), 3).setUsage(DynamicDrawUsage)
-  const profile = new BufferAttribute(new Float32Array(19 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  const positions = new BufferAttribute(new Float32Array(23 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  const profile = new BufferAttribute(new Float32Array(23 * 4 * 3), 3).setUsage(DynamicDrawUsage)
   geometry.setAttribute('position', positions)
   geometry.setAttribute('profile', profile)
   const indices = []
@@ -27,7 +27,7 @@ export function contactShadows(parent: Group) {
       keyShare: { value: 0.65 },
       soles: { value: feet.soles },
       pivot: { value: feet.pivot },
-      bodies: { value: feet.bodies },
+      bodies: { value: [...feet.bodies, ...feet.calves] },
       patches: { value: [...blades.patches, ...feet.palms] },
       axes: { value: [...blades.axes, ...feet.axes] },
     },
@@ -37,7 +37,7 @@ export function contactShadows(parent: Group) {
       attribute vec3 profile;
       uniform vec4 soles[4];
       uniform vec4 pivot;
-      uniform vec4 bodies[4];
+      uniform vec4 bodies[8];
       uniform vec4 patches[6];
       uniform vec4 axes[6];
       uniform vec2 halfTable;
@@ -46,8 +46,8 @@ export function contactShadows(parent: Group) {
       void main() {
         vProfile = profile;
         vec3 local = position;
-        if (profile.z >= 9.) {
-          int i = int(profile.z) - 9;
+        if (profile.z >= 13.) {
+          int i = int(profile.z) - 13;
           vec4 ellipse = patches[i];
           vec4 axis = axes[i];
           local.xz = clamp(ellipse.xy + profile.xy * ellipse.z, -halfTable, halfTable);
@@ -143,11 +143,13 @@ export function contactShadows(parent: Group) {
 
   // Blade and hand contacts follow the final pose independently. The vertex
   // shader clips its receiver and recomputes UVs at the clipped locations.
-  for (let i = 0; i < 6; i++) quad(36 + 4 * i, 0, 0, 0.5, 0.5, i + 9, true)
+  for (let i = 0; i < 6; i++) quad(36 + 4 * i, 0, 0, 0.5, 0.5, i + 13, true)
 
   // Broad indirect shading survives the narrower mapped silhouette.
   // Missing joints collapse their quads without another draw.
   for (let i = 0; i < 4; i++) quad(60 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
+
+  for (let i = 0; i < 4; i++) quad(76 + 4 * i, 0, 0, 1, 1, i + 9)
 
   // Only the first five quads move in CPU space. The other quads track
   // the final pose via uniforms, including when a snapshot repeats.
