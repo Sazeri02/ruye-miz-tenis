@@ -40,6 +40,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let moving: number | null = null;
   let pressing: number | null = null;
   let held: HTMLElement | null = null;
+  let activationKey: string | null = null;
   let origin: Stick = neutral();
   let radius = 1;
   let aborting = false;
@@ -149,6 +150,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     held?.classList.remove('tt-touch-held', 'tt-touch-placing', 'tt-touch-abort');
     aborting = false;
     held = null;
+    activationKey = null;
     pressing = null;
     if (!tap) aim = neutral();
     sync();
@@ -227,10 +229,29 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.textContent = labels[shot];
     button.onkeydown = e => {
       // A focused HTML button synthesizes another click on every Enter repeat.
-      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.repeat) e.preventDefault();
+      if (tap || e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      if (held || !input.accepts(e.timeStamp)) return;
+      held = button;
+      activationKey = e.key;
+      button.classList.add('tt-touch-held');
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
+    };
+    button.onkeyup = e => {
+      if (held !== button || activationKey !== e.key) return;
+      e.preventDefault();
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
+      resetShot();
+    };
+    button.onblur = () => {
+      if (held !== button || !activationKey) return;
+      input.cancel('touch');
+      resetShot();
     };
     button.onpointerdown = e => {
-      if (pressing !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
+      if (held || e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
@@ -251,7 +272,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     };
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
-      if (e.detail || pressing !== null) return;
+      if (e.detail || held) return;
       input.button('touch', shot, shot, true, e.timeStamp, clock.now());
       input.button('touch', shot, shot, false, e.timeStamp, clock.now());
     };

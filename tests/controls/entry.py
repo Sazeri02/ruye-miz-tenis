@@ -213,6 +213,18 @@ with sync_playwright() as pw:
         assert drive[0]["args"][2] == 0 and drive[0]["args"][5] == 0.26
         assert not errors, errors
         print("Releasing a used trigger and aim left the next Drive neutral.")
+        p.goto(f"http://127.0.0.1:{port}/?controlHand=left")
+        p.wait_for_function("window.calls?.length > 8")
+        p.get_by_role("button", name="Serve").focus()
+        p.keyboard.down("Enter")
+        p.wait_for_function("calls.at(-1).args[4] >= 0.759")
+        assert p.evaluate("calls.every(c => !c.args[7])")
+        p.keyboard.up("Enter")
+        advance()
+        focused = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(focused) == 1 and focused[0]["args"][4] == 0.76
+        assert not errors, errors
+        print("Focused Enter held full power and served only on release.")
     if getenv("CONTROLS_SPIN"):
         # Matched full holds stay pressed until the physical service is complete.
         # A tap sequence then asks for the same spin without holding the modifier.
