@@ -77,3 +77,21 @@ command −1, −0.9 or −0.8. In trial 312 at (0, −1) the ball left at
 variables together, allowing a higher angle to land despite the original
 overshoot. No combination in the 0.1 grid solved a low short case. This
 does not rule out a narrow interval between samples or different aim.
+
+## Timing sensitivity
+
+Use `--earlier` to advance the original swing by one through twelve
+ticks, up to 50 ms. Only the stroke command moves. The virtual opponent
+continues its own observations, movement commands and recovery on its
+normal clock. The adapter removes the old physical swing to avoid a
+second trigger. This borrows the original choice from a later state,
+so these results describe mechanical sensitivity only.
+
+Of 4,320 earlier commitments, 2,399 hit the opposite half first. In 238
+of the 360 trials at least one earlier variant landed with the buffer.
+Among low short trials there were 136 own-side bounces and 116 net
+contacts first. All 48 low deep shots reached the floor first. Advancing
+trial 112 by 50 ms moved the bounce from Z −0.431 m to −0.077 m.
+Advancing 312 by the same amount moved the floor crossing farther away
+from the table, from Z +3.474 m to +3.897 m. The stroke-to-contact
+interval remained 17 ticks in 112 but grew from 17 to 19 ticks in 312.

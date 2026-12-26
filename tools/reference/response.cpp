@@ -74,9 +74,10 @@ World prepare(const Trial& t) {
     throw std::runtime_error("No receiving swing before hit");
 }
 
-// Reproduce only the commitment tick using public native adapters, so a
+// Reproduce the commitment tick using public native adapters, so a
 // changed command can reach both biomechanics and the blade on that tick.
-void commit(World& w, double power = -1, double spin = -2) {
+void commit(World& w, double power = -1, double spin = -2,
+            const InputCommand* replacement = nullptr) {
     auto& c = w.components;
     const auto before = w.state;
     auto& s = w.state;
@@ -84,7 +85,15 @@ void commit(World& w, double power = -1, double spin = -2) {
     if (!engine::advance_tick(s, {}, events)) throw std::runtime_error("Invalid clock");
     c.command[0] = {};
     c.command[1] = engine::sanitize(c.cpu.step(s));
-    if (!c.command[1].swing) throw std::runtime_error("Missing decision");
+    auto& cmd = c.command[1];
+    if (replacement) {
+        if (cmd.swing == replacement->swing)
+            throw std::runtime_error("Unexpected commitment time");
+        const auto moveX = cmd.moveX, moveZ = cmd.moveZ;
+        cmd = *replacement;
+        cmd.moveX = moveX;
+        cmd.moveZ = moveZ;
+    } else if (!cmd.swing) throw std::runtime_error("Missing decision");
     if (power >= 0) c.command[1].power = power;
     if (spin >= -1) c.command[1].spin = spin;
     for (int i = 0; i < 2; ++i) {
@@ -95,7 +104,9 @@ void commit(World& w, double power = -1, double spin = -2) {
         p.paddle.x += p.position.x - origin.x;
         p.paddle.z += p.position.z - origin.z;
     }
-    if (!engine::rally(before, s, c, events) || events.count || !engine::valid(s))
+    if (!engine::rally(before, s, c, events) || !engine::valid(s) ||
+        (events.count && (events.count != 1 || events.items[0].kind != Kind::table ||
+                          events.items[0].side != 1)))
         throw std::runtime_error("Rejected commitment");
 }
 
@@ -158,6 +169,35 @@ void report(const Trial& t, const World& w, const Outcome& a, const char* mode) 
               << std::hypot(horizontal, v.y) << ',' << top << '\n';
 }
 
+// Borrow the recorded choice for a timing sensitivity test only. It may
+// depend on future observations, so cannot be used as a live AI policy.
+void earlier(const Trial& t, const World& original) {
+    const auto tick = original.state.tick;
+    const auto shot = original.components.command[1];
+    World start;
+    engine::initialize(start.state, start.components, t.seed);
+    if (tick <= 29 + 103 + 12) throw std::runtime_error("Shift reaches service");
+    while (start.state.tick < tick - 13)
+        step(start, start.state.tick == 28 ? t.serve : InputCommand{});
+    const InputCommand cancel{};
+    while (start.state.tick + 1 < tick) {
+        auto variant = start;
+        commit(variant, -1, -2, &shot);
+        auto w = variant;
+        while (w.state.tick + 1 < tick) {
+            const auto events = step(w);
+            for (int i = 0; i < events.count; ++i)
+                if (events.items[i].kind != Kind::table || events.items[i].side != 1)
+                    throw std::runtime_error("Intervening event");
+        }
+        // Cancel the physical swing at its old time. The virtual opponent
+        // keeps its original decision clock and its movement instructions.
+        commit(w, -1, -2, &cancel);
+        report(t, variant, observe(w), "earlier");
+        step(start);
+    }
+}
+
 void run(const Trial& t, const std::string& mode) {
     const auto checkpoint = prepare(t);
     auto branch = checkpoint;
@@ -171,6 +211,7 @@ void run(const Trial& t, const std::string& mode) {
         check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
         throw std::runtime_error("Control difference");
     report(t, branch, check, "control");
+    if (mode == "--earlier") return earlier(t, branch);
     if (mode == "--grid") {
         for (int i = 0; i <= 10; ++i) {
             for (int j = -10; j <= 10; ++j) {
@@ -197,7 +238,7 @@ void run(const Trial& t, const std::string& mode) {
 
 int main(int argc, char** argv) {
     const std::string mode = argc == 2 ? argv[1] : "";
-    if (argc > 1 && mode != "--axes" && mode != "--grid") return 2;
+    if (argc > 1 && mode != "--axes" && mode != "--grid" && mode != "--earlier") return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
     std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top\n";
     std::string line;

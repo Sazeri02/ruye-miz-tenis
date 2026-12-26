@@ -513,3 +513,11 @@ power/spin combinations. Buffered coverage rose to 323 of 360, including
 all four deep low trials at power zero and spin −1, −0.9 or −0.8. All
 4,851 low short shots met net or own side first. Next, isolate earlier
 timing on those same shots with unchanged original power and spin.
+
+## Response test 04 · Separate commitment and contact time
+
+Replayed each swing 1–12 ticks earlier with a single trigger and the
+same movement instructions. No early variant alone landed cleanly in
+the low group. The earliest shot moved trial 112's bounce 0.354 m closer
+to the net, while trial 312 overshot farther. Next, combine an earlier
+swing with different commands and test how many low short cases remain.
