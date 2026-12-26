@@ -154,3 +154,96 @@ The separate two-head grip probe on `d6701af` completed again under the original
 **Service follow-up for the AI and engine owners.** The #43 sampler on the AI/engine pair measured 7 clean returns from 72 short-direction serves. I tested an independent 1,050-command grid against the current integrated WASM. Five lateral aims (−0.90 to +0.90), seven depths (−0.90 to +0.90), six powers (0.10 to 0.85) and five spins (−1 to +1), uniformly spaced, with a single serve command on tick 41 and cycling even seeds 0–62. Replayed the post-bounce packet without the receiver using the native ball integrator. Zero unopposed double bounces on the receiving half. For the +0.90 depth group, 42 return contacts were at or below net height plus one ball radius. Their first impacts were 37 own-half and 5 net. Launch elevations ranged from 1.78° to 5.26°. A diagnostic fixed-speed sweep at 0.125° intervals, preserving azimuth, position and spin, found first clean landings from 8.5° to 19.5°, median 13.44°. This variation rules out treating a single elevation as universal. No runtime coefficients changed. With an additional 360 directional probes, all 1,404 directly comparable first surfaces and tick deltas agreed between native replay and WASM. Six samples lacked an uninterrupted first-surface comparison.
 
 On this peer composite npm ci, native Clang CMake, release, parity (2,400 ticks, 24 events, three points and zero delta), release replay (4,806 samples), the six reference service checks and the four release view checks passed. The default suite had 614 passes and seven skips. The keyboard check served at 161, struck at 256 and 457 and scored at 685. The broadcast branch moved after capture. Retest its newer head separately.
+
+## Main a079f7d and career entry
+
+The main tree ce9662bb matches all 25 audited heads exactly. Fresh native build,
+WASM release, 2,400-frame parity (24 events, peak error zero), 4,005 replay
+samples, four release views and 637 tests passed (seven conditional skips).
+Root Space reached one point at tick 703. I observed the native service again
+using the 360-control grid and 1,050-control sweep. All 330 negative-maximum
+spin requests exited with positive projected topspin, minimum +46.94 rad/s.
+No unopposed double bounce. Of 42 low short-placement receives, 37 bounced
+on the receiving half and five reached the net first. Native replay matched
+1,404 of 1,404 eligible first surfaces and ticks. This needs joint engine,
+QA and opponent review. No coefficients or launch positions changed here.
+
+### 21 · The desk ran an exhibition during training
+
+On Chromium at 760×478, the old desk advanced tick 368 → 956 during setup.
+Pause on desk mount and request a fresh match only on active fixture notification.
+With the same training sequence the tick stayed at zero on both reads. The
+prototype advanced to 51 on the paused court. Added the real browser path
+in tests/integration/career.mjs. The pause menu still read Singles and generic
+player names. Next bind the HUD to the actual fixture on launch.
+
+### 22 · The career fixture was labelled as an exhibition
+
+Defer the HUD, forward its hooks and pass the active names, best-of format
+and round. Keep the tournament slot off this route. The Chromium entry at
+680×478 showed no stray pause control on the desk, Ari Nouri and Ines Valo
+on the board, and River Open · Quarterfinal on pause. Verified the same
+labels at 760×478 and no Tournament action. The stationary background still
+drew 1,040 WebGL calls over 16 callbacks at 640×360. Next avoid idle redraws
+without interrupting navigation, resize or recovery.
+
+### 23 · Redundant draw calls on a stationary desk
+
+Keep processing module frames and navigation. Skip only GPU presentation
+while an open desk owns the pause and its first image remains valid.
+Instrument all four WebGL2 draw variants. Browser observations changed
+from 1,040 redundant calls over 16 callbacks to zero. 65 first-frame draws
+became 120 after a 390×844 rotation at tick zero, with the desk still visible.
+The full court resumed from tick 64 to 276. The menu still offered a match
+restart without a career seed. Next enforce career-only result ownership.
+
+### 24 · A restart could open an untracked match under career names
+
+The exhibition menu offered Restart match and would have offered Play again
+after the career controller had already recorded a result. Supply pause only
+to the fixture HUD. Reset from the tournament module's stable fixture seed.
+Extract the tournament test clock for a complete, accelerated Chromium match.
+The real WASM received seeds 0 and 2247997162 exactly once apiece.
+At 680×478 neither restart action appeared. River Open finished 0–3 against
+Ines Valo, 1–11, 1–11, 9–11. Continue career and a full page reload showed
+one matching result and rank 99. The dimmed summary still showed behind
+the result dialog on the old UI. Next bind the registered career host in
+the pending desk and test the new UI with the seeded draw.
+
+### 25 · Preserve the desk between seeded appearances
+
+A legacy event listener alone could neither hand off the native draw seed
+nor reopen the desk without navigation. Prefer the registered host callback
+when available and never also subscribe to the legacy event. Add three tests
+for listener cleanup, journal writes, replacement and unsigned seeds. The
+build and 20 integration tests passed on this branch. In a sibling composite
+with career 5438db0 and UI 4df6234, FROM_MENU=1 SEEDED=1 npm run test:career
+opened the root pause menu, confirmed entry, trained, selected the seeded
+8-player draw, launched against Lina Chen with seed 1392468164 and scored
+0–3. Inspected the populated court, pause and result, which had no underlying
+summary bleed. View court → Continue career → Record showed one loss. The
+next fixture had Omar Rafi and a distinct seed with one board and no page
+reload. A subsequent reload still showed one loss. The registered API can
+request opponent difficulty, but native tier selection is not implemented
+by this adapter. Next verify the overlay on return to training and handle
+partial engine builds explicitly.
+
+### Independent service audit
+
+Integrated f7c68488 with engine e78884f, opponent 5e761b6 and ball 2ffe2fc
+against main a079f7d. I sampled WASM at the first far bounce, advanced the
+ball separately in native code and classified a second receiver bounce as
+short. The 1,050 and 1,024 command grids had 70 and 188 short deliveries,
+64 and 184 returns to target. All ten errors had positive lateral aim at
+0.9 or 1 but missed long, within the sidelines at the descending 0.78 m
+crossing. Main had no double bounces on either grid.
+
+A separate 1,440-command stress sample used seeds 4, 18, 76, 152, 416, 2026,
+6144 and 98766, aim X ±1, ±0.94, ±0.82, ±0.7 and 0, aim Z 0.84 and 0.98,
+power 0.02 and 0.12 and spin ±1, ±0.65 and 0. All 1,440 were short on staging
+and none on main. All staged returns reached the ball before the next bounce.
+1,213 landed, 118 went long, 95 reached the net first and 14 hit the
+receiver's half first. Positive outer aims missed 166/320 versus 12/320 on
+the negative side. All 288 full cuts reversed spin on staging. Spin −0.65
+still gave positive projected topspin. These grid counts do not estimate
+match frequency. The combined native low-return assertion needs follow-up.
