@@ -93,13 +93,16 @@ struct CounterGoal {
     // Zero accepts either spin. Otherwise require at least this magnitude
     // in the requested direction (+top / -back) in rad/s.
     double signedTop{};
+    // Optional symmetric perturbation in radians to test around a solution.
+    double tolerance{};
 };
 
 inline std::optional<Counter> counter(const BallState& start, const PlayerState& from,
         const PlayerState& to, int actor, CounterGoal goal={}, const Equipment& gear={},
         const ball::Model& model={}) {
     const double inset=goal.inset;
-    if (!std::isfinite(goal.signedTop)) return std::nullopt;
+    if (!std::isfinite(goal.signedTop) || !(goal.tolerance>=0 && goal.tolerance<=.24))
+        return std::nullopt;
     if ((actor!=0 && actor!=1) || !(inset>=0 && inset<ball::halfLength*.5))
         return std::nullopt;
     auto end=start;
@@ -113,6 +116,27 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
     const auto ref=sweepFlight(start,end,from,to,Dt,gear);
     if (!valid(ref)) return std::nullopt;
     const double direction=actor ? 1. : -1.;
+    const auto evaluate=[&](PlayerState a, PlayerState b, double angle, double brush,
+                            double margin, double requested) -> std::optional<Counter> {
+        const auto h=sweepFlight(start,end,a,b,Dt,gear);
+        if (!valid(h) || h.surface!=ref.surface || h.outgoing.velocity.z*direction<=0)
+            return std::nullopt;
+        const auto spin=spinFrame(h.outgoing);
+        if (!spin || (requested>0 && spin->top<requested) ||
+            (requested<0 && spin->top>requested)) return std::nullopt;
+        const auto land=placement(h,model);
+        const double depth=land.centre.z*direction;
+        if (land.first!=Landing::Table || depth<=margin || depth>=ball::halfLength-margin ||
+            std::abs(land.centre.x)>=ball::halfWidth-margin) return std::nullopt;
+        return Counter{a,b,h,land,angle,brush};
+    };
+    const auto robust=[&](const Counter& c, double delta) {
+        const auto q=elevation(c.strike.normal,delta);
+        if (!q) return false;
+        const auto test=evaluate(reorient(c.from,*q),reorient(c.to,*q),c.radians+delta,
+                                 c.brushDelta,0,goal.signedTop);
+        return test.has_value();
+    };
     // First preserve the original centre trajectory. Try a faster or
     // slower brush only if the requested transfer cannot be made by pitch.
     // Anchor at the predicted contact and re-sweep both displaced endpoints.
@@ -125,17 +149,10 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
         const double brush=(goal.signedTop<0 ? -1. : 1.)*.5*j;
         a.paddle.y-=brush*ref.time;
         b.paddle.y+=brush*(Dt-ref.time);
-        const auto h=(i || j) ? sweepFlight(start,end,a,b,Dt,gear) : ref;
-        if (!valid(h) || h.surface!=ref.surface || h.outgoing.velocity.z*direction<=0)
-            continue;
-        const auto spin=spinFrame(h.outgoing);
-        if (!spin || (goal.signedTop>0 && spin->top<goal.signedTop) ||
-            (goal.signedTop<0 && spin->top>goal.signedTop)) continue;
-        const auto land=placement(h,model);
-        const double depth=land.centre.z*direction;
-        if (land.first==Landing::Table && depth>=inset && depth<=ball::halfLength-inset &&
-            std::abs(land.centre.x)<=ball::halfWidth-inset)
-            return Counter{a,b,h,land,angle,brush};
+        const auto result=evaluate(a,b,angle,brush,inset,goal.signedTop);
+        if (result && (!goal.tolerance ||
+                       (robust(*result,-goal.tolerance) && robust(*result,goal.tolerance))))
+            return result;
     }
     return std::nullopt;
 }

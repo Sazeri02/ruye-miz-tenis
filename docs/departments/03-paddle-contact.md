@@ -671,3 +671,8 @@ Next, select vertical brush using signed spin and physical traction.
 
 Four of 24 low candidates and 77 overall gave the wrong spin. Search vertical blade speeds anchored to predicted impact and require signed transfer. 62 brush changes. All 360 reached 10 rad/s in the requested direction. Browser serve 145 led to point 669.
 Next, reject counter poses vulnerable to a small angular error.
+
+### Placement cycle 6 · Reject counter poses vulnerable to a small angular error
+
+86 candidates failed at one or both 0.01 rad perturbations. Resweep at the two perturbed angles and enforce sign and landing. 360 feasible including 82 brush changes. All 720 perturbed flights passed. Browser serve 161 led to point 686.
+Next, shape counter adjustments across a committed stroke.

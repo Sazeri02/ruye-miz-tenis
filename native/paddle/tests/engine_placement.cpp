@@ -29,11 +29,23 @@ double distance=0, peak=0;
 int brushed=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
-    const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10.};
+    const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10., .01};
     const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1,goal);
     const auto other=paddle::counter(turn(before.ball),turn(before.players[1]),turn(after.players[1]),0,goal);
     check(bool(choice)==bool(other));
     if (!choice) return;
+    for (double da : {-goal.tolerance,goal.tolerance}) {
+        const auto tilt=paddle::elevation(choice->strike.normal,da);
+        check(tilt.has_value());
+        auto end=before.ball;
+        if (advance(end).count) end=flight(before.ball,Dt);
+        const auto test=paddle::sweepFlight(before.ball,end,paddle::reorient(choice->from,*tilt),
+                                             paddle::reorient(choice->to,*tilt));
+        const auto landing=paddle::placement(test);
+        const auto spinCheck=paddle::spinFrame(test.outgoing);
+        check(test.hit && landing.first==paddle::Landing::Table && landing.centre.z>0);
+        check(spinCheck && (goal.signedTop==0 || spinCheck->top/goal.signedTop>=1));
+    }
     ++placed;
     placedLow+=isLow;
     brushed+=choice->brushDelta!=0;
