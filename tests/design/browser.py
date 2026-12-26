@@ -57,6 +57,8 @@ def practice_after_restart(page):
     # The host currently provides the design API but no practice picker.
     page.evaluate("sessionUnderTest.configure({guidance:'practice'}, 'switch')")
     initial = page.evaluate("sessionUnderTest.read().practice.target")
+    milestone = page.evaluate("sessionUnderTest.read().practice.milestone")
+    assert milestone == {"goal": 1, "redirectDue": True, "reached": False}
     for expected in (1, 2):
         page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
         page.keyboard.down("ArrowDown")
@@ -73,6 +75,7 @@ def practice_after_restart(page):
             break
         assert practice["target"] == initial and practice["hits"] == 0
         assert practice["unanswered"] == expected
+        assert practice["milestone"] == milestone
         if expected == 1:
             assert "No return" in practice["feedCue"]
         else:

@@ -77,3 +77,24 @@ test('local form clears on profile restore and never includes a 48 cm confirmati
   expect(api.read().progress.find(item => item.drill === 'touch')?.best).toBe(6)
   expect(api.read().practice?.milestone?.goal).toBe(2)
 })
+
+test('between points the milestone explains progress independently of the corrective cue', () => {
+  const { api, play } = training()
+  const { review } = play('depth', 3)
+  expect(api.coaching()?.text).toBe(review?.cue)
+  expect(api.coaching()?.progress).toContain('Milestone reached')
+  expect(api.coaching()?.progress).toContain('3/10')
+  expect(api.coaching()?.progress).toContain('7')
+})
+
+test('a milestone never interrupts play, reveals a target in quiet mode or eclipses a pass', () => {
+  const { api, play } = training()
+  api.configure({ guidance: 'practice' }, 'switch')
+  expect(api.coaching()?.progress).toMatch(/redirect/i)
+  api.event({ tick: 1, kind: 'serve', side: 1, speed: 1, position: { x: 0, y: 1, z: -1 } })
+  expect(api.coaching()?.progress).toBeUndefined()
+  api.configure({ guidance: 'off' }, 'switch')
+  expect(api.coaching()).toBeNull()
+  play('depth', 10)
+  expect(api.coaching()?.progress).toBeUndefined()
+})

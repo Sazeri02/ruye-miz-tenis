@@ -432,3 +432,32 @@ spread and 0.20 spread in each signed spin ratio. Require non-overlapping
 contact times and at least four ticks between the two medians. The cue
 compares the player's own successful and unsuccessful contacts. It is
 a suggestion to test, not a new strike deadline.
+
+## Personal practice milestones
+
+Use `practice.milestone` during a build block. A null value means the
+full criterion stands on its own. A milestone starts at three hits for
+depth, two for touch and one for switch. Raise it to one more than the
+median of the last three completed build scores for that drill and
+difficulty when that number is higher. With fewer scores, use the best
+available score. A goal at or above the pass mark disappears. The
+milestone stays fixed for the whole block. Confirmation and mastered
+drills keep only their full criterion.
+
+For switch, a milestone requires a redirected hit. Check `redirectDue`
+and `reached` before reporting success. Straight-only blocks contribute
+zero to recent form while preserving their actual hit count and best.
+Milestones have no effect on passes or mastery. Recent form is local to
+the arena. A successful profile restore starts fresh while retaining the
+loaded best scores and mastery.
+
+Between points the optional `coaching().progress` line accompanies the
+main instruction. Show it separately from the corrective cue. Suppress it
+for rallies, a full pass or an urgent issue such as a premature hit.
+
+After generating the native series trace, run
+`node tests/design/challenges.mjs build/design/events`. The 72 matches
+are divided at seed four and replayed once per drill. Each run uses the
+same official events and starts another block after the point ends.
+CPU players are trying to win points. Incidental hit counts help tune
+early goals and cannot estimate human completion rates.

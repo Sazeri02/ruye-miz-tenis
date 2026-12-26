@@ -12,6 +12,7 @@ export interface CoachingPrompt {
   kind: 'review' | 'instruction'
   text: string
   target: Target | null
+  progress?: string
 }
 
 /** One session per arena. UI can access the same session by its root element. */
@@ -45,6 +46,22 @@ export function createModule(ctx: StudioContext) {
   }
 
   const canServe = () => phase === 'ready' && server === 0 && !review
+
+  type Block = ReturnType<ReturnType<typeof createPractice>['read']>
+  function milestone(block: Block) {
+    if (milestoneGoal === null) return null
+    const redirectDue = block.corners?.redirected === 0
+    return { goal: milestoneGoal, redirectDue, reached: block.hits >= milestoneGoal && !redirectDue }
+  }
+  function progressLine(block: Block) {
+    const step = milestone(block)
+    if (!step || phase === 'rally' || block.passed) return {}
+    const score = block.complete ? block.hits + '/' + block.blockSize : block.hits + (block.hits === 1 ? ' hit' : ' hits')
+    const goal = step.reached ? 'Milestone reached' : 'Milestone ' + step.goal
+    const redirect = step.redirectDue ? ' Redirect one feed.' : ''
+    const requirement = block.corners ? ' · Full goal ' : ' · Pass at '
+    return { progress: goal + ' · ' + score + requirement + block.goal + '.' + redirect }
+  }
 
   const api = {
     exportProgress: progression.serialize,
@@ -85,27 +102,23 @@ export function createModule(ctx: StudioContext) {
     coaching(): CoachingPrompt | null {
       if (!practice || settings.guidance === 'off') return null
       if (phase === 'rally' && (review || settings.guidance !== 'practice')) return null
-      if (review) return { kind: 'review', text: review.cue, target: null }
       const block = practice.read()
+      if (review) return { kind: 'review', text: review.cue, target: null, ...progressLine(block) }
       const issue = block.earlyCue ?? block.feedCue
       if (issue && phase === 'point') return { kind: 'instruction', text: issue, target: null }
       const setup = canServe() && settings.guidance === 'practice'
       return {
-        kind: 'instruction',
+        kind: 'instruction', ...progressLine(block),
         text: setup && block.openingCue ? block.openingCue : block.cue,
         target: settings.guidance === 'practice' ? block.target : null,
       }
     },
     read() {
       const block = practice?.read()
-      const redirectDue = block?.corners?.redirected === 0
-      const milestone = block && milestoneGoal !== null ? {
-        goal: milestoneGoal, redirectDue, reached: block.hits >= milestoneGoal && !redirectDue,
-      } : null
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         match: !practice && settings.guidance !== 'off' ? match.read(settings.difficulty) : null,
-        practice: block ? { ...block, milestone, canServe: canServe() } : null,
+        practice: block ? { ...block, milestone: milestone(block), canServe: canServe() } : null,
         progress: progression.read(settings.difficulty),
         review: review && settings.guidance !== 'off'
           ? { ...review, placement: review.placement && { ...review.placement }, errors: { ...review.errors } } : null,

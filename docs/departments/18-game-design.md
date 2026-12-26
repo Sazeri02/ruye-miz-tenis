@@ -641,3 +641,15 @@ first target both passed their new checks. Over 600 switch blocks, 205
 milestones were reached and none lacked a redirection. The one full
 pass remained intact. All 111 tests passed. Next, make this progress
 readable between points while respecting coaching visibility.
+
+## Practice milestones 5 · Between-point feedback
+
+The first four changes exposed progress only to telemetry. Add an optional
+progress line alongside the main coaching instruction between points.
+Quiet mode, rallies, full passes and urgent cues keep priority. Two new
+tests failed before wiring the line. TypeScript and 113 design tests
+passed. The 640×360 and 390×844 Vite workflows both preserved the first
+switch milestone across two unanswered keyboard serves following a menu
+restart and API drill selection. A further trace inspection found 946
+of 13,337 incomplete-block prompts displayed an unreachable milestone.
+Next, account for the exact remaining opportunities.
