@@ -40,6 +40,10 @@ export function body(
       : mix('spine', 'chest', y, 1.18, 1.345)
   const dark = new Color(k.shirt).multiplyScalar(0.5)
   const light = new Color(k.shirt).multiplyScalar(1.25)
+  // Share one dye ramp in bind space along the shoulder. Sleeve rows and
+  // yoke rows meet obliquely and do not share vertex or cloth indices.
+  const panel = (y: number) =>
+    dark.clone().lerp(light, Math.max(0, Math.min(1, (y - 1.356) / 0.112)))
   jersey.loft(
     [
       [0.944, 0.184, 0.142, 0, -0.009],
@@ -91,9 +95,9 @@ export function body(
       }
       if (i === 21 || i === 22 || i === 14) return k.trim
       if (i >= 23 || i === 0) return k.ink
-      if (i === 15 || i === 16 || i === 17) return dark
+      if (i >= 15) return panel(p[1])
       if (side > 0.88 && i < 13) return dark
-      return i >= 18 ? light : k.shirt
+      return k.shirt
     },
   )
   shorts.loft(
@@ -206,7 +210,7 @@ export function body(
         if (i < 7) p[1] += s * 0.016 * Math.sin(a)
         if (i === 2 || i === 3) return k.trim
         if (i < 6) return k.ink
-        return i > 8 ? dark : undefined
+        return i > 7 ? panel(p[1]) : undefined
       },
     )
     jersey.closeTop()

@@ -317,3 +317,11 @@ The two kit designs are original. The director measured athlete height at about 
    in Chromium. The new silhouette slopes down from the neck but a bright
    patch remains at the junction with the darker sleeve. Next, match
    the panel colours along the curved shoulder.
+2. The chest and sleeve had different dye rows across the same shoulder
+   surface. Defined their falloff in shared bind-space height. Across
+   370 top-down samples per detail level on the red shirt, the maximum
+   change in the linear red channel over 3 mm fell from 0.351 to 0.0102
+   in match and 0.0112 in compact. Inspected loaded front, compact rear
+   and serve at ticks 288, 392 and 80. The hard two-tone patch is gone.
+   Light still breaks at the seam. The serve also reveals a sharp elbow
+   fold. Next, inspect how much the sleeve compresses on a lifted arm.

@@ -36,3 +36,36 @@ it('slopes from the collar to the outer deltoid without a raised second cap', ()
   }
   mat.dispose()
 })
+
+it('blends the shoulder panel across the chest and sleeve surfaces', () => {
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.28)
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(1, detail)
+    const g = player.meshes.jersey.geometry
+    const shirt = new Mesh(g, mat)
+    const color = g.attributes.color
+    let jump = 0,
+      covered = 0
+    for (const sign of [-1, 1])
+      for (const z of [-0.039, -0.015, 0, 0.015, 0.039]) {
+        let previous = NaN
+        for (let i = 0; i <= 36; i++) {
+          ray.ray.origin.set(sign * (0.13 + i * 0.003), 1.55, z)
+          const [hit] = ray.intersectObject(shirt, false)
+          const { a, b, c } = hit.face!,
+            v = hit.barycoord!
+          const brightness =
+            color.getX(a) * v.x + color.getX(b) * v.y + color.getX(c) * v.z
+          if (Number.isFinite(previous))
+            jump = Math.max(jump, Math.abs(brightness - previous))
+          previous = brightness
+          covered++
+        }
+      }
+    console.info(detail, { jump, covered })
+    expect.soft(jump).toBeLessThan(0.045)
+    player.dispose()
+  }
+  mat.dispose()
+})
