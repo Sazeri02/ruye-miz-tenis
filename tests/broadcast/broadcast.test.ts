@@ -238,9 +238,12 @@ describe('integrated TV composition', () => {
     live.resize(640, 360)
     live.frame(state(1, 'ready'))
     expect(live.shot).toBe('sideline')
-    const top = new Vector3(-0.7625, 0.76, 1.37).project(camera)
-    const bottom = new Vector3(0.7625, 0.76, 1.37).project(camera)
-    expect(-bottom.x).toBeCloseTo(0.315, 3)
+    const top = new Vector3(-0.7625, 0.76, 0).project(camera)
+    const bottom = new Vector3(0.7625, 0.76, 0).project(camera)
+    const left = new Vector3(0.7625, 0.76, 1.37).project(camera)
+    const right = new Vector3(0.7625, 0.76, -1.37).project(camera)
+    expect((right.x - left.x) / 2).toBeCloseTo(0.315, 3)
+    expect(Math.abs(right.y - left.y) * 180).toBeLessThan(4.1)
     expect((1 - top.y) / 2).toBeCloseTo(0.53)
     expect((1 - bottom.y) / 2).toBeCloseTo(0.67)
     const head = new Vector3(0, 1.65, 1.92).project(camera)
@@ -459,4 +462,12 @@ it('pins exact contact on both sides of clock rounding, including the last recor
       expect(impact.cue.shot).toBe('contact')
     }
   }
+})
+
+it.each([1, -1] as const)('separates the posts without moving the centre of play at end %i', end => {
+  const camera = new BroadcastRig(end).frame({ shot: 'sideline' }, 16 / 9)
+  const front = new Vector3(0.915, 0.9125, 0).project(camera)
+  const back = new Vector3(-0.915, 0.9125, 0).project(camera)
+  expect(Math.abs(front.x - back.x) * 320).toBeGreaterThan(4.8)
+  expect(Math.abs(front.x + back.x) * 160).toBeLessThan(0.25)
 })

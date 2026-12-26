@@ -17,6 +17,12 @@ export interface Insets {
   right: number
 }
 
+// A strictly broadside view projects both posts onto the same column.
+// Keep the slight offset constant through live exchanges.
+const yaw = MathUtils.degToRad(-2.25)
+const along = Math.cos(yaw)
+const across = Math.sin(yaw)
+
 const margins: Insets = { top: 0.08, bottom: 0.06, left: 0.05, right: 0.05 }
 
 function box(x: number, low: number, high: number, z: number) {
@@ -71,8 +77,8 @@ export class BroadcastRig {
       case 'sideline': {
         // The projected near edge covers 31.5% of 16:9. Keep the camera on
         // the same side of the action axis as the replay cameras.
-        eye.set(12 * side, 7.2, 0)
-        fov = 21.435
+        eye.set(12 * side * along, 7.2, 12 * side * across)
+        fov = 21.416
         const normal = Math.atan2(eye.y - 1.31, 12)
         const reserve = Math.atan(0.54 * Math.tan(MathUtils.degToRad(fov / 2)))
         let tilt = 0
@@ -81,7 +87,8 @@ export class BroadcastRig {
           // to the camera, even for a wide split step toward the sideline.
           for (const { position } of cue.subjects) {
             if (side * position.z < 0) continue
-            const foot = Math.atan2(eye.y - position.y, 12 - side * position.x - 0.46)
+            const depth = (side * position.x + 0.46) * along + (side * position.z - 0.22) * across
+            const foot = Math.atan2(eye.y - position.y, 12 - depth)
             tilt = Math.max(tilt, foot - reserve - normal)
           }
         }
