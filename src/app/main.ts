@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
+import { installMatchMenu, type TournamentFactory } from './tournamentHost'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
@@ -10,7 +11,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<{ createModule?: CreateModule }>(
+const factories = import.meta.glob<{ createModule?: CreateModule; openTournament?: TournamentFactory }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -61,7 +62,13 @@ async function boot() {
       const create = factories['../' + name + '/index.ts']?.createModule
       if (create) {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
-        const extra = name === 'ui' ? { actions } :
+        if (name === 'ui') {
+          const tournament = factories['../tournament/index.ts']
+          modules.push(installMatchMenu(ctx, actions, install,
+            engine.competition && tournament?.createModule ? tournament.openTournament : undefined))
+          continue
+        }
+        const extra =
           name === 'controls' ? { tuning: { serveBufferMs: 400 } } :
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
