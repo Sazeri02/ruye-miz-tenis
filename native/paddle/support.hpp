@@ -16,6 +16,8 @@ class Support {
     int shrinking_ = 0;
     double firstGap_ = 0;
     int reductions_ = 0;
+    double previousClosing_ = 0;
+    int slowing_ = 0;
     double halfWidth_=0, halfLength_=0;
     double rimWidth_=0, rimLength_=0;
     void followRim(Vec3 p) {
@@ -124,9 +126,15 @@ public:
             firstGap_=gap;
             reductions_=0;
         } else if (reductions_<3) ++reductions_;
+        // A return can approach its neighbour's height while its normal
+        // kinetic energy continues falling. Count only repeated losses.
+        if (player!=previous_ || -vn>=previousClosing_*.90) slowing_=0;
+        else if (slowing_<4) ++slowing_;
+        previousClosing_=-vn;
         previous_=player;
         previousGap_=gap;
-        const bool narrowing=halfWidth_>0 && reductions_>=3 && gap<firstGap_*.75;
+        const bool narrowing=halfWidth_>0 &&
+            ((reductions_>=3 && gap<firstGap_*.75) || slowing_>=4);
         const double limit=(shrinking_>=3 || narrowing) ? persistent : shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
         // Projecting an overlap upward costs potential energy. A support
