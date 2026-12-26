@@ -544,3 +544,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     The rear close view retained a clean shoulder highlight. Build and
     53 tests passed. Next, remove per-face map lookups and per-vertex
     iterator entries from the frame loop.
+
+47. Each active triangle performed three map lookups per update and
+    the correction loop iterated temporary key/value pairs. Resolved
+    corner references at bind time and stored the correction records
+    in traversal order. All three camera comparisons were pixel-identical.
+    The close rear view still showed the expected knitted highlight.
+    Build and 53 tests passed. Next, check poses published between solver
+    steps on a high refresh display.

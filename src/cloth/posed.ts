@@ -39,8 +39,8 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
   // Share a single skin transform and normal inverse for every identical
   // set of influences. These are immutable for the life of the binding.
   const transforms: { vertex: number, matrix: Matrix4, inverse: Matrix3 }[] = []
-  const vertices = new Map<number,Vector3>()
-  const inverse = new Map<number,Matrix3>()
+  const vertices: Vector3[] = []
+  const corrections: { j: number, mat: Matrix3 }[] = []
   const points: { j: number, p: Vector3, m: Matrix4 }[] = []
   const lookup = new Map<string,typeof transforms[number]>()
   for (let j = 0; j < needed.length; j++) {
@@ -58,10 +58,13 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
       lookup.set(key,group)
     }
     const p = new Vector3()
-    vertices.set(j,p)
+    vertices[j] = p
     points.push({ j, p, m: group.matrix })
-    if (affected[j]) inverse.set(j,group.inverse)
+    if (affected[j]) corrections.push({ j, mat: group.inverse })
   }
+  // Keep references to the posed corners in triangle order. No map
+  // probes or ephemeral entry pairs are needed during surface updates.
+  const corners = list.map(j => vertices[j])
   const skeleton = mesh.skeleton
   const bone = new Matrix4()
   const normal = new Vector3(), edge = new Vector3()
@@ -82,7 +85,7 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
     }
     for (const { j, p, m } of points) p.fromArray(surface,3*j).divide(scale).applyMatrix4(m)
     for (let t = 0; t < list.length; t += 3) {
-      const a = vertices.get(list[t])!, b = vertices.get(list[t+1])!, c = vertices.get(list[t+2])!
+      const a = corners[t], b = corners[t+1], c = corners[t+2]
       normal.subVectors(b,a).cross(edge.subVectors(c,a))
       for (let k = t; k < t+3; k++) {
         const p = 3*list[k]
@@ -91,7 +94,7 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
         sum[p+2] += normal.z
       }
     }
-    for (const [j,mat] of inverse) {
+    for (const { j, mat } of corrections) {
       normal.fromArray(sum,3*j).applyMatrix3(mat).divide(scale)
       if (normal.lengthSq() > 1e-18) normal.toArray(out,3*j)
     }
