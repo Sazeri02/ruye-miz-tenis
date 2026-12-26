@@ -84,7 +84,16 @@ export function body(
         (i < 12 ? 1 : 0.22)
       p[2] += wrinkle * Math.cos(a)
       p[0] += wrinkle * Math.sin(a)
-      if (i >= 19) p[1] -= Math.max(0, Math.cos(a)) ** 6 * 0.036
+      if (i >= 16) {
+        // Ease the chest down to the neckline before turning under the
+        // binding. Dropping only the collar pushes its trim into the body.
+        const front = Math.max(0, Math.cos(a))
+        const cut = front ** 4 * (1 - 0.47 * side)
+        const drop = i === 16 ? 0.12 : i === 17 ? 0.46 : i === 18 ? 0.84 : 1
+        p[1] -= cut * drop * 0.036
+        if (i === 19 || i === 20) p[2] += cut * (i === 19 ? 0.004 : 0.002)
+        if (i === 23 || i === 24) p[1] += 0.0015 * cut
+      }
       if (i > 10 && i < 18) {
         const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2
         p[1] -= sweep * (i < 12 ? 0.5 : i > 16 ? 0.6 : 1)

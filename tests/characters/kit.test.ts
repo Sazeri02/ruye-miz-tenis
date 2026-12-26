@@ -183,3 +183,31 @@ it('covers the last upper arm ring during the serve', () => {
     player.dispose()
   }
 })
+
+it('lays the neckline trim on the outside of the chest without a hidden return', () => {
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(0, detail)
+    const shirt = player.meshes.jersey
+    const stride = detail === 'match' ? 25 : 17
+    let peak = 0,
+      rise = Infinity
+    for (const j of [stride - 2, 0, 1]) {
+      const sample = (row: number) =>
+        shirt.getVertexPosition(row * stride + j, new Vector3())
+      for (let i = 17; i <= 19; i++) {
+        const prev = sample(i - 1),
+          mid = sample(i),
+          next = sample(i + 1)
+        rise = Math.min(rise, next.y - mid.y)
+        peak = Math.max(
+          peak,
+          (mid.clone().sub(prev).angleTo(next.sub(mid)) * 180) / Math.PI,
+        )
+      }
+    }
+    console.info('neckline', detail, { rise, peak })
+    expect.soft(rise).toBeGreaterThan(0.003)
+    expect.soft(peak).toBeLessThan(60)
+    player.dispose()
+  }
+})

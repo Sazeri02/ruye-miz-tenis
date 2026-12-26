@@ -345,3 +345,12 @@ The two kit designs are original. The director measured athlete height at about 
    now 85.9% of rest. Inspected the live solver at ticks 80 and 212. No
    exposed patch in those views. The new red shirt still has a hard
    transition inside the collar. Next, improve the ribbed neck binding.
+5. The old front body panel rose above its own neckline and folded down
+   19 mm with a 147.8° bend, hiding part of the binding. Eased the cut
+   over the last three chest sections, shaped the V and raised its inner
+   welt. The inspected rows now rise by at least 11 mm (rounded) with a
+   maximum bend of 33.81° in match and 39.63° in compact. Restricting
+   the welt lift to the front retained the shoulder profile tolerances.
+   Inspected ticks 212 and 80 with the live cloth solver. The red and
+   blue shirts show a continuous V in those views. A tonal seam remains
+   near the armpit. Next, check elbow volume during fast recovery.
