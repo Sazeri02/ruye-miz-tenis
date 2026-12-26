@@ -50,12 +50,35 @@ export class Surface {
     const offset = this.positions.length / 3
     const split = loop && this.unwrap
     const stride = loop && !split ? around : around + 1
+    const map = new Uint32Array((rows + 1) * stride)
+    const same = (point: Point, id: number) => {
+      const k = id * 3
+      return (
+        Math.abs(point[0] - this.positions[k]) < 1e-9 &&
+        Math.abs(point[1] - this.positions[k + 1]) < 1e-9 &&
+        Math.abs(point[2] - this.positions[k + 2]) < 1e-9
+      )
+    }
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j < stride; j++) {
         const [point, weight, tint] = sample(
           split && j === around ? 0 : j / around,
           i / rows,
         )
+        // Ellipsoid poles and lip corners collapse to one point. Share
+        // that vertex across adjacent cells, retaining explicit textile UVs.
+        const key = i * stride + j
+        if (!this.unwrap) {
+          if (j > 0 && same(point, map[key - 1])) {
+            map[key] = map[key - 1]
+            continue
+          }
+          if (i > 0 && same(point, map[key - stride])) {
+            map[key] = map[key - stride]
+            continue
+          }
+        }
+        map[key] = this.positions.length / 3
         if (this.unwrap) {
           this.coordinates.push(j / around, i / rows)
           if (split && j === 0)
@@ -73,10 +96,17 @@ export class Surface {
           0,
         )
         this.weights.push(1 - t, t, 0, 0)
-        if (i === rows || j === around) continue
-        const p = offset + i * stride + j,
-          q = offset + i * stride + ((j + 1) % stride)
-        this.indices.push(p, q, p + stride, q, q + stride, p + stride)
+      }
+    for (let i = 0; i < rows; i++)
+      for (let j = 0; j < around; j++) {
+        const p = i * stride + j,
+          q = i * stride + ((j + 1) % stride)
+        const a = map[p],
+          b = map[q],
+          c = map[p + stride],
+          d = map[q + stride]
+        if (a !== b && a !== c && b !== c) this.indices.push(a, b, c)
+        if (b !== d && b !== c && d !== c) this.indices.push(b, d, c)
       }
   }
 

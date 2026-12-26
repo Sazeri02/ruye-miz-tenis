@@ -246,3 +246,23 @@ it('supports the 40 mm service ball on an open palm within 1 mm', () => {
     athlete.dispose()
   }
 })
+
+it('keeps each indexed triangle nondegenerate at either resolution', () => {
+  const tri = new Triangle()
+  for (const level of ['match', 'compact'] as const) {
+    const athlete = createAthlete(0, level)
+    let degenerate = 0
+    for (const { geometry: g } of Object.values(athlete.meshes)) {
+      const pos = g.attributes.position,
+        indices = g.index!.array
+      for (let i = 0; i < indices.length; i += 3) {
+        tri.a.fromBufferAttribute(pos, indices[i])
+        tri.b.fromBufferAttribute(pos, indices[i + 1])
+        tri.c.fromBufferAttribute(pos, indices[i + 2])
+        if (tri.getArea() < 1e-14) degenerate++
+      }
+    }
+    expect.soft(degenerate, level).toBe(0)
+    athlete.dispose()
+  }
+})

@@ -372,16 +372,18 @@ function freeHand(surface: Surface, k: Kit) {
       point(0.006, y, z),
       point(0.002, y - len * 0.42, z),
       point(-bend * 0.52, y - len * 0.74, z),
-      point(-bend, y - len * 0.96, z),
-      point(-bend - 0.003, y - len * 1, z),
+      point(-bend, y - len * 0.93, z),
+      point(-bend - 0.002, y - len * 0.98, z),
+      point(-bend - 0.003, y - len, z),
     ]
     surface.cord(
       path,
-      [0.009, 0.011, 0.0098, 0.009, 0.007, 0.001],
+      [0.009, 0.011, 0.0098, 0.009, 0.007, 0.0045, 0.001],
       joint,
       k.tone,
       8,
     )
+    surface.closeTop(8)
   }
   surface.cord(
     [
@@ -396,6 +398,7 @@ function freeHand(surface: Surface, k: Kit) {
     k.tone,
     9,
   )
+  surface.closeTop(9)
 }
 
 // The right-hand bone sits at the handle centre, 130 mm below the blade.
@@ -432,6 +435,7 @@ function gripHand(surface: Surface, k: Kit) {
       k.tone,
       10,
     )
+    surface.closeTop(10)
     surface.oval(
       point(23, y - 1, -6 + i * 2),
       [0.0058, 0.006, 0.006],
@@ -456,6 +460,7 @@ function gripHand(surface: Surface, k: Kit) {
     k.tone,
     10,
   )
+  surface.closeTop(10)
   surface.cord(
     [
       point(-32, -4, -17),
@@ -470,5 +475,6 @@ function gripHand(surface: Surface, k: Kit) {
     k.tone,
     10,
   )
+  surface.closeTop(10)
   surface.oval(point(7, 47, -26), [0.006, 0.008, 0.002], joint, tip, 8)
 }

@@ -125,3 +125,10 @@ The two kit designs are original. Source frame measurements are unavailable.
     Chromium using `?rig&palm&angle=80` and `?rig&palm&angle=-70&side=0`.
     Fingertips remain curled and a few tip apertures show through. Next,
     remove degenerate poles and close exposed fingertip geometry.
+13. Mesh inspection at 1b76e53 found 400 match and 368 compact zero-area
+    triangles at collapsed grid boundaries. Reuse coincident grid vertices,
+    skip redundant triangles and round and cap each fingertip. Both presets
+    now have zero faces under 1e-14 m² (31,009 and 15,817 triangles).
+    The eight character tests pass. Chromium at palm 12° and grip 140°
+    shows closed tips but conspicuously curled service fingers. Next,
+    articulate the free fingers to present an open hand.
