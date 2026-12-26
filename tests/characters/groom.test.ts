@@ -221,3 +221,31 @@ it('retains the throat relief and symmetric clavicle ridges in the lower-detail 
   }
   material.dispose()
 })
+
+it.each(['compact', 'match'] as const)(
+  'eases the %s nape into the occiput without a shelf',
+  (detail) => {
+    const actor = createAthlete(1, detail)
+    const p = actor.meshes.skin.geometry.attributes.position
+    const profile: Vector3[] = []
+    for (let i = 0; i < p.count; i++) {
+      if (
+        Math.abs(p.getX(i)) < 1e-6 &&
+        p.getZ(i) < -0.05 &&
+        p.getY(i) > 1.494 &&
+        p.getY(i) < 1.581
+      )
+        profile.push(new Vector3().fromBufferAttribute(p, i))
+    }
+    expect(profile.length).toBeGreaterThanOrEqual(9)
+    let peak = 0
+    for (let i = 2; i < profile.length; i++) {
+      const a = profile[i - 1].clone().sub(profile[i - 2]),
+        b = profile[i].clone().sub(profile[i - 1])
+      peak = Math.max(peak, a.angleTo(b))
+    }
+    console.info(detail, 'nape turn', peak)
+    expect(peak).toBeLessThan(0.2)
+    actor.dispose()
+  },
+)
