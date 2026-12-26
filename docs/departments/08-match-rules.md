@@ -585,3 +585,14 @@ practice mode and supply targets before players can access it through UI.
    two large histories. Reusing a single fixture buffer outside the stack
    fixed this and restored exact parity. Both builds passed 2,183,596
    checks. Next, gate highlight selection before any camera plan is made.
+
+8. An in-range interval alone could still be offered for a missing
+   intervention. selectVerified now verifies the exact decision before
+   returning a clip and handles a reset during the read. The fixture
+   rejected 20 input-only cuts and accepted their 20 actual award frames.
+   The uninterrupted window sweep accepted 3,432 highlights (2,399
+   complete and 1,033 partial), skipped 150 expired attempts, kept all
+   1,194 neighbouring awards out of pre-roll and verified 3,221 contact
+   markers through the camera planner. Native and Wasm produced identical
+   output. Both standalone builds passed 2,183,605 checks. Next, automate
+   the integrated officiating regressions as dependencies reach main.

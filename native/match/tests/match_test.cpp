@@ -224,6 +224,27 @@ void integration() {
     CHECK(events.items[2].tick == snapshot.tick && events.items[2].position.z == 1.2);
     const auto& last = f.rules.lastRally();
     CHECK(rulingMatches(last, snapshot, events));
+    RecentRallies<1> archive;
+    CHECK(archive.record(last));
+    unsigned reads = 0;
+    auto read = [&](unsigned tick, tt::Snapshot& state, tt::Events& out) {
+        ++reads;
+        CHECK(tick == last.end);
+        state = snapshot;
+        out = events;
+        return true;
+    };
+    CHECK(!archive.selectVerified(0, last.end + 1, last.end + 4, read));
+    CHECK(!archive.selectVerified(1, 0, last.end, read) && reads == 0);
+    CHECK(archive.selectVerified(0, 0, last.end, read) && reads == 1);
+    ++snapshot.score[1];
+    CHECK(!archive.selectVerified(0, 0, last.end, read) && reads == 2);
+    --snapshot.score[1];
+    auto reset = [&](unsigned tick, tt::Snapshot& state, tt::Events& out) {
+        archive.clear();
+        return read(tick, state, out);
+    };
+    CHECK(!archive.selectVerified(0, 0, last.end, reset));
     auto corrupt = events;
     corrupt.items[2].side = 1;
     CHECK(!rulingMatches(last, snapshot, corrupt));

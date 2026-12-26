@@ -81,6 +81,20 @@ void interrupted(engine::Replay<>& history) {
                 Events calls{};
                 REQUIRE(history.read(state.tick, 1, replay, calls));
                 REQUIRE(!match::rulingMatches(r, replay, calls));
+                match::RecentRallies<2> archive;
+                REQUIRE(archive.record(r));
+                REQUIRE(archive.select(0, history.oldest(), state.tick));
+                auto read = [&](unsigned tick, Snapshot& frame, Events& out) {
+                    return history.read(tick, 1, frame, out);
+                };
+                REQUIRE(!archive.selectVerified(0, history.oldest(), state.tick, read));
+                auto recorded = [&](unsigned tick, Snapshot& frame, Events& out) {
+                    if (state.tick != tick) return false;
+                    frame = state;
+                    out = events;
+                    return true;
+                };
+                REQUIRE(archive.selectVerified(0, history.oldest(), state.tick, recorded));
                 ++unverifiable;
             }
             points += r.call == match::Call::Point;

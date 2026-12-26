@@ -199,6 +199,23 @@ public:
         }
     }
 
+    // Prefer this path when the match can be interrupted externally.
+    // read must sample the decision tick exactly, with no interpolation.
+    // No seek is performed when the clip is already known to be expired.
+    template<class Read>
+    std::optional<Clip> selectVerified(std::size_t age, Tick oldest, Tick newest,
+                                       Read read, Tick lead = 0, Tick tail = 0) const {
+        auto cut = select(age, oldest, newest, lead, tail);
+        if (!cut || cut->decision > UINT32_MAX) return std::nullopt;
+        Snapshot state{};
+        Events events{};
+        if (!read(static_cast<std::uint32_t>(cut->decision), state, events)) return std::nullopt;
+        const auto* entry = at(age);
+        if (!entry || !cut->belongsTo(*entry) || !rulingMatches(*entry, state, events))
+            return std::nullopt;
+        return cut;
+    }
+
     std::optional<Clip> select(std::size_t age, Tick oldest, Tick newest,
                                Tick lead = 0, Tick tail = 0) const {
         const auto* entry = at(age);
