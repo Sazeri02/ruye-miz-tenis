@@ -188,6 +188,29 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
         assert not errors, errors
         print("Sequential touch placement, keyboard tap mode and left-handed layout passed.", cmd)
+        # Supply a synthetic controller sequence indexed by completed Wasm
+        # calls. Releasing an already-used modifier must not prime the Drive.
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("""() => {
+          const start = calls.length
+          Object.defineProperty(pad, 'buttons', {get(){
+            const n = calls.length-start
+            const ids = n<3?[5,7]:n<5?[]:n<10?[0]:[]
+            return Array.from({length:16},(_,i)=>({pressed:ids.includes(i),value:+ids.includes(i)}))
+          }})
+          Object.defineProperty(pad, 'axes', {get(){
+            return [0,0,calls.length-start < 3?1:0,0]
+          }})
+        }""")
+        advance()
+        serve = p.evaluate("calls.filter(c => c.args[7])")
+        drive = p.evaluate("calls.filter(c => c.args[6])")
+        assert len(serve) == len(drive) == 1
+        assert serve[0]["args"][2] == 0.88 and serve[0]["args"][5] == 1
+        assert drive[0]["args"][2] == 0 and drive[0]["args"][5] == 0.26
+        assert not errors, errors
+        print("Releasing a used trigger and aim left the next Drive neutral.")
     if getenv("CONTROLS_SPIN"):
         # Matched full holds stay pressed until the physical service is complete.
         # A tap sequence then asks for the same spin without holding the modifier.

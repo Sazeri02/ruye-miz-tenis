@@ -60,3 +60,38 @@ it('queues analog effort from a single trigger pull for a gamepad tap', () => {
   p.button('gamepad', '5', 'serve', true, 460);
   expect(p.sample(461).strike?.trim).toBeCloseTo(-0.7);
 });
+
+it.each(['keyboard', 'gamepad'] as const)('does not re-arm a consumed %s chord when a held modifier lifts', source => {
+  const p = new PlayerInput(controlOptions('?controlMode=tap').tuning);
+  const neutral = { x: 0, y: 0 };
+  const chord = (on: boolean, t: number) => {
+    if (source === 'gamepad') p.analog(source, neutral, { x: +on, y: 0 }, on ? 1 : 0, t);
+    else {
+      p.button(source, 'E', 'topspin', on, t);
+      p.button(source, 'Right', 'aimRight', on, t);
+    }
+  };
+  const strike = (t: number) => {
+    p.button(source, 'Drive', 'drive', true, t);
+    p.button(source, 'Drive', 'drive', false, t + 1);
+    return p.sample(t + 2).strike;
+  };
+  chord(true, 1);
+  expect(strike(8)).toMatchObject({ aim: { x: 0.88 }, trim: 1 });
+  expect(strike(230)).toMatchObject({ aim: { x: 0.88 }, trim: 1 });
+  chord(false, 265);
+  expect(strike(440)).toMatchObject({ aim: { x: 0 }, trim: 0 });
+  chord(true, 510);
+  chord(false, 540);
+  expect(strike(650)).toMatchObject({ aim: { x: 0.88 }, trim: 1 });
+});
+
+it('keeps the deliberate trigger peak when a one-handed pressure gesture decays', () => {
+  const p = new PlayerInput(controlOptions('?controlMode=tap').tuning);
+  const neutral = { x: 0, y: 0 };
+  for (const [i, pressure] of [0, -0.3, -0.7, -0.52, -0.26, -0.03, 0].entries()) {
+    p.analog('gamepad', neutral, neutral, pressure, i * 20);
+  }
+  p.button('gamepad', 'RB', 'serve', true, 200);
+  expect(p.sample(201).strike?.trim).toBeCloseTo(-0.7);
+});

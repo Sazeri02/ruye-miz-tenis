@@ -70,7 +70,7 @@ export function shapeAim(x: number, y: number, tuning = defaults): Stick {
 const neutral = () => ({ x: 0, y: 0 });
 const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
-  mx: 0, my: 0, ax: 0, ay: 0,
+  mx: 0, my: 0, ax: 0, ay: 0, usedAim: false, usedTrim: false, peakTrim: 0,
 });
 const directions: readonly Action[] = ['deep', 'short', 'aimLeft', 'aimRight'];
 const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
@@ -132,6 +132,15 @@ export class PlayerInput {
     this.tuning = Object.freeze(settings(options));
   }
 
+  // A held direction can steer successive strokes. Once it lifts, its
+  // release must not also arm the sequential shortcut for the next stroke.
+  private consumeModifiers() {
+    if (this.tuning.trigger !== 'press') return;
+    for (const device of Object.values(this.devices)) {
+      device.usedAim = device.usedTrim = true;
+    }
+  }
+
   // Sequential tap users can release a modifier before reaching the shot.
   // In hold mode only a modifier released during the backswing qualifies.
   private rememberSpin(source: Source) {
@@ -153,8 +162,9 @@ export class PlayerInput {
       const next = shapeAim(aim.x, aim.y, this.tuning);
       if (source === 'gamepad' && observed !== undefined && this.tuning.aimHoldMs) {
         if (next.x || next.y) {
+          if (!device.aim.x && !device.aim.y) device.usedAim = false;
           if (this.releasedAim?.source === source) this.releasedAim = null;
-        } else if (device.aim.x || device.aim.y) {
+        } else if (!device.usedAim && (device.aim.x || device.aim.y)) {
           // A spring-loaded stick and the shot button may return to neutral
           // in the same reading. Preserve only the release target.
           this.releasedAim = { source, time: observed, aim: this.controls().aim };
@@ -163,14 +173,21 @@ export class PlayerInput {
       device.aim = next;
       this.axes = null;
     }
+    trim = clamp(trim);
     if (device.trim !== trim) {
       if (source === 'gamepad' && observed !== undefined) {
-        if (trim) this.releasedTrim = null;
-        else if (device.trim && this.rememberSpin(source)) {
-          this.releasedTrim = { source, time: observed, trim: device.trim };
+        if (trim) {
+          this.releasedTrim = null;
+          if (device.trim * trim <= 0) {
+            device.usedTrim = false;
+            device.peakTrim = trim;
+          } else if (Math.abs(trim) > Math.abs(device.peakTrim)) device.peakTrim = trim;
+        } else if (device.trim && !device.usedTrim && this.rememberSpin(source)) {
+          const value = this.tuning.trigger === 'press' ? device.peakTrim : device.trim;
+          this.releasedTrim = { source, time: observed, trim: value };
         }
       }
-      device.trim = clamp(trim);
+      device.trim = trim;
       this.axes = null;
     }
   }
@@ -179,7 +196,8 @@ export class PlayerInput {
   button(source: Source, id: string, action: Action, down: boolean, time: number, received = time) {
     if (!this.accepts(time)) return;
     this.axes = null;
-    const keys = this.devices[source].keys;
+    const device = this.devices[source];
+    const keys = device.keys;
     if (down) {
       if (keys.has(id)) return;
       keys.set(id, action);
@@ -188,12 +206,19 @@ export class PlayerInput {
         this.decisionAt = time;
         this.active = null;
         this.pending = null;
+        this.consumeModifiers();
         this.releasedAim = null;
         this.releasedTrim = null;
         return;
       }
-      if (directions.includes(action) || action === 'precision') this.releasedAim = null;
-      if (action === 'topspin' || action === 'backspin') this.releasedTrim = null;
+      if (directions.includes(action) || action === 'precision') {
+        device.usedAim = false;
+        this.releasedAim = null;
+      }
+      if (action === 'topspin' || action === 'backspin') {
+        device.usedTrim = false;
+        this.releasedTrim = null;
+      }
       if (!isShot(action) || !this.allowed(action)) return;
       if (time < this.decisionAt) {
         this.counters.superseded++;
@@ -207,12 +232,12 @@ export class PlayerInput {
       // Preserve the full chord on its first release, including diagonals.
       const affectsAim = directions.includes(action) ||
         (action === 'precision' && this.active?.source === source);
-      if (keys.has(id) && affectsAim && this.tuning.aimHoldMs &&
+      if (!device.usedAim && keys.has(id) && affectsAim && this.tuning.aimHoldMs &&
           (!this.releasedAim || this.releasedAim.source !== source ||
             time - this.releasedAim.time > this.tuning.aimHoldMs)) {
         this.releasedAim = { source, time, aim: this.controls().aim };
       }
-      if (this.rememberSpin(source) && keys.has(id) &&
+      if (!device.usedTrim && this.rememberSpin(source) && keys.has(id) &&
           (action === 'topspin' || action === 'backspin')) {
         this.releasedTrim = { source, time, trim: this.controls().trim };
       }
@@ -284,6 +309,7 @@ export class PlayerInput {
     const trim = prior && !live.trim && prior.source === stroke.source &&
       this.tuning.aimHoldMs > 0 && time >= prior.time && time - prior.time <= this.tuning.aimHoldMs
       ? prior.trim : live.trim;
+    this.consumeModifiers();
     this.releasedTrim = null;
     this.releasedAim = null;
     if (this.pending) {
