@@ -421,3 +421,18 @@ emulated pad and disconnect handling. Browser Space served at 161 and a
 point followed at 685. Parity was exact over 2,400 frames, 25 events and
 two points. Next, address the 162 outward service faults when directional
 inputs are added to a 729-trial stance and spin grid.
+
+## Service cycle 2 — preserve directional placement from wide stances
+
+With stage 1, 162 of 729 serves went out to the side. A wide release
+0.52 m from centre left less room for an outward angle. Turn the blade
+slightly toward the court at setup, proportional to release outside the
+central ±0.16 m strip. No impulse or mid-flight correction is applied.
+
+In node tests/engine/placement.mjs all 729 attempts landed. The 243
+left-centre-right groups were ordered by lateral landing (previously
+81 complete groups). The observed range was ±0.733 m. The 144 neutral
+starts, all eight joint QA checks and 2,400-frame parity still passed.
+Both targets ran 651,295 stress ticks and 10,418 restore checks. The
+browser reached ticks 160/432. Space served at 177 with point at 702.
+Next, preserve a one-tick service input during the ready hold after a let.

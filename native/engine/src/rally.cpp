@@ -99,7 +99,10 @@ void service_pose(const Components& c, Snapshot& s) {
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
     const double pitch = -.14*u;
-    const double yaw = .09*c.service.aimX*u;
+    // From a wide stance turn slightly back toward the court. Do not
+    // change central service or adjust the ball after it leaves the blade.
+    const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
+    const double yaw = (.09*c.service.aimX - .08*offset)*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }
