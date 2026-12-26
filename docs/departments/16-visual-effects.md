@@ -1,0 +1,85 @@
+# Department 16 · Broadcast effects
+
+## Integration
+
+Use the contracts v1 factory `createModule(ctx)` from `src/vfx`. It attaches one group to the supplied Three scene. Call its standard event, frame, resize and dispose hooks. The module owns no render loop, gameplay state, assets, input or DOM. All meshes are procedural.
+
+- The renderer owns the opaque 40 mm ball. The VFX shader adds depth-tested, partial shutter coverage just outside the ball silhouette. Exposure is 1/800 s in inserts and eases to 1/320 s for fast wide shots. The sweep is capped at 26 mm. It clears on contact ticks and outside rallies.
+- Arena can read `effectsFor(scene)?.crowd ?? 0` for a delayed 0–1 reaction after a point. Use this as a blend weight. The arena owns spectator geometry.
+- For an explicit replay call `effectsFor(scene)?.replay(rate, dipProgress)`. A rate of zero freezes exposure. Optional progress 0–1 gives a short dip to black, peaking at 0.5. Call `replay()` to resume live play.
+- Character and venue adapters can supply `emit({ kind, origin, velocity, strength, seed }, tick)` on the same handle. Use SI world-space values, strength 0–1 and stable integer seeds. Only shed sweat from confirmed moving skin anchors, and only scuff a dusty floor at shoe contact. Contracts v1 has neither signal, so these channels remain opt-in. No table or paddle dust.
+- Reduced motion suppresses all moving effects. The smaller CSS dimension below 480 px suppresses particles. Call reset on a timeline change. Backwards ticks clear the transient state automatically.
+
+## Cycle 1 · 2026-12-26
+
+Built against main 103eb86, Three r180. `npm test -- --reporter=verbose --silent=false` passed 4 tests including 10,000 updates under load averaging 0.012 ms CPU per update against a 0.25 ms budget. This excludes GPU work. `npm run build` passed.
+
+At the Vite root in Chromium with software WebGL2, ran `(await import('/tests/vfx/screen.ts')).screen()` and `screen(390,844)` in standard and reduced-motion modes. At a fixed 1 m test distance the centre row grew from 48 to 78 pixels at 960×540 and 76 to 122 pixels at 390×844 for a 20 m/s lateral shot, within the 1.40–1.75 ratio budget. The moving shot cost one additional draw. Core white pixels were preserved and an opaque foreground blocker fully occluded the effect. Reduced motion matched the static width with no extra draw.
+
+The app root currently displays the architecture banner. The screen fixture instantiates the public module in a separate Three scene. Live match integration and physical-device GPU timing remain unverified.
+
+Next, verify shallow-angle depth intersections and distant shots, then tighten occlusion and culling with pixel regression checks.
+
+## Cycle 2 · Depth at thin occluders
+
+Inspected the cycle 1 build d93c7cc in Chromium at 0.45 m, oblique, behind a 1 mm occluder and at the end of the court. Two crescents leaked through a surface 19 mm in front of the ball centre. The 960×540 row test recorded red up to 119 on an expected 64 background outside the physical silhouette. Replaced the bounding-mesh depth with the sphere front at the midpoint of the visible shutter interval. The same centre row now stays exactly 64 outside the ball for both viewports. The close view retains only the physical front cap. Four tests and build passed. Next address the prominent constant-colour blur wings in the close shot.
+
+## Cycle 3 · Camera-scale shutter
+
+The cycle 2 macro shot showed broad wings extending beyond the lit ball. Changed the rectangular shutter to a triangular exposure and limited its projected span to 1.8% of viewport height, including oblique motion. This replaces the cycle 1 width target for close-ups. At 1 m the new 1.10–1.23 width ratio passed in both viewports (48→58 and 76→90). The 0.45 m insert added 8 and 12 total pixels, respectively. Reduced motion added zero. Reviewed both inserts, the oblique angle and a distant end view in WebGL2. Four tests and build passed. The underside still shows a faint pale edge under asymmetric light. Next make shutter colour respond to scene illumination.
+
+## Cycle 4 · Scene lighting
+
+Under a lateral key light, the previous shader gave identical peak red values of 63 on both sides. The new shutter shades its sampled sphere normal with Three ambient, hemisphere, directional, point and spot lights. The asymmetric light check now reports shadow/highlight values 8/60 and 8/57 against a required separation of 12. The pale lower rim disappeared in the close and oblique WebGL2 shots. The end view still retains the small white core. Four tests and build passed. The approximation omits shadow maps, area lights and environment reflections. Next remove redundant exposure draws for near-axial motion and subpixel sweeps.
+
+## Cycle 5 · Subpixel and axial culling
+
+At 20 m/s down the camera axis and 3 m/s across the view at 9 m, both shots spent an extra draw on coverage smaller than one pixel. Project the velocity using the current camera and drawing-buffer height, then skip sweeps under 0.9 px. Each fixture now uses one draw for the ball alone, down from two at both sizes. Reviewed head-on, wide and oblique views in Chromium. The head-on ball retains its sharp boundary. The lit oblique insert still receives the effect. CPU tests and build passed.
+
+Current verification target is the public module in the Vite fixture. The next integration check is first-party live play once the app starts loading department modules. Further work can validate athlete detail on moving anchors and replay cuts with the broadcast consumer.
+
+## Cycle 6 · Replays and trial integration
+
+An explicit replay dip vanished when its first tick was behind the live playhead. Separate timeline cleanup now preserves the requested rate and dip. Simultaneous point, game and match events use the strongest reaction independent of event order. New regression failed on the old seek path and passed after the fix. Inspected 25%, 50% and 100% progress in Chromium, including a fully black midpoint at both viewport sizes. Five Vitest tests and frontend build passed.
+
+A local integration copy tested VFX 8897fc3 with architecture ac62bfc, engine c7a117e, controls 9ca3274, rendering d1712b4, characters 426303d and broadcast 8c93ad7. Emscripten 4.0.10 release and the architecture entry test passed with WASM fetched successfully. The ready scene advanced to ticks 176 and 432 at 960×540 and 390×844. Observed the ready stance only. No updates were made to other department branches. Next check visible athlete detail at close and distant camera scales.
+
+## Cycle 7 · Attached sweat detail
+
+The pre-change close-up had zero changed pixels after twelve high-speed paddle events. Added a visual workload estimate per player from valid hits, smoothed by 90-second exponential decay. A compatible athlete-N skin mesh present before module creation supplies fully head-weighted forehead triangles. Up to 12 instanced beads follow the head bone with no skin material change. Incompatible rigs skip the effect. Reduced motion, low resolution and wide shots hide the detail. Loose droplets and scuffs remain opt-in.
+
+Inspected the character branch 426303d in a Chromium close-up, a turned head and a 4 m view. At 600×400 and 0.55 m, twelve simulated fixture hits changed 128 pixels above three red levels and added one draw. The bead mesh is culled at 4 m. The close view also revealed overly regular placement at triangle centroids. Six tests and frontend build passed. Next vary placement across the actual skin triangles and check spacing.
+
+Rebuilt the isolated Emscripten release with these changes. Entry test passed at both viewport sizes with ticks 176 and 448.
+
+## Cycle 8 · Break up the brow pattern
+
+The frontal close-up revealed two rows of beads tied to the rig tessellation. Switched to per-side deterministic area sampling within triangles and enforced 3 mm separation. The synthetic skin fixture checks that sites lie on the surface, span more than six distinct 0.1 mm height bins and respect minimum spacing. Chromium frontal and rotated views showed an irregular distribution, with 150 changed pixels at the same close camera. Six tests and build passed. Next remove the abrupt bead visibility threshold during camera travel.
+
+## Cycle 9 · Distance fade
+
+A direct transition from opacity 0.32 to hidden made a whole cluster appear in one frame. Smoothstep now fades the material between 650 and 1200 projected pixels per metre. The camera test measured 0.167 at 1.23 m and 0.000405 at 1.73 m, and both Chromium views were inspected. The unit test verifies midpoint and cutoff behaviour. Six tests and build passed. Next measure the shutter in the latest multi-department match build through keyboard serve.
+
+## Cycle 10 · Wide-shot exposure and keyboard verification
+
+The close-up fixture concealed a master-shot problem. Over five independent WASM serves (seeds 0, 2, 4, 6, 8 with aim X from −1 to +1 in 0.5 steps and power 0.76), the 960×540 broadcast camera culled the shutter on all 2,181 rally ticks with speed above 3 m/s. The revised adaptive exposure eases to 1/320 s for fast shots when the ball spans under 1.1% of frame height. It retained 819 of those ticks at 540p and 1,411 at 1080p. Slow motion, axial shots, contact exclusions and the core silhouette are preserved. Seven Vitest tests and frontend build passed.
+
+At the Vite root run `(await import('/tests/vfx/broadside.ts')).broadside()` for the 640×360 broadside scale check. Measured table width 31.31% of frame. At 6 m/s, 17 edge pixels changed across eight subpixel positions with no loss of bright core samples. Reduced motion changed none. The isolated matte geometry is a scale fixture only.
+
+Combined release experiment used architecture cd4afab, engine cb1ad35, ball 77eb7a8, paddle e0a4351, biomechanics 08eaa65, animation c2619b3, controls ea9db28, AI 8eb5591, match de30e69, rendering 00dead0, lighting 365626b, arena 8eeb580, characters 5da6e9e, materials 13c407e and broadcast 8884517. Used local source exports only. No other department files are included in the PR.
+
+The standard 12 s architecture entry timeout failed on software WebGL2 with this larger build. Real-time Space input did not visibly start play under that load. Repeating the actual Space key through the Vite build with Playwright's clock advancing 65 ms per frame produced a visible serve, crossing and return. Shader draw counts reached 1 at tick 187, 2 at tick 343 and 5 at tick 405. The clock-controlled functional check does not establish real-time GPU performance. Next profile idle and cold-start work for reduction.
+
+## Cycle 11 · Startup and idle cost
+
+Profiled module construction against two 5da6e9e athlete rigs, each with 13,300 skin triangles. Repeating three transforms per triangle cost 4.14 ms median for VFX construction. A shared vertex mask now excludes triangles outside the brow before full transforms. Idle emission pools skip work after the last particle expires. In the same local Node profile (100 creates, first 11 discarded) median setup fell to 1.91 ms. Median batch-average ready update cost over 21 batches of 10,000 went from 380 to 262 ns. These measurements are workload-specific and too small to account for the combined software-renderer timeout. Six Chromium athlete captures matched the pre-change files byte-for-byte. The broadside check retained 17 changed edge pixels and zero lost cores. Seven tests and build passed. Next examine particle visibility at floor contact and in reaction replays.
+
+## Cycle 12 · Credible shoe scuffs
+
+An explicit floor cue with only vertical velocity emitted seven grains. A true slide placed all seven at one site, producing an isolated bright speck. Scuffs now require 1.3 m/s tangential speed. A stratified 42×16 mm contact patch, smaller radii and gravity with linear drag limit the visible plume. At 3 m/s and seed 42 the laboratory camera showed seven separate faint sites on release, two after 20 ticks and none by tick 27. A vertical plant produced zero particles. Eight tests and build passed. This channel still requires an explicit dusty-surface cue. Next check compatibility with the integrated app after the first review.
+
+## Cycle 13 · Responsive character geometry
+
+The updated character module keeps its skeleton but replaces the skin geometry when crossing its responsive thresholds. Prior samples remained on the old surface after a resize. A 2 mm shift in the test geometry reproduced a 2 mm placement error. The binding now detects a geometry swap, releases its own previous resources and samples the active triangles while retaining exertion. The replacement test passed within 0.5 micrometres, with one surviving bead mesh. Inspected both front and rotated compact views with the updated character model. Eight tests and build passed.
+
+Before this fix, VFX 80ab180 passed an additional local 640×360 broadside release trial with architecture 48e0af8, engine 879b147, ball f211bfe, paddle ee23263, biomechanics eafbaf2, animation 04511f6, controls 29147e0, AI 89c5e1c, match c8f9f24, render ad3113a, lights 75f517d, arena 8ff796e, characters 16f066b, materials d5c2941 and broadcast fa3865e. The Space-key trial used controlled 65 ms frames. The shader drew eight times through tick 577. The white core remained visible across the net and through the far-side return. Next rerun this same local integration on the candidate commit.

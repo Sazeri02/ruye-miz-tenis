@@ -1,0 +1,340 @@
+#include "ball/ball.hpp"
+#include "ball/trajectory.hpp"
+#include "backhand.hpp"
+#include <cassert>
+#include <cstdio>
+
+namespace {
+using namespace tt::ball;
+bool close(double a, double b, double epsilon = 1e-9) { return std::abs(a-b) < epsilon; }
+
+void flightTests() {
+    Air vacuum{};
+    vacuum.density = 0;
+    State b{{0,3,0},{-1,3,20},{50,-20,0}};
+    for (int i=0; i<120; ++i) b = flight(b,tt::Dt,vacuum);
+    assert(close(b.position.z,10));
+    assert(close(b.position.y,4.5-gravity/8));
+    assert(close(b.velocity.y,3-gravity/2));
+    assert(close(b.spin.x,50*std::exp(-vacuum.spinDecay/2)));
+    const auto top = flight({{}, {0,0,16}, {400,0,0}},0.01);
+    const auto back = flight({{}, {0,0,16}, {-400,0,0}},0.01);
+    const auto side = flight({{}, {0,0,16}, {0,400,0}},0.01);
+    assert(top.velocity.y < -0.1 && back.velocity.y > 0);
+    assert(side.velocity.x > 0 && side.velocity.z < 16);
+}
+
+void drop() {
+    tt::Snapshot s{};
+    s.ball.position = {0,tableY+radius+0.30,0.6};
+    double peak = 0;
+    int bounces = 0;
+    for (s.tick=1; s.tick<=120; ++s.tick) {
+        tt::Events events{};
+        assert(step(s,events));
+        if (events.count) {
+            const auto& e = events.items[0];
+            assert(e.tick == s.tick && e.kind == tt::Kind::table && e.side == 0);
+            assert(close(e.position.y,tableY+radius,1e-7));
+            ++bounces;
+        }
+        if (bounces) peak = std::max(peak, s.ball.position.y-tableY-radius);
+    }
+    std::printf("30 cm drop, apex %.8f m\n",peak);
+    assert(bounces == 1 && close(peak,0.23,0.00005));
+}
+
+void contacts() {
+    for (double sign : {-1.,1.}) {
+        State b{{0,0.85,sign*0.05},{0,0,-sign*60},{}};
+        tt::Events stream{};
+        stream.count = 1;
+        stream.items[0].kind = tt::Kind::serve;
+        assert(step(b,7,stream));
+        assert(stream.count == 2 && stream.items[0].kind == tt::Kind::serve);
+        assert(stream.items[1].kind == tt::Kind::net && b.velocity.z*sign > 0);
+        assert(b.position.z*sign > radius);
+    }
+    State tableShot{{0,0.88,-0.6},{0,-70,0},{}};
+    auto hits = advance(tableShot);
+    assert(hits.count == 1 && hits.contacts[0].seconds < tt::Dt/2);
+    assert(tableShot.velocity.y > 50 && tableShot.position.y > tableY+radius);
+
+    State around{{netX+0.021,0.85,-0.05},{0,0,40},{}};
+    State clear{{0,netY+0.021,-0.05},{0,0,40},{}};
+    State tape{{0,netY+0.018,-0.05},{0,0,40},{}};
+    assert(advance(around).count == 0 && advance(clear).count == 0);
+    auto clip = advance(tape);
+    assert(clip.count == 1 && clip.contacts[0].kind == Impact::Tape);
+    assert(tape.velocity.y > 0 && tape.velocity.z > 0);
+
+    State rim{{halfWidth+0.01,0.79,-0.6},{0,-5,0},{}};
+    State wide{{halfWidth+0.021,0.79,-0.6},{0,-5,0},{}};
+    assert(advance(rim).count == 1 && rim.velocity.x > 0);
+    assert(advance(wide).count == 0);
+}
+
+void slip() {
+    State top{{0,0.781,0.5},{0,-4,6},{500,0,0}};
+    State back = top;
+    back.spin.x = -500;
+    assert(advance(top).count == 1 && advance(back).count == 1);
+    assert(top.velocity.z > 6 && top.spin.x < 500);
+    assert(back.velocity.z < 6 && back.spin.x > -500);
+}
+
+void highSpeedTiming() {
+    Model vacuum{};
+    vacuum.air.density = 0;
+    double worst = 0;
+    for (int i=0; i<2048; ++i) {
+        const double distance = 1e-7 + 0.08*i/2048;
+        State b{{0,0.85,-radius-distance},{0,0,60},{}};
+        const auto r = advance(b,vacuum);
+        assert(!r.exhausted && r.count == 1);
+        worst = std::max(worst,std::abs(distance/60-r.contacts[0].seconds));
+    }
+    std::printf("Worst net timing error %.4g s\n",worst);
+    assert(worst < 1e-14);
+}
+
+void plasticBall() {
+    // Inaba et al. (2017), published plastic-ball simulation examples.
+    // Input/output speeds in km/h. Positive spin is topspin for +Z travel.
+    struct Shot { double speed, down, rps, forward, up; };
+    constexpr Shot cases[] = {{21,8,-60,16.3,7.7}, {77,28,60,61.2,23.5},
+                              {42,24,100,43.4,20.7}, {42,24,170,51.9,20.7}};
+    double sum = 0;
+    for (const auto& shot : cases) {
+        State b{{0,tableY+radius,0.6},{0,-shot.down/3.6,shot.speed/3.6},
+                {shot.rps*6.283185307179586,0,0}};
+        const auto r = advance(b);
+        assert(r.count == 1 && !r.exhausted);
+        const auto v = r.contacts[0].outgoing*3.6;
+        const auto dy = v.y-shot.up;
+        const auto dz = v.z-shot.forward;
+        assert(std::abs(dy)<0.5 && std::abs(dz)<0.5);
+        sum += dy*dy+dz*dz;
+    }
+    const double rms = std::sqrt(sum/8);
+    std::printf("Plastic rebound component RMS %.6f km/h\n",rms);
+    assert(rms < 0.21);
+}
+
+void transaction() {
+    tt::Snapshot s{};
+    s.ball = {{0,0.7801,0.0201},{0,-5,-5},{}};
+    const auto original = s.ball;
+    tt::Events stream{};
+    assert(tt::ball::system(s,{},stream)); // waiting for serve
+    assert(norm(original.position-s.ball.position) == 0);
+    s.phase = tt::Phase::rally;
+    stream.count = 15;
+    assert(!tt::ball::system(s,{},stream));
+    assert(stream.count == 15 && norm(original.position-s.ball.position) == 0);
+    stream.count = 14;
+    assert(tt::ball::system(s,{},stream) && stream.count == 16);
+    assert(stream.items[14].kind != stream.items[15].kind);
+    assert(!step(s.ball,1,stream,0));
+    assert(!step(s.ball,1,stream,tt::Dt*2));
+    stream = {};
+    s.ball.spin.y = std::numeric_limits<double>::quiet_NaN();
+    assert(!step(s,stream) && !stream.count);
+    assert(predictFirst(s.ball,1).outcome == Outcome::failure);
+    Trajectory invalid(s.ball,1);
+    State output{};
+    assert(!invalid.sample(0,output) && output.position.y == 0);
+}
+
+void sampleTimes() {
+    State b{{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
+    Trajectory sparse(b,75), dense(b,75);
+    const auto p = predictFirst(b,75);
+    assert(p.outcome == Outcome::contact && p.first.kind == Impact::Table);
+    assert(predictFirst(b,59).outcome == Outcome::horizon);
+    double worst = 0;
+    int crossings = 0;
+    for (unsigned tick=0; tick<75; ++tick) {
+        State before = b;
+        const auto r = advance(b);
+        State observed{};
+        if (r.count) {
+            auto hit = r.contacts[0];
+            auto seconds = tick*tt::Dt+hit.seconds;
+            assert(seconds == p.first.seconds);
+            assert(dense.sample(seconds,observed));
+            worst = std::max(worst,norm(observed.position-hit.centre));
+            assert(norm(observed.velocity-hit.outgoing)<1e-8);
+            const auto linear = before.position+(b.position-before.position)*(hit.seconds/tt::Dt);
+            assert(norm(linear-hit.centre) > 0.005);
+            ++crossings;
+        } else {
+            assert(dense.sample((tick+0.37)*tt::Dt,observed));
+        }
+        assert(dense.sample((tick+1)*tt::Dt,observed));
+        assert(norm(observed.position-b.position) == 0);
+        if (tick%7==0 || tick==74) {
+            State other{};
+            assert(sparse.sample((tick+1)*tt::Dt,other));
+            assert(norm(other.position-observed.position) == 0);
+        }
+    }
+    assert(crossings == 1 && worst < 1e-10);
+    assert(!sparse.sample(std::numeric_limits<double>::quiet_NaN(),b));
+    assert(!sparse.sample(0,b) && !sparse.sample(76*tt::Dt,b));
+    assert(sparse.sample(75*tt::Dt,b));
+    std::printf("Sub-tick centre error %.4g m\n",worst);
+}
+
+void splitAtImpact() {
+    double worst = 0;
+    unsigned count = 0;
+    for (int i=0; i<1024; ++i) {
+        const double gap = 0.0001+0.035*i/1024;
+        State initial{{0,tableY+radius+gap,0.6},{2,-12,-8},{160,-80,25}};
+        if (i%2) {
+            initial.position = {0,netY+0.012,radius+gap};
+            initial.velocity = {2,-1,-18};
+        }
+        auto full = initial;
+        const auto r = advance(full);
+        assert(r.count == 1 && !r.exhausted);
+        const auto& hit = r.contacts[0];
+        auto prefix = initial;
+        const auto before = advance(prefix,{},hit.seconds-1e-8);
+        assert(!before.count);
+        prefix = initial;
+        const auto at = advance(prefix,{},hit.seconds);
+        assert(at.count == 1 && at.contacts[0].kind == hit.kind);
+        assert(norm(prefix.position-hit.centre)<1e-10);
+        worst = std::max(worst,norm(prefix.velocity-hit.outgoing));
+        const auto after = advance(prefix,{},tt::Dt-hit.seconds);
+        assert(!after.count && !after.exhausted);
+        assert(norm(prefix.position-full.position)<1e-9);
+        ++count;
+    }
+    std::printf("Impact prefix checks %u, worst velocity difference %.4g m/s\n",count,worst);
+    assert(worst < 1e-7);
+}
+
+void sustainedPressure() {
+    // Reproductions from an oblique, spinning net/table corner sweep.
+    const State seeds[] = {
+        {{-0.0962629723,0.7851241388,0.0212230274},
+         {-10.0417396059,-5.9683723506,-5.0931614920},
+         {-550.3068840976,-429.0590864490,-103.2161755250}},
+        {{-0.3424930542,0.7875451817,0.0200779263},
+         {2.8380931975,-3.9470192602,-4.7870509727},
+         {-206.2860817243,181.6136710916,-159.3754298465}}
+    };
+    unsigned rejected = 0;
+    for (const auto& seed : seeds) {
+        for (double mirror : {-1.,1.}) {
+            auto b = seed;
+            b.position.z *= mirror;
+            b.velocity.z *= mirror;
+            b.spin.x *= mirror;
+            b.spin.y *= mirror;
+            for (int i=0; i<100; ++i) {
+                auto r = advance(b);
+                if (r.exhausted) { ++rejected; break; }
+                const double vertical = std::max(0.,b.position.y-netY);
+                if (std::abs(b.position.x)<netX && b.position.y>=tableY)
+                    assert(std::hypot(vertical,b.position.z) >= radius-1e-8);
+            }
+        }
+    }
+    std::printf("Aborted mesh and tape trajectories %u / 4\n",rejected);
+    assert(rejected == 0);
+}
+
+double mechanicalEnergy(const State& b) {
+    const double translation = 0.5*dot(b.velocity,b.velocity);
+    const double rotation = radius*radius*dot(b.spin,b.spin)/3;
+    return mass*(translation+rotation+gravity*b.position.y);
+}
+
+void splitPressure() {
+    // On the third touch this shot sticks to the net with less than 6 us
+    // remaining in a 1/16 tick interval. Contact must persist across splits.
+    const State initial{{0.373658117,0.785202541,0.027187846},
+                        {2.913230716,-7.215159317,-10.481539218},
+                        {-1085.723456,459.130929,-256.874848}};
+    const Impact kinds[]{Impact::Net,Impact::Table,Impact::Net};
+    auto reference = initial;
+    assert(advance(reference).count == 3);
+    double worst = 0;
+    for (int n=1; n<=128; n*=2) {
+        State b = initial;
+        unsigned count = 0;
+        for (int i=0; i<n; ++i) {
+            const double before = mechanicalEnergy(b);
+            const auto r = advance(b,{},tt::Dt/n);
+            assert(!r.exhausted && mechanicalEnergy(b) <= before+1e-11);
+            for (unsigned j=0; j<r.count; ++j) {
+                assert(count<3 && r.contacts[j].kind == kinds[count]);
+                ++count;
+            }
+        }
+        assert(count == 3);
+        worst = std::max(worst,norm(b.position-reference.position));
+    }
+    std::printf("Split contact count 3, peak position delta %.4g m\n",worst);
+    assert(worst<1e-5);
+}
+
+void settle() {
+    State rest{{0,tableY+radius,0.5},{},{}};
+    State dropped{{0,tableY+radius+0.30,0.5},{},{}};
+    State tape{{0,netY+radius,0},{},{}};
+    unsigned count = 0;
+    for (int i=0; i<2400; ++i) {
+        auto r = advance(dropped);
+        count += r.count;
+        assert(!r.exhausted && (i < 1200 || !r.count));
+        assert(advance(rest).count == 0 && advance(tape).count == 0);
+    }
+    assert(close(rest.position.y,tableY+radius) && close(tape.position.y,netY+radius));
+    assert(dropped.velocity.y == 0 && close(dropped.position.y,tableY+radius));
+    std::printf("10 s drop settled after %u impacts\n",count);
+    State rolling{{0,tableY+radius,0.5},{0,0,2},{}};
+    for (int i=0; i<240; ++i) assert(!advance(rolling).exhausted);
+    assert(rolling.position.z > halfLength && rolling.position.y < tableY);
+}
+
+State rally() {
+    tt::Snapshot s{};
+    s.ball = {{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
+    unsigned bounces = 0;
+    for (s.tick=1; s.tick<=75; ++s.tick) {
+        tt::Events stream{};
+        assert(step(s,stream));
+        for (int i=0; i<stream.count; ++i) {
+            auto& e = stream.items[i];
+            assert(e.kind == tt::Kind::table && e.side == 1);
+            ++bounces;
+        }
+    }
+    assert(bounces == 1);
+    return s.ball;
+}
+}
+
+int main() {
+    flightTests();
+    drop();
+    contacts();
+    slip();
+    plasticBall();
+    transaction();
+    highSpeedTiming();
+    sampleTimes();
+    backhand::evaluate();
+    splitAtImpact();
+    sustainedPressure();
+    splitPressure();
+    settle();
+    const auto a = rally(), b = rally();
+    assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
+    std::printf("Rally endpoint %.9f %.9f %.9f\n",a.position.x,a.position.y,a.position.z);
+}

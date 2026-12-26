@@ -1,0 +1,186 @@
+# Paddle contact
+
+## Engine handoff
+
+Include `paddle/paddle.hpp`. Call `tt::paddle::sweep(ball, before, after, dt, equipment)`
+for each candidate paddle, using the current ball and the two player poses
+that delimit the same interval. Only use a result if `hit` is true. Compare
+`time` in seconds with table, net and opponent times. To resolve the earliest
+paddle event, append `tt::paddle::apply(ball, contact, side, tick)` once to
+the engine's event list and integrate the remaining fraction of the tick.
+Flight, player motion, and score transitions remain the engine's responsibility.
+
+The collider is an extruded ellipse centered on PlayerState.paddle. Local
++Z is front, +Y points up the blade. Rotation is shortest arc in world space.
+Input poses prescribe the blade motion. The ball is a thin shell, and its
+contact velocity includes spin. Friction is capped by the normal impulse.
+Blocks, loops, chops and sidespin come from the relative motion at contact.
+Profiles are provisional game inputs. No exact impact coefficients, spin or
+timing were inferred from video. The handle is outside this model.
+
+## Evidence
+
+Run `bash native/paddle/tests/run.sh` from the repository. With em++ available,
+the same fixture also runs in Node using WebAssembly. The integration fixture
+consumes the shared Snapshot and checks a near-side return and its StudioEvent.
+Baseline 103eb86 has only a clock export. The game loop is not wired yet.
+
+### Cycle 1 · Continuous contact
+
+A 55 m/s shot travels about 229 mm per 240 Hz tick and can clear the
+52 mm centerline collision interval between samples. Implemented a swept
+sphere against a moving extruded ellipse with spin and surface velocity.
+Both native and Emscripten 4.0.10 pass 40 checks including a 64 mm approach
+within 0.2 ns of analytic time, plus five m/s upward brush resulting in
++150 rad/s X spin under the default test profile. Native CMake smoke and
+npm run release passed. Next, measure narrow-phase cost and grazing stability.
+
+### Cycle 2 · Translation fast path
+
+On 30,000 known moving-face crossings, the initial recursive solver missed
+none but took 1,968 ns per call on this host with 7.75e-12 s maximum time error.
+Solved the translating slab entry directly when inside the ellipse. The same
+native run measured 300 ns per call, 1.58e-16 s maximum error and no misses.
+The WebAssembly fixture also missed none with the same maximum time error.
+These are individual local measurements, not browser timing guarantees.
+All 40 original checks and release build passed. Next, measure rim transitions.
+
+### Cycle 3 · Corner response
+
+At 10 m/s normal incidence, tracing both corners in 0.5 degree increments
+exposed a 2.8 m/s speed jump and two incorrect edge labels. Added continuous
+rubber/rim interpolation by squared normal projection, with faceWeight on the
+contact for downstream use. Across 364 cases the maximum adjacent jump was
+0.02443 m/s with no misses or incorrect edge labels in native and Wasm tests.
+Earlier suites, CMake smoke and release passed. Next, check rotating re-entry
+after a ball starts exactly touching but moving away.
+
+### Cycle 4 · Re-entry during rotation
+
+A separating ball exactly touching at the start could be caught again by a
+turning face in the same tick. All 512 constructed returns went undetected.
+The solver now skips the guaranteed separating interval using its projected
+acceleration bound and continues the search. Against explicit trigonometric
+roots the maximum error was 3.79e-10 s, with zero missed returns and zero
+false events on 512 shortened swings, native and Wasm. Prior suites and
+release passed. Next, exercise gameplay input boundaries and invalid states.
+
+### Cycle 5 · Input stability and energy
+
+Thirteen of 24 malformed queries produced hits with invalid coefficients,
+spin or dimensions. Added finite input and result validation. All 24 now
+return a miss. Across 8,192 stationary-face cases, no friction-cone,
+axial-spin or kinetic-energy violation exceeded the fixture tolerances.
+Maximum outgoing/incoming energy ratio was 1.0, including the lossless profile.
+Native, Wasm, CMake and release checks passed. Next, quantify how much a
+constant-velocity sweep can differ from spin-dependent curved flight.
+
+### Cycle 6 · Curved flight
+
+In an isolated composition of engine c7a117e and ball b97b1de, 250 returns
+with spin and drag exposed up to 0.52434 m/s error in final Z velocity
+when a straight-line prediction skipped the incoming flight integration.
+Added `sweepFlight(start, freeEnd, before, after, dt, equipment)` to interpolate
+position and velocity using cubic Hermite coefficients and spin linearly.
+Pass `ball::flight(start, dt)` as freeEnd, sharing that prediction between
+both players. Retest after any earlier table, net or other contact.
+The existing linear sweep remains available with no change to its signature.
+
+The optional ball_adapter fixture compared to RK4 flight at known impact
+times. Maximum Y error was 1.14e-9 m and rebound Z error 5.4e-6 m/s in
+both native and Wasm builds. In an isolated copy of engine::tick with the
+new call substituted, final Z error fell to 5.384e-6 m/s with 250/250 hits.
+Engine adoption remains separate. The baseline fixture also passed 512
+analytic cubic returns and both interior-extremum controls. CMake smoke,
+release and earlier suites passed. Next, bound grazing path search cost.
+
+### Cycle 7 · Tangent sweeps
+
+Spinning about the face normal while a ball skimmed the face at exactly
+one radius produced a false hit. Replaced interior boundary tolerance with
+a penetration check, and bounded curvature along the support normal.
+All five exact, clear and penetrating test paths now classify correctly,
+including a 100 nm inward offset. The native group took 0.045 ms versus
+0.736 ms in an earlier local run. The rotating-return maximum time error
+was 3.22e-10 s. All prior tests, release and the isolated 250-shot engine
+comparison passed. Next, compare centered and off-axis responses with
+finite blade inertia.
+
+### Cycle 8 · Off-axis impacts and finite blade inertia
+
+A prescribed face returned 8.1 m/s both at the center and 70 mm off axis
+for a 10 m/s incident test. Added optional `Equipment.effectiveMass` in kg.
+A positive value uses an elliptical cylinder's inertia tensor and a coupled
+impulse solve with friction limits. `Contact.deltaVelocity` and `deltaOmega`
+give the instantaneous world-space blade response for the caller. The
+prescribed-pose path stays the default. The model approximates the held
+blade and excludes the hand and handle.
+
+With an illustrative 0.17 kg mass the two rebound speeds became 7.817 and
+6.904 m/s. Of 4,096 native and Wasm tests, none exceeded energy or friction
+bounds. Maximum momentum residuals were 5.56e-17 kg m/s and 9.34e-18 kg m²/s.
+Maximum relative normal velocity error was 2.84e-14 m/s. All existing
+suites, CMake and release passed. Next, evaluate driven swing trajectories.
+
+### Cycle 9 · Elastic tangential transfer and integrated play
+
+Grip alone saturated at zero separation slip. In a 9 m/s vertical brush the
+default and a higher grip request both produced 270 rad/s. Added an explicit
+bounded tangentialReturn fraction. At full grip and 0.4 return this test now
+yields 378 rad/s, with the Coulomb limit still enforced. Default profiles
+retain zero return. Across 81 sweep, cut and spin combinations the maximum
+separation slip error was 3.58e-15 m/s, and the sliding control stayed capped.
+The 4,096 finite-inertia checks now also vary tangential return.
+
+Both standalone suites and the release passed. In an isolated build with
+architecture cd4afab, engine cb1ad35, ball 77eb7a8, biomechanics 08eaa65,
+controls ea9db28, opponent 8eb5591 and match de30e69, the engine's native
+and Wasm contact, timed swing, and replay checks passed. Headless Chromium
+at 800 × 480 received one Space serve at tick 108, alternating contacts at
+203, 414 and 543, four table bounces and a point at 607.
+Next, compare the annotated backhand speed and spin to a range of possible
+direction conventions without using it to tune every equipment preset.
+
+### Cycle 10 · Speed-dependent loss and reference sensitivity
+
+Studio-provided annotations from one slow-motion backhand give incoming
+5.2 m/s, 3,605 rpm and −17.3°, outgoing 17.33 m/s, 6,437 rpm and −8.9°,
+blade plane −65°, swing −27.9° and 14.2 m/s. The signs, 3D axes, camera
+projection and exact measurement errors are unresolved. The source reports
+1,500 fps capture, encoded at about 29.97 fps. No timing or spin was
+estimated from encoded playback. The laboratory reference reports visible
+deformation, with no quantitative dwell time assumed here.
+
+The test takes one possible 2D interpretation, a descending incoming ball,
+an upward brush, a normal tilted down 25° and reversing X spin. A constant
+profile returned 19.400 m/s and 2,805 rpm. Added optional `Rubber.lossSpeed`,
+halving normal rebound energy relative to constant restitution at this
+normal approach speed. The fixture uses a conditional fit of 8.8 m/s and
+0.47 tangential return. Native and Wasm results are 17.322 m/s and 5,818 rpm.
+The remaining 619 rpm mismatch is explicit. The defaults are unchanged.
+
+With the given magnitudes, only 20 of 64 planar sign combinations have
+normal restitution in [0,1] and tangential gain in [0,2]. The thin-shell
+impulse relation leaves at least 613 rpm discrepancy even with arbitrary
+rubber tuning in this planar model. A 3° normal change moves that signed
+residual from +613 to −57 rpm. This sensitivity is illustrative, not a
+measured angle error. The case does not uniquely identify rubber properties.
+
+Native, Wasm, CMake and release checks passed. Integrated headless Chromium
+produced one serve, three strikes, four bounces and one point. Next, test
+rapidly rotating rim strikes in arbitrary 3D coordinate frames.
+
+### Cycle 11 · Arbitrarily oriented moving rim
+
+Back-projected 8,192 known corner strikes under simultaneous translation
+and 3D rotation. The old projection missed two impacts exactly at the
+tick endpoint. Tightened the multiplier bracket and used safeguarded
+Newton steps with bisection fallback. Both native and Wasm runs now miss
+zero, with 1.55e-11 s maximum time error and 1.19e-9 maximum unit-normal
+vector error. In paired local native runs the CPU user time fell from
+0.210 to 0.098 seconds. Earlier tests, native smoke and release passed.
+
+The isolated integrated build from cycle 9 passed native and Wasm engine
+tests and the headless Chromium entry again. Space triggered the serve at
+tick 121, paddle events at 216, 427 and 556 and a point at 621. Next,
+exercise the contact path on merged game inputs and check replay consistency.

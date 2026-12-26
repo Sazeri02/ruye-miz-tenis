@@ -1,0 +1,252 @@
+# Ball dynamics
+
+## Calling from the engine
+
+Include `ball/ball.hpp` using the build's `native` include directory. Call
+`tt::ball::step(snapshot, events)` exactly once per active tick, or split the
+tick around paddle contacts with `tt::ball::step(ball, tick, events, seconds)`
+where 0 < seconds <= tt::Dt. A false return signals invalid duration, too many
+impacts, invalid state or event overflow. Failure preserves both inputs. The caller owns
+floor handling, rule decisions and the tick counter.
+
+Table and net events append to the caller's buffer with world-space centre
+at impact, incoming speed, and side of impact (0 for near, 1 for far).
+For prediction or replay use `tt::ball::advance(ball, model, seconds)` on a
+copy. Its result includes sub-tick offsets, surface normals and incoming and
+outgoing velocities. No random, global or mutable clock state is involved.
+
+## Cycle 1 · trajectory, contacts and calibration
+
+The blank baseline had no solver. Implemented RK4 at up to 1/480 s per
+substep, aerodynamic drag, bounded lift and exponential spin decay. The
+finite rectangles include rounded sphere contact at rims and corners.
+A substep distance minimum brackets even a crossing with both endpoints
+clear. After the impulse the remaining time is simulated. Thin-shell
+inertia couples tangential impulse into rotation, capped by Coulomb friction.
+
+Geometry and drop target follow [ITTF Statutes 2026, §§2.1–2.3](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39).
+Use a 40 mm diameter, 2.7 g ball over a 2.74 × 1.525 m top at 0.76 m.
+The net rises 0.1525 m and extends that distance outside each sideline.
+Let k = density × area × drag / (2 × mass). For quadratic vertical drag,
+the restitution needed to rebound 0.23 m from a 0.30 m drop satisfies
+e² = expm1(2k × 0.23) / −expm1(−2k × 0.30). Heights measure bottom clearance.
+
+Air density, drag, friction, spin decay, net and tape response are model
+assumptions. Lift uses a smooth saturation with transverse spin. It omits
+the high-speed lift dip reported by [Miyazaki et al.](https://doi.org/10.1088/1361-6404/aa51ea).
+Spin decay of 0.082/s gives a 4% loss in 0.5 s, consistent with the historical
+[3–5% range](https://www.ittfeducation.com/wp-content/uploads/resources/199208031%20-%20Schiltz%20-%20Reflections.pdf#page=4).
+No footage calibration is claimed.
+
+Run from repository root with assertions enabled.
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/src/ball.cpp native/ball/tests/physics.cpp -o build/physics
+build/physics
+em++ -std=c++17 -O2 -UNDEBUG -ffp-contract=off -Inative native/ball/src/ball.cpp native/ball/tests/physics.cpp -o build/physics.cjs
+node build/physics.cjs
+```
+
+GCC 14.2 and Emscripten 4.0.23 both yielded 0.22998093 m at sampled apex
+(tolerance 0.00005 m), and the 75-tick rally ended at
+(0.129755347, 0.904435633, −1.582776815) m after one far bounce.
+Analytic vacuum, spin directions, rim, tape, around-net, 60 m/s net and
+70 m/s table cases passed. Native studio and npm run release built on
+103eb86. The app presently displays only startup information. Next, test
+settling and simultaneous contacts and verify gameplay once wired.
+
+## Cycle 2 · resting contact
+
+In the first build a stationary ball exhausted the eight-impact limit on
+all 240 ticks of one second. A 10-second drop exhausted 1,321 ticks. A
+normal rebound below 0.03 m/s now transitions to support on horizontal
+contacts. Sustained support cancels downward velocity with a friction-limited
+impulse while permitting rolling, lift and departure from an edge. GCC and
+Wasm passed 2,400 ticks at rest on table and tape with no events, 44 real
+bounces in the 10-second drop with no exhaustion, and a rolling departure
+over the end. The sampled first apex and rally endpoint were unchanged.
+Next, quantify and eliminate false rim results for very fast near-tangencies.
+
+## Cycle 3 · timing precision and cost
+
+An offline 200,000-case edge search with 64 interior samples per reported
+miss found no missed penetrations over 10 nm. The measurable problem was
+cost. Even linear net hits ran a full root bisection followed by a redundant
+closest-approach search while moving away. Added a gravity and aerodynamic force
+bound for separating trajectories and safeguarded Newton iterations with
+bisection fallback. For 200,000 vacuum 60 m/s net crossings the median of
+three GCC -O3 trials on the same host fell from 3.437 to 1.168 s. Worst
+time error against the analytic crossing fell from 1.54e-12 to 2.17e-19 s.
+The permanent 2,048-case regression measured 3.253e-19 s on GCC and Wasm.
+The edge search still found zero misses. Next, validate transactional failure
+behavior and engine callback compatibility.
+
+## Cycle 4 · transactional engine entry
+
+A simultaneous net/table shot with one event slot left returned false but
+mutated the position and count (15 → 16). A NaN velocity also passed.
+The engine-facing step now validates before committing, preflights capacity
+and leaves both state and events untouched on failure. A noexcept
+`tt::ball::system` callback skips non-rally phases. The regression preserved
+the full starting state and count 15, then accepted both events with two
+slots and rejected NaN. Repeated with GCC and Emscripten after correcting
+a C++17 constexpr portability error.
+
+Linked `native/ball/tests/engine.cpp` with the two native engine source
+files from department 01 at 17e0000, using `Systems::contact`. Both GCC
+and Wasm saw one far-side table impact at tick 60 in 75 calls to
+`advance_tick`. This fixture exercises the callback explicitly. The app
+still needs engine orchestration. Next, measure sensitivity of high-speed
+bounces and calibrate the response across impact speeds.
+
+## Cycle 5 · service, smash and drive calibration
+
+The constant-coefficient model missed the eight post-bounce velocity
+components of the four [Inaba et al. (2017) plastic-ball simulation cases](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304273/)
+by 2.523 km/h RMS. The contact model now uses their plastic-ball friction
+slope converted from km/h, projecting slip onto travel and bounding it
+at ±14 m/s. Above 2.38 m/s normal speed the table loses an additional
+0.00235 of restitution per squared m/s of excess, capped at 7 m/s excess.
+This bounded curve fits the cited drive and smash values while preserving
+the low-speed drop target. It is an engineering fit, not an independent
+validation. The largest residual is 0.447 km/h in vertical serve velocity.
+
+GCC, Node Wasm and headless Chromium Wasm all measured 0.199140 km/h RMS,
+0.22998093 m sampled drop apex, and a 75-tick endpoint of
+(0.121959118, 0.905039325, −1.555282558) m. The native callback fixture
+and an isolated Wasm run through engine::step with engine c7a117e gave
+one far-side contact at tick 60. Native build and npm run release passed.
+Chromium loaded the baseline app, confirmed the 240 Hz export and ran a
+separately compiled physics fixture. The baseline does not yet expose a
+playable rally. Next, quantify collision-prediction errors around edge
+contacts and evaluate calibration uncertainty when tracking data exists.
+
+## Cycle 6 · oblique net stability and integration
+
+Spin held the ball against the mesh and repeated sub-millimetre impacts
+aborted 212 of 25,000 eight-tick corner trials. Extending support to the
+flat mesh still left two tape failures among 5,000 longer 100-tick shots.
+The support projection now follows the nearest point of a finite surface.
+A small separating velocity is removed only under inward acceleration.
+The two sweeps then had zero aborted trajectories. Two reduced cases and
+their mirrors aborted 4/4 before this change and 0/4 after it in the
+native regression. Emscripten also passed all four.
+
+An isolated combined build used architecture f2385f6, engine 7359e64,
+paddle 8ac7375, biomech b5911dd, AI 4252015 and match c0eea4b. Native
+engine tests passed, including rollback. Release Wasm matched 1,201
+packets across repeats. With 0.55 power and neutral spin the serve trace
+was release 1, strike 96, bounces 125 and 248, floor and point 408.
+All 605 scripted near-side serves on an 11 power × 11 spin × 5 aim
+grid hit both courts in order without a stalled tick. At power 0.5 and
+central aim, interpolated bottom clearance over the tape spanned 0.161–
+0.267 m across spin commands. These are simulation outputs, pending a
+comparison with real serving technique. The architecture Chromium entry
+check passed at 960 × 540 and 390 × 844 with WebGL2. Next, verify whether
+time and position uncertainty can distinguish candidate trajectories.
+
+## Cycle 7 · endpoint consistency
+
+Reintegrating from the start of a tick up to its first reported impact
+missed 10,818 of 16,552 isolated hits in a native sweep. Worst velocity
+discontinuity was 45.99 m/s. The root can finish marginally outside the
+surface. Accept up to 1 pm of residual gap on closing endpoints, below
+the 1 nm separation used after contact. The sweep then missed zero
+and worst disagreement was 8.09e-10 m/s.
+
+The fixed regression checks 1,024 table and tape shots just before, at and
+after the reported timestamp. GCC and Wasm passed, each measuring a worst
+velocity difference of 2.894e-11 m/s. The cycle 6 integrated build retained
+its 1,201 matched packets, 605 clean scripted serves and identical test-serve
+contact ticks. Chromium WebGL2 again passed desktop and mobile entry checks.
+Linear interpolation at the rally fixture's impact missed by 5.245 mm.
+Next, sample candidate trajectories at observation timestamps and avoid
+fitting interpolated points across discontinuities.
+
+## Cycle 8 · sampled trajectories and backhand hypotheses
+
+`ball/trajectory.hpp` adds a forward-only, horizon-bounded sampler. Create
+`tt::ball::Trajectory(start, horizonTicks)` from a post-tick ball and call
+`sample(seconds, output)` for nondecreasing times. Re-seed at the next
+external contact. Intermediate samples use a disposable state, so missing
+observations do not perturb later full ticks. The cycle 7 interpolation
+error of 5.245 mm fell to 9.4e-14 m against the simulated contact centre.
+Dense and sparse sampling produced identical common tick positions.
+
+One anonymized backhand has reported incoming and outgoing speed, angle
+and rotation magnitudes of 5.2 m/s, 17.3°, 3,605 rpm and 17.33 m/s, 8.9°,
+6,437 rpm respectively. These are supplied annotations, not independently
+measured values. The encoded montage includes replay, so its playback
+cadence cannot establish contact duration. The two 25 fps broadcasts give
+40 ms between frames and do not resolve exact spin.
+
+The new fixture checks the incoming Magnus direction and sweeps outgoing
+elevation and spin signs from both ends. The assumed launch is centred,
+1.65 m from the net at 1.0–1.6 m height in 0.1 m increments, with transverse
+spin only. Six of 56 trials made first contact on the opposite court within
+0.5 s. Those launches had downward elevation, topspin and heights of
+1.4–1.6 m. Their lowest bottom clearance at the net plane was 0.025689 m.
+GCC, Node and Chromium Wasm agreed. These outcomes depend on assumed
+geometry and do not establish the source angle convention, actual contact
+height or spin axis. Next, examine launch measurement sensitivity near the
+net threshold without assigning false precision to the annotations.
+
+## Cycle 9 · clearance sensitivity
+
+The 0.10 m launch-height grid could not resolve the local net threshold.
+Added `tt::ball::predictFirst(state, horizonTicks)`, which integrates a
+copy and returns a contact with elapsed seconds, no contact before the
+horizon or floor, or numerical failure. The sampler and prediction entry
+points now reject nonfinite states. A bracketed search in 1.20–1.55 m
+for the descending topspin hypothesis found the local launch-height
+threshold for a clean far bounce at 1.3758 m for 1.65 m initial depth.
+
+Tested the corners of a hypothetical last-digit rounding box (±0.005 m/s,
+±0.05° and ±0.5 rpm) and independently changed launch depth.
+
+| Depth perturbation | Sampled lower and upper clearance thresholds |
+| --- | --- |
+| 0 | 1.3742–1.3774 m |
+| ±0.03 m | 1.3625–1.3894 m |
+| ±0.10 m | 1.3358–1.4178 m |
+
+These are sensitivity scenarios, not confidence limits. Geometry dominates
+display rounding in this setup. Source depth and angle convention are
+unresolved. Avoid fitting coefficients from this launch alone.
+GCC, ASan/UBSan and Node Wasm tests passed.
+
+Isolated peer integration used architecture 09a1d75, engine 01166a0,
+controls 0dfea3a, paddle 8a59597, movement 1201df6, AI b71a4e4 and match
+5fd4213. Native tests completed 16 matches, 48 games and 551 points over
+355,146 ticks. The 2,400-tick native/Wasm trace had 25 events, three points
+and zero peak difference. All 801 out-of-order replay packets agreed.
+Desktop and mobile Chromium entry tests passed. A real Space press started
+a serve at tick 161, followed by contacts at 256, 285, 408, 467, 545, 596
+and 660 and one point at 660. Next, check integration convergence and
+energy conservation across realistic spin and speed ranges.
+
+## Cycle 10 · split convergence and energy
+
+A 20,000-shot near-net sweep found one disagreement in event count
+between the 240 Hz tick and 16 subdivisions. The net/table/net sequence
+sometimes generated a fourth event. A tiny residual interval after the
+last impact ended within the numerical separation gap, which let spin
+accelerate the ball into the mesh twice. Remove the rebound bias when
+the solver enters sustained contact and tolerate floating-point noise
+during projection.
+
+On repeating the sweep there were 19,639 shots with contacts, zero count
+mismatches, no exhaustion and no mechanical energy gain above 1e-9 J.
+The worst position difference with 16 subdivisions was 4.332 µm. A
+permanent reproducer failed on the previous build. It now produces
+exactly three ordered contacts on all eight power-of-two subdivisions
+from 1 to 128, with peak difference 2.192 µm and no energy gain above
+1e-11 J. GCC and Wasm passed.
+
+Repeated the cycle 9 combined build. The 16-match native series ended
+after 355,146 ticks. Native/Wasm comparison again gave zero peak difference
+on 2,400 ticks, 801 shuffled replay packets matched, both Chromium layouts
+passed and Space produced a serve at 141 and point at 640. Next, assess
+how much a fitted air model can be distinguished at broadcast cadence
+using the same launch and camera across competing hypotheses.
