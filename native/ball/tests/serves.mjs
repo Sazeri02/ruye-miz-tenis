@@ -56,10 +56,10 @@ const input = valid.map(s => s.after.concat(s.reply || Array(9).fill(0)).join(' 
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
-  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside] = rows[i].split(' ')
+  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside,slope] = rows[i].split(' ')
   assert.ok(Number.isFinite(+apex))
   Object.assign(valid[i],{carry,apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
-    bounded:+bounded,min:+min,max:+max,inside:+inside})
+    bounded:+bounded,min:+min,max:+max,inside:+inside,slope:+slope})
 }
 
 const top = .76+.1525+.020
@@ -85,6 +85,10 @@ function report(name, shots) {
     insideTooLow:shots.filter(s=>s.inside && s.max<top).length,
     clearanceUpperMm:range(shots.filter(s=>s.bounded).map(s=>1000*(s.max-top))),
     verticalMps:range(shots.filter(s=>s.reply).map(s=>s.reply[4])),
+    observedDeg:range(shots.filter(s=>s.reply).map(s=>180/Math.PI*Math.atan2(s.reply[4],Math.abs(s.reply[5])))),
+    floorDeg:range(shots.filter(s=>s.bounded).map(s=>180/Math.PI*Math.atan(s.slope))),
+    minUpMps:range(shots.filter(s=>s.bounded).map(s=>
+      Math.hypot(s.reply[4],s.reply[5])*s.slope/Math.hypot(1,s.slope))),
     above:shots.filter(s=>s.bounded && s.min>top).length,
     firstToReceiverMs: range(shots.filter(s=>s.receive && s.bounce).map(s=>(s.receive-s.bounce)*1000/240)),
     endHeightM: range(shots.filter(s=>s.seconds>=0).map(s=>s.height)) }

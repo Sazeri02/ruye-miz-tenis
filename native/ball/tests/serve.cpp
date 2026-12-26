@@ -20,6 +20,9 @@ void checkBounds() {
                 const auto ideal = planeBounds(s,vacuum.air);
                 assert(ideal.bounded && ideal.earliest<=t && ideal.latest>=t &&
                        ideal.low<=y && ideal.high>=y && ideal.high-ideal.low<3e-9);
+                const double fastest = distance/std::hypot(vy,vz);
+                const double required = (netY+radius-s.position.y+gravity*fastest*fastest/2)/distance;
+                assert(std::abs(ideal.slopeFloor-std::clamp(required,0.,1.))<3e-9);
                 const auto bound = planeBounds(s);
                 if (!bound.bounded) continue;
                 // Independent fine free-flight trace. Stop at the lower
@@ -36,6 +39,7 @@ void checkBounds() {
                         assert(height>=bound.low && height<=bound.high);
                         const double x = s.position.x+u*(next.position.x-s.position.x);
                         assert(std::abs(x)<=bound.maxAbsX);
+                        if (height>=netY+radius && vy>=0) assert(vy/vz>=bound.slopeFloor);
                         ++compared;
                         break;
                     }

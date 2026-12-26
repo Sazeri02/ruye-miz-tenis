@@ -30,8 +30,8 @@ int main() {
             case Carry::crossedBack: name = "crossed"; break;
             case Carry::unresolved: name = "unresolved"; break;
         }
-        std::printf("%s %.17g %.17g %.17g %.17g %.17g %d %.17g %.17g %d\n",name,r.apexY,r.next.seconds,
+        std::printf("%s %.17g %.17g %.17g %.17g %.17g %d %.17g %.17g %d %.17g\n",name,r.apexY,r.next.seconds,
                     r.line.seconds,r.line.height,r.line.tickHeight,plane.bounded,plane.low,plane.high,
-                    plane.bounded && plane.maxAbsX<netX);
+                    plane.bounded && plane.maxAbsX<netX,plane.slopeFloor);
     }
 }

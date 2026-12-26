@@ -11,6 +11,7 @@ struct PlaneBounds {
     bool bounded{};
     double earliest{}, latest{}, low{}, high{};
     double maxAbsX{};
+    double slopeFloor{}; // necessary only for upward over-net returns
 };
 
 // Integral of the damped response to unit acceleration. Evaluate the
@@ -60,10 +61,28 @@ inline PlaneBounds planeBounds(const State& b, const Air& air={}) {
     const double low = chord-(gravity+m)*late*late/2;
     const double high = chord+(m-gravity)*(m>=gravity ? late*late/2 : response(a,early));
     if (!(std::isfinite(low) && std::isfinite(high) && low<=high+1e-10)) return {};
-    // Absolute lateral speed can grow only through lift. A caller
-    // comparing with the net must also exclude around-the-post paths.
-    const double width = std::abs(b.position.x)+std::abs(b.velocity.x)*late+lift*late*late/2;
-    return {true,early-1e-10,late+1e-10,low-1e-9,high+1e-9,width+1e-9};
+    // The launch contribution to lateral displacement has the sign
+    // of vx. Bound the damped integration time before adding lift.
+    const auto x = [&](double t) { return std::abs(b.position.x+b.velocity.x*t); };
+    const double width = std::max(x(early-a*response(a,early)),x(late))+lift*late*late/2;
+
+    // Reorient the y/z velocity while preserving speed, vx and spin
+    // magnitude. Even at the fastest possible crossing, any upward
+    // slope no larger than s must fall at least this far below its
+    // chord when the residual forcing remains negative.
+    const double speedYZ = std::hypot(b.velocity.y,forward);
+    const double fastest = std::max(distance/v,
+        2*distance/(speedYZ+std::sqrt(speedYZ*speedYZ+2*lift*distance)));
+    const double damping = response(a,fastest);
+    double ruledOut = 0, candidate = 1; // cap search at 45 degrees
+    for (int i=0; i<40; ++i) {
+        const double s = (ruledOut+candidate)*.5;
+        const double down = gravity-lift*std::hypot(1.,s);
+        if (down>0 && b.position.y+s*distance-down*damping<netY+radius-1e-9)
+            ruledOut = s;
+        else candidate = s;
+    }
+    return {true,early-1e-10,late+1e-10,low-1e-9,high+1e-9,width+1e-9,ruledOut};
 }
 
 } // namespace tt::ball::calibration

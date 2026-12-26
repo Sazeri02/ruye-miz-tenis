@@ -730,3 +730,31 @@ The upper clearance bound was at least 231.99 mm below the threshold
 in all 18, with 15 conclusively within the span under this first lateral
 test. Next, tighten the lateral comparison and bound the required
 launch elevation without fitting the material coefficients.
+
+## Receive 4 · required launch elevation
+
+The previous lateral bound discarded whether a shot was heading back
+toward the middle. Keep the sign of lateral velocity, bound its damped
+travel time between the maximum-drag integral at earliest arrival and
+the latest arrival time, then extend both endpoints by the maximum
+lateral lift displacement. All 161 upper-height failures in this sample
+are now bounded within net width, including all 18 low, shorter-command
+replies. No clean first target touch violated the upper bound.
+
+For the same starting point, speed, lateral velocity and spin magnitude,
+consider any upward y/z launch slope between zero and s. Its residual
+downward forcing is at least `g - M sqrt(1+s²)`. While this remains
+positive, bound the minimum drop using maximum drag and the earliest
+arrival over all those slopes. If the resulting highest possible chord
+minus that drop is below 0.9325 m, all such slopes fail. The binary
+search caps this necessary condition at 45°. It does not assert a
+sufficient trajectory or feasible paddle motion.
+
+On the 18 cases, actual post-tick y/z angles were 2.586–4.329°,
+while the necessary lower bounds were 12.867–13.291° (upward speed
+1.328–1.381 m/s versus actual 0.266–0.456 m/s). This explains why
+extra reach alone cannot recover these sampled outgoing states.
+The vacuum slope formula matched all 216 fixtures within 3e-9 and
+the 176 fine-step crossings remained enclosed on native and Wasm.
+Next, compare the lower bounds with actual simulated first contacts
+under fixed-speed elevation changes and coefficient uncertainty.
