@@ -407,3 +407,25 @@ it('avoids unchanged contact streams and coalesces pending in-place updates', ()
   expect(position.updateRanges).toEqual([{ start: 0, count: 60 }])
   rig.dispose!()
 })
+
+it('mirrors both end courts exactly without swapping the differently tinted banks', () => {
+  for (const width of [960, 1440]) {
+    const { scene, ctx } = fixture(width)
+    const rig = createModule(ctx)
+    const { data, width: columns, height: rows } = scene.environment!.image as {
+      data: Uint16Array, width: number, height: number
+    }
+    let mismatches = 0
+    for (let row = 0; row < rows; row++) {
+      for (let x = 0; x < columns / 2; x++) {
+        const left = (row * columns + x) * 4
+        const right = ((row + 1) * columns - 1 - x) * 4
+        for (let i = 0; i < 4; i++) {
+          if (data[left + i] !== data[right + i]) mismatches++
+        }
+      }
+    }
+    expect(mismatches).toBe(0)
+    rig.dispose!()
+  }
+})

@@ -101,7 +101,17 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
   const chalk = new Color(0xafbfcb)
   const color = new Color()
   const stripe = new Color()
-  let p = 0
+  // Both end courts have identical radiance. Compute one half-turn per
+  // latitude and mirror it along Z, preserving the two different X banks.
+  const cos = new Float64Array(size)
+  const sin = new Float64Array(size)
+  for (let col = 0; col < size; col++) {
+    const longitude = Math.PI * ((col + 0.5) / size - 1)
+    cos[col] = Math.cos(longitude)
+    sin[col] = Math.sin(longitude)
+  }
+  const base = new Color()
+  const alpha = DataUtils.toHalfFloat(1)
   for (let row = 0; row < size; row++) {
     const latitude = Math.PI * ((row + 0.5) / size - 0.5)
     const cotangent = 1 / Math.tan(latitude)
@@ -109,17 +119,20 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
     const radius = rise * cotangent
     const radialStep = Math.abs(rise) * (1 + cotangent * cotangent) * Math.PI / size
     const angularStep = radius * Math.PI / size
-    for (let col = 0; col < 2 * size; col++) {
-      const longitude = Math.PI * ((col + 0.5) / size - 1)
-      const dx = Math.cos(longitude)
-      const dz = Math.sin(longitude)
+    if (latitude > 0) base.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
+    else base.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
+    let p = row * size * 8
+    let mirror = p + size * 8 - 4
+    for (let col = 0; col < size; col++, mirror -= 4) {
+      const dx = cos[col]
+      const dz = sin[col]
       const x = radius * dx
       const z = radius * dz
       // A PMREM cube face covers fewer pixels than the equirectangular source.
       const footprintX = 1.65 * (Math.abs(dx) * radialStep + Math.abs(dz) * angularStep)
       const footprintZ = 1.65 * (Math.abs(dz) * radialStep + Math.abs(dx) * angularStep)
+      color.copy(base)
       if (latitude > 0) {
-        color.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
         if (radius < 6) {
           const station = Math.min(2, Math.round(Math.abs(z) / pitch))
           const along = coverage(length / 2 - Math.abs(Math.abs(z) - station * pitch), footprintZ)
@@ -127,7 +140,6 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
           color.lerp(lenses[x < 0 ? 0 : 1], along * across)
         }
       } else {
-        color.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
         if (radius < 2.5) {
           const ex = TABLE.width / 2 - Math.abs(x)
           const ez = TABLE.length / 2 - Math.abs(z)
@@ -136,10 +148,10 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
           if (outer > 0) color.lerp(stripe.copy(chalk).lerp(table, inner / outer), outer)
         }
       }
-      pixels[p++] = DataUtils.toHalfFloat(color.r)
-      pixels[p++] = DataUtils.toHalfFloat(color.g)
-      pixels[p++] = DataUtils.toHalfFloat(color.b)
-      pixels[p++] = DataUtils.toHalfFloat(1)
+      pixels[mirror] = pixels[p++] = DataUtils.toHalfFloat(color.r)
+      pixels[mirror + 1] = pixels[p++] = DataUtils.toHalfFloat(color.g)
+      pixels[mirror + 2] = pixels[p++] = DataUtils.toHalfFloat(color.b)
+      pixels[mirror + 3] = pixels[p++] = alpha
     }
   }
   const map = new DataTexture(pixels, size * 2, size, RGBAFormat, HalfFloatType)
