@@ -121,3 +121,13 @@ c4b2cc43 0d5c320d 6efb3971 06f76531 716b31a9 ae4a5c35 6fd068e8 00257587 c835080e
 ```
 
 Next, test the physical contact and scoring modules directly to isolate the source of the missing events.
+
+## Cycle 4 · From paddle to decision
+
+The inert app did not establish which subsystems worked independently. Added an integration fixture that passes a real swept rubber impact to the flight solver for the remainder of the contact tick, then sends measured bounces to match rules. A separate controlled sequence covers fault and let handling, service rotation, deuce, terminal decisions, packet order and rejection after match completion.
+
+Run `bash tests/qa/rally.sh --wasm` from an assembled tree with ball, paddle and match. Omit the flag for native only. The six mirrored serve paths and 48 lets plus 48 scored points passed in native and Emscripten 4.0.10. Printed bounce coordinates matched to five decimals. With PRs 14, 7 and 11 at `c132d710`, `8ab9d6e2` and `fe59ce44`, the 3.75 m/s near-side stroke landed at Z +1.07246 and −0.71417 m. On the earlier combination `b97b1dea`, `8ab9d6e2`, `8d99c2d5` the same shot landed at +1.07246 and −0.84389 m. Both paths obeyed the service sequence. These are simulation outputs, not observations from real play.
+
+The full candidate with engine `c7a117ee` passed both Chromium entry sizes but still produced no rallies in the strict replay. Visual inspection at 844×390 showed both athletes, the court, shadow and upper-left scoreboard. Combined tests passed 174/175. The sole failure reproduced with only animation `931d7ebd` and characters `426303df` layered on `103eb86`, and persisted with characters `1d1e3e7e`. The grip assertion measured 0.085 m error. After animation `34bf711` avoided the second pose writer, both revised athlete tests passed with characters `1d1e3e7e`. The revised tests separate the stand-in from the actual mesh, so the original 1 µm assertion on the mesh still needs independent verification.
+
+Next, trace keyboard and controller signals at the real WASM boundary and verify input handling independently of court motion.
