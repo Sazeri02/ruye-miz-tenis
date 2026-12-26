@@ -39,11 +39,17 @@ try {
           } else if (x % 4 === 2 && r > 10) lit++;
         }
       }
-      return { black, leaked, lit };
+      ctx.drawImage(image, 160, image.height - 76, 30, 56, 0, 0, 30, 56);
+      const edge = ctx.getImageData(0, 0, 30, 56).data;
+      const code = (x, y) => edge[4 * ((75 - y) * 30 + x - 160)];
+      const dark = Math.abs(code(174, 40) - code(172, 40));
+      const light = Math.abs(code(175, 54) - code(177, 54));
+      return { black, leaked, lit, dark, light };
     }, png.toString('base64'));
     console.log(mode, result);
     assert.ok(result.lit > 900, 'Missing shaded court');
     assert.equal(result.leaked, 0);
+    assert.ok(result.dark <= 2 && result.light <= 2, 'Repair crossed the material boundary');
   }
   assert.deepEqual(errors, []);
 } finally {

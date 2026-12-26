@@ -85,16 +85,30 @@ const radiance = /* glsl */ `
     vec4 c = texelFetch(source, p, 0);
     if (validLight(c.rgb)) return c;
     ivec2 size = textureSize(source, 0);
+    // Avoid pulling the opposite side of a silhouette into the repair.
+    // Compare opposing pairs in linear colour space. If neither axis is
+    // complete, average only the valid neighbours.
     vec3 total = vec3(0.);
     float count = 0.;
-    const ivec2 steps[4] = ivec2[4](ivec2(1,0), ivec2(-1,0), ivec2(0,1), ivec2(0,-1));
-    for (int i = 0; i < 4; i++) {
-      vec3 neighbour = texelFetch(source, clamp(p + steps[i], ivec2(0), size - 1), 0).rgb;
-      if (validLight(neighbour)) {
-        total += neighbour;
-        count += 1.;
+    float best = 1e20;
+    vec3 estimate = vec3(0.);
+    const ivec2 axes[2] = ivec2[2](ivec2(1,0), ivec2(0,1));
+    for (int i = 0; i < 2; i++) {
+      vec3 a = texelFetch(source, clamp(p + axes[i], ivec2(0), size - 1), 0).rgb;
+      vec3 b = texelFetch(source, clamp(p - axes[i], ivec2(0), size - 1), 0).rgb;
+      bool first = validLight(a);
+      bool second = validLight(b);
+      if (first && second) {
+        float gradient = dot(a - b, a - b);
+        if (gradient < best) {
+          best = gradient;
+          estimate = .5 * (a + b);
+        }
       }
+      if (first) { total += a; count += 1.; }
+      if (second) { total += b; count += 1.; }
     }
+    if (best < 1e20) return vec4(estimate, c.a);
     return vec4(total / max(count, 1.), c.a);
   }`;
 

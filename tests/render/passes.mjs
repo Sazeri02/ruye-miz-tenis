@@ -18,7 +18,8 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&shot=broadside&render=high');
+  const view = process.env.PORTRAIT ? 'detail=upper' : 'shot=broadside';
+  await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&render=high&' + view);
   await page.waitForSelector('canvas[data-report]');
   let noGlare;
   for (const glare of [0, .045]) {

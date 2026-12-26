@@ -56,6 +56,13 @@ async function setup() {
           if (pos.x % 4 == 0) gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
           if (pos.x % 2 != 0) gl_FragColor.rgb = vec3(0.);
         }
+        // Isolate a signed fragment along each side of a hard vertical
+        // edge. The matching surface continues above and below it.
+        if (pos.x >= 160 && pos.x < 190 && pos.y >= 20 && pos.y < 76) {
+          gl_FragColor.rgb = pos.x < 175 ? vec3(.03) : vec3(.64);
+          if ((pos.x == 174 && pos.y == 40) || (pos.x == 175 && pos.y == 54))
+            gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
+        }
         #include <tonemapping_fragment>
       `);
     };
