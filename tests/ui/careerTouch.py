@@ -32,7 +32,8 @@ with sync_playwright() as api:
     tap('Open career')
     page.wait_for_selector('canvas[data-tick][data-paused=true]')
     snap('desk')
-    name = 'میرا کریمی Alexandra Wesson'
+    shared = os.getenv('SAME_NAME') == '1'
+    name = 'Ines Alessandra West' if shared else 'میرا کریمی Alexandra Wesson'
     page.get_by_placeholder('Alex').fill(name)
     tap('Start career')
     for i in range(2):
@@ -43,7 +44,9 @@ with sync_playwright() as api:
     assert page.locator('.tt-name').first.get_attribute('title') == name
     assert name in page.locator('.tt-sr').inner_text()
     label = page.locator('.tt-name').first
-    assert label.inner_text() == 'میرا کریمی…', label.inner_text()
+    expected = 'Alessandra' if shared else 'میرا کریمی…'
+    assert label.inner_text() == expected, label.inner_text()
+    assert page.locator('.tt-name').last.inner_text() == 'Ines Valo'
     assert label.evaluate('n => n.scrollWidth <= n.clientWidth')
     assert not page.locator('.tt-board').evaluate("el => el.getBoundingClientRect().bottom > document.querySelector('[aria-label=\"Drag to move\"]').getBoundingClientRect().top")
     snap('touch')

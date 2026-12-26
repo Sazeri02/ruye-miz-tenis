@@ -39,7 +39,8 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   const rows = [scoreRow(), scoreRow()] as const
   let previous: Score | undefined
   function fit() {
-    rows.forEach(({ name }, index) => fitIdentity(name, shortNames[index].trim() || names[index]))
+    const labels = shortNames.map((name, index) => name.trim() || names[index])
+    rows.forEach(({ name }, index) => fitIdentity(name, labels[index], labels[1 - index]))
   }
   // Recheck only when a score column, display preference or viewport changes size.
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : undefined
