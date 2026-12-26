@@ -583,6 +583,16 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     software rendering median two-athlete CPU time was 12.7 ms over
     34 updates after warmup. Next, eliminate redundant solver work.
 
+50. Two pinned endpoints made 1,200 of 3,864 match jersey projections
+    and 720 of 2,016 shorts projections redundant. Compact the graph
+    after trim discovery, retaining the full set for contact fitting
+    and preserving projection order. In 360 paired runs of eight
+    two-pass steps on one jersey the median fell from 2.6 to 2.3 ms
+    match and 1.3 to 1.2 ms compact. The two solvers agreed exactly
+    on the sampled positions. All three browser views were identical
+    to cycle 49, including the raised shoulder. Build and 57 tests
+    passed. Next, check the cost of converting floating edge offsets.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
