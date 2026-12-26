@@ -649,3 +649,25 @@ probe checks 72 of these cases. Native and WASM matched for 2,400
 frames and all 640 native restores passed. Return clearance remained
 intact with 237 contacts and zero sampled jersey entries in the browser
 drive. Next, test the rendered close service and low drive directly.
+
+### 8 · Follow the jersey down on a low return
+
+The browser trial with W, D and a late J drive on tick 491 found eight
+sampled vertices inside the blade. The lower edge had been fixed at
+840 mm. Extend protection to table height at the end line and blend
+toward the previous limit as the athlete rounds a corner. At 708 mm
+minimum observed blade height, the same 37 frames now had no sampled
+entries, with 50 planted ankle pairs, grip error and slip both below
+0.01 mm. In the separate W/S reversal the current rig had 142 planted
+pairs and 2 of 152 frames with both ankles over 10 mm higher than rest.
+
+Run `node native/biomech/tests/court.mjs` after `npm run wasm` in the
+complete checkout, optionally passing `late`, `low` or `serve`. The
+close service at 1.61 m hit at age 95 but produced seven sampled jersey
+entries in 22 frames. The prescribed blade is inside the shirt during
+preparation. Coordinate service pose and release placement with animation
+and core. The service observer reports this separately.
+
+Two million general reach probes had no invalid repeats. A subsequent
+million focused on the side and end line intersection found 754. Next,
+reconcile the redirection with the table bound.

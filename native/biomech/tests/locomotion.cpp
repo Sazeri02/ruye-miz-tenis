@@ -793,7 +793,7 @@ void edgeContinuity() {
 
 void lowRecovery() {
   auto p = athlete();
-  p.paddle = {.1, .68, 1.98};
+  p.paddle = {.1, .60, 1.98};
   Motion m{};
   m.strokeTicks = 16;
   for (int i = 0; i < 50; ++i) {
@@ -803,7 +803,7 @@ void lowRecovery() {
     const double speed = std::hypot(dy, dz);
     const double k = speed > 0 ? std::min(1., 3 * Dt / speed) : 1.;
     a = {.1, a.y + dy * k, a.z + dz * k};
-    const double need = .228 - 1.5 * std::max(0., .84 - a.y);
+    const double need = .228 - 1.5 * std::max(0., .76 - a.y);
     assert(p.position.z - a.z >= need - 1e-8);
     step(m, p, 0, {});
   }

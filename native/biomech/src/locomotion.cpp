@@ -458,9 +458,15 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   // Reserve 25 ms of forward lean. A tangent path that is clear
   // this tick would otherwise start inside the trunk on the next.
   const double lean = std::min(.08, m.forwardShift + .025 * std::max(0., m.shiftVelocity));
+  // Keep the lower hem in the clearance model on a crouched return.
+  // Where the blade drops below the tabletop at the end line, start
+  // tapering early enough to keep the low reach outside the table.
+  const double endHem = .76 + std::max(0., .228 + .6 * lean - .235) / 1.5;
+  const double sideApproach = std::clamp((endLine - s * p.z) / .12, 0., 1.);
+  const double hem = endHem + (.84 - endHem) * sideApproach;
   auto front = [&](double x, double y) {
     const double lateralGap = std::max(0., std::abs(x) - .19);
-    const double verticalGap = std::max(0., std::abs(y - 1.09) - .25);
+    const double verticalGap = std::max({0., hem - y, y - 1.34});
     return .228 + .6 * lean - 1.65 * lateralGap - 1.5 * verticalGap;
   };
   // The engine prescribes a service path relative to the toss through
@@ -511,7 +517,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     };
     for (double dir : {-1., 1.}) {
       if (dxArm != 0) check((dir * .19 - x0) / dxArm);
-      if (dyArm != 0) check((1.09 + dir * .25 - from.y) / dyArm);
+      if (dyArm != 0) check(((dir < 0 ? hem : 1.34) - from.y) / dyArm);
     }
     if (slope > dzArm + 1e-9 && project(from).reachable) {
       const double cap = std::max(.295, z0 + dzArm);
