@@ -748,3 +748,8 @@ Thin net failures fell from 14 to 8 in 28,800. Inspect consecutive hits on one b
 
 A rotating blade could generate dozens of tiny same-side taps. Keep the initial two and most recent taps in a continuous same-blade sequence.
 All 115,200 thin and standard paths completed. Verify the surface normal on rim contacts.
+
+## Pressure cycle 5 — Read each support normal from the actual accepted prefix
+
+The observed normal came from a longer sweep than the committed segment. Read events and support normals from the same accepted prefix.
+Seven historical paths completed. The stricter root check exposed 30 thin net failures. Re-sweep positive flight prefixes.
