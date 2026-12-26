@@ -41,6 +41,7 @@ void Opponent::clearPoint() {
     samples = readyTicks = recovery = 0;
     flight = {};
     output = {};
+    load = 0;
     shot = Stroke::none;
     sampled = committed = served = false;
     targetX = targetZ = error = jitter = targetError = choice = 0;
@@ -145,6 +146,10 @@ InputCommand Opponent::step(const Snapshot& state) {
         return output;
     }
 
+    // Local motor demand decays between efforts. It broadens the existing
+    // motor-error distribution without forcing a miss or changing physics.
+    const float drive = float(output.moveX*output.moveX + output.moveZ*output.moveZ);
+    load = std::clamp(load + (.72f * drive - .11f) / Hz, 0.f, 3.f);
     const auto& ball = state.ball.position;
     const int size = ability.latencyTicks + 1;
     const int slot = samples % size;
@@ -159,10 +164,11 @@ InputCommand Opponent::step(const Snapshot& state) {
             sampled = committed = false;
             if (reversal > 0) {
                 // Error stays correlated throughout this stroke.
-                error = noise() * ability.readError;
-                jitter = noise() * ability.timingError;
+                const float strain = std::max(0.f, load - .65f);
+                error = noise() * ability.readError * (1.f + .30f * strain);
+                jitter = noise() * ability.timingError * (1.f + .53f * strain);
                 choice = noise();
-                targetError = noise() * ability.aimError;
+                targetError = noise() * ability.aimError * (1.f + .35f * strain);
             }
         }
         const auto hit = flight.predict(state.tick * Dt, 1.56f);
@@ -178,6 +184,8 @@ InputCommand Opponent::step(const Snapshot& state) {
             if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
                 plan(hit, gap, seen.rivalX, pressure);
+                load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
+                                                 .09 * std::abs(output.spin)));
                 output.swing = committed = true;
                 recovery = 31;
                 targetX = desiredX;

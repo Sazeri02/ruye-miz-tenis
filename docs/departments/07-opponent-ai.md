@@ -149,3 +149,16 @@ In the combined browser release with controls 1dee5b0, Space served at
 tick 133, followed by strikes at 228 and 439, a CPU return landing at 517
 and a point at 632. Other peer versions match cycle 6. Future checks should
 include a broader service and spin sweep.
+
+### Cycle 8 · Sustained effort
+
+The advanced mirror regression on eaf9ae3 exceeded 1,922 exchanges. A
+bounded effort estimate now accumulates movement and stroke demand, decays
+between efforts and broadens existing timing and placement error during a
+long exchange. It resets at each point. No forced miss is introduced.
+On 60 games each with the old and new physics, maximum exchanges dropped
+to 31 and 20 respectively. Current peers yielded 810 points and 3,508
+timed reaches. A browser Space serve at tick 119 produced a CPU strike at
+425, return bounce at 503 and a point at 618. All seven fixture summaries
+agreed across native and WASM. Next compare actual CPU-vs-CPU stroke cadence
+and skill separation through the latest production engine.

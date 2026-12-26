@@ -71,6 +71,7 @@ static Counts game(unsigned seed, Skill a, Skill b) {
             const int next = rules.nextHitter() == occupant(0) ? 0 : 1;
             for (int k : {0,1}) {
                 const auto c = bots[k].step(s);
+                assert(bots[k].rallyLoad() >= 0 && bots[k].rallyLoad() <= 3);
                 biomech::step(legs[k],s.players[k],k,c);
                 if (!c.swing) continue;
                 if (k != next || remaining) { ++count.stray; continue; }
@@ -106,7 +107,10 @@ static Counts game(unsigned seed, Skill a, Skill b) {
         ++count.points;
         ++s.tick;
         s.phase = Phase::point;
-        for (auto& bot : bots) bot.step(s);
+        for (auto& bot : bots) {
+            bot.step(s);
+            assert(bot.rallyLoad() == 0);
+        }
         if (switchEnds) {
             for (auto& bot : bots) bot.changeEnds();
             std::swap(bots[0], bots[1]);
