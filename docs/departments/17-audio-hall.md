@@ -107,3 +107,15 @@ The controlled reaction measured −35.67 dBFS. The release point
 scheduled one reaction after the floor at a 152 ms lead. An isolated
 provisional wash had 0.981 repeated-waveform correlation at 1.052 s.
 Next break up the exposed loop during longer waits.
+
+## 10 · Repeated ambience
+
+During extended startup the short audience loop repeated exactly.
+Connect its playback rate to the existing low-frequency control and
+release the link on handoff. The browser test now holds delivery until
+2.5 s. Correlation at the loop period fell from 0.981 to 0.014.
+Handoff minimum was −48.21 dBFS after a mean of −47.82 dBFS.
+Build and 56 checks passed. On the production worker-denied route the
+wash started after 20 ms and the complete venue after 6.74 s. There
+were no gaps in 2464 observed blocks. Next make the early point and
+restart behaviour repeatable in the browser fixture.

@@ -22,31 +22,41 @@ try {
       port2 = { postMessage: () => { deliver = () => this.port1.onmessage({}) }, close() {} }
     }
     const rate = 24000
-    const ctx = new OfflineAudioContext(2, rate * 3, rate)
+    const ctx = new OfflineAudioContext(2, rate * 4, rate)
     const mix = createMix(ctx, ctx.destination, true)
     try {
-      const complete = ctx.suspend(1.25).then(() => {
+      const complete = ctx.suspend(2.5).then(() => {
         for (let i = 0; i < 2000 && !mix.ready; i++) deliver()
         if (!mix.ready) throw Error('Space generation did not finish')
         return ctx.resume()
       })
       const [output] = await Promise.all([ctx.startRendering(), complete])
       const l = output.getChannelData(0), r = output.getChannelData(1)
-      const levels = Array.from({ length: 60 }, (_, n) => {
+      const levels = Array.from({ length: 80 }, (_, n) => {
         let energy = 0
         for (let i = n * 1200; i < (n + 1) * 1200; i++) energy += l[i] ** 2 + r[i] ** 2
         return 10 * Math.log10(energy / 2400)
       })
       const mean = a => a.reduce((sum, n) => sum + n, 0) / a.length
+      // A 1.052 second wash must not lock to the same exact sequence.
+      let dot = 0, a = 0, b = 0
+      const lag = Math.round(1.052 * rate)
+      for (let i = 700; i < 15500; i++) {
+        dot += l[i] * l[i + lag]
+        a += l[i] ** 2
+        b += l[i + lag] ** 2
+      }
       return {
-        before: mean(levels.slice(12, 24)), after: mean(levels.slice(38, 55)),
-        lowest: Math.min(...levels.slice(25, 35)), highest: Math.max(...levels.slice(25, 35))
+        repeat: dot / Math.sqrt(a * b),
+        before: mean(levels.slice(31, 48)), after: mean(levels.slice(63, 78)),
+        lowest: Math.min(...levels.slice(50, 60)), highest: Math.max(...levels.slice(50, 60))
       }
     } finally {
       mix.dispose()
     }
   })
   console.log(result)
+  assert(Math.abs(result.repeat) < 0.3)
   assert(Math.abs(result.before - result.after) < 2)
   assert(result.lowest > result.before - 3 && result.highest < result.before + 4)
 } finally {

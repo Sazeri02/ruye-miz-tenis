@@ -138,7 +138,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       bedGain.gain.setValueAtTime(0, ctx.currentTime)
       bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
     }
-    drift.start()
+    if (!starter) drift.start()
     bed.start()
     ready = true
   }
@@ -153,11 +153,16 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     source.buffer.getChannelData(0).set(left)
     source.buffer.getChannelData(1).set(onsetWash(2971))
     source.loop = true
+    // The shortened loop is most exposed when rendering is slow.
+    // Share the full bed's modulation and start its clock only once.
+    depth.connect(source.playbackRate)
+    drift.start()
     gain.gain.value = 0
     gain.gain.setTargetAtTime(0.041, ctx.currentTime, 0.13)
     source.connect(gain).connect(audience)
     starter = { source, gain, started: ctx.currentTime }
     source.onended = () => {
+      if (!disposed) depth.disconnect(source.playbackRate)
       source.disconnect()
       gain.disconnect()
       starter = undefined
@@ -363,16 +368,14 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     disposed = true
     stopWorker()
     cancelFallback?.()
+    if (ready || starter) drift.stop()
     if (starter) {
       starter.source.stop()
       starter.source.disconnect()
       starter.gain.disconnect()
       starter = undefined
     }
-    if (ready) {
-      bed.stop()
-      drift.stop()
-    }
+    if (ready) bed.stop()
     stopVoices()
     for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
