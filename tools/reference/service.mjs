@@ -114,8 +114,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   for (const input of commands()) {
     for (let seed = 0; seed < 16; seed += 2) samples.push(run(wasm, seed, input))
   }
+  // StudioEvent.position is the rubber contact point. The sphere centre is separate.
   const low = r => reception(r)?.y <= .76 + .1525 + .02
-  if (process.argv.includes('--launch')) {
+  if (process.argv.includes('--contact')) {
+    for (const [index, row] of samples.entries()) {
+      const hit = reception(row)
+      if (!hit?.bracket) continue
+      const {x, y, z, vx, vy, vz, wx, wy, wz} = hit.bracket.after
+      console.log(index, row.seed, row.aimX, row.aimZ, row.power, row.spin, hit.tick,
+        hit.x, hit.y, hit.z, x, y, z, vx, vy, vz, wx, wy, wz)
+    }
+  } else if (process.argv.includes('--launch')) {
     for (const [index, row] of samples.entries()) {
       const hit = reception(row)
       if (!hit?.bracket) continue

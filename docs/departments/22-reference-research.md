@@ -459,3 +459,12 @@ with 50 mm margin, median +7.75°. The four deep low contacts required a
 negative change, median −6.75°. Added two model-derived launch fixtures.
 Five Node/C++ tests pass, including timing rejection. Next, test actual
 paddle input and contact dynamics against these two distinct failure modes.
+
+## Service study 07 · Correct the contact landmark
+
+The event stores the rubber point, initially mislabeled as the ball
+centre. Added a native swept-contact observer and corrected the label.
+All 360 points and completed packets matched. The centre-height alternative
+adds one short case, trial 354, to the 24 point-height cases. Both median
+launch changes stand. Next, examine blade orientation and surface velocity
+in the two low-contact groups.

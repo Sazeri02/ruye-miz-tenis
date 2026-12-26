@@ -73,13 +73,13 @@ or inferring incoming spin from the opponent's command.
 ## Low contact and launch direction
 
 Run `node tools/reference/service.mjs --summary`. The low group uses a
-ball centre at or below 0.9325 m on the receiving hit, equal to the net
+rubber contact point at or below 0.9325 m on the receiving hit, equal to the net
 top plus one radius. This groups similar contact heights. The ball may
 still rise to clear the net. We measure the elevation of the outgoing
 velocity on the first completed tick, positive upward. Net first counts
 the next physical event even if the ball subsequently lands.
 
-| Serve aim | Low contacts | Median contact Y | Median launch elevation | Net first | Landed |
+| Serve aim | Low contacts | Median point Y | Median launch elevation | Net first | Landed |
 |---|---|---|---|---|---|
 | Short | 20 | 0.892 m | +3.37° | 2 | 0 |
 | Deep | 4 | 0.930 m | +14.52° | 0 | 0 |
@@ -140,3 +140,26 @@ The sweep changes ball velocity in an offline copy only. These are launch
 sensitivities. A real racket rotation also changes speed and spin, so
 do not directly transfer these degrees to the paddle. Recheck the
 original control sequences through full contact physics after tuning.
+
+## Check the ball centre separately
+
+A paddle event stores the point on the rubber. The centre at collision
+is one radius away along the normal. Neither is the same as the completed
+tick's position. To compare them, export the same single-event trials
+and run the native contact observer from an integrated Bash checkout.
+
+```sh
+g++ -std=c++17 -O2 -I native tools/reference/contact.cpp native/{engine,ball,paddle,biomech,ai,match}/src/*.cpp -o "$PRIVATE/contact"
+node tools/reference/service.mjs --contact > "$PRIVATE/contact-input.txt"
+"$PRIVATE/contact" < "$PRIVATE/contact-input.txt" > "$PRIVATE/contact.csv"
+```
+
+All 360 native replays agreed with the WASM event point, completed ball
+state and independent call to the swept contact routine within 1e−8 SI
+units per vector. The observer also verifies a 20 mm contact radius.
+Centre Y minus point Y ranged from −2.806 to +1.298 mm. The threshold
+in the summary refers explicitly to the rubber point. Replacing it with
+the sphere centre adds trial 354, with point Y 0.933108 m and centre Y
+0.931689 m. This makes 21 short low returns onto the receiver's half
+and four deep low returns to the floor. Neither median nearest launch
+adjustment changes. Discard partial CSV on any failed consistency check.
