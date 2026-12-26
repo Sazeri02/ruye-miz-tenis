@@ -9,8 +9,8 @@ and average rates alone cannot establish cadence or prove an uninterrupted rally
 |---|---|---:|---:|---:|---:|
 | Cool court | 640 × 360 | 79,157 | 25 | 3,166.28 | — |
 | Warm court | 640 × 360 | 46,998 | 25 | 1,879.92 | — |
-| Counter-loop | Pending | 1,307 | 29.97 | 43.61 | 1,500 |
-| Impact montage | Pending | 5,398 | 30 | 179.93 | 5,000 |
+| Counter-loop | 640 × 360 | 1,307 | 29.97 | 43.61 | 1,500 |
+| Impact montage | 640 × 360 | 5,398 | 30 | 179.93 | 5,000 |
 
 Run `python -B tools/reference/scenario.py` to audit the [numeric record](observations.json).
 Nominal duration agrees with the reported centisecond duration within 5 ms in
@@ -49,3 +49,19 @@ and rotation. Do not derive a restitution or friction coefficient from these
 magnitudes, assign a spin axis, or interpret the reported angles as engine Euler
 angles. Ball–paddle slip also requires a contact normal and the velocity at the
 contact point.
+
+## Engine and paddle regression
+
+At constant annotated magnitudes, travel per 240 Hz tick is 21.67 mm before
+and 72.21 mm after contact. Angular displacement is 90.125° and 160.925°.
+The corresponding intervals at the marked 1,500 Hz would cover 3.47 mm and
+11.55 mm per sample. Those are sampling scales, with no claim that the edit
+preserves every captured frame.
+
+For a **synthetic** swept-contact test, put a 20 mm sphere at signed distance
++40.4167 mm from a paddle plane. Move the sphere and plane directly toward
+each other at 5.2 and 14.2 m/s without gravity. The free endpoint is −40.4167 mm
+after one tick, outside the contact band just as the start was. First touch
+occurs at 1.0524055 ms. Detect it once, then resolve the remaining substep.
+The normal alignment is chosen to expose missed collisions. The observed shot
+does not establish this alignment or a rebound for this test.

@@ -147,3 +147,13 @@ conversion and retained unknown signs and axes. Two checks pass. The captions
 imply 377.51 and 674.08 rad/s and a spin parameter falling from 1.452 to 0.778.
 A newly assumed angle convention requires review. Next, evaluate the motion
 relative to the engine step and quantify a swept-contact regression case.
+
+## Observations 03 · Contact sampling
+
+The coordinator confirmed 640 × 360 for the remaining two sources. Added a
+sampling-scale and synthetic plane-crossing test. All three scenario checks
+pass. At the annotated incoming and racket speed magnitudes an aligned closing
+case travels 80.83 mm per tick, skipping the entire contact band at endpoints.
+The analytic first touch 1.0524055 ms yields a 20 mm separation when integrated
+independently. Next, propagate coordinator-reviewed stroke windows to gameplay
+and animation timing without confusing replay time with live cadence.

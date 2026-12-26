@@ -6,6 +6,7 @@ from pathlib import Path
 
 OBSERVATIONS = Path(__file__).resolve().parents[2] / "docs/reference/observations.json"
 RADIUS_M = 0.02
+HZ = 240
 
 
 def magnitudes(scenario):
@@ -35,6 +36,37 @@ def magnitudes(scenario):
     return result
 
 
+def sampling(data, speeds):
+    """Constant-speed scales, not an extrapolated measured trajectory."""
+    fps = next(
+        r["marked_capture_fps"] for r in data["sources"] if r["view"] == "counter_loop"
+    )
+    result = {}
+    for phase, state in speeds.items():
+        speed, omega = state["speed_m_s"], state["spin_rad_s"]
+        result[phase] = {
+            "mm_per_tick": speed * 1000 / HZ,
+            "deg_per_tick": math.degrees(omega) / HZ,
+            "mm_per_marked_capture_sample": speed * 1000 / fps,
+            "deg_per_marked_capture_sample": math.degrees(omega) / fps,
+        }
+    # Construct a worst-direction unit test. Both centres move normally toward
+    # one another and would cross at mid-step without a collision response.
+    closing = (
+        speeds["incoming"]["speed_m_s"] + data["counter_loop"]["racket"]["speed_m_s"]
+    )
+    gap = closing / (2 * HZ)
+    if gap <= RADIUS_M:
+        raise ValueError("Fixture no longer crosses the contact slab within one tick")
+    result["hypothetical_plane_test"] = {
+        "closing_m_s": closing,
+        "start_separation_m": gap,
+        "unconstrained_end_separation_m": -gap,
+        "first_touch_s": (gap - RADIUS_M) / closing,
+    }
+    return result
+
+
 def audit(data):
     rows = []
     for item in data["sources"]:
@@ -56,7 +88,12 @@ def audit(data):
         rows.append(
             {"view": item["view"], "duration_residual_ms": round(diff * 1000, 6)}
         )
-    return {"cadence": rows, "author_annotation": magnitudes(data["counter_loop"])}
+    speeds = magnitudes(data["counter_loop"])
+    return {
+        "cadence": rows,
+        "author_annotation": speeds,
+        "sampling": sampling(data, speeds),
+    }
 
 
 if __name__ == "__main__":

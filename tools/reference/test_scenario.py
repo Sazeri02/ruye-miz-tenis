@@ -20,6 +20,20 @@ class ScenarioTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conventions"):
             audit(data)
 
+    def test_subtick(self):
+        s = json.loads(run_cli("scenario.py"))["sampling"]
+        self.assertAlmostEqual(s["outgoing"]["mm_per_tick"], 72.208333, places=5)
+        self.assertAlmostEqual(s["incoming"]["deg_per_tick"], 90.125)
+        self.assertAlmostEqual(s["outgoing"]["deg_per_marked_capture_sample"], 25.748)
+        test = s["hypothetical_plane_test"]
+        d = test["start_separation_m"]
+        self.assertGreater(d, 0.02)
+        self.assertLess(test["unconstrained_end_separation_m"], -0.02)
+        t = test["first_touch_s"]
+        self.assertTrue(0 < t < 1 / 240)
+        self.assertAlmostEqual(d - 5.2 * t - 14.2 * t, 0.02)
+        self.assertGreater(d - 19.4 * (t - 0.000001), 0.02)
+
     def test_metadata(self):
         report = json.loads(run_cli("scenario.py"))
         residuals = [row["duration_residual_ms"] for row in report["cadence"]]
