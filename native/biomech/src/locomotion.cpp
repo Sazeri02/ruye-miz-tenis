@@ -511,6 +511,18 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
         obstructed = true;
       }
     }
+    // The core uses target height to turn the handle across the
+    // palm. Ease the initial dip rather than commanding a full wrist
+    // rotation before the blade has started to descend.
+    const int age = strokeDuration - m.strokeTicks;
+    bool preparing = false;
+    if (!m.service && age >= 1 && age <= 5 && std::isfinite(player.paddle.y)) {
+      const double limitY = std::min(center.y, std::min(1., player.paddle.y) - .009 * age);
+      if (result.y < limitY - 1e-10) {
+        result.y = limitY;
+        preparing = true;
+      }
+    }
     // A late cross-body swing must pass in front of the jersey. Taper
     // the clearance for a wide backswing or a high/low reach.
     const double clearance = front(result.x - p.x, result.y);
@@ -541,12 +553,11 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
         result = along(lo);
       }
     }
-    return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
+    return {result, effort, !preparing && !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
   };
   // The neutral guard is also the wrist-roll cue. After a return
-  // gradually release the current extension so the hand cannot
-  // rotate through the handle faster than the blade travels.
+  // gradually release the extension to slow the wrist turn.
   bool easing = false;
   double effort = 0;
   if (m.strokeTicks > 0 && m.strokeTicks < returnRecovery && !m.service &&

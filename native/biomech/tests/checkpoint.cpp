@@ -34,6 +34,7 @@ engine::Checkpoint advance(engine::Simulation& sim) {
 // toss during preparation, or lose the intended service contact.
 void approachServe() {
   unsigned cases = 0;
+  int maxPlant = 0;
   for (int approach : {0, 28, 56, 112}) {
     for (int lateral : {-1, 0, 1}) {
       for (int settle : {0, 80}) {
@@ -41,30 +42,42 @@ void approachServe() {
           Snapshot s{};
           engine::Components c{};
           engine::initialize(s, c, 0);
-          const int release = approach + settle + 1;
-          int first = -1;
-          for (int t = 1; t <= release + 103; ++t) {
+          const int input = approach + settle + 1;
+          int release = -1, first = -1;
+          // The engine latches a single request until the server is
+          // stationary inside the service zone. Time the toss from
+          // its emitted event and bound both delays independently.
+          for (int t = 1; t <= input + Hz + 103 && first < 0; ++t) {
             InputCommand command{};
             if (t <= approach) {
               command.moveX = lateral;
               command.moveZ = -1;
             }
-            command.serve = t == release;
+            command.serve = t == input;
             command.power = command.serve ? power : 0.;
             Events ev{};
             assert(engine::tick(s, c, command, ev));
             for (int i = 0; i < ev.count; ++i) {
-              if (ev.items[i].kind == Kind::paddle && !ev.items[i].side && first < 0)
+              const auto& event = ev.items[i];
+              if (event.kind == Kind::serve) {
+                assert(release < 0 && !event.side && t >= input);
+                release = t;
+              }
+              if (event.kind == Kind::paddle && !event.side && first < 0) {
+                assert(release >= input);
                 first = t - release;
+              }
             }
           }
+          assert(release >= input && release - input <= Hz);
+          if (release - input > maxPlant) maxPlant = release - input;
           assert(first == 95);
           ++cases;
         }
       }
     }
   }
-  std::printf("%u approach serves at age 95\n", cases);
+  std::printf("%u approach serves at age 95, maximum plant %d ticks\n", cases, maxPlant);
 }
 } // namespace
 

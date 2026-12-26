@@ -814,6 +814,25 @@ void lowStance() {
   assert(!m.recoveringGrip && m.compression < .001 && m.stanceWidth < .58);
 }
 
+void openingDip() {
+  for (int side : {0, 1}) {
+    const double s = side ? -1. : 1.;
+    auto p = athlete(s * 1.72);
+    p.paddle = {.31 * s, 1., 1.37 * s};
+    Motion m{};
+    const Vec3 target{.17 * s, .856, 1.34 * s};
+    for (int age = 1; age <= 6; ++age) {
+      m.strokeTicks = 56 - age;
+      const auto next = reach(m, p, side, target);
+      assert(next.reachable == (age == 6));
+      assert(reach(m, p, side, next.closest).reachable);
+      assert(next.closest.y < p.paddle.y);
+      if (age < 6) assert(p.paddle.y - next.closest.y <= .009 * age + 1e-9);
+      p.paddle = next.closest;
+    }
+  }
+}
+
 void guardRelease() {
   for (int side : {0, 1}) {
     const double s = side ? -1. : 1.;
@@ -1078,6 +1097,7 @@ int main() {
   forecastTiming();
   edgeContinuity();
   lowStance();
+  openingDip();
   guardRelease();
   lowPickup();
   lowRecovery();
