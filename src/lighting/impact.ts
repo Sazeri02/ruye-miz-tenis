@@ -10,7 +10,7 @@ export function ballOcclusion(root: Group) {
   const contactZone = new Vector4()
   const geometry = new PlaneGeometry(2, 2)
   const material = new ShaderMaterial({
-    uniforms: { contactZone: { value: contactZone } },
+    uniforms: { contactZone: { value: contactZone }, centreHeight: { value: 0 } },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
@@ -23,14 +23,20 @@ export function ballOcclusion(root: Group) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(blade, .006, 1.);
       }`,
     fragmentShader: `
+      uniform float centreHeight;
       uniform vec4 contactZone;
       varying vec2 radius;
       varying vec2 blade;
       void main() {
         vec2 edge = blade / vec2(.0745, .0785);
         if (dot(edge, edge) > 1.) discard;
-        float f = max(0., 1. - dot(radius, radius));
-        gl_FragColor = vec4(0., 0., 0., contactZone.w * f * f);
+        // Project the solid angle of the sphere onto the normal of
+        // the rubber. For a sphere entirely in front of a diffuse
+        // receiver the blocked fraction is R² z / (z² + r²)^(3/2).
+        float q = dot(radius, radius);
+        float cosine = inversesqrt(1. + q * pow(contactZone.z / centreHeight, 2.));
+        float weight = cosine * cosine * cosine * (1. - smoothstep(.49, 1., q));
+        gl_FragColor = vec4(0., 0., 0., contactZone.w * weight);
       }`,
   })
   const contact = new Mesh(geometry, material)
@@ -48,10 +54,12 @@ export function ballOcclusion(root: Group) {
         const gap = Math.abs(point.z) - 0.006 - TABLE.ballRadius
         if (gap >= 0.10 || gap < -TABLE.ballRadius) continue
         const h = Math.max(0, gap)
-        const radius = 0.034 + 0.7 * h
+        const radius = 0.058 + 0.72 * h
         if (point.x * point.x + point.y * point.y >= (0.079 + radius) ** 2) continue
         const fade = 1 - MathUtils.smoothstep(h, 0.05, 0.10)
-        const depth = 0.48 * fade / (1 + h * 45 + h * h * 360)
+        const distance = TABLE.ballRadius + h
+        material.uniforms.centreHeight.value = distance
+        const depth = 0.44 * fade * (TABLE.ballRadius / distance) ** 2
         contact.position.copy(paddle)
         contact.quaternion.copy(rotation).normalize()
         if (point.z < 0) contact.rotateY(Math.PI)
