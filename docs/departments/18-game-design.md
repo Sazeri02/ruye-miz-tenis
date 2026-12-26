@@ -457,3 +457,15 @@ serve to start the rally. Lets and opposing service faults do not qualify.
 Two regression tests initially failed, then all 86 tests and build passed.
 Verified the practice and match hooks together on 1,728 keyboard openings.
 Next, test the practice session at the page entry point after a restart.
+
+## Practice calibration 5 · Confirm readiness on live restart
+
+The first browser run had to infer service availability from English text.
+Added a host-facing canServe field independent of coaching visibility.
+The first readiness regression failed, then all 87 design tests and both
+builds passed. At 640×360 and 390×844 the page accepted short aim plus
+Space, keyboard pause and restart. After programmatic drill selection,
+two further real keyboard serves produced the expected first and repeat
+feedback and preserved the target. Both WASM replays matched. The isolated
+integration passed 483 tests with one optional native audio check skipped.
+Next, examine robustness of these block outcomes under input timing variation.

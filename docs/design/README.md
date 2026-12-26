@@ -380,3 +380,15 @@ Each of 301 overlapping windows per hand contains two ten-feed blocks
 drawn from 320 seeds outside calibration. Require at least 15 two-pass
 windows per starting side and none for a fixed short block. These
 overlapping windows measure reachability, not independent player odds.
+
+## Practice after a restart
+
+When the server wins before a reply, keep the target and explain the missing
+feed. After another unanswered close serve, suggest a deeper delivery.
+`practice.canServe` is true only for an incomplete drill when the engine
+is ready for the near player to serve. It is independent of prompt visibility.
+For host integration call `configure` after restarting. Then wait for the
+first frame to learn the server. Do not infer availability from cue text.
+With the app running, use `--practice --short-serve --compact` in the
+browser check. Practice selection uses the API, then the real keyboard
+plays up to two more services through the app.

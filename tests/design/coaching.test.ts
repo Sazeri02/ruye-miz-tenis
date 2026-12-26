@@ -131,3 +131,18 @@ test('a let or an opponent service error cannot trigger the no-return suggestion
   emit('point', 0, -1)
   expect(api.read().practice).toMatchObject({ unanswered: 0, feedCue: null })
 })
+
+test('practice host can distinguish local service from a waiting target without inspecting text', () => {
+  const { api, frame, emit, complete } = coach('off')
+  const local = () => api.read().practice?.canServe
+  expect(local()).toBe(false)
+  frame('ready', 1)
+  expect(local()).toBe(false)
+  frame('ready', 0)
+  expect(local()).toBe(true)
+  emit('serve', 0, 1.54)
+  expect(local()).toBe(false)
+  complete()
+  frame('ready', 0)
+  expect(local()).toBe(false)
+})

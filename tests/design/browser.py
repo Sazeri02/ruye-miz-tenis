@@ -53,6 +53,30 @@ def restart_from_menu(page):
     assert page.evaluate("sessionUnderTest.read().match.played") == 0
 
 
+def practice_after_restart(page):
+    # The host currently provides the design API but no practice picker.
+    page.evaluate("sessionUnderTest.configure({guidance:'practice'}, 'switch')")
+    initial = page.evaluate("sessionUnderTest.read().practice.target")
+    for expected in (1, 2):
+        page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
+        page.keyboard.down("ArrowDown")
+        page.keyboard.press("Space")
+        page.keyboard.up("ArrowDown")
+        page.wait_for_function(
+            "n => {const p = sessionUnderTest.read().practice; return p.unanswered >= n || p.results.length > 0}",
+            arg=expected, timeout=90000,
+        )
+        practice = page.evaluate("sessionUnderTest.read().practice")
+        if practice["results"]:
+            assert practice["unanswered"] == 0 and practice["feedCue"] is None
+            print("Playable feed", practice["results"])
+            break
+        assert practice["target"] == initial and practice["hits"] == 0
+        assert practice["unanswered"] == expected
+        assert ("No return" if expected == 1 else "deeper serve") in practice["feedCue"]
+        print(expected, practice["feedCue"])
+
+
 def replay(page):
     # Spin up a second engine instance without interrupting the app's live match.
     data = page.evaluate("""
@@ -112,6 +136,7 @@ if __name__ == "__main__":
     parser.add_argument("--short-serve", action="store_true", help="Hold short aim until Space release")
     parser.add_argument("--compact", action="store_true", help="Use a 640×360 wide view for software rendering")
     parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
+    parser.add_argument("--practice", action="store_true", help="Test practice after a menu restart")
     args = parser.parse_args()
     with sync_playwright() as driver:
         browser = driver.chromium.launch(
@@ -121,8 +146,10 @@ if __name__ == "__main__":
         for width, height in [wide, (390, 844)]:
             tab = browser.new_page(viewport={"width": width, "height": height})
             check(tab, args.url, args.short_serve)
-            if args.menu:
+            if args.menu or args.practice:
                 restart_from_menu(tab)
+            if args.practice:
+                practice_after_restart(tab)
             replay(tab)
             tab.close()
         browser.close()

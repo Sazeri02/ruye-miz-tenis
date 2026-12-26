@@ -42,6 +42,8 @@ export function createModule(ctx: StudioContext) {
     )
   }
 
+  const canServe = () => phase === 'ready' && server === 0 && !review
+
   const api = {
     exportProgress: progression.serialize,
     restoreProgress(text: string) {
@@ -85,7 +87,7 @@ export function createModule(ctx: StudioContext) {
       const block = practice.read()
       const issue = block.earlyCue ?? block.feedCue
       if (issue && phase === 'point') return { kind: 'instruction', text: issue, target: null }
-      const setup = phase === 'ready' && server === 0 && settings.guidance === 'practice'
+      const setup = canServe() && settings.guidance === 'practice'
       return {
         kind: 'instruction',
         text: setup && block.openingCue ? block.openingCue : block.cue,
@@ -96,7 +98,7 @@ export function createModule(ctx: StudioContext) {
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         match: !practice && settings.guidance !== 'off' ? match.read(settings.difficulty) : null,
-        practice: practice?.read() ?? null,
+        practice: practice ? { ...practice.read(), canServe: canServe() } : null,
         progress: progression.read(settings.difficulty),
         review: review && settings.guidance !== 'off'
           ? { ...review, placement: review.placement && { ...review.placement }, errors: { ...review.errors } } : null,
