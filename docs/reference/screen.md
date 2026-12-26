@@ -17,3 +17,9 @@ It discards small disconnected objects and estimates the longest span of
 rows with broad coverage. Fitted side edges extrapolated to the bottom
 give near-edge width. `width` and `center` use fractions of the viewport
 width. `top` and `bottom` use fractions of viewport height from the top.
+
+Both sides must taper toward the far edge. `far_width` estimates that
+edge separately. The default acceptance window allows 0.8–16% inward
+shift on either side, differing by no more than four percentage points.
+These are detector limits for the game's sideline camera. A valid overhead
+or heavily offset view can fail this check.

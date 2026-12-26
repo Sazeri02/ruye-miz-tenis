@@ -266,3 +266,11 @@ by requiring continuous row support. Two generated tests pass. Real staged
 captures measured 31.55% at ready, 31.57% during a short retreat and 22.39%
 after a sustained retreat. All three near-edge widths are within 1 px of
 the camera calculation. Next, reject lookalike rectangular graphics.
+
+## Screen comparison 03 · Perspective and false positives
+
+A plain blue rectangle with no perspective was accepted as a court. Added
+bilateral taper checks and a separate far-edge width. Three tests pass,
+including flat and inverted negatives and four resolutions. In staged
+captures, near/far widths were 31.55/28.55% at ready and 22.39/20.26%
+after retreat. Next, measure served poses directly at the game entry route.

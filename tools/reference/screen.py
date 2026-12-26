@@ -40,12 +40,22 @@ def bounds(image, paint, x, y, width, height):
         keep = abs(np.polyval(fit, subset) - u) < max(2, width * 0.01)
         if np.count_nonzero(keep) < 0.7 * len(u):
             return None
-        return float(x0 + np.polyval(np.polyfit(subset[keep], u[keep], 1), at))
+        poly = np.polyfit(subset[keep], u[keep], 1)
+        return float(x0 + np.polyval(poly, at)), float(x0 + np.polyval(poly, top + 0.5))
 
     l, r = edge(left), edge(right)
     if l is None or r is None:
         return None
-    return l, r, y0 + top, y0 + bottom
+    near_left, far_left = l
+    near_right, far_right = r
+    # A broadcast long edge near the camera must expand on both sides.
+    shrink = [(far_left - near_left) / width, (near_right - far_right) / width]
+    if (
+        not all(0.008 < value < 0.16 for value in shrink)
+        or abs(shrink[0] - shrink[1]) > 0.04
+    ):
+        return None
+    return near_left, near_right, y0 + top, y0 + bottom, far_right - far_left
 
 
 def measure(image):
@@ -76,11 +86,12 @@ def measure(image):
         outline = bounds(image, paint, x, y, width, height)
         if outline is None:
             continue
-        left, right, top, bottom = outline
+        left, right, top, bottom, far_width = outline
         options.append(
             {
                 "status": "candidate",
                 "width": (right - left) / w,
+                "far_width": far_width / w,
                 "top": float(top / h),
                 "bottom": float(bottom / h),
                 "center": (left + right) / (2 * w),

@@ -33,6 +33,18 @@ class ScreenTest(unittest.TestCase):
         self.assertAlmostEqual(out["bottom"], 243 / 360, delta=1 / 360)
         self.assertAlmostEqual(out["width"], 205 / 640, delta=2 / 640)
 
+    def test_reject_flat_or_inverted(self):
+        im = np.zeros_like(pattern())
+        im[190:240, 220:420] = (170, 99, 23)
+        self.assertEqual(measure(im)["status"], "missing")
+        inverted = np.zeros_like(im)
+        inverted[191:241] = pattern()[191:241][::-1]
+        self.assertEqual(measure(inverted)["status"], "missing")
+        for scale in [0.75, 1.0, 1.5, 2.0]:
+            row = measure(cv2.resize(pattern(), None, fx=scale, fy=scale))
+            self.assertAlmostEqual(row["width"], 201 / 640, delta=2 / (640 * scale))
+            self.assertAlmostEqual(row["far_width"], 181 / 640, delta=2 / (640 * scale))
+
     def test_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "local-only.png"
