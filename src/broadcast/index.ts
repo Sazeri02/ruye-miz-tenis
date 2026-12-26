@@ -1,0 +1,85 @@
+import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
+import { BroadcastRig, type CameraCue, type Insets } from './camera'
+import { ReplayBuffer, planReplay } from './replay'
+
+export * from './camera'
+export * from './replay'
+
+export type View = 'broadcast' | 'player'
+
+/** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
+export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) {
+  const first = history.oldest
+  const last = history.newest
+  const impact = hit.tick / HZ
+  if (hit.kind !== 'paddle' || first === undefined || last === undefined || first >= last ||
+      impact < first || impact > last) return
+  const plan = planReplay(first, impact, last)
+  const centre = { ...hit.position }
+  return {
+    ...plan,
+    frame(elapsed: number) {
+      const edit = plan.at(elapsed)
+      const sample = history.sample(edit.sourceTime)!
+      const a = sample.before.ball.position
+      const b = sample.after.ball.position
+      const ball = {
+        x: a.x + (b.x - a.x) * sample.mix,
+        y: a.y + (b.y - a.y) * sample.mix,
+        z: a.z + (b.z - a.z) * sample.mix,
+      }
+      const cue: CameraCue = {
+        shot: edit.shot, impact: centre, ball, relativeTime: edit.sourceTime - impact,
+      }
+      return { ...sample, cue, done: edit.done, ball }
+    },
+  }
+}
+
+/**
+ * Keep the master angle through gameplay. A point event arms a delayed
+ * reaction cut. A live restart always wins over the pending edit.
+ */
+export const createModule = ((ctx: StudioContext) => {
+  const rig = new BroadcastRig(1, ctx.camera)
+  let view: View = 'broadcast'
+  let safe: Insets | undefined
+  let aspect = ctx.camera.aspect
+  let winner: Side | undefined
+  let pointTick = 0
+  let lastTick = -1
+  let shot: CameraCue['shot'] = 'wide'
+  const wide = { shot: 'wide' } as const
+
+  function frame(state: Snapshot) {
+    const live = state.phase === 'ready' || state.phase === 'rally'
+    if (live || state.tick < lastTick) winner = undefined
+    lastTick = state.tick
+    const elapsed = (state.tick - pointTick) / HZ
+    let cue: CameraCue = wide
+    if (view === 'player') {
+      cue = { shot: 'player', player: state.players[0].position }
+    } else if (winner !== undefined && elapsed >= 0.55) {
+      cue = { shot: 'reaction', player: state.players[winner].position, elapsed: elapsed - 0.55 }
+    }
+    shot = cue.shot
+    rig.frame(cue, aspect, safe)
+  }
+
+  const module = {
+    get shot() { return shot },
+    setView(value: View) { view = value },
+    setInsets(value?: Insets) { safe = value },
+    resize(width: number, height: number) {
+      if (width > 0 && height > 0) aspect = width / height
+    },
+    event(event: StudioEvent) {
+      if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
+        if (winner === undefined) pointTick = event.tick
+        winner = event.side
+      }
+    },
+    frame,
+  }
+  return module
+}) satisfies CreateModule

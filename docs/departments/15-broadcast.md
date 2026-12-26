@@ -1,0 +1,38 @@
+# Department 15 · Broadcast cameras
+
+## Integration
+
+Use `createModule(ctx)` from `src/broadcast` in the regular studio loop. Pass the
+unparented perspective camera with default zoom and vertical up. Send resize
+before the first frame and scoring events before the corresponding frame.
+No additional scene, renderer, DOM, controls, clock or simulation is created.
+The returned object also supports `setView('player' | 'broadcast')`, `shot`
+and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
+The default locked view leaves 8% above, 6% below and 5% on both sides of
+the protected court. The lower view follows player 0. The winner shot is
+eligible 132 ticks after a score and cancelled on restart.
+
+To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
+structuredClone)` and `record(state.tick / HZ, state)`. Stop recording before
+calling `createReplay(history, paddleEvent)`. If the hit is in range, the clip
+exposes duration, impactTime and `frame(elapsedSeconds)`. Use its before/after
+and mix to pose the scene and `new BroadcastRig(1, ctx.camera)` once, then
+`rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
+Resume live rendering on skip or done. Replay is opt-in so it cannot advance or
+overwrite the authoritative state. The integration fixture lives in
+`tests/broadcast/broadcast.test.ts`.
+
+## Iteration 1 · Stable coverage and replay time
+
+- Tested on contract revision `103eb86`, Three r180. `npm test` passed 11 tests.
+  `npm run build` passed. A headless Chromium run loaded the Vite root, then
+  imported the studio module into that page. The root only displayed build
+  information and did not mount the game at this revision.
+- Projected both ends through seven aspect ratios from 9:19.5 to 32:9.
+  Every corner of the ±1.8 m by ±2.65 m, 0–2.05 m player volume stayed
+  inside the specified margins. At 16:9 the vertical FOV was 28.32° and
+  the near table edge occupied 19.21% of the width. A synthetic 501-sample
+  replay advanced monotonically through three angles.
+- These are authored settings and computed projections. No source footage
+  was available for calibration. Next, test dynamic framing during wide
+  recoveries and close-up subject tracking, including narrow displays.

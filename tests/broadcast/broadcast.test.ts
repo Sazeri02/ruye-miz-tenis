@@ -1,0 +1,98 @@
+import { PerspectiveCamera, Vector3 } from 'three'
+import { describe, expect, it } from 'vitest'
+import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
+import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay } from '../../src/broadcast'
+
+const zero = { x: 0, y: 0, z: 0 }
+function state(tick: number, phase: Snapshot['phase'] = 'rally'): Snapshot {
+  const player = (z: number) => ({
+    position: { ...zero, z }, paddle: zero, rotation: { ...zero, w: 1 },
+  })
+  return {
+    tick, phase, players: [player(1.9), player(-1.9)], server: 0, score: [0, 0], games: [0, 0],
+    ball: { position: { ...zero, y: 1, z: tick / HZ - 2 }, velocity: zero, spin: zero },
+  }
+}
+const event: StudioEvent = { tick: HZ, kind: 'point', position: { ...zero, y: 1, z: -1 }, side: 1, speed: 8 }
+
+describe('studio entry', () => {
+  it('holds on the landing, cuts to the winner, and clears on the first ready frame', () => {
+    const camera = new PerspectiveCamera()
+    const live = createModule({ camera } as StudioContext)
+    live.resize(1280, 720)
+    live.frame(state(0))
+    const initial = camera.matrixWorld.clone()
+    live.event(event)
+    live.frame(state(HZ + 131, 'point'))
+    expect(camera.matrixWorld.equals(initial)).toBe(true)
+    live.frame(state(HZ + 132, 'point'))
+    expect(live.shot).toBe('reaction')
+    expect(new Vector3(0, 1.44, -1.9).project(camera).lengthSq()).toBeLessThan(1)
+    live.frame(state(2 * HZ, 'ready'))
+    expect(camera.matrixWorld.equals(initial)).toBe(true)
+    live.setView('player')
+    live.resize(0, 0)
+    live.frame(state(3 * HZ))
+    expect(live.shot).toBe('player')
+    expect(camera.aspect).toBeCloseTo(16 / 9)
+  })
+  it.each([9/19.5, 9/16, 1, 4/3, 16/9, 21/9, 32/9])('keeps both ends safe at aspect %f', aspect => {
+    for (const side of [1, -1] as const) {
+      const camera = new BroadcastRig(side).frame({ shot: 'wide' }, aspect)
+      for (const x of [-1.8, 1.8]) for (const z of [-2.65, 2.65]) for (const y of [0, 2.05]) {
+        const p = new Vector3(x, y, z).project(camera)
+        expect(Math.abs(p.x)).toBeLessThanOrEqual(0.90001)
+        expect(p.y).toBeGreaterThanOrEqual(-0.88001)
+        expect(p.y).toBeLessThanOrEqual(0.84001)
+        expect(Math.abs(p.z)).toBeLessThan(1)
+      }
+    }
+  })
+})
+
+describe('time-shifted coverage', () => {
+  it('copies reused memory, wraps, replaces duplicates and resets after a rewind', () => {
+    const history = new ReplayBuffer(3, (s: { x: number }) => ({ ...s }))
+    const data = { x: 0 }
+    for (let i = 0; i < 6; i++) history.record(i, Object.assign(data, { x: i }))
+    history.record(5, { x: 8 })
+    expect(history.size).toBe(3)
+    expect(history.sample(4.125)).toEqual({ before: { x: 4 }, after: { x: 8 }, mix: 0.125, sourceTime: 4.125 })
+    expect(history.sample(-1)?.sourceTime).toBe(3)
+    history.record(0, data)
+    expect(history.size).toBe(1)
+    expect(history.sample(8)?.mix).toBe(0)
+    history.clear()
+    expect(history.sample(0)).toBeUndefined()
+  })
+  it('samples a complete edit with a centred impact and no time regression', () => {
+    const history = new ReplayBuffer<Snapshot>(600, structuredClone)
+    for (let i = 0; i <= 2 * HZ; i++) history.record(i / HZ, state(i))
+    const clip = createReplay(history, { ...event, kind: 'paddle' })!
+    const rig = new BroadcastRig()
+    const shots = new Set()
+    let previous = 0
+    for (let i = 0; i <= 500; i++) {
+      const sample = clip.frame(clip.duration * i / 500)
+      expect(sample.sourceTime).toBeGreaterThanOrEqual(previous)
+      expect(sample.ball.z).toBeCloseTo(sample.sourceTime - 2)
+      previous = sample.sourceTime
+      shots.add(sample.cue.shot)
+    }
+    expect([...shots]).toEqual(['approach', 'contact', 'follow'])
+    const hit = clip.frame(clip.impactTime)
+    const screen = new Vector3().copy(hit.ball).project(rig.frame(hit.cue, 16 / 9))
+    expect(screen.x).toBeCloseTo(0)
+    expect(screen.y).toBeCloseTo(0)
+    expect(clip.frame(99).done).toBe(true)
+  })
+  it('trims to available pre/post roll and rejects out-of-range impacts', () => {
+    for (const impact of [1, 1.01, 1.05]) {
+      const edit = planReplay(1, impact, 1.05)
+      expect(edit.at(-1).sourceTime).toBe(1)
+      expect(edit.at(edit.impactTime).sourceTime).toBeCloseTo(impact)
+      expect(edit.at(edit.duration).sourceTime).toBe(1.05)
+    }
+    expect(() => planReplay(0, 3, 2)).toThrow()
+  })
+})
