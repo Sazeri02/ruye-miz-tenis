@@ -113,3 +113,28 @@ batches ran in 9.30 ms total with p95 0.10 ms (timer quantized; median zero).
 The engine revision advanced ticks without the full game systems. This measured
 bridge and snapshot overhead, not final rally cost. Next step is to separate
 startup from steady state and instrument event-loop and memory pressure.
+
+## Cycle 6 | live timing, event loop and retention
+
+Base 0d68933 mixed app startup into the frame window and ran the isolated
+controls alongside the game. The runner now samples 120 intervals following
+30 warm-up callbacks, records supported long tasks and heap changes, then
+unloads the game before controls. The passive module times the first input
+hook through its next frame hook, including the engine and other tick work.
+It excludes frames without ticks and interrupts measurement on GL loss.
+Whole-render callback CPU time still requires manual mode.
+
+Branch build, browser runner and 15/15 tests passed. A local compatibility
+build used architecture 5757bbf, engine c7a117e, ball b97b1de, paddle 8ab9d6e,
+movement 4038959 and opponent 3bd7d2a from their department branches.
+Emscripten build, 19/19 tests, desktop/mobile entry and browser checks passed.
+At 640×360 with SwiftShader, 15 calls, live update batch p95 0.20 ms but
+steady interval p95 38.80 ms (38/120 late) missed desktop budget. Startup-inclusive
+p95 was 46.70 ms. No observed long tasks. JS heap rose 428,200 bytes before GC.
+On a separate page, after warm-up and two out-of-band collections, 200 module
+lifecycles with 1200 samples each retained exactly 600 intervals per instance
+before disposal, 19 browser listeners before/after, stable backing storage
+(1,927,722 bytes) and +696 used heap bytes. This does not prove absence of leaks.
+Replay emitted no events and p95 was below clock resolution. Next step is
+to measure amortized latency over longer sample spans and distinguish idle
+engine coverage from rally coverage.

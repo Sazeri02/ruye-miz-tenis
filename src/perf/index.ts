@@ -186,24 +186,39 @@ export function createModule(ctx: StudioContext, options: {
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
+  let batchStart = NaN;
   function interrupt() {
+    batchStart = NaN;
     profiler.interrupt();
     lastRender = ctx.renderer.info.render.frame;
   }
   doc.addEventListener('visibilitychange', interrupt);
+  ctx.canvas.addEventListener('webglcontextlost', interrupt);
+  ctx.canvas.addEventListener('webglcontextrestored', interrupt);
   return {
     profiler,
     report: () => profiler.report(),
+    input() {
+      // First tick starts the batch. The app calls frame after all catch-up ticks.
+      if (!disposed && !options.manual && !doc.hidden && Number.isNaN(batchStart)) {
+        batchStart = performance.now();
+      }
+    },
     frame() {
       if (disposed || options.manual || doc.hidden) return;
+      const now = performance.now();
+      if (Number.isFinite(batchStart)) profiler.recordSimulation(now - batchStart);
+      batchStart = NaN;
       const info = ctx.renderer.info;
-      profiler.sample(performance.now(), info.render.frame !== lastRender ? info : undefined);
+      profiler.sample(now, info.render.frame !== lastRender ? info : undefined);
       lastRender = info.render.frame;
     },
     dispose() {
       disposed = true;
       if (captures.get(ctx.canvas) === profiler) captures.delete(ctx.canvas);
       doc.removeEventListener('visibilitychange', interrupt);
+      ctx.canvas.removeEventListener('webglcontextlost', interrupt);
+      ctx.canvas.removeEventListener('webglcontextrestored', interrupt);
       interrupt();
     },
   };

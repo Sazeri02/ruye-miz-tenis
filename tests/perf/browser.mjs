@@ -10,7 +10,7 @@ try {
   await server.listen();
   browser = await chromium.launch({
     executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
-    args: ['--enable-unsafe-swiftshader'],
+    args: ['--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
   });
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   const errors = [];
@@ -21,16 +21,17 @@ try {
   if (existsSync('src/app/engine.ts')) {
     await page.waitForSelector('#app canvas[data-tick]');
     const game = await page.evaluate(async () => {
-      const { readPerformance } = await import('/src/perf/index.ts');
-      const canvas = document.querySelector('#app canvas[data-tick]');
-      const first = Number(canvas.dataset.tick);
-      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame);
-      const capture = readPerformance(canvas);
-      if (!capture?.intervalMs || !capture.calls) throw Error('Missing active studio capture');
-      return { first, last: Number(canvas.dataset.tick), interval: capture.intervalMs, calls: capture.calls };
+      const { measureGame } = await import('/tests/perf/pressure.mjs');
+      return measureGame(document.querySelector('#app canvas[data-tick]'));
     });
     console.log('Studio', game);
-    assert.ok(game.last > game.first && game.interval.count >= 59);
+    assert.ok(game.last > game.first && game.steady.count === 120 && game.simulation?.count > 0);
+  } else {
+    console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');
+  }
+  // Unload the game before replay and control runs so its render loop cannot skew them.
+  await page.goto(new URL('tests/perf/control.html', server.resolvedUrls.local[0]).href);
+  if (existsSync('src/app/engine.ts')) {
     const replay = await page.evaluate(async () => {
       const { loadEngine } = await import('/src/app/engine.ts');
       const { measureReplay } = await import('/tests/perf/replay.ts');
@@ -39,8 +40,6 @@ try {
     console.log('Replay', replay);
     assert.equal(replay.simulationMs.count, 600);
     assert.equal(replay.ticks, 2400);
-  } else {
-    console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');
   }
   const result = await page.evaluate(async () => {
     const { measureFixture } = await import('/tests/perf/fixture.mjs');
@@ -68,6 +67,25 @@ try {
   console.table(batches);
   assert.deepEqual(batches.map(r => r.calls), [256, 4]);
   assert.ok(batches.every(r => r.triangles === 3072 && r.count === 40));
+  const cdp = await page.context().newCDPSession(page);
+  const control = await page.evaluateHandle(async () =>
+    (await import('/tests/perf/pressure.mjs')).lifecycleControl());
+  await control.evaluate(c => c.cycle(10));
+  async function retained() {
+    // Diagnostic collection only outside timed spans.
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { jsEventListeners } = await cdp.send('Memory.getDOMCounters');
+    const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage');
+    return { jsEventListeners, usedSize, backingStorageSize };
+  }
+  const before = await retained();
+  assert.equal(await control.evaluate(c => c.cycle(200)), 600);
+  const after = await retained();
+  console.log('Lifecycle', { before, after });
+  assert.ok(after.jsEventListeners <= before.jsEventListeners);
+  await control.evaluate(c => c.dispose());
+  await control.dispose();
+  await cdp.detach();
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
