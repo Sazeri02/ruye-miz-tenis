@@ -62,6 +62,6 @@ int main() {
                     bySpin[0],bySpin[1],bySpin[2],result.nets,result.miss/result.contacted);
         assert(result.served == 1440 && result.contacted >= 1400);
         assert(result.miss/result.contacted < .07);
-        assert(result.landed >= (depth > 0 ? 500 : depth == 0 ? 1250 : 700));
+        assert(result.landed >= (depth > 0 ? 1050 : depth == 0 ? 1250 : 700));
     }
 }

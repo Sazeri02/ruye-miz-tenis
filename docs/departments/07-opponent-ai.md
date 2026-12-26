@@ -438,3 +438,12 @@ The controlled rally fixture now checks the chosen strike plane with the
 existing 10 cm and movement constraints. The grid returned 579 short,
 1,417 neutral and 751 deep. The untrimmed browser case still hit the net.
 Next, measure how opening the face changes those falling returns.
+
+### 2. Blade angle on the descent
+
+A shorter step alone left 892 short replies touching the net. Scale the
+opening of the face with estimated downward velocity using the existing
+spin control and drive the push forward. Short returns rose to 1,159,
+neutral to 1,427, deep stayed at 751. ArrowDown and Space produced a
+strike at 506 and a legal landing at 578. Only 238/480 positive-trim
+short returns landed. Next, inspect steep drops near the table edge.

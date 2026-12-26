@@ -123,7 +123,13 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (hit.speed >= 5.7f && hit.ball.y < .20f) {
+    if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
+        // Open the face to lift a falling serve. The shared action
+        // couples blade pitch and brush direction through spin.
+        shot = Stroke::push;
+        output.power = .90;
+        output.spin = axis(-.24f + 1.6f * hit.rise);
+    } else if (hit.speed >= 5.7f && hit.ball.y < .20f) {
         // Borrow pace from the drive. For a low, fast ball take speed
         // off the blade and brush more, with less room below the ball.
         const float room = std::clamp((hit.ball.y - .10f) * 16.f, 0.f, 1.f);
