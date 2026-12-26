@@ -156,8 +156,9 @@ After integrating the app, native teams and controls, run `npm run release` and
 `python3 tests/design/browser.py` against the Vite development server. Override
 `--url` or `--chromium` if needed. Space must serve through the ordinary root
 page. The check also instantiates an isolated WASM engine in that page. Two
-resets must each report one fresh point. A missed feed followed by a reset
-and a successful swing must leave only the latest practice attempt. The swing
+resets must each report one fresh point. The uncommanded return can miss or
+strike an idle blade. After a reset, a successful swing must leave only the latest
+attempt. Compare both results with the actual paddle and table events. The swing
 at tick 399 is a calibration fixture for the revisions in the department log.
 Recheck the native sweep if physics or controls change.
 
@@ -238,4 +239,7 @@ the same loop with and without a spin reduction. Repeat 60 attempts per setting
 at each of seven serve holds from 0 to 360 ms. The initial sweep found 32/420
 landings with the normal loop and 104/420 with reduced spin. All seven openings
 improved. They share a seed, return direction and stationary starting stance.
-These results support an optional practice experiment, not a universal change.
+An integrated retest with engine e7eff58, AI b671ec5 and main cf14115 found
+85/420 landings under **both** settings. The opening-specific advantage did
+not persist. Compare the compact block with the player's current return in
+practice. Avoid prescribing a spin change based on this benchmark.

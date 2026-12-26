@@ -120,6 +120,7 @@ test('a receive cue needs repeated stroke faults from a single measured group', 
     emit('table', 0, i < 5 ? 0.4 : -1)
   }
   expect(api.read().review?.cue).toContain('topspin')
+  expect(api.read().review?.cue).not.toContain('less added spin')
 })
 
 test('no spin diagnosis on whiffs, sparse data, or a tied split', () => {

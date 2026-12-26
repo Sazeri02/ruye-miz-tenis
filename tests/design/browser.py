@@ -20,7 +20,7 @@ def check(page, url):
       }
     """)
     page.keyboard.press("Space")
-    page.wait_for_function("sessionUnderTest.read().match.played > 0")
+    page.wait_for_function("sessionUnderTest.read().match.played > 0", timeout=90000)
     match = page.evaluate("sessionUnderTest.read().match")
     assert match["played"] == 1 and match["serving"]["played"] == 1, match
     assert not errors, errors
@@ -49,27 +49,44 @@ def replay(page):
         const session = createModule({ root: document.createElement('div') })
         function run(swing) {
           engine.reset(0)
+          let received = false
+          let contact = false
+          let expected = null
           for (let tick = 1; tick <= 800; tick++) {
             const strike = tick === swing
             const next = engine.step({
               serve: tick === 1, swing: strike, power: strike ? 0.1 : 0.55,
               spin: strike ? -1 : 0, aimX: strike ? -1 : 0, aimZ: 0, moveX: 0, moveZ: 0,
             })
-            for (const event of next.events) session.event(event, next.state)
+            for (const event of next.events) {
+              session.event(event, next.state)
+              if (event.kind === 'paddle' && event.side === 1) received = true
+              if (!received || expected !== null) continue
+              if (event.kind === 'paddle' && event.side === 0) contact = true
+              if (contact && event.kind === 'table') {
+                const { x, z } = event.position
+                expected = z > 0 ? 'fault' : z <= -0.81 && Math.abs(x) <= 0.52 ? 'target' : 'outside'
+              }
+              if (event.kind === 'point' && expected === null) expected = contact ? 'fault' : 'miss'
+            }
             if (next.state.phase === 'point') break
           }
-          return session.read()
+          return { ...session.read(), expected }
         }
         const matches = [run(-1).match.played, run(-1).match.played]
         session.configure({ guidance: 'practice' }, 'depth')
-        const blocks = [run(-1).practice.results, run(399).practice.results]
+        const attempts = [run(-1), run(399)]
+        const blocks = attempts.map(run => run.practice.results)
+        const expected = attempts.map(run => [run.expected])
         session.dispose()
-        return { matches, blocks }
+        return { matches, blocks, expected }
       }
     """)
     print(data)
     assert data["matches"] == [1, 1], data
-    assert data["blocks"] == [["miss"], ["target"]], data
+    assert data["blocks"] == data["expected"], data
+    assert data["blocks"][0][0] in ("miss", "fault"), data
+    assert data["blocks"][1][0] in ("target", "outside"), data
 
 
 if __name__ == "__main__":

@@ -244,3 +244,20 @@ readings without changing the target result. Ten mixed-axis faults gave no
 single-axis cue. 63 tests, build and Chromium WASM checks passed. Ten actual
 topspin faults produced the expected cue and ten target hits retained mastery.
 Next, verify compatibility with the newly integrated departments on main.
+
+## Receive analysis 6 · Recheck against a changed engine
+
+Rebuilt a temporary integration from cf14115 plus engine e7eff58, AI b671ec5,
+animation f1040a0, lighting 0c6defe, arena 9667abd, characters ea60df3,
+cloth eecdf19, broadcast 2d26989 and performance 8e5ff51. The previous loop
+advantage vanished. Both spin settings landed 85/420 across seven setups.
+Changed the cue to ask players to compare a compact block with their usual
+return. No forced spin adjustment. Browser probes now compare the measured
+outcome with the actual contact sequence. A static paddle fault and an
+off-target legal return replaced the previous miss and target. The first
+30-second smoke timed out under software WebGL. With a 90-second point
+budget, Chromium passed keyboard serve, pause, menu restart and both WASM
+replays at 1280×720 and 390×844. Wide software rendering sometimes exceeded
+1.4 seconds per frame. This does not verify hardware frame rates.
+All 63 design tests and 218 tests in the full integration passed. Vite flagged
+the 717 kB bundle. Next, compare paired depth-control outcomes across strokes.

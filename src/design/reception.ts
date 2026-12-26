@@ -69,7 +69,7 @@ export function receiveCue(splits: ReceiveSplit[] | null, faults: number): strin
     row.faults * 2 >= row.attempts && row.faults * 2 > faults
   )
   switch (group?.family) {
-    case 'topspin': return 'Against topspin, try a compact return with less added spin.'
+    case 'topspin': return 'Against topspin, compare a compact block with your usual return.'
     case 'backspin': return 'Against backspin, lift through contact before adding pace.'
     case 'sidespin': return 'Against sidespin, leave more room inside the sidelines.'
     default: return null
