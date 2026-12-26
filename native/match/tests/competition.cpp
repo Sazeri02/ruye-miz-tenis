@@ -11,6 +11,18 @@ using namespace tt;
     std::fprintf(stderr, "seed %u tick %u failed at line %d: %s\n", \
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
+// The reason describes the point, not necessarily the raw contact. Some
+// physics packets include contacts after the rules have ended play.
+const char* finishName(match::Reason reason) {
+    switch (reason) {
+    case match::Reason::Obstruction: return "obstruction";
+    case match::Reason::BadReturn: return "bad-return";
+    case match::Reason::NoReturn: return "no-return";
+    case match::Reason::BadServe: return "service-fault";
+    default: return "other";
+    }
+}
+
 int main(int argc, char** argv) {
     const bool stress = argc == 2 && std::strcmp(argv[1], "--stress") == 0;
     if (argc != 1 && !stress) return 2;
@@ -64,6 +76,10 @@ int main(int argc, char** argv) {
                     counted += contacts;
                     const auto& decision = components.rules.lastRally();
                     REQUIRE(decision.strokes <= contacts);
+                    if (contacts > decision.strokes) {
+                        std::printf("extra %u %u %u %u %s\n", seed, state.tick, contacts,
+                                    decision.strokes, finishName(decision.reason));
+                    }
                     std::printf("shots %u %u %u\n", seed, state.tick, decision.strokes);
                     if (decision.receiverBounce && (!longest.id || longest.returns < decision.returns))
                         longest = decision;

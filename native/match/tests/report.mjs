@@ -10,6 +10,10 @@ import init from '../../../dist/wasm/studio.mjs'
 const rows = (await text(process.stdin)).split(/\r?\n/)
 const expected = rows.filter(s => s.startsWith('card '))
 const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).split(' ').map(Number))
+const extras = rows.filter(s => s.startsWith('extra ')).map(row => {
+  const [, seed, tick, raw, accepted, result] = row.split(' ')
+  return { seed: +seed, tick: +tick, raw: +raw, accepted: +accepted, result }
+})
 const calls = rows.filter(s => s.startsWith('call ')).map(s => s.slice(5).split(' ').map(Number))
 // Require the requested complete set. A truncated stress trace must
 // never pass as a successful 16-seed check.
@@ -28,6 +32,8 @@ try {
   let games = 0, points = 0, ticks = 0, extendedGames = 0, decidingGames = 0
   let longest = { seed: -1, ticks: 0 }
   const contactDifferences = []
+  const additionalByRuling = {}
+  let gaps = 0, rawContacts = 0, accepted = 0
   let labels = 0, formatSensitive = 0
   let announced = 0, signals = 0, lets = 0, extended = 0, matchPoints = 0
   for (const [seed, row] of expected.entries()) {
@@ -37,7 +43,8 @@ try {
     const capture = captureScorecard()
     const best = [0, 0]
     let streak = 0, last, result
-    let striker, court, bounces, strikes, lastServer
+    let striker, court, bounces, strikes, lastServer, contacts
+    let longestRaw = { count: 0 }
     const initial = wasm._tt_reset(seed)
     let frame = decode(wasm.HEAPF64, initial)
     history?.record(initial, 0)
@@ -60,12 +67,13 @@ try {
         // and the correct landing for every further strike.
         if (event.kind === 'serve') {
           lastServer = striker = court = event.side
-          bounces = strikes = 0
+          bounces = strikes = contacts = 0
         }
         if (event.kind === 'table' && event.side === court && event.position.y > .76) {
           ++bounces
           court = 1 - court
         }
+        if (event.kind === 'paddle') ++contacts
         if (event.kind === 'paddle' && event.side === striker &&
             (!strikes || bounces === strikes + 1)) {
           ++strikes
@@ -118,6 +126,18 @@ try {
         }
         if (event.kind === 'point') {
           assert.deepEqual(decisions[points], [seed, event.tick, strikes])
+          rawContacts += contacts
+          accepted += strikes
+          const difference = contacts - strikes
+          let result
+          if (difference) {
+            const extra = extras[gaps++]
+            assert(extra, 'Missing contact discrepancy at ' + seed + '/' + event.tick)
+            result = extra.result
+            assert.deepEqual(extra, { seed, tick: event.tick, raw: contacts, accepted: strikes, result })
+            additionalByRuling[result] = (additionalByRuling[result] ?? 0) + difference
+          }
+          if (contacts > longestRaw.count) longestRaw = { count: contacts, tick: event.tick, result }
           ++points
           streak = last === event.side ? streak + 1 : 1
           last = event.side
@@ -147,10 +167,14 @@ try {
       assert.deepEqual(summary.players.map(p => p.serviceWins), [wa, wb])
       // UI versions which count every paddle contact can overstate a
       // shot count. Keep this diagnostic separate from score parity.
-      if (summary.longest !== shots) contactDifferences.push({ seed, shots, ui: summary.longest })
+      if (summary.longest !== shots) contactDifferences.push({
+        seed, shots, ui: summary.longest, firstRawMaximum: longestRaw
+      })
     }
   }
   assert.equal(points, decisions.length)
+  assert.equal(gaps, extras.length)
+  assert.equal(rawContacts - accepted, Object.values(additionalByRuling).reduce((a, b) => a + b, 0))
   assert.equal(announced, calls.length)
   if (display) assert.equal(labels, calls.length)
   if (history) {
@@ -159,7 +183,7 @@ try {
     assert.equal(history.totals.seeks, expected.length + 5 * (announced + history.totals.crossings))
   }
   const summary = {
-    history: history?.totals, matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
+    rawContacts, accepted, additionalByRuling, history: history?.totals, matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
     labels, formatSensitive, announced, signals, lets, extended, matchPoints, ui: !!ui, contactDifferences
   }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
