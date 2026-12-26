@@ -1,10 +1,10 @@
-import { FrameProfiler, readPerformance, createModule } from '../../src/perf/index.ts';
+import { FrameProfiler, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
 import { WebGLRenderer } from 'three';
 
-export async function measureGame(canvas) {
+export async function measureGame(canvas, samples) {
   const steady = new FrameProfiler();
   const raf = () => new Promise(requestAnimationFrame);
-  for (let i = 0; i < 30; i++) await raf();
+  for (let i = 0; i < Math.min(30, samples); i++) await raf();
   const first = Number(canvas.dataset.tick);
   const heapStart = performance.memory?.usedJSHeapSize;
   const longTasks = PerformanceObserver.supportedEntryTypes.includes('longtask')
@@ -19,7 +19,7 @@ export async function measureGame(canvas) {
   const observer = longTasks && new PerformanceObserver(list => collect(list.getEntries()));
   observer?.observe({ type: 'longtask' });
   try {
-    for (let i = 0; i <= 120; i++) {
+    for (let i = 0; i <= samples; i++) {
       await raf();
       steady.sample(performance.now());
     }
@@ -32,6 +32,9 @@ export async function measureGame(canvas) {
       first, last: Number(canvas.dataset.tick), steady: summary.intervalMs,
       late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: capture.calls,
       simulation: capture.simulationMs, longTasks,
+      triangles: capture.triangles, resources: readMeshResources(canvas),
+      textures: capture.textures, recommendedTier: capture.recommendedTier,
+      buffer: [canvas.width, canvas.height],
       heapDeltaBytes: heapStart == null || heapEnd == null ? null : heapEnd - heapStart,
     };
   } finally {

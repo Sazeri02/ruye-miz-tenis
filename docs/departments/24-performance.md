@@ -158,3 +158,25 @@ Four-tick batch p95 0.10 ms. Longer pass 57,600 ticks in 76.70 ms, mean
 with renderer module and calibration court, 49 draws, steady interval p95
 53.30 ms and eight observed long tasks. Vite warned about a >500 kB chunk.
 Next step is to identify resource pressure with athlete, arena and lighting modules.
+
+## Cycle 8 | scene load attribution
+
+Base 3dfb8e8 reported counts but could not isolate heavy groups or shared mesh
+memory. readMeshResources(canvas) walks meshes only on explicit request.
+Backing stores include index, attributes, morph targets and instance matrices
+and colors. Shared allocations count once. Estimates include hidden objects
+but exclude textures, driver memory and render targets. Largest roots rank
+single-pass triangles before culling. Actual submissions use renderer counters.
+PERF_WIDTH, PERF_HEIGHT and PERF_SAMPLES (10–600) select the browser run.
+
+Build, 17 tests and branch controls passed. The cycle 7 integration set plus
+animation c2619b3, controls 9ca3274, lighting 365626b, arena fd79896,
+characters 0645b05, materials 13c407e, cloth a4d3e2b, broadcast 8884517
+and VFX 4b1bfa2 passed 22 tests, both entry sizes and strict replay.
+At 640×360, 20 warm-up then 20 intervals on SwiftShader, all intervals were
+late. P95 267.90 ms vs 0.60 ms live update p95, 59 draws, 187,910 triangles,
+21 long tasks. The economy recommendation fired. Of 8,773 instances,
+8,446 belonged to the arena (129,936 pre-cull triangles). The two athletes
+each contributed 25,740 triangles. Mesh data used 2,761,176 bytes across 222
+distinct buffers. Short sample and software renderer limit generalization.
+Next step is to quantify missed simulation time under the host catch-up cap.

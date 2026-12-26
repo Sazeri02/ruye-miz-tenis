@@ -1,3 +1,4 @@
+import { meshResources } from './resource';
 import { QualityController, type QualityTier } from './quality';
 export * from './quality';
 import type { StudioContext, StudioModule } from '../contracts';
@@ -168,11 +169,19 @@ export interface PerformanceModule extends StudioModule {
   report(): ReturnType<FrameProfiler['report']>;
 }
 
-const captures = new WeakMap<HTMLCanvasElement, FrameProfiler>();
+const captures = new WeakMap<HTMLCanvasElement, {
+  profiler: FrameProfiler;
+  scene: StudioContext['scene'];
+}>();
+
+export function readMeshResources(canvas: HTMLCanvasElement) {
+  const scene = captures.get(canvas)?.scene;
+  return scene ? meshResources(scene) : null;
+}
 
 /** Read an active studio capture from a diagnostic tool without a window global. */
 export function readPerformance(canvas: HTMLCanvasElement) {
-  return captures.get(canvas)?.report() ?? null;
+  return captures.get(canvas)?.profiler.report() ?? null;
 }
 
 /** Default passive mode reads the previous completed render before this frame draws.
@@ -182,7 +191,7 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
-  captures.set(ctx.canvas, profiler);
+  captures.set(ctx.canvas, { profiler, scene: ctx.scene });
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
@@ -215,7 +224,7 @@ export function createModule(ctx: StudioContext, options: {
     },
     dispose() {
       disposed = true;
-      if (captures.get(ctx.canvas) === profiler) captures.delete(ctx.canvas);
+      if (captures.get(ctx.canvas)?.profiler === profiler) captures.delete(ctx.canvas);
       doc.removeEventListener('visibilitychange', interrupt);
       ctx.canvas.removeEventListener('webglcontextlost', interrupt);
       ctx.canvas.removeEventListener('webglcontextrestored', interrupt);

@@ -15,7 +15,11 @@ try {
     executablePath: process.env.CHROME ?? process.env.CHROMIUM ?? '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
   });
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const width = Number(process.env.PERF_WIDTH ?? 640);
+  const height = Number(process.env.PERF_HEIGHT ?? 360);
+  const samples = Number(process.env.PERF_SAMPLES ?? 120);
+  assert.ok(Number.isInteger(samples) && samples >= 10 && samples <= 600);
+  const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.resolvedUrls.local[0]);
@@ -23,12 +27,13 @@ try {
   console.log('Entry:', (await page.locator('#app').textContent())?.slice(0, 120));
   if (adapter) {
     await page.waitForSelector('#app canvas[data-tick]');
-    const game = await page.evaluate(async () => {
+    const game = await page.evaluate(async samples => {
       const { measureGame } = await import('/tests/perf/pressure.mjs');
-      return measureGame(document.querySelector('#app canvas[data-tick]'));
-    });
-    console.log('Studio', game);
-    assert.ok(game.last > game.first && game.steady.count === 120 && game.simulation?.count > 0);
+      return measureGame(document.querySelector('#app canvas[data-tick]'), samples);
+    }, samples);
+    console.log('Studio', JSON.stringify(game, null, 2));
+    assert.ok(game.resources?.bytes > 0);
+    assert.ok(game.last > game.first && game.steady.count === samples && game.simulation?.count > 0);
   } else {
     console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');
   }
