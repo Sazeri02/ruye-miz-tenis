@@ -271,11 +271,15 @@ export class PlayerRig {
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
     const clear = across * across * (3 - 2 * across)
+    // Counterbalance deep reaches with the free arm, keeping the wrist
+    // below the head instead of curling it back onto the shoulder.
+    const crouch = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
+    const counter = crouch * crouch * (3 - 2 * crouch)
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
-      -0.3 - action.yaw * 0.16 - 0.32 * clear,
-      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax + 0.08 * clear,
-      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear,
+      -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.25 * counter * (1 - clear),
+      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax + 0.08 * clear - 0.145 * counter,
+      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.14 * counter,
     )
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.

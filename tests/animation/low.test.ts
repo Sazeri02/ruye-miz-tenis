@@ -30,3 +30,28 @@ it('squats into the low handle at tick 568 without moving the planted feet', () 
   }
   expect(state.players[0]).toEqual(lowReturn)
 })
+
+it('extends the free arm to counterbalance low swings on both ends', () => {
+  const { animation, state, frame } = fixture()
+  state.players[0] = structuredClone(lowReturn)
+  state.players[1] = {
+    position: { x: 0, y: 0, z: -1.92 },
+    paddle: { x: -lowReturn.paddle.x, y: lowReturn.paddle.y, z: -lowReturn.paddle.z },
+    rotation: { x: -lowReturn.rotation.z, y: 0, z: 0, w: lowReturn.rotation.y },
+  }
+  for (const side of [0, 1] as const) animation.cue(side, 'forehand', 564, 546)
+  const elbow = new Vector3(),
+    a = new Vector3(),
+    b = new Vector3()
+  for (let t = 548; t <= 720; t += 4) {
+    frame(t)
+    for (const rig of animation.rigs) {
+      const arm = rig.leftArm
+      arm.middle.getWorldPosition(elbow)
+      arm.top.getWorldPosition(a)
+      arm.end.getWorldPosition(b)
+      expect(a.sub(elbow).angleTo(b.sub(elbow))).toBeGreaterThan(Math.PI / 3)
+      expect(rig.gripError).toBeLessThan(1e-6)
+    }
+  }
+})
