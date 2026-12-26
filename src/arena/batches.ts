@@ -1,6 +1,6 @@
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
-import { head, hair, shirt, trouserLeg, profile } from './crowd'
+import { galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -33,23 +33,35 @@ export type Finish =
   | 'fabric'
 
 type Shape =
-  'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
+  | 'gallery'
+  | 'jacket'
+  | 'lap'
+  | 'oval'
+  | 'leg'
+  | 'limb'
+  | 'shirt'
+  | 'hair'
+  | 'block'
+  | 'round'
+  | 'wire'
+  | 'head'
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
-    case 'oval':
-      return new IcosahedronGeometry(0.5)
+    case 'gallery':
+      return galleryHead()
+    case 'oval': {
+      const mesh = new IcosahedronGeometry(0.5)
+      const positions = mesh.getAttribute('position')
+      const normals = mesh.getAttribute('normal')
+      for (let i = 0; i < positions.count; i++)
+        normals.setXYZ(i, 2 * positions.getX(i), 2 * positions.getY(i), 2 * positions.getZ(i))
+      return mesh
+    }
     case 'leg':
       return trouserLeg()
     case 'jacket':
-      return profile(
-        [
-          [-0.5, 0.42, 0.5, 0.07],
-          [0.27, 0.5, 0.45, 0],
-          [0.49, 0.15, 0.21, 0],
-        ],
-        6,
-      )
+      return galleryJacket()
     case 'lap':
       return profile(
         [

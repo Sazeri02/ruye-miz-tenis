@@ -1,3 +1,4 @@
+import type { Venue } from './venue'
 import type { Arm } from './applause'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import type { Parts, Point } from './batches'
@@ -82,6 +83,51 @@ export function head() {
   mesh.computeVertexNormals()
   return mesh
 }
+// At match distance, spend the same 20 triangles as the original
+// icosahedron on two rings at the cheek and brow. Include a tapered chin,
+// a forehead and a neck-facing lower pole. Smooth normals remove facets.
+export function galleryHead() {
+  const vertices = [0, -0.5, 0.15],
+    indices: number[] = []
+  for (let ring = 0; ring < 2; ring++) {
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4
+      const rx = ring ? 0.51 : 0.44
+      const rz = ring ? 0.5 : 0.46
+      vertices.push(Math.sin(a) * rx, ring ? 0.218 : -0.237, Math.cos(a) * rz + (ring ? 0 : 0.065))
+      const u = 1 + i,
+        v = 1 + ((i + 1) % 5)
+      if (ring) indices.push(u, v, u + 5, v, v + 5, u + 5)
+      else indices.push(0, v, u, u + 5, v + 5, 11)
+    }
+  }
+  vertices.push(0, 0.5, -0.02)
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+export function galleryJacket() {
+  const mesh = profile(
+    [
+      [-0.5, 0.42, 0.48, 0.07],
+      [0.32, 0.5, 0.46, 0],
+      [0.476, 0.244, 0.277, 0],
+    ],
+    6,
+  )
+  const pos = mesh.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) {
+    // Round the shoulders without increasing the mesh density.
+    if (i >= 6 && i < 12) pos.setY(i, 0.36 - 0.19 * Math.abs(pos.getX(i)))
+    if (i >= 12) pos.setY(i, 0.49 - 0.14 * Math.abs(pos.getX(i)))
+  }
+  mesh.computeVertexNormals()
+  return mesh
+}
+
 export function trouserLeg() {
   return profile(
     [
@@ -123,7 +169,7 @@ const clothes = [
 
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
-export function makeCrowd(p: Parts, compact: boolean) {
+export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
   const arms: Arm[] = []
   const locks = new Map<number, number>()
   let seed = 911
@@ -132,13 +178,20 @@ export function makeCrowd(p: Parts, compact: boolean) {
     return seed / 4294967296
   }
   const tint = new Color()
-  const house = new Color(0.46, 0.66, 1)
+  const warm = venue.name === 'graphite'
+  const wardrobe = warm
+    ? [
+        0xb7654d, 0x696373, 0xeadbc2, 0x475465, 0xa86a37, 0xbcb2a4, 0x28494c, 0x872f42, 0x53525f,
+        0x2c3e48, 0x967568, 0x413740,
+      ]
+    : clothes
+  const house = warm ? new Color(1, 0.92, 0.79) : new Color(0.46, 0.66, 1)
   function pick(palette: number[], row: number) {
     // The upper banks sit under the gallery canopy.
     return tint
       .setHex(palette[Math.floor(random() * palette.length)]!)
       .multiply(house)
-      .multiplyScalar(0.57 - row * 0.066)
+      .multiplyScalar(warm ? 0.96 - row * 0.093 : 0.57 - row * 0.066)
       .getHex()
   }
   boundaries(p, (span, side) => {
@@ -146,7 +199,7 @@ export function makeCrowd(p: Parts, compact: boolean) {
       if (random() > 0.84) return
       const face = pick(skin, row),
         cut = pick(hairColours, row),
-        tee = pick(clothes, row)
+        tee = pick(wardrobe, row)
       const pants = random() < 0.62 ? 0x202531 : 0x31333d
       const detailed = !compact && row < 3
       const height = 0.49 + random() * 0.082
@@ -173,11 +226,11 @@ export function makeCrowd(p: Parts, compact: boolean) {
           [lean, yaw * 0.34, 0],
         )
         p.solid(
-          'oval',
+          'gallery',
           'fabric',
           face,
           [chinX, crest - 0.018, chinZ + 0.014],
-          [0.182, 0.259, 0.212],
+          [0.182 + 0.014 * Math.cos(x * 5), 0.257, 0.211],
           [tilt, yaw, 0],
           'gallery-heads',
         )
@@ -185,8 +238,8 @@ export function makeCrowd(p: Parts, compact: boolean) {
           'oval',
           'fabric',
           cut,
-          [chinX, crest + 0.058, chinZ - 0.032],
-          [0.209, long ? 0.243 : 0.201, 0.225],
+          [chinX - 0.025 * Math.sin(yaw), crest + 0.048, chinZ - 0.035 * Math.cos(yaw)],
+          [0.209 + 0.01 * Math.sin(z * 3), long ? 0.26 : 0.186, 0.224],
           [tilt - 0.31, yaw, 0],
         )
         for (const s of [-1, 1]) {

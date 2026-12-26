@@ -21,7 +21,11 @@ export function createModule(
   makeTable(parts, venue)
   makeCourt(parts, venue)
   makeStands(parts, venue)
-  const { locks, arms } = makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
+  const { locks, arms } = makeCrowd(
+    parts,
+    Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
+    venue,
+  )
   makeProduction(parts)
   const root = parts.build()
   const applause = bindApplause(root, arms)
