@@ -2,7 +2,7 @@ import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 // The customizations are local to the material. Never mutate Three's shared shader chunks.
 // Keeping the standard GGX path preserves light attenuation, shadow maps and IBL.
-export function applySkinDiffusion(material: MeshStandardMaterial) {
+export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { value: number }) {
   const lambert = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
   const chunk = ShaderChunk.lights_physical_pars_fragment;
   if (!chunk.includes(lambert)) return;
@@ -16,9 +16,30 @@ export function applySkinDiffusion(material: MeshStandardMaterial) {
     vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
-  material.customProgramCacheKey = () => 'studio.skin.diffusion.v1';
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v3';
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', modified);
+    shader.uniforms.studioMoisture = moisture;
+    shader.fragmentShader = 'uniform float studioMoisture;\n' + shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', modified)
+      .replace('#include <clearcoat_normal_fragment_begin>', /* glsl */ `
+        #include <clearcoat_normal_fragment_begin>
+        #ifdef USE_CLEARCOAT
+          clearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.58 * studioMoisture));
+        #endif
+      `)
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        #include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+          // Break up the film with the local roughness. Water at an
+          // air interface has F0 = ((1.333 - 1) / (1.333 + 1))^2.
+          float grain = smoothstep(0.46, 0.58, roughnessFactor);
+          float spread = studioMoisture * (1.0 - 0.34 * grain);
+          material.clearcoat = mix(material.clearcoat, 0.46, spread);
+          material.clearcoatF0 = mix(material.clearcoatF0, vec3(0.02037), spread);
+          float filmRoughness = min(1.0, 0.205 + 0.055 * grain + geometryRoughness);
+          material.clearcoatRoughness = mix(material.clearcoatRoughness, filmRoughness, spread);
+        #endif
+      `);
   };
 }
 
@@ -51,6 +72,66 @@ export function applyFiberSheen(material: MeshStandardMaterial) {
       #ifdef USE_SHEEN
         vec3 fiberTint = clamp(diffuseColor.rgb, vec3(0.0), vec3(1.0));
         material.sheenColor *= mix(fiberTint, vec3(1.0), 0.065);
+      #endif
+    `);
+  };
+}
+
+// Project the packed relief onto three planes of the bind pose. Coordinates
+// are captured before skinning so surface detail follows the athlete's joints.
+// The triplanar blend avoids the seam and poles of a spherical unwrap.
+export function applyProjectedSkin(material: MeshStandardMaterial) {
+  const diffuse = material.onBeforeCompile;
+  const varying = /* glsl */ `
+    varying vec3 skinBindPosition;
+    varying vec3 skinPlaneWeight;
+  `;
+  material.customProgramCacheKey = () => 'studio.skin.projected.v4';
+  material.onBeforeCompile = (shader, renderer) => {
+    diffuse.call(material, shader, renderer);
+    if (!material.bumpMap) return;
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      #include <begin_vertex>
+      skinBindPosition = position * 28.0;
+      vec3 weights = normal * normal;
+      skinPlaneWeight = weights * weights;
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `
+        vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
+        vec4 side = texture2D(bumpMap, skinBindPosition.zy);
+        vec4 top = texture2D(bumpMap, skinBindPosition.xz);
+        vec4 front = texture2D(bumpMap, skinBindPosition.xy);
+        vec2 relief = side.rg * axisWeight.x + top.rg * axisWeight.y + front.rg * axisWeight.z;
+        vec3 slope = vec3(0.0, side.a - 0.5, side.b - 0.5) * axisWeight.x
+                   + vec3(top.b - 0.5, 0.0, top.a - 0.5) * axisWeight.y
+                   + vec3(front.b - 0.5, front.a - 0.5, 0.0) * axisWeight.z;
+        float roughnessFactor = roughness * relief.g;
+        float poreHeight = relief.r - 0.5;
+        diffuseColor.rgb *= 1.0 + 0.14 * poreHeight;
+      `)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        vec3 screenX = dFdx(skinBindPosition);
+        vec3 screenY = dFdy(skinBindPosition);
+        vec2 gradient = vec2(dot(slope, screenX), dot(slope, screenY))
+                      / max(vec2(length(screenX), length(screenY)), vec2(1e-7));
+        normal = perturbNormalArb(-vViewPosition, normal, bumpScale * gradient, faceDirection);
+      `);
+  };
+}
+
+// The knitted albedo is stored in sRGB and averages ~0.82 after mip filtering.
+// Preserve the artist's paint as the mean reflectance across quality tiers.
+export function preserveTextilePaint(material: MeshStandardMaterial) {
+  const shading = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + '/paint.v1';
+  material.onBeforeCompile = (shader, renderer) => {
+    shading.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      #include <color_fragment>
+      #if defined(USE_MAP) && (defined(USE_COLOR) || defined(USE_COLOR_ALPHA))
+        diffuseColor.rgb = min(vec3(1.0), diffuseColor.rgb * 1.215);
       #endif
     `);
   };

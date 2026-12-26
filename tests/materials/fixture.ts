@@ -1,3 +1,5 @@
+import { inspectMatchBall } from './match';
+import { translationTest } from './translation';
 import { court } from './court';
 import { fabric } from './fabric';
 import { equipment } from './equipment';
@@ -58,7 +60,9 @@ if (params.has('prepare')) {
 const sphere = new SphereGeometry(0.93, 96, 64);
 let disposeView: (() => void) | undefined;
 const view = params.get('view') ?? 'swatches';
-if (view === 'court') {
+if (view === 'match') {
+  disposeView = inspectMatchBall(context, module, Number(params.get('spin') || 0));
+} else if (view === 'court') {
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
   key.position.set(2, 7, params.get('key') === 'side' ? -4 : 2);
@@ -79,6 +83,16 @@ if (view === 'court') {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
+} else if (view === 'translation') {
+  disposeView = translationTest(scene, camera, renderer, module);
+} else if (view === 'portrait') {
+  const shape = new SphereGeometry(0.092, 96, 64);
+  shape.deleteAttribute('uv');
+  const paint = module.instantiate('skin', { uv: false });
+  const head = new Mesh(shape, paint);
+  scene.add(head);
+  camera.position.z = 0.62;
+  disposeView = () => paint.dispose();
 } else if (view === 'fabric') {
   disposeView = fabric(scene, camera, module, params.has('paint'));
 } else surfaces.forEach((surface, i) => {
@@ -101,6 +115,7 @@ if (params.get('view') === 'skin') {
     skin.add(drop);
   }
 }
+if (params.has('moisture')) module.setMoisture(Number(params.get('moisture')));
 renderer.render(scene, camera);
 document.querySelector('output')!.textContent =
   module.quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';

@@ -29,13 +29,47 @@ try {
         return Array.from(data.subarray(p, p + 3));
       };
       const view = new URLSearchParams(location.search).get('view');
-      if (view === 'replay') {
-        // Within the white ball, the dark printed pixels should follow its rotation.
-        let sum = 0, count = 0;
-        for (let y = 160; y < 280; y++) for (let x = 470; x < 720; x++) {
-          if (Math.max(...rgb(x, y)) < 105) { count++; sum += x; }
+      if (view === 'fabric') {
+        function measure(x0) {
+          const mean = [0, 0, 0];
+          for (let y = 80; y < 360; y++) for (let x = x0; x < x0 + 340; x++) {
+            const p = 4 * (y * width + x);
+            for (let i = 0; i < 3; i++) mean[i] += data[p + i];
+          }
+          return mean.map(v => v / (280 * 340));
         }
-        return { count, centre: sum / count };
+        return { paint: [...measure(80), ...measure(670)] };
+      }
+      if (view === 'portrait') {
+        let peak = 0, bright = 0;
+        for (let y = 0; y < height; y++) for (let x = 350; x < 750; x++) {
+          const green = data[4 * (y * width + x) + 1];
+          peak = Math.max(peak, green);
+          if (green > 225) bright++;
+        }
+        return { peak, bright };
+      }
+      if (view === 'translation') return JSON.parse(canvas.dataset.translation);
+      if (view === 'replay' || view === 'match') {
+        // Within the white ball, the dark printed pixels should follow its rotation.
+        let sum = 0, count = 0, minimum = 255;
+        for (let y = 160; y < 280; y++) for (let x = view === 'match' ? 410 : 470; x < (view === 'match' ? 690 : 720); x++) {
+          const value = Math.max(...rgb(x, y));
+          if (value < 105) { count++; sum += x; }
+          if (x >= 510 && x < 590) minimum = Math.min(value, minimum);
+        }
+        // Repeated vertical edges from undersampled rapid horizontal
+        // rotation are visible as a ripple at half the sample spacing.
+        let ripple = 0;
+        for (let y = 230; y < 258; y++) for (let x = 525; x < 575; x++) {
+          ripple += Math.abs(rgb(x, y)[1] - (rgb(x - 5, y)[1] + rgb(x + 5, y)[1]) / 2);
+        }
+        let transition = 0;
+        for (let y = 182; y < 260; y++) for (let x = 505; x < 602; x++) {
+          const green = rgb(x, y)[1];
+          if (green >= 65 && green < 150) transition++;
+        }
+        return { count, centre: count ? sum / count : null, minimum, transition, ripple: ripple / (28 * 50) };
       }
       if (view === 'court') {
         return { floor: rgb(160, 365), table: rgb(385, 306), shadow: rgb(450, 390) };
@@ -67,6 +101,40 @@ try {
       assert.deepEqual(prepared.centres, result.centres);
     }
   }
+  const base = await inspect('view=fabric&paint&quality=low');
+  for (const tier of ['medium', 'high']) {
+    const { paint } = await inspect('view=fabric&paint&quality=' + tier);
+    assert.ok(paint.every((value, i) => Math.abs(value - base.paint[i]) < 6),
+      'Quality change altered the vertex-painted jersey');
+  }
+  const dry = await inspect('view=portrait&moisture=0');
+  const wet = await inspect('view=portrait&moisture=1');
+  assert.ok(wet.bright > dry.bright, 'A wet surface has no additional glints');
+  assert.ok(wet.bright < 4400, 'Film highlights swamp the surface');
+  for (const key of ['front', 'side']) {
+    const motion = await inspect('view=translation&key=' + key);
+    assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');
+    assert.ok(motion.texture > 0.4, 'Relief disappeared');
+  }
+  const still = await inspect('view=match&spin=0');
+  assert.ok(still.transition > 120 && still.transition < 500 && still.count > 1100,
+    'Stationary mark lost antialiased contours');
+  // Three complete turns in 50 ms end at the same angular position.
+  const rapid = await inspect('view=match&spin=' + 6 * Math.PI);
+  assert.ok(still.minimum < 60 && rapid.minimum > 100, 'Fast spin aliases to a static stamp');
+  assert.ok(rapid.minimum < 185, 'Rotating stamp disappeared');
+  const extreme = await inspect('view=match&spin=' + 12 * Math.PI);
+  assert.ok(extreme.ripple < 0.8 && extreme.minimum < 185, 'Repeated edges in fast rotation');
+  const phoneStill = await inspect('view=match&quality=medium&spin=0');
+  const phoneRapid = await inspect('view=match&quality=medium&spin=' + 6 * Math.PI);
+  assert.ok(Math.abs(phoneStill.count - still.count) < 100);
+  assert.ok(phoneStill.transition > 110 && phoneStill.transition < 500);
+  assert.ok(phoneRapid.minimum > 100 && phoneRapid.minimum < 185);
+  assert.ok(phoneRapid.summary.endsWith('1 draws · 2 textures'));
+  const left = await inspect('view=match&spin=-0.5');
+  const right = await inspect('view=match&spin=0.5');
+  assert.ok(left.count > 100 && right.count > 100);
+  assert.ok(left.centre < 480 && right.centre > 620, 'Host ball print ignored simulation spin');
   const initial = await inspect('view=replay');
   const rotated = await inspect('view=replay&spin=0.75');
   assert.ok(initial.count > 100 && rotated.count > 100);
