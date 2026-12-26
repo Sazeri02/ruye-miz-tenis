@@ -756,3 +756,18 @@ describe('point highlights', () => {
     expect(createPointReplay(rally(), [paddle(9)], event)).toBeUndefined()
   })
 })
+
+it.each(['follow', 'approach'] as const)('protects replay %s from the held scoreboard', shot => {
+  const rig = new BroadcastRig()
+  for (const score of [{ top: 0.72, bottom: 0.96, right: 0.37 }, { top: 0.04, bottom: 0.29, right: 0.48 }]) {
+    for (const aspect of [390 / 844, 740 / 440, 16 / 9]) {
+      for (const ball of [{ x: 0.1, y: 0.03, z: 3.25 }, { x: -0.6, y: 2.5, z: 1.95 }]) {
+        const cue = { shot, ball, score, impact: event.position, relativeTime: 0.7, athletes: state(1).players }
+        const camera = rig.frame(cue, aspect)
+        const y = (1 - new Vector3().copy(ball).project(camera).y) / 2
+        if (score.top > 0.5) expect(y).toBeLessThan(score.top - 0.018)
+        else expect(y).toBeGreaterThan(score.bottom + 0.018)
+      }
+    }
+  }
+})

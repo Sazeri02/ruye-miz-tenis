@@ -8,7 +8,7 @@ export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; score?: ScoreRect; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -82,7 +82,8 @@ export class BroadcastRig {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
     this.up = this.down = 0
-    const score = cue.shot === 'wide' ? cue.score : undefined
+    const score = cue.shot === 'wide' || cue.shot === 'approach' || cue.shot === 'follow'
+      ? cue.score : undefined
     this.crop = !!score
     const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)

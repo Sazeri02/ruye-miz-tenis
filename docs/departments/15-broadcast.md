@@ -313,3 +313,7 @@ The native integration fixture ran only the replay rig, leaving the transition a
 ## Direction 5 · Decisive stroke
 
 The initial cut followed the tick-96 serve, ending at 324 and omitting most of the return. Added createPointReplay to select the final paddle event before a recorded point, rejecting lets, missing decisions, gaps and prior rallies. At 720×405 in Chromium the instant of the return at 299 showed the white ball on the red paddle at NDC (−0.03426, −0.01303), identical on rewind. Follow reached 523, immediately before the floor call at 525. All 71 tests passed. The ball ends near the lower-left score area. Next protect this part of the shot.
+
+## Direction 6 · Score-safe replay
+
+Mounted the actual HUD and held its state at tick 579 across every replay sample. At 740×440 the landing ball centre was only 3.8 pixels above the panel. Two new tests failed with clearance under both approach and follow. Used the measured panel geometry to shift and fit the two wide replay shots independently of the contact insert. The re-rendered ball centre at tick 523 cleared the panel by 29.8 pixels, with the unchanged live score visible at all five cuts. All 73 tests passed. A 60 Hz projection sweep found the follow lens changing as fast as 43°/s. Next reduce the pull-back toward the floor.

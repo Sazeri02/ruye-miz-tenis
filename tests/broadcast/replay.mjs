@@ -12,7 +12,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage({ viewport: { width: 720, height: 405 } })
+  const page = await browser.newPage({ viewport: { width: 740, height: 440 } })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   // Present one real root frame before swapping to a manually sampled clip.
@@ -44,6 +44,11 @@ try {
     assert.equal(result.shot, shot)
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
+    if (shot === 'follow' || shot === 'approach') {
+      const [top, bottom] = result.board
+      const y = (1 - result.ndc[1]) / 2
+      assert(top > 0.5 ? y < top - 0.018 : y > bottom + 0.018, 'Ball under score')
+    }
     if (shot === 'contact') {
       assert.equal(result.tick, result.impact)
       assert.equal(result.tick, result.finalHit)

@@ -1,4 +1,5 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
+import { createModule as createHUD } from '../../src/ui'
 import { HZ } from '../../src/contracts'
 import { loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
@@ -47,6 +48,10 @@ export async function mount(root) {
     if (create) layers.push(create(ctx))
   }
   layers.push(matchBall(ctx), paddles(ctx))
+  const hud = createHUD(ctx)
+  hud.event(point, held)
+  hud.frame(held, (held.tick - point.tick) / HZ, 0)
+  const score = root.querySelector('.tt-board').getBoundingClientRect()
   const director = createModule(ctx)
   director.resize(innerWidth, innerHeight)
   director.event(point)
@@ -64,11 +69,13 @@ export async function mount(root) {
     const state = director.selectFrame(held, { clip, elapsed, heldTick: held.tick })
     for (const layer of layers) layer.frame?.(state, 1 / 60, 0)
     director.frame(state)
-    if (camera.view?.enabled) throw Error('Live optical offset leaked into replay')
+    hud.frame(held, shot === 'approach' ? 1.4 : 0, 0)
+    if (shot === 'contact' && camera.view?.enabled) throw Error('Live optical offset leaked into replay')
     renderer.render(scene, camera)
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
       shot: director.shot, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
   }

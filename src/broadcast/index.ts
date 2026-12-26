@@ -100,6 +100,7 @@ export const createModule = ((ctx: StudioContext) => {
       winner = undefined
       head = undefined
       shot = edit.cue.shot
+      if ('impact' in edit.cue) edit.cue.score = overlay.rect
       rig.frame(edit.cue, aspect, safe)
       return
     }
