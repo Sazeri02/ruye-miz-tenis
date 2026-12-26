@@ -1,12 +1,12 @@
 import type { StudioContext, StudioModule } from '../contracts';
 import { commandFor, allowedShots } from './commands';
 import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
-import { PlayerInput, type Tuning } from './input';
+import { PlayerInput, type InputMetrics, type Tuning } from './input';
 import { mountTouch } from './touch';
 
 export { commandFor, profiles } from './commands';
 export { gamepadLayout, keyboardLayout, gamepadReader, type Bindings, type PadAxes } from './devices';
-export { PlayerInput, defaults, shapeStick, type Action, type Intent, type Shot, type Tuning } from './input';
+export { PlayerInput, defaults, shapeStick, type Action, type InputMetrics, type Intent, type Shot, type Tuning } from './input';
 export { mountTouch } from './touch';
 
 export interface ControlOptions {
@@ -19,8 +19,12 @@ export interface ControlOptions {
   leftHanded?: boolean;
 }
 
+export interface ControlsModule extends StudioModule {
+  metrics(): Readonly<InputMetrics>;
+}
+
 /** The app polls this module immediately before each native step. */
-export function createModule(ctx: StudioContext, options: ControlOptions = {}): StudioModule {
+export function createModule(ctx: StudioContext, options: ControlOptions = {}): ControlsModule {
   const doc = ctx.root.ownerDocument;
   const win = doc.defaultView!;
   const player = new PlayerInput(options.tuning);
@@ -60,6 +64,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   doc.addEventListener('visibilitychange', visibility);
 
   return {
+    metrics: () => player.metrics(),
     input(command, state) {
       if (disposed) return;
       if (state.tick < lastTick) clear();

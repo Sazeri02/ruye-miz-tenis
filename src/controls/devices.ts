@@ -60,7 +60,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
   };
 }
 
-type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'>;
+type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'> & { timestamp?: number };
 export type PadAxes = {
   /** Axis indices, ordered horizontal then vertical. Negative indices disable axes. */
   move: readonly [number, number];
@@ -73,6 +73,7 @@ export type PadAxes = {
 export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout,
   index?: number, axes: Partial<PadAxes> = {}) {
   let current: string | undefined;
+  let lastPoll = 0;
   const held = new Set<string>();
   // Process placement and precision first, independent of button numbering.
   const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
@@ -85,6 +86,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
   function cancel() {
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;
+    lastPoll = 0;
     held.clear();
   }
   function poll(pads: readonly (Pad | null)[], time: number) {
@@ -96,6 +98,11 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       cancel();
       current = key;
     }
+    // A controller timestamp describes the latest reading. A changed button can
+    // only be newer than the previous poll. Fall back on clocks that do not advance.
+    const stamp = pad.timestamp ?? 0;
+    const observed = stamp > lastPoll && stamp <= time ? stamp : time;
+    lastPoll = time;
     input.analog('gamepad',
       { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) },
       { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) },
@@ -107,7 +114,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
-      if (!connected || !isShot(action)) input.button('gamepad', id, action, down, time);
+      if (!connected || !isShot(action)) input.button('gamepad', id, action, down, observed);
     }
   }
   return { poll, cancel };

@@ -68,6 +68,14 @@ export function isShot(action: Action): action is Shot {
 type Stroke = { source: Source; id: string; shot: Shot; start: number };
 type Target = { aim: Stick; trim: number };
 export type Strike = Target & { shot: Shot; power: number; time: number; source: Source };
+export interface InputMetrics {
+  delivered: number;
+  expired: number;
+  superseded: number;
+  lastAgeMs: number;
+  maxAgeMs: number;
+}
+
 export type Intent = Target & {
   move: Stick;
   preparing: Shot | null;
@@ -83,6 +91,10 @@ function strongest(a: Stick, b: Stick): Stick {
 export class PlayerInput {
   readonly tuning: Readonly<Tuning>;
   private devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+  private counters: InputMetrics = { delivered: 0, expired: 0, superseded: 0, lastAgeMs: 0, maxAgeMs: 0 };
+  /** Event-to-poll timings, excluding engine and display latency. */
+  metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
+
   private active: Stroke | null = null;
   private pending: Strike | null = null;
 
@@ -157,6 +169,14 @@ export class PlayerInput {
 
   private commit(stroke: Stroke, time: number) {
     const { aim, trim } = this.controls();
+    if (this.pending) {
+      if (time < this.pending.time) {
+        this.counters.superseded++;
+        return;
+      }
+      if (time - this.pending.time > this.tuning.bufferMs) this.counters.expired++;
+      else this.counters.superseded++;
+    }
     this.pending = { shot: stroke.shot, source: stroke.source, aim, trim,
       time, power: this.charge(stroke, time) };
   }
@@ -164,7 +184,13 @@ export class PlayerInput {
   sample(time: number): Intent {
     let strike = null;
     if (this.pending && time >= this.pending.time) {
-      if (time - this.pending.time <= this.tuning.bufferMs) strike = this.pending;
+      const age = time - this.pending.time;
+      if (age <= this.tuning.bufferMs) {
+        strike = this.pending;
+        this.counters.delivered++;
+        this.counters.lastAgeMs = age;
+        this.counters.maxAgeMs = Math.max(age, this.counters.maxAgeMs);
+      } else this.counters.expired++;
       this.pending = null;
     }
     return { ...this.controls(), preparing: this.active?.shot ?? null,

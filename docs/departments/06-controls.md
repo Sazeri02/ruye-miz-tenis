@@ -34,3 +34,9 @@ At b78e5c2 four failing regressions showed lost d-pad placement on same-poll pre
 ### Iteration 4
 
 At c8aaa76, transferring focus into text entry during a backswing and cycling through ready during another produced two unintended shots. The invalid Loop leaked 0.82 spin during ready. Cancel keyboard input on interactive focus, reject invalid preparations and suspend devices outside playable phases. Chromium now recorded zero unintended shots across both transitions and a point break, zero invalid Loop power and spin, and restored the touch panel on return. Fifteen Vitest cases, build and browser suite passed. Next measure delivery of short releases and expiry under irregular frame pacing.
+
+### Iteration 5
+
+At 9465ad3 a synthetic 180 ms controller hold sampled irregularly registered 0.72 power instead of 0.64, and a 170 ms old release fired. Use hardware sample timestamps if newer than the last poll and no later than the current one. Preserve the newest strike across sources. `metrics()` returns delivered, expired and superseded counts plus last and maximum delivered event age. The measure ends at input sampling. Controller timestamps indicate latest reading, so the exact physical button time can be earlier.
+
+Both regressions now pass. All 3,000 synthetic 2 ms keyboard taps delivered once on the first available step at simulated 30, 60, 90, 120, 144 and 240 Hz. Twenty Vitest cases, frontend build and Chromium suite passed. Next inspect the real application loop when integrated and verify command semantics against the engine.
