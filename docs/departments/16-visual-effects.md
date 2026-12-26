@@ -259,3 +259,11 @@ Holding the native contact frame for nine presentations increased instance matri
 ## Cycle 7 · Native regression
 
 The earlier timing checks depended on a scratch runner. After a WASM build, run `node tests/vfx/browser.mjs --review` to open the real entry, check both motion preferences, then isolate a separate engine in the same browser. Record a point, select the final stroke and read the rendered 48×48 region under court lighting. The contact and two holds at tick 314 showed zero changed samples, the 338 follow showed ten at peak eleven, and the repeated hold matched exactly. TypeScript and 25 VFX tests passed. The inspected approach, contact and follow views exposed the next gap, absent athlete and paddle occluders in this fixture. Add the host rig and equipment.
+
+## Cycle 8 · Real occluders
+
+Adding both rigged athletes and match paddles exposed a false positive. A red threshold counted 1,216 samples as ball at contact, including red rubber. Project the 20 mm sphere radius per shot, count only light RGB samples within 75% of that radius and test all three channels for dimming. The contact now measures 282 core samples with no loss and no added fringe. Visually inspected contact against the rubber and departure three ticks later as well as the assembled approach and follow views. Twenty-five tests and TypeScript passed. Next verify the release, live entry and recovery against the integration branch.
+
+### Host integration
+
+Import `selectReviewFrame` from `src/vfx`. Use `const pose = selectReviewFrame(director, fx, live, playback, paused)` once before rendering each review frame. Pass this pose to scene layers including the camera and VFX, keeping scores on the held native snapshot. Omit playback on resume. Only live events populate the effects timeline. The adapter reads the existing broadcast playback contract and leaves control of replay and native advancement with the host.

@@ -1,9 +1,12 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
+import { createModule as animation } from '../../src/animation'
+import { paddles } from '../../src/app/paddles'
+import { createModule as characters } from '../../src/characters'
 import { loadEngine } from '../../src/app/engine'
 import { matchBall } from '../../src/app/matchBall'
 import { createModule as arena } from '../../src/arena'
 import { createModule as broadcast, createPointReplay, ReplayBuffer } from '../../src/broadcast'
-import { HZ, type Snapshot, type StudioEvent } from '../../src/contracts'
+import { HZ, TABLE, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { createModule as lighting } from '../../src/lighting'
 import { createModule as materials } from '../../src/materials'
 import { createModule as presenter } from '../../src/render'
@@ -21,6 +24,7 @@ export async function nativeReview() {
   render.resize(640, 360, 1)
   const library = materials(ctx, { quality: 'high' })
   const court = arena(ctx), ball = matchBall(ctx, library), lights = lighting(ctx)
+  const rigs = animation(ctx), athletes = characters(ctx), blades = paddles(ctx)
   const director = broadcast(ctx), fx = createModule(ctx)
   const shell = scene.getObjectByName('vfx.ballExposure')!
   const gl = renderer.getContext()
@@ -51,9 +55,14 @@ export async function nativeReview() {
       const paused: boolean = frames.length >= 5
       const elapsed = Math.max(0, Math.min(clip.duration - 1e-6, clip.impactTime + offset))
       const pose = selectReviewFrame(director, fx, live, { clip, elapsed, heldTick }, paused)
+      rigs.frame!(pose, 1 / 60, 0)
+      athletes.frame!(pose, 1 / 60, 0)
+      blades.frame!(pose, 1 / 60, 0)
       director.frame(pose)
       for (const m of [library, court, ball, lights, fx]) m.frame?.(pose, 1 / 60, 0)
-      const position = new Vector3().copy(pose.ball.position).project(camera)
+      const position = new Vector3().copy(pose.ball.position).applyMatrix4(camera.matrixWorldInverse)
+      const radius = TABLE.ballRadius * 180 * camera.projectionMatrix.elements[5] / -position.z
+      position.applyMatrix4(camera.projectionMatrix)
       const x = Math.round(320 * (1 + position.x))
       const y = Math.round(180 * (1 + position.y))
       if (x < 24 || x > 616 || y < 24 || y > 336) throw Error('Review ball outside sample area')
@@ -70,14 +79,20 @@ export async function nativeReview() {
       for (let i = 0; i < dry.length; i += 4) {
         const delta = exposed[i] - dry[i]
         if (Math.abs(delta) > 1) ++changed
-        if (dry[i] > 160) {
+        // Exclude bright red rubber, skin and background signs. Restrict
+        // the comparison to the inner 75% of the projected white sphere.
+        const dx = x - 24 + i / 4 % 48 + .5 - 320 * (1 + position.x)
+        const dy = y - 24 + Math.floor(i / 192) + .5 - 180 * (1 + position.y)
+        if (Math.hypot(dx, dy) < .75 * radius && Math.min(dry[i], dry[i + 1], dry[i + 2]) > 150) {
           ++core
-          if (delta < -1) throw Error('Review dimmed the lit ball')
+          for (let c = i; c < i + 3; c++) {
+            if (exposed[c] < dry[c] - 1) throw Error('Review dimmed the lit ball')
+          }
         }
         peak = Math.max(peak, delta)
       }
       frames.push({ tick: pose.tick, shot: director.shot, paused, core, changed, peak })
-      if (!offset && (pose.tick !== clip.impactTick || !core || active || changed)) throw Error(JSON.stringify(frames))
+      if (!offset && (pose.tick !== clip.impactTick || core < Math.PI * radius ** 2 * .2 || active || changed)) throw Error(JSON.stringify(frames))
       if (paused) {
         if (frozen && frozen.some((v, i) => exposed[i] !== v)) throw Error('Moving held frame')
         frozen = exposed
@@ -89,7 +104,7 @@ export async function nativeReview() {
     if (shell.visible || live.tick !== heldTick) throw Error('Review modified the live point')
     return frames
   } finally {
-    for (const m of [director, fx, lights, ball, court, library, render]) m.dispose?.()
+    for (const m of [director, fx, blades, athletes, rigs, lights, ball, court, library, render]) m.dispose?.()
     renderer.dispose()
   }
 }
