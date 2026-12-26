@@ -1,7 +1,7 @@
 import { bladeClipper } from './blade';
 import { clipShutter } from './shutter';
 import { createCameraMotion } from './camera';
-import { TABLE, type BallState, type Snapshot } from '../contracts';
+import { DT, TABLE, type BallState, type Snapshot } from '../contracts';
 import { type PerspectiveCamera, FloatType, HalfFloatType, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
@@ -161,11 +161,13 @@ export function createExposure() {
     clipBlades.reset();
   }
 
-  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0, players?: Snapshot['players']) {
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0,
+                  players?: Snapshot['players'], preceding?: Snapshot['players']) {
     mesh.visible = false;
     if (!ball || !(playbackRate > 0)) return reset();
     // Keep blade motion across a speed ramp or a subpixel frame where
     // the shutter mesh will be culled before fragment work is submitted.
+    if (preceding) clipBlades.record(preceding, time - DT);
     clipBlades.record(players, time);
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;

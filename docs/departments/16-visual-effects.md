@@ -289,3 +289,7 @@ Sampled 160 WASM serves with varied aim, power and spin on 956c56e, logging 416 
 ## Cycle 4 · Speed ramps
 
 When the director ramped from 0.15× to normal speed the culled slow frames did not update blade positions. Seed 137 tick 621 went back to the full half shutter with a summed blade-side change of 147 instead of 140. Record paddle centres before rejecting low exposure. Reviewed the contact insert and compared the seven full-resolution Chromium captures against constant-rate controls. All seven now matched byte for byte. TypeScript and 30 VFX tests passed. Next check the 16-tick host catch-up interval on this same native sequence.
+
+## Cycle 5 · Batched native updates
+
+The host may advance up to sixteen native steps per rendered frame. In a seven-case reproduction that sampled the last pose of each batch, two oblique inserts differed from per-tick rendering. Observe the pre-step snapshot in the ordinary module input hook without changing the command. Accept it only for adjacent live rally ticks. A repeated run matched all seven per-tick captures byte for byte. Inspected both versions of tick 621 in Chromium. Thirty-one VFX tests and TypeScript passed, including actual loop strides of 1, 2, 4, 8 and 16. The unit fixture now gives each side its own paddle instead of sharing the player reference. Next verify the complete native release and the keyboard entry through a winner cut.

@@ -1,6 +1,6 @@
 import { athleteDetail } from './skin';
 import type { Scene } from 'three';
-import { DT, type StudioContext, type StudioModule } from '../contracts';
+import { DT, type Snapshot, type StudioContext, type StudioModule } from '../contracts';
 import { createEffects, type EffectsFrame, type Emission } from './layer';
 
 export { createEffects, type EffectsFrame, type Emission } from './layer';
@@ -30,6 +30,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
   const contactTicks = new Float64Array(64).fill(-Infinity);
   let contactCursor = 0;
   let lastContact = -Infinity;
+  let preceding: Snapshot | undefined;
   let sourceTime: number | undefined;
   let lastTick = -Infinity;
   let disposed = false;
@@ -44,6 +45,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
   function reset() {
     clearContacts();
     lastTick = -Infinity;
+    preceding = frame.preceding = undefined;
     sourceTime = frame.playbackRate = frame.dip = undefined;
     effects.reset();
     for (const athlete of athletes) athlete.reset();
@@ -69,6 +71,9 @@ export function createModule(ctx: StudioContext): VisualEffects {
       frame.dip = dipProgress;
     },
     reset,
+    // The host passes the pre-step snapshot before every native advance,
+    // including the last one of a multi-tick catch-up. Observe only.
+    input(_command, state) { preceding = state; },
     event(event) {
       observe(event.tick);
       switch (event.kind) {
@@ -96,6 +101,8 @@ export function createModule(ctx: StudioContext): VisualEffects {
       frame.time = reviewing && sourceTime !== undefined && sourceTime >= tickTime && sourceTime < tickTime + DT
         ? sourceTime : tickTime;
       frame.players = state.players;
+      frame.preceding = !reviewing && preceding && preceding.tick + 1 === state.tick
+        && preceding.phase === 'rally' ? preceding.players : undefined;
       frame.camera = ctx.camera;
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;

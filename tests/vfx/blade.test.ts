@@ -1,3 +1,5 @@
+import { createLoop } from '../../src/app/loop';
+import type { Mesh, ShaderMaterial } from 'three';
 import { Quaternion, Vector2, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { bladeClipper } from '../../src/vfx/blade';
@@ -88,4 +90,31 @@ it('keeps the closing speed through a culled slow-motion sample', () => {
   expect(interval.y).toBe(.5);
   shutter.dispose();
   fx.dispose!();
+});
+
+it('samples the last native interval when a host frame advances sixteen ticks', () => {
+  function atStride(stride: number) {
+    const { scene, fx, state, position, velocity } = fixture();
+    Object.assign(position, { z: 1.83 });
+    Object.assign(velocity, { x: 0, z: -5 });
+    function pose(tick: number) {
+      const frame = structuredClone(state);
+      frame.tick = tick;
+      frame.players[0].paddle.z = 1.8 + (tick - 16) * 5 / 240;
+      frame.players[1].paddle = { x: 0, y: 1, z: -1.8 };
+      return frame;
+    }
+    let tick = 0;
+    const loop = createLoop({
+      reset: () => pose(0),
+      step: () => ({ state: pose(++tick), events: [] }),
+    }, [fx], 0);
+    for (let i = 0; i <= 16; i += stride) loop.advance(i * 1000 / 240);
+    expect(tick).toBe(16);
+    const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+    const limit = mesh.material.uniforms.shutter.value.y;
+    fx.dispose!();
+    return limit;
+  }
+  for (const stride of [1, 2, 4, 8, 16]) expect(atStride(stride)).toBeCloseTo(.32);
 });
