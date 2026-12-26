@@ -46,3 +46,30 @@ export function fitHem(inner: BufferGeometry, scale: Vector3, fit: Float32Array,
     }
   }
 }
+
+/** Keep the overlapping shirt and waistband on the same hip frame.
+ * Ease back to torso skinning above the band. Only the runtime clone
+ * changes. The free hem can still move during every solver step. */
+export function seatHem(mesh: Mesh, upper: BufferGeometry, lower: BufferGeometry) {
+  if (!(mesh instanceof SkinnedMesh)) return
+  const hip = mesh.skeleton.bones.findIndex(b => b.name === 'hips')
+  const spine = mesh.skeleton.bones.findIndex(b => b.name === 'spine')
+  if (hip < 0 || spine < 0) return
+  const band = lower.attributes
+  const { position, skinIndex, skinWeight } = upper.attributes
+  let top = -Infinity
+  for (let i = 0; i < band.position.count; i++) top = Math.max(top, band.position.getY(i))
+  for (let i = 0; i < band.position.count; i++) {
+    if (band.position.getY(i) < top - 0.04) continue
+    if (band.skinIndex.getX(i) !== hip || band.skinWeight.getX(i) !== 1) return
+  }
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i)
+    if (y < top - 0.065 || y > top + 0.128 ||
+        skinIndex.getX(i) !== hip || skinIndex.getY(i) !== spine ||
+        skinWeight.getZ(i) !== 0 || skinWeight.getW(i) !== 0) continue
+    const u = Math.max(0, (y - top - 0.008) / 0.12)
+    const w = skinWeight.getY(i) * u*u*(3 - 2*u)
+    skinWeight.setXY(i,1-w,w)
+  }
+}

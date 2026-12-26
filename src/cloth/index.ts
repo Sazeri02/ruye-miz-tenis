@@ -1,6 +1,6 @@
 import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
-import { innerLayer } from './waist'
+import { innerLayer, seatHem } from './waist'
 import type { SectionCache } from './thigh'
 import { fitKnit } from './knit'
 import { fitCollar } from './collar'
@@ -33,7 +33,9 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const geometry = source.clone()
   if (kind === 'jersey') fitCollar(mesh, geometry)
   fitKnit(mesh, geometry, scale)
-  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh, cache)
+  const lower = kind === 'jersey' ? innerLayer(mesh) : undefined
+  if (lower) seatHem(mesh, geometry, lower)
+  const fabric = createFabric(geometry, kind, scale, lower, mesh, cache)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
     if ('setUsage' in attr) attr.setUsage(DynamicDrawUsage)

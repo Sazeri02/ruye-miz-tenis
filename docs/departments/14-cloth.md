@@ -636,6 +636,20 @@ Use `/tests/cloth/?knit&audit&mixed&frame=22&angle=17` for the front
 view. Substitute `rate=15` for `mixed` to use the slowest uniform
 app interval. Read `data-tick` and `data-audit` on the canvas.
 
+### Waistband contact under the mixed load
+
+54. Three camera rays at mixed frame 22 found the shorts 3.28–3.64
+    mm in front of the jersey at 820×480. Radial sampling through
+    the upper two belt rows found 67 intrusions down to −12.05 mm.
+    Follow the hips where the jersey overlaps the pinned waist and
+    ease back to the spinal blend above. The change affects the
+    runtime geometry clone only. All three camera rays now meet
+    jersey first. The navy patch vanished in the front view. Across
+    the four browser checks, zero negative gaps in 20,201 matched
+    samples. 535 further rays missed the shirt, requiring a separate
+    top-edge audit. Build and 59 tests passed. Next, verify custom
+    geometry and reject incompatible authored weights before writing.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
