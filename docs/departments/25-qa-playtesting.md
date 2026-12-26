@@ -279,3 +279,17 @@ The base candidate passed 396 default tests, native, release and browser pause/r
 Captured the original game's numeric ABI packet from cycle 4 tick 581. The default test decodes the packet and checks the bound palm after a seek, then repeats with a half turn and exchanged sides. Both passes switch 1280→640→1280 widths, compare the visible paddle with the authoritative state, and reject any snapshot mutation. This static case contains no command history. Its displacement differs from the moving test. It runs automatically when both character and animation modules exist. The explicit release mode still requires them.
 
 The earlier cycle 1 overlay failed on both sides at 163.46 mm. On the cycle 4 overlay both sides passed. The full default suite passed 400 and skipped five, and `QA_RELEASE=1 npm test -- tests/qa` passed 12 with no skips. The live browser test also passed at 581. On the QA branch based on `cf14115`, 156 default tests passed and six required missing departments or explicit opt-in. Release and both entry sizes passed with pause at 429 and restart at 96. Next, exercise complete matches, service alternation and independent score reconstruction on integrated release builds.
+
+### 6 · Reject post-point false positives
+
+The next game build had already awarded a point at 581. Chromium showed an upright pose with palm Y 0.853 m. A fixed tick could no longer measure a low live swing. The browser probe now uses a separate instance of the same WASM release to search four command sequences for the lowest active blade centre after service. It then drives the selected sequence through the real application, checks the exact presentation tick and blade height, requires rally phase, and keeps all three 20 mm limits. The numeric seek case still preserves the specific low return at 581.
+
+On main `cf14115` plus the following PR heads (39 through 1 in descending order, open PRs only), the unmodified integration passed 502 default tests, 12 explicit QA tests, browser entry, restart, WebGL recovery, native GCC and Clang builds, and 2,400 parity frames at zero peak difference.
+
+```
+a53acd519f 1d85306866 98e8d45935 a62e4cfb3c 9c121067d1 b5eae94146 333b168d45 6d426f457f 7c77a6b080
+0dbbb40229 4bb2915193 08d26904b9 190e7f9ae3 6f626ee580 ed29ced561 72f90010da da1f829e4f
+d25878e01c 491050ed23 0035ae8168 5d4a3b8f48 8e5ff51d2f 71b050d5ab abd97ab87e 017e181e05
+```
+
+With this new probe the candidate passed in Chromium at tick 703, seed 0, blade Y 0.47909 m and less than 0.001 mm displacement. The cycle 1 overlay still failed at 575 with a 129.76 mm gap. Next, validate this on merged main and complete the scoring workflow.
