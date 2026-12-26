@@ -18,3 +18,15 @@ Space + D exchange produced two paddle, three board, three shoe, one floor
 and one crowd source. Peak −13.5 dBFS and mean −42.0 dBFS after Opus
 and mono conversion. The board and blade were close in level. Next
 distinguish a grazing bounce from a hard downward strike at equal speed.
+
+## 2 · Board incidence
+
+The engine supplies incoming speed magnitude. At equal 10 m/s, vertical
+speeds of 0.5 and 6.4 m/s previously had identical gain. Copy the last
+observed velocity, apply it only to the first physical contact of the next
+tick and retain a tangential contribution for skims. New gains at the same
+position were 0.2183 and 0.3934, separated by 5.11 dB. Stale snapshots,
+secondary contacts and mutable inputs have regression checks. The 27 audio
+tests and integrated build passed. Listening to the scored keyboard
+exchange distinguished board and blade, peak −13.0 dBFS after mono Opus
+conversion with no page errors. Next distinguish racket centre and rim.

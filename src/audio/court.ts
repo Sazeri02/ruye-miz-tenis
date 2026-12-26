@@ -27,9 +27,16 @@ export function location(p: Vec3) {
   }
 }
 
-export function contact(event: StudioEvent): Sound | undefined {
-  const { kind, position, tick, speed } = event
+export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined {
+  const { kind, position, tick } = event
+  let speed = event.speed
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
+  // The engine reports total incoming speed for board events. Estimate
+  // compression from its vertical component. Preserve a little tangential
+  // excitation from fast skimming balls. Never modify the source event.
+  if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
+    speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
+  }
   const { pan, level, room } = location(position)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
@@ -51,12 +58,15 @@ export class Court {
   private lastHit = -Infinity
   private lastReaction = -Infinity
   private rally = 0
+  private incoming = { x: 0, y: 0, z: 0 }
+  private velocityTick = -1
   private feet = [new Gait(), new Gait()]
 
   private advance(tick: number) {
     if (tick < this.lastTick) {
       this.feet = [new Gait(), new Gait()]
       this.lastHit = this.lastReaction = -Infinity
+      this.velocityTick = -1
       this.rally = 0
     }
     this.lastTick = tick
@@ -80,7 +90,9 @@ export class Court {
       this.rally = 0
       return
     }
-    const sound = contact(e)
+    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
+    // Only the first physical event can trust the previous tick's velocity.
+    if (sound && e.kind !== 'let') this.velocityTick = -1
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
       this.feet[1 - e.side].split(e.tick)
@@ -98,6 +110,12 @@ export class Court {
   step(state: Snapshot, play: (sound: Sound) => void) {
     const tick = state.tick
     this.advance(tick)
+    if (state.ball) {
+      this.incoming.x = state.ball.velocity.x
+      this.incoming.y = state.ball.velocity.y
+      this.incoming.z = state.ball.velocity.z
+      this.velocityTick = tick
+    }
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position
       const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
