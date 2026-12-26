@@ -254,3 +254,9 @@ The unmodified combined candidate passed 381 default tests, native and release. 
 The 60 Hz samples missed the largest displacement. Added separate 240 Hz animation passes using every production packet, plus contiguous per-side miss windows. This measures simulation-tick exposure. Browser presentations can occur less often. Two default tests verify the exact 20 mm threshold, peak selection, gaps and invalid values.
 
 On the cycle 1 candidate the opening case and both window tests passed. The new cases still failed. Near-side windows were 563–565 (93.02 mm peak), 563–566 (134.25 mm), and 572–583 (139.55 mm). The last spans 12 failing samples, 50 ms at 240 Hz. The 60 Hz wide swing peak had been 43.14 mm smaller. No far-side misses. The unmodified entry rerun passed at both screen sizes including pause/restart, frozen tick 608 and reset 132. Next, verify the late swing in the actual browser application using the real WASM and bound character rig.
+
+### 3 · Live browser replay
+
+The simulation harness alone did not verify that the released pose reached the browser. With WASM built, run `npm run dev`, then `node tests/qa/contact.cjs http://127.0.0.1:5173/` with the same browser setup as the other QA checks. The script drives deterministic commands in place of device sampling, seed 2 and synthetic frame timestamps through the real app loop. It preserves all engine outputs and waits for the target presentation, including GPU backpressure. Use the separate controls tests for device coverage.
+
+On the cycle 1 candidate the deep return failed in Chromium twice at displayed tick 581. The bound hand missed the handle by 139.553 mm, 8.204 CSS px in the 640×360 view. The image showed the left athlete reaching down beside the table with the ball beneath it. The numeric metric uses the palm joint and handle anchor, not the visible outline. Next, compare source IK with retargeted palm and confirm the newer animation on exactly the same inputs.
