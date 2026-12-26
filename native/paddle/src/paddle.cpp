@@ -88,9 +88,15 @@ Vec segment(Vec p, Vec a, Vec b) {
     const Vec v = b-a;
     return a+v*std::clamp(dot(p-a,v)/dot(v,v),0.0,1.0);
 }
-Vec closestHandle(Vec q) {
-    constexpr double low = -.186, high = -.066, bottom = .018, top = .013;
-    constexpr double slope = (top-bottom)/(high-low);
+struct GripShape {
+    double low, high, bottom, top;
+};
+constexpr GripShape grip{-.186,-.066,.018,.013};
+constexpr GripShape band{-.184,-.178,.0181,.0181};
+
+Vec closestHandle(Vec q, const GripShape& geometry) {
+    const auto [low,high,bottom,top] = geometry;
+    const double slope = (top-bottom)/(high-low);
     const double y = std::clamp(q.y,low,high);
     const double radiusAtY = bottom+slope*(y-low);
     Vec best{0,y,0};
@@ -143,7 +149,7 @@ struct Sweep {
     Vec offset, speed;
     double accelerationBound, duration;
     Arc arc;
-    bool handle;
+    const GripShape* handle;
 
     // A rotation around the supporting normal cannot accelerate its
     // associated plane. In this case only projected flight curvature counts.
@@ -156,7 +162,7 @@ struct Sweep {
     Sample sample(double t) const {
         const Vec d = offset + speed*t + arc.displacement(t);
         const Vec q = axes.local(rotate(d,blade.omega,-t));
-        const Vec p = handle ? closestHandle(q) : closest(q,blade);
+        const Vec p = handle ? closestHandle(q,*handle) : closest(q,blade);
         const Vec delta = q-p;
         const double length = norm(delta);
         // A center already inside the blade is invalid input for first impact.
@@ -301,7 +307,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
 
 // Returns the first closing contact on a linear or cubic flight segment.
 // Each segment must be uninterrupted by other collisions.
-Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc, bool handle) {
+Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc, const GripShape* handle) {
     if (!(blade.effectiveMass>=0 && std::isfinite(blade.effectiveMass) &&
           blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
           std::isfinite(blade.halfWidth+blade.halfHeight+blade.halfDepth))) return {};
@@ -399,10 +405,12 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
           finite(from.paddle) && finite(to.paddle) && normalize(a) && normalize(b))) return {};
     const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
-    Contact hit = solve(ball,blade,seconds,arc,false);
+    Contact hit = solve(ball,blade,seconds,arc,nullptr);
     if (equipment.includeHandle) {
-        const Contact handle = solve(ball,blade,seconds,arc,true);
-        if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
+        for (const auto* shape : {&grip,&band}) {
+            const Contact handle = solve(ball,blade,seconds,arc,shape);
+            if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
+        }
     }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
                      finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&

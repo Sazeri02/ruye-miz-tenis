@@ -290,3 +290,11 @@ neck. Project onto the face planes, edges and caps to find the nearest
 point. The same 64 shots showed at most 7.84e-13 m centerline position
 error in native and Wasm. Browser serve 141 led to point 638. Next, check
 the wider band near the butt.
+
+### Grip cycle 3 · End band
+
+Ignoring the thicker band delayed a normal strike by up to 10.966 µs.
+Added the rendered 6 mm band as a second convex part and selected the
+earliest impact. All twelve facet tests passed in native and Wasm with
+at most 1.86e-12 s time error. Browser serve 141 led to point 639.
+Next, profile the extra tests during ordinary face contact.
