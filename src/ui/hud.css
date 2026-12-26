@@ -242,3 +242,20 @@
   .tt-actions { gap: .6em; }
 }
 .tt-menu h2 { overflow-wrap: anywhere; }
+/* The control module puts the move pad in either lower corner on touch hardware. */
+@media (any-pointer: coarse) and (orientation: landscape) {
+  .tt-board { top: var(--inset-y); bottom: auto; }
+  .tt-flash {
+    top: var(--inset-y);
+    bottom: auto;
+    left: auto;
+    right: calc(var(--inset-x) + 56px);
+    transform: none;
+    max-width: calc(100% - 2 * var(--inset-x) - 20em - 56px);
+    font-size: .88em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: .75em;
+  }
+}
