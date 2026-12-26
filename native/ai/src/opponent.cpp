@@ -144,7 +144,7 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         shot = Stroke::loop;
         output.power = .64f + .08f * choice;
         output.spin = .30f + .08f * choice;
-    } else if (flight.receiving() && hit.ball.z > 1.625f) {
+    } else if (flight.receiving() && hit.ball.z > 1.625f && hit.speed > 3.15f) {
         // Let a long serve supply the pace. Vary the block with the
         // per-stroke decision, without looking at the server's command.
         shot = Stroke::block;

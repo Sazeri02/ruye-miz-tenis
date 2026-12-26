@@ -683,3 +683,18 @@ release and does not estimate human win rates.
 
 Next, verify the exact integrated commit with both native and WASM
 leagues, the shared keyboard path, CI and the engine's original gates.
+
+### Deep receive cycle 1 — test both engine revisions
+
+On main 956c56e with opponent 3ec2936 the neutral first serve produced
+64/64 human contacts at the existing 395th tick over even seeds 0–126.
+Overlaying the engine from 9ee00e63 reduced that to 39/64. The unchanged
+tests/engine/rally.cpp failed on seed 0. In a local trace the new
+delivery triggered a deep block on 32 trials. Those accounted for all
+25 misses. The controller was interpreting depth alone as incoming pace.
+
+Require evidence of pace before committing to a soft block on a long
+serve. Human contact rose to 64/64, with 62/64 third balls landing in
+the paired experiment. The original engine retained 64/64 contacts
+and 29 landings. Next, check powers and spins on each side of the new
+decision boundary. No swing timing or test threshold changed.
