@@ -169,3 +169,15 @@ it('drops pre-resume events even inside the queue allowance and accepts the next
   p.button('keyboard', 'Space', 'serve', false, 645, 655);
   expect(p.sample(660).strike?.shot).toBe('serve');
 });
+
+it.each(['press', 'release'] as const)('never lets an illegal edge erase a legal %s serve', trigger => {
+  const p = new PlayerInput({ trigger });
+  p.restrictShots(shot => shot === 'serve');
+  p.button('keyboard', 'Space', 'serve', true, 10);
+  p.button('gamepad', '2', 'loop', true, 12);
+  p.button('gamepad', '2', 'loop', false, 14);
+  p.button('keyboard', 'Space', 'serve', false, 20);
+  p.restrictShots(shot => shot === 'serve');
+  expect(p.sample(21).strike?.shot).toBe('serve');
+  expect(p.sample(22).strike).toBeNull();
+});

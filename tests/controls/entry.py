@@ -84,6 +84,10 @@ with sync_playwright() as pw:
     p.keyboard.down("q")
     p.keyboard.down("Space")
     advance()
+    # A rally-only action is illegal in ready and must not displace the toss.
+    p.keyboard.press("j")
+    advance()
+    assert p.evaluate("calls.at(-1).args[4] > 0")
     p.keyboard.up("Space")
     p.keyboard.up("q")
     p.keyboard.up("ArrowRight")

@@ -107,6 +107,7 @@ export class PlayerInput {
   metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
 
   private active: Stroke | null = null;
+  private allowed: (shot: Shot) => boolean = () => true;
   private resumedAt = -Infinity;
   /** Events queued while a modal had focus cannot initiate play on its dismissal. */
   resume(time: number) {
@@ -161,7 +162,7 @@ export class PlayerInput {
         return;
       }
       if (directions.includes(action)) this.releasedAim = null;
-      if (!isShot(action)) return;
+      if (!isShot(action) || !this.allowed(action)) return;
       const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time, received);
       else this.active = stroke;
@@ -191,8 +192,9 @@ export class PlayerInput {
     if (!source || this.pending?.source === source) this.pending = null;
   }
 
-  /** Discard an illegal backswing without dropping held footwork or aim. */
+  /** Ignore illegal choices before they can displace a legal pending stroke. */
   restrictShots(allowed: (shot: Shot) => boolean) {
+    this.allowed = allowed;
     if (this.active && !allowed(this.active.shot)) this.active = null;
     if (this.pending && !allowed(this.pending.shot)) this.pending = null;
   }

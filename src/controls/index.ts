@@ -87,9 +87,13 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       const now = win.performance.now();
       playing = state.phase === 'ready' || state.phase === 'rally';
       refresh();
-      if (enabled) pollPad(now);
       player.restrictShots(allowedShots(state));
+      if (enabled) pollPad(now);
       Object.assign(command, commandFor(player.sample(now), state));
+    },
+    frame(state) {
+      // Input events between renders must use the latest post-step phase.
+      if (!disposed) player.restrictShots(allowedShots(state));
     },
     dispose() {
       if (disposed) return;
