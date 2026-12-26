@@ -8,24 +8,28 @@ namespace tt::paddle {
 // never a speculative sweep. The centre is the supported sphere centre.
 class Support {
     Vec3 centre_{}, normal_{};
-    int pinned_ = -1;
+    int pinned_ = -1, previous_ = -1;
+    double previousGap_ = 0;
+    int shrinking_ = 0;
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
     }
     // Numerical contact envelope, not a measured deformation.
     static constexpr double tolerance = 1e-6;
-    bool opposed(const Contact& hit) const {
+    static constexpr double collapse = 5e-5;
+    bool opposed(const Contact& hit, double limit) const {
         return hit.hit && dot(normal_,hit.normal)<0 &&
-               dot(normal_,hit.outgoing.position)-dot(normal_,centre_)<=tolerance;
+               dot(normal_,hit.outgoing.position)-dot(normal_,centre_)<=limit;
     }
 public:
     void observe(Vec3 centre, Vec3 normal) {
+        if (dot(normal_,normal)<.99) *this={};
         centre_=centre;
         normal_=normal;
         pinned_=-1;
     }
     bool sustained(int player, const Contact& hit) const {
-        return pinned_==player && opposed(hit);
+        return pinned_==player && opposed(hit,collapse);
     }
     // After applying a blade impulse, cancel only the component pressing
     // into an opposing support. Avoid repeatedly applying restitution to
@@ -33,10 +37,16 @@ public:
     bool settle(int player, const Contact& hit, BallState& ball) {
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
-        if (!opposed(hit) || vn>=0) {
+        if (!hit.hit || dot(normal_,hit.normal)>=0 || vn>=0) {
             *this={};
             return false;
         }
+        // Alternating impacts can converge to sustained contact. Require
+        // two successive halvings for the same actor and support normal.
+        shrinking_ = player==previous_ && gap<previousGap_*.5 ? shrinking_+1 : 0;
+        previous_=player;
+        previousGap_=gap;
+        if (gap>(shrinking_>=2 ? collapse : tolerance)) return false;
         pinned_=player;
         const auto project = [this](Vec3 v, double d) {
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};

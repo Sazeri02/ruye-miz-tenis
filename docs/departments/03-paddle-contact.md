@@ -594,3 +594,12 @@ A sequence converged through gaps of 49, 5.1 and 0.45 nm before reaching
 the pass limit. Replaced the exact zero-time requirement with a 1 µm
 numerical envelope around the support. Seven failures remained on
 each target. Browser serve 161 led to point 685. Next, examine tape hits.
+
+### Support cycle 3 · Converging tape bounces
+
+A tape sequence on the opposite end still needed more than 16 passes.
+Track successive gap halvings for the same actor and aligned normal.
+After two halvings the solver may settle within 50 µm. These tolerances
+are numerical settings, not measured deformations. All 28,800 paths
+completed on each target with at most 12 events. Browser serve 177 led
+to point 701. Next, test balls moving beyond the previous net plane.
