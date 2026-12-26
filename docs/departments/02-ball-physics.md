@@ -638,3 +638,469 @@ also completed 16 matches (547 points, 353,081 ticks).
 
 Next, retest against the latest merged paddle, presentation and movement
 code before submission.
+
+## Receive 1 · physical shortness
+
+The depth of a first bounce and the service command alone do not tell
+the receiver whether a ball will carry past the end line. Added an
+offline continuation from the packet after the receiver bounce. A
+double bounce requires a second unopposed table contact on that half.
+A net hit, reversal, side exit and long flight are separate outcomes.
+A paddle in the same packet invalidates that post-bounce sample.
+
+Tested with the assembled main 0b0176b, contact changes 5022c20, engine
+a7753ba and opponent 32eb579. From the public Wasm bridge, seed 0, first
+tick serve, vary both aim axes from −1 to 1 by 0.5, power 0 to 1 by 0.2
+and spin −1 to 1 by 1/3. All 1,050 reached the receiver half and carried
+long. There were 1,049 receiver contacts and 504 subsequent opposite-half
+landings. In the subset commanded at aimZ ≥ 0.5, all 420 reached a blade,
+139 returned to the opposite half and none would bounce twice on the
+receiving half. A separate native integration found the same counts.
+
+This measures an input grid, not a frequency estimate. It provides no
+sample of true double-bounce serves from these commands. A counterexample
+fixture in vacuum with 1.4 m/s upward and 2.5 m/s outward velocity from
+0.45 m depth bounced again at 1.163801349 m after 0.285520540 s on
+both halves. Doubling outward speed carried long. GCC and Wasm agreed.
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/serve.cpp -o build/serve && build/serve
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/calibration/carry.cpp -o build/ball-carry
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/strike.cpp native/paddle/src/paddle.cpp -o build/ball-strike
+node native/ball/tests/serves.mjs
+```
+
+The Node check needs a release build with all five engine features.
+Next, recover sub-tick crossings and separate low balls from shallow ones.
+
+## Receive 2 · continuous end-line height
+
+The tick after crossing can be as much as 4.167 ms late. Use a
+bracketed crossing before the next surface, sampling the original state
+without moving the prediction clock. Distances refer to ball centres.
+The low group uses end-line height below 0.9325 m, the minimum centre
+height over a bare net. This is a diagnostic group, not a rule about
+contact height. A ball already over the line has no crossing sample.
+
+Both vacuum directions agreed with the analytical crossing within
+1e-11 s and 1e-10 m. Integrated main and peers from Receive 1 gave
+1,049 measurable end-line crossings and one already past. Rounding
+to the subsequent tick changed nine low-group assignments. Median
+absolute height error was 1.074 mm and maximum 7.235 mm. The two
+serve bounces were 475–558.33 ms apart in published ticks with a
+median of 516.67 ms. Physical intervals can differ by up to one tick.
+The 10th, median and 90th percentiles of crossing height were
+0.9344, 1.0051 and 1.0474 m. All 99 low cases reached a blade,
+including 18 with aimZ ≥ 0.5. None landed on the other half.
+Next, bound possible net-plane height directly from the measured
+outgoing state and inspect the cause of failures.
+
+## Receive 3 · net-plane feasibility
+
+The outcome alone cannot distinguish insufficient elevation from poor
+placement. Added `planeBounds` in `calibration/bounds.hpp`, independent
+of the RK4 integrator. From a post-blade state, assume uninterrupted
+flight towards z = 0 with centre above the playing surface. Energy bounds
+speed by V since drag dissipates energy and lift is perpendicular. Write
+a for the maximum scalar drag rate and M for the upper lift acceleration
+from both the spin slope and saturation. Integrate the forward acceleration
+inequality `f' >= -a f - M` while its solution stays positive. If a
+crossing cannot be bracketed, withhold the result.
+
+Subtract the launch chord from the vertical motion. The residual starts
+at rest. For slope s the residual forcing lies between
+`-g ± M sqrt(1+s²)` with scalar drag in [0,a]. The integrated response
+to unit acceleration with constant drag a is
+`(a t + exp(-a t) - 1)/a²`. Bound each side using the appropriate drag
+extreme and time endpoint. An upper bound below the required crossing
+height rules out a clean over-net trajectory. A lower bound above it
+does not establish cord clearance before the centre reaches the plane.
+When the upper bound is below table height it contradicts the assumed
+uninterrupted above-table path. It is not a predicted position below
+the table. Allow around-post paths unless lateral extent is also bounded.
+
+GCC and Wasm enclosed 216 vacuum solutions and 176 above-table airborne
+crossings from a finer 7,680 Hz trace. On the integrated 1,050-shot
+sample, the first outcomes after 1,049 return contacts were 255 net,
+92 own half, 494 opposite half and 208 other. Ten more reached the
+target after a net touch. The two counts answer different questions.
+Of 1,048 bounded launches, 161 failed the height condition and 123
+of those were also bounded within net width. In the 18 low cases with
+aimZ ≥ 0.5, upward speed was 0.266–0.456 m/s. All hit their own half.
+The upper clearance bound was at least 231.99 mm below the threshold
+in all 18, with 15 conclusively within the span under this first lateral
+test. Next, tighten the lateral comparison and bound the required
+launch elevation without fitting the material coefficients.
+
+## Receive 4 · required launch elevation
+
+The previous lateral bound discarded whether a shot was heading back
+toward the middle. Keep the sign of lateral velocity, bound its damped
+travel time between the maximum-drag integral at earliest arrival and
+the latest arrival time, then extend both endpoints by the maximum
+lateral lift displacement. All 161 upper-height failures in this sample
+are now bounded within net width, including all 18 low, shorter-command
+replies. No clean first target touch violated the upper bound.
+
+For the same starting point, speed, lateral velocity and spin magnitude,
+consider any upward y/z launch slope between zero and s. Its residual
+downward forcing is at least `g - M sqrt(1+s²)`. While this remains
+positive, bound the minimum drop using maximum drag and the earliest
+arrival over all those slopes. If the resulting highest possible chord
+minus that drop is below 0.9325 m, all such slopes fail. The binary
+search caps this necessary condition at 45°. It does not assert a
+sufficient trajectory or feasible paddle motion.
+
+On the 18 cases, actual post-tick y/z angles were 2.586–4.329°,
+while the necessary lower bounds were 12.867–13.291° (upward speed
+1.328–1.381 m/s versus actual 0.266–0.456 m/s). This explains why
+extra reach alone cannot recover these sampled outgoing states.
+The vacuum slope formula matched all 216 fixtures within 3e-9 and
+the 176 fine-step crossings remained enclosed on native and Wasm.
+Next, compare the lower bounds with actual simulated first contacts
+under fixed-speed elevation changes and coefficient uncertainty.
+
+## Receive 5 · landing feasibility and ambiguity
+
+The necessary angle bound leaves a gap before the ball clears the cord
+and lands. For each of the 18 low shorter-command replies, vary only the
+post-tick y/z elevation over 0–45° in 0.25° steps, keeping speed, lateral
+velocity, starting position and spin fixed. Count only a first physical
+impact with the opposite table. Report the number of contiguous sampled
+runs to avoid implying all values between endpoints are feasible.
+
+All 18 had a nominal first success between 17° and 18.25°, compared with
+the 12.87–13.29° necessary lower bounds. Requiring that same shot to
+work at four additional combinations of drag 0.44 or 0.50 and lift
+slope 0.50 or 0.70 raised the range to 17.25–18.5°. Each case had one
+sampled run under both tests. Some reached the 45° search limit. No
+continuous interval between samples or beyond the limit is certified.
+The perturbations are sensitivity checks, not confidence intervals.
+The native and Wasm synthetic control first landed at 19.75° with
+102 nominal samples and 100 common across all five models.
+
+For engine and opponent integration, inspect outgoing blade velocity,
+face angle and readiness on these commands. The numerical intervention
+preserves energy but does not model the paddle movement required.
+It provides no basis for changing drag globally or forcing a trajectory.
+The group had no genuinely double-bouncing serves. Next, test independent
+legal short-service launch examples, ball interception windows and
+sensitivity to measurement time before proposing an impact target.
+
+## Receive 6 · short-service interception
+
+No live grid serve supplied a double bounce. Added three synthetic
+post-strike states with a server bounce, net clearance and two receiver
+bounces. Their nominal receiver-side apices remain below 0.9325 m even
+after an interpolation-error allowance. These fixtures test the flight
+sequence only. They say nothing about service toss legality.
+
+The paddle module represents an extruded ellipse. Even with arbitrary
+rotation, the distance from ball centre to paddle centre at contact
+cannot exceed `0.020 + hypot(0.079,0.006)` m for default equipment.
+Bound speed from energy and subtract the maximum possible longitudinal
+drag and lift impulse to obtain a positive lower travel speed. If this
+fails, withhold the result. Otherwise the last bounce depth plus the
+centre-distance bound limits the deepest possible paddle position.
+Dividing the remaining reachable distance by the lower speed bounds
+the time window from above.
+
+GCC and Wasm matched the analytical vacuum window within 1e-10 s.
+Three inputs × two ends × five air settings produced 30 double bounces
+and all 30 excluded a paddle held at or beyond 1.35 m from the net.
+The nominal last bounces were 1.1142–1.1208 m deep, bounding centre
+depth at 1.2134–1.2201 m. At a 1.10 m paddle depth limit the nominal
+time windows were at most 70.68–78.11 ms, compared with 311–337 ms
+between the post-bounce packet and second receiver bounce.
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/short.cpp native/paddle/src/paddle.cpp -o build/ball-short
+build/ball-short
+```
+
+The prior 1,050-serve release grid and five-model launch comparison
+still passed. A planned stroke target can differ from the achieved
+paddle pose during follow-through. Next, compare these bounds against
+the actual paddle sweep and measured blade-centre paths in the game.
+
+## Receive 7 · orientation and collision time
+
+The unrestricted geometric estimate gave a window of up to 78.11 ms
+at 1.10 m. The blade's widest dimension cannot point down the table
+while the face is parallel to the net. Given a lower bound on the
+absolute face-normal Z component, maximize the projection of the
+extruded disc over allowed orientations. With no orientation data
+the previous unrestricted bound still applies.
+
+Compared 30 flights × 31 depths (1.05–1.35 m by 1 cm) × three static
+blade tilts (0°, 20°, 45°) through the paddle department's cubic sweep.
+The entire blade was above the tabletop. The bound excluded 1,646
+of 2,790 trials instead of 1,236. All 1,114 detected contacts fell
+inside the tighter bounds. With the flat face at 1.10 m, the six
+nominal contacts occurred 19.939–23.163 ms before the second receiver
+bounce and the upper window bound was 30.387 ms or less. Both GCC
+and Emscripten agreed. Rechecked the integrated 1,050-shot grid.
+A stationary interception is not a successful return. Next, reconstruct
+the moving blade collision within actual game packets.
+
+## Receive 8 · actual paddle motion
+
+The reported return state belongs to the end of the contact tick.
+To recover the collision itself, copy the prior ball and receiver pose
+before the bridge overwrites the packet, then pair them with the new
+receiver pose. Use only single-event return ticks. Recreate the engine's
+uninterrupted cubic segment and intersect it with the moving paddle.
+Check the impact point and speed against the public event. Integrate the
+remaining time and compare position, velocity and spin with the packet.
+
+The native reconstruction matched all five comparisons exactly on
+1,049 Wasm contacts. The elapsed time between contact and publication
+was 0.0734–1.6635 ms, median 0.1050 ms. In the 18 low shorter-command
+cases, blade centres were 1.402–1.534 m deep. Upward surface speed was
+0.32536–0.32544 m/s, forward speed 2.29625–2.29641 m/s and the upward
+normal component 0.0210–0.0419. The ball left at 0.267–0.457 m/s
+vertically. Its forward travel before publication was under 0.807 mm.
+These achieved poses describe the sampled long flights only.
+
+One contact in the full set had surface velocity directed away from
+the table. Next, isolate that case, distinguish a receding blade from
+an attempted return and recompute launch bounds at the physical hit.
+
+## Receive 9 · flight after a blade event
+
+Tick spacing alone shifted the apparent flight time by up to 4.0615 ms.
+Predict the next physical surface from the end of the remaining contact
+tick, then measure from actual impact. First surface type and published
+tick matched all 841 observed surface events. The largest centre error
+was 3.54e-13 m or less. The 18 low cases hit their own half 145.21–174.70
+ms after contact, median 154.26 ms. Their initial y/z launch angles were
+2.595–4.338°. The analytical lower bounds changed to 12.869–13.294°.
+The sampled successful elevation ranges in Receive 5 were unchanged.
+
+Count receding surface motion and outward replies explicitly. With
+seed 0, aim (-0.5, -1), power 1 and spin -1 the receiving contact at
+tick 274 had longitudinal surface speed -7.7437 m/s. The ball departed
+at -11.1538 m/s along Z. This was the only return in that direction.
+It is excluded from forward-flight bounds. Next, check sensitivity to
+the approach phase and separate low placement losses from long misses.
+
+## Receive 10 · surface translation
+
+The fixed-speed elevation test kept spin fixed. A change in real blade
+motion also changes spin. Replayed 18 low shorter-command contacts with
+0–5 m/s added vertical translation in increments of 0.25 m/s. Offset
+the two blade endpoints so the centre at impact stays fixed, leaving
+rotation unchanged. Sweep again and count only matched contacts within
+10 ns and 0.1 micrometre of the original point.
+
+All 378 contact sweeps met those constraints. For each input the first
+sample with an opposite-table first bounce under all five air settings
+had upward surface speed between 4.325 and 4.826 m/s. Spin magnitude
+increased by 91.64–121.96 rad/s. The engine at a7753ba prescribes
+a vertical target slope of 0.65 + 1.8 × command spin, at most 2.45 m/s
+before reach, rate limiting and rotation. The two speeds are related
+but not interchangeable. The intervention changes only one tick and
+does not show that a player can generate this motion. Next, assess
+face rotation with a smaller translation using the same contact times.
+
+## Receive 11 · blade orientation and translation
+
+Rotate the far blade about the world X axis through the ball centre at
+contact. Translate its endpoints so the prescribed centre at impact
+moves with that rotation. Preserve the measured angular motion up to
+the same rotation. Recompute the sweep and require agreement in time
+and ball centre. Unlike the vertical-only probe, a rotation moves the
+material contact point. Require swept separation above or behind the
+table using the blade projection and a full-step rotation margin.
+
+Sampled 0–18° opening in 1° increments at 0, 1 and 2 m/s added upward
+translation. In each set 331/342 trials retained the contact and proved
+table clearance. Unresolved trials do not count as landings. On the
+18 selected replies, the first eligible opposite-table landings across
+all five air settings required an extra 11–13° at unchanged translation,
+8–9° at +1 m/s, and 5–6° at +2 m/s. With +1 m/s, spin magnitude
+changed by 2.50–3.81 rad/s at those first samples. These are local
+sensitivity experiments. They omit the previous and next stroke ticks,
+player reach and command interpolation. Next, check transfer to a
+held-out service grid and measure the cost on already-successful shots.
+
+## Receive 12 · transfer and adverse effects
+
+Selected one comparison before running the second grid. Apply a 9°
+opening plus 1 m/s added upward blade translation, preserving the
+ball centre and collision time as in Receive 11. Re-run the unchanged
+control with the same clearance filter. Count a success only when all
+five air settings produce a clean opposite-table first contact. This
+stricter measure differs from a rules-legal landing after hitting tape.
+
+The held-out seed 2 grid combines four aimX values (±0.3 and ±0.9),
+four aimZ values (0.55, 0.70, 0.85 and 0.95), eight powers and
+eight odd eighths of spin from -7/8 through 7/8. All 1,024 met a
+receiving blade and carried long if left alone. The integrated game
+had 570 net-first, 253 own-half and 201 clean target-first contacts.
+Another 27 landed across after a net touch. Native replay matched all
+1,024 events within 3.61e-13 m and the correct tick.
+
+| Input group | Paired | Control success | Modified success | Kept | Lost | Gained |
+|---|---:|---:|---:|---:|---:|---:|
+| Original, aimZ ≥ 0.5, low | 18 | 0 | 18 | 0 | 0 | 18 |
+| Original, aimZ ≥ 0.5, higher | 402 | 129 | 54 | 0 | 129 | 54 |
+| Held out, low | 18 | 0 | 18 | 0 | 0 | 18 |
+| Held out, higher | 1,006 | 184 | 143 | 0 | 184 | 143 |
+
+The intervention recovered the low group but lost every previously
+successful higher case in both comparisons. Do not apply this offset
+globally. These are controlled, single-contact changes. Neither grid
+samples a genuine double bounce or validates an entire changed swing.
+
+```sh
+node native/ball/tests/serves.mjs --holdout
+```
+
+Next, quantify the reliability of identifying the low group when launch
+or crossing measurements carry timestamp uncertainty.
+
+## Receive 13 · Timing uncertainty
+
+The nominal classification hides sensitivity to both timing and air
+parameters. With the same post-bounce state, solve each of five
+air models to its own crossing and expand the height using
+|vy| dt + ½ [g + ρ A (Cd + Cl,max) vmax² / (2m)] dt². Drag dissipates
+energy and lift does no work, so vmax² = v₀² + 2g(y₀ − 0.76).
+Withhold a result if any carry is interrupted, the lower bound reaches
+table height, or the window begins before the packet. These are
+conditional scenarios, with no confidence probability or pixel error.
+
+Native and Wasm vacuum checks enclosed all 82 sampled times across
+both sides and detected a 2 mm margin changing from high to uncertain.
+The earlier calibration suite also passed. The two release command
+grids retained respectively 16 and 12 of 18 nominal low cases under
+air variation alone. At ±2.083 ms, 14 and 10 stayed low. At ±20 ms
+(half a 25 Hz frame) just 7 and 2 stayed low, with 34 and 58 ambiguous
+among the shallow commands. Only applying the offset to definite lows
+produced one gain per selection with no lost baseline successes.
+These selections assume the post-bounce packet is available. Next,
+measure whether it can even be observed before committing a swing.
+
+## Receive 14 · Decision time
+
+The return analysis used the first packet after the receiver bounce.
+Verify its availability in the staged release by replaying every serve
+through native engine::tick and recording the receiver swing command.
+The advanced profile delays by 39 ticks and the engine gives the CPU
+the previous position with the next tick number. Hence a swing at d can
+see through position d − 40. No game state or commands are modified.
+
+All 2,074 command replays agreed with the Wasm bridge on receiver bounce
+tick, hit tick and hit height to 10 nm. Both low subsets had 18 hits,
+each with a swing 17 ticks before its hit tick. Post-bounce positions
+already visible numbered 33–38 and 35–39, including the bounce packet.
+For higher commands, 77/402 and 72/1,006 had no visible receiver bounce
+yet. Do not assume post-bounce data for the entire serve distribution.
+
+After building native and release targets with CPU and match support,
+run this optional replay alongside the two adapters above (repeat with
+`--holdout`).
+
+```sh
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/tests/decision.cpp \
+  build/native/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-decision
+node native/ball/tests/serves.mjs --decisions
+```
+
+Next, estimate end height from the visible position history alone.
+
+## Receive 15 · Handle contacts after integration
+
+On assembled main c79e832 the old head-only time limit failed against
+the new shaft contacts. Bound all rolls using the 107 mm grip extension
+and the 18.1 mm band radius from paddle geometry. For a head-only
+claim explicitly disable the grip in the bound. Roll the static test
+paddle sideways to keep the handle above the table and sweep at two
+lateral offsets that separate head and grip hits.
+
+GCC and Wasm agreed on 5,580 sweeps, 1,456 hits including 362 grip hits.
+The bound enclosed every hit, excluding 2,492 attempts with known tilt
+versus 600 unrestricted. All 30 arcs exclude a head at 1.35 m. Six
+nominal parallel head hits at 1.10 m leave 19.939–23.162 ms before
+the next bounce. The 2,074 integrated replay commands retained their
+decision and intervention counts. Chromium matched the Wasm ball on
+32 scene submissions, peak 1.8e-13 px projection discrepancy. Next,
+audit clearance of the moving shaft in the blade interventions.
+
+## Receive 16 · Moving grip clearance
+
+With main a079f7d the new grip could enter the table even with a
+clear head. Check the grip's projected extent and swept rotational
+displacement separately, in both the pitch and vertical trials.
+The clearance test covers one contact tick only. Failure means this
+bound cannot establish separation. It does not establish a collision.
+
+Native and Wasm passed four clearance cases including a low over-table
+grip, a low behind-table grip and a moving handle. With a freshly built
+release, the +1 m/s, +9° paired comparison now admits 16/18 low cases
+on the primary grid and 18/18 on the held-out grid. All admitted lows
+still land across the five sampled air models. Both high groups retain
+the earlier losses (129 and 184). The primary ±20 ms subset has five
+certifiable low comparisons out of seven selected. Unresolved pairs are
+withheld from both numerator and denominator. Next, quantify physical
+clearance and landing margins for these low replies.
+
+## Receive 17 · Flight margins
+
+A first-contact label alone cannot distinguish a glancing edge from
+a safe landing. Use the physical post-blade state and fractional first
+step. For each uninterrupted chord, minimize distance to the infinite
+net half-plane and subtract radius plus the acceleration interpolation
+allowance a dt²/8. This conservatively scores over-net shots, including
+the approach to the tape. Measure signed edge inset, descent and time
+at the first opposite table contact. RK4 error is not formally enclosed.
+
+Three analytic chord checks and four vacuum flights at distinct
+fractional phases passed on GCC and Wasm. On a079f7d the unmodified
+low shallow samples produced no target first contacts. For the fixed
+offset, 80 of 90 primary trials cleared the net by at least 9.897 mm
+(rounded) and landed at least 240.96 mm inside the outer lines. Ten
+were withheld by the moving-paddle check. All 90 held-out trials
+cleared by at least 11.089 mm and landed at least 309.97 mm inside.
+Downward speeds were 1.93–2.12 m/s and flight times 368–416 ms
+across both groups. Five scenarios per contact are dependent.
+Next, inspect the native low-return changes on genuine double bounces
+in a separate staging build.
+
+## Receive 18 · Native short-serve verification
+
+An end-line-only selection drops genuine short balls. Compare each
+unopposed second contact time with the actual blade time. Group by
+height at physical contact separately from end-line height. The
+a079f7d release still produced no double bounces on either grid.
+
+In a separate build of a079f7d plus engine d3eb84f and opponent 5e761b6,
+70 primary and 188 held-out serves would bounce twice. All reached a
+blade beforehand (35.65–64.56 and 31.23–124.56 ms remaining), 70 and
+172 below 0.9325 m at contact. Of all 258, 109 hit the net first and
+149 returned to their own half. All 258 had an independent upper bound
+below tape clearance inside the net width. Surface vertical speed was
+−2.444 to −1.048 m/s, with launches from −4.872° to +1.933°.
+The offset tested against the old engine achieved just 16/350 and
+56/860 low-contact scenario landings here, one on the edge. Do not
+reuse the old offset as a universal correction. These staged outcomes
+are separate from merged main. Next, connect those velocities with
+the actual swing command and test a native change in isolation.
+
+## Receive 19 · Command saturation
+
+Height alone did not explain the downward blade motion. Capture the
+last receiver swing's power and spin in the native decision replay
+after checking both impact ticks and hit height against the Wasm run.
+Separate the same command on long and double-bouncing balls.
+
+On the staged engine d3eb84f plus opponent 5e761b6, all 258 double
+bounces used spin −1 and power 1. The low-contact lift factor in this
+engine version vanishes for spin ≤ −0.72. The same command also appeared
+on 172 long carries and 97 landed directly. An unconditional correction
+could damage those cases. A seed 0 reproducer uses first-tick aim
+(−1, 1), power 0, spin −1. Both grids passed on a079f7d too, without any
+double bounces. Both browser builds matched all 32 observed ball centres
+with peak projection difference under 2e-13 px. Next, check the newer
+over-table slice action separately for edge, net and grip clearance.
