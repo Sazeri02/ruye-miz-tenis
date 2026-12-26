@@ -547,6 +547,31 @@ void slidingDistance() {
     assert(worst<1e-12);
 }
 
+void slidingMesh() {
+    // Side spin maintains mesh pressure. The cases start with
+    // positive or zero slip along the direction of travel.
+    double peak = 0;
+    for (double side : {-1.,1.}) for (double sign : {-1.,1.})
+        for (double spin : {310.,600.}) {
+            auto run = [&](int parts) {
+                State b{{-.3*sign,.876,side*radius},{12*sign,0,0},
+                        {0,spin*sign*side,150*sign}};
+                for (int i=0; i<12*parts; ++i) {
+                    const auto before = mechanicalEnergy(b);
+                    const auto r = advance(b,{},fixedStep/parts);
+                    assert(!r.count && !r.exhausted);
+                    assert(std::abs(b.position.z-side*radius)<1e-10);
+                    assert(mechanicalEnergy(b)<=before+1e-12);
+                }
+                return b;
+            };
+            const auto actual = run(1), reference = run(256);
+            peak = std::max(peak,norm(actual.position-reference.position));
+        }
+    std::printf("Sliding mesh position difference %.4g m\n",peak);
+    assert(peak<2e-5);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -742,6 +767,7 @@ int main() {
     risingEntry();
     curvedNetEntry();
     slidingDistance();
+    slidingMesh();
     changingSlip();
     recapture();
     curvedSupport();

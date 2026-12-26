@@ -411,9 +411,12 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
                 if (std::abs(at.position.x+adjust.x)<halfWidth) at.position.x += adjust.x;
                 if (std::abs(at.position.z+adjust.z)<halfLength) at.position.z += adjust.z;
             }
-            if (onNet && !detail::onRim(at.position,detail::net)
-                && at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
-                at.position.y += adjust.y;
+            if (onNet && !detail::onRim(at.position,detail::net)) {
+                // X is common to both faces. Apply its correction once.
+                if (!rolling && std::abs(at.position.x+adjust.x)<netX) at.position.x += adjust.x;
+                if (at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
+                    at.position.y += adjust.y;
+            }
             return at;
         };
         auto path = [&](double time) { return constrained(flight(b,time,m.air),time); };

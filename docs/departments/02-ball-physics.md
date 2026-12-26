@@ -1351,3 +1351,7 @@ Impact-only replay could not identify how the divergent velocities formed. A tim
 ## Return 9 · Table slide control
 
 The complete three audits also ran on 956c56e's own Wasm and native game objects. Their results confirmed the findings above. A distinct directional problem did appear under sustained contact. In still air with density set to zero, a 1 m/s ball sliding for 100 ms travelled 0.258037 mm too far across the table compared with the same lengthwise slide. The support step corrected Z travel for friction but omitted X. Apply the same half-step tangential correction in X on the flat face. Across eight headings and three step partitions the peak analytic position error fell to 1.014e-14 m in native and Wasm. Integrated packet parity and release replay passed. This affects sliding, not the airborne return discrepancy. Next check lateral mesh pressure under spin.
+
+## Return 10 · Mesh motion
+
+A 12 m/s ball pressed against the mesh by side spin showed 162 μm lateral drift against 256 subdivisions after 50 ms. Include the X reaction displacement on the flat mesh, without adding it twice against shared table support. Over two slip regimes on both faces and both lateral directions, peak 3D position difference was 16.58 μm. Mechanical energy stayed nonincreasing with no extra impacts. Native and Wasm tests agreed and the integrated replay passed. Next check the separate coupled reaction at the mesh/table junction.
