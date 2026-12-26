@@ -233,3 +233,27 @@ it('bounds table-rim and corner grazing shots without clipping an underside pass
   }
   fx.dispose!();
 });
+
+it('restricts a post-side graze while retaining a clear around-the-net drive', () => {
+  const { scene, position, velocity, fx, render } = fixture();
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  const shutter = mesh.material.uniforms.shutter.value;
+  velocity.x = 0;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    for (const [dx, y] of [[0.012, 0.88], [0.0072, 0.9221], [0.0072, 0.7504]]) {
+      position.x = x * (0.915 + dx);
+      position.y = y;
+      position.z = z * 0.0165;
+      velocity.z = -z * 8;
+      render(1);
+      expect(shutter.y).toBeCloseTo(0.05, 6);
+      velocity.z = z * 8;
+      render(2);
+      expect(shutter.x).toBeCloseTo(-0.05, 6);
+      position.x = x * 0.936;
+      render(3);
+      expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+    }
+  }
+  fx.dispose!();
+});

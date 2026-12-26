@@ -185,3 +185,7 @@ The native solver projects onto a finite rectangle, so a shot 12 mm beyond a sid
 ## Cycle 7 · HDR cuts
 
 The same contact shot peaked at 51 red levels on the canvas and 98 through HDR. Compensate for blending ahead of the display curve when a floating-point target is bound. A first trial reduced the wide peak to one level, so weight compensation by projected pixel footprint. In the new browser regression a direct → HDR → direct cycle measured 51 → 59 → 51 and a zero change in the central nine-pixel radius. With high lighting and HDR, inspected wide, contact and follow shots. Their peaks were 4, 46 and 31, compared with 4, 83 and 67 previously. Eighteen tests, TypeScript and the browser suite passed. A separate cycle 6 scratch build using native engine a7753ba and opponent 32eb579 reached a point at tick 577 after a Space serve. That run is separate from main’s calibration fixture. Next check post-side grazes and clear around-the-net passes.
+
+## Cycle 8 · Net extremities
+
+A drive at x = 0.927 m and 12 m/s beside a post brightened 70 samples on the post side. Use one finite-rectangle interval calculation for both the table and net. It now handles lateral and lower net edges, including corner contacts and the table underside exclusion. Inspected the approach and a clear pass. The post-side count fell to 7 while the opposite 72 remained. A clear drive at x = 0.936 m retained 70 and 72 respectively. Nineteen tests and TypeScript passed. Next check readability throughout the keyboard-served rally, including changes in render resolution.

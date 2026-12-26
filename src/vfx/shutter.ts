@@ -3,7 +3,7 @@ import { TABLE } from '../contracts';
 import type { Motion } from './exposure';
 
 const radius = TABLE.ballRadius;
-const tape = TABLE.height + TABLE.netHeight;
+const netMid = TABLE.height + TABLE.netHeight / 2;
 // Net overhang on each side, matching native/ball/solver.hpp.
 const netHalfWidth = TABLE.width / 2 + 0.1525;
 
@@ -21,67 +21,55 @@ function crossing(a: number, b: number, distance2: number) {
   return discriminant > 0 ? -c / (b + Math.sign(b) * Math.sqrt(discriminant)) : Infinity;
 }
 
-function clipRim(interval: Vector2, { position: p, velocity: v }: Motion, seconds: number) {
+// The same finite rectangle model as native/ball/solver.hpp, evaluated
+// along the very short linear optical path. n is normal distance and u,v
+// are signed clearances from the nearest pair of edges (positive outside).
+function rectangle(
+  interval: Vector2, seconds: number, topOnly: boolean,
+  n: number, dn: number, u: number, du: number, v: number, dv: number,
+) {
   const half = seconds / 2;
-  const y = p.y - TABLE.height;
-  if (y < 0 || y > radius + half * Math.abs(v.y)) return;
-  const x = Math.abs(p.x) - TABLE.width / 2;
-  const z = Math.abs(p.z) - TABLE.length / 2;
-  const vx = Math.sign(p.x) * v.x, vz = Math.sign(p.z) * v.z;
-  const nearX = Math.abs(x) <= radius + half * Math.abs(vx);
-  const nearZ = Math.abs(z) <= radius + half * Math.abs(vz);
-  if (!nearX && !nearZ) return;
-  // Only accept the portion of each primitive outside the playing surface
-  // and above the rim. Never clip a shot passing underneath the table.
-  if (nearX) {
-    const t = crossing(vx * vx + v.y * v.y, x * vx + y * v.y, x * x + y * y);
-    if (Math.abs(t) < half && x + vx * t >= 0 && z + vz * t <= 0 && y + v.y * t > 0)
-      limit(interval, t, seconds, x * vx + y * v.y < 0);
+  if (n < 0 || n > radius + half * Math.abs(dn) ||
+      u > radius + half * Math.abs(du) || v > radius + half * Math.abs(dv)) return;
+
+  if (dn !== 0) {
+    const t = -Math.max(0, n - radius) / dn;
+    if (Math.abs(t) < half && u + du * t <= 0 && v + dv * t <= 0)
+      limit(interval, t, seconds, dn < 0);
   }
-  if (nearZ) {
-    const t = crossing(vz * vz + v.y * v.y, z * vz + y * v.y, z * z + y * y);
-    if (Math.abs(t) < half && z + vz * t >= 0 && x + vx * t <= 0 && y + v.y * t > 0)
-      limit(interval, t, seconds, z * vz + y * v.y < 0);
+
+  // Cylinders along both edges and sphere at their common corner. Test
+  // the Voronoi region at contact to exclude the inside halves of rims.
+  const nearU = u + half * Math.abs(du) >= 0;
+  const nearV = v + half * Math.abs(dv) >= 0;
+  if (nearU) {
+    const b = u * du + n * dn;
+    const t = crossing(du * du + dn * dn, b, u * u + n * n);
+    if (Math.abs(t) < half && u + du * t >= 0 && v + dv * t <= 0 && (!topOnly || n + dn * t > 0))
+      limit(interval, t, seconds, b < 0);
   }
-  if (nearX && nearZ) {
-    const approach = x * vx + y * v.y + z * vz;
-    const t = crossing(vx * vx + v.y * v.y + vz * vz, approach, x * x + y * y + z * z);
-    if (Math.abs(t) < half && x + vx * t >= 0 && z + vz * t >= 0 && y + v.y * t > 0)
-      limit(interval, t, seconds, approach < 0);
+  if (nearV) {
+    const b = v * dv + n * dn;
+    const t = crossing(dv * dv + dn * dn, b, v * v + n * n);
+    if (Math.abs(t) < half && v + dv * t >= 0 && u + du * t <= 0 && (!topOnly || n + dn * t > 0))
+      limit(interval, t, seconds, b < 0);
+  }
+  if (nearU && nearV) {
+    const b = u * du + n * dn + v * dv;
+    const t = crossing(du * du + dn * dn + dv * dv, b, u * u + n * n + v * v);
+    if (Math.abs(t) < half && u + du * t >= 0 && v + dv * t >= 0 && (!topOnly || n + dn * t > 0))
+      limit(interval, t, seconds, b < 0);
   }
 }
 
 // Restrict extrapolation, never infer a bounce or change the simulation.
 // The interval uses fractions of the actual shutter after both travel caps.
-export function clipShutter(interval: Vector2, motion: Motion, seconds: number) {
-  const { position: p, velocity: v } = motion;
+export function clipShutter(interval: Vector2, { position: p, velocity: v }: Motion, seconds: number) {
   interval.set(-0.5, 0.5);
-  const half = seconds / 2;
-  if (v.y !== 0 && p.y >= TABLE.height) {
-    const t = -Math.max(0, p.y - TABLE.height - radius) / v.y;
-    if (Math.abs(t) < half && Math.abs(p.x + t * v.x) <= TABLE.width / 2 &&
-        Math.abs(p.z + t * v.z) <= TABLE.length / 2) limit(interval, t, seconds, v.y < 0);
-  }
-
-  clipRim(interval, motion, seconds);
-
-  if (Math.abs(p.z) > radius + Math.abs(v.z) * half ||
-      p.y > tape + radius + Math.abs(v.y) * half) return;
-  // Flat portion of the net. Either side can approach or depart.
-  const speed = p.z < 0 ? -v.z : v.z;
-  if (speed !== 0) {
-    const t = -Math.max(0, Math.abs(p.z) - radius) / speed;
-    const y = p.y + t * v.y;
-    if (Math.abs(t) < half && y >= TABLE.height && y <= tape &&
-        Math.abs(p.x + t * v.x) <= netHalfWidth) limit(interval, t, seconds, speed < 0);
-  }
-
-  // A grazing shot sees a rounded exclusion region above the top cord.
-  const y = p.y - tape;
-  if (y + Math.abs(v.y) * half <= 0) return;
-  const a = v.y * v.y + v.z * v.z;
-  const b = y * v.y + p.z * v.z;
-  const t = crossing(a, b, y * y + p.z * p.z);
-  if (Math.abs(t) < half && y + t * v.y >= 0 &&
-      Math.abs(p.x + t * v.x) <= netHalfWidth) limit(interval, t, seconds, b < 0);
+  const x = Math.abs(p.x), dx = p.x < 0 ? -v.x : v.x;
+  const z = Math.abs(p.z), dz = p.z < 0 ? -v.z : v.z;
+  rectangle(interval, seconds, true, p.y - TABLE.height, v.y,
+    x - TABLE.width / 2, dx, z - TABLE.length / 2, dz);
+  rectangle(interval, seconds, false, z, dz,
+    x - netHalfWidth, dx, Math.abs(p.y - netMid) - TABLE.netHeight / 2, p.y < netMid ? -v.y : v.y);
 }
