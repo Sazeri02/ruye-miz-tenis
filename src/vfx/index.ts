@@ -1,3 +1,4 @@
+import { athleteDetail } from './skin';
 import type { Scene } from 'three';
 import { DT, type StudioContext, type StudioModule } from '../contracts';
 import { createEffects, type EffectsFrame, type Emission } from './layer';
@@ -21,6 +22,7 @@ export function effectsFor(scene: Scene) {
 
 export function createModule(ctx: StudioContext): VisualEffects {
   const effects = createEffects();
+  const athletes = [athleteDetail(ctx.scene, 0), athleteDetail(ctx.scene, 1)];
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const frame: EffectsFrame = { time: 0 };
   let lastContact = -Infinity;
@@ -32,6 +34,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
     lastContact = lastTick = -Infinity;
     frame.playbackRate = frame.dip = undefined;
     effects.reset();
+    for (const athlete of athletes) athlete.reset();
   }
 
   function observe(tick: number) {
@@ -40,6 +43,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       // timeline's simulation-derived effects should disappear on a seek.
       lastContact = -Infinity;
       effects.reset();
+      for (const athlete of athletes) athlete.reset();
     }
     lastTick = tick;
   }
@@ -60,6 +64,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
           break;
         default:
           lastContact = event.tick;
+          if (event.kind === 'paddle') athletes[event.side].strike(event.tick * DT, event.speed);
       }
     },
     frame(state) {
@@ -71,6 +76,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       // The shutter must not project the post-contact vector into a paddle or table.
       frame.ball = state.phase === 'rally' && state.tick > lastContact ? state.ball : undefined;
       effects.update(frame);
+      for (const athlete of athletes) athlete.update(frame);
     },
     resize(width, height) {
       frame.lowPower = Math.min(width, height) < 480;
@@ -79,6 +85,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       if (disposed) return;
       disposed = true;
       if (scenes.get(ctx.scene) === module) scenes.delete(ctx.scene);
+      for (const athlete of athletes) athlete.dispose();
       effects.dispose();
     },
   };

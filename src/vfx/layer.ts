@@ -76,6 +76,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     if (!Number.isFinite(time) || reducedMotion) return reset();
     if (time < lastTime) reset();
     lastTime = time;
+    if (frame.height) frame.camera?.updateWorldMatrix(true, false);
     exposure.update(ball, playbackRate, frame.camera, frame.height);
     if (lowPower) {
       sweat.reset();

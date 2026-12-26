@@ -127,7 +127,6 @@ export function createExposure() {
     // or covering less than a pixel during the exposure. No frame history,
     // so a cut or abrupt camera change cannot leave a trail.
     if (camera && height > 0) {
-      camera.updateWorldMatrix(true, false);
       centre.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
       const depth = -centre.z;
       if (depth <= 0) return;

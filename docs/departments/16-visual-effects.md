@@ -43,3 +43,11 @@ Current verification target is the public module in the Vite fixture. The next i
 An explicit replay dip vanished when its first tick was behind the live playhead. Separate timeline cleanup now preserves the requested rate and dip. Simultaneous point, game and match events use the strongest reaction independent of event order. New regression failed on the old seek path and passed after the fix. Inspected 25%, 50% and 100% progress in Chromium, including a fully black midpoint at both viewport sizes. Five Vitest tests and frontend build passed.
 
 A local integration copy tested VFX 8897fc3 with architecture ac62bfc, engine c7a117e, controls 9ca3274, rendering d1712b4, characters 426303d and broadcast 8c93ad7. Emscripten 4.0.10 release and the architecture entry test passed with WASM fetched successfully. The ready scene advanced to ticks 176 and 432 at 960×540 and 390×844. Observed the ready stance only. No updates were made to other department branches. Next check visible athlete detail at close and distant camera scales.
+
+## Cycle 7 · Attached sweat detail
+
+The pre-change close-up had zero changed pixels after twelve high-speed paddle events. Added a visual workload estimate per player from valid hits, smoothed by 90-second exponential decay. A compatible athlete-N skin mesh present before module creation supplies fully head-weighted forehead triangles. Up to 12 instanced beads follow the head bone with no skin material change. Incompatible rigs skip the effect. Reduced motion, low resolution and wide shots hide the detail. Loose droplets and scuffs remain opt-in.
+
+Inspected the character branch 426303d in a Chromium close-up, a turned head and a 4 m view. At 600×400 and 0.55 m, twelve simulated fixture hits changed 128 pixels above three red levels and added one draw. The bead mesh is culled at 4 m. The close view also revealed overly regular placement at triangle centroids. Six tests and frontend build passed. Next vary placement across the actual skin triangles and check spacing.
+
+Rebuilt the isolated Emscripten release with these changes. Entry test passed at both viewport sizes with ticks 176 and 448.
