@@ -101,3 +101,7 @@ The 25-branch overlay at da9f0bd used architecture 48e0af8, engine 9d2f01a and U
 ### Iteration 17 · Service reliability, cycle 2
 
 Synced the department branch through verified main cf14115, preserving the queued release fix from 00ff41a. Before the new guard, a Space pair created immediately before a modal opened and dispatched upon dismissal produced one stale serve. Track the latest resumption time and reject older physical edges, including touch, without consuming their defaults. The fixture now produces zero. The full game rejected the stale pair and accepted exactly one fresh aimed toss into rally, observed age 148.8 ms. Run `CONTROLS_PORT=4299 python tests/controls/entry.py` against an assembled release. Standard main tests passed 157 with one release-only skip. Build and Chromium fixture passed. Next examine keyboard to touch modality switches and mixed input under player focus.
+
+### Iteration 18 · Service reliability, cycle 3
+
+At 82be139, a Topspin tap left focus on that button. Space activated the modifier again and produced zero serves in both the fixture and full game. Prevent pointer selection from taking gameplay focus. Keyboard and assistive activations retain button focus. The fixture and full game each produced one service after the fix. The real Wasm call had spin +1 and entered rally. The fixture verified -1 for Backspin and that Enter preserves keyboard focus on Base. 36 controls tests, build and Chromium passed. Next inspect held gamepad navigation when resuming play.

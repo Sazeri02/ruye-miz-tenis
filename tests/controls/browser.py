@@ -54,9 +54,17 @@ with sync_playwright() as pw:
     assert json.loads(out.get_attribute("data-last"))["spin"] == -0.72
     page.locator("select").select_option("ready")
     page.locator("canvas").click()
+    page.get_by_role("button", name="Backspin").tap()
+    assert page.evaluate("document.activeElement.tagName !== 'BUTTON'")
     page.keyboard.press("Space")
     expect(out).to_have_text("3 strokes")
     assert json.loads(out.get_attribute("data-last"))["serve"]
+    assert json.loads(out.get_attribute("data-last"))["spin"] == -1
+    base = page.get_by_role("button", name="Base spin")
+    base.focus()
+    page.keyboard.press("Enter")
+    expect(base).to_be_focused()
+    expect(base).to_have_attribute("aria-pressed", "true")
     assert page.evaluate("document.documentElement.scrollWidth") <= 320
     page.locator("select").select_option("rally")
     spin = page.get_by_role("group", name="Spin adjustment")

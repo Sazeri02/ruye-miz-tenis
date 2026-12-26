@@ -77,8 +77,12 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
     icon.append(glyph);
     button.prepend(icon);
+    // Pointer selection must leave keyboard gameplay active. Preserve focus for
+    // Tab, Enter and assistive technology which activate without a pointer.
+    button.onpointerdown = e => { if (e.button === 0) e.preventDefault(); };
     button.onclick = e => {
       if (!input.accepts(e.timeStamp)) return;
+      if (e.detail && doc.activeElement === button) button.blur();
       trim = value;
       sync();
     };
