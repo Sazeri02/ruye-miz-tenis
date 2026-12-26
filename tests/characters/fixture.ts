@@ -63,6 +63,10 @@ const state = {
     spin: { x: 0, y: 0, z: 0 },
   },
 } as Snapshot
+if (query.has('blink')) {
+  state.phase = 'point'
+  state.tick = (side === 0 ? 592 : 881) + Number(query.get('blink'))
+}
 if (query.has('look')) state.ball.position.x = Number(query.get('look'))
 if (palm) {
   state.phase = 'ready'

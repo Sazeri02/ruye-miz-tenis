@@ -1,9 +1,11 @@
 import { Bone, Matrix4, Vector3, MathUtils } from 'three'
-import type { Vec3 } from '../contracts'
+import type { Vec3, Phase, Side } from '../contracts'
 
 /** Small eye movements remaining after the animation rig has turned the
  * head. The limbus follows the same curved section as the sculpted sclera. */
 export function gaze(head: Bone) {
+  const upper = head.getObjectByName('upperLid')!
+  const lower = head.getObjectByName('lowerLid')!
   const eyes = [-1, 1].map((s) => {
     const bone = head.getObjectByName(s === 1 ? 'leftIris' : 'rightIris')!
     return { bone, s, bind: bone.position.clone() }
@@ -14,6 +16,11 @@ export function gaze(head: Bone) {
     ray = new Vector3()
   let tracking = false
   return {
+    close(amount: number) {
+      const value = MathUtils.clamp(amount, 0, 1)
+      upper.position.set(0, -0.0055 * value, 0.0032 * value)
+      lower.position.set(0, 0.0033 * value, 0.0029 * value)
+    },
     aim(point?: Vec3) {
       tracking = !!point
       if (point) target.copy(point)
@@ -38,4 +45,25 @@ export function gaze(head: Bone) {
       }
     },
   }
+}
+
+// A faster descent than reopening. Stagger the two athletes and suppress
+// idle blinks during play. The phase depends on simulation ticks, not FPS.
+export function blinkAt(
+  tick: number,
+  side: Side,
+  phase: Phase,
+  pointTick: number,
+) {
+  if (phase === 'rally') return 0
+  const period = side === 0 ? 1177 : 1351
+  const idle = (tick + period - (side === 0 ? 592 : 881)) % period
+  const sincePoint = tick - pointTick
+  const step =
+    phase === 'point' && sincePoint >= 0 && sincePoint < 240
+      ? sincePoint - (side === 0 ? 31 : 53)
+      : idle
+  return (
+    MathUtils.smoothstep(step, 0, 16) * (1 - MathUtils.smoothstep(step, 21, 44))
+  )
 }

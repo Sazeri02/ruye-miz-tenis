@@ -6,6 +6,8 @@ type Limb = 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'LowerLeg' | 'Foot'
 export type Joint =
   'hips' | 'spine' | 'chest' | 'neck' | 'head' | `${Side}${Limb}`
 export type SkinJoint =
+  | 'upperLid'
+  | 'lowerLid'
   | Joint
   | `${Side}Iris`
   | `${Side}Wrist`
@@ -97,12 +99,19 @@ export function bindRig(root: Group) {
     bones.head.add(bone)
     return bone
   })
+  const lids = ['upperLid', 'lowerLid'].map((name) => {
+    const bone = new Bone()
+    bone.name = name
+    bones.head.add(bone)
+    return bone
+  })
   root.updateMatrixWorld(true)
   const skeleton = new Skeleton([
     ...Object.values(bones),
     ...wrists,
     ...digits,
     ...irises,
+    ...lids,
   ])
   return { bones, skeleton }
 }

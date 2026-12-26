@@ -226,3 +226,11 @@ The two kit designs are original. The director measured athlete height at about 
    rotations. 16 character tests passed. Chromium at look −1.8 and 1.8
    showed the gaze following the head turn, with the near iris visible
    from both sides. Next, close the eyelids during breaks in play.
+4. Fixed eyelids made between-point close-ups look frozen. Added two
+   skin-only lid controls, including weighted lash lines and an asymmetric
+   close/reopen envelope. At 240 Hz the lids descend over 16 ticks and
+   return by tick 44, staggered between athletes. Blink timing is an
+   artistic choice, not a measurement. The ray test checks that skin covers
+   the centre of each iris at full closure and recedes when open. All 17
+   tests pass. Chromium showed closure at step 18 and partially covered
+   pupils at step 8. Next, address the geometric lip seam and nostrils.

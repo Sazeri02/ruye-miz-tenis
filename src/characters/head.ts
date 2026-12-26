@@ -195,14 +195,35 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
           const t = (u * 2 - 1) * s * direction
           const pt = eye(t, direction > 0 ? 0.0046 : -0.0042)
           pt[1] += v * direction * 0.007 * arc(t)
-          pt[2] += 0.001 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * v * t * t
-          return [pt, 'head', v === 0 ? socket : v === 1 ? socket : k.tone]
+          pt[2] +=
+            0.0018 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * v * t * t
+          return [
+            pt,
+            [
+              'head',
+              direction > 0 ? 'upperLid' : 'lowerLid',
+              arc(t) * (1 - v * v),
+            ],
+            v === 0 ? socket : v === 1 ? socket : k.tone,
+          ]
         },
         false,
       )
     }
-    skin.cord(upper, r, 'head', crease, 5)
-    skin.cord(lower, r, 'head', ear, 5)
+    skin.cord(
+      upper,
+      r,
+      (i) => ['head', 'upperLid', arc((i * 2) / count - 1)],
+      crease,
+      5,
+    )
+    skin.cord(
+      lower,
+      r,
+      (i) => ['head', 'lowerLid', arc((i * 2) / count - 1)],
+      ear,
+      5,
+    )
     // A tapered arch follows the brow ridge. Feather the edges into the
     // skin and break up the silhouette instead of extruding a dark tube.
     const brow = tone.clone().lerp(new Color(k.hair), 0.89)

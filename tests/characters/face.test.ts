@@ -1,3 +1,4 @@
+import { blinkAt } from '../../src/characters/gaze'
 import { it, expect } from 'vitest'
 import { Ray, Vector3 } from 'three'
 import { createAthlete } from '../../src/characters'
@@ -113,5 +114,45 @@ it('tracks in head space, converges on a nearby ball and recentres behind play',
   root.gaze!.aim()
   root.updateMatrixWorld(true)
   expect(eyes.map((eye) => eye.position)).toEqual(bind)
+  athlete.dispose()
+})
+
+it('covers each cornea with actual skin and suppresses the break blink in rallies', () => {
+  const athlete = createAthlete(0)
+  const { skin, eyes } = athlete.meshes
+  const hit = new Vector3(),
+    a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3()
+  const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+  function front(mesh: typeof eyes) {
+    const ids = mesh.geometry.index!.array
+    const points = Array.from(
+      { length: mesh.geometry.attributes.position.count },
+      (_, i) => mesh.getVertexPosition(i, new Vector3()),
+    )
+    let z = -Infinity
+    for (let i = 0; i < ids.length; i += 3) {
+      a.copy(points[ids[i]])
+      b.copy(points[ids[i + 1]])
+      c.copy(points[ids[i + 2]])
+      if (ray.intersectTriangle(a, b, c, true, hit)) z = Math.max(z, hit.z)
+    }
+    return z
+  }
+  for (const step of [0, 16, 21, 44]) {
+    const amount = blinkAt(31 + step, 0, 'point', 0)
+    expect(blinkAt(31 + step, 0, 'rally', 0)).toBe(0)
+    const closed = step === 16 || step === 21
+    expect(amount).toBe(+closed)
+    athlete.root.gaze!.close(amount)
+    athlete.root.updateMatrixWorld(true)
+    for (const sign of [-1, 1]) {
+      ray.origin.set(sign * 0.032, 1.6442, 0.18)
+      expect(front(skin) > front(eyes)).toBe(closed)
+    }
+  }
+  expect(blinkAt(47, 1, 'point', 0)).toBe(0)
+  expect(blinkAt(69, 1, 'point', 0)).toBe(1)
   athlete.dispose()
 })
