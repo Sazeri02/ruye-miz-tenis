@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
-import { installMatchMenu, type TournamentFactory } from './tournamentHost'
+import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
@@ -11,7 +11,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<{ createModule?: CreateModule; openTournament?: TournamentFactory; handlesTournament?: boolean }>(
+const factories = import.meta.glob<TournamentAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -39,12 +39,13 @@ async function boot() {
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
+  const tournament = factories['../tournament/index.ts']
   const actions = {
     setPaused(paused: boolean) {
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
-    restart(seed?: number) { loop.restart(seed) }
+    restart(seed?: number) { loop.restart(restartSeed(tournament, root, seed)) }
   }
   let raf = 0
   const controller = new AbortController()
@@ -63,7 +64,6 @@ async function boot() {
       if (create) {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
-          const tournament = factories['../tournament/index.ts']
           // A single controller owns the slot. Leave it dormant in the career desk.
           const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
             && !root.querySelector('dialog.tt-career')

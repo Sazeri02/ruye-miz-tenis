@@ -111,3 +111,46 @@ At c93adaf the invitation could start without a working background table. Run th
 ## Cycle 19 · One launcher and one owner
 
 The updated UI owns a richer circuit and can otherwise contend for the same checkpoint. Hand it explicit competition readiness, keep the compatibility path for earlier versions, and isolate the career desk. TypeScript, 396 tests (two optional skips) and release passed on the architecture branch. On 61b46e5 with UI 8d1b9cd and these host changes, 14 integration checks and Chromium passed. The 640×360 preview showed one launcher, no pre-written slot, then You against Dara Veil. Recorded a real 0–3 result, checked both game totals, seven settled matches and Cinder Arch Masters vs Mei Arden before and after reload. The new badge fit the round. At 390×844 worker retry, quota retry, Leave fixture, exhibition and resume passed, with one HUD. The first recovery assertion assumed the old menu suppressed Restart match. The UI instead allows restarting an unscored attempt and separately confirms leaving a fixture. The test now checks that contract. Next ensure restarting an active fixture cannot fall back to seed zero.
+
+## Cycle 20 · A retry must not change the first server
+
+At 8815d75 a confirmed restart during a UI-managed fixture provided no new seed. The host now resolves the registered observer's active ID through fixtureSeed in that case. Explicit seeds take precedence and the exhibition default returns after unbinding. Reject malformed seed values before they reach WASM. Cover all 32 component combinations and verify that invalid requests cannot displace a pending valid reset.
+
+The branch passed npm test with 399 passes and two optional skips plus npm run release with the bundle size advisory. On the cycle 19 full composite and the same host files, all 17 integration tests passed. The 640×360 Chromium root started and confirmed a restart of seed 4135208716 with identical opening packet, played through a 4–11, 1–11, 5–11 loss, then recorded all seven matches. Inspected the preview, result, champion and new court. Next event and reload restored the same Mei Arden quarterfinal with seed 1757905705 and an identical 39-value reset packet. Tests use a faster display clock only for unattended play. Next review the host against updated heads and check the separate career entry.
+
+### Integration report · pre-09:12 UTC
+
+Base `0b0176b849e2aee07c485124abc6f017e5689fda`. Local Git composite `6276c3bf927e4123acfc33968c377f2514939479`. Each row is a tested revision, in composition order. CI links refer to the exact head when sampled. Code cycle counts are distinct implementation/test commits linked by PR ledger rows. #40, #42, #48 and #49 have a synchronization merge after the last linked implementation. No PR was merged in this review.
+
+| Rank | PR | Head | Code cycles | CI run |
+|---:|---:|---|---:|---|
+| 1 | #18 | `32eb5798d0fa9857daeb64f770d88d99586963d0` | 22 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923482819) |
+| 2 | #1 | `a7753ba45a8c9a9ccfc66cd25d94dbed78198400` | 18 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51922946598) |
+| 3 | #2 | `29a7d7ba798d736ee5d43ac9016bd6974be192a1` | 25 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923324150) |
+| 4 | #32 | `0aa1013623621aaf78c9c69bf03cf7d7e9f9ee61` | 15 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923480307) |
+| 5 | #4 | `aca13d9698d2a056917a939641bfd27fb6016988` | 32 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923514968) |
+| 6 | #33 | `ee58dff98af52652b7578e210799d771ce7011a9` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923224550) |
+| 7 | #43 | `8d23452913148f438081eeacc41f2106ac65a6b5` | 15 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925462673) |
+| 8 | #54 | `e5c7139c8743d76cb1fb54b831964fdf4f467118` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924478160) |
+| 9 | #48 | `5022c20068dc0f98635047d1925b40dcc2eeb605` | 7 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924158214) |
+| 10 | #42 | `d253b6447c52a53db5aa16a26201f96144386b87` | 7 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923915277) |
+| 11 | #44 | `f7fce29a9f084d42ce817ea8a4efc6f6869d5cc7` | 11 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925340628) |
+| 12 | #45 | `a05db6b1702f59465a434ada13f30e112686260e` | 16 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925311085) |
+| 13 | #51 | `7584eea69be4e1671036591ba271dc8fbc5e5043` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924241014) |
+| 14 | #47 | `807c11cdb3e8897ec6ddb9766b5b4efe02385d35` | 16 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925065912) |
+| 15 | #46 | `e921cffa805749c686d9d54e0211042a6ea3ab83` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925543091) |
+| 16 | #40 | `cc388b9a979572fd964b8c013c000ed7d9d5cf7f` | 11 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923884902) |
+| 17 | #50 | `8a5400902b66a7581fac1bf3bac02038a5040e2f` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924230149) |
+| 18 | #52 | `4f15f7df45844707bdfb9d913a8b295c884aa040` | 12 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925206077) |
+| 19 | #49 | `b39ce138b9d7d3b6e1b0d728ca4cda6f2cae1bd2` | 10 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924181183) |
+| 20 | #55 | `9b0cdc4f95ecb37116b161916b1b22859005060d` | 21 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924565753) |
+| 21 | #41 | `30207ac191590b52976f871842c7a924c5d159e4` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923883391) |
+| 22 | #53 | `8d1b9cd6a02572d2bd98f63a89f4cc9e6764564f` | 13 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924692403) |
+
+The gameplay path depends on both #18 and #1. #4 depends on authoritative fixtures, #53 enables the full preview and the host supplies fixture-aware reset. Rerun input and contact checks after the simulation and controls changes. The table is an audit record. Verify each current head against its tested revision before release.
+
+The separate two-head grip probe on `d6701af` completed again under the original browser scheduling after raising only its software-renderer timeout. Each of 1280×720, 844×390 and 390×844 completed 181 frames, 218 rally samples, zero misses, and both tick-568 gaps below 8e-16 m.
+
+**Service follow-up for the AI and engine owners.** The #43 sampler on the AI/engine pair measured 7 clean returns from 72 short-direction serves. I tested an independent 1,050-command grid against the current integrated WASM. Five lateral aims (−0.90 to +0.90), seven depths (−0.90 to +0.90), six powers (0.10 to 0.85) and five spins (−1 to +1), uniformly spaced, with a single serve command on tick 41 and cycling even seeds 0–62. Replayed the post-bounce packet without the receiver using the native ball integrator. Zero unopposed double bounces on the receiving half. For the +0.90 depth group, 42 return contacts were at or below net height plus one ball radius. Their first impacts were 37 own-half and 5 net. Launch elevations ranged from 1.78° to 5.26°. A diagnostic fixed-speed sweep at 0.125° intervals, preserving azimuth, position and spin, found first clean landings from 8.5° to 19.5°, median 13.44°. This variation rules out treating a single elevation as universal. No runtime coefficients changed. With an additional 360 directional probes, all 1,404 directly comparable first surfaces and tick deltas agreed between native replay and WASM. Six samples lacked an uninterrupted first-surface comparison.
+
+On this peer composite npm ci, native Clang CMake, release, parity (2,400 ticks, 24 events, three points and zero delta), release replay (4,806 samples), the six reference service checks and the four release view checks passed. The default suite had 614 passes and seven skips. The keyboard check served at 161, struck at 256 and 457 and scored at 685. The broadcast branch moved after capture. Retest its newer head separately.

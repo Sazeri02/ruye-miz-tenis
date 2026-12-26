@@ -26,6 +26,20 @@ interface Session {
 }
 export type TournamentFactory = (root: HTMLElement, actions: Actions) => Session
 
+export interface TournamentAPI {
+  openTournament?: TournamentFactory
+  tournamentModule?(root: HTMLElement): { readonly activeMatchId: string | null } | undefined
+  fixtureSeed?(id: string): number
+}
+
+// An explicit launch seed takes precedence. A UI retry during a match must
+// reuse that draw's opening. After leave(), there is no observer binding.
+export function restartSeed(api: TournamentAPI | undefined, root: HTMLElement, requested?: number) {
+  if (requested !== undefined) return requested
+  const id = api?.tournamentModule?.(root)?.activeMatchId
+  return id ? api?.fixtureSeed?.(id) : undefined
+}
+
 export function installMatchMenu(ctx: StudioContext, actions: Actions,
   install: (ctx: StudioContext, options?: object) => StudioModule,
   open?: TournamentFactory): StudioModule {

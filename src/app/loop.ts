@@ -19,7 +19,13 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
     },
     // UI may request a rematch while iterating frame hooks. Reset only
     // between frames, so every module observes the same match boundary.
-    restart(nextSeed = seed) { restartSeed = nextSeed },
+    restart(nextSeed = seed) {
+      // Do not let WebAssembly's i32 conversion silently alias another fixture.
+      if (!Number.isInteger(nextSeed) || nextSeed < 0 || nextSeed > 0xffffffff) {
+        throw new RangeError('Expected an unsigned 32-bit match seed')
+      }
+      restartSeed = nextSeed
+    },
     advance(ms: number) {
       if (restartSeed !== undefined) {
         state = engine.reset(restartSeed)

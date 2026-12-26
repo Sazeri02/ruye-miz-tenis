@@ -16,6 +16,27 @@ try {
   page.on('pageerror', e => errors.push(e.message))
   page.setDefaultTimeout(90000)
 
+  // Record the input and first public packet of each reset without changing
+  // the original call, memory, result, engine or background worker.
+  await page.route('**/wasm/studio.mjs', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      import init from './studio.mjs?observed'
+      export default async function (...args) {
+        const game = await init(...args)
+        if (typeof window === 'undefined') return game
+        window.resets = []
+        const reset = game._tt_reset
+        game._tt_reset = seed => {
+          const pointer = reset(seed)
+          const offset = pointer / 8
+          window.resets.push({ seed, packet: Array.from(game.HEAPF64.slice(offset, offset + 39)) })
+          return pointer
+        }
+        return game
+      }`
+  }))
+
   // Accelerate only the display clock during the unattended match. Supply
   // Space through keyboard events when the actual score overlay cues a serve.
   await page.addInitScript(() => {
@@ -52,7 +73,7 @@ try {
   }
   const circuit = button('Tournament')
   const slot = () => page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1'))?.events)
-  async function fixture() {
+  async function fixture(count = 2) {
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     const event = page.locator('.tt-event').filter({ hasText: /Best of 5/i })
     await event.waitFor()
@@ -60,7 +81,13 @@ try {
     assert.equal(names.length, 2)
     assert.equal(names[0], managed ? 'You' : 'Player 1')
     assert.notEqual(names[1], 'Player 2')
-    return { event: await event.getAttribute('title') || await event.innerText(), names }
+    await page.waitForFunction(n => window.resets?.length >= n, count)
+    const resets = await page.evaluate(() => window.resets)
+    assert.equal(resets.length, count)
+    const { seed, packet } = resets.at(-1)
+    assert.ok(Number.isInteger(seed) && seed > 0 && seed <= 0xffffffff)
+    assert.equal(packet[2], 0)
+    return { event: await event.getAttribute('title') || await event.innerText(), names, seed, packet }
   }
   await page.goto(server.resolvedUrls.local[0])
   await menu()
@@ -74,6 +101,13 @@ try {
   }
   await button(managed ? 'Start circuit' : 'Start tournament').click()
   const first = await fixture()
+  if (managed) {
+    await menu()
+    await button('Restart match').click()
+    await page.getByRole('dialog', { name: 'Restart match?' }).getByRole('button', { name: 'Restart match' }).click()
+    assert.deepEqual(await fixture(3), first)
+    assert.deepEqual(await slot(), [[]])
+  }
   await page.evaluate(() => { window.playFixture = true })
   await page.getByRole('dialog', { name: /wins/ }).waitFor({ timeout: 240000 })
   const games = (await page.locator('.tt-games').allTextContents()).map(Number)
@@ -94,7 +128,8 @@ try {
   assert.equal((await slot())[0].length, 7)
   await capture('settled')
   await nextAction.click()
-  const next = await fixture()
+  const next = await fixture(managed ? 4 : 3)
+  assert.notEqual(first.seed, next.seed)
   assert.notEqual(first.event, next.event)
   await capture('next')
   await page.reload()
@@ -104,7 +139,8 @@ try {
   const restored = await fixture()
   assert.deepEqual(restored, next)
   assert.deepEqual(errors, [])
-  console.log({ first, games, next, restored })
+  const describe = ({ event, names, seed }) => ({ event, names, seed })
+  console.log({ first: describe(first), games, next: describe(next), restored: describe(restored) })
 } finally {
   await browser?.close()
   await server.close()
