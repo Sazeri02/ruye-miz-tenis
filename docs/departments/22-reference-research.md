@@ -468,3 +468,12 @@ All 360 points and completed packets matched. The centre-height alternative
 adds one short case, trial 354, to the 24 point-height cases. Both median
 launch changes stand. Next, examine blade orientation and surface velocity
 in the two low-contact groups.
+
+## Service study 08 · Measure the receiving surface
+
+The angle sweep held the ball spin fixed and did not describe the paddle.
+Measured the actual contact normal and local blade motion during native
+replay. All 360 hits were full-face contacts. Trial 112 had a +2.03°
+normal and 0.33 m/s upward blade speed. Trial 312 had −4.97° and 1.84 m/s.
+A deliberately shifted tick failed validation. Next, verify an actual
+low serve through browser input and check the reference timing bounds.

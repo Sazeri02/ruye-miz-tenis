@@ -24,7 +24,9 @@ std::istream& operator>>(std::istream& in, Vec3& v) {
 
 int main() {
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
-    std::cout << std::setprecision(12) << "id,tick,point_y,centre_y,offset_ms\n";
+    std::cout << std::setprecision(12)
+              << "id,tick,point_y,centre_y,offset_ms,normal_deg,blade_vy,blade_vz,"
+                 "slip_y,face_weight,swing_tick,power,spin\n";
     std::string line;
     int last = -1;
     while (std::getline(std::cin, line)) {
@@ -43,10 +45,16 @@ int main() {
         engine::Components c;
         Snapshot s{}, before{};
         Events events{};
+        unsigned swingTick = 0;
+        InputCommand command{};
         engine::initialize(s, c, seed);
         while (s.tick < tick) {
             before = s;
             if (!engine::tick(s, c, s.tick == 28 ? serve : InputCommand{}, events)) return 3;
+            if (c.command[1].swing) {
+                swingTick = s.tick;
+                command = c.command[1];
+            }
         }
         if (events.count != 1 || events.items[0].kind != Kind::paddle ||
             events.items[0].side != 1 || !near(events.items[0].position, point) ||
@@ -60,8 +68,17 @@ int main() {
         const auto& centre = hit.outgoing.position;
         if (std::abs(std::hypot(centre.x-point.x, centre.y-point.y, centre.z-point.z)
                      - ball::radius) > 1e-8) return 7;
+        using namespace tt::ball;
+        const auto incoming = flight(before.ball, hit.time);
+        const auto n = hit.normal;
+        const auto u = incoming.velocity + cross(incoming.spin, n * -radius)
+                       - hit.surfaceVelocity;
+        const auto slip = u - n * dot(u, n);
+        const auto elevation = std::atan2(n.y, std::hypot(n.x, n.z)) * (180 / std::acos(-1.0));
         std::cout << id << ',' << tick << ',' << hit.point.y << ',' << centre.y
-                  << ',' << 1000 * hit.time << '\n';
+                  << ',' << 1000 * hit.time << ',' << elevation << ',' << hit.surfaceVelocity.y
+                  << ',' << hit.surfaceVelocity.z << ',' << slip.y << ',' << hit.faceWeight
+                  << ',' << swingTick << ',' << command.power << ',' << command.spin << '\n';
     }
     return !std::cin.eof() || last < 0;
 }

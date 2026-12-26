@@ -163,3 +163,30 @@ the sphere centre adds trial 354, with point Y 0.933108 m and centre Y
 0.931689 m. This makes 21 short low returns onto the receiver's half
 and four deep low returns to the floor. Neither median nearest launch
 adjustment changes. Discard partial CSV on any failed consistency check.
+
+## Receiving blade at impact
+
+The same observer records the last receiver swing command, model surface
+velocity at contact and upward elevation of the outward contact normal.
+`offset_ms` is the offset within the receiving tick. `slip_y` is the
+vertical component of estimated tangential ball surface velocity relative
+to the blade, in m/s. It uses the free-flight state at the contact offset.
+It is a diagnostic estimate because the swept solver interpolates the
+short trajectory. Command power and spin are dimensionless.
+
+All 360 contacts had a full rubber-face weight, with no rim weighting.
+Among the 21 short low cases selected by centre height, eight commands
+had power 0.27 and spin −0.18 and the remaining 13 had power near 0.779.
+All four deep low cases used power near 0.779. The median gap from the
+receiver's command tick to the contact tick was 17 ticks in each group.
+There is a useful distinction between the two seed-zero probes.
+
+| Trial | Swing tick | Hit tick | Normal elevation | Blade Y speed | Blade Z speed | Estimated vertical slip |
+|---|---|---|---|---|---|---|
+| 112 | 343 | 360 | +2.03° | +0.33 m/s | +2.30 m/s | −4.52 m/s |
+| 312 | 278 | 295 | −4.97° | +1.84 m/s | +3.58 m/s | −3.90 m/s |
+
+In the short case an upward normal alone did not ensure clearance.
+In the deep case a downward normal still produced an overshoot. Inspect
+the upward blade speed and incoming velocity with the normal rather
+than treating a face angle as an outgoing ball angle.
