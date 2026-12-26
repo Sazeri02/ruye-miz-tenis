@@ -296,3 +296,21 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `);
   };
 }
+
+// On the compact paths the character skips comb generation. Match
+// average absorption on the vertex paint without another fragment path.
+export function applyCompactHair(material: MeshStandardMaterial, moisture: { value: number }) {
+  material.customProgramCacheKey = () => 'studio.hair.compact.v1';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.studioMoisture = moisture;
+    shader.vertexShader = 'uniform float studioMoisture;\n' + shader.vertexShader
+      .replace('#include <color_vertex>', /* glsl */ `
+        #include <color_vertex>
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+          float stubble = smoothstep(0.075, 0.16, vColor.r);
+          float damp = studioMoisture * studioMoisture;
+          vColor.rgb *= 1.0 - 0.174 * damp * (1.0 - 0.5 * stubble);
+        #endif
+      `);
+  };
+}

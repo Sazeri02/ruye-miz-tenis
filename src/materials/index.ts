@@ -2,7 +2,7 @@ import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
 import { applyCompactPortrait } from './portrait';
 import { applyPaintedEye } from './iris';
-import { applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
+import { applyCompactHair, applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -176,6 +176,8 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
         if (!groomed) material.anisotropy = 0.74;
         if (vertexColors) applyHairFlow(material, moisture, groomed);
       } else material.anisotropy = 0;
+    } else if (!uv && kind === 'hair' && vertexColors) {
+      applyCompactHair(material, moisture);
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
       const maps = textures.get(kind)!;

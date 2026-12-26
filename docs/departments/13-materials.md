@@ -338,3 +338,7 @@ Reduce the indirect diffuse contribution inside the recessed ear bowl. Pack the 
 ## Combed portraits 6 · continuous face weights
 
 Comparing compact skin response exposed a regression. On the continuous mesh the neck can be the first joint even when the head carries all the weight in the second slot. Resolve the summed head influence over all four slots and weight the masks accordingly. Mean positive red minus green over x320–619, y300–399 on the winner changed by −0.277 high and −0.002 medium before the fix, then +1.746 high and +2.009 medium under saturation. Low matched medium byte-for-byte at saturation. Added a browser assertion on the response sign and magnitude. Type checking, 56 tests, six views and 390×844 touch entry (ticks 112 to 256, 312×675 buffer) passed without browser errors. Next match the compact hair absorption to the visible wet response.
+
+## Combed portraits 7 · compact hair
+
+The compact grooms kept the same color in the normal and saturated winner. Match the average high-quality absorption at vertices and preserve the standard fragment shader. At full activity the crown red mean moved from 49.99 to 44.96 against 44.92 on high. Low and medium matched byte-for-byte and high was unchanged. Added a paired browser check on signed cheek and hair changes at the same native tick. Type checking and 58 material tests passed. Inspected the touch game (390×844 at ticks 112 to 256), the alternate reaction and both moisture states across the three tiers. Next run all integrated browser assertions, then recheck after branch synchronization.
