@@ -38,7 +38,7 @@ export function playerStep(draw: Tournament, playerId: string): PlayerStep {
   return { kind: 'otherTables', fixtures }
 }
 
-const running = new WeakSet<Tournament>()
+const running = new WeakMap<Tournament, { signal?: AbortSignal }>()
 
 /**
  * Stop at the next human fixture, or finish the event after elimination.
@@ -48,8 +48,11 @@ export async function advanceToPlayer(
   draw: Tournament, playerId: string, resolve: OtherTable,
   options: { signal?: AbortSignal, onRecorded?: (draw: Tournament) => void } = {},
 ): Promise<Exclude<PlayerStep, { kind: 'otherTables' }>> {
-  if (running.has(draw)) throw new Error('Tournament already advancing')
-  running.add(draw)
+  const previous = running.get(draw)
+  if (previous && !previous.signal?.aborted) throw new Error('Tournament already advancing')
+  // A cancelled task may still be unwinding when the menu immediately retries.
+  const operation = { signal: options.signal }
+  running.set(draw, operation)
   try {
     for (;;) {
       options.signal?.throwIfAborted()
@@ -62,7 +65,7 @@ export async function advanceToPlayer(
       options.onRecorded?.(draw)
     }
   } finally {
-    running.delete(draw)
+    if (running.get(draw) === operation) running.delete(draw)
   }
 }
 

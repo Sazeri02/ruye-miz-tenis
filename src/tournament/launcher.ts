@@ -107,7 +107,8 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     notify()
     try {
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
-        signal: operation.signal, onRecorded: checkpoint,
+        signal: operation.signal,
+        onRecorded() { checkpoint(); notify() },
       })
       operation.signal.throwIfAborted()
       live()

@@ -197,3 +197,26 @@ test('a new season requires a complete circuit and a successful replacement writ
   expect(session.tour!.events).toHaveLength(1)
   expect(storage.getItem(key)).toBe(session.tour!.save())
 })
+
+test('immediate retry after cancelling a background job does not race the old operation', async () => {
+  const { root, actions } = setup()
+  const storage = memory()
+  const tour = new Tour('p1', field(6), spec.startsAt, 5)
+  const key = 'in-flight'
+  storage.setItem(key, tour.save())
+  let calls = 0
+  const session = openTournament(root, actions, {
+    storage, key, otherTable: async () => {
+      if (++calls === 1) return new Promise(() => {})
+      return [[11, 5], [11, 2], [11, 4]]
+    },
+  })
+  const first = session.resume()
+  await Promise.resolve()
+  session.leave()
+  const second = session.resume()
+  await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(second).resolves.toMatchObject({ ids: ['p1', 'p4'] })
+  expect(session.tour!.current.results).toHaveLength(2)
+  expect(calls).toBe(3)
+})

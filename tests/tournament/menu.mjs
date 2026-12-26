@@ -129,7 +129,26 @@ try {
             throw Error('Incorrect score identity')
           }
           winners.push(winner)
-          await session.resume()
+          // Cancel on the first saved rival result. Start the retry before the
+          // cancelled task has unwound, then check both outcomes independently.
+          if (session.tour.events.length === 1 && winners.length === 1) {
+            const root = document.getElementById('app')
+            let retry
+            function interrupt() {
+              if (session.phase !== 'preparing' || session.tour.current.results.length !== 2) return
+              root.removeEventListener('tournamentchange', interrupt)
+              session.leave()
+              retry = session.resume()
+            }
+            root.addEventListener('tournamentchange', interrupt)
+            try { await session.resume() } catch (error) {
+              if (error.name !== 'AbortError') throw error
+            }
+            if (!retry) throw Error('Missing rival checkpoint')
+            await retry
+          } else {
+            await session.resume()
+          }
         }
         return {
           winners, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
