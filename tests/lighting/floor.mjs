@@ -28,6 +28,14 @@ try {
     console.log(JSON.stringify({ tier, y, peak: Math.max(...gradient), contrast: y.at(-1) - y[0] }))
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + tier + '.png' })
   }
+  await page.goto(server.resolvedUrls.local[0] + 'tests/lighting/court.html?view=deck&court=cool&render=low')
+  const deck = page.locator('canvas[data-deck]')
+  await deck.waitFor({ timeout: 60000 })
+  const [back, front] = JSON.parse(await deck.getAttribute('data-deck'))
+  console.log('deck', back, front)
+  assert(back[0] - front[0] >= 2 && back[1] - front[1] >= 2, 'missing stronger bank')
+  assert(back.at(-1) === 0 && front.at(-1) === 0, 'unbounded footprint')
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'deck.png' })
   const [low, medium, high] = samples
   const distance = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
   assert(distance(low, medium) < 5)

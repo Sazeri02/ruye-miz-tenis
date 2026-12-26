@@ -23,7 +23,8 @@ export function contactShadows(parent: Group) {
     uniforms: {
       linearTarget: { value: false },
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
-      tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
+      projection: { value: [height / (height - TABLE.height), railX * TABLE.height / (height - TABLE.height)] },
+      keyShare: { value: 0.65 },
       soles: { value: feet.soles },
       pivot: { value: feet.pivot },
       bodies: { value: feet.bodies },
@@ -70,7 +71,8 @@ export function contactShadows(parent: Group) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
-      uniform vec2 tableScale;
+      uniform vec2 projection;
+      uniform float keyShare;
       uniform vec2 halfTable;
       uniform bool linearTarget;
       varying vec3 vProfile;
@@ -92,10 +94,18 @@ export function contactShadows(parent: Group) {
       void main() {
         // Negative opacity selects the static, broad rectangular table penumbra.
         if (vProfile.z < 0.) {
-          vec2 distanceOutside = abs(vProfile.xy) * tableScale - tableScale + vec2(.49, .58);
+          vec2 distanceOutside = abs(vSurface.xz) - halfTable + vec2(.04, .08);
           float sdf = length(max(distanceOutside, 0.)) + min(max(distanceOutside.x, distanceOutside.y), 0.);
           float edge = 1. - smoothstep(-.28, .48, sdf);
-          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * edge));
+          // The two overhead banks project the deck towards opposite
+          // sidelines. Approximate lens spread along the long and short
+          // axes independently, preserving a broad ambient component.
+          vec2 slab = halfTable * projection.x;
+          vec2 dx = abs(vSurface.x + vec2(projection.y, -projection.y)) - slab.x;
+          vec2 across = 1. - smoothstep(vec2(-.17), vec2(.17), dx);
+          float along = 1. - smoothstep(-.56, .56, abs(vSurface.z) - slab.y);
+          float banks = mix(across.y, across.x, keyShare) * along;
+          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * mix(edge, banks, .42)));
           return;
         }
         float r2 = dot(vProfile.xy, vProfile.xy);
@@ -170,8 +180,10 @@ export function contactShadows(parent: Group) {
     setMapped(mapped: boolean) {
       hasMap = mapped
       previous[0] = NaN
+      // A real depth pass already accounts for the shadow of the key.
+      material.uniforms.keyShare.value = mapped ? 0.38 : 0.65
       geometry.setDrawRange(0, indices.length)
-      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.236 : -0.29)
+      quad(12, 0, 0, TABLE.width / 2 + 0.49, TABLE.length / 2 + 0.75, mapped ? -0.236 : -0.29)
       upload(profile)
     },
     frame(state: Snapshot) {

@@ -284,3 +284,23 @@ if (mode === 'probe' && new URLSearchParams(location.search).has('boards')) {
   const peak = Math.max(...pixels.filter((_, i) => i % 4 === channel))
   canvas.dataset.band = String(peak)
 }
+if (mode === 'deck') {
+  camera.position.set(0, 0.46, 4.35)
+  camera.lookAt(0, 0.27, 0)
+  camera.fov = 25
+  camera.updateProjectionMatrix()
+  const contacts = scene.getObjectByName('Contact shadows')!
+  const read = () => {
+    present()
+    return [-1, 1].map(sign => [0.84, 0.96, 1.08, 1.2, 1.32].map(x => {
+      const [r, g, b] = sample(sign * x, 0, 0.12)
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }))
+  }
+  contacts.visible = false
+  const clear = read()
+  contacts.visible = true
+  const cast = read()
+  canvas.dataset.deck = JSON.stringify(cast.map((edge, i) =>
+    edge.map((v, j) => Math.round((1 - v / clear[i][j]) * 100))))
+}
