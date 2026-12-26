@@ -828,3 +828,14 @@ decided the point. The shorter diagnostic packet occupied at most
 five slots, with identical winners, scores, phases and award kinds for
 all 182 successful full-packet calls. This does not complete rejected
 physics. Next, test the actual pre-impact rules state on seed 19.
+
+## Scoring pressure 03 · Test the failed rally's own rules
+
+Prepared match-point contexts did not establish what the rules
+could see at the original failure. Captured the rejected tick using
+the native observer, then evaluated a copy of the rules only.
+The last accepted event was a side-0 bounce at tick 47612. Player
+0 was next at 4–4 in game three. The second provisional event would
+give player 1 the point, but nothing was committed. The successful
+seed 4 control match remained identical. Next, count actual packet
+occupancy in completed native and QA runs.

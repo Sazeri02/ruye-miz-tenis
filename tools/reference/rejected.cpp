@@ -41,7 +41,33 @@ bool watch_contacts(const Snapshot& before, Snapshot& after,
 bool watch_rally(const Snapshot& before, Snapshot& after,
                  Components& world, Events& out) noexcept {
     const bool ok=run_rally(before,after,world,out);
-    if (!ok) std::fprintf(stderr,"rally rejected tick %u with %d events\n",after.tick,out.count);
+    if (!ok) {
+        std::fprintf(stderr,"rally rejected tick %u with %d events\n",after.tick,out.count);
+        // Inspect a copy only. These records are uncommitted and cannot
+        // advance the match. A failed physics call has no valid final pose.
+        auto rules=world.rules;
+        auto snapshot=before;
+        snapshot.tick=after.tick;
+        if (rules.phase()!=match::Phase::Playable || out.count<2 ||
+            out.items[0].kind!=Kind::paddle ||
+            out.items[0].side!=static_cast<int>(rules.nextHitter())) return ok;
+        std::fprintf(stderr,"Prior score %d-%d games %d-%d, next hitter %d\n",
+            before.score[0],before.score[1],before.games[0],before.games[1],
+            int(rules.nextHitter()));
+        for (int i=0; i<out.count; ++i) {
+            Events step{};
+            step.items[step.count++]=out.items[i];
+            const auto result=match::consumeContacts(rules,snapshot,step,nullptr,
+                match::Flight::Unknown,match::View::FollowA);
+            if (!result.ok()) break;
+            if (result.last.rallyEnded()) {
+                std::fprintf(stderr,"Diagnostic only: event %d implies player %d, "
+                    "score %d-%d games %d-%d\n",i+1,int(result.last.winner),
+                    snapshot.score[0],snapshot.score[1],snapshot.games[0],snapshot.games[1]);
+                break;
+            }
+        }
+    }
     return ok;
 }
 } // namespace tt::engine
