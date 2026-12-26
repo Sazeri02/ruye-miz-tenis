@@ -1,6 +1,6 @@
 # Player controls
 
-The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field is signed from backspin to topspin. Native code decides contact, timing tolerance and outcome.
+The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field requests less or more topspin with values from -1 to +1. A negative request does not guarantee reversed ball rotation. Native code decides contact, timing tolerance and outcome.
 
 | Intent | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
@@ -141,3 +141,7 @@ At 6d426f4 a connected idle pad in slot zero suppressed an entire slot-one servi
 ### Iteration 26 · Service reliability, cycle 11
 
 At 770e57e two equally pressed triggers masked one another when the menu closed. Releasing one leaked +0.4 spin to the engine without a new pull. Rearm both independently at the configured dead zone. In Chromium with the real Wasm release, the same sequence now sent zero. One legal keyboard serve and one slot-one gamepad serve reached rally with spin -1 in separate runs. Both release orders, independent fresh pulls, all 48 controls tests and both builds passed. Next measure whether the signed service command yields distinct spin directions at native contact.
+
+### Iteration 27 · Service reliability, cycle 12
+
+The previous real-engine diagnostic compared only longitudinal depth and left targeting fields held after release. Use the app decoder, send a single command followed by neutral steps, and measure post-paddle spin, lateral placement and depth for 135 trials. Run `node tests/controls/depth.mjs` in the assembled release. With engine 5026727 and architecture 1d85306, all 45 matched pairs per axis responded in order. Median separation was 0.3924 m depth, 0.6133 m lateral and 56.86 rad/s X rotation. In 0/45 cases did the -1 and +1 commands reverse rotation direction. `CONTROLS_REQUIRE_REVERSAL=1` reproduces that native limitation. At neutral aim and 180 ms, rotation was -51.93, -80.74 and -109.54 rad/s. Communicate to the engine team via the integration report. The release and Chromium keyboard, menu and second-slot entry checks passed. Next evaluate timing arbitration for mixed keyboard and polled gamepad input.
