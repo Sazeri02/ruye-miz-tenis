@@ -78,7 +78,8 @@ try {
   assert.ok(metrics.ball.peak > 190 && Math.abs(metrics.ball.peak - metrics.ball.oldPeak) < 2);
   const fault = Boolean(process.env.DEPTH_FAULT);
   if (fault) await page.addInitScript(rejectContactOnce);
-  await page.goto(origin + '?render=high&renderAO=.55' + (fault ? '&fault=no-depth' : ''));
+  const venue = process.env.GRAPHITE ? '&venue=graphite' : '';
+  await page.goto(origin + '?render=high&renderAO=.55' + venue + (fault ? '&fault=no-depth' : ''));
   await page.waitForSelector('canvas[data-presented]');
   const info = await page.evaluate(async () => {
     const url = performance.getEntriesByType('resource').find(r => r.name.includes('/src/render/index.ts')).name;
