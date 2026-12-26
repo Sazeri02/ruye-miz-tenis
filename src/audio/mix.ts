@@ -14,7 +14,7 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
 
 export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
                           background = false, initial: Partial<Record<Channel, number>> = {}) {
-  const clock = new EventClock()
+  let clock = new EventClock()
   const master = ctx.createGain()
   const channels = { court: ctx.createGain(), crowd: ctx.createGain(), ui: ctx.createGain(), master }
   for (const name of Object.keys(channels) as Channel[]) {
@@ -22,7 +22,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
   }
   // Attenuate dry and wet together so a court mute also silences room tails.
-  const reverb = ctx.createConvolver()
+  let reverb = ctx.createConvolver()
   reverb.normalize = false
   reverb.connect(channels.court)
   for (const channel of [channels.court, channels.ui, channels.crowd]) channel.connect(master)
@@ -150,15 +150,35 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     }
   }
 
+  function stopVoices() {
+    pending = undefined
+    for (const [source, release] of voices) {
+      source.stop()
+      release()
+    }
+  }
+
+  // Suspending the AudioContext freezes scheduled starts and convolution
+  // tails in place. Keep the audience bed but discard the old exchange.
+  function clearExchange() {
+    if (disposed) return
+    stopVoices()
+    clock = new EventClock()
+    if (!ready) return
+    const ir = reverb.buffer
+    reverb.disconnect()
+    reverb = ctx.createConvolver()
+    reverb.normalize = false
+    reverb.buffer = ir
+    reverb.connect(channels.court)
+  }
+
   function dispose() {
     if (disposed) return
     disposed = true
     worker?.terminate()
     if (ready) bed.stop()
-    for (const [source, release] of voices) {
-      source.stop()
-      release()
-    }
+    stopVoices()
     for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
@@ -167,5 +187,5 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     clock.frame(tick, ctx.currentTime)
   }
 
-  return { play, frame, setVolume, dispose, get ready() { return ready }, get voices() { return voices.size } }
+  return { play, frame, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
 }

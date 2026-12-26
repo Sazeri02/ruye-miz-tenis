@@ -29,7 +29,7 @@ export function createModule(ctx: StudioContext): AudioModule {
     try {
       output ??= new AudioContext({ latencyHint: 'interactive' })
       if (output.state !== 'running') await output.resume()
-      if (disposed || output?.state !== 'running') return false
+      if (disposed || doc.hidden || output?.state !== 'running') return false
       mix ??= createMix(output, output.destination, true, volumes)
       return true
     } catch {
@@ -42,12 +42,22 @@ export function createModule(ctx: StudioContext): AudioModule {
     if (!active()) void unlock()
   }
   function visibility() {
-    if (doc.hidden) void output?.suspend().catch(() => {})
-    else if (output) void unlock()
+    if (doc.hidden) {
+      mix?.clearExchange()
+      void output?.suspend().then(() => {
+        // A quick tab switch may have returned before suspend settled.
+        if (!doc.hidden && !disposed) void unlock()
+      }).catch(() => {})
+    } else if (output) void unlock()
   }
   const gestures = ['pointerdown', 'keydown', 'touchend'] as const
   for (const name of gestures) doc.addEventListener(name, gesture, true)
   doc.addEventListener('visibilitychange', visibility)
+
+  function advance(nextTick: number) {
+    if (nextTick < tick) mix?.clearExchange()
+    tick = nextTick
+  }
 
   function click() {
     active()?.play({ cue: 'ui', tick, gain: 0.12, rate: 1, pan: 0, hard: false })
@@ -65,12 +75,12 @@ export function createModule(ctx: StudioContext): AudioModule {
       mix?.setVolume(channel, volumes[channel])
     },
     event(event, state) {
-      tick = event.tick
+      advance(event.tick)
       const sound = court.event(event, state)
       if (sound) active()?.play(sound)
     },
     frame(state) {
-      tick = state.tick
+      advance(state.tick)
       const sink = active()
       if (sink) {
         court.step(state, sink.play)

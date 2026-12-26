@@ -106,3 +106,12 @@ BufferSource connected to a running AudioContext.
    still deliver a late batch. The build, 17 standalone and 22 composite
    tests, rendered exchange and production keyboard serve passed. Next
    examine whether suspended audio resumes stale reactions.
+10. A simulated document visibility change left a 2.35 s reaction queued
+    across suspension. Stop transients, remove pending crowd work and reset
+    the room history and clock on hide or tick rewind. Keep the audience bed
+    and volumes. Visibility rerun suspended and resumed with no old voices.
+    The rewind() fixture measured 0.424 peak before reset, 0.0093 ambience
+    in the gap and 0.379 after a new strike. The 17 standalone and 22
+    composite tests, builds, Chromium probes, audition and Space serve passed.
+    Next compare shoe cadence to native weight transfer on short changes
+    of direction.

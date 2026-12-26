@@ -155,3 +155,32 @@ export async function depth() {
   }
   return { near, far }
 }
+
+// Clear during an impact with a reaction queued in the future. Confirm that
+// neither the old hall tail nor a stale reaction leaks into the next exchange.
+export async function rewind() {
+  const ctx = new OfflineAudioContext(2, 48000, 48000)
+  const mix = createMix(ctx, ctx.destination, false, { crowd: 0.5 })
+  const shot = { cue: 'racket', gain: 0.6, pan: 0, hard: true, tick: 600, rate: 1 } as const
+  mix.play(shot)
+  mix.play({ ...shot, cue: 'applause' })
+  const clear = ctx.suspend(0.017).then(() => {
+    mix.clearExchange()
+    if (mix.voices) throw new Error('Stale voice after exchange reset')
+    return ctx.resume()
+  })
+  const resume = ctx.suspend(0.8).then(() => {
+    mix.play({ ...shot, tick: 1 })
+    return ctx.resume()
+  })
+  const [result] = await Promise.all([ctx.startRendering(), clear, resume])
+  mix.dispose()
+  const channel = result.getChannelData(0)
+  const peak = (from: number, to: number) => channel.subarray(from, to)
+    .reduce((p, v) => Math.max(p, Math.abs(v)), 0)
+  const before = peak(0, 800)
+  const gap = peak(1200, 38000)
+  const after = peak(38400, 40200)
+  if (!(before > 0.2 && after > 0.2 && gap < 0.02)) throw new Error(JSON.stringify({ before, gap, after }))
+  return { before, gap, after }
+}
