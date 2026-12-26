@@ -50,6 +50,8 @@ with sync_playwright() as api:
     page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
     page.keyboard.up('Space')
     page.wait_for_function('document.querySelector(".tt-cue").textContent === ""')
+    page.wait_for_function('Array.from(document.querySelectorAll(".tt-points")).some(el => Number(el.textContent) > 0)')
+    print('score', page.locator('.tt-points').all_text_contents(), 'tick', tick())
     assert not errors, errors
     print('Move pad clearance', round(gap,1), 'paused tick', start, 'restart tick 0')
     browser.close()

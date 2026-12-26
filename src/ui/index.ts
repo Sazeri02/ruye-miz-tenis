@@ -5,6 +5,8 @@ import { stakes, type Pair, type Score } from './score'
 import css from './hud.css?inline'
 
 export interface UIOptions {
+  /** Public event description, e.g. the tournament round. */
+  eventTitle?: string
   actions?: MatchActions
   names?: Pair<string>
   bestOf?: number
@@ -15,11 +17,17 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const names = options.names ?? ['Player 1', 'Player 2']
   const hud = element('div', 'tt-hud')
   const board = createBoard(names)
+  const eventBug = element('div', 'tt-event')
+  const mark = element('span', 'tt-mark', 'RMT')
+  mark.setAttribute('aria-label', 'Ruye Miz Tenis')
+  const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
+  eventBug.append(mark, eventTitle)
+  if (options.bestOf) eventBug.append(element('span', 'tt-format', 'Best of ' + options.bestOf))
   const flash = element('div', 'tt-flash')
   flash.setAttribute('role', 'status')
   flash.hidden = true
   board.board.hidden = true
-  hud.append(element('style', '', css), board.board, flash)
+  hud.append(element('style', '', css), eventBug, board.board, flash)
   ctx.root.append(hud)
   const menu = createMenu(hud, names, options.actions ?? {})
 

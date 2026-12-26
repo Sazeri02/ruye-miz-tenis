@@ -10,7 +10,7 @@ with sync_playwright() as api:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(sys.argv[1].rstrip('/') + '/tests/ui/fixture.html')
     page.wait_for_function('!!window.fixture', timeout=5000)
-    for width, height in [(1920, 1080), (1280, 720), (320, 568), (568, 320), (667, 375), (844, 390), (360, 640)]:
+    for width, height in [(1920, 1080), (1280, 720), (320, 568), (568, 320), (640, 360), (667, 375), (844, 390), (360, 640)]:
         page.set_viewport_size(dict(width=width, height=height))
         board = page.locator('.tt-board')
         rect = board.bounding_box()
@@ -22,6 +22,10 @@ with sync_playwright() as api:
         top, bottom = page.locator('canvas').evaluate('el => JSON.parse(el.dataset.table)')
         gap = max(top - rect['y'] - rect['height'], rect['y'] - bottom)
         assert gap >= 8, (width, height, gap)
+        if width == 640:
+            bug = page.locator('.tt-event').bounding_box()
+            assert bug and bug['x'] == rect['x'] and bug['y'] + bug['height'] < height * .15
+            assert rect['y'] > height * .77 and rect['x'] + rect['width'] < width * .32
         print(width, height, 'table gap', round(gap, 1))
     count = page.evaluate('''() => {
         const observer = new MutationObserver(() => {})
