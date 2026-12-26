@@ -237,3 +237,48 @@ it('flushes a pending result without requiring the next training choice', () => 
   expect(career.retryStorage()).toBe('saved')
   expect(loadCareer(storage).save?.state.wins).toBe(1)
 })
+
+it('accepts text-editor whitespace and BOM without weakening payload checks', () => {
+  const first = startCareer(player)
+  const backup = exportCareer(first)
+  const pretty = JSON.stringify(JSON.parse(backup), null, 2)
+  for (const formatted of [backup + '\n', pretty, '\uFEFF' + backup, '\n' + pretty + '\r\n']) {
+    expect(importCareer(formatted)).toEqual(first)
+    expect(() => importCareer(formatted.replace('Ana', 'Eve'))).toThrow()
+  }
+  const storage = memory()
+  saveCareer(storage, first)
+  for (const k of storage.slots.keys()) storage.setItem(k, pretty)
+  expect(saveCareer(storage, advance(first, 'spin'))).toBe('saved')
+  expect(() => importCareer(JSON.stringify({ ...JSON.parse(backup), unrelated: true }))).toThrow()
+})
+
+it('rejects sparse match arrays that would become null after serialization', () => {
+  const sparse = new Array<number>(2)
+  sparse[0] = 3
+  expect(() => result(ready(fresh()), sparse as [number, number])).toThrow('Invalid games')
+})
+
+it('round trips a century of careers with mixed exits and complete game scores', () => {
+  let save = startCareer(player)
+  for (let stop = 0; stop < 800; stop++) {
+    save = advance(advance(save, 'rest'), 'rest')
+    for (let round = 0; round < 3; round++) {
+      const won = round < stop % 4
+      const id = nextMatch(save.state)!.id
+      save = advance(save, won
+        ? { id, games: [3, 0], card: [[11, 5], [11, 4], [12, 10]] }
+        : { id, games: [0, 3], card: [[9, 11], [10, 12], [12, 14]] })
+      if (!won) break
+    }
+  }
+  const backup = exportCareer(save)
+  const restored = importCareer(backup)
+  expect(restored.state.season).toBe(101)
+  expect(restored.state.seasons).toHaveLength(100)
+  expect(restored.state.wins).toBe(1200)
+  expect(restored.state.titles).toBe(200)
+  expect(backup.length).toBeLessThan(250_000)
+  expect(exportCareer(restored)).toBe(backup)
+  expect(restored.state).toEqual(save.state)
+})

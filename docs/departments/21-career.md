@@ -73,3 +73,9 @@ The same 104-stop run yielded 13 legal plans at 94 energy, retaining all four 99
 Cycle 8 commit `78168615d6ef375a1da064f13dcd853bf94a6b65`. With an initial storage read exception followed by healthy storage, the same create/train/rest script returned unavailable/empty before this change and saved/loaded afterward. On a later action the module reopens the store and checks the complete prior action prefix before writing. Use `career.retryStorage()` to retry a pending result without spending another session or to resume a profile after an initial read failure. A conflicting offline profile remains exportable.
 
 `npm test` passed 26/26 including a cross-player conflict after reconnection, `npm run build` and native-stream Chromium recovery passed. Next, inspect score import validation with malformed records and long multi-season histories.
+
+## Cycle 10 · Backup compatibility and long-run reliability
+
+Cycle 9 commit `60b9ef56b8ebdd2b2fea4b8d8ac1e5642802365f`. Before the fix only one of four representations of an exported backup loaded. A newline, indentation or a Unicode BOM broke the outer JSON comparison. The importer now validates the original embedded history independently of the envelope layout. All four load and altered histories still fail. A sparse two-slot games array containing only a home score previously awarded a win. Both sides are now explicitly validated.
+
+`npm test` passed 29/29. A 100-season fixture (800 stops, 1,200 wins, 200 titles) restored identical state and byte-identical export below 250,000 characters. Build and native-stream Chromium recovery passed. Next, verify current tournament scheduling and interrupted bracket recovery with the latest tournament and host branches.

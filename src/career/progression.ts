@@ -174,9 +174,10 @@ export function recordResult(c: Career, result: MatchResult): Career {
   const match = nextMatch(c)
   check(match && match.id === result.id, 'No matching fixture')
   const target = (match.bestOf + 1) / 2
-  check(Array.isArray(result.games) && result.games.length === 2 &&
-    result.games.every(n => Number.isInteger(n) && n >= 0 && n <= target), 'Invalid games')
+  check(Array.isArray(result.games) && result.games.length === 2, 'Invalid games')
   const [home, away] = result.games
+  // Explicitly inspect both sides. Array.every skips holes in sparse input.
+  check([home, away].every(n => Number.isInteger(n) && n >= 0 && n <= target), 'Invalid games')
   check((home === target) !== (away === target), 'Unfinished or tied match')
   if (result.card !== undefined) validateCard(result.card, result.games)
   const won = home === target

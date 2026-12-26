@@ -31,8 +31,10 @@ export function exportCareer(save: CareerSave): string {
 
 export function importCareer(encoded: string): CareerSave {
   if (typeof encoded !== 'string') throw new Error('Invalid backup')
-  const envelope = JSON.parse(encoded)
-  if (envelope.version !== 1 || typeof envelope.data !== 'string' || checksum(envelope.data) !== envelope.checksum) {
+  // Editors may add a BOM, change outer whitespace or append a newline.
+  // The embedded history is checksummed exactly, regardless of envelope layout.
+  const envelope = JSON.parse(encoded.trim())
+  if (envelope?.version !== 1 || Object.keys(envelope).length !== 3 || typeof envelope.data !== 'string' || checksum(envelope.data) !== envelope.checksum) {
     throw new Error('Damaged or unsupported career')
   }
   const { player, actions } = JSON.parse(envelope.data)
@@ -49,7 +51,7 @@ export function importCareer(encoded: string): CareerSave {
     }
   }
   const save = { state, actions }
-  if (exportCareer(save) !== encoded) throw new Error('Unexpected career data')
+  if (JSON.stringify({ player: state.player, actions }) !== envelope.data) throw new Error('Unexpected career data')
   return save
 }
 
@@ -98,9 +100,10 @@ export function saveCareer(storage: SaveStorage, save: CareerSave): 'saved' | 'c
     const current = entries[0]!
     if (!current.save && entries.some(e => e.raw !== null)) return 'conflict'
     if (current.save) {
-      if (current.raw === encoded) return 'saved'
+      const canonical = exportCareer(current.save)
+      if (canonical === encoded) return 'saved'
       const prefix = verified.actions.slice(0, current.save.actions.length)
-      if (current.raw !== exportCareer({ state: verified.state, actions: prefix })) return 'conflict'
+      if (canonical !== exportCareer({ state: verified.state, actions: prefix })) return 'conflict'
     }
     const target = entries[1]!.slot
     storage.setItem(target, encoded)
