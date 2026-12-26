@@ -58,6 +58,22 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
     };
     aimPad.setAttribute('aria-label', 'Tap to set placement');
+    aimPad.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Home');
+    aimPad.onkeydown = e => {
+      if (!input.accepts(e.timeStamp) || e.defaultPrevented || e.isComposing ||
+          e.altKey || e.ctrlKey || e.metaKey) return;
+      const step = (v: number, d: number) => Math.max(-1, Math.min(1, v + d / 3));
+      switch (e.key) {
+        case 'ArrowLeft': aim = { ...aim, x: step(aim.x, -1) }; break;
+        case 'ArrowRight': aim = { ...aim, x: step(aim.x, 1) }; break;
+        case 'ArrowUp': aim = { ...aim, y: step(aim.y, 1) }; break;
+        case 'ArrowDown': aim = { ...aim, y: step(aim.y, -1) }; break;
+        case 'Home': aim = neutral(); break;
+        default: return;
+      }
+      e.preventDefault();
+      sync();
+    };
     aimPad.onpointerdown = e => {
       if (e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();

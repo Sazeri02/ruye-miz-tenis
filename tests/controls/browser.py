@@ -131,6 +131,14 @@ with sync_playwright() as pw:
     place.tap()
     expect(place).to_have_attribute("aria-description", "Centre, middle distance")
     expect(page.locator(".tt-touch-target")).to_have_count(0)
+    place.focus()
+    for key in ["ArrowLeft", "ArrowLeft", "ArrowUp", "ArrowUp"]:
+        page.keyboard.press(key)
+    expect(place).to_have_attribute("aria-description", "Left, deep")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX < -0.7")
+    page.keyboard.press("Home")
+    expect(place).to_have_attribute("aria-description", "Centre, middle distance")
+    expect(out).to_have_text("1 strokes")
     # Browser API double. Check the integrated polling path without physical hardware.
     page.evaluate("""() => {
         window.pad = { index: 0, id: 'test', mapping: 'standard', connected: true,
