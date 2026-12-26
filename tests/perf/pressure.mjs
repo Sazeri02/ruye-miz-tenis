@@ -1,8 +1,9 @@
 import { FrameProfiler, tickProgress, readMeshResources, readPerformance, createModule } from '../../src/perf/index.ts';
+import { assess } from './verdict.ts';
 import { WebGLRenderer } from 'three';
 
-export async function measureGame(canvas, samples) {
-  const steady = new FrameProfiler();
+export async function measureGame(canvas, samples, target) {
+  const steady = new FrameProfiler(target);
   const raf = () => new Promise(requestAnimationFrame);
   for (let i = 0; i < Math.min(30, samples); i++) await raf();
   const firstMs = await raf();
@@ -42,7 +43,7 @@ export async function measureGame(canvas, samples) {
     const capture = readPerformance(canvas);
     if (!capture?.intervalMs || !capture.calls) throw Error('Missing active studio capture');
     const summary = steady.report();
-    return {
+    const observed = {
       first, last, maxBatch, progress: tickProgress(firstMs, first, lastMs, last), steady: summary.intervalMs,
       late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: capture.calls,
       simulation: capture.simulationMs, longTasks,
@@ -51,6 +52,7 @@ export async function measureGame(canvas, samples) {
       buffer: [canvas.width, canvas.height],
       heapDeltaBytes: heapStart == null || heapEnd == null ? null : heapEnd - heapStart,
     };
+    return { ...observed, verdict: assess(target, observed) };
   } finally {
     observer?.disconnect();
     document.removeEventListener('visibilitychange', invalidate);

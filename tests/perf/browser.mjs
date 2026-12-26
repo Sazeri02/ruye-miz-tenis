@@ -15,9 +15,13 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0, header
 let browser;
 try {
   const requireRally = process.env.REQUIRE_RALLY === '1';
+  const gate = process.env.PERF_GATE === '1';
+  const target = process.env.PERF_TARGET ?? 'desktop';
+  assert.ok(['desktop', 'mobile'].includes(target), 'Unknown PERF_TARGET');
+  let verdict;
   const keyboardServe = process.env.PERF_SERVE === '1';
   const adapter = existsSync('src/app/engine.ts');
-  if ((keyboardServe || requireRally) && !adapter) throw Error('Rally check requested without app engine adapter');
+  if ((gate || keyboardServe || requireRally) && !adapter) throw Error('Studio check requested without app engine adapter');
   await server.listen();
   browser = await chromium.launch({
     executablePath: process.env.CHROME ?? process.env.CHROMIUM ?? '/usr/bin/chromium',
@@ -35,10 +39,11 @@ try {
   console.log('Entry:', (await page.locator('#app').textContent())?.slice(0, 120));
   if (adapter) {
     await page.waitForSelector('#app canvas[data-tick]');
-    const game = await page.evaluate(async samples => {
+    const game = await page.evaluate(async ({ samples, target }) => {
       const { measureGame } = await import('/tests/perf/pressure.mjs');
-      return measureGame(document.querySelector('#app canvas[data-tick]'), samples);
-    }, samples);
+      return measureGame(document.querySelector('#app canvas[data-tick]'), samples, target);
+    }, { samples, target });
+    verdict = game.verdict;
     console.log('Studio', JSON.stringify(game, null, 2));
     assert.ok(game.resources?.bytes > 0);
     assert.equal(game.progress?.observed, game.last - game.first);
@@ -134,6 +139,7 @@ try {
   await control.dispose();
   await cdp.detach();
   assert.deepEqual(errors, []);
+  if (gate) assert.equal(verdict.status, 'within-measured-budgets', JSON.stringify(verdict));
 } finally {
   await browser?.close();
   await server.close();

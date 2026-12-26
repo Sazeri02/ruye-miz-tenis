@@ -1,5 +1,28 @@
 # Performance | department 24
 
+## Reproduction
+
+Use Node 22.18+ and the root toolchain. Run `npm ci`, `npm test`, and
+`npm run release`. Install playwright-core only if absent on the seed branch
+(`npm install --no-save --package-lock=false playwright-core@1.66.1`).
+Use CHROME for a custom Chromium path. From the repository root run
+
+```sh
+node tests/perf/browser.mjs
+PERF_ISOLATED=1 REQUIRE_RALLY=1 PERF_SERVE=1 node tests/perf/browser.mjs
+PERF_TARGET=desktop PERF_WIDTH=1920 PERF_HEIGHT=1080 PERF_GATE=1 node tests/perf/browser.mjs
+PERF_TARGET=mobile PERF_WIDTH=390 PERF_HEIGHT=844 PERF_GATE=1 node tests/perf/browser.mjs
+```
+
+The first command also works with the original revision-only entry. Subsequent
+examples require an integrated host, with near-side service ready for PERF_SERVE.
+The runner tests the Vite development entry with release WASM. By default
+it reports performance misses but only fails correctness assertions.
+PERF_GATE requires every measured live-app budget check to pass and fails
+on absent data. The desktop/mobile selector controls test thresholds only.
+Always record the actual device, GL renderer, viewport and sample count.
+A narrow desktop browser is not evidence of mobile hardware performance.
+
 ## Proposed acceptance budgets
 
 Target | Hz | Frame interval p95 | JS callback p95 | GPU p95 | Simulation per frame p95 | Draw calls p95 | Triangles p95
@@ -251,3 +274,20 @@ delta and 560/600 zero-duration batches, p95 100 µs. Isolated Chromium showed
 Whole-run mean costs were 1.375 and 1.518 µs/tick respectively. This improves
 measurement resolution only. The GPU extension remained unavailable.
 Next step is to report explicit target verdicts and enforce optional budgets.
+
+## Cycle 13 | optional performance gate
+
+Base 9711f79 could exit successfully despite a missed frame target without a
+combined verdict. The app check now names failed and unresolved budgets and
+excludes unavailable whole-callback and GPU timing. PERF_GATE=1 enforces that
+verdict independently of correctness tests. Unresolved simulation p95 blocks
+a passing verdict.
+
+Build, 24 tests and control run passed. Enforcing the gate on the seed correctly
+failed for missing adapter. Cycle 11 integration passed 29 tests. With 30
+samples and isolated timing, the strict desktop gate intentionally returned
+nonzero at 640×360 for 43.505 ms interval p95 vs 18.333 ms, with other measured
+budgets met. At 390×844, report-only mobile mode identified 73.18 ms interval
+p95 and at least 3 missing ticks on SwiftShader. The current live update and
+draw distributions include startup. Next isolate those samples to the same
+steady window as the frame timings.
