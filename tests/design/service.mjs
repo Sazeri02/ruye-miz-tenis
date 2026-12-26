@@ -8,7 +8,7 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false }, appType: 'custom',
 })
 try {
-  const { PlayerInput, keyboardLayout, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { PlayerInput, keyboardLayout, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
@@ -23,6 +23,23 @@ try {
     }
     player.button('keyboard', 'Space', keyboardLayout.Space, false, hold)
     return commandFor(player.sample(hold), ready)
+  }
+
+  // Standard gamepad reports pass through the real reader, including the
+  // first neutral poll required to arm shot buttons on a new controller.
+  function pad(keys, hold) {
+    const player = new PlayerInput()
+    const reader = gamepadReader(player)
+    const report = { connected: true, mapping: 'standard', index: 0, id: 'fixture',
+      buttons: Array.from({ length: 16 }, () => ({ value: 0, pressed: false })), axes: [0, 0, 0, 0] }
+    reader.poll([report], 0)
+    const buttons = { ArrowDown: 13, ArrowUp: 12, ArrowLeft: 14, ArrowRight: 15, KeyQ: 6, KeyE: 7 }
+    for (const key of keys) if (key) report.buttons[buttons[key]].value = 1
+    report.buttons[5].value = 1
+    reader.poll([report], 1)
+    report.buttons[5].value = 0
+    reader.poll([report], 1 + hold)
+    return commandFor(player.sample(1 + hold), ready)
   }
 
   function play(seed, serve) {
@@ -54,6 +71,7 @@ try {
     throw Error('Opening did not finish in 1,200 ticks at seed ' + seed)
   }
 
+  const observed = [{ band: 'inside', count: 0, returned: 0 }, { band: 'beyond', count: 0, returned: 0 }]
   const rows = []
   for (const depth of ['ArrowDown', null, 'ArrowUp']) {
     for (const trim of ['KeyQ', null, 'KeyE']) {
@@ -63,11 +81,16 @@ try {
       }
       for (const lateral of ['ArrowLeft', null, 'ArrowRight']) {
         for (const hold of [0, 120, 240, 360]) {
-          const serve = keyboard([depth, lateral, trim], hold)
+          const keys = [depth, lateral, trim]
+          const serve = keyboard(keys, hold)
+          assert.deepEqual(pad(keys, hold), serve)
           for (let seed = 0; seed < 32; seed += 2) {
             const result = play(seed, serve)
             row[result.kind]++
             if (result.kind !== 'played') continue
+            const band = observed[result.bounce <= 0.68 ? 0 : 1]
+            band.count++
+            band.returned += +result.returned
             row.inside68cm += +(result.bounce <= 0.68)
             row.contact += +result.contact
             row.returned += +result.returned
@@ -81,6 +104,7 @@ try {
     }
   }
   console.table(rows)
+  console.table(observed)
   coach.dispose()
 } finally {
   await server.close()

@@ -366,3 +366,12 @@ topspin short deliveries came back. All 1,728 official results agreed
 with the adapter. Next, check controller parity and distinguish command
 depth from actual bounce position. The AI and physics departments own
 the response.
+
+## Service review 2 · Compare controller reports and actual bounce depth
+
+Aiming short was not the same as landing short. Only 416 of 576 short
+commands landed within 68 cm, and none of those 416 came back. Beyond
+that line 750 of 1,312 came back. Added standard gamepad reports through
+gamepadReader. Commands matched the keyboard for all 108 combinations
+of placement, trim and charge. This verifies simulated hardware reports
+only. Next, capture measured service patterns and legal replies in matches.
