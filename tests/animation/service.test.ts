@@ -63,3 +63,27 @@ it.each([0, 1] as const)('lets the guide arm fold after the service grip retract
   }
   expect(sign * wrist.x).toBeGreaterThan(-0.28)
 })
+
+it('lifts the hand from rest without a hard stop at the top', () => {
+  const { animation, frame, state } = fixture()
+  const release = { x: -0.16, y: 1.02, z: 1.54 }
+  state.phase = 'ready'
+  state.ball.position = release
+  frame(0)
+  state.phase = 'rally'
+  state.tick = 30
+  animation.event!({ tick: 30, kind: 'serve', side: 0, position: release, speed: 2.2 }, state)
+  const palm = animation.rigs[0].leftArm.end
+  const point = new Vector3()
+  let y = palm.getWorldPosition(point).y
+  let velocity = 0
+  for (let tick = 30; tick <= 64; tick++) {
+    frame(tick)
+    const next = palm.getWorldPosition(point).y
+    const speed = (next - y) * 240
+    expect(Math.abs(speed - velocity) * 240).toBeLessThan(65)
+    y = next
+    velocity = speed
+  }
+  expect(y).toBeGreaterThan(1.13)
+})

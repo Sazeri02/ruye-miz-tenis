@@ -391,7 +391,10 @@ export class PlayerRig {
           direction * Math.max(1.54, direction * player.position.z - 0.38) - player.position.z,
         )
       wrist.x *= direction
-      wrist.y += Math.min(age * 1.05, 0.09) - 0.044
+      // Lift away from rest and roll off the vertical speed before the
+      // arm opens laterally. A clamped ramp made both ends snap.
+      const lift = Math.max(0, Math.min(1, age / 0.12))
+      wrist.y += 0.09 * lift * lift * (3 - 2 * lift) - 0.044
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
