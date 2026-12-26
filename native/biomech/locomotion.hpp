@@ -22,6 +22,7 @@ struct Motion {
   double forwardShift{};    // shoulder-centre displacement toward net (m)
   double shiftVelocity{};   // shoulder travel relative to the root (m/s)
   double compression{};   // metres below neutral pelvis height
+  double compressionVelocity{}; // downward speed relative to the neutral stance (m/s)
   double stanceWidth{.57}; // target separation of foot centres in metres
   int plantTicks{};        // loaded stance retained through a crossover stop
   double lift{};          // ballistic vertical displacement during flight (m)

@@ -227,6 +227,35 @@ void splitFlight() {
   }
 }
 
+void pelvisResponse() {
+  double peakDrop = 0, peakRise = 0;
+  int airborne = 0;
+  for (int cue = -1; cue < 200; ++cue) {
+    Motion m{};
+    PlayerState p = athlete(2.4);
+    for (int i = 0; i < 300; ++i) {
+      InputCommand input{};
+      input.moveX = i < 110 && cue >= 32 ? 1 : 0;
+      input.swing = i == 0 && cue == -1;
+      const double start = m.compression - m.lift;
+      const double velocity = m.compressionVelocity;
+      step(m, p, 0, input, i == cue);
+      const double measured = ((m.compression - m.lift) - start) * Hz;
+      assert(std::abs(measured - m.compressionVelocity) < 1e-9);
+      const double acceleration = (measured - velocity) * Hz;
+      if (m.airborne) {
+        ++airborne;
+        assert(std::abs(acceleration - 9.81) < 1e-9);
+      }
+      peakDrop = std::max(peakDrop, acceleration);
+      peakRise = std::max(peakRise, -acceleration);
+    }
+  }
+  assert(airborne > 0 && peakDrop <= 9.810001 && peakRise <= 23.000001);
+  std::printf("vertical acceleration down %.4f, up %.4f, flight ticks %d\n",
+              peakDrop, peakRise, airborne);
+}
+
 void pressureConservation() {
   auto p = athlete();
   Motion m{};
@@ -548,6 +577,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  pelvisResponse();
   pressureConservation();
   shoulderTurn();
   strokeReserve();

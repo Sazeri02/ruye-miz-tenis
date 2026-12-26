@@ -15,6 +15,8 @@ constexpr double endLine = 1.37 + .24;
 constexpr double depth = 5.2;
 constexpr double sideline = .7625 + .24;
 constexpr double sideDepth = .55;
+constexpr double gravity = 9.81;
+constexpr double extension = 23.;
 constexpr int splitDuration = 36;
 constexpr int strokeDuration = 56;
 // Match the core's return and service poses (elapsed ticks at impact).
@@ -24,6 +26,8 @@ constexpr int plantDuration = 48;
 constexpr int landing = 10;
 constexpr int flight = 16;
 constexpr int liftOff = landing + flight;
+// Velocity over the interval just before the first ballistic sample.
+constexpr double launch = -.5 * gravity * Dt * (flight + 1);
 
 double sign(int side) { return side == 0 ? 1.0 : -1.0; }
 double square(double x) { return x * x; }
@@ -199,7 +203,9 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     m.strokeLoad = bladeSide * (.15 + .16 * power);
     m.stepIn = input.serve ? 0 : std::clamp(-s * v.z / 1.3, 0., 1.) * (.65 + .35 * power);
   }
-  if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
+  if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks &&
+      m.compressionVelocity >= launch - gravity * Dt * (splitDuration - liftOff) &&
+      m.compressionVelocity <= launch + extension * Dt * (splitDuration - liftOff))
     m.splitTicks = splitDuration;
   if (m.strokeTicks && m.splitTicks > liftOff) m.splitTicks = 0;
   if (m.splitTicks == liftOff) {
@@ -216,7 +222,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     vx = v.x;
     vz = v.z;
     const double t = (liftOff - m.splitTicks + 1) * Dt;
-    m.lift = .5 * 9.81 * t * (flight * Dt - t);
+    m.lift = .5 * gravity * t * (flight * Dt - t);
+    m.compressionVelocity = launch + gravity * t;
   } else {
     m.lift = 0;
   }
@@ -307,7 +314,17 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double crouch = .043 * effort + preparation
                        + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
   if (!m.airborne) {
-    m.compression += (crouch - m.compression) * Dt / .041;
+    // Limit the vertical drop before extending against the ground.
+    // Reach the takeoff velocity by the last grounded interval.
+    const double gap = crouch - m.compression;
+    double desiredDrop = approach(gap, gap > 0 ? extension : gravity);
+    if (m.splitTicks > liftOff) {
+      const double remaining = (m.splitTicks - liftOff - 1) * Dt;
+      desiredDrop = std::clamp(desiredDrop, launch - gravity * remaining, launch + extension * remaining);
+    }
+    m.compressionVelocity += std::clamp(desiredDrop - m.compressionVelocity,
+                                        -extension * Dt, gravity * Dt);
+    m.compression += m.compressionVelocity * Dt;
     m.stanceWidth += (stance - m.stanceWidth) * Dt / (stance > m.stanceWidth ? .05 : .115);
   }
   if (m.plantTicks) --m.plantTicks;

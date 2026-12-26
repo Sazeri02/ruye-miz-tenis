@@ -309,3 +309,21 @@ measured 4,680 grounded samples summing to one within 1e−12, and 320 flight
 samples summing to zero. This models relative distribution only. GCC,
 WASM, cycle 3 overlay release, replay and Chromium D/W/A/S passed. Next,
 limit the sharp drop in compression on the first braking tick.
+
+### 7 · Vertical continuity
+
+At 32310c4 lateral braking drove a 258.8417 m/s² downward spike in
+pelvis displacement. Track vertical velocity, limit the drop and extension,
+and match the discrete ballistic velocity at takeoff and landing. Across
+201 native and WASM traces the peak was 9.81 m/s² downward and 23 m/s²
+upward. All 1,008 flight ticks matched gravity within 1e−9 m/s². A separate
+five-million-tick native sweep stayed within these limits.
+
+The branch calibration build passed desktop and portrait entry, pause and
+reset, and 2,400 parity frames (no gameplay events). With e7eff58 and
+84634f1, the integrated release matched 2,400 native frames including
+23 events and three points with zero peak error. An earlier comparison
+had run against the previous WASM before compilation finished. Both
+builds completed before the passing rerun. Chromium D/W/A/S, 7,200 live
+and 7,200 seek checks passed. Next, check exact movement and recovery
+against the merged engine once available.
