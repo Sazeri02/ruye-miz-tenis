@@ -157,3 +157,12 @@ case travels 80.83 mm per tick, skipping the entire contact band at endpoints.
 The analytic first touch 1.0524055 ms yields a 20 mm separation when integrated
 independently. Next, propagate coordinator-reviewed stroke windows to gameplay
 and animation timing without confusing replay time with live cadence.
+
+## Observations 04 · Reviewed exchange windows
+
+Three coordinator-reviewed intervals cover 80 + 60 + 30 frames. The scenario
+audit checks inclusive counts and refuses replay timing. Four tests pass. The
+live sample gives three alternating phase envelopes of 0.60–0.76, 0.32–0.52
+and 0.36–0.60 s. We widened the first approximate mark by ±1 frame. Distinct
+retreat, close-table and replay movement notes are in the calibration guide.
+Next, solve a feasible broadcast camera against uncertain screen bounds.

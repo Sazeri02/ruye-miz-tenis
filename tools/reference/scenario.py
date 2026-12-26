@@ -2,6 +2,7 @@
 
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
 OBSERVATIONS = Path(__file__).resolve().parents[2] / "docs/reference/observations.json"
@@ -67,6 +68,38 @@ def sampling(data, speeds):
     return result
 
 
+def windows(data):
+    rates = {row["view"]: Fraction(str(row["encoded_fps"])) for row in data["sources"]}
+    result = []
+    for clip in data["review_windows"]:
+        fps = rates[clip["view"]]
+        span = Fraction(str(clip["end_s"])) - Fraction(str(clip["start_s"]))
+        if span * fps + 1 != clip["frames"]:
+            raise ValueError("Check inclusive frame count against presentation times")
+        out = {"view": clip["view"], "mode": clip["mode"], "span_s": float(span)}
+        previous = None
+        for event in clip.get("stroke_windows", []):
+            if clip["mode"] != "live":
+                raise ValueError("Only use confirmed live footage for timing")
+            a, b = event["first"], event["last"]
+            if not 0 <= a < b < clip["frames"]:
+                raise ValueError("Stroke outside window")
+            if previous:
+                c, d = previous
+                if d >= a:
+                    raise ValueError("Overlapping stroke phases")
+                lo, hi = (a - d) / fps, (b - c) / fps
+                out.setdefault("alternate_stroke_intervals", []).append(
+                    {
+                        "seconds": [float(lo), float(hi)],
+                        "ticks": [math.floor(lo * HZ), math.ceil(hi * HZ)],
+                    }
+                )
+            previous = a, b
+        result.append(out)
+    return result
+
+
 def audit(data):
     rows = []
     for item in data["sources"]:
@@ -91,6 +124,7 @@ def audit(data):
     speeds = magnitudes(data["counter_loop"])
     return {
         "cadence": rows,
+        "windows": windows(data),
         "author_annotation": speeds,
         "sampling": sampling(data, speeds),
     }

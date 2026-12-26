@@ -65,3 +65,39 @@ after one tick, outside the contact band just as the start was. First touch
 occurs at 1.0524055 ms. Detect it once, then resolve the remaining substep.
 The normal alignment is chosen to expose missed collisions. The observed shot
 does not establish this alignment or a rebound for this test.
+
+## Timing and movement
+
+The coordinator inspected every frame in three 25 fps windows. Frame numbers
+below are local to the window and start at zero. Use screen side only as an
+image-space label. Neither player index nor handedness follows from it.
+
+In the 80-frame cool-court sample (2819.00–2822.16 s), the first visible stroke
+was reported near local frame 13. We added one frame on either side of this
+single approximate mark. The other three windows are the reported visible
+phases. Ball occlusion and 40 ms sampling prevent precise impact timing.
+
+| Screen side | Local frames | Since window start (s) | Since prior phase (s) | 240 Hz envelope |
+|---|---:|---:|---:|---:|
+| Left | 12–14 | 0.48–0.56 | — | — |
+| Right | 29–31 | 1.16–1.24 | 0.60–0.76 | 144–183 |
+| Left | 39–42 | 1.56–1.68 | 0.32–0.52 | 76–125 |
+| Right | 51–54 | 2.04–2.16 | 0.36–0.60 | 86–144 |
+
+For AI and controls, exercise the three successive midpoint spacings of 680,
+420 and 480 ms as a single response-time stress case. The wider intervals above
+describe phase uncertainty. Do not set a fixed reaction delay from this sample.
+
+For biomechanics and animation, compare the right athlete's lateral retreat and
+crossover with the left athlete's shorter shuffle. The retreat lowers the hips
+before a wide bent-knee plant, a torso-led stroke and recovery. The opposite
+side leans forward, counters in a broad swing and recovers the arm quickly.
+Both relax upright around frame 60, about 240–360 ms after the final visible
+stroke window. This is an end-of-rally cue. Joint angles are unmeasured.
+
+The warm court's low wide replay (599.20–601.56 s, 60 frames) shows a broad
+asymmetric stance, split step, rapid lateral reset and planted feet with trunk
+rotation and weight transfer. Playback speed is unknown. Use the pose sequence
+only. A separate close-table sample (1500.20–1501.36 s, 30 frames) shows compact
+reach, small in-and-out steps, forward lean and recovery. Preserve this contrast
+when selecting footwork based on available space.

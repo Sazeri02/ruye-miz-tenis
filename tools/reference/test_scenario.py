@@ -34,6 +34,25 @@ class ScenarioTest(unittest.TestCase):
         self.assertAlmostEqual(d - 5.2 * t - 14.2 * t, 0.02)
         self.assertGreater(d - 19.4 * (t - 0.000001), 0.02)
 
+    def test_live_windows(self):
+        a, b, c = json.loads(run_cli("scenario.py"))["windows"]
+        values = a["alternate_stroke_intervals"]
+        self.assertEqual(
+            [r["seconds"] for r in values], [[0.6, 0.76], [0.32, 0.52], [0.36, 0.6]]
+        )
+        self.assertEqual(
+            [r["ticks"] for r in values], [[144, 183], [76, 125], [86, 144]]
+        )
+        self.assertNotIn("alternate_stroke_intervals", b)
+        self.assertNotIn("alternate_stroke_intervals", c)
+        data = json.loads(OBSERVATIONS.read_text())
+        data["review_windows"][0]["mode"] = "replay"
+        with self.assertRaisesRegex(ValueError, "live"):
+            audit(data)
+        data["review_windows"][0]["frames"] -= 1
+        with self.assertRaisesRegex(ValueError, "inclusive"):
+            audit(data)
+
     def test_metadata(self):
         report = json.loads(run_cli("scenario.py"))
         residuals = [row["duration_residual_ms"] for row in report["cadence"]]
