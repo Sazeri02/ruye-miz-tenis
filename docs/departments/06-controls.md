@@ -12,7 +12,9 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Precision | left Shift | left stick click | small drag |
 | Cancel backswing | R | right stick click | slide inward until Cancel, then lift |
 
-Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms in a rally and is superseded by a newer release. The toss deadline defaults to 250 ms. The integrated game configures 400 ms, plus up to 600 ms of measured event dispatch delay only while waiting to serve. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+
+In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction or spin selection for one second for sequential input. A separate trigger pull stores its peak, while a held trigger uses live pressure. Releasing an already used modifier leaves the next stroke neutral. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap the Place pad before a touch shot. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
@@ -22,7 +24,21 @@ With more than one controller, a deliberate fresh stick deflection or button pre
 
 ## Verification
 
-Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. The initial app entry at 103eb86 only prints toolchain versions. No integrated game or physical controller was available.
+Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
+
+On a complete engine build, run `npm run release`, start `npm run preview -- --port 4199`, then run `python tests/controls/entry.py`. Set `CONTROLS_PORT` for another port. Enable any of these checks with a value of 1.
+
+| Variable | Additional browser check |
+| --- | --- |
+| CONTROLS_CONTEXT | Lose and restore WebGL during a held service |
+| CONTROLS_PAD | Simultaneous stick, trigger and Serve release on the second pad |
+| DROP_FRAMES | Skip 100 ms after keyboard release and 450 ms after the gamepad edge with CONTROLS_PAD enabled |
+| CONTROLS_MIXED | A keyboard command wins over an older controller reading |
+| CONTROLS_TAP | Left-hand placement and one-time consumption of a modifier |
+| CONTROLS_SPIN | Compare held and tapped signed spin at native service contact |
+| CONTROLS_RALLY | Activate all six buttons before frames and compare command values on the next tick |
+
+Run `node tests/controls/depth.mjs` separately for matched serve pairs. Set `CONTROLS_REQUIRE_REVERSAL=1` to require opposite rotation in that diagnostic or in the CONTROLS_SPIN browser check. These probes observe actual native outcomes. Frame-aligned clicks exercise the command path and exclude real device and display latency.
 
 ### Iteration 1
 
@@ -157,3 +173,59 @@ At b62102d a simultaneous RB and right-stick click in Chromium prepared power 0.
 ### Iteration 30 · Service reliability, cycle 15
 
 At 156680e the full game detected a new coarse input device but still displayed zero touch panels. Listen for capability changes in auto mode and tear down only the detached touch channel. With a Chromium device switch, the panel count now followed 0 → 1 → 0 → 1. Detachment during a 0.76 serve cleared the charge without serving. Reattachment enabled exactly one fresh service into rally at tick 869. Inspected the actual WebGL court at 568×320 while holding the touch service. The fixture passed repeated switches during a held keyboard stroke and forced-off mode. Both builds and 54 controls tests passed. Next inspect orientation changes during a prepared service.
+
+### Iteration 31 · Device accessibility, cycle 1
+
+At 0aa1013 a captured Serve survived moving the shot panel from landscape to portrait. The release committed a full-power serve at tick 481 using a stale pointer origin. End in-progress gestures when the layout flips, retain explicit spin selection and check layout before pointer transitions. The Chromium fixture went from a stuck shot to a clean release, and Topspin was retained. In both the existing integrated release and the composite built on 042ec63 with engine a7753ba, AI b671ec5 and UI 7c77a6b, the same 568×320 to 320×568 change cleared power from 0.76 to zero. The real Wasm engine observed no serve. Inspected the actual portrait court with an unpressed Serve button. Both builds and 54 controls tests passed. Next check whether the one-handed and left-handed options are reachable from the game entry point.
+
+### Iteration 32 · Device accessibility, cycle 2
+
+At c4a744e left-hand layout and single-press mode required editing application code. The game ignored the query, showed no Place surface and served only on release. Add two opt-in URL settings and retain explicit host overrides. At 568×320 the left-hand mode moved Serve from X 446 to X 4. A separate 640×360 Chromium tap 5 px inside Place activated Backspin instead of aiming. Make Place a native button. After the change the identical tap gave aim (-0.88, -0.753) and spin 0 on the real Wasm service, and keyup gave no duplicate. Inspected both landscape renders and selected spin. 57 controls tests, builds, browser and 24 layouts passed. The fixture now waits for menu dismissal before the fresh axis change after an intermittent resume timing failure. Next address a tapped modifier returning spin zero after a one-handed Q then Space sequence.
+
+### Iteration 33 · Device accessibility, cycle 3
+
+At 65cc1e2 sequential Q then Space served with spin 0 in Chromium and three new unit cases failed. Allow a tap-mode spin choice to survive release for the configured one-shot aim window. Retain the existing active-backswing rule in release mode. At 042ec63 plus engine a7753ba the entry test with CONTROLS_TAP=1 and CONTROLS_SPIN=1 verified keyboard, touch and signed commands. Full holds produced no service before release and one service on release. Outgoing X rotation was -53.18 / -110.80 rad/s at full charge and -51.79 / -109.40 for sequential tap. Both signs were delivered to Wasm in both modes, but actual rotation retained one sign. Use CONTROLS_REQUIRE_REVERSAL=1 to enforce direction when testing a new engine. All 66 controls tests and builds passed. Next verify releasing a modifier already used in tap mode cannot preselect it for another stroke.
+
+### Iteration 34 · Device accessibility, cycle 4
+
+At 7393ebc releasing a used directional chord selected it again. The next neutral Drive arrived in Wasm with aimX 0.88 and spin 0.66. In a synthetic controller sequence through the full Chromium game, mark the direction and spin as used once a button commits and rearm on a fresh gesture. Preserve a distinct tap-mode peak pressure across the trigger spring return. At tick 33 the service kept 0.88 and +1. The Drive at tick 38 now received aimX 0 and spin 0.26. The three regressions for keyboard, gamepad and decaying pressure now pass, 69 controls tests and both builds passed. Next review placement feedback in the actual one-handed layout where the neutral dot obscures the label.
+
+### Iteration 35 · Device accessibility, cycle 5
+
+At 94aaaef both 640×360 and 320×568 browser captures showed the neutral marker over the word Place, and marker coordinates used raw tap position. Show the label at neutral and use a crosshair with the selected target after dead zone, response and margin when active. Attach a text description for assistive technology. The same landscape touch gave aim (0.555, -0.568) in Wasm and a marker at (72.19%, 28.40%) on the 80% by 76% crosshair. Checked the actual landscape and portrait courts in both states. The browser asserted coordinate error below 0.001 percentage point, neutral reset and descriptions. 24 layout checks, 69 controls tests and both builds passed. Next check keyboard navigation on the placement button and retained accessibility preferences across inputs.
+
+### Iteration 36 · Device accessibility, cycle 6
+
+At f3df3d7 the focused Place button ignored arrows and the focused service had (0, 0) placement. Support bounded adjustments by thirds of the available span, Home reset, and keyboard shortcut metadata on the target control. On main 0b0176b with the local controls, engine a7753ba and AI b671ec5 the same two Left and two Up presses sent (-0.802, -0.802) through Wasm. Focused Enter on Serve kept that placement at tick 453. Inspected the 640×360 court, visible focus outline and target. Home, no accidental strokes, the fixture, 69 controls tests and both builds passed. Next prevent key repeat on a focused shot activating multiple strokes.
+
+### Iteration 37 · Device accessibility, cycle 7
+
+At f305b63 one Enter hold on a focused Drive produced seven swings over seven repeat samples in the Chromium fixture. Suppress repeated Enter and Space activations while retaining a new press and pointerless activation. Seven keydowns now give one stroke and a new press gives a second. In the integrated game with render=low, four Enter events produced exactly one click with the three repeat defaults prevented. Under software WebGL this click was 543.9 ms old at the next step, so the 75 ms rally deadline discarded it. The same zero-edge result occurred before and after the change on the default tier. Browser fixture, 69 controls tests and both builds passed. Next measure command delivery for a normal-latency browser event alongside the stale case without lengthening the deadline.
+
+### Iteration 38 · Device accessibility, cycle 8
+
+Prior entry coverage checked service but could not distinguish a stale Drive from an incorrectly mapped one. Added a browser path that activates the six production controls from frame callbacks and validates their signed spin, power and edge flags against actual Wasm calls. With CONTROLS_RALLY=1 on 0b0176b plus the same unmerged engine, AI and controls, all six arrived exactly once on the following tick. Delays were 0.9, 0.4, 0.1, 0.2, 0.4 and 0.3 ms in the checked run. This measures frame-aligned DOM activation only. The previously observed 543.9 ms stale command remains discarded. No change to rally timing or contact outcomes. Next check physical hold duration via focused keyboard buttons and revalidate the integration suite.
+
+### Iteration 39 · Device accessibility, cycle 9
+
+At e360ee3 focusing Serve and holding Enter tossed immediately at power 0.2128 in the actual browser game. Handle physical activation keydown and keyup separately in hold mode. Abort when focus moves, keep tap mode and support pointerless activation without key events. The same game showed a highlighted Serve control and the Release prompt at 0.76 while the ball stayed at ready. One service entered rally at tick 321 on Enter release. Browser checks passed both Enter and Space, repeats, focus loss and a direct assistive click. 69 controls tests and both builds passed. Next check all accessibility scenarios together against the current release and investigate any interaction failures.
+
+### Iteration 40 · Device accessibility, cycle 10
+
+At c936958 the integrated game received aimX 0.0242 after a full-stick selection returned to centre over several readings. Preserve the selected target for an inward movement lasting up to 50 ms in tap mode. A turn, renewed pressure, pause at a smaller value or cancellation overrides the selection. The same simulated controller sequence delivered aimX 0.88 at tick 42, only on an explicit Serve. Four previously failing cardinal and diagonal cases plus reversal, turn, settling and cancellation passed. Both builds and 77 controls tests passed. The complete entry test now includes the spring trajectory. Next verify this across the full build and test dropped-frame behavior during active rallies.
+
+### Iteration 41 · Device accessibility, cycle 11
+
+At 3aed1c3 a 457.5 ms browser gap discarded an otherwise valid gamepad serve because the reader passed only its physical timestamp. Forward the actual poll time separately, matching the existing bounded keyboard and touch allowance for a stationary toss. The same release was accepted once after 458.9 ms. With DROP_FRAMES=1 and CONTROLS_PAD=1 the full service retained (-0.88, -0.88) aim and -1 spin after 467.6 ms. Tests reject a 1001 ms serve and 76 ms rally delay while retaining physical charge and age. Both builds and 81 controls tests passed. Next check pressure-only activation on an adapted controller when another pad is idle.
+
+### Iteration 42 · Device accessibility, cycle 12
+
+At 77e5978 a second controller reporting pressure 0.8 without a pressed bit never prepared a service. A button already held on connection could instead become a false service after moving the stick. Apply the same pressure threshold to both handoff and activation. Both regressions passed with hysteresis 0.6 to activate, 0.4 to release. The same browser sequence now prepared at 0.76 and sent one service to the actual Wasm engine at tick 113. All 83 controls tests and both builds passed. Next inspect sustained controller intent on connection loss and reconnection with an idle pad still present.
+
+### Iteration 43 · Device accessibility, cycle 13
+
+At cca80a7 a held Serve was released by replacing its device with an identical neutral one between polls. The real browser engine emitted a 0.76 serve at tick 113. Listen for gamepaddisconnected on the owning window, discard the unplugged device and remove the listener on teardown. The same Chromium sequence now emitted no serve. The idle-device test preserved an active Loop, and the active-device test preserved keyboard movement and a fresh service. Both builds and 85 controls tests passed. Next run the complete replacement and drop-frame path together and check compatibility against the integrating branch.
+
+### Integrated checkpoint after PR #32
+
+The 13 device accessibility cycles stayed local while the service candidate was under review. After merge 29122a8, synchronized this branch onto main 4e8b6e6 and published the 13 cycles through ee3871a. Above references use the GitHub commit IDs after synchronization. These builds now include the engine and opponent directly. The branch release built with Emscripten 4.0.10 and ran 135 services in the actual game module. The 45 matched pairs per axis retained a median 0.3924 m depth difference, 0.6133 m lateral difference and 56.86 rad/s spin difference. Opposite service rotation is still unresolved in the native solver. The explicit reversal assertion is available for the engine team. See the pull request for exact-head browser and suite results.

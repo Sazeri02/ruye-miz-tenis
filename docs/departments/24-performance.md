@@ -493,3 +493,127 @@ Chromium 156.0.8078.79, ANGLE Vulkan SwiftShader Subzero, Linux KVM EPYC
 9V74, five visible cores, four-core quota, 16 GB memory limit. No hardware
 GPU, physical pad, mobile silicon or scanout validation. Next isolate the
 cost of shadow casters and direct lighting with identical profiles.
+
+## Cycle 27 | Submitted geometry by pass
+
+Static mesh totals did not separate shadows or reflect actual culling. Added
+an opt-in renderer census around renderBufferDirect. It reads changes in
+Three's existing counters and groups work by scene root and r180 shadow
+target name. Run node tests/perf/passes.mjs separately from timing.
+On main 0b0176b plus #1 a7753ba and #18 32eb579, 960×540 CSS, five draws
+averaged 60 scene calls and 112,680 triangles plus 27 shadow calls and
+66,346 triangles. The two athletes accounted for 63,618 shadow triangles.
+The inspected native browser frame showed both athlete shadows, court
+edges and contact patches. Type checking and the pass attribution test
+passed. Next avoid repeating this geometry during a motionless pause.
+
+## Cycle 28 | Reuse paused shadows
+
+At a fixed stopped tick the assembled game submitted 435 calls over five
+frames, including 135 shadow calls and 331,730 shadow triangles. The raw
+WebGL readbacks had no RGB changes over this window. When the host binds
+the presentation controller, reuse existing WebGL shadow maps after a
+confirmed stopped submission. Keep explicit needsUpdate, re-enable automatic
+updates on resume, resize, interruption, disposal or restart and leave an
+externally disabled renderer alone.
+
+On the same #1/#18 candidate, 960×540 ?render=medium and tick 64,
+node tests/perf/pause.mjs counted 300 calls with zero shadow submissions
+over five frames, a 31% reduction in calls. RGB changes between the first
+and last samples within this run were zero. Inspected both browser views.
+The athletes still cast soft floor shadows. Comparing separate boots gave
+two pixels of difference in the lit count, so this does not establish exact
+equivalence across boots. Readbacks deliberately stall the GPU and exclude
+timing claims. Type checking and 35 performance tests passed. Next compare
+a fresh shadow render with the cache in the same paused scene.
+
+## Cycle 29 | Paused map invalidation and equivalence
+
+An external lighting edit while paused had no explicit invalidation API,
+and separate browser boots did not establish pixel equivalence. Added
+invalidatePausedShadows(canvas), plus a lifecycle test covering lost contexts
+during simultaneous pass capture and map reuse.
+
+The real #1/#18 page at tick 64 and 960×540 produced exactly zero differing
+RGB pixels across 518,400 samples comparing a cached frame to a fresh
+27-call shadow update in the same stopped scene. The five intervening
+frames still needed zero shadow draws and the game resumed. Inspected the
+paused scene after refresh. Type checking and all 36 performance tests
+passed. Next reduce time spent at excessive pixel density after launch.
+
+## Cycle 30 | Early response to sustained severe delay
+
+At 960×540, the first 24 submitted frames of the local #1/#18 game stayed
+at full resolution for 27.6 seconds on SwiftShader. Eight consecutive
+intervals over three target periods now request the existing economy cap
+immediately. Normal degradation, recovery and isolated stalls retain the
+original policy. Explicitly paused callback costs no longer feed adaptation.
+
+PERF_SERVE=1 node tests/perf/ramp.mjs registered one failed attempt after
+a 591 ms release queue delay, exceeding the 400 ms serve buffer. A separate
+no-input run applied 768×432 at submission ten and used 9,642,240 pixels
+across 24 submissions instead of 12,441,600. It took 17.0 seconds. Different
+input workloads prevent attributing all the wall-time change to this patch.
+Inspected court silhouettes, ball, shadows and UI on both profiles. The
+lower resolution softens spectator detail. Type checking and 37 performance
+tests passed. Next inspect the existing contact-shadow fallback under load.
+
+## Cycle 31 | Active shadow work after severe overload
+
+With 768×432 pixels and an active 1024² key map, the 960×540 court still
+spent 27 calls per submission drawing depth. If eight more submissions
+exceed three frame periods after reaching economy, request the existing
+rig's contact fallback. This keeps the stage environment and primary light,
+plus projected table, ball, shoe and body shadows. It loses the detailed
+projected silhouettes. Honor fixed render profiles and previously disabled
+maps. Resume normal shadows after controller recovery. No WASM, camera or
+input buffer edits.
+
+On main 0b0176b plus local #1 a7753ba and #18 32eb579, the diagnostic
+PERF_WARMUP=22 node tests/perf/passes.mjs recorded 60 calls and 112,688
+triangles per submission versus 87 and 179,026 with the key map. Inspected
+the real court at both settings. Contact shadows remained visible while the
+sharper athlete projections disappeared. Type checking and 39 performance
+tests passed. A separate launch run overlapped a dev server reload and is
+excluded from timing comparisons.
+
+Sequential 960×540 CSS, 768×432 buffer, 30 warm-up and 30 measured updates
+per page on the same SwiftShader candidate. Set PERF_WIDTH=960 PERF_HEIGHT=540
+PERF_TARGET=desktop PERF_SAMPLES=30 PERF_SERVE=1 REQUIRE_RALLY=1 for
+tests/perf/browser.mjs, with PERF_RENDER=medium only for the mapped runs.
+
+| Order | Shadow mode | Median submission ms | P95 ms | Minimum missing ticks | Space to observed submission |
+| --- | --- | ---: | ---: | ---: | --- |
+| 1 | mapped | 625.9 | 1098.4 | 4323 | missed, browser queued 607.9 ms |
+| 2 | contacts | 500.8 | 599.2 | 3203 | 18.5 ms |
+| 3 | contacts | 475.4 | 535.6 | 2991 | 24.3 ms |
+| 4 | mapped | 837.4 | 1125.2 | 5315 | 20.9 ms |
+
+All four missed frame targets. These are valid live-window observations,
+not four passing test runs. After the court was unloaded, the three runs
+that reached the standalone renderer fixture failed because that fixture
+called the frame hook without any state. Updated both synthetic frame
+calls with tick, phase, elapsed seconds and interpolation. Next guard the
+shadow transition against changes during a rally.
+
+The corrected 960×540 fallback run passed the full browser script including
+the real serve, replay contact coverage, presentation, lifecycle and resize
+checks. One Space release reached the engine in 3.7 ms and its submission
+in 38.5 ms. Performance limits remain unmet.
+
+## Cycle 32 | Preserve active rally illumination
+
+The overload policy could change depth projection while a ball was in
+flight. Hold any switch in either direction during a rally and skip global
+fallback when another light casts shadows. A cheap per-canvas status reader
+allows diagnostics to observe policy and actual depth pass separately.
+
+The timestamped pad attempt stayed ready through the slow-device capture.
+For this phase test only, use a standard test pad with no hardware timestamp
+and press and release on submissions ten and twelve. It is not a latency
+sample. On the #1/#18 preview, PERF_REQUIRE_OVERLOAD=1 node tests/perf/rally.mjs
+observed mapped depth at rally tick 192. The controller requested contacts at
+tick 272. The active depth pass stayed mapped until point tick 704. The real
+broadcast cut showed the winning athlete and 0–1 scoreboard. Type checking
+and all 40 performance tests passed. Next repeat entry and loss recovery
+after synchronization, then profile input and GPU completion separately.

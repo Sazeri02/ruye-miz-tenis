@@ -51,3 +51,199 @@ At ee17f44 the entry probe could accept a new CSS size while a previous orientat
 ## Cycle 13 · WebGL interruption and rotation
 
 At 0cf9e4e a lost WebGL context still advertised its former presentation at tick 176. Withdraw the marker during loss, mark the canvas busy, avoid submitting fences into a lost context and publish readiness only on a fresh draw. Added npm run test:recovery using WEBGL_lose_context. The branch passed 160 tests, one optional skipped, and release. The 16-peer game with this host passed 13 integration tests. Chromium at the root lost its context at tick 384, rotated to 360×640 while stopped, restored at exactly 384 and submitted again through 592 without console or page errors. Inspected both 640×360 pre-loss and 360×640 recovery images. Both showed the full players, venue, blue court and score. The resumed court was softer after adaptive resolution engaged. This is a software-rendered observation. Next integrate the tournament launch and resume path against the tournament department's openTournament adapter.
+
+## Cycle 14 · Invitation entry at the root
+
+The tournament observer had no launcher. Discover openTournament after its observer registers, expose the action only on full movement/AI/ball/paddle/match builds, and mount the actual fixture HUD with the native competitor order. Branch 402d252 plus this change passed type checking and 224 tests with one optional skip. On composite tree 545383c with the same host files, the Chromium root at 640×360 showed the fifth pause action, two athletes and an unobstructed score. Start tournament launched the Opal Quay quarterfinal against Dara Veil. Space produced 0–1. Reload and Resume tournament reopened that fixture at 0–0, as only completed fixtures persist. The narrow live event label truncates. The updated adapter passes a fixture seed which the old restart path drops. Next preserve that seed at the frame boundary.
+
+## Cycle 15 · Replay the same opening
+
+At 06268ef every tournament launch silently reused the exhibition seed. Queue the adapter's optional unsigned seed between frames, including zero, and revert to the original seed for the next ordinary restart. Fourteen integration tests passed on 545383c plus these host changes. Chromium observed the actual WASM reset calls at the root. Launch and Resume used seed 3955275239, with identical first 39 packet values. The inspected 640×360 broadcast now gave the opponent opening service for this draw. The opponent won a point and the reload menu correctly offered Resume tournament. The prior result menu still said Singles and allowed an untracked rematch. Next restrict that lifecycle to exhibition play.
+
+## Integration checkpoint · 08:42 UTC review
+
+Reviewed main `0b0176b849e2aee07c485124abc6f017e5689fda`. The ordered pairs below compose cleanly using local Git merge trees. Each head's PR table links at least five distinct non-merge implementation or test revisions. The counts exclude documentation-only commits. The listed Actions workflows completed successfully. Check the exact SHA again before each individual merge.
+
+| Order | Candidate | Tested head | Linked changes | Actions run |
+|---|---|---|---:|---|
+| 1 | #18 | `32eb5798d0fa9857daeb64f770d88d99586963d0` | 22 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923482819) |
+| 2 | #1 | `a7753ba45a8c9a9ccfc66cd25d94dbed78198400` | 18 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51922946598) |
+| 3 | #2 | `29a7d7ba798d736ee5d43ac9016bd6974be192a1` | 25 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923324150) |
+| 4 | #32 | `0aa1013623621aaf78c9c69bf03cf7d7e9f9ee61` | 15 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923480307) |
+| 5 | #4 | `aca13d9698d2a056917a939641bfd27fb6016988` | 32 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923514968) |
+| 6 | #33 | `ee58dff98af52652b7578e210799d771ce7011a9` | 6 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923224550) |
+
+### AI and engine
+
+The first two heads produced tree `d6701af33b00105c4b91e9b79efbdab736061496`. #18 mirrors directional noise with court orientation and separates high-ball finishing from routine attack. #1 consumes the AI and native ball, blade, movement and match adapters. Clean npm install, native Clang CMake, Emscripten release, 396 Vitest passes with two optional skips, and the separately enabled QA view case passed. Native and WASM parity covered 2,400 steps with 24 events, three points and zero peak delta. The release replay checked 801 full packets and 4,005 additional samples.
+
+- `bash tests/engine/run.sh` passed all eight native and WebAssembly fixtures. Both ran 16 matches, 541 points in 349,007 ticks and the tick 568 regression.
+- `INTEGRATION=1 ENGINE=1 bash tests/ai/run.sh` passed all 16 native fixtures. Service and rally symmetry both passed 120/120 at each of three levels. Match wins by level were 0, 4 and 6 of 8. Median alternating gaps were 111–112 ticks.
+- `node tests/ai/smoke.mjs`, `node tests/engine/depth.mjs` and `node tests/engine/keyboard.mjs` passed. Depth increased for all 45 paired services, median 0.345 m. Chromium Space served at tick 177, struck at 272 and 465 and reached a point at 703.
+- Service realism remains open. The shorter 318 services landed 0.791 m from the net on average and the deeper 194 at 0.914 m. In a separate production WASM sweep of odd seeds 1–1023 with the receiver stepping away (+Z) and no swing, 512 landed and **none bounced twice on the receiving side**. The placement checks distinguish relative depths only. With neutral movement the stationary paddle intercepted 89 serves before a second receiving-side bounce could be assessed.
+
+### Six-head build
+
+The six exact heads on the stated main produced tree `545383cc0fa49da44ebfe0d9f7695d3cd55434b7`, byte-identical to the full tree tested during this review. `npm ci`, native CMake, `npm run release`, `npm run test:parity`, `node tests/engine/release.mjs`, `npm test` (536 passed, five skipped) and `QA_RELEASE=1 npm test -- tests/qa/view.test.ts` (all four passes) succeeded. The largest reported grip error was below 3e-15 m. Chromium root served at 161, hit at 256 and 449, and awarded a point at 687. `npm run test:entry` submitted 960×540 and 390×844, paused at 608 and reset to 135. Both inspected captures framed the athletes, ball, table and score.
+
+- #2 and #32 passed `node tests/design/strokes.mjs` and `node tests/controls/depth.mjs`. All 45 control pairs were ordered, median 0.392 m depth difference. Design evaluated six stroke configurations.
+- #4 passed `node tests/tournament/wasm-stream.mjs` with three native decisions, 21 checkpoint writes, a mid-game restart and two production worker fixtures matching native results. The menu entry itself is in development on the architecture branch.
+- #33 passed the Vite root contact probe at tick 703 with 0 px projected gap, 4.20e-13 mm or less in world space. The four release cases independently cover the former low-grip regression.
+
+Both the pair and the six-head build passed the same Chromium root landscape, portrait, pause and restart test. The pair paused at 608 and reset to 143. Its separate 1280×720 live grip script exceeded its 180 second software rendering limit during parallel execution after 65 of 181 frames, 128 sampled grips and zero misses. That run did not reach tick 568. It is excluded from the passing results above.
+
+## Cycle 16 · Trusted result and next draw
+
+At 7027230 the generic rematch could reset a scored fixture. Withhold rematch during an invitation, restore its event and round on the pause and outcome screen, and distinguish Finish event, Next fixture and Next tournament. On tree 545383c plus the current host, 14 integration tests and the new npm run test:tournament passed. Its accelerated display clock uses keyboard serve events and real WASM scoring. The inspected 640×360 result showed Opal Quay quarterfinals, Dara Veil winning 3–0 with a final 11–2 game, no Play again, and Finish event changing to Next tournament after the native table worker settled the draw. The next court and reload both showed Cinder Arch Masters quarterfinals against Dara Veil. Tested the loss path. The live bug still truncates the long name. Failed persistence currently leaves no way to continue in the menu. Next add retry without abandoning the checkpoint.
+
+### Live grip follow-up
+
+On the exact two-head tree d6701af, re-ran the original grip probe with twelve display callbacks per browser animation cycle, retaining its 60 Hz sample clock and real 240 Hz engine. The three layouts (1280×720, 844×390 and 390×844) each completed all 181 frames with 218 rally samples and zero misses. Tick 568 gaps were below 8e-16 m for each hand. This validates geometry and timing order only. It does not measure real-time frame rate.
+
+## Cycle 17 · Storage failure and safe exit
+
+At 7c2335a the only recovery was a console message. Distinguish invalid data, a competing tab, unavailable storage and a recoverable pending save. Guard disabled actions without removing them from cyclic keyboard navigation. On 545383c plus this host, 14 integration tests and the 390×844 Chromium recovery test passed. A forced first-write quota error left no slot and the menu offered Retry tournament save. Retry produced one empty event. Inspected the paused fixture, the recovery button and the separate singles menu. Leave preserved the checkpoint byte-for-byte, restored exhibition restart, and resume yielded one dialog and one scoreboard for the same opponent. Next verify the isolated table worker before starting a fixture.
+
+## Cycle 18 · Native table availability
+
+At c93adaf the invitation could start without a working background table. Run the session preflight on first menu open, cancel it on disposal and offer retry after failure. Do not mask storage errors. On 545383c plus this host, 14 integration tests and the extended Chromium recovery test passed. Blocking the first worker script left the slot empty. Retry recovered before the deliberate quota error. At 390×844 the table retry, save retry, fixture and exhibition actions were each visible inside the dialog, followed by one resumed fixture and one scoreboard. The new UI advertises its own session controller. Next delegate to that API to prevent double registration and provide the full draw preview.
+
+## Cycle 19 · One launcher and one owner
+
+The updated UI owns a richer circuit and can otherwise contend for the same checkpoint. Hand it explicit competition readiness, keep the compatibility path for earlier versions, and isolate the career desk. TypeScript, 396 tests (two optional skips) and release passed on the architecture branch. On 61b46e5 with UI 8d1b9cd and these host changes, 14 integration checks and Chromium passed. The 640×360 preview showed one launcher, no pre-written slot, then You against Dara Veil. Recorded a real 0–3 result, checked both game totals, seven settled matches and Cinder Arch Masters vs Mei Arden before and after reload. The new badge fit the round. At 390×844 worker retry, quota retry, Leave fixture, exhibition and resume passed, with one HUD. The first recovery assertion assumed the old menu suppressed Restart match. The UI instead allows restarting an unscored attempt and separately confirms leaving a fixture. The test now checks that contract. Next ensure restarting an active fixture cannot fall back to seed zero.
+
+## Cycle 20 · A retry must not change the first server
+
+At 8815d75 a confirmed restart during a UI-managed fixture provided no new seed. The host now resolves the registered observer's active ID through fixtureSeed in that case. Explicit seeds take precedence and the exhibition default returns after unbinding. Reject malformed seed values before they reach WASM. Cover all 32 component combinations and verify that invalid requests cannot displace a pending valid reset.
+
+The branch passed npm test with 399 passes and two optional skips plus npm run release with the bundle size advisory. On the cycle 19 full composite and the same host files, all 17 integration tests passed. The 640×360 Chromium root started and confirmed a restart of seed 4135208716 with identical opening packet, played through a 4–11, 1–11, 5–11 loss, then recorded all seven matches. Inspected the preview, result, champion and new court. Next event and reload restored the same Mei Arden quarterfinal with seed 1757905705 and an identical 39-value reset packet. Tests use a faster display clock only for unattended play. Next review the host against updated heads and check the separate career entry.
+
+### Integration report · pre-09:12 UTC
+
+Base `0b0176b849e2aee07c485124abc6f017e5689fda`. Local Git composite `6276c3bf927e4123acfc33968c377f2514939479`. Each row is a tested revision, in composition order. CI links refer to the exact head when sampled. Code cycle counts are distinct implementation/test commits linked by PR ledger rows. #40, #42, #48 and #49 have a synchronization merge after the last linked implementation. No PR was merged in this review.
+
+| Rank | PR | Head | Code cycles | CI run |
+|---:|---:|---|---:|---|
+| 1 | #18 | `32eb5798d0fa9857daeb64f770d88d99586963d0` | 22 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923482819) |
+| 2 | #1 | `a7753ba45a8c9a9ccfc66cd25d94dbed78198400` | 18 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51922946598) |
+| 3 | #2 | `29a7d7ba798d736ee5d43ac9016bd6974be192a1` | 25 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923324150) |
+| 4 | #32 | `0aa1013623621aaf78c9c69bf03cf7d7e9f9ee61` | 15 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923480307) |
+| 5 | #4 | `aca13d9698d2a056917a939641bfd27fb6016988` | 32 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923514968) |
+| 6 | #33 | `ee58dff98af52652b7578e210799d771ce7011a9` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923224550) |
+| 7 | #43 | `8d23452913148f438081eeacc41f2106ac65a6b5` | 15 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925462673) |
+| 8 | #54 | `e5c7139c8743d76cb1fb54b831964fdf4f467118` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924478160) |
+| 9 | #48 | `5022c20068dc0f98635047d1925b40dcc2eeb605` | 7 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924158214) |
+| 10 | #42 | `d253b6447c52a53db5aa16a26201f96144386b87` | 7 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923915277) |
+| 11 | #44 | `f7fce29a9f084d42ce817ea8a4efc6f6869d5cc7` | 11 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925340628) |
+| 12 | #45 | `a05db6b1702f59465a434ada13f30e112686260e` | 16 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925311085) |
+| 13 | #51 | `7584eea69be4e1671036591ba271dc8fbc5e5043` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924241014) |
+| 14 | #47 | `807c11cdb3e8897ec6ddb9766b5b4efe02385d35` | 16 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925065912) |
+| 15 | #46 | `e921cffa805749c686d9d54e0211042a6ea3ab83` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925543091) |
+| 16 | #40 | `cc388b9a979572fd964b8c013c000ed7d9d5cf7f` | 11 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923884902) |
+| 17 | #50 | `8a5400902b66a7581fac1bf3bac02038a5040e2f` | 5 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924230149) |
+| 18 | #52 | `4f15f7df45844707bdfb9d913a8b295c884aa040` | 12 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51925206077) |
+| 19 | #49 | `b39ce138b9d7d3b6e1b0d728ca4cda6f2cae1bd2` | 10 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924181183) |
+| 20 | #55 | `9b0cdc4f95ecb37116b161916b1b22859005060d` | 21 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924565753) |
+| 21 | #41 | `30207ac191590b52976f871842c7a924c5d159e4` | 6 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923883391) |
+| 22 | #53 | `8d1b9cd6a02572d2bd98f63a89f4cc9e6764564f` | 13 | [pass](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51924692403) |
+
+The gameplay path depends on both #18 and #1. #4 depends on authoritative fixtures, #53 enables the full preview and the host supplies fixture-aware reset. Rerun input and contact checks after the simulation and controls changes. The table is an audit record. Verify each current head against its tested revision before release.
+
+The separate two-head grip probe on `d6701af` completed again under the original browser scheduling after raising only its software-renderer timeout. Each of 1280×720, 844×390 and 390×844 completed 181 frames, 218 rally samples, zero misses, and both tick-568 gaps below 8e-16 m.
+
+**Service follow-up for the AI and engine owners.** The #43 sampler on the AI/engine pair measured 7 clean returns from 72 short-direction serves. I tested an independent 1,050-command grid against the current integrated WASM. Five lateral aims (−0.90 to +0.90), seven depths (−0.90 to +0.90), six powers (0.10 to 0.85) and five spins (−1 to +1), uniformly spaced, with a single serve command on tick 41 and cycling even seeds 0–62. Replayed the post-bounce packet without the receiver using the native ball integrator. Zero unopposed double bounces on the receiving half. For the +0.90 depth group, 42 return contacts were at or below net height plus one ball radius. Their first impacts were 37 own-half and 5 net. Launch elevations ranged from 1.78° to 5.26°. A diagnostic fixed-speed sweep at 0.125° intervals, preserving azimuth, position and spin, found first clean landings from 8.5° to 19.5°, median 13.44°. This variation rules out treating a single elevation as universal. No runtime coefficients changed. With an additional 360 directional probes, all 1,404 directly comparable first surfaces and tick deltas agreed between native replay and WASM. Six samples lacked an uninterrupted first-surface comparison.
+
+On this peer composite npm ci, native Clang CMake, release, parity (2,400 ticks, 24 events, three points and zero delta), release replay (4,806 samples), the six reference service checks and the four release view checks passed. The default suite had 614 passes and seven skips. The keyboard check served at 161, struck at 256 and 457 and scored at 685. The broadcast branch moved after capture. Retest its newer head separately.
+
+## Main a079f7d and career entry
+
+The main tree ce9662bb matches all 25 audited heads exactly. Fresh native build,
+WASM release, 2,400-frame parity (24 events, peak error zero), 4,005 replay
+samples, four release views and 637 tests passed (seven conditional skips).
+Root Space reached one point at tick 703. I observed the native service again
+using the 360-control grid and 1,050-control sweep. All 330 negative-maximum
+spin requests exited with positive projected topspin, minimum +46.94 rad/s.
+No unopposed double bounce. Of 42 low short-placement receives, 37 bounced
+on the receiving half and five reached the net first. Native replay matched
+1,404 of 1,404 eligible first surfaces and ticks. This needs joint engine,
+QA and opponent review. No coefficients or launch positions changed here.
+
+### 21 · The desk ran an exhibition during training
+
+On Chromium at 760×478, the old desk advanced tick 368 → 956 during setup.
+Pause on desk mount and request a fresh match only on active fixture notification.
+With the same training sequence the tick stayed at zero on both reads. The
+prototype advanced to 51 on the paused court. Added the real browser path
+in tests/integration/career.mjs. The pause menu still read Singles and generic
+player names. Next bind the HUD to the actual fixture on launch.
+
+### 22 · The career fixture was labelled as an exhibition
+
+Defer the HUD, forward its hooks and pass the active names, best-of format
+and round. Keep the tournament slot off this route. The Chromium entry at
+680×478 showed no stray pause control on the desk, Ari Nouri and Ines Valo
+on the board, and River Open · Quarterfinal on pause. Verified the same
+labels at 760×478 and no Tournament action. The stationary background still
+drew 1,040 WebGL calls over 16 callbacks at 640×360. Next avoid idle redraws
+without interrupting navigation, resize or recovery.
+
+### 23 · Redundant draw calls on a stationary desk
+
+Keep processing module frames and navigation. Skip only GPU presentation
+while an open desk owns the pause and its first image remains valid.
+Instrument all four WebGL2 draw variants. Browser observations changed
+from 1,040 redundant calls over 16 callbacks to zero. 65 first-frame draws
+became 120 after a 390×844 rotation at tick zero, with the desk still visible.
+The full court resumed from tick 64 to 276. The menu still offered a match
+restart without a career seed. Next enforce career-only result ownership.
+
+### 24 · A restart could open an untracked match under career names
+
+The exhibition menu offered Restart match and would have offered Play again
+after the career controller had already recorded a result. Supply pause only
+to the fixture HUD. Reset from the tournament module's stable fixture seed.
+Extract the tournament test clock for a complete, accelerated Chromium match.
+The real WASM received seeds 0 and 2247997162 exactly once apiece.
+At 680×478 neither restart action appeared. River Open finished 0–3 against
+Ines Valo, 1–11, 1–11, 9–11. Continue career and a full page reload showed
+one matching result and rank 99. The dimmed summary still showed behind
+the result dialog on the old UI. Next bind the registered career host in
+the pending desk and test the new UI with the seeded draw.
+
+### 25 · Preserve the desk between seeded appearances
+
+A legacy event listener alone could neither hand off the native draw seed
+nor reopen the desk without navigation. Prefer the registered host callback
+when available and never also subscribe to the legacy event. Add three tests
+for listener cleanup, journal writes, replacement and unsigned seeds. The
+build and 20 integration tests passed on this branch. In a sibling composite
+with career 5438db0 and UI 4df6234, FROM_MENU=1 SEEDED=1 npm run test:career
+opened the root pause menu, confirmed entry, trained, selected the seeded
+8-player draw, launched against Lina Chen with seed 1392468164 and scored
+0–3. Inspected the populated court, pause and result, which had no underlying
+summary bleed. View court → Continue career → Record showed one loss. The
+next fixture had Omar Rafi and a distinct seed with one board and no page
+reload. A subsequent reload still showed one loss. The registered API can
+request opponent difficulty, but native tier selection is not implemented
+by this adapter. Next verify the overlay on return to training and handle
+partial engine builds explicitly.
+
+### Independent service audit
+
+Integrated f7c68488 with engine e78884f, opponent 5e761b6 and ball 2ffe2fc
+against main a079f7d. I sampled WASM at the first far bounce, advanced the
+ball separately in native code and classified a second receiver bounce as
+short. The 1,050 and 1,024 command grids had 70 and 188 short deliveries,
+64 and 184 returns to target. All ten errors had positive lateral aim at
+0.9 or 1 but missed long, within the sidelines at the descending 0.78 m
+crossing. Main had no double bounces on either grid.
+
+A separate 1,440-command stress sample used seeds 4, 18, 76, 152, 416, 2026,
+6144 and 98766, aim X ±1, ±0.94, ±0.82, ±0.7 and 0, aim Z 0.84 and 0.98,
+power 0.02 and 0.12 and spin ±1, ±0.65 and 0. All 1,440 were short on staging
+and none on main. All staged returns reached the ball before the next bounce.
+1,213 landed, 118 went long, 95 reached the net first and 14 hit the
+receiver's half first. Positive outer aims missed 166/320 versus 12/320 on
+the negative side. All 288 full cuts reversed spin on staging. Spin −0.65
+still gave positive projected topspin. These grid counts do not estimate
+match frequency. The combined native low-return assertion needs follow-up.

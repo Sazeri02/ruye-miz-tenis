@@ -1,4 +1,4 @@
-import { compareCuts, stripeCoverage, apronOcclusion } from './probe'
+import { printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -26,8 +26,12 @@ light.shadow.normalBias = 0.002
 const fill = new DirectionalLight(0xe9efff, 1.05)
 fill.position.set(3, 7, -3)
 scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
+if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#ink':
+    canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
+    break
   case '#apron':
     canvas.dataset.apron = JSON.stringify(apronOcclusion(scene, camera, renderer))
     break
@@ -39,6 +43,22 @@ switch (location.hash) {
     break
   case '#broadcast':
     broadside(camera)
+    break
+  case '#galleryClap':
+    arena.event?.(
+      { kind: 'point', tick: 120 } as import('../../src/contracts').StudioEvent,
+      {} as import('../../src/contracts').Snapshot,
+    )
+    arena.frame?.(
+      { score: [6, 3], tick: 324, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+  // fall through
+  case '#gallery':
+    canvas.style.width = ''
+    camera.position.set(3.5, 1.95, -0.87)
+    camera.lookAt(7.12, 1.69, -0.62)
     break
   case '#clap':
   case '#rest': {
@@ -127,6 +147,22 @@ switch (location.hash) {
     camera.position.set(-1.36, 1.97, -6.59)
     camera.lookAt(0, 1.73, -10)
     break
+  case '#footwork':
+    camera.position.set(2.6, 1.54, 4.6)
+    camera.lookAt(0, 0.1, 2.28)
+    break
+  case '#mat':
+    camera.position.set(0, 5.5, 4.41)
+    camera.lookAt(0, 0, 4.4)
+    break
+  case '#deskfeet':
+    camera.position.set(-1.85, 1.12, -0.52)
+    camera.lookAt(-3.56, 0.27, 0)
+    break
+  case '#towels':
+    camera.position.set(1.64, 1.25, -0.92)
+    camera.lookAt(3.65, 0.32, 0)
+    break
   case '#aisle':
     camera.position.set(-3.25, 1.53, -4.5)
     camera.lookAt(-8.2, 1.83, -4.97)
@@ -143,6 +179,42 @@ switch (location.hash) {
     renderer.setSize(640, 360, false)
     camera.position.set(0, 3.05, 5.1)
     camera.lookAt(0, 0.836, 0)
+    break
+  case '#thread': {
+    const screws = scene.getObjectByName('alloy-screw')!
+    const draw = (visible: boolean) => {
+      screws.visible = visible
+      renderer.render(scene, camera)
+      return { ...renderer.info.render }
+    }
+    const delta = () => {
+      const absent = draw(false),
+        present = draw(true)
+      return [present.calls - absent.calls, present.triangles - absent.triangles]
+    }
+    const near = () => {
+      camera.fov = 34
+      camera.updateProjectionMatrix()
+      camera.position.set(0.945, 0.652, -0.171)
+      camera.lookAt(0.771, 0.725, 0)
+      return delta()
+    }
+    const first = near()
+    broadside(camera)
+    canvas.dataset.thread = JSON.stringify([first, delta(), near()])
+    break
+  }
+  case '#tape':
+    camera.position.set(0.827, 0.934, 0.089)
+    camera.lookAt(0.86, 0.899, 0)
+    break
+  case '#post':
+    camera.position.set(1.024, 0.806, 0.428)
+    camera.lookAt(0.825, 0.793, 0)
+    break
+  case '#knob':
+    camera.position.set(0.945, 0.652, -0.171)
+    camera.lookAt(0.771, 0.725, 0)
     break
   case '#net':
     camera.position.set(1.16, 1.06, 0.68)

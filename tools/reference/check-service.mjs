@@ -76,6 +76,17 @@ test('native replay rejects timing drift and distinguishes opposite misses', asy
   assert.ok(+results[0][4] > 0)
   assert.ok(+results[1][4] < 0)
   assert.equal(run(rows[0].replace('own 47', 'own 48')).status, 3)
+  // A floor-first validation shot. The descent is internal to tick 80.
+  const plane = input => spawnSync(exe, ['--plane'], { input, encoding: 'utf8' })
+  const bracket = '5 floor 145 -0.1599871614 1.0526938366 -1.1827195318 ' +
+    '0.8001851825 0.3787962454 9.2840059566 -79.0335006859 17.1547931439 -3.9190167783 ' +
+    '80 0.0826929973 1.3858003112 0.0855364374 1.4134102288'
+  const result = plane(bracket)
+  assert.equal(result.status, 0, result.stderr)
+  assert.ok(Math.abs(+result.stdout.split(' ')[4] - 1.39268588) < 1e-7)
+  assert.equal(plane(bracket.replace('80 0.082', '81 0.082')).status, 4)
+  assert.equal(plane(bracket.replace('1.385', '1.386')).status, 4)
+  assert.equal(plane(bracket + ' extra').status, 4)
   assert.equal(run('112 own 47').status, 2)
 })
 

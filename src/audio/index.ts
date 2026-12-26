@@ -84,15 +84,17 @@ export function createModule(ctx: StudioContext): AudioModule {
     },
     event(event, state) {
       advance(event.tick)
+      if (event.kind === 'serve') active()?.hush()
       const sound = court.event(event, state)
       if (sound) active()?.play(sound)
     },
     frame(state) {
       advance(state.tick)
+      if (state.phase === 'rally' || state.phase === 'ready') court.listen(ctx.camera)
       const sink = active()
       if (sink) {
         court.step(state, sink.play)
-        sink.frame(tick)
+        sink.frame(tick, court.audienceLevel(state.phase))
       }
     },
     dispose() {

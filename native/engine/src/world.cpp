@@ -1,4 +1,5 @@
 #include "engine/engine.hpp"
+#include <cmath>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -33,8 +34,29 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
 #ifdef TT_ENGINE_MATCH
         // Plant during the scripted service action. Biomechanics still
         // controls deceleration, balance and any residual movement.
-        if (side == next.server && (movement.serve ||
-            (next.phase == Phase::rally && next.tick - candidate.releaseTick <= 103))) {
+        if (side == next.server && next.phase == Phase::ready &&
+            (movement.serve || candidate.preparing)) {
+            const auto& motion = candidate.motion[side];
+            if (!candidate.preparing) {
+                candidate.service = movement;
+                candidate.stance = service_stance(side, start, candidate.service);
+                candidate.preparing = true;
+            }
+            movement = candidate.service;
+            const auto target = candidate.stance;
+            // A let briefly holds Ready. Latch now but trigger only
+            // after the hold so a one-tick input cannot disappear.
+            if (candidate.pauseTicks || std::hypot(start.x-target.x, start.z-target.z) > .025 ||
+                std::hypot(motion.velocity.x, motion.velocity.z) > .05 || motion.airborne) {
+                movement.serve = false;
+                movement = biomech::track(motion, player, side, target, movement);
+            } else {
+                movement.moveX = movement.moveZ = 0;
+                candidate.preparing = false;
+            }
+            candidate.command[side] = movement;
+        } else if (side == next.server && next.phase == Phase::rally &&
+                   next.tick - candidate.releaseTick <= 103) {
             movement.moveX = movement.moveZ = 0;
         }
 #endif

@@ -12,7 +12,9 @@
     "preview": "vite preview",
     "test:entry": "node tests/integration/entry.mjs",
     "test:parity": "node tests/integration/parity.mjs",
-    "test:recovery": "node tests/integration/recovery.mjs"
+    "test:recovery": "node tests/integration/recovery.mjs",
+    "test:tournament": "node tests/integration/invitation.mjs",
+    "test:career": "node tests/integration/career.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

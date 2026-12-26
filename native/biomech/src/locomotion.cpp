@@ -416,13 +416,21 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     const double time = speed > .2 ? .055 : .16;
     m.depthPlant = std::max(0., m.depthPlant - Dt / time);
   }
-  const double stance = .57 + std::max(.16 * plant, .06 * m.depthPlant) + .06 * retreating;
+  // Use the last physical blade sample, never the desired shot.
+  // Flex both legs on a low return, even after the stroke timer has
+  // expired if the hand is still below guard. Keep the existing
+  // vertical acceleration limits and avoid stacking two full crouches.
+  const double low = !m.service && (m.strokeTicks || m.recoveringGrip)
+      ? std::clamp((.96 - finite(player.paddle.y, 1.)) / .52, 0., 1.) : 0.;
+  const double stance = .57 + std::max({.16 * plant, .06 * m.depthPlant, .10 * low})
+                        + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
   // Maintain flexion on a fast step in, even after reaching cruise
   // speed. Blend with the braking crouch instead of summing both.
   const double advancing = std::max(0., -s * m.velocity.z) / toward;
-  const double crouch = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant}) + preparation
-                       + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
+  const double moving = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant})
+                        + .042 * retreating + .026 * plant;
+  const double crouch = std::max(moving, .105 * low) + preparation + (m.splitTicks ? .035 : 0.);
   if (!m.airborne) {
     // Limit the vertical drop before extending against the ground.
     // Reach the takeoff velocity by the last grounded interval.
@@ -439,7 +447,12 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   }
   if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
+  // A long swing can leave the blade out of position even after
+  // weight transfer ends. Retain routing until it returns in front.
+  const bool atGuard = s * (p.z - player.paddle.z) >= .28 && finite(player.paddle.y, 1.) >= .96;
+  if (m.strokeTicks || atGuard) m.recoveringGrip = false;
   if (m.strokeTicks && --m.strokeTicks == 0) {
+    m.recoveringGrip = !m.service && !atGuard;
     m.strokeLoad = m.stepIn = m.strokeDrive = 0;
     m.service = false;
   }
@@ -451,18 +464,124 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   if (!valid(m)) return {{p.x, 1.1, p.z - s * .15}, 2., false};
   const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift,
                     p.z - s * (.15 + m.forwardShift)};
-  const double dx = requested.x - center.x;
-  const double dy = requested.y - center.y;
-  const double dz = requested.z - center.z;
-  const double radius = .82 + .18 * m.balance;
-  const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
-                                  + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
-  if (!std::isfinite(effort)) return {center, 2., false};
-  const double limit = 1 / std::max(1., effort);
-  const double k = tableLimit(center, {dx, dy, dz}, limit);
-  const bool obstructed = k < limit;
-  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
-          effort, !obstructed && effort <= 1 + 1e-12, obstructed};
+  // Reserve 25 ms of forward lean. A tangent path that is clear
+  // this tick would otherwise start inside the trunk on the next.
+  const double lean = std::min(.08, m.forwardShift + .025 * std::max(0., m.shiftVelocity));
+  // Keep the lower hem in the clearance model on a crouched return.
+  // Where the blade drops below the tabletop at the end line, start
+  // tapering early enough to keep the low reach outside the table.
+  const double endHem = .76 + std::max(0., .228 + .6 * lean - .235) / 1.5;
+  const double sideApproach = std::clamp((endLine - s * p.z) / 1.5, 0., .24);
+  // Reaching around the end of the table needs extra room below
+  // tabletop height, while a chest-high stroke keeps the same margin.
+  // Blend the flank allowance over the 80 mm above the table.
+  const double hem = endHem + (.84 - endHem) * sideApproach / (.08 + sideApproach);
+  auto front = [&](double x, double y) {
+    const double lateralGap = std::max(0., std::abs(x) - .19);
+    const double room = sideApproach * std::clamp((.84 - y) / .08, 0., 1.);
+    const double verticalGap = std::max({0., endHem + room - y, y - 1.34});
+    return .228 + .6 * lean - 1.65 * lateralGap - 1.5 * verticalGap;
+  };
+  // The engine prescribes a service path relative to the toss through
+  // age 103. Moving this blade forward can contact a falling toss early
+  // or miss it entirely on a close serve. Keep the reach and table
+  // bounds, then resume trunk clearance once returns take over.
+  const bool prescribed = m.service && m.strokeTicks >= serviceRecovery;
+  auto project = [&](Vec3 target) -> Reach {
+    const double dx = target.x - center.x;
+    const double dy = target.y - center.y;
+    const double dz = target.z - center.z;
+    const double radius = .82 + .18 * m.balance;
+    const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
+                                    + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
+    if (!std::isfinite(effort)) return {center, 2., false};
+    const double limit = 1 / std::max(1., effort);
+    const double k = tableLimit(center, {dx, dy, dz}, limit);
+    bool obstructed = k < limit;
+    Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
+    // A late cross-body swing must pass in front of the jersey. Taper
+    // the clearance for a wide backswing or a high/low reach.
+    const double clearance = front(result.x - p.x, result.y);
+    const bool bodyLimited = !prescribed && s * (p.z - result.z) + 1e-12 < clearance;
+    if (bodyLimited) {
+      result.z = p.z - s * clearance;
+      // A sideline reach behind the end of the table may be legal
+      // until the torso constraint redirects it over the corner.
+      // Shorten the same request, reapplying both constraints.
+      auto clearTable = [&](Vec3 v) {
+        return v.y >= .76 || tableLimit(center, {v.x - center.x, v.y - center.y,
+                                                   v.z - center.z}, 1.) == 1.;
+      };
+      if (!clearTable(result)) {
+        obstructed = true;
+        auto along = [&](double t) {
+          const double x = center.x + t * dx;
+          const double y = center.y + t * dy;
+          const double ahead = s * (p.z - center.z - t * dz);
+          return Vec3{x, y, p.z - s * std::max(ahead, front(x - p.x, y))};
+        };
+        double lo = 0, hi = k;
+        for (int i = 0; i < 20; ++i) {
+          const double t = (lo + hi) * .5;
+          if (clearTable(along(t))) lo = t;
+          else hi = t;
+        }
+        result = along(lo);
+      }
+    }
+    return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
+            obstructed, bodyLimited};
+  };
+  Reach output = project(requested);
+  const Vec3 result = output.closest;
+  // The blade follows a speed-limited line toward the new target.
+  // Clearance along that line is piecewise linear. Visit its four
+  // main slope changes and the table height when beside the table.
+  const auto from = player.paddle;
+  const double x0 = from.x - p.x;
+  const double z0 = s * (p.z - from.z);
+  if ((m.strokeTicks || m.recoveringGrip) && !prescribed &&
+      std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 && from.y > .2 && from.y < 2.) {
+    const double dxArm = result.x - from.x, dyArm = result.y - from.y;
+    const double dzArm = s * (p.z - result.z) - z0;
+    // Raise the desired endpoint just enough for the entire
+    // straight path to clear the boundary. Scale travel along that
+    // direction if extrapolation would put the target too far forward.
+    double slope = dzArm;
+    auto check = [&](double t) {
+      if (t <= 1e-8 || t >= 1) return;
+      const double need = front(x0 + dxArm * t, from.y + dyArm * t);
+      if (need > z0 + dzArm * t + 1e-9) slope = std::max(slope, (need - z0) / t);
+    };
+    for (double dir : {-1., 1.}) {
+      if (dxArm != 0) check((dir * .19 - x0) / dxArm);
+      if (dyArm != 0) check(((dir < 0 ? hem : 1.34) - from.y) / dyArm);
+    }
+    if (dyArm != 0 && sideApproach > 0) check((.76 - from.y) / dyArm);
+    if (slope > dzArm + 1e-9 && project(from).reachable) {
+      const double cap = std::max(.295, z0 + dzArm);
+      const double amount = z0 + slope > cap ? (cap - z0) / slope : 1.;
+      auto along = [&](double t) {
+        return Vec3{from.x + t * dxArm, from.y + t * dyArm, from.z - s * t * slope};
+      };
+      double safe = amount;
+      if (!project(along(safe)).reachable) {
+        // Re-projecting the endpoint radially can turn the new line
+        // back through the trunk. Shorten along the safe direction.
+        safe = 0;
+        double hi = amount;
+        for (int i = 0; i < 18; ++i) {
+          const double t = (safe + hi) * .5;
+          if (project(along(t)).reachable) safe = t;
+          else hi = t;
+        }
+      }
+      output.closest = along(safe);
+      output.bodyLimited = true;
+      output.reachable = false;
+    }
+  }
+  return output;
 }
 
 ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,

@@ -31,30 +31,32 @@ export function createModule(ctx: StudioContext) {
   let phase: Phase = 'ready'
   let server: Side | undefined
 
-  function restart() {
+  function restart(newSeries = false) {
     lastTick = -1
     phase = 'ready'
     server = undefined
     review = null
-    match = createMatchReview()
+    match = createMatchReview(newSeries ? [] : match.forRematch(settings.difficulty))
     practice = activeDrill && createPractice(
       activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
     )
   }
+
+  const canServe = () => phase === 'ready' && server === 0 && !review
 
   const api = {
     exportProgress: progression.serialize,
     restoreProgress(text: string) {
       if (!progression.restore(text)) return false
       activeDrill = undefined
-      restart()
+      restart(true)
       return true
     },
     configure(raw: unknown, drill?: Drill) {
       if (drill !== undefined && !drills.includes(drill)) throw new RangeError('Unknown practice drill')
       settings = resolveSettings(raw, drill !== undefined)
       activeDrill = drill
-      restart()
+      restart(true)
     },
     frame(state: Snapshot) {
       // A menu restart renders the reset frame before any new serve is emitted.
@@ -83,8 +85,9 @@ export function createModule(ctx: StudioContext) {
       if (phase === 'rally' && (review || settings.guidance !== 'practice')) return null
       if (review) return { kind: 'review', text: review.cue, target: null }
       const block = practice.read()
-      if (block.earlyCue && phase === 'point') return { kind: 'instruction', text: block.earlyCue, target: null }
-      const setup = phase === 'ready' && server === 0 && settings.guidance === 'practice'
+      const issue = block.earlyCue ?? block.feedCue
+      if (issue && phase === 'point') return { kind: 'instruction', text: issue, target: null }
+      const setup = canServe() && settings.guidance === 'practice'
       return {
         kind: 'instruction',
         text: setup && block.openingCue ? block.openingCue : block.cue,
@@ -95,7 +98,7 @@ export function createModule(ctx: StudioContext) {
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         match: !practice && settings.guidance !== 'off' ? match.read(settings.difficulty) : null,
-        practice: practice?.read() ?? null,
+        practice: practice ? { ...practice.read(), canServe: canServe() } : null,
         progress: progression.read(settings.difficulty),
         review: review && settings.guidance !== 'off'
           ? { ...review, placement: review.placement && { ...review.placement }, errors: { ...review.errors } } : null,

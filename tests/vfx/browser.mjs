@@ -29,6 +29,13 @@ try {
     })
     console.log(reducedMotion, results)
   }
+  if (process.argv.includes('--court')) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    console.log('court sweep', await page.evaluate(async () => {
+      const { courtSweep } = await import('/tests/vfx/court.ts')
+      return courtSweep()
+    }))
+  }
   if (errors.length) throw new Error(errors.join('\n'))
 } finally {
   await browser?.close()

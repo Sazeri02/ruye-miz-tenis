@@ -39,6 +39,8 @@ struct Contact {
     BallState outgoing{}; // at contact, before integrating the rest of the tick
     double faceWeight{}; // 0 for pure rim, 1 for pure rubber
     Vec3 deltaVelocity{}, deltaOmega{}; // optional blade recoil in world space
+    double normalImpulse{}; // compressive part of the reaction, N s
+    bool frictionLimited{}; // Coulomb cap prevented the requested transfer
 };
 
 // First closing contact. Ball center travels at constant velocity; paddle

@@ -164,3 +164,243 @@ test('pause retains the current review, restart clears it before the next serve'
   frame(0)
   expect(read().played).toBe(0)
 })
+
+test('pool complete rematches, keep the single match result and reset on configure', () => {
+  const { send, api, read } = match()
+  for (let game = 0; game < 4; game++) {
+    send('serve', 0)
+    for (let i = 0; i < 50; i++) send('point', i < 31 ? 0 : 1)
+    expect(read().suggestedDifficulty).toBeNull()
+    send('match', 0)
+    expect(read().fullMatch).toEqual({ played: 50, wins: 31 })
+    const matches = Math.min(3, game + 1)
+    expect(read().difficultySample).toEqual({ matches, played: 50 * matches, wins: 31 * matches })
+    expect(read().suggestedDifficulty).toBe(game === 2 ? 'elite' : null)
+  }
+  api.configure({ difficulty: 'advanced' })
+  expect(read().difficultySample).toBeNull()
+  for (let i = 0; i < 50; i++) send('point', i < 31 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+})
+
+test('a rewound rematch retains only completed samples and excludes an abandoned game', () => {
+  const { send, api, read } = match()
+  for (let i = 0; i < 50; i++) send('point', i < 31 ? 0 : 1)
+  send('match', 0)
+  api.frame({ tick: 0 } as Parameters<typeof api.frame>[0])
+  for (let i = 0; i < 100; i++) send('point', 1)
+  api.frame({ tick: 0 } as Parameters<typeof api.frame>[0])
+  for (let i = 0; i < 50; i++) send('point', i < 31 ? 0 : 1)
+  send('match', 0)
+  expect(read().difficultySample).toEqual({ matches: 2, played: 100, wins: 62 })
+  expect(read().suggestedDifficulty).toBeNull()
+})
+
+test('history cannot override a turnaround in the current match', () => {
+  const { send, read } = match()
+  function finish(wins: number, winner: Side) {
+    send('serve', 0)
+    for (let i = 0; i < 60; i++) send('point', i < wins ? 0 : 1)
+    send('match', winner)
+    return read().suggestedDifficulty
+  }
+  expect(finish(12, 1)).toBe('club')
+  expect(finish(12, 1)).toBeNull()
+  expect(finish(36, 0)).toBeNull()
+  expect(finish(45, 0)).toBeNull()
+  expect(finish(45, 0)).toBe('elite')
+})
+
+test('a match won despite conceding more points cannot recommend lowering difficulty', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 60; i++) send('point', i < 14 ? 0 : 1)
+  send('match', 1)
+  send('serve', 0)
+  // Three 11–9 wins and two 0–11 losses give a 33–49 point deficit.
+  for (let i = 0; i < 82; i++) send('point', i < 33 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+})
+
+test('replaying a match at identical ticks cannot inflate the rematch sample', () => {
+  const { api, read } = match()
+  const position = { x: 0, y: 0, z: 0 }
+  function run(offset: number) {
+    api.event({ tick: 1, kind: 'serve', side: 0, speed: 1, position })
+    for (let i = 0; i < 50; i++) api.event({
+      tick: 600 * (i + 1) + offset, kind: 'point', side: i < 31 ? 0 : 1, speed: 0, position,
+    })
+    api.event({ tick: 30000 + offset, kind: 'match', side: 0, speed: 0, position })
+    return read()
+  }
+  const first = run(0)
+  expect(first.suggestedDifficulty).toBeNull()
+  for (let i = 0; i < 5; i++) {
+    const repeated = run(0)
+    expect(repeated.difficultySample).toEqual(first.difficultySample)
+    expect(repeated.suggestedDifficulty).toBeNull()
+    expect(repeated.fullMatch).toEqual({ played: 50, wins: 31 })
+  }
+  expect(run(1).difficultySample?.matches).toBe(2)
+  expect(run(2).suggestedDifficulty).toBe('elite')
+})
+
+test('an exceptionally long game is reviewed alone and clears pooled history', () => {
+  const { send, read } = match()
+  for (const n of [50, 260, 50]) {
+    send('serve', 0)
+    for (let i = 0; i < n; i++) send('point', i % 2 ? 0 : 1)
+    send('match', 0)
+    expect(read().difficultySample).toEqual({ matches: 1, played: n, wins: n / 2 })
+  }
+})
+
+test.each([0, 1] as const)('trace service bounces and the legal first reply from server %d', server => {
+  const { send, read } = match()
+  const other = server === 0 ? 1 : 0
+  const sign = server === 0 ? 1 : -1
+  function feed(depth: number) {
+    send('serve', server)
+    send('paddle', server)
+    send('table', server, sign)
+    send('table', other, -sign * depth)
+  }
+  feed(0.4)
+  send('let', server)
+  feed(0.68)
+  send('paddle', other)
+  send('net', other)
+  send('table', other, -sign * 0.1)
+  send('point', server)
+  feed(0.681)
+  send('paddle', other)
+  send('table', server, sign)
+  send('paddle', server)
+  send('table', other, -sign)
+  send('point', 0)
+  const { serving, receiving } = read().servicePatterns
+  expect(server === 0 ? serving : receiving).toEqual({
+    close: { played: 1, returned: 0, won: +!server },
+    beyond: { played: 1, returned: 1, won: 1 },
+  })
+})
+
+test.each([
+  [0, 'close', 0.56], [1, 'close', 0.56], [0, 'beyond', 1.03], [1, 'beyond', 1.03],
+] as const)('server %d cannot move difficulty with %s serves alone', (server, band, depth) => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (let i = 0; i < 20; i++) {
+    send('serve', server)
+    send('paddle', server)
+    send('table', server, sign)
+    send('table', other, -sign * depth)
+    send('paddle', other)
+    send('net', other)
+    send('point', server)
+    send('serve', other)
+    send('point', i % 2 ? 0 : 1)
+  }
+  expect(read().suggestedDifficulty).toBeNull()
+  send('match', server)
+  expect(read().fullMatch).toEqual({ played: 40, wins: server === 0 ? 30 : 10 })
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice).toMatchObject({ server, band, unreturnedWins: 20 })
+})
+
+test('strong results away from the serve still support moving up', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 20; i++) {
+    send('serve', 0)
+    send('table', 0, 0.96)
+    send('table', 1, -0.59)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 15 ? 0 : 1)
+  }
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBe('elite')
+})
+
+test('a small edge beyond the serve is insufficient and must not bias the next match', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 20; i++) {
+    send('serve', 0)
+    send('table', 0, 0.96)
+    send('table', 1, -0.56)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 12 ? 0 : 1)
+  }
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice?.unreturnedWins).toBe(20)
+  send('serve', 0)
+  for (let i = 0; i < 40; i++) send('point', i < 22 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().difficultySample).toEqual({ played: 40, wins: 22, matches: 1 })
+})
+
+test.each([0, 3, 10, 21, 24])('count both depths together even with %d close deliveries', close => {
+  const { send, read } = match()
+  for (let i = 0; i < 24; i++) {
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, i < close ? -0.46 : -1.1)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 14 ? 0 : 1)
+  }
+  send('match', 0)
+  const band = close === 0 ? 'beyond' : close === 24 ? 'close' : 'mixed'
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice).toMatchObject({ server: 0, band, close, unreturnedWins: 24 })
+})
+
+test.each([0, 1] as const)('separate third-ball failure from a later rally loss for server %d', server => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (const landed of [false, true]) {
+    send('serve', server)
+    send('table', server, sign)
+    send('table', other, -sign)
+    send('paddle', other)
+    send('table', server, sign)
+    send('paddle', server)
+    if (landed) {
+      send('table', other, -sign)
+      send('paddle', other)
+      send('table', server, sign)
+    }
+    send('point', other)
+  }
+  const { serving, receiving } = read().followUp
+  expect(server === 0 ? serving : receiving).toEqual({ returned: 2, thirdBalls: 1, thirdBallLosses: 1 })
+})
+
+test.each([0, 1] as const)('a single third-ball weakness on side %d gets practice advice first', server => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (let i = 0; i < 20; i++) {
+    send('serve', server)
+    send('table', server, sign)
+    send('table', other, -sign)
+    send('paddle', other)
+    send('table', server, sign)
+    send('point', other)
+    send('serve', other)
+    send('point', i % 2 ? 0 : 1)
+  }
+  send('match', other)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().thirdBallAdvice).toMatchObject({ server, thirdBallLosses: 20 })
+  send('serve', other)
+  for (let i = 0; i < 40; i++) send('point', i < 22 ? other : server)
+  send('match', other)
+  expect(read().difficultySample?.matches).toBe(1)
+})

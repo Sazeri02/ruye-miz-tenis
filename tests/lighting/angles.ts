@@ -25,7 +25,8 @@ const ctx = { root, renderer, canvas, scene, camera }
 const director = new BroadcastRig(1, camera)
 const presenter = render(ctx)
 const material = surfaces(ctx)
-const modules: StudioModule[] = [presenter, material, matchBall(ctx, material), arena(ctx), lights(ctx), animate(ctx)]
+const animation = animate(ctx)
+const modules: StudioModule[] = [presenter, material, matchBall(ctx, material), arena(ctx), lights(ctx), animation]
 const actors = players(ctx)
 modules.push(actors, cloth(ctx), paddles(ctx))
 for (const m of modules) m.resize?.(innerWidth, innerHeight, 1)
@@ -142,9 +143,15 @@ Object.assign(window, { inspectShoe })
 function inspectBlade(z: number, lift: number, angle: number) {
   const blade = state.players[0]
   const top = TABLE.height
+  // Drive the free hand from a controlled service pose. A normal reset
+  // can place it beyond the end line, outside the sampled receiver.
+  // Only animation sees the target so the ball cannot shade the patch.
+  const position = { x: -0.23, y: top + lift + 0.015, z: 1.16 }
   Object.assign(blade.paddle, { x: 0.15, y: top + lift, z })
   Object.assign(blade.rotation, { x: -Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) })
-  for (const m of modules) m.frame?.(state, 0, 0)
+  for (const m of modules) {
+    m.frame?.(m === animation ? { ...state, server: 0, phase: 'ready', ball: { ...state.ball, position } } : state, 0, 0)
+  }
   camera.position.set(0.98, 1.085, 1.4)
   camera.lookAt(0.15, 0.86, 1.22)
   camera.fov = 20
@@ -158,3 +165,22 @@ function inspectBlade(z: number, lift: number, angle: number) {
     patchLuma(new Vector3(grip.x, top, grip.z)), patchLuma(new Vector3(open.x, top, open.z))]
 }
 Object.assign(window, { inspectBlade })
+
+// Sample fixed clear and penumbra rectangles in the 800×450 sideline shot.
+// The two inner regions sit behind the planted players, clear of their shoes.
+function shadowContrast() {
+  function median(x: number, y: number, w: number, h: number) {
+    const values = []
+    for (let row = y; row < y + h; row++) for (let col = x; col < x + w; col++) {
+      const i = 4 * (col + (canvas.height - row - 1) * canvas.width)
+      values.push(0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2])
+    }
+    values.sort((a, b) => a - b)
+    return values[Math.floor(values.length / 2)]
+  }
+  return [
+    median(167, 298, 23, 21) - median(204, 299, 18, 20),
+    median(614, 301, 20, 18) - median(575, 302, 21, 17),
+  ]
+}
+Object.assign(window, { shadowContrast })

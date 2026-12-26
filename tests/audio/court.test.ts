@@ -64,7 +64,12 @@ describe('original synthesis bank', () => {
       expect(x.every(Number.isFinite)).toBe(true)
       expect(Math.abs(x[0])).toBe(0)
       expect(Math.abs(x[x.length - 1])).toBe(0)
-      expect(Math.max(...x.map(Math.abs))).toBeCloseTo(1)
+      const peak = Math.max(...x.map(Math.abs))
+      if (cue === 'applause') {
+        const rms = Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length)
+        expect(peak).toBeLessThanOrEqual(1)
+        expect(Math.max(peak, rms / 0.094)).toBeCloseTo(1)
+      } else expect(peak).toBeCloseTo(1)
       const copy = synthesize(cue, 1337)
       expect(x.every((v, i) => v === copy[i])).toBe(true)
     })
@@ -199,4 +204,43 @@ it('preserves a four-stroke phase sequence across 240 possible presentation offs
     expect(maxError).toBeLessThan(0.002)
     expect(maxDelay).toBeLessThan(0.048)
   }
+})
+
+it('quiets the murmur for service and lifts it only during a sustained exchange', () => {
+  const court = new Court()
+  court.event({ ...hit, kind: 'serve' }, state)
+  expect(court.audienceLevel('ready')).toBe(1)
+  expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+  for (let i = 1; i <= 20; i++) {
+    court.event({ ...hit, tick: i * 60 }, state)
+    if (i === 2) expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+    if (i === 7) expect(court.audienceLevel('rally')).toBeCloseTo(0.945)
+    if (i >= 12) expect(court.audienceLevel('rally')).toBeCloseTo(1.35)
+  }
+  court.event({ ...hit, kind: 'let', tick: 1210 }, state)
+  expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+  expect(court.audienceLevel('point')).toBe(1)
+})
+
+it('distinguishes game, match and deuce from routine points without replaying the crowd', () => {
+  const response = (phase: Snapshot['phase'], score: Snapshot['score']) => {
+    const court = new Court()
+    const view = { ...state, phase, score }
+    court.event(hit, state)
+    const point = court.event({ ...hit, kind: 'point', tick: 90 }, view)!
+    expect(court.event({ ...hit, kind: 'game', tick: 90 }, view)).toBeUndefined()
+    expect(court.event({ ...hit, kind: 'match', tick: 90 }, view)).toBeUndefined()
+    return point
+  }
+  const start = response('point', [1, 0])
+  const lead = response('point', [10, 4])
+  const deuce = response('point', [10, 10])
+  const game = response('game', [11, 9])
+  const match = response('match', [11, 9])
+  expect(lead.gain).toBeGreaterThan(start.gain)
+  expect(deuce.gain).toBeGreaterThan(lead.gain)
+  expect(game.gain).toBeGreaterThan(deuce.gain)
+  expect(match.gain).toBeGreaterThan(game.gain)
+  expect(match.rate).toBeLessThan(game.rate)
+  expect(response('point', [10, 11])).toEqual(response('point', [11, 10]))
 })

@@ -70,3 +70,40 @@ test('isolates steady samples from startup without clearing adaptive history or 
   module.dispose!();
   expect(() => beginCaptureWindow(ctx.canvas, 'desktop')).toThrow();
 });
+
+test('explicit changes invalidate paused maps and an interruption releases all instrumentation', async () => {
+  const { beginPassCapture, invalidatePausedShadows } = await import('../../src/perf');
+  const doc = Object.assign(new EventTarget(), { hidden: false });
+  const canvas = Object.assign(new EventTarget(), {
+    ownerDocument: doc, dataset: { paused: 'true', presented: '100' },
+  });
+  const info = { render: { calls: 2, triangles: 30, frame: 9 }, memory: { textures: 2, geometries: 1 } };
+  const shadowMap = { autoUpdate: true, enabled: true };
+  const draw = vi.fn();
+  const renderer = { info, shadowMap, renderBufferDirect: draw };
+  const ctx = { canvas, renderer } as unknown as StudioContext;
+  const monitor = createModule(ctx);
+  const frame = () => monitor.frame!({ tick: 100 } as Snapshot, 0, 0);
+  monitor.bindPresentation({ configure: vi.fn() });
+  frame();
+  info.render.frame++;
+  frame();
+  expect(shadowMap.autoUpdate).toBe(false);
+  invalidatePausedShadows(ctx.canvas);
+  frame();
+  expect(shadowMap.autoUpdate).toBe(true);
+  info.render.frame++;
+  frame();
+  expect(shadowMap.autoUpdate).toBe(false);
+  const stop = beginPassCapture(ctx.canvas);
+  expect(() => beginPassCapture(ctx.canvas)).toThrow();
+  canvas.dispatchEvent(new Event('webglcontextlost'));
+  expect(shadowMap.autoUpdate).toBe(true);
+  expect(renderer.renderBufferDirect).toBe(draw);
+  expect(stop()).toBeNull();
+  canvas.dispatchEvent(new Event('webglcontextrestored'));
+  frame();
+  expect(shadowMap.autoUpdate).toBe(true);
+  monitor.dispose!();
+  expect(() => beginPassCapture(ctx.canvas)).toThrow();
+});

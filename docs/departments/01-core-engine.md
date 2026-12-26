@@ -400,3 +400,261 @@ passed. The largest separation was 1.222 mm (rounded up) at tick 415,
 below 20 mm. The QA Chromium contact probe at 640×360 measured less
 than 0.001 mm at tick 581. Next, verify a fresh integration tree after
 the director's review and measure serving from moved player positions.
+
+## Service cycle 1 — plant before tossing from a moving start
+
+At a7753ba, 61 of 144 neutral serves after footwork failed in a local
+integration checkout with cycle 20 peers. Eight never reached the blade.
+The ball could be released during a 4.14 m/s run. Latch a single serve
+edge and its aim. Ask biomechanics to track a nearby stance if the
+original release would be far from the table or the player is in motion.
+Issue the toss when the server is planted. Centre starts stay immediate.
+The automatic setup is an assist for the scripted service animation.
+The public packet remains v1. Local checkpoint version 4 adds the approach
+target and pending request.
+
+On the same 144 approaches all served, struck and landed two bounces.
+The maximum speed at release was zero, the longest approach 346 ticks
+(1.442 s). All 527 replay checks matched. QA passed eight view and grip
+checks and the QA input test observed a single service input after keyboard,
+emulated pad and disconnect handling. Browser Space served at 161 and a
+point followed at 685. Parity was exact over 2,400 frames, 25 events and
+two points. Next, address the 162 outward service faults when directional
+inputs are added to a 729-trial stance and spin grid.
+
+## Service cycle 2 — preserve directional placement from wide stances
+
+With stage 1, 162 of 729 serves went out to the side. A wide release
+0.52 m from centre left less room for an outward angle. Turn the blade
+slightly toward the court at setup, proportional to release outside the
+central ±0.16 m strip. No impulse or mid-flight correction is applied.
+
+In node tests/engine/placement.mjs all 729 attempts landed. The 243
+left-centre-right groups were ordered by lateral landing (previously
+81 complete groups). The observed range was ±0.733 m. The 144 neutral
+starts, all eight joint QA checks and 2,400-frame parity still passed.
+Both targets ran 651,295 stress ticks and 10,418 restore checks. The
+browser reached ticks 160/432. Space served at 177 with point at 702.
+Next, preserve a one-tick service input during the ready hold after a let.
+
+## Service cycle 3 — retain serve input during let recovery
+
+After a let the v1 phase is ready while the rules hold remains active.
+A single serve press on tick 11 of a 60-tick hold formerly started zero
+tosses. Latch the edge immediately, permit preparation and let the
+existing hold finish before triggering the toss. A second serve press
+cannot overwrite the first request's aim, spin or power.
+
+Native and WASM each accepted the original request exactly once on
+tick 61 for edges at 1, 11, 59, 60 or 61. The integrated release passed
+all eight QA checks, parity on 2,400 frames, 651,295 stress ticks and
+10,418 restores. WebGL reached 160/432 and Space initiated serve 177,
+point 703. Next, validate the new pending service checkpoint fields.
+
+## Service cycle 4 — approach state and rollback
+
+The setup checkpoint accepted four corruptions (NaN, an under-table
+target, an unreachable lateral target and a missing service edge).
+Share the stance projection between the motion request and restore
+validation. Reject impossible targets and a pending service outside
+the ready phase before touching live state.
+
+Native and WASM rejected all four, then a restore during a moving
+approach reproduced toss 413 and strike 508. The full matrix of 729
+serves, 144 movement trials, 651,295 stress ticks and 10,418 restores
+passed. QA passed eight release views. The browser input fixture sent
+one Space command after movement and simulated pad use, entered rally
+and observed 5.8 ms from key release to polling in that run. Next,
+profile signed rotation immediately after contact for the controls team.
+
+## Service cycle 5 — signed cut and topspin
+
+New integration snapshot on 0b0176b with opponent 32eb579. The controls
+diagnostic tests/controls/depth.mjs from 0aa1013 reported 0/45 opposite
+spin pairs on engine a7753ba. The downward component of the backspin
+command did not exceed the incoming vertical speed of the toss relative
+to the moving blade. Compared 108 combinations of brush, pitch and drive
+on the paddle and ball solvers. For a full cut, increase downward brush
+by 2 m/s, open the blade and reduce forward drive by 0.4 m/s. Preserve
+the zero-spin service and positive command. No direct spin edits.
+
+The same controls diagnostic with CONTROLS_REQUIRE_REVERSAL=1 now reported
+45/45 reversals. Median X-spin separation was 134.66 rad/s. All depth
+and lateral pairs remained ordered. Both targets passed 180 signed
+serves including mirrored ends, 657,790 stress ticks and 10,537 restores.
+The release landed 729 placement and 144 moving-start trials. Parity on
+2,400 frames was exact. All three QA grip widths passed and Chromium
+Space served at 161, with point at 687. Next, examine low returns that
+hit the mesh or sail long without changing the ball solver.
+
+## Service cycle 6 — full charge cuts
+
+The previous 180 signed trials ended at power 0.76. An expanded
+7 × 5 × 6 × 5 sweep across the full command range found 13 deep,
+hard cuts missing the receiver's side. With main 0b0176b, opponent
+32eb579 and ball 5022c20, taper the power gain only on the top third
+of cut strokes. Forward speed still increases with power.
+
+The new sweep landed 1,050/1,050. Native and WASM also passed 700
+mirrored signed attempts including both axes at full range. The controls
+test retained 45/45 reversals and all 729 moving placement trials landed.
+Release grip passed all widths and Space reached a point at 687. None
+of those 1,050 serves would double bounce on the receiving half. Next,
+inspect the low reply before introducing a shorter touch.
+
+## Service cycle 7 — low drives
+
+In 12 seeded matches with a near-side CPU pilot, 401/1,060 returns
+below 1 m landed cleanly in the initial signed-serve build. Constant
+extra upward brush improved net clearance but produced 531 misses in
+1,440 attempts. Commit the predicted vertical velocity along with
+the original swing target. Give falling balls more upward brush, reduce
+forward drive at low heights and retain high strokes and deep chops.
+Reject non-finite saved predictions. A separate sweep of identical
+incoming balls gave 1,241/1,465 clean trajectories in the tuning set
+and 1,410/1,646 for twelve held-out seeds.
+
+With the full-charge taper, both binaries counted 1,986/2,636 clean
+low returns, 211 net, 80 own side and 359 other misses. High returns
+were 707/1,022. The 2,400-frame parity test covered 29 events, three
+points and zero error. Grip passed at all three widths and real Space
+served at 177, point 703. The first-reply service grid exposed a weak
+soft push, 33/34 reaching the hitter's half first. Inspect separately.
+
+## Service cycle 8 — soft underspin replies
+
+An independent 1,050-serve matrix on PR #1 with opponent 32eb579
+reproduced the ball team's issue, with and without ball 5022c20.
+All 25 initial soft pushes came down on the hitter's half, 3.51–5.30
+degrees elevation. Stage 7 increased elevation but bled too much
+forward speed. Tested 36 combinations of face opening and forward
+drive. Blend an open face and retain more travel on low power,
+slightly negative spin commands. Full chops are unchanged.
+
+32 of the 34 pushes in the expanded service matrix now landed cleanly,
+against 1/34 for stage 7. The 12-match low-return sample measured
+2,087/2,810 clean on both targets. Own-side bounces fell from 80
+to 15 while other misses rose from 359 to 479, so the gain did not
+extend to every rally type. Parity passed at 2,400 frames and the
+three QA widths showed zero grip misses. Real Space served at 161,
+point 686. Next, test an over-table stroke with the palm clear.
+
+## Service cycle 9 — over-table clearance
+
+A 1.35 m minimum target depth stopped the receiver reaching a short
+ball. Reducing the minimum to 0.79 m and using the existing anatomical
+reach solver allowed all 35 short trials to be reached, but the grip
+centre dropped to 0.631 m. A hard post-step height correction caused
+a 95 mm jump and killed the upward brush. Instead, prepare the approach
+higher and roll the wrist around the face normal as the blade extends.
+A sin/cos version differed by 1.11e-16 across builds, so interpolate
+the wrist rotation using the engine's existing quaternion blend.
+
+In the mirrored low-ball fixture the old minimum hand / blade heights
+were 0.575 / 0.705 m. Both builds now report 0.833 / 0.847 m across
+2,160 samples and at most 35.42 mm travel per tick. Release parity
+returned to zero error on 2,400 frames. QA grip passed all widths.
+Space served at 177, point 704. Next, blend a light short service
+into the regular drive and check both bounces on the receiving end.
+
+## Service cycle 10 — a genuine short touch
+
+No double bounces occurred in the 1,050-service matrix on the frozen
+engine. Sweep 17,388 combinations of forward travel, pitch, brush and
+aim. Blend a slower drive and face angle on the lightest short serves.
+The ball solver owns all flight, friction, rebound and spin.
+
+70/70 mirrored short deliveries bounced twice on the receiving end
+when continued without a receiver, compared with 0/70 equally light
+deep serves. The 1,050 matrix included 35 such deliveries and 1,050
+CPU contacts. All 45 paired spin commands reversed. The unchanged
+release view and three extra short command traces across the same
+three widths had zero hand-grip misses. Minimum sampled hand height
+over the table in the short traces was 0.839 m. Native and WASM agreed
+on 2,400 frames and 26 events with zero error. Space served at 161 and
+the point ended at 688. A separate 945-case movement sweep found
+132 short-service faults, 128 after backing away. Check the stance.
+
+## Service cycle 11 — mobile server and wide cuts
+
+128 of 132 faults in a 945-service movement matrix followed sustained
+movement away from the table. Bring the rear stance up to the end line
+before a short touch. Keep the footwork in biomechanics and apply the
+same bound to saved stances. This recovered 939/945. The six remaining
+failures were diagonal full cuts. Retain a little more forward speed
+proportional to the lateral distance of a cross-court cut.
+
+The release now landed all 945, with 945 CPU contacts and 667 clean
+replies. Neutral movement remained 144/144, mixed placements 729/729.
+Both targets passed 70/70 unopposed short and 0/70 deep double bounces.
+All 45 controls spin pairs reversed. Zero parity error over 2,400
+frames. No grip misses in the unchanged QA test or three extra short
+traces across the same three widths. Space served at 161, point 686.
+Next, inspect the real keyboard short request through the live bridge.
+
+## Service cycle 12 — descent and first contact
+
+Synced main a079f7d. The new movement, grip, rules, ball and animation
+modules changed the traces. On the previous integration the late wide
+swing differed by 165 mm at tick 419. The updated peers passed the
+unchanged eight joint view and grip tests. No tolerance changes.
+
+Added an independent 576-case release sweep and a second disjoint set.
+These use the same keyboard depth bias, three spins, three lateral aims,
+eight depth and charge combinations and eight seeds per set. In local
+native measurements main achieved 220 and 210 clean first responses.
+Cycle 11 achieved 342 and 327. Replaying committed swings at varied
+blade angles showed a steep descent still sent the ball into the net.
+Open the face with the committed drop speed, with less assistance for
+a push which starts open. No post-contact adjustment.
+
+The release and native probe counted 522/576 and 503/576, including
+72/72 at the lightest short setting on both. The moving sweep reported
+922/945 clean replies, parity was exact for 2,400 frames and all eight
+joint QA tests passed. Chromium Space reached a point at 688. Next,
+reduce long replies on rising drives.
+
+## Service cycle 13 — rising drives
+
+Deep feeds still accounted for 49 and 69 faults out of 216. Apply a
+small closing rotation along the committed upward velocity, bounded
+at 0.035 quaternion units. Both native and release sweeps now report
+216/216 on deep feeds and 571/576, 572/576 across all three depths.
+All 45 opposite spin pairs, the 945 moving deliveries and the eight
+QA view cases passed. Native and WASM had zero delta over 2,400
+frames, 29 events, two points. Space served at 177, point 698.
+Next, check a strong cut over the table. The newer opponent chooses
+that command for a short touch more often than main.
+
+## Service cycle 14 — low, strong underspin
+
+With opponent 383f695 the light short command prompted a full-power
+cut at roughly 1.05 m from the net with 1.5–2.3 m/s of downward speed.
+That response landed 0/72. Sweeps on copies of those pre-swing states
+showed that a face-angle change alone failed for some very low drops.
+Shorten the forward travel on hard, short, falling underspin attempts.
+Open the face and reach up to 13 mm earlier when the target approaches
+the tabletop. Preserve the command's brush, normal reach and speed limits.
+
+A separate mirrored command fixture rose from 30/90 clean landings
+to 90/90 on native and WASM. With opponent 5e761b6 the unchanged
+tests/ai/grid.cpp passed at 1,378/1,440 short, 1,420/1,440 neutral,
+1,440/1,440 deep. tests/ai/clearance.cpp reported 82/96 positive-trim
+clean replies and 96/96 unopposed doubles. Main opponent retained
+571/576 and 572/576 clean, 45/45 signed spin pairs and exact parity.
+The eight QA tests passed. Space served at 161 and point ended at 684.
+Next, check the actual keyboard short and signed launch paths.
+
+## Service cycle 15 — live signed keyboard verification
+
+The original Space browser test did not distinguish signed strokes or
+check the receiver's first surface. Add --short-cut and --short-top
+to tests/engine/keyboard.mjs. These hold ArrowDown and Q or E while
+pressing Space in Chromium. The observer delegates every input to
+the released module and reads the resulting contact packets.
+
+Q generated +20.70 rad/s and a 0.157 m receiving bounce. E generated
+−75.27 rad/s and 0.304 m. Both reached a CPU paddle, a clean near
+table bounce and a point (832 and 800). These are live measurements,
+not fixed timing assertions. Next, rerun the release matrix after
+integration and profile difficulty against the merged gameplay peers.

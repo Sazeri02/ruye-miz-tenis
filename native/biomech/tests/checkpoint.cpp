@@ -14,7 +14,7 @@ auto pose(const biomech::Motion& m) {
                          m.balance, m.rightLoad, m.forefootLoad, m.forwardShift, m.shiftVelocity,
                          m.compression, m.compressionVelocity, m.stanceWidth, m.plantTicks, m.depthPlant,
                          m.lift, m.airborne, m.splitTicks, m.strokeTicks, m.strokeDrive,
-                         m.stepIn, m.strokeLoad, m.service);
+                         m.stepIn, m.strokeLoad, m.service, m.recoveringGrip);
 }
 
 engine::Checkpoint advance(engine::Simulation& sim) {
@@ -29,9 +29,47 @@ engine::Checkpoint advance(engine::Simulation& sim) {
   assert(result.steps == 1);
   return sim.save();
 }
+// A close serve places the release relative to the end line. Moving
+// the prescribed blade forward can accidentally hit the descending
+// toss during preparation, or lose the intended service contact.
+void approachServe() {
+  unsigned cases = 0;
+  for (int approach : {0, 28, 56, 112}) {
+    for (int lateral : {-1, 0, 1}) {
+      for (int settle : {0, 80}) {
+        for (double power : {0., .5, 1.}) {
+          Snapshot s{};
+          engine::Components c{};
+          engine::initialize(s, c, 0);
+          const int release = approach + settle + 1;
+          int first = -1;
+          for (int t = 1; t <= release + 103; ++t) {
+            InputCommand command{};
+            if (t <= approach) {
+              command.moveX = lateral;
+              command.moveZ = -1;
+            }
+            command.serve = t == release;
+            command.power = command.serve ? power : 0.;
+            Events ev{};
+            assert(engine::tick(s, c, command, ev));
+            for (int i = 0; i < ev.count; ++i) {
+              if (ev.items[i].kind == Kind::paddle && !ev.items[i].side && first < 0)
+                first = t - release;
+            }
+          }
+          assert(first == 95);
+          ++cases;
+        }
+      }
+    }
+  }
+  std::printf("%u approach serves at age 95\n", cases);
+}
 } // namespace
 
 int main() {
+  approachServe();
   engine::Simulation live;
   int returns = 0, flights = 0, plants = 0;
   for (unsigned tick = 1; tick <= 640; ++tick) {

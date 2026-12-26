@@ -90,11 +90,17 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     const dead = input.tuning.triggerDeadZone;
     return raw > dead ? (raw - dead) / (1 - dead) : 0;
   };
+  // Some accessible controllers report pressure without a digital edge.
+  // Handoff and activation must agree on what counts as a fresh press.
+  function pressed(pad: Pad, id: string, wasDown = false) {
+    const button = pad.buttons[Number(id)];
+    return !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+  }
   function deliberate(pad: Pad) {
     const threshold = Math.max(0.35, input.tuning.deadZone);
     return [mx, my, ax, ay].some(i => Math.abs(pad.axes[i] ?? 0) > threshold) ||
       [6, 7].some(i => trigger(pad, i) > 0.4) ||
-      bindings.some(([key]) => pad.buttons[Number(key)]?.pressed);
+      bindings.some(([key]) => pressed(pad, key));
   }
   function cancel() {
     idle.clear();
@@ -103,6 +109,13 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     lastPoll = 0;
     blockMove = blockAim = blockLeft = blockRight = false;
     held.clear();
+  }
+  // A replacement can reuse both the slot and model ID between two polls.
+  // Invalidate just the disconnected slot as soon as the browser reports it.
+  function disconnect(slot: number) {
+    const prefix = slot + ':';
+    if (current?.startsWith(prefix)) return cancel();
+    for (const key of idle) if (key.startsWith(prefix)) idle.delete(key);
   }
   function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
     let pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
@@ -151,16 +164,15 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     if (blockAim) aim.x = aim.y = 0;
     input.analog('gamepad', move, aim, trim, observed);
     for (const [id, action] of bindings) {
-      const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
-      const down = !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+      const down = pressed(pad, id, wasDown);
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
       if (!resuming && (!connected || (!isShot(action) && action !== 'cancel'))) {
-        input.button('gamepad', id, action, down, observed);
+        input.button('gamepad', id, action, down, observed, time);
       }
     }
   }
-  return { poll, cancel };
+  return { poll, cancel, disconnect };
 }

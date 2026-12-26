@@ -243,3 +243,114 @@ The two kit designs are original. The director measured athlete height at about 
    sampled separation below 1.64 mm. 31,857 triangles in match and
    16,237 in compact, six material draws. Next, improve the hairline,
    ear silhouette and shading in broadcast profile views.
+
+## Hair and head silhouette
+
+1. The original round cords repeated at regular intervals, with a bright
+   speck on the rear crown. Replaced the cords with tapered bowed strips
+   and fitted the shifted part to the trailing side of the skull. A first
+   strip pass worsened the exposed patch. In the same 35 × 35 rear crop at
+   165°, warm pixels rose from 3 to 26, then dropped to zero after the
+   coverage correction. A separate downward ray grid over the crown had
+   one exposed sample at −3.67 mm before adjustment and none across 718
+   samples afterwards, minimum vertical margin 4.05 mm. Inspected 54°,
+   117°, 147° and 165° in Chromium. Match dropped to 31,281 triangles,
+   compact rose to 17,005. Next, align highlights to the two cuts.
+2. The athlete did not supply hair tangents, disabling anisotropy on
+   high-tier materials. Reused the material library's scalp frame and
+   projected neighbouring strip samples into the tangent plane for
+   individual locks. Verified unit length, orthogonality and handedness
+   after match → compact → match swaps, maximum error 4.19e−8. The 95th
+   percentile of grayscale values over a fixed crown crop (x 185–279,
+   y 90–144 on a 480 × 450 viewport) changed from 71 to 64 at compact
+   54° and stayed at 40 on the 165° rear view. The ear still reads as a
+   raised oval. Next, sculpt its rim, bowl and lobe.
+3. Profile views showed a circular ear pad with the hair cutting through
+   the top. Sculpted a continuous shell from the concha to the helix,
+   added a short antihelix and tragus and notched the hairline. The old
+   surface failed the lateral ray test with hair 2.97 mm in front of one
+   sampled ear location. Both cuts and detail levels now expose the rim
+   and bowl on both sides, with over 4 mm of relief. Chromium at 83° and
+   compact −96° showed a clean groove. Rechecked 90° and compact −118°
+   after embedding the ridge tips. Next, eliminate the neck seam.
+4. The head and neck were separate lofts with a hard intersection behind
+   the ears. Rebuilt the lower skull, chin and neck as one indexed surface
+   with angle-dependent neck weights. A first pass produced an abrupt notch
+   below the chin, corrected by easing the throat with two additional rows.
+   The nape connectivity test now finds one connected mesh in each preset.
+   Inspected 90°, compact −118° and a tracked head turn at 145° in Chromium.
+   Removed two hidden scalp rows to stay below 32,000 triangles in match.
+   Next, refine the hard hairline and nape taper.
+5. The lower cut ended abruptly and used full head weights above the
+   articulated nape. Added asymmetric fringe and graded the stubble
+   colour and lift along each lock. Shared the neck falloff with the scalp.
+   Across 454 posed samples at ±0.75 rad yaw and 0.2 rad pitch, rigid
+   attachment would drift up to 7.44 mm from the interpolated skin
+   response. Measured at most 0.109 mm after blending. Inspected rear
+   and turned profiles at 165°, 54°, 164° and 135° in Chromium, including
+   compact. The chin and nape stay connected. Compact still shows angular
+   edges around the ear. Next, check the shoulder and upper-arm transition
+   in a loaded pose under cloth deformation.
+6. The V neckline exposed a plain cylinder with a visible ring across
+   the throat. Moved the budget of five hair locks to two neck rows and
+   modelled the paired neck muscles and central prominence. Frontal
+   surface rays measured 5.24 mm relief in match, 5.21 mm in compact and
+   a maximum 0.28 mm left/right difference at ±31 mm. The total is now
+   31,913 or 17,977 triangles per athlete. Added optional cloth replay
+   and collar inspection at `?trace=288&cloth&collar&angle=25&side=0&materials`.
+   The full-body inspection view now tracks the floor and crown, keeping
+   the planted shoes in view at tick 432. Chromium inspection used WASM
+   built with engine a7753ba and opponent 32eb579, animation cc388b9
+   and cloth 4f15f7d in an isolated assembly. The neckline stayed covered.
+   The overlapping sleeve cap still shows a hard edge where it meets
+   the chest. Next, examine the cap under rapid arm elevation.
+
+## Shoulder and jersey construction
+
+1. The old shirt had a second crest above each shoulder in the powered
+   forehand. Lowered the cap, adjusted the chest weighting and tilted
+   the sleeves down over the deltoid. Sampled six transverse shoulder
+   profiles at 5 mm intervals per detail level. Maximum uphill step from
+   the preceding low fell from 4.34 / 4.32 mm to zero, maximum second
+   difference from 3.40 / 4.66 to 1.49 / 1.76 mm. Inspected real WASM
+   replay with animation cc388b9 and cloth 4f15f7d at ticks 288 and 392
+   in Chromium. The new silhouette slopes down from the neck but a bright
+   patch remains at the junction with the darker sleeve. Next, match
+   the panel colours along the curved shoulder.
+2. The chest and sleeve had different dye rows across the same shoulder
+   surface. Defined their falloff in shared bind-space height. Across
+   370 top-down samples per detail level on the red shirt, the maximum
+   change in the linear red channel over 3 mm fell from 0.351 to 0.0102
+   in match and 0.0112 in compact. Inspected loaded front, compact rear
+   and serve at ticks 288, 392 and 80. The hard two-tone patch is gone.
+   Light still breaks at the seam. The serve also reveals a sharp elbow
+   fold. Next, inspect how much the sleeve compresses on a lifted arm.
+3. A raised, internally rotated arm reduced opposing sleeve diameters
+   to 54.4% of their original span. Added two internal shoulder supports
+   with half-angle motion, fading near ambiguous 180° turns. Eased the
+   weights over the upper part of the sleeve. A wider trial showed a
+   skin patch in the tick 80 serve. Adjusted the start of the falloff
+   and checked that view again in Chromium. The minimum diameter in the
+   four-angle stress test is now 87.79% of rest. Inspected compact
+   tick 392 from behind too. The existing 17 animation joints, cuff
+   weights and garment buffers remain in place. Next, measure exposed
+   upper arm area and the sharp peak under extreme flexion.
+4. Service tick 80 still had a pointed sleeve on the lifted arm. Captured
+   its joint transform in the browser and measured the direction change
+   across the outer panel. Removed the hidden skin extension above the
+   biceps and distributed the support over a longer section of cloth.
+   Peak bend dropped from 69.17° to 46.38°. At least 5.60 mm covered all
+   22 outward rays at the upper skin edge in the skinned serve pose before
+   cloth simulation. Minimum diameter across the wider stress test is
+   now 85.9% of rest. Inspected the live solver at ticks 80 and 212. No
+   exposed patch in those views. The new red shirt still has a hard
+   transition inside the collar. Next, improve the ribbed neck binding.
+5. The old front body panel rose above its own neckline and folded down
+   19 mm with a 147.8° bend, hiding part of the binding. Eased the cut
+   over the last three chest sections, shaped the V and raised its inner
+   welt. The inspected rows now rise by at least 11 mm (rounded) with a
+   maximum bend of 33.81° in match and 39.63° in compact. Restricting
+   the welt lift to the front retained the shoulder profile tolerances.
+   Inspected ticks 212 and 80 with the live cloth solver. The red and
+   blue shirts show a continuous V in those views. A tonal seam remains
+   near the armpit. Next, check elbow volume during fast recovery.

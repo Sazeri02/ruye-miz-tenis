@@ -82,7 +82,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 114 : 90)
+    expect(contacts.geometry.drawRange.count).toBe(114)
     rig.dispose!()
   }
 })
@@ -286,6 +286,7 @@ it('models the longer bank axis and strengthens only nearby unmapped penumbrae',
   rig.resize!(960, 540, 1)
   rig.frame!(state, 0, 0)
   expect(profile.getZ(0)).toBeLessThan(unmapped)
+  expect(profile.getZ(0)).toBeGreaterThan(0.85 * unmapped)
   ball.position.y += 1
   rig.frame!(state, 0, 0)
   expect(profile.getZ(0)).toBeLessThan(0.01)
@@ -370,7 +371,7 @@ it('releases only owned GPU resources on loss and removes the listener on teardo
   expect(scene.environment).toBe(borrowed)
 })
 
-it('projects the posed chest away from the overhead key only for an unmapped athlete', () => {
+it('retains a softer pose footprint under the mapped key', () => {
   const scene = new Scene()
   const actor = new Group()
   actor.name = 'athlete-0'
@@ -392,7 +393,10 @@ it('projects the posed chest away from the overhead key only for an unmapped ath
   expect(chest.length()).toBe(0)
   actor.visible = true
   contacts.sample(scene, true)
-  expect(chest.length()).toBe(0)
+  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.w).toBeCloseTo(0.052)
+  contacts.sample(scene)
+  expect(chest.w).toBeCloseTo(0.1)
 })
 
 it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
@@ -626,4 +630,45 @@ it('samples both hands after posing and drops buried, out-of-bounds or hidden co
   actor.visible = false
   sample()
   expect(right.w).toBe(0)
+})
+
+it('returns the bank-projected shadow to the exact point of bounce', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position } = contacts.geometry.attributes
+  const ball = { position: { x: -0.4, y: 0, z: 1 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  for (const gap of [0.16, 0.12, 0.08, 0.04, 0, 0.08]) {
+    ball.position.y = TABLE.height + TABLE.ballRadius + gap
+    rig.frame!({ players, ball } as Snapshot, 0, 0)
+    const x = (position.getX(0) + position.getX(2)) / 2
+    const z = (position.getZ(0) + position.getZ(2)) / 2
+    const ratio = gap / (7 - TABLE.height - gap)
+    expect(x).toBeCloseTo(-0.4 - 0.895 * ratio, 5)
+    expect(z).toBeCloseTo(1 + ratio, 5)
+  }
+  rig.dispose!()
+})
+
+it('continues the bank projection onto the floor and softens the handoff at corners', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: 1.2, y: TABLE.ballRadius + 0.16, z: 1 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { players, ball } as Snapshot
+  rig.frame!(state, 0, 0)
+  expect((position.getZ(16) + position.getZ(18)) / 2).toBeCloseTo(7 / (7 - 0.16), 6)
+  ball.position = { x: 0, y: TABLE.height + TABLE.ballRadius, z: TABLE.length / 2 }
+  rig.frame!(state, 0, 0)
+  const edge = profile.getZ(16)
+  ball.position.x = TABLE.width / 2
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(16)).toBeCloseTo(1.5 * edge, 6)
+  ball.position.x += 0.1
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(16)).toBeCloseTo(2 * edge, 6)
+  rig.dispose!()
 })

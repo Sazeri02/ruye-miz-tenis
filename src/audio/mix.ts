@@ -1,6 +1,6 @@
 import { EventClock, type Sound } from './court'
-import { BANK_RATE, synthesize, type Cue } from './synthesis'
-import { renderSpace, type Space } from './space'
+import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
+import { prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -10,6 +10,32 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
   buffer.getChannelData(0).set(left)
   if (right) buffer.getChannelData(1).set(right)
   return buffer
+}
+
+// Two decorrelated soles share one voice. Project each separately before
+// the direct path, and match the energy of the original centred landing.
+export function splitSoles(first: Float32Array, second: Float32Array, a: number, b: number,
+                           left: Float32Array, right: Float32Array) {
+  const u = (a + 1) * Math.PI / 4
+  const v = (b + 1) * Math.PI / 4
+  const l1 = Math.cos(u), r1 = Math.sin(u)
+  const l2 = Math.cos(v), r2 = Math.sin(v)
+  const delay = Math.round(0.006 * BANK_RATE)
+  let source = 0, total = 0
+  for (let i = 0; i < first.length; i++) {
+    const x = first[i]
+    const y = i >= delay ? second[i - delay] * 0.92 : 0
+    left[i] = x * l1 + y * l2
+    right[i] = x * r1 + y * r2
+    source += x * x
+    total += left[i] ** 2 + right[i] ** 2
+  }
+  if (!total) return
+  const scale = Math.sqrt(source / total)
+  for (let i = 0; i < first.length; i++) {
+    left[i] *= scale
+    right[i] *= scale
+  }
 }
 
 export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
@@ -36,25 +62,45 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   const bed = ctx.createBufferSource()
   bed.loop = true
+  // Very slow drift in the diffuse wash prevents a fixed 3.83 s echo
+  // pattern over a long rally. This signal only drives a control input.
+  const drift = ctx.createOscillator()
+  drift.frequency.value = 0.119
+  const depth = ctx.createGain()
+  depth.gain.value = 0.014
+  drift.connect(depth).connect(bed.playbackRate)
   const bedGain = ctx.createGain()
   bedGain.gain.value = 0
-  bed.connect(bedGain).connect(channels.crowd)
+  const audience = ctx.createGain()
+  let audienceTarget = 1
+  function followAudience(level: number) {
+    if (level === audienceTarget) return
+    // A faster hush at service leaves the first contact clear. Let the
+    // murmur rise more gradually so adjacent strokes do not pump the mix.
+    const time = level < audienceTarget ? 0.12 : 0.29
+    audience.gain.setTargetAtTime(level, ctx.currentTime, time)
+    audienceTarget = level
+  }
+  bed.connect(bedGain).connect(audience).connect(channels.crowd)
 
   const buffers = new Map<string, AudioBuffer>()
   const voices = new Map<AudioBufferSourceNode, () => void>()
+  const reactions = new Set<GainNode>()
   // Independent round robins keep alternating racket/table patterns from
   // locking to one timbre per player. UI clicks never change a court voice.
-  const next: Record<Cue, number> = { racket: 0, table: 0, floor: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
+  const next: Record<Cue, number> = { racket: 0, brush: 0, rim: 0, table: 0, floor: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
   let disposed = false
 
   let worker: Worker | undefined
+  let cancelFallback: (() => void) | undefined
   let ready = false
   let pending: Sound | undefined
   let expires = 0
   function install(space: Space) {
     worker?.terminate()
     worker = undefined
-    if (disposed) return
+    if (disposed || ready) return
+    cancelFallback = undefined
     const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
     ir.getChannelData(0).set(space.ir[0])
     ir.getChannelData(1).set(space.ir[1])
@@ -63,25 +109,43 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
     bedGain.gain.setValueAtTime(0, ctx.currentTime)
     bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
+    drift.start()
     bed.start()
     ready = true
     if (pending && ctx.currentTime < expires) play(pending)
     pending = undefined
   }
 
+  function fallback() {
+    worker?.terminate()
+    worker = undefined
+    if (!disposed && !ready && !cancelFallback) cancelFallback = prepareSpace(ctx.sampleRate, install)
+  }
+
   if (background) {
     try {
       worker = new Worker(new URL('./space.worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = (e: MessageEvent<Space>) => install(e.data)
-      worker.onerror = () => { if (!disposed) install(renderSpace(ctx.sampleRate)) }
+      worker.onmessage = (e: MessageEvent<Space | Map<string, Float32Array>>) => {
+        if (disposed) return
+        if (e.data instanceof Map) {
+          for (const [key, samples] of e.data) {
+            if (!buffers.has(key)) buffers.set(key, stereo(ctx, samples))
+          }
+        } else install(e.data)
+      }
+      worker.onerror = event => {
+        event.preventDefault()
+        fallback()
+      }
+      worker.onmessageerror = fallback
       worker.postMessage(ctx.sampleRate)
     } catch {
-      install(renderSpace(ctx.sampleRate))
+      fallback()
     }
   } else install(renderSpace(ctx.sampleRate))
 
   function clip(cue: Cue, hard: boolean, variant: number) {
-    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe') ? '+' : '') + variant
+    const key = clipKey(cue, hard, variant)
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232
@@ -90,9 +154,52 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     return sound
   }
 
+  // Blend the two cached velocity layers with identical seeds. This keeps
+  // the modal frequencies in phase and avoids extra voices or a quantized
+  // bank of static intermediate layers.
+  function impactLayer(sound: Sound, variant: number) {
+    if (sound.cue === 'shoe' && sound.feet) {
+      const first = clip('shoe', false, variant).getChannelData(0)
+      const second = clip('shoe', false, (variant + 2) % 5).getChannelData(0)
+      const pair = ctx.createBuffer(2, first.length, BANK_RATE)
+      // Subtle stagger within a single estimated two-foot support tick.
+      // Vary which sole leads without moving the body or the overall cue.
+      const [a, b] = sound.feet
+      splitSoles(first, second, variant % 2 ? b : a, variant % 2 ? a : b,
+        pair.getChannelData(0), pair.getChannelData(1))
+      return pair
+    }
+    const { cue, hard, hardness } = sound
+    if (hardness === undefined || (cue !== 'racket' && cue !== 'table' && cue !== 'floor' && cue !== 'net' && cue !== 'shoe')) {
+      return clip(cue, hard, variant)
+    }
+    const edge = cue === 'racket' ? sound.edge ?? 0 : 0
+    if (!edge && !sound.brush && (hardness <= 0 || (hardness >= 1 && cue !== 'net'))) return clip(cue, hardness >= 1, variant)
+    const soft = clip(cue, false, variant).getChannelData(0)
+    const strong = clip(cue, true, variant).getChannelData(0)
+    const result = ctx.createBuffer(1, soft.length, BANK_RATE)
+    const data = result.getChannelData(0)
+    if (cue === 'net') {
+      blendNet(soft, strong, hardness, data)
+      return result
+    }
+    for (let i = 0; i < data.length; i++) data[i] = soft[i] + hardness * (strong[i] - soft[i])
+    if (edge) {
+      const rim = clip('rim', false, variant).getChannelData(0)
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (1 - 0.29 * edge) * data[i] + rim[i] * 0.58 * edge
+      }
+    }
+    if (sound.brush) {
+      const brush = clip('brush', false, variant).getChannelData(0)
+      for (let i = 0; i < brush.length; i++) data[i] += brush[i] * 0.32 * sound.brush
+    }
+    return result
+  }
+
   function play(sound: Sound) {
     if (disposed) return
-    const { cue, hard, tick, rate, pan, gain } = sound
+    const { cue, tick, rate, pan, gain } = sound
     if (cue === 'applause' && !ready) {
       pending = sound
       expires = ctx.currentTime + 0.45
@@ -108,11 +215,22 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const stereoPan = ctx.createStereoPanner()
     const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
     const variation = next[cue]++ % 5
-    source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
+    source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
+    if (cue === 'applause') reactions.add(fader)
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
-    stereoPan.pan.value = pan
-    source.connect(fader).connect(stereoPan).connect(channel)
+    stereoPan.pan.value = sound.feet ? 0 : pan
+    source.connect(fader)
+    // Shape the direct path only. The venue impulse already includes
+    // wall absorption, and the menu and audience bypass this stage.
+    const colour = channel === channels.court && sound.trebleDb ? ctx.createBiquadFilter() : undefined
+    if (colour) {
+      colour.type = 'highshelf'
+      colour.frequency.value = 2600
+      colour.gain.value = sound.trebleDb!
+      fader.connect(colour).connect(stereoPan)
+    } else fader.connect(stereoPan)
+    stereoPan.connect(channel)
     // Send before panning. A wall reflection can reach both ears even
     // when a direct contact is hard to one side of the microphone pair.
     const send = channel === channels.court ? ctx.createGain() : undefined
@@ -123,8 +241,10 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const release = () => {
       source.onended = null
       source.disconnect()
+      reactions.delete(fader)
       fader.disconnect()
       stereoPan.disconnect()
+      colour?.disconnect()
       send?.disconnect()
       voices.delete(source)
     }
@@ -133,6 +253,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     // A cold cache miss can span multiple Web Audio quanta. Read the clock
     // after synthesis so we never intentionally schedule in the past.
     const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
+    if (cue === 'applause' && pan !== 0) {
+      // Let the far rows catch up. Avoid dragging the whole audience to
+      // one ear, especially after a winner close-up changes the camera.
+      stereoPan.pan.setValueAtTime(pan, start)
+      stereoPan.pan.setTargetAtTime(0, start + 0.35, 0.32)
+    }
     source.start(start)
   }
 
@@ -150,6 +276,13 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     }
   }
 
+  // A fast restart can put the next toss under the previous applause.
+  // Fade only existing reactions. New scoring events keep their full level.
+  function hush() {
+    pending = undefined
+    for (const fader of reactions) fader.gain.setTargetAtTime(0, ctx.currentTime, 0.115)
+  }
+
   function stopVoices() {
     pending = undefined
     for (const [source, release] of voices) {
@@ -164,6 +297,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (disposed) return
     stopVoices()
     clock = new EventClock()
+    followAudience(1)
     if (!ready) return
     const ir = reverb.buffer
     reverb.disconnect()
@@ -177,15 +311,20 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (disposed) return
     disposed = true
     worker?.terminate()
-    if (ready) bed.stop()
+    cancelFallback?.()
+    if (ready) {
+      bed.stop()
+      drift.stop()
+    }
     stopVoices()
-    for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
 
-  function frame(tick: number) {
+  function frame(tick: number, level = 1) {
+    followAudience(level)
     clock.frame(tick, ctx.currentTime)
   }
 
-  return { play, frame, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
+  return { play, frame, hush, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
 }

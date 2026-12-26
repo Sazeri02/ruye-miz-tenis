@@ -2,7 +2,7 @@ import type { MatchActions } from './menu'
 import type { Pair } from './score'
 
 interface Entrant { id: string; name: string; seed: number }
-interface Appearance { names: Pair<string>; bestOf: number; eventTitle: string; round: string }
+export interface Appearance { names: Pair<string>; bestOf: number; eventTitle: string; round: string }
 interface Draw {
   event: { name: string }
   seeds: readonly Entrant[]
@@ -56,9 +56,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
   const session = api.openTournament(root, { restart: actions.restart, setPaused: actions.setPaused })
   let participating = false
   let invitation: Tour | undefined
-  let eventTitle = ''
   return {
-    get title() { return eventTitle },
     get participating() { return participating },
     get active() { return !!session.active },
     read() {
@@ -102,7 +100,6 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
           : await session.resume()
         if (!match) return false
         participating = true
-        eventTitle = match.eventTitle
         apply(match)
         return true
       } finally {
@@ -113,7 +110,6 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       if (!participating) return
       session.leave()
       participating = false
-      eventTitle = ''
       apply(null)
       actions.restart?.()
       actions.setPaused?.(false)

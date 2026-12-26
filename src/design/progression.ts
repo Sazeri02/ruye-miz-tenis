@@ -1,3 +1,4 @@
+import type { TimingComparison } from './timing'
 import { receiveCue, type ReceiveSplit } from './reception'
 import type { Placement } from './placement'
 import { difficulties, type Difficulty } from './balance'
@@ -25,7 +26,9 @@ interface CompletedBlock {
   hits: number
   passed: boolean
   needsSwitch: boolean
+  needsRedirect: boolean
   placement: Placement | null
+  timing: TimingComparison | null
   receiveSplits: ReceiveSplit[] | null
   goal: number
   results: readonly Result[]
@@ -56,9 +59,12 @@ export function createProgression() {
       .reduce((a, b) => errors[a] >= errors[b] ? a : b)
     const next = drills.find(item => !card(level, item).mastered)
     const recommendation = !passed || !mastered ? drill : next ?? null
-    const cue = block.needsSwitch && hits >= block.goal
+    const cue = block.needsRedirect && hits >= block.goal
+      ? 'Redirect a middle or opposite-side feed into the requested corner.'
+      : block.needsSwitch && hits >= block.goal
       ? 'Hit each corner twice and link two consecutive targets.'
       : !passed && mainError === 'outside' && block.placement ? block.placement.cue
+      : !passed && mainError === 'fault' && block.timing ? block.timing.cue
       : !passed && mainError === 'fault' ? receiveCue(block.receiveSplits, errors.fault) ?? tips.fault
       : !passed ? tips[mainError]
       : !mastered && drill === 'touch' ? 'Now shorten the landing zone to 48 cm from the net.'
@@ -97,10 +103,8 @@ export function createProgression() {
       if (!mastered && consecutivePasses >= 2) return false
       // A broken mastery streak needs at least pass, pass, fail, then any new streak.
       if (mastered && consecutivePasses < 2 && blocks < 3 + consecutivePasses) return false
-      // With one block the best result is also the latest. Seven switch hits
-      // guarantee a linked pair and two hits per corner, five or six do not.
-      const guaranteedPass = drill === 'switch' ? 7 : practiceGoal(drill)
-      if (blocks === 1 && best >= guaranteedPass && consecutivePasses === 0) return false
+      // A perfect switch hit count can still miss the redirection criterion.
+      if (drill !== 'switch' && blocks === 1 && best >= practiceGoal(drill) && consecutivePasses === 0) return false
       restored.set(key, { blocks, best, consecutivePasses, mastered })
     }
     cards.clear()

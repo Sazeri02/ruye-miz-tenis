@@ -61,6 +61,10 @@ int main() {
         worstNormal = std::max(worstNormal,
             std::abs(dot(out.velocity-surface,c.normal)-speed*e.front.restitution));
         const double bladeEnergy = M*dot(c.deltaVelocity,c.deltaVelocity)+dot(c.deltaOmega,L);
+        const double normal = std::abs(c.impulse.z);
+        const double margin = e.front.friction*normal-std::hypot(c.impulse.x,c.impulse.y);
+        if (std::abs(c.normalImpulse-normal)>1e-12 ||
+            (c.frictionLimited && std::abs(margin)>1e-12)) ++errors;
         if (energy(out)+bladeEnergy > energy(ball)+1e-11 ||
             std::hypot(c.impulse.x,c.impulse.y)>e.front.friction*std::abs(c.impulse.z)+1e-12)
             ++errors;

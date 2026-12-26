@@ -1,0 +1,179 @@
+// After npm run release, run node tests/audio/live.mjs. With an active
+// gameplay engine and keyboard controls, add --play to exercise a serve.
+// Use --compact for a 320 by 180 low tier on software renderers.
+// Add --no-worker to test a browser policy that blocks the audio worker.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const play = process.argv.includes('--play')
+const server = await preview({ preview: { host: '127.0.0.1', port: 5398 } })
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader']
+  })
+  const compact = process.argv.includes('--compact')
+  const viewport = compact ? { width: 320, height: 180 } : { width: 960, height: 540 }
+  const page = await browser.newPage({ viewport })
+  page.setDefaultTimeout(120000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
+
+  // Mirror only the game output. The worklet has no outputs.
+  // The test plays no second copy and never opens a microphone.
+  await page.addInitScript(() => {
+    window.meters = []
+    window.cues = []
+    // Identify the scheduled bank layers as well as measuring output.
+    // The longest one-shots and looping background cannot stand in for
+    // an actual service impact, even if they produce a louder peak.
+    let roomStarted = Infinity
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args)
+      if (this.loop) roomStarted = this.context.currentTime
+      else if (this.buffer) {
+        window.cues.push({
+          ms: Math.round(1000 * this.buffer.duration),
+          tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
+          leadMs: Math.round(1000 * ((args[0] ?? 0) - this.context.currentTime))
+        })
+      }
+      return result
+    }
+    // Forward only levels and clock counts, never sample data. Measuring
+    // on the audio thread keeps coverage independent of WebGL frame time.
+    const meterCode = `
+      registerProcessor('court-meter', class extends AudioWorkletProcessor {
+        frames = 0
+        peak = 0
+        left = 0
+        right = 0
+        count = 0
+        missed = 0
+        previous = -1
+        lastGap = 0
+        process([input]) {
+          if (input.length === 0) return true
+          const [l, r] = input
+          if (this.previous >= 0 && currentFrame > this.previous) {
+            this.missed += currentFrame - this.previous
+            this.lastGap = currentFrame / sampleRate
+          }
+          this.previous = currentFrame + l.length
+          for (let i = 0; i < l.length; i++) {
+            const right = r ? r[i] : 0
+            this.peak = Math.max(this.peak, Math.abs(l[i]), Math.abs(right))
+            this.left += l[i] * l[i]
+            this.right += right * right
+          }
+          this.count += l.length
+          this.frames++
+          if (this.count >= 4096) {
+            this.port.postMessage({
+              time: this.previous / sampleRate, peak: this.peak,
+              left: Math.sqrt(this.left / this.count), right: Math.sqrt(this.right / this.count),
+              frames: this.frames, missed: this.missed, lastGap: this.lastGap
+            })
+            this.left = this.right = this.count = 0
+          }
+          return true
+        }
+      })
+    `
+    const connect = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (...args) {
+      const result = connect.apply(this, args)
+      const ctx = this.context
+      if (args[0] !== ctx.destination) return result
+      const stats = { roomAge: 0, peak: 0, left: 0, right: 0, frames: 0, missed: 0 }
+      window.meters.push(stats)
+      const url = URL.createObjectURL(new Blob([meterCode], { type: 'text/javascript' }))
+      ctx.audioWorklet.addModule(url).then(() => {
+        const meter = new AudioWorkletNode(ctx, 'court-meter', { numberOfOutputs: 0 })
+        meter.port.onmessage = ({ data }) => {
+          // Chromium can leave the worklet idle after a menu click
+          // and before room installation. Report the uncovered span and
+          // fail for any gap overlapping continuous venue playback.
+          Object.assign(stats, data, {
+            roomAge: Math.max(0, data.time - roomStarted),
+            gapInRoom: data.lastGap > roomStarted
+          })
+        }
+        connect.call(this, meter)
+      }).finally(() => URL.revokeObjectURL(url))
+      return result
+    }
+  })
+  const noWorker = process.argv.includes('--no-worker')
+  if (noWorker) {
+    await page.addInitScript(() => {
+      window.audioBlocked = 0
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          if (String(url).includes('space.worker-')) {
+            window.audioBlocked++
+            throw new DOMException('Audio worker blocked for test', 'SecurityError')
+          }
+          super(url, options)
+        }
+      }
+    })
+  }
+  await page.goto(server.resolvedUrls.local[0] + (compact ? '?render=low' : ''))
+  const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
+  await page.waitForFunction(() => +document.querySelector('canvas[data-tick]')?.dataset.tick > 8)
+  assert.equal(await page.evaluate(() => window.meters.length), 0, 'Sound before gesture')
+  const menu = page.getByRole('button', { name: 'Pause match', exact: true })
+  const hasMenu = await menu.count() > 0
+  if (hasMenu) await menu.click()
+  else await page.mouse.click(viewport.width / 2, viewport.height / 2)
+  // A menu transient can satisfy an RMS check for one frame. Inspect
+  // the sustained bed after its fade and the click have both finished.
+  await page.waitForFunction(() => window.meters.some(s =>
+    s.roomAge > 0.65 && s.left > 0.002 && s.right > 0.002))
+  const bed = await page.evaluate(() => window.meters)
+  if (noWorker) {
+    const blocked = await page.evaluate(() => window.audioBlocked)
+    assert.equal(blocked, 1, 'Expected exactly one blocked venue worker')
+  }
+  assert.equal(bed.length, 1)
+  assert(bed[0].left > 0.001 && bed[0].right > 0.001)
+  assert(bed[0].peak < 0.1, 'Unexpected foreground audio before serve')
+  console.log({ bed })
+  if (hasMenu) {
+    const frozen = await tick()
+    await page.getByRole('dialog', { name: 'Match paused' }).getByRole('button', { name: 'Resume' }).click()
+    await page.waitForFunction(t => Number(document.querySelector('canvas[data-tick]').dataset.tick) > t, frozen)
+    const ui = await page.evaluate(() => window.cues.filter(c => c.ms === 50))
+    assert.equal(ui.length, 2, 'Expected one click each on pause and resume')
+    assert.equal(ui[0].tick, ui[1].tick, 'Simulation ran while paused')
+    console.log({ ui })
+  }
+  if (play) {
+    await page.mouse.click(viewport.width / 2, viewport.height / 2)
+    const start = await tick()
+    await page.keyboard.down('Space')
+    await page.waitForFunction(t => +document.querySelector('canvas[data-tick]').dataset.tick > t + 30, start)
+    await page.keyboard.up('Space')
+    await page.waitForFunction(t => Number(document.querySelector('canvas[data-tick]').dataset.tick) > t + 360, start)
+    const { point, cues } = await page.evaluate(() => ({
+      point: window.meters[0], cues: window.cues
+    }))
+    console.log({ start, tick: await tick(), point, cues })
+    const racket = cues.findIndex(c => c.ms === 110 && c.tick >= start)
+    const board = cues.findIndex(c => c.ms === 160 && c.tick >= start)
+    assert(racket >= 0 && board > racket, 'Expected a racket strike followed by a bounce')
+    assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
+    assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
+  }
+  assert.equal(await page.evaluate(() => window.meters[0].gapInRoom), false,
+    'Audio processing clock skipped samples')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

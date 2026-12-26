@@ -184,3 +184,115 @@ export async function rewind() {
   if (!(before > 0.2 && after > 0.2 && gap < 0.02)) throw new Error(JSON.stringify({ before, gap, after }))
   return { before, gap, after }
 }
+
+// Render the same variant on each side of the old velocity-layer boundary.
+export async function continuity() {
+  const result: Record<string, number> = {}
+  const energy = (x: Float32Array) => x.reduce((s, v) => s + v * v, 0)
+  for (const kind of ['paddle', 'table', 'floor'] as const) {
+    const data = []
+    for (const speed of [8.999, 9.001]) {
+      const ctx = new OfflineAudioContext(2, 4096, 48000)
+      const mix = createMix(ctx, ctx.destination, false, { crowd: 0 })
+      mix.play(contact({ tick: 0, kind, speed, position: { x: 0, y: 1, z: 1 }, side: 0 })!)
+      data.push((await ctx.startRendering()).getChannelData(0))
+      mix.dispose()
+    }
+    const [a, b] = data
+    const delta = b.map((v, i) => v - a[i])
+    result[kind] = Math.sqrt(energy(delta) / energy(a))
+    if (!(result[kind] < 0.01)) throw new Error(JSON.stringify(result))
+  }
+  return result
+}
+
+// Check the mixed output at the original bed period, including resampling.
+// The audience should retain its level without repeating the exact wash.
+export async function audienceDrift(rate = 48000) {
+  const ctx = new OfflineAudioContext(2, 18 * rate, rate)
+  const mix = createMix(ctx)
+  try {
+    const data = (await ctx.startRendering()).getChannelData(0)
+    const correlations = [1, 2, 3, 4].map(n => {
+      const lag = Math.round(3.83 * rate * n)
+      let xy = 0, xx = 0, yy = 0
+      for (let i = rate; i < data.length - lag; i++) {
+        xy += data[i] * data[i + lag]
+        xx += data[i] ** 2
+        yy += data[i + lag] ** 2
+      }
+      return xy / Math.sqrt(xx * yy)
+    })
+    const rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length)
+    if (!correlations.every(r => Math.abs(r) < 0.1) || !(rms > 0.002 && rms < 0.008)) {
+      throw new Error(JSON.stringify({ correlations, rms }))
+    }
+    return { correlations, rms }
+  } finally {
+    mix.dispose()
+  }
+}
+
+// The engine can release the next toss one second after a point.
+// Compare identical seeded crowd renders with and without a second serve.
+export async function nextServe() {
+  const rate = 48000
+  const render = async (serve: boolean) => {
+    const ctx = new OfflineAudioContext(2, rate * 3, rate)
+    const mix = createMix(ctx)
+    const reaction = { tick: 0, cue: 'applause', pan: 0, hard: false, gain: 0.39, rate: 1 } as const
+    mix.play(reaction)
+    const toss = ctx.suspend(1).then(() => {
+      if (serve) mix.hush()
+      return ctx.resume()
+    })
+    const fresh = ctx.suspend(2).then(() => {
+      mix.play({ ...reaction, tick: 480 })
+      return ctx.resume()
+    })
+    const [out] = await Promise.all([ctx.startRendering(), toss, fresh])
+    mix.dispose()
+    return out.getChannelData(0)
+  }
+  const control = await render(false)
+  const play = await render(true)
+  const energy = (x: Float32Array, from: number, to: number) =>
+    x.subarray(Math.round(from * rate), Math.round(to * rate)).reduce((s, a) => s + a * a, 0)
+  const change = (from: number, to: number) =>
+    10 * Math.log10(energy(play, from, to) / energy(control, from, to))
+  const before = change(0.4, 0.9)
+  const contact = change(1.32, 1.5)
+  const after = change(2.6, 2.98)
+  if (!(Math.abs(before) < 0.01 && contact < -8 && Math.abs(after) < 0.01)) {
+    throw new Error(JSON.stringify({ before, contact, after }))
+  }
+  return { before, contact, after }
+}
+
+// Compare the first 10 ms of direct sound before the first wall arrival.
+// First-difference energy is a repeatable relative brightness measure.
+export async function distanceColour(rate = 48000) {
+  async function read(z: number) {
+    const ctx = new OfflineAudioContext(2, Math.round(rate / 10), rate)
+    const mix = createMix(ctx, ctx.destination, false, { crowd: 0 })
+    try {
+      mix.play(contact({ kind: 'paddle', tick: 0, side: 0, speed: 14, position: { x: 0, y: 1, z } })!)
+      const data = (await ctx.startRendering()).getChannelData(0)
+      let energy = 0, changes = 0
+      for (let i = Math.round(0.007 * rate); i < Math.round(0.017 * rate); i++) {
+        energy += data[i] ** 2
+        changes += (data[i] - data[i - 1]) ** 2
+      }
+      return { level: 10 * Math.log10(energy), brightness: 10 * Math.log10(changes / energy) }
+    } finally {
+      mix.dispose()
+    }
+  }
+  const near = await read(1.9)
+  const far = await read(-1.9)
+  const tilt = near.brightness - far.brightness
+  if (!(near.level > far.level && tilt > 0.5 && tilt < 2)) {
+    throw new Error(JSON.stringify({ rate, near, far, tilt }))
+  }
+  return { rate, near, far, tilt }
+}
