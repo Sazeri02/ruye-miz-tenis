@@ -318,9 +318,26 @@ describe('tournament venue', () => {
     const posts = bounds('net-posts')
     expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
     expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)
-    expect(batch('net-posts').count).toBe(4)
-    const collar = bounds('post-collars'),
-      arm = bounds('cantilevers')
+    // The arms and collars share instanced batches with other fittings.
+    function members(name: string, width: number) {
+      const group = batch(name)
+      group.geometry.computeBoundingBox()
+      const box = new Box3()
+      const m = new Matrix4()
+      let n = 0
+      for (let i = 0; i < group.count; i++) {
+        group.getMatrixAt(i, m)
+        if (Math.abs(new Vector3().setFromMatrixScale(m).x - width) < 1e-5) {
+          n++
+          box.union(group.geometry.boundingBox!.clone().applyMatrix4(m))
+        }
+      }
+      expect(n).toBe(2)
+      return box
+    }
+    expect(batch('net-posts').count).toBe(6)
+    const collar = members('net-posts', 0.027),
+      arm = members('lacquer-block', 0.1775)
     expect(collar.max.y - arm.min.y).toBeCloseTo(0.001, 6)
     for (const box of [arm, collar]) {
       expect(box.max.x).toBeCloseTo(posts.max.x, 6)

@@ -271,3 +271,9 @@ The worst of 66 contrasts was 8.22 on blue and 13.43 on graphite. Inspected the 
 A new #post probe exposed a visible 4 mm air gap beneath each cantilever. The collar also extended 4.5 mm beyond the shaft's outer limit. Repositioned both collars inward, extended them into the lower face and set the end caps flush to the nominal height. Reduced shaft diameter by 0.4 mm where it enters the cap to prevent coplanar glints.
 
 Inspected #post before and after, plus the compact entry. Both collars now overlap by 1 mm, and the arms and end caps reach the 152.5 mm side overhang without exceeding it. Typecheck, 26 tests and six visibility comparisons passed. Dedicated part labels cost two additional submissions, bringing the graphite broadside to 44. Next, batch those pieces and build visible jaws and a grip for the plain adjuster.
+
+## Net hardware 02 · Adjuster grip and batching
+
+In the first underslung #knob shot the entire adjuster was an unfeatured blue cylinder. Modelled ten tangential ribs per thumbwheel, a recessed two-piece boss, a sliding steel bar and two captive ends. Returned the cantilevers and collars to the existing finish batches and retained the measured overhang and attachment tests.
+
+Inspected #knob and the 640×360 browser game. Graphite broadside returned from 44 to 42 colour submissions with 248,338 total triangles and 67,596 visible. All six cut comparisons and 26 tests passed with typecheck. The shaft still reads as an unthreaded rod. Next, model the exposed screw thread without exceeding the geometry limit.

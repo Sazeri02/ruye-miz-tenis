@@ -93,14 +93,38 @@ function makeNet(p: Parts) {
       black,
       [(s * (outer + W - 0.025)) / 2, H + 0.004, 0],
       [outer - W + 0.025, 0.008, 0.032],
-      undefined,
-      'cantilevers',
     )
     p.box('lacquer', black, [s * (W + 0.01), H - 0.03, 0], [0.017, 0.065, 0.031])
     p.box('lacquer', black, [s * (W - 0.016), H - 0.057, 0], [0.065, 0.01, 0.03])
     p.solid('round', 'alloy', silver, [s * (W - 0.019), H - 0.062, 0], [0.008, 0.061, 0.008])
     p.solid('round', 'lacquer', black, [s * (W - 0.019), H - 0.031, 0], [0.021, 0.006, 0.021])
-    p.solid('round', 'lacquer', jade, [s * (W - 0.019), H - 0.092, 0], [0.024, 0.013, 0.024])
+    // Tangential ribs on a moulded thumbwheel, contrasting recessed boss
+    // and a short sliding bar for the last turn of the lower jaw.
+    const axis = s * (W - 0.019)
+    const knob = H - 0.092
+    p.solid('round', 'lacquer', black, [axis, knob, 0], [0.023, 0.013, 0.023])
+    for (let tooth = 0; tooth < 10; tooth++) {
+      const a = (tooth * Math.PI) / 5
+      p.box(
+        'lacquer',
+        0x354259,
+        [axis + 0.0116 * Math.sin(a), knob, 0.0116 * Math.cos(a)],
+        [0.0034, 0.011, 0.0026],
+        [0, a, 0],
+      )
+    }
+    p.solid('round', 'alloy', silver, [axis, knob - 0.006, 0], [0.017, 0.004, 0.017])
+    p.solid('round', 'lacquer', jade, [axis, knob - 0.008, 0], [0.013, 0.002, 0.013])
+    p.solid('round', 'alloy', silver, [axis, knob, 0.003], [0.004, 0.055, 0.004], [Math.PI / 2, 0, 0])
+    for (const end of [-1, 1])
+      p.solid(
+        'round',
+        'lacquer',
+        black,
+        [axis, knob, 0.003 + end * 0.027],
+        [0.008, 0.004, 0.008],
+        [Math.PI / 2, 0, 0],
+      )
     // Move the collar inboard by the difference in radii and overlap the
     // underside of the cantilever by 1 mm. Its outside face stays on limit.
     p.solid(
@@ -110,7 +134,7 @@ function makeNet(p: Parts) {
       [s * (outer - 0.0135), H - 0.012, 0],
       [0.027, 0.026, 0.027],
       undefined,
-      'post-collars',
+      'net-posts',
     )
   }
 }
