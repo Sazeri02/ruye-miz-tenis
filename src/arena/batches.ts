@@ -19,7 +19,7 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
-  'floor' | 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+  'paint' | 'floor' | 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
 
 type Shape =
   'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
@@ -67,6 +67,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {
     const material = new MeshBasicMaterial({ toneMapped: false })
@@ -104,6 +105,10 @@ export class Parts {
   private readonly shapes = new Map<Shape, BufferGeometry>()
   private readonly surfaces = new Map<Finish, Material>()
   private readonly frame = new Matrix4()
+
+  registerPaint(material: Material) {
+    this.surfaces.set('paint', material)
+  }
 
   at(x: number, z: number, yaw = 0) {
     this.frame.makeRotationY(yaw).setPosition(x, 0, z)

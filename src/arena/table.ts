@@ -1,3 +1,4 @@
+import { inlaidPaint } from './inlay'
 import { nameplate } from './marks'
 import { TABLE as SPEC } from '../contracts'
 import type { Parts } from './batches'
@@ -96,18 +97,20 @@ export function makeTable(p: Parts) {
   const { border, centre, length, width } = TABLE
   p.box('lacquer', 0x162333, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-slab', true)
   // Adjacent inlays finish at exactly the physics height. No coplanar decals.
+  const paint = 0x13588f
+  p.registerPaint(inlaidPaint(paint, white, centre, length - 2 * border))
   const field = W - border - centre / 2
   for (const s of [-1, 1]) {
     p.box(
-      'vinyl',
-      0x13588f,
+      'paint',
+      paint,
       [(s * (field + centre)) / 2, H - 0.001, 0],
       [field, 0.002, length - 2 * border],
       undefined,
       'table-fields',
     )
     p.box(
-      'vinyl',
+      'paint',
       white,
       [s * (W - border / 2), H - 0.001, 0],
       [border, 0.002, length],
@@ -115,7 +118,7 @@ export function makeTable(p: Parts) {
       'table-lines',
     )
     p.box(
-      'vinyl',
+      'paint',
       white,
       [0, H - 0.001, s * (L - border / 2)],
       [width - 2 * border, 0.002, border],
@@ -171,7 +174,7 @@ export function makeTable(p: Parts) {
     }
   }
   p.box(
-    'vinyl',
+    'paint',
     white,
     [0, H - 0.001, 0],
     [centre, 0.002, length - 2 * border],

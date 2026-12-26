@@ -1,3 +1,5 @@
+import { Vector3 } from 'three'
+import { TABLE } from '../../src/contracts'
 import type { LOD, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { Snapshot, StudioModule } from '../../src/contracts'
 import { broadside } from './broadcast'
@@ -58,4 +60,34 @@ export function compareCuts(
     for (let j = 0; j < data.length; j++) if (Math.abs(data[j]! - reference.data[j]!) > 1) changed++
     return { shot, triangles, total: reference.triangles, changed }
   })
+}
+
+// Sample all columns of the projected centre stripe, excluding the net and
+// end lines. A row of fully unpainted field indicates a subpixel dropout.
+export function stripeCoverage(scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+  camera.position.set(1.73, 4.3, 6.4)
+  camera.lookAt(0, 0.73, 0)
+  renderer.setSize(640, 360, false)
+  renderer.render(scene, camera)
+  const gl = renderer.getContext()
+  const { drawingBufferWidth: w, drawingBufferHeight: h } = gl
+  const data = new Uint8Array(w * h * 4)
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data)
+  let sampled = 0,
+    visible = 0
+  for (const sign of [-1, 1]) {
+    const a = new Vector3(0, TABLE.height, sign * 0.34).project(camera)
+    const b = new Vector3(0, TABLE.height, sign * 1.22).project(camera)
+    const first = Math.ceil(((1 + Math.min(a.y, b.y)) / 2) * h)
+    const last = Math.floor(((1 + Math.max(a.y, b.y)) / 2) * h)
+    for (let y = first; y < last; y++) {
+      const t = ((2 * (y + 0.5)) / h - 1 - a.y) / (b.y - a.y)
+      const x = Math.floor(((1 + a.x + t * (b.x - a.x)) * w) / 2)
+      const red = (i: number) => data[4 * (y * w + x + i)]!
+      const peak = Math.max(red(-1), red(0), red(1))
+      if (peak > (red(-4) + red(4)) / 2 + 15) visible++
+      sampled++
+    }
+  }
+  return { sampled, visible }
 }
