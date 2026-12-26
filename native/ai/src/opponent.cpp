@@ -122,7 +122,10 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
 
 InputCommand Opponent::step(const Snapshot& state) {
     if (active && state.tick == lastTick) return output;
-    if (!active || state.tick != lastTick + 1 || state.phase != phase) clearPoint();
+    // A skipped input sample must not arm a second serve. In a rally,
+    // discard stale flight data on a discontinuity before re-acquiring.
+    const bool gap = active && state.tick != lastTick + 1;
+    if (!active || state.phase != phase || (gap && phase != Phase::ready)) clearPoint();
     active = true;
     lastTick = state.tick;
     phase = state.phase;
@@ -132,6 +135,12 @@ InputCommand Opponent::step(const Snapshot& state) {
     const auto& root = state.players[side].position;
     float sign = side ? -1.f : 1.f;
     const float x = static_cast<float>(root.x), z = static_cast<float>(root.z);
+    if (!std::isfinite(x) || !std::isfinite(z)) {
+        output = {};
+        return output;
+    }
+    float rivalX = float(state.players[1-side].position.x);
+    if (!std::isfinite(rivalX)) rivalX = 0.f;
     float desiredX = .42f * learnedX;
     float desiredZ = sign * 1.96f;
     const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
@@ -141,7 +150,7 @@ InputCommand Opponent::step(const Snapshot& state) {
             if (!readyTicks) serveAt = 188 + int(24 * noise()) + (pressure ? 12 : 0);
             const int size = ability.latencyTicks + 1;
             const int slot = readyTicks % size;
-            delay[slot].rivalX = float(state.players[1-side].position.x);
+            delay[slot].rivalX = rivalX;
             if (++readyTicks >= serveAt) serve(delay[(slot + 1) % size].rivalX, pressure);
         }
         move(desiredX - x, desiredZ - z);
@@ -157,11 +166,15 @@ InputCommand Opponent::step(const Snapshot& state) {
     const int slot = samples % size;
     delay[slot] = {state.tick * Dt,
         {float(ball.x), float(ball.y - .76), float(ball.z * sign)},
-        float(state.players[1-side].position.x)};
+        rivalX};
     ++samples;
     if (samples >= size) {
         const auto& seen = delay[(slot + 1) % size];
-        const int reversal = flight.observe(seen);
+        // Apply visibility checks only when the sample reaches the head
+        // of the delayed stream. An occlusion cannot reveal live ball state.
+        const auto& p = seen.ball;
+        const bool visible = std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+        const int reversal = visible ? flight.observe(seen) : 0;
         if (reversal) {
             sampled = committed = false;
             if (reversal > 0) {
@@ -175,8 +188,9 @@ InputCommand Opponent::step(const Snapshot& state) {
         }
         // Once moving in the exchange, take the counter near the table.
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
-        const auto hit = flight.predict(state.tick * Dt, 1.56f - stepIn);
-        if (hit.playable && !committed && recovery == 0) {
+        const auto hit = visible && !committed && !recovery
+            ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        if (hit.playable) {
             desiredX = std::clamp(hit.ball.x + error, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {

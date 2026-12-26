@@ -51,3 +51,21 @@ assert.equal(services, 1)
 cpu.dispose()
 assert.throws(() => cpu.command(state))
 console.log('Studio WASM + TS command path passed for serve and rally')
+
+cpu.bind(wasm, 93, 'advanced', 1)
+state.server = 1
+state.phase = 'ready'
+let edges = 0
+for (let tick = 0; tick < 700; tick++, state.tick++) {
+  if (tick === 280 || tick === 512) continue
+  if (cpu.command(state).serve) edges++
+}
+assert.equal(edges, 1)
+state.phase = 'rally'
+state.players[1].position.x = Infinity
+const neutral = cpu.command(state)
+assert.equal(neutral.moveX, 0)
+state.players[1].position.x = .6
+state.tick++
+assert.ok(cpu.command(state).moveX < 0)
+console.log('Skipped delivery and recovery passed via TS/WASM')

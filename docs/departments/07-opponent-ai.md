@@ -216,3 +216,18 @@ post-reception stroke spacing was 111 ticks for each level. Chromium Space
 served at tick 105, the CPU struck at 411 and its return landed at 488.
 The point finished at 602. Next verify behavior around lost observations
 and nonfinite positions at the optional browser adapter.
+
+### Cycle 11 · Missing input samples
+
+Two skipped ready ticks led to three service edges in one ready phase.
+A nonfinite player root poisoned the next 109 movement commands in the
+optional adapter. Keep the service latch through missed ready ticks, discard
+discontinuous rally history, and neutralize invalid root input. Reject
+invalid ball positions only after the observation delay. Skip forecasting
+while committed, but continue recording observations for the next rally turn.
+
+Native and Emscripten dropout tests now saw one service edge, 109/109
+recovered movement ticks and one return on a feed with two hidden samples.
+The release and TS/WASM smoke passed, including real skipped deliveries and
+recovery. Next validate longer interruptions and missing direction reversals
+against the engine replay path.
