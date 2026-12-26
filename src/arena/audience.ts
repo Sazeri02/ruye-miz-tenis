@@ -1,0 +1,50 @@
+import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
+import { HZ, type Snapshot } from '../contracts'
+
+// Keep a bind pose so seeking, pausing and restarting a match never accumulate
+// drift. The supported compact path has no close-up heads and skips these writes.
+export function bindAudience(root: Group, locks: Map<number, number>) {
+  const heads = root.getObjectByName('crowd-heads') as InstancedMesh | undefined
+  if (!heads) return
+  const hair = root.getObjectByName('fabric-hair') as InstancedMesh
+  const extras = root.getObjectByName('fabric-oval') as InstancedMesh
+  const layers = [heads, hair, extras]
+  const rest = layers.map((mesh) => {
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+    return mesh.instanceMatrix.array.slice()
+  })
+  const rotation = new Matrix4(),
+    pose = new Matrix4(),
+    right = new Vector3()
+  let previous = -1
+  return ({ tick, phase, ball }: Snapshot) => {
+    const step = Math.floor(tick / (HZ / 24))
+    if (!Number.isFinite(step) || step === previous) return
+    previous = step
+    const seconds = step / 24
+    const bx = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.x)) : 0
+    const bz = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.z)) : 0
+    for (let i = 0; i < heads.count; i++) {
+      const base = i * 16
+      const x = rest[0]![base + 12]!,
+        y = rest[0]![base + 13]! - 0.087,
+        z = rest[0]![base + 14]!
+      const id = i * 2.399963
+      const follow = (x * bz - z * bx) / (x * x + z * z)
+      const yaw = follow * (0.56 + 0.18 * Math.sin(id)) + 0.049 * Math.sin(id + 0.83 * seconds)
+      const pitch = 0.042 * Math.sin(1.5 * id + seconds * (0.86 + 0.12 * (i % 7)))
+      right.set(-z, 0, x).normalize()
+      rotation.makeRotationAxis(right, pitch)
+      rotation.premultiply(pose.makeRotationY(yaw))
+      const offset = right.set(x, y, z).applyMatrix4(rotation)
+      rotation.setPosition(x - offset.x, y - offset.y, z - offset.z)
+      const lock = locks.get(i)
+      for (let layer = 0; layer < (lock === undefined ? 2 : 3); layer++) {
+        const index = layer === 2 ? lock! : i
+        pose.fromArray(rest[layer]!, 16 * index)
+        layers[layer]!.setMatrixAt(index, pose.premultiply(rotation))
+      }
+    }
+    for (const mesh of layers) mesh.instanceMatrix.needsUpdate = true
+  }
+}

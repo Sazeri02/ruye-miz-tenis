@@ -148,6 +148,29 @@ describe('tournament venue', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
 
+  it('seeks spectator gaze without touching the official or re-uploading paused frames', () => {
+    const { arena, batch } = mount()
+    const heads = batch('crowd-heads').instanceMatrix
+    const hair = batch('fabric-hair').instanceMatrix
+    const rear = hair.array.slice(-16)
+    const set = (tick: number, z: number) =>
+      arena.frame!(
+        { tick, phase: 'rally', score: [0, 0], ball: { position: { x: 0.06, y: 1, z } } } as Snapshot,
+        1 / 120,
+        0,
+      )
+    set(100, 1.5)
+    const version = heads.version
+    const first = heads.array.slice()
+    set(100, 1.5)
+    expect(heads.version).toBe(version)
+    set(140, -1.5)
+    expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
+    set(100, 1.5)
+    expect(heads.array.every((v, i) => v === first[i])).toBe(true)
+    expect(hair.array.slice(-16)).toEqual(rear)
+  })
+
   it('releases shared resources once, preserving the host scene', () => {
     const { scene, arena, batch, root } = mount()
     const sibling = new Scene()

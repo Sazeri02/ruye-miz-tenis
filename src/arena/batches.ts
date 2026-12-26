@@ -135,6 +135,7 @@ export class Parts {
       new Matrix4().compose(new Vector3(...centre), q, new Vector3(...size)).premultiply(this.frame),
     )
     batch.tints.push(tint)
+    return batch.tints.length - 1
   }
 
   box(

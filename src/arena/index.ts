@@ -1,3 +1,4 @@
+import { bindAudience } from './audience'
 import { makeProduction, bindScore } from './production'
 import { makeCrowd } from './crowd'
 import { makeStands } from './stands'
@@ -12,13 +13,16 @@ export const createModule: CreateModule = ({ scene, canvas }) => {
   makeTable(parts)
   makeCourt(parts)
   makeStands(parts)
-  makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
+  const locks = makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
   makeProduction(parts)
   const root = parts.build()
+  const animate = bindAudience(root, locks)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
   scene.add(root)
   return {
-    frame({ score }) {
+    frame(state) {
+      const { score } = state
+      animate?.(state)
       updateScore(score[0], score[1])
     },
     dispose() {

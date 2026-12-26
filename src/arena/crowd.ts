@@ -92,8 +92,9 @@ const clothes = [
 ]
 
 // Seeded independently of match logic. Stable even when events rewind or
-// the host resizes. No per-frame animation or gameplay random draws.
+// the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean) {
+  const locks = new Map<number, number>()
   let seed = 911
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -177,7 +178,7 @@ export function makeCrowd(p: Parts, compact: boolean) {
         [width, height, 0.25],
         [lean, yaw * 0.3, 0],
       )
-      p.solid(
+      const headIndex = p.solid(
         'head',
         'face',
         face,
@@ -203,13 +204,16 @@ export function makeCrowd(p: Parts, compact: boolean) {
         [lean, 0, 0],
       )
       if (long)
-        p.solid(
-          'oval',
-          'fabric',
-          cut,
-          [chinX, crest - 0.068, chinZ - 0.097],
-          [0.195, 0.285, 0.128],
-          [lean, 0, 0],
+        locks.set(
+          headIndex,
+          p.solid(
+            'oval',
+            'fabric',
+            cut,
+            [chinX, crest - 0.068, chinZ - 0.097],
+            [0.195, 0.285, 0.128],
+            [lean, 0, 0],
+          ),
         )
       for (const s of [-1, 1]) {
         const elbow: Point = [x + s * width * 0.6, shoulder - 0.3, z + lean * 0.34]
@@ -233,4 +237,5 @@ export function makeCrowd(p: Parts, compact: boolean) {
       }
     })
   })
+  return locks
 }
