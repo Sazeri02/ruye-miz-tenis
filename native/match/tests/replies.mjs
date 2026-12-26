@@ -6,7 +6,8 @@ import init from '../../../dist/wasm/studio.mjs'
 
 const rows = (await text(process.stdin)).split(/\r?\n/).filter(s => s.startsWith('reply '))
 const commands = new Set([0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450])
-assert.equal(rows.length, 2 * 64 * commands.size)
+const late = new Set([460, 470, 480, 490, 500, 510, 520, 530, 540])
+assert.equal(rows.length, 64 * (2 * commands.size + late.size))
 const server = await loadModules()
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
@@ -15,13 +16,15 @@ try {
   const { commandFor } = await server.ssrLoadModule('/src/controls/commands.ts')
   const wasm = await init()
   const seen = new Set()
+  let obstructions = 0
   let ticks = 0, received = 0, replied = 0, landed = 0
   for (const row of rows) {
-    const [short, seed, swing, hit, own, other, receive, bounce, third, landing, end, winner] =
+    const [short, seed, swing, hit, own, other, receive, bounce, third, landing, end, winner, obstruction] =
       row.slice(6).split(' ').map(Number)
     const key = short + '/' + seed + '/' + swing
     assert(short === 0 || short === 1, key)
-    assert(seed % 2 === 0 && seed >= 0 && seed < 128 && commands.has(swing) && !seen.has(key), key)
+    assert(seed % 2 === 0 && seed >= 0 && seed < 128 && !seen.has(key), key)
+    assert(commands.has(swing) || (short && late.has(swing)), key)
     seen.add(key)
     assert(Number.isInteger(end) && end > 0 && end <= 8 * wasm._tt_hz(), key)
     const start = decode(wasm.HEAPF64, wasm._tt_reset(seed))
@@ -76,11 +79,16 @@ try {
       if (step === 4 && netServe) break
     }
     assert.deepEqual(observed, [1, hit, own, other, receive, bounce, third, landing], key)
+    if (obstruction) {
+      assert(receive && !bounce && !third && winner === 1, key)
+      assert(events.some(e => e.tick === end && e.kind === 'paddle' && e.side === 0), key)
+      ++obstructions
+    }
     received += +(bounce > 0)
     replied += +(third > 0)
     landed += +(landing > 0)
   }
-  console.log(JSON.stringify({ cases: seen.size, ticks, received, replied, landed }))
+  console.log(JSON.stringify({ cases: seen.size, ticks, received, replied, landed, obstructions }))
 } finally {
   await server.close()
 }

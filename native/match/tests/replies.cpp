@@ -16,6 +16,7 @@ using namespace tt;
 struct Results {
     unsigned landedReceive{}, raw{}, struck{}, landed{}, missed{}, calls{};
     unsigned beforeInput{}, afterInput{}, withoutInput{};
+    unsigned obstructed{};
     unsigned added{}, changed{}, identical{}, lost{};
     unsigned first = UINT32_MAX, last = 0;
 };
@@ -106,16 +107,22 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, 
                 row.first = std::min(row.first, bounce);
                 row.last = std::max(row.last, bounce);
             }
+            if (r.reason == match::Reason::Obstruction && r.strokes == 2) {
+                REQUIRE(r.winner == match::Player::B && !r.firstReturnBounce && !third);
+                REQUIRE(r.firstReturnStrike && r.receiverBounce);
+                ++row.obstructed;
+            }
             if (r.returns == 1 && r.reason == match::Reason::NoReturn) {
                 REQUIRE(r.winner == match::Player::B && r.strokes == 2);
                 ++row.missed;
             }
         }
         if (trace) {
-            std::printf("reply %u %u %u %u %u %u %u %u %u %u %u %u\n", unsigned(shortTap), seed, swing,
+            std::printf("reply %u %u %u %u %u %u %u %u %u %u %u %u %u\n", unsigned(shortTap), seed, swing,
                         unsigned(r.serviceStrike.value_or(0)), unsigned(r.serverBounce.value_or(0)),
                         unsigned(r.receiverBounce.value_or(0)), unsigned(r.firstReturnStrike.value_or(0)),
-                        unsigned(r.firstReturnBounce.value_or(0)), third, landing, state.tick, unsigned(r.winner));
+                        unsigned(r.firstReturnBounce.value_or(0)), third, landing, state.tick, unsigned(r.winner),
+                        unsigned(r.reason == match::Reason::Obstruction && r.strokes == 2));
         }
         return reply;
     }
@@ -127,7 +134,9 @@ int main(int argc, char** argv) {
     if (argc > 1 && !trace) return 2;
     for (const bool shortTap : {false, true}) {
         Reply idle[64]{};
-        for (unsigned swing : {0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450}) {
+        for (unsigned swing : {0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450,
+                               460, 470, 480, 490, 500, 510, 520, 530, 540}) {
+            if (!shortTap && swing > 450) continue;
             Results row;
             for (unsigned i = 0; i < 64; ++i) {
                 const auto result = play(2 * i, swing, row, idle[i], trace, shortTap);
@@ -135,11 +144,11 @@ int main(int argc, char** argv) {
             }
             std::printf("%s command=%u calls=%u received=%u touches=%u approved=%u landed=%u "
                         "misses=%u bounce=%u..%u earlier=%u on_or_after=%u no_input=%u "
-                        "added=%u changed=%u same=%u lost=%u\n",
+                        "added=%u changed=%u same=%u lost=%u obstructed=%u\n",
                         shortTap ? "short" : "neutral", swing, row.calls, row.landedReceive, row.raw,
                         row.struck, row.landed, row.missed, row.landedReceive ? row.first : 0, row.last,
                         row.beforeInput, row.afterInput, row.withoutInput,
-                        row.added, row.changed, row.identical, row.lost);
+                        row.added, row.changed, row.identical, row.lost, row.obstructed);
         }
     }
 }
