@@ -498,8 +498,32 @@ function gripHand(surface: Surface, k: Kit) {
   ]
   const joint = 'rightHand'
   const tip = new Color(k.tone).multiply(new Color(0xffede3))
-  surface.oval(point(-32, -3, -8), [0.021, 0.047, 0.029], joint, k.tone, 18)
-  surface.oval(point(-26, 16, -14), [0.022, 0.029, 0.024], joint, k.tone, 14)
+  // One continuous section through the thenar and hypothenar pads.
+  // y, centre x/z and radii in the handle frame, in millimetres.
+  const palm = [
+    [-49, -32, -7, 0, 0],
+    [-46, -32, -7, 8, 11],
+    [-40, -32, -7, 14, 19],
+    [-31, -32, -8, 17, 24],
+    [-21, -32, -9, 19, 26],
+    [-8, -32, -9, 20.5, 28],
+    [4, -31, -10, 21, 29],
+    [15, -29, -10, 21, 28],
+    [24, -27, -11, 19, 26],
+    [32, -26, -10, 15, 21],
+    [38, -25, -8, 10, 13],
+    [41, -25, -6, 0, 0],
+  ]
+  surface.grid(20, palm.length - 1, (u, v) => {
+    const [y, cx, cz, w, d] = palm[Math.round(v * (palm.length - 1))]
+    const a = u * 2 * Math.PI
+    const z = cz + d * Math.cos(a)
+    // Palm contacts two facets on the side of the flared handle.
+    const handle = 18 - (5 * (y + 56)) / 120
+    const limit = -handle + Math.min(5, Math.abs(z) * 0.34) - 0.15
+    const x = Math.min(cx + w * Math.sin(a), limit)
+    return [point(x, y, z), joint, k.tone]
+  })
   for (let i = 0; i < 3; i++) {
     const y = 16 - 20 * i
     const path = [

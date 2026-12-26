@@ -1,0 +1,80 @@
+import { Vector3 } from 'three'
+import { it, expect } from 'vitest'
+import { createAthlete, type Athlete } from '../../src/characters'
+
+// Distances in millimetres in the same frame as the live paddle grip.
+// The handle is a tapered 12-sided section squashed along its Z axis.
+function clearance({ x, y, z }: Vector3) {
+  if (y < -56 || y > 64) return Infinity
+  const r = 18 - (5 * (y + 56)) / 120
+  let plane = -Infinity
+  for (let k = 0; k < 12; k++) {
+    const a = ((k + 0.5) * Math.PI) / 6
+    plane = Math.max(plane, x * Math.sin(a) + (z / 0.73) * Math.cos(a))
+  }
+  return plane - r * Math.cos(Math.PI / 12)
+}
+
+function patches({ meshes: { skin }, bones, skeleton }: Athlete) {
+  const { position, skinIndex, skinWeight } = skin.geometry.attributes
+  const ids = skin.geometry.index!.array
+  const hand = skeleton.bones.indexOf(bones.rightHand)
+  const vertices = new Map<number, Vector3>()
+  const parent = new Map<number, number>()
+  const root = (i: number) => {
+    while (parent.get(i) !== i) i = parent.get(i)!
+    return i
+  }
+  const origin = new Vector3(-0.305, 0.887, 0.02)
+  for (let i = 0; i < position.count; i++) {
+    if (skinIndex.getX(i) !== hand || skinWeight.getX(i) !== 1) continue
+    parent.set(i, i)
+    vertices.set(
+      i,
+      new Vector3()
+        .fromBufferAttribute(position, i)
+        .sub(origin)
+        .multiplyScalar(1000),
+    )
+  }
+  for (let i = 0; i < ids.length; i += 3) {
+    if (
+      !vertices.has(ids[i]) ||
+      !vertices.has(ids[i + 1]) ||
+      !vertices.has(ids[i + 2])
+    )
+      continue
+    parent.set(root(ids[i + 1]), root(ids[i]))
+    parent.set(root(ids[i + 2]), root(ids[i]))
+  }
+  const groups = new Map<number, Vector3[]>()
+  for (const [id, p] of vertices) {
+    const r = root(id)
+    if (!groups.has(r)) groups.set(r, [])
+    groups.get(r)!.push(p)
+  }
+  return [...groups.values()].sort((a, b) => b.length - a.length)
+}
+it('shapes a continuous grip palm around the tapered handle', () => {
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(0, detail)
+    const [palm, ...others] = patches(player)
+    const inside = palm.map(clearance)
+    const lowest = Math.min(...inside)
+    const near = inside.filter((x) => x < 1).length
+    console.info(
+      'grip',
+      detail,
+      palm.length,
+      others.map((x) => x.length),
+      { lowest, near },
+    )
+    expect.soft(lowest).toBeGreaterThan(-0.35)
+    expect.soft(near).toBeGreaterThan(5)
+    // Palm skin on the wrist side of the knuckles should not be
+    // split into two disconnected pads.
+    const pads = [palm, ...others].filter((g) => g.every((p) => p.x < -2))
+    expect.soft(pads).toHaveLength(1)
+    player.dispose()
+  }
+})

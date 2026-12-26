@@ -423,3 +423,15 @@ Start the dev server and open
 Remove `elbow` for a full-body view or use `grip` for the paddle.
 Omit `from` to inspect only the final pose. The default 60 Hz replay
 requires multiples of four for both tick numbers.
+
+## Grip anatomy
+
+1. The palm used two visibly intersecting ellipsoids. The largest
+   pad penetrated a grip facet by 3.27 mm at a sampled vertex. Replaced
+   both pads with one closed loft, shaped against the twelve-sided,
+   tapered handle in paddle space. The minimum sampled plane clearance
+   is now +0.15 mm, with ten palm vertices less than 1 mm from the
+   handle. Inspected the original release paddle at opening tick 44
+   and centre tick 508 in Chromium. The palm is continuous. The three
+   curled fingertips still read as identical tubes. Next, shape them
+   individually and measure handle contact across each finger.
