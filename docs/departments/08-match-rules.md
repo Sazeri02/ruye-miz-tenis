@@ -672,3 +672,20 @@ practice mode and supply targets before players can access it through UI.
    The last two need an integrated game with the native engine, opponent,
    movement, ball, paddle, broadcast, app decoder and career modules.
    Keyboard verification additionally uses UI, controls, and Chromium.
+
+7. A stationary service trace missed wide and deep setup failures.
+   service_motion.cpp reuses 63 real movement prefixes, then tests
+   lateral and depth aim, spin and power. The step 2 peers produced
+   1,966 playable serves including all 378 neutral controls, 216 missed
+   tosses without racket contact, 1,110 misses of the server's half
+   and 110 misses of the receiver's half. Eight faults touched the net.
+   Every fault awarded the receiver exactly one point. GCC and Wasm
+   agreed. These intentionally extreme movements are a stress test,
+   not an estimate of player success. Next, distinguish repeated
+   poses from new movement conditions in recorded replays.
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/service_motion.cpp native/*/src/*.cpp -o build/match/motion
+   build/match/motion
+   ```
