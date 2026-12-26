@@ -254,3 +254,22 @@ node build/match/test.cjs
    both integrated runs, a one-entry index handled 664 evictions without
    exposing the previous call. Next, let a broadcast reader choose a
    bounded finishing sequence for long points using real strike markers.
+
+5. Of 1,857 available replay segments, 879 exceeded a two-second budget.
+   finishClip() prioritizes the point decision, then retained last-stroke
+   approach, then available aftermath. Budgets count inclusive 240 Hz
+   samples. All 1,857 cuts fit 480 samples and preserved their scoring
+   frames. 1,731 included a last strike. Native and Wasm logs matched.
+   The standalone oracle passed 1,326,151 checks including one-frame cuts,
+   missed toss, reversed bounds and 960 budgets. Next, validate release
+   build and Vitest against the merged baseline and rerun on the combined
+   app as the live engine becomes available.
+
+   Run the optional integrated fixture after the engine with
+   `engine/replay.hpp`, ball, paddle and AI have been installed:
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/window.cpp native/*/src/*.cpp -o build/match/window
+   build/match/window
+   ```

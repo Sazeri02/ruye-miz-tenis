@@ -786,7 +786,38 @@ void recentRallies() {
     CHECK(!single.at(0));
 }
 
+void finishingSequence() {
+    Fixture f;
+    f.tick = 120;
+    CHECK(f.land().accepted());
+    f.tick = 340;
+    CHECK(f.send(A::Strike, right).accepted());
+    f.tick = 506;
+    CHECK(f.send(A::Out).winner == left);
+    const auto& r = f.rules.lastRally();
+    const auto whole = clip(r, 0, 920, 0, 240);
+    CHECK(whole && !finishClip(r, *whole, 0));
+    for (Tick frames = 1; frames <= 960; ++frames) {
+        auto cut = finishClip(r, *whole, frames, 60);
+        CHECK(cut && cut->contains(507) && cut->first >= whole->first && cut->last <= whole->last);
+        CHECK(cut->last - cut->first < frames);
+        CHECK(cut->contains(r.lastStrike) == (frames >= 167));
+        CHECK(cut->first >= 281 && (frames < 227 || cut->first == 281));
+    }
+    auto single = finishClip(r, *whole, 1);
+    CHECK(single->first == 507 && single->last == 507);
+    auto broken = *whole;
+    broken.last = 280;
+    CHECK(!finishClip(r, broken, 240));
+    CHECK(f.send(A::TossBall, f.server()).accepted());
+    CHECK(f.send(A::Out).accepted());
+    const auto& miss = f.rules.lastRally();
+    const auto outcome = finishClip(miss, *clip(miss, 0, miss.end), UINT64_MAX);
+    CHECK(outcome && outcome->first == miss.begin && outcome->last == miss.end);
+}
+
 int main() {
+    finishingSequence();
     recentRallies();
     reviewWindow();
     timeouts();

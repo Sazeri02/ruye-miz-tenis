@@ -53,6 +53,23 @@ inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick n
     return clip(rally, oldest, newest, lead, tail);
 }
 
+// Fit one scoring sequence into an inclusive frame budget. Preserve the
+// decision first, then the approach to the last stroke when retained, then
+// as much aftermath as fits. A missed toss has no artificial stroke marker.
+inline std::optional<Clip> finishClip(const Replay& rally, Clip source,
+                                      Tick frames, Tick approach = tt::Hz / 4) {
+    if (!frames || source.decision != rally.end || !source.contains(rally.end))
+        return std::nullopt;
+    const Tick anchor = rally.lastStrike && *rally.lastStrike >= rally.begin &&
+                        *rally.lastStrike <= rally.end ? *rally.lastStrike : rally.begin;
+    const Tick requested = anchor - std::min(anchor, approach);
+    const Tick earliest = rally.end - std::min(rally.end, frames - 1);
+    source.first = std::max({source.first, requested, earliest});
+    source.last = source.first + std::min(source.last - source.first, frames - 1);
+    source.missingStart = source.first > rally.begin;
+    return source;
+}
+
 // Optional broadcast-side index. The authoritative simulation need not copy
 // it every tick. Record completed attempts only, including lets and warnings.
 template<std::size_t Capacity>
