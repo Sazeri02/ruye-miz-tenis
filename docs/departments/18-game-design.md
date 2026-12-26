@@ -689,3 +689,14 @@ in that tick. Adding paddle e3cf237 and then ball 2ffe2fc with match 4e87200
 reproduced the stop. Both individual branches alone completed that seed.
 Reported the combination in the integration review. Next, measure which
 third-ball options lead to sustained returns on the revised CPU.
+
+## Third-ball feedback 1 · Deliberate control comparison
+
+The previous service series probed one fixed block. Compare all five
+mapped strokes on three flat or backspin openings with four post-bounce
+delays and 16 seeds. All 960 openings resolved on both builds. Short
+and deep-cut taps gave no return against a079f7d in these seeds. On the
+engine e78884f plus AI 5e761b6 candidate, 260 playable short trials all
+faulted despite the change of stroke. The neutral opening gave five
+legal blocks and seven legal pushes out of 64 attempts each. Next,
+check whether apparent strokes were actually triggered before contact.
