@@ -164,3 +164,31 @@ test('a competing mode cannot write a new slot or lose an identically named bind
   expect(session.phase).toBe('ready')
   expect(session.active).toBeNull()
 })
+
+test('a new season requires a complete circuit and a successful replacement write', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const tour = new Tour('p1', field(2), spec.startsAt, 5)
+  const key = 'complete-test'
+  storage.setItem(key, tour.save())
+  const active = openTournament(root, actions, { storage, key })
+  await expect(active.newSeason('Nira')).rejects.toThrow('Finish')
+  active.dispose()
+  for (let i = 0; i < 3; i++) {
+    if (i) tour.nextEvent()
+    tour.current.record({ matchId: tour.current.next[0].id, games: [[11, 5], [11, 4], [11, 3]] })
+  }
+  storage.setItem(key, tour.save())
+  const session = openTournament(root, actions, { storage, key })
+  const save = storage.setItem
+  storage.setItem = () => { throw Error('quota') }
+  await expect(session.newSeason('Nira')).rejects.toThrow('unavailable')
+  expect(session.phase).toBe('complete')
+  expect(session.tour!.save()).toBe(tour.save())
+  expect(calls).toEqual([])
+  storage.setItem = save
+  const fixture = await session.newSeason('Nira', spec.startsAt + 100000)
+  expect(fixture!.names[0]).toBe('Nira')
+  expect(session.tour!.events).toHaveLength(1)
+  expect(storage.getItem(key)).toBe(session.tour!.save())
+})

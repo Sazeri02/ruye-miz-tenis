@@ -78,40 +78,53 @@ try {
   if (process.argv.includes('--native')) {
     // Keep the visible match paused while a second real WASM loop drives the
     // same registered observer synchronously. No synthetic points or game scores.
-    const result = await page.evaluate(async () => {
-      const { loadEngine } = await import('/src/app/engine.ts')
-      const { createLoop } = await import('/src/app/loop.ts')
-      const { tournamentModule } = await import('/src/tournament/index.ts')
-      window.menuActions.setPaused(true)
-      const observer = tournamentModule(document.getElementById('app'))
-      const engine = await loadEngine()
-      const session = window.session
-      const fixture = session.active
-      let winner = null
-      const controls = {
-        input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
-        event(e) { if (e.kind === 'match') winner = fixture.ids[e.side] },
-      }
-      const loop = createLoop(engine, [controls, observer], 0)
-      for (let i = 0; i < 15000 && !winner; i++) loop.advance(i * 50)
-      if (!winner || observer.error || observer.notificationError) throw Error('No clean decision')
-      const row = session.tour.current.matches.find(m => m.id === fixture.id)
-      await session.resume()
-      return { winner, recorded: row.winner.id, phase: session.phase, count: session.tour.current.results.length }
-    })
-    assert.equal(result.winner, result.recorded)
-    assert.equal(result.phase, 'results')
-    assert.equal(result.count, 7)
-    await page.reload()
-    await page.waitForFunction(() => !!window.menuActions)
-    const next = await page.evaluate(async () => {
-      const { openTournament } = await import('/src/tournament/index.ts')
-      const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
-      if (session.phase !== 'results') throw Error('Did not recover the final')
-      return session.nextEvent()
-    })
-    assert.match(next.eventTitle, /Cinder Arch Masters/)
-    console.log('Native score, settlement and next event passed', result, next.id)
+    for (let stop = 1; stop <= 3; stop++) {
+      const result = await page.evaluate(async () => {
+        const { loadEngine } = await import('/src/app/engine.ts')
+        const { createLoop } = await import('/src/app/loop.ts')
+        const { tournamentModule } = await import('/src/tournament/index.ts')
+        const observer = tournamentModule(document.getElementById('app'))
+        const engine = await loadEngine()
+        const session = window.session
+        const winners = []
+        while (session.active) {
+          window.menuActions.setPaused(true)
+          const fixture = session.active
+          let winner = null
+          const controls = {
+            input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
+            event(e) { if (e.kind === 'match') winner = fixture.ids[e.side] },
+          }
+          const loop = createLoop(engine, [controls, observer], 0)
+          for (let i = 0; i < 15000 && !winner; i++) loop.advance(i * 50)
+          if (!winner || observer.error || observer.notificationError) throw Error('No clean decision')
+          const row = session.tour.current.matches.find(m => m.id === fixture.id)
+          if (winner !== row.winner.id) throw Error('Incorrect score identity')
+          winners.push(winner)
+          await session.resume()
+        }
+        return {
+          winners, phase: session.phase, saved: session.tour.save(),
+          count: session.tour.events.reduce((sum, event) => sum + event.results.length, 0),
+        }
+      })
+      assert.ok(result.winners.length > 0)
+      assert.equal(result.phase, stop === 3 ? 'complete' : 'results')
+      assert.equal(result.count, stop * 7)
+      await page.reload()
+      await page.waitForFunction(() => !!window.menuActions)
+      const next = await page.evaluate(async ({ saved, phase }) => {
+        const { openTournament } = await import('/src/tournament/index.ts')
+        const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
+        if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
+        if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
+        return session.nextEvent()
+      }, result)
+      assert.ok(!result.saved.includes(next.id))
+      if (stop === 1) assert.match(next.eventTitle, /Cinder Arch Masters/)
+      if (stop === 3) assert.equal(next.names[0], 'Mina')
+      console.log('Native winners, saved results and next match', result.winners, result.count, next.id)
+    }
   }
   const conflict = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')

@@ -170,6 +170,16 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       checkpoint()
       return resume()
     },
+    /** Explicitly replace a finished season. Keep the old tour if the write fails. */
+    async newSeason(name: string, startsAt = Date.now()) {
+      idle()
+      if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
+      const next = invitation(name, startsAt)
+      const result = slot.replace(next)
+      if (result !== 'saved') throw new Error('Tournament save ' + result)
+      tour = next
+      return resume()
+    },
     resume,
     async nextEvent() {
       idle()
