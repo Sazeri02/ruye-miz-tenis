@@ -9,12 +9,23 @@ with sync_playwright() as api:
     page.set_default_timeout(120000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(sys.argv[1].rstrip('/') + '/?career=1')
+    page.goto(sys.argv[1].rstrip('/') + '/?view=match#court')
     def snap(name):
         if os.getenv('CAPTURE'):
             page.screenshot(path=os.environ['CAPTURE'] + name + '.png')
     def click(label):
         page.get_by_role('button', name=label, exact=True).click()
+    page.wait_for_selector('canvas[data-tick]')
+    page.keyboard.press('Escape')
+    click('Career')
+    assert page.locator(':focus').text_content() == 'Keep playing'
+    snap('prompt')
+    page.keyboard.press('Escape')
+    assert page.locator(':focus').text_content() == 'Career'
+    assert 'career=' not in page.url
+    page.keyboard.press('Enter')
+    click('Open career')
+    page.wait_for_url('**/?view=match&career=1#court')
     page.wait_for_selector('canvas[data-tick][data-paused=true]')
     canvas = page.locator('canvas[data-tick]')
     assert page.locator('.tt-hud').is_hidden()

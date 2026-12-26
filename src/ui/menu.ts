@@ -1,3 +1,4 @@
+import type { CareerFeed } from './career'
 import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
@@ -21,7 +22,7 @@ function button(text: string, action: () => void, className = '') {
 
 export function createMenu(
   hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
-  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined,
+  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed,
 ) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
@@ -58,7 +59,7 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -139,6 +140,23 @@ export function createMenu(
       })
       list.prepend(games)
     }
+  }
+
+  let careerIndex = 0
+  function addCareer(buttons: HTMLButtonElement[]) {
+    if (!career?.available || !actions.restart || season?.participating || season?.active) return
+    careerIndex = buttons.length
+    buttons.push(button('Career', () => {
+      page = 'career'
+      label(kicker, 'Player career')
+      const prompt = result === undefined
+        ? 'Opening career ends this exhibition. Your tournament and career saves stay on this device.'
+        : 'Continue your saved career or create a player, train and enter your first event.'
+      screen('Open career?', element('p', '', prompt), [
+        button(result === undefined ? 'Keep playing' : 'Keep results', back, 'tt-primary'),
+        button('Open career', career.openDesk),
+      ])
+    }))
   }
 
   let circuitIndex = 0
@@ -245,6 +263,7 @@ export function createMenu(
       label(kicker, eventTitle?.() || 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
+      addCareer(buttons)
       addCircuit(buttons)
       if (actions.restart && !season?.participating) buttons.push(button('Play again', () => {
         actions.restart?.()
@@ -262,6 +281,7 @@ export function createMenu(
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     addReview(buttons)
+    addCareer(buttons)
     addCircuit(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
@@ -368,6 +388,7 @@ export function createMenu(
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
     else if (page === 'replace') tournament()
+    else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)

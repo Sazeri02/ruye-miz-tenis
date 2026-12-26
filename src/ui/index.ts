@@ -94,7 +94,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   }
   const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, apply)
   const career = careerFeed(ctx.root, hud, actions, apply)
-  const menu = createMenu(hud, names, actions, stats, labels, season, () => title)
+  const menu = createMenu(hud, names, actions, stats, labels, season, () => title, career)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false

@@ -49,6 +49,14 @@ export function careerFeed(
   root.addEventListener('careerchange', update)
   update()
   return {
+    get available() { return !desk && !id },
+    openDesk() {
+      const view = root.ownerDocument.defaultView
+      if (!view || desk || id) return
+      const url = new URL(view.location.href)
+      url.searchParams.set('career', '1')
+      view.location.assign(url.href)
+    },
     get active() { return !!id },
     dispose() {
       root.removeEventListener('careerchange', update)
@@ -56,3 +64,5 @@ export function careerFeed(
     },
   }
 }
+
+export type CareerFeed = ReturnType<typeof careerFeed>
