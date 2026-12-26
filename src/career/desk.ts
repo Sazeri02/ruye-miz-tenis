@@ -1,0 +1,315 @@
+import type { CareerModule } from './index'
+import { calendar, createCareer, matchAttributes, nextMatch, prepare, rankingPoints, trainingCost } from './progression'
+import type { Attributes, Award, Career, Hand, Practice, Style } from './progression'
+import { bindNavigation } from './navigation'
+import styles from './desk.css?inline'
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
+  const el = document.createElement(tag)
+  if (text) el.textContent = text
+  if (className) el.className = className
+  return el
+}
+function button(label: string, action: () => void, className = '') {
+  const control = node('button', label, className)
+  control.type = 'button'
+  control.onclick = action
+  return control
+}
+
+function ratings(attributes: Attributes, permanent = attributes) {
+  const skills = node('div', '', 'skills')
+  for (const skill of Object.keys(attributes) as (keyof Attributes)[]) {
+    const item = node('div', skill)
+    const value = node('strong', String(attributes[skill]))
+    const delta = attributes[skill] - permanent[skill]
+    if (delta) value.append(node('small', ' ' + delta))
+    item.append(value)
+    skills.append(item)
+  }
+  return skills
+}
+
+const awardNames: Record<Award, string> = {
+  'first-win': 'First match win', 'first-title': 'First title', 'clean-sweep': 'Title without a lost game',
+  'top-ten': 'Top ten', 'number-one': 'Ranked No. 1', specialist: 'Specialist'
+}
+
+function schedule(state: Career) {
+  const list = node('ol', '', 'stops')
+  calendar.forEach((event, index) => {
+    const row = node('li')
+    const title = node('div', event.name)
+    const result = state.results.find(r => r.week === index + 1 && r.season === state.season && r.points)
+    title.append(node('small', event.city))
+    const week = index + 1
+    if (week === state.week) row.setAttribute('aria-current', 'step')
+    row.append(node('span', String(week).padStart(2, '0')), title,
+      node('span', result ? '+' + result.points : event.points + ' pts'))
+    list.append(row)
+  })
+  return list
+}
+
+function record(state: Career) {
+  const record = node('div')
+  const count = (n: number, single: string, plural = single + 's') => n + ' ' + (n === 1 ? single : plural)
+  const totals = [count(state.wins, 'win'), count(state.losses, 'loss', 'losses'), count(state.titles, 'title')]
+  record.append(node('h2', state.player.name), node('p', totals.join('   ·   ')),
+    node('p', rankingPoints(state) + ' points   ·   Best rank ' + state.bestRank),
+    ratings(state.attributes), node('p', 'Achievements', 'caption'))
+  if (state.achievements.length) {
+    for (const award of state.achievements) record.append(node('p', awardNames[award], 'award'))
+  } else record.append(node('p', 'Win a match to earn your first achievement.'))
+  if (state.results.length) record.append(node('p', 'Latest matches', 'caption'))
+  for (const result of state.results.slice(-6).reverse()) {
+    const row = node('div', '', 'meta result')
+    row.append(node('span', result.opponent), node('strong', (result.won ? 'W ' : 'L ') + result.games.join('–')))
+    record.append(row)
+    if (result.card) record.append(node('small', result.card.map(score => score.join('–')).join('  ·  ')))
+  }
+  return record
+}
+
+export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
+  // Keep the shared result dialog in control. This summary is in the document
+  // layer and becomes interactive when the player returns to the court.
+  const summary = node('aside', '', 'tt-career-summary')
+  summary.setAttribute('aria-label', 'Career result')
+  summary.hidden = true
+  let pending: { id: string, rank: number } | undefined
+  function afterMatch() {
+    const state = career.state
+    if (!pending || career.active || !state) return
+    const result = state.results.at(-1)
+    const recorded = result?.id === pending.id
+    const rank = 'Rank ' + pending.rank + (pending.rank === state.rank ? '' : ' → ' + state.rank)
+    summary.replaceChildren()
+    if (recorded) {
+      const event = calendar[result.week - 1]!
+      const outcome = result.won ? 'Win' : 'Loss'
+      summary.append(node('small', event.name + '  /  ' + result.round),
+        node('strong', outcome + '  ' + result.games.join('–') + '  ·  ' + result.opponent))
+      if (result.card) summary.append(node('span', result.card.map(pair => pair.join('–')).join('  ·  ')))
+      const reward = result.points ? result.points + ' event points' : 'Advanced to ' + nextMatch(state)?.round
+      summary.append(node('span', reward + '  ·  ' + rank))
+    } else {
+      summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
+    }
+    // The host supplies reset to its own menu. A fresh court guarantees no
+    // points from a post-match exhibition are included in the next fixture.
+    if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
+      summary.append(button('Continue career', () => {
+        if (career.retryStorage() === 'saved') location.reload()
+      }))
+    } else {
+      summary.append(node('span', 'Unsaved progress. Download before leaving.'),
+        button('Download backup', backup), button('Retry save', () => career.retryStorage()))
+    }
+    summary.hidden = false
+  }
+  const desk = node('dialog', '', 'tt-career')
+  desk.setAttribute('aria-label', 'Career')
+  const section = node('section')
+  const alert = node('p', '', 'warning')
+  alert.setAttribute('role', 'alert')
+  const exit = node('a', 'Exhibition')
+  const url = new URL(location.href)
+  url.searchParams.delete('career')
+  exit.href = url.href
+  function heading(kicker: string, title: string) {
+    const strip = node('header')
+    strip.append(node('span', kicker), exit)
+    section.replaceChildren(strip, node('h1', title))
+  }
+  function backup() {
+    const link = node('a')
+    const blob = new Blob([career.backup()], { type: 'application/json' })
+    link.href = URL.createObjectURL(blob)
+    link.download = 'ruye-miz-tenis-career.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+
+  function storageNotice() {
+    const status = career.status
+    const box = node('div', '', 'storage')
+    if (status === 'corrupt') {
+      box.append(node('p', 'Both saves are damaged. Choose a backup to restore your career.', 'warning'))
+    } else if (status === 'conflict' || status === 'unavailable') {
+      const text = status === 'conflict' ? 'Another tab changed your save.' : 'Local save unavailable.'
+      box.append(node('p', text + ' Progress in this tab may be lost on reload.', 'warning'))
+      const actions = node('div', '', 'actions')
+      if (career.state) actions.append(button('Download backup', backup))
+      actions.append(button('Retry', () => { career.retryStorage(); render(); navActive() }))
+      box.append(actions)
+    } else if (status === 'recovered') {
+      box.append(node('p', 'Recovered your last valid local save. Check your latest results.', 'warning'))
+    }
+    return box
+  }
+
+  function restore() {
+    const file = node('input')
+    file.type = 'file'
+    file.accept = '.json,application/json'
+    file.hidden = true
+    const choose = button('Restore backup', () => file.click(), 'restore')
+    file.onchange = async () => {
+      const data = file.files?.[0]
+      if (!data) return
+      choose.disabled = true
+      try {
+        const encoded = await data.text()
+        if (!file.isConnected) return
+        career.recover(encoded)
+        alert.textContent = ''
+        render()
+        navActive()
+      } catch {
+        alert.textContent = 'Could not restore this backup. Check the file and try again.'
+      } finally {
+        file.value = ''
+        choose.disabled = false
+      }
+    }
+    section.append(file, choose, alert)
+  }
+  function profile() {
+    heading('CAREER   /   PLAYER SETUP', 'Your player')
+    section.append(storageNotice())
+    if (career.status === 'corrupt') return restore()
+    const form = node('form')
+    let hand: Hand = 'right'
+    let style: Style = 'balanced'
+    const label = node('label', 'Player name')
+    const name = node('input')
+    name.autofocus = true
+    name.required = true
+    name.placeholder = 'Alex'
+    name.autocomplete = 'off'
+    name.maxLength = 28
+    label.append(name, node('small', 'Press A to use Alex', 'pad-hint'))
+    const skills = node('div', '', 'skills')
+    const refresh = () => {
+      const c = createCareer({ name: 'New player', style, hand })
+      skills.replaceChildren(...ratings(c.attributes).children)
+    }
+    function choices<T extends string>(title: string, options: T[], current: T, select: (value: T) => void) {
+      const field = node('fieldset')
+      field.append(node('legend', title))
+      for (const option of options) {
+        const b = button(option, () => {
+          select(option)
+          for (const other of field.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === b))
+          refresh()
+        })
+        b.setAttribute('aria-pressed', String(option === current))
+        field.append(b)
+      }
+      return field
+    }
+    refresh()
+    const start = node('button', 'Start career', 'primary')
+    start.type = 'submit'
+    form.append(label, choices<Hand>('Playing hand', ['left', 'right'], hand, v => hand = v),
+      choices<Style>('Style', ['attack', 'balanced', 'control'], style, v => style = v),
+      skills, start)
+    form.onsubmit = e => {
+      e.preventDefault()
+      try { career.start({ name: name.value, style, hand }); render(); navActive() }
+      catch (error) { alert.textContent = (error as Error).message }
+    }
+    section.append(form)
+    restore()
+  }
+  function navActive() {
+    section.querySelector<HTMLElement>('nav [aria-current]')?.focus({ preventScroll: true })
+  }
+  const pages = ['Play', 'Calendar', 'Record'] as const
+  let page: typeof pages[number] = 'Play'
+  function render() {
+    const state = career.state
+    if (!state) return profile()
+    const event = calendar[state.week - 1]!
+    heading('SEASON ' + state.season + '   /   WEEK ' + state.week, event.name)
+    const line = node('div', '', 'meta')
+    line.append(node('span', event.city + '   ·   ' + event.points + ' points'), node('span', 'Rank ' + state.rank))
+    const energy = node('progress')
+    energy.max = 100
+    energy.value = state.energy
+    energy.setAttribute('aria-label', 'Energy')
+    const nav = node('nav')
+    nav.setAttribute('aria-label', 'Career sections')
+    for (const name of pages) {
+      const item = button(name, () => {
+        page = name
+        render()
+        navActive()
+      })
+      if (name === page) item.setAttribute('aria-current', 'page')
+      nav.append(item)
+    }
+    section.append(line, nav, storageNotice())
+    desk.scrollTop = 0
+    if (page === 'Calendar') return section.append(schedule(state))
+    if (page === 'Record') {
+      section.append(record(state))
+      if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
+        section.append(node('p', 'Saved on this device', 'caption'), button('Download backup', backup))
+      }
+      return
+    }
+    const match = nextMatch(state)
+    if (match) {
+      const rivals = node('div', '', 'rivals')
+      rivals.append(node('h2', state.player.name), node('span', 'VS'), node('h2', match.opponent))
+      section.append(node('p', match.round + '   ·   Best of five', 'caption'), rivals,
+        node('p', 'Energy ' + state.energy + ' / 100'), energy,
+        node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
+      const launch = button('Play match', () => {
+        const fixture = career.beginMatch()
+        pending = { id: fixture.id, rank: state.rank }
+        desk.close()
+      }, 'primary')
+      section.append(launch)
+      return
+    }
+    const info = node('div', '', 'meta')
+    info.append(node('span', 'Energy ' + state.energy + ' / 100'), node('span', state.sessions === 1 ? '1 session left' : '2 sessions left'))
+    section.append(node('h2', state.player.name), info, energy)
+    const columns = node('div', '', 'columns')
+    columns.append(node('span', 'Practice'), node('span', 'Rating'), node('span', 'Energy'))
+    section.append(columns)
+    for (const practice of Object.keys(trainingCost) as Practice[]) {
+      const title = practice[0]!.toUpperCase() + practice.slice(1)
+      const drill = button('', () => { career.train(practice); render(); navActive() }, 'drill')
+      drill.append(node('b', title))
+      try {
+        const result = prepare(state, practice)
+        const rating = practice === 'rest' ? 'Recovery' :
+          matchAttributes(state)[practice] + ' → ' + matchAttributes(result)[practice]
+        drill.append(node('span', rating))
+        drill.append(node('span', String(result.energy), result.energy < 75 ? 'low' : ''))
+      } catch { drill.disabled = true }
+      section.append(drill)
+    }
+    section.append(node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
+  }
+  desk.append(node('style', styles), section)
+  root.append(desk, summary)
+  root.addEventListener('careerchange', afterMatch)
+  render()
+  desk.oncancel = e => e.preventDefault()
+  const frame = bindNavigation(desk, summary)
+  desk.showModal()
+  navActive()
+  return {
+    frame,
+    dispose() {
+      root.removeEventListener('careerchange', afterMatch)
+      summary.remove()
+      desk.remove()
+    }
+  }
+}
