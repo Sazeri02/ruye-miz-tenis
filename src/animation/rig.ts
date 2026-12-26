@@ -315,6 +315,13 @@ export class PlayerRig {
         0.65 * drop,
       -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
+    // When travel and swing lean in the same direction, keep the free
+    // palm clear of the face. The open serving pose overrides this guide.
+    const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
+    crown.y += 0.13
+    const gap = Math.max(0, 0.35 - target.distanceTo(crown))
+    target.x -= gap
+    target.y -= gap * 0.4
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
     const holding = state.server === this.side && state.phase === 'ready'

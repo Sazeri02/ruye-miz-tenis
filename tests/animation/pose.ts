@@ -195,7 +195,7 @@ function draw() {
         command.power = 0.7
         command.spin = 0.1
       }
-      if (sweep) Object.assign(command, attempt(seed, i))
+      if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)

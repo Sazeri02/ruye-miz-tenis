@@ -1,10 +1,10 @@
 import type { InputCommand } from '../../src/contracts'
 
 /** Same command in the interactive pose inspector and release regression. */
-export function attempt(seed: number, tick: number): InputCommand {
+export function attempt(seed: number, tick: number, travel = false): InputCommand {
   return {
-    moveX: 0,
-    moveZ: 0,
+    moveX: travel && tick > 111 ? 0.83 * Math.sin((tick - 1 + seed * 17) / 63) : 0,
+    moveZ: travel && tick > 111 ? 0.52 * Math.cos((tick - 1 + seed * 21) / 55) : 0,
     serve: tick === 1,
     swing: (tick - 1) % 80 === 66 + (seed % 13),
     aimX: ((seed % 5) - 2) * 0.42,
