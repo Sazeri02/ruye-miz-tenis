@@ -89,3 +89,24 @@ it('preserves the neutral blade adjustment while training improves extreme spin'
     if (i >= 20 && i <= 100) expect(trained[i]).toBe((i - 100) / 100)
   }
 })
+
+it('keeps service targets intact while precision training extends rally placement', () => {
+  function placement(drill: 'precision' | 'rest') {
+    const career = createModule({} as StudioContext)
+    career.start({ name: 'Sia', style: 'attack', hand: 'right' })
+    career.trainPlan([drill, 'rest'])
+    career.beginMatch()
+    const target = { aimX: -.88, aimZ: .66, power: .45, spin: 0, moveX: 0, moveZ: 0 }
+    const serve = { ...target, serve: true, swing: false }
+    career.input!(serve, ready)
+    expect([serve.aimX, serve.aimZ]).toEqual([target.aimX, target.aimZ])
+    const rally = { ...target, serve: false, swing: true }
+    career.input!(rally, { ...ready, phase: 'rally' })
+    career.dispose!()
+    return rally
+  }
+  const base = placement('rest')
+  const trained = placement('precision')
+  expect(trained.aimX).toBeLessThan(base.aimX)
+  expect(trained.aimZ).toBeGreaterThan(base.aimZ)
+})

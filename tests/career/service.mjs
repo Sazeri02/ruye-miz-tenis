@@ -48,7 +48,7 @@ try {
             if (e.kind === 'paddle' && e.side === 0) rpm = state.ball.spin.x * 30 / Math.PI
             if (e.kind === 'net') return { touch, rpm, depth: null }
             if (e.kind === 'table') {
-              if (first && e.position.z < 0) return { touch, rpm, depth: -e.position.z }
+              if (first && e.position.z < 0) return { touch, rpm, depth: -e.position.z, width: e.position.x }
               if (e.position.z > 0) first = true
             }
           }
@@ -93,6 +93,25 @@ try {
           }
         }
         report.brush = brush
+        const placement = { samples: 0, invalid: 0, crossed: 0, maxDriftMm: 0 }
+        for (const move of [-1, 1]) for (const y of [1, 0, -.6]) {
+          for (const trim of [-1, -.8, -.7, 0, 1]) for (const ms of [0, 120, 240, 360]) {
+            const pad = new PlayerInput()
+            pad.analog('gamepad', { x: 0, y: 0 }, { x: -move, y }, trim, 0)
+            pad.button('gamepad', 'serve', 'serve', true, 0)
+            pad.button('gamepad', 'serve', 'serve', false, ms)
+            const sample = pad.sample(ms)
+            const a = trial(sample, false, move)
+            const b = trial(sample, true, move)
+            placement.samples++
+            if (a.depth === null || b.depth === null) placement.invalid++
+            else {
+              if (Math.abs(a.width) > .005 && a.width * b.width < 0) placement.crossed++
+              placement.maxDriftMm = Math.max(placement.maxDriftMm, Math.round(1000 * Math.abs(a.width - b.width)))
+            }
+          }
+        }
+        report.placement = placement
       }
       return report
     }, style)
@@ -103,6 +122,10 @@ try {
       assert.equal(report.brush.samples, 864)
       assert.equal(report.brush.invalid, 0)
       assert.equal(report.brush.reversed, 0)
+      assert.equal(report.placement.samples, 120)
+      assert.equal(report.placement.invalid, 0)
+      assert.equal(report.placement.crossed, 0)
+      assert.ok(report.placement.maxDriftMm <= 10)
     }
     await page.close()
   }

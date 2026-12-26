@@ -266,8 +266,13 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       } else command.spin *= brush
       command.moveX *= 0.8 + 0.2 * footwork / 99
       command.moveZ *= 0.8 + 0.2 * footwork / 99
-      command.aimX *= 0.85 + 0.15 * precision / 99
-      if (!serving) command.aimZ *= 0.85 + 0.15 * precision / 99
+      // Service targets are absolute. Pulling wide serves towards the
+      // server can move a cross-court ball back over the centre line.
+      if (!serving) {
+        const placement = 0.85 + 0.15 * precision / 99
+        command.aimX *= placement
+        command.aimZ *= placement
+      }
     },
     event(event, snapshot) {
       if (drawBound || !active || !save) return
