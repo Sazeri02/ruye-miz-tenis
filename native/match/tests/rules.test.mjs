@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -64,3 +64,26 @@ test.skipIf(!available([ball, paddle]))('242 paddle serves mirror placement acro
   expect(ends[0].slice(2)).toEqual(ends[1].slice(2))
   expect(Number(ends[0][2]) + Number(ends[0][3])).toBe(121)
 }, 150000)
+
+const live = ['native/engine/replay.hpp', 'native/ai/opponent.hpp', ball, paddle]
+function liveSources() {
+  const peers = []
+  for (const name of ['engine', 'ai', 'biomech', 'paddle', 'ball']) {
+    const source = join(root, 'native', name, 'src')
+    if (!existsSync(source)) continue
+    for (const file of readdirSync(source).sort())
+      if (file.endsWith('.cpp')) peers.push(join(source, file))
+  }
+  return peers
+}
+
+test.skipIf(!available(live))('service review, umpire interventions and deuce replay', () => {
+  const trace = compare('officiating', liveSources())
+  expect(trace).toContain('unrecorded_interventions_rejected=20')
+  expect(trace).toMatch(/interruptions=20 resumed_points=[1-9]\d*/)
+  expect(trace).toMatch(/match_point_forks=[1-9]\d*/)
+  expect(trace).toMatch(/extended_games=[1-9]\d*/)
+  const [, reviewed, samples] = trace.match(/reviews=(\d+) frames=(\d+)/)
+  expect(+reviewed).toBeGreaterThan(0)
+  expect(+samples).toBeGreaterThan(+reviewed)
+}, 180000)

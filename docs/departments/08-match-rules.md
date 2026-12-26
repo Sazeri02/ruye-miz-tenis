@@ -606,3 +606,15 @@ practice mode and supply targets before players can access it through UI.
    submillimetre placement checks and 242 mirrored serves. Next, make
    keyboard scoring tests diagnose timing and missing point transitions
    separately under software-rendered full-court load.
+
+2. Manual compilation meant a game could pass the standard command
+   without exercising any live officiating scenarios. The same npm test
+   path now detects the native engine, ball, paddle and CPU modules and
+   compiles the complete officiating fixture. Three tests passed on the
+   scoped branch, with the engine case skipped because those peers are
+   absent. All four passed in 33.56 seconds in the local integrated app
+   with GCC and Emscripten. This overlay used architecture 8815d75,
+   engine a7753ba, AI 32eb579, ball 5022c20, paddle d253b64,
+   biomechanics f7fce29, UI 8d1b9cd, QA ee58dff and controls 0aa1013.
+   Next, compare keyboard release timing and service transitions in the
+   same overlay with the original main-based overlay.
