@@ -33,19 +33,25 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let optics: Optics | undefined;
   let disposed = false;
   let calls = 0, triangles = 0;
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
-  const hasHDR = renderer.extensions.has('EXT_color_buffer_float');
-  const sampleCounts = (format: number): ArrayLike<number> =>
-    hasHDR ? gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [] : [];
-  const colorSamples = sampleCounts(gl.RGBA16F);
-  const depthSamples = sampleCounts(gl.DEPTH_COMPONENT24);
-  const canvasSamples = gl.getParameter(gl.SAMPLES) as number;
+  function capabilities() {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const hasHDR = renderer.extensions.has('EXT_color_buffer_float');
+    const sampleCounts = (format: number): ArrayLike<number> =>
+      hasHDR ? gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [] : [];
+    return {
+      gl, limit, hasHDR,
+      colorSamples: sampleCounts(gl.RGBA16F),
+      depthSamples: sampleCounts(gl.DEPTH_COMPONENT24),
+      canvasSamples: gl.getParameter(gl.SAMPLES) as number,
+    };
+  }
+  let device = capabilities();
 
   function resize(width: number, height: number, pixelRatio: number) {
     if (disposed) return;
     size = [width, height, pixelRatio];
-    const v = viewport(width, height, pixelRatio, limit, profile, optics?.samples);
+    const v = viewport(width, height, pixelRatio, device.limit, profile, optics?.samples);
     if (camera.aspect !== v.aspect) {
       camera.aspect = v.aspect;
       camera.updateProjectionMatrix();
@@ -78,6 +84,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       renderer.toneMappingExposure *= profile.exposure / previous.exposure;
     if (changes.shadows !== undefined || profile.shadows !== previous.shadows)
       renderer.shadowMap.enabled = profile.shadows;
+    const { colorSamples, depthSamples, canvasSamples, hasHDR } = device;
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
     const needsHDR = hasHDR && !preserveCanvasAA && (profile.glare > 0 || samples > 0 || profile.temporal);
@@ -89,7 +96,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   }
 
   function present(stillId?: StillId) {
-    if (disposed || gl.isContextLost()) return;
+    if (disposed || device.gl.isContextLost()) return;
     const info = renderer.info;
     const reset = info.autoReset;
     if (reset) info.reset();
@@ -108,15 +115,35 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   function stats() {
     return {
       width: canvas.width, height: canvas.height, hdr: Boolean(optics),
-      samples: optics?.samples ?? canvasSamples, calls, triangles,
+      samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, profile.temporal) : 0,
     };
   }
 
+  // Release Three listeners while the old context is lost. Running their delete
+  // callbacks against a restored context would submit foreign WebGL handles.
+  const savedClear = new Color();
+  let savedAlpha = 1;
+  function lost() {
+    renderer.getClearColor(savedClear);
+    savedAlpha = renderer.getClearAlpha();
+    optics?.dispose();
+    optics = undefined;
+    calls = triangles = 0;
+  }
+
+  function restore() {
+    device = capabilities();
+    renderer.setClearColor(savedClear, savedAlpha);
+    configure({});
+  }
+
   function dispose() {
     if (disposed) return;
     disposed = true;
+    canvas.removeEventListener('webglcontextlost', lost);
+    canvas.removeEventListener('webglcontextrestored', restore);
     optics?.dispose();
     optics = undefined;
     if (defaultClear) renderer.setClearColor(original.clear, original.alpha);
@@ -133,5 +160,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   }
 
   configure({});
+  canvas.addEventListener('webglcontextlost', lost);
+  canvas.addEventListener('webglcontextrestored', restore);
   return { resize, configure, present, stats, dispose };
 }

@@ -1,0 +1,71 @@
+// Optional browser verification. Uses the integration runner's playwright-core.
+import { strict as assert } from 'node:assert';
+import { createRequire } from 'node:module';
+import { createServer } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+const server = await createServer({ server: { host: '127.0.0.1', port: 5198 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' || m.text().includes('INVALID_OPERATION')) errors.push(m.text());
+  });
+
+  for (const [tier, width, height, params] of [
+    ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
+    ['high', 640, 360, 'shot=end&still&recover'],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(server.resolvedUrls.local[0] + 'tests/render/?tier=' + tier + '&' + params);
+    const recover = params.includes('recover');
+    const canvas = page.locator(recover ? 'canvas[data-recovered]' : 'canvas[data-report]');
+    await canvas.waitFor({ timeout: 60000 });
+    const report = JSON.parse(await canvas.getAttribute('data-report'));
+    assert.equal(report.error, 0);
+    assert.deepEqual(report.active, report.calibration);
+    assert.ok(report.extent <= .89001);
+    assert.ok(report.targetBytes <= 128 * 1024 * 1024);
+    if (recover) {
+      const after = JSON.parse(await canvas.getAttribute('data-recovered'));
+      assert.equal(after.error, 0);
+      assert.equal(report.accumulated, report.hdr ? 8 : 0);
+      assert.equal(after.accumulated, after.hdr ? 1 : 0);
+      assert.ok(after.triangles > 1000, 'Restored draw must contain court geometry');
+    }
+    const png = await page.screenshot();
+    const metrics = await page.evaluate(async ({ data, ballX, ballY }) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + data;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+      let dark = 0, clipped = 0, peak = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const y = .2126 * pixels[i] + .7152 * pixels[i + 1] + .0722 * pixels[i + 2];
+        if (y < 3) ++dark;
+        if (y > 250) ++clipped;
+        const dx = (i / 4) % c.width - ballX, dy = Math.floor(i / 4 / c.width) - ballY;
+        if (dx * dx + dy * dy < 9) peak = Math.max(peak, y);
+      }
+      return { dark: 4 * dark / pixels.length, clipped: 4 * clipped / pixels.length, peak };
+    }, { data: png.toString('base64'), ballX: report.ballX, ballY: report.ballY });
+    console.log({ tier, ...report, ...metrics });
+    assert.ok(metrics.dark < .05 && metrics.clipped < .02 && metrics.peak > 190);
+    assert.deepEqual(errors, []);
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}

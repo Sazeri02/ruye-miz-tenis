@@ -59,3 +59,21 @@ function draw() {
 }
 window.addEventListener('resize', draw);
 draw();
+
+// Exercise a real WebGL loss after the final sample. The first restored draw must
+// use new GPU textures even when camera, viewport and shot ID are unchanged.
+if (query.has('recover')) {
+  const extension = renderer.getContext().getExtension('WEBGL_lose_context');
+  if (!extension) throw Error('WEBGL_lose_context unavailable');
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    requestAnimationFrame(() => extension.restoreContext());
+  }, { once: true });
+  canvas.addEventListener('webglcontextrestored', () => {
+    stack.present('calibration');
+    canvas.dataset.recovered = JSON.stringify({
+      ...stack.stats(), error: renderer.getContext().getError(),
+    });
+  }, { once: true });
+  extension.loseContext();
+}
