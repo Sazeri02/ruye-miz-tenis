@@ -92,6 +92,9 @@ const radiance = /* glsl */ `
     float count = 0.;
     float best = 1e20;
     vec3 estimate = vec3(0.);
+    vec3 unpaired = vec3(0.);
+    vec3 pairA = vec3(0.);
+    vec3 pairB = vec3(0.);
     const ivec2 axes[2] = ivec2[2](ivec2(1,0), ivec2(0,1));
     for (int i = 0; i < 2; i++) {
       vec3 a = texelFetch(source, clamp(p + axes[i], ivec2(0), size - 1), 0).rgb;
@@ -102,11 +105,24 @@ const radiance = /* glsl */ `
         float gradient = dot(a - b, a - b);
         if (gradient < best) {
           best = gradient;
+          pairA = a;
+          pairB = b;
           estimate = .5 * (a + b);
         }
+      } else if (first || second) {
+        unpaired = first ? a : b;
       }
       if (first) { total += a; count += 1.; }
       if (second) { total += b; count += 1.; }
+    }
+    // At two adjacent failures the only intact axis may straddle
+    // a material change. Recover from the most similar pair of three
+    // without sampling outside this cross or combining unrelated hues.
+    if (count == 3.) {
+      vec3 da = unpaired - pairA;
+      vec3 db = unpaired - pairB;
+      float s = dot(da, da), t = dot(db, db);
+      if (min(s, t) < best) estimate = .5 * (unpaired + (s < t ? pairA : pairB));
     }
     if (best < 1e20) return vec4(estimate, c.a);
     return vec4(total / max(count, 1.), c.a);

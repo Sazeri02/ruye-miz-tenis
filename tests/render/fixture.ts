@@ -60,7 +60,10 @@ async function setup() {
         // edge. The matching surface continues above and below it.
         if (pos.x >= 160 && pos.x < 190 && pos.y >= 20 && pos.y < 76) {
           gl_FragColor.rgb = pos.x < 175 ? vec3(.03) : vec3(.64);
-          if ((pos.x == 174 && pos.y == 40) || (pos.x == 175 && pos.y == 54))
+          // At a pair of adjacent failures the only complete axis runs
+          // across the boundary. Two neighbours still see the right side.
+          if ((pos.x == 174 && (pos.y == 40 || pos.y == 26 || pos.y == 27)) ||
+              (pos.x == 175 && (pos.y == 54 || pos.y == 65 || pos.y == 66)))
             gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
         }
         #include <tonemapping_fragment>

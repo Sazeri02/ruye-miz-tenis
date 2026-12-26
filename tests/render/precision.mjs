@@ -44,11 +44,14 @@ try {
       const code = (x, y) => edge[4 * ((75 - y) * 30 + x - 160)];
       const dark = Math.abs(code(174, 40) - code(172, 40));
       const light = Math.abs(code(175, 54) - code(177, 54));
-      return { black, leaked, lit, dark, light };
+      const pair = Math.max(...[[174, 26], [174, 27], [175, 65], [175, 66]].map(([x, y]) =>
+        Math.abs(code(x, y) - code(x === 174 ? 172 : 177, y))));
+      return { black, leaked, lit, dark, light, pair };
     }, png.toString('base64'));
     console.log(mode, result);
     assert.ok(result.lit > 900, 'Missing shaded court');
     assert.equal(result.leaked, 0);
+    assert.ok(result.pair <= 2, 'Repair crossed the boundary at adjacent failures');
     assert.ok(result.dark <= 2 && result.light <= 2, 'Repair crossed the material boundary');
   }
   assert.deepEqual(errors, []);
