@@ -401,3 +401,7 @@ A delayed ResizeObserver let the first point frame land just above the receiver�
 ## Flight 9 · Whole return in replay
 
 HIGH=1 node tests/broadcast/replay.mjs exercises the same drive with a separate native review cursor and held official score. The ordinary 0.95 s stroke edit ended at tick 627, 57 ticks before the final rally sample. Point highlights now extend through 684 while individual stroke edits still end at 627. Chromium at 740×440 verified 686 packets, held 739, rewind to 399 and return to 739. 95 tests passed. Visual inspection still found the low barrier in front of the finish. Also the wrist intersects the table in the contact shot, outside camera ownership. Next adjust replay position to clear the barrier.
+
+## Flight 10 · Clear line of sight
+
+The low follow camera projected the landing inside the frame, but the near court board completely obscured it. Test the lower ball ray against the near board from the known endpoint and switch to a fixed inside corner at the cut when needed. In the 740×440 high replay Chromium now shows the ball around (687,262) clear of both court hardware and the score. Both athletes remain in frame and a 60 Hz sweep kept follow FOV at 48.1°. 96 broadcast tests passed. Follow on a phone still reaches a very wide 116.8° vertical field. Inspect the portrait review next.

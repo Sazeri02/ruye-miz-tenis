@@ -1031,3 +1031,21 @@ it('includes the final pre-decision pose on a high return without lengthening in
   expect(full.impactTime).toBe(stroke.impactTime)
   expect(full.at(full.duration - 0.01).shot).toBe('follow')
 })
+
+it('uses the same inside corner throughout a replay if the low sideline camera would lose the floor', () => {
+  for (const side of [-1, 1] as const) for (const z of [-2.08, 2.08]) {
+    const finish = { x: side * 3.33, y: 0.032, z }
+    const rig = new BroadcastRig(side)
+    const cue = { shot: 'follow', finish, impact: event.position, relativeTime: 0.35,
+      athletes: state(0).players, score: { top: 0.774, bottom: 0.96, right: 0.3 } } as const
+    const first = rig.frame({ ...cue, ball: event.position }, 740 / 440).position.clone()
+    const camera = rig.frame({ ...cue, ball: finish }, 740 / 440)
+    expect(camera.position.equals(first)).toBe(true)
+    expect(side * first.x).toBeGreaterThan(0)
+    expect(side * first.x).toBeLessThan(4.2)
+    expect(first.z * z).toBeLessThan(0)
+    const end = new Vector3().copy(finish).project(camera)
+    expect(Math.abs(end.x)).toBeLessThan(0.9)
+    expect((1 - end.y) / 2).toBeLessThan(0.756)
+  }
+})

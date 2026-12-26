@@ -257,8 +257,20 @@ export class BroadcastRig {
         fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
         break
       }
-      case 'follow':
+      case 'follow': {
         eye.set(side * 5.65, 1.68, side * 1.16)
+        // If the ray to the low edge of the returning ball hits the near
+        // board, cut to an inside corner looking down the return instead.
+        // Decide once from the pinned finish to keep scrubbing reversible.
+        const finish = cue.finish
+        if (finish && side * finish.x > 0) {
+          const depth = 5.65 - side * finish.x
+          const heightAtBoard = eye.y + (finish.y - 0.02 - eye.y) * 1.45 / Math.max(depth, 0.01)
+          if (heightAtBoard < 0.86) {
+            const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
+            eye.set(side * 3.65, 2.18, behind * 4.75)
+          }
+        }
         // The pinned clip knows the endpoint. Set the lens before the cut
         // rather than pulling out abruptly as the return reaches the floor.
         aim.set(0, 0.91, cue.finish
@@ -267,6 +279,7 @@ export class BroadcastRig {
         fov = 27
         bounds = table
         break
+      }
     }
     camera.lookAt(aim)
     camera.updateMatrixWorld()
