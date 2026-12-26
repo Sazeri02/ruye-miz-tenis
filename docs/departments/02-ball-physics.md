@@ -1067,3 +1067,23 @@ Downward speeds were 1.93–2.12 m/s and flight times 368–416 ms
 across both groups. Five scenarios per contact are dependent.
 Next, inspect the native low-return changes on genuine double bounces
 in a separate staging build.
+
+## Receive 18 · Native short-serve verification
+
+An end-line-only selection drops genuine short balls. Compare each
+unopposed second contact time with the actual blade time. Group by
+height at physical contact separately from end-line height. The
+a079f7d release still produced no double bounces on either grid.
+
+In a separate build of a079f7d plus engine d3eb84f and opponent 5e761b6,
+70 primary and 188 held-out serves would bounce twice. All reached a
+blade beforehand (35.65–64.56 and 31.23–124.56 ms remaining), 70 and
+172 below 0.9325 m at contact. Of all 258, 109 hit the net first and
+149 returned to their own half. All 258 had an independent upper bound
+below tape clearance inside the net width. Surface vertical speed was
+−2.444 to −1.048 m/s, with launches from −4.872° to +1.933°.
+The offset tested against the old engine achieved just 16/350 and
+56/860 low-contact scenario landings here, one on the edge. Do not
+reuse the old offset as a universal correction. These staged outcomes
+are separate from merged main. Next, connect those velocities with
+the actual swing command and test a native change in isolation.

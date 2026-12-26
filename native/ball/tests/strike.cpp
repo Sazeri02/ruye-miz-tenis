@@ -43,9 +43,10 @@ int main(int argc, char** argv) {
             for (int up : {0,1}) {
                 const auto trial = up ? sensitivity::openFace(from,end,p0,p1,c,1,9) : c;
                 for (const auto& model : calibration::variations()) {
-                    if (!trial.hit) { std::puts("-1 0 0 0 0"); continue; }
+                    if (!trial.hit) { std::puts("-1 0 0 0 0 0"); continue; }
                     const auto g = calibration::margin(trial.outgoing,fixedStep-trial.time,model);
-                    std::printf("%d %.17g %.17g %.17g %.17g\n",g.target,g.netGap,g.edgeGap,g.descent,g.seconds);
+                    std::printf("%d %.17g %.17g %.17g %.17g %d\n",g.target,g.netGap,
+                                g.edgeGap,g.descent,g.seconds,up || sensitivity::clearTable(p0,p1));
                 }
             }
             continue;

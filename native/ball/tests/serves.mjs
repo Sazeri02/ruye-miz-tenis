@@ -105,10 +105,10 @@ const input = valid.map(s => s.after.concat(s.launchState || Array(9).fill(0)).j
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
-  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside,slope,...labels] = rows[i].split(' ')
+  const [carry,apex,secondBounce,seconds,height,tickHeight,bounded,min,max,inside,slope,...labels] = rows[i].split(' ')
   assert.equal(labels.length,3)
   assert.ok(Number.isFinite(+apex))
-  Object.assign(valid[i],{carry,labels:labels.map(Number),apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
+  Object.assign(valid[i],{carry,secondBounce:+secondBounce,labels:labels.map(Number),apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
     bounded:+bounded,min:+min,max:+max,inside:+inside,slope:+slope})
 }
 
@@ -313,12 +313,13 @@ if (chosen.length) {
 
 // Report the actual reply before any change. For a changed contact,
 // withhold poses that fail conservative grip or blade clearance.
-if (chosen.length) {
+function margins(group, name) {
+  if (!group.length) return
   const data = execFileSync('build/ball-strike',['--margin'], {
-    input:chosen.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+    input:group.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
   }).trim().split('\n').map(r=>r.split(' ').map(Number))
-  assert.equal(data.length,chosen.length*10)
-  for (const [i,shot] of chosen.entries()) {
+  assert.equal(data.length,group.length*10)
+  for (const [i,shot] of group.entries()) {
     const row = data[i*10]
     if (shot.first) assert.equal(row[0]===1,shot.first==='target')
     if (row[0]===1 && shot.flightMs) assert.ok(Math.abs(row[4]*1000-shot.flightMs)<1e-6)
@@ -326,10 +327,28 @@ if (chosen.length) {
   for (const modified of [false,true]) {
     const rows = data.filter((_,i)=>(i%10>=5)===modified)
     const hits = rows.filter(r=>r[0]===1)
-    assert.ok(rows.every(r=>r.length===5 && r.every(Number.isFinite)))
-    console.log({ marginModified:modified, total:rows.length, withheld:rows.filter(r=>r[0]<0).length,
+    assert.ok(rows.every(r=>r.length===6 && r.every(Number.isFinite)))
+    console.log({ marginGroup:name, marginModified:modified,
+      gripClear:hits.filter(r=>r[5]).length, total:rows.length, withheld:rows.filter(r=>r[0]<0).length,
       target:hits.length, inside:hits.filter(r=>r[1]>0 && r[2]>0 && r[3]>0).length,
       lowerNetMm:range(hits.map(r=>1000*r[1])), edgeMm:range(hits.map(r=>1000*r[2])),
       descentMps:range(hits.map(r=>r[3])), flightMs:range(hits.map(r=>1000*r[4])) })
   }
+}
+
+margins(chosen,'low at end line')
+const doubles = valid.filter(s=>s.carry==='double')
+const struck = doubles.filter(s=>s.launchState)
+if (doubles.length) {
+  const beforeSecondMs = struck.map(s=>
+    (s.secondBounce+s.lag-(s.returned-s.receive)/240)*1000)
+  assert.ok(beforeSecondMs.every(t=>t>0))
+  const lowContact = struck.filter(s=>s.launchState[1]<top)
+  console.log({ physicalShort:doubles.length, reconstructed:struck.length,
+    lowContact:lowContact.length, secondBounceMs:range(doubles.map(s=>1000*s.secondBounce)),
+    beforeSecondMs:range(beforeSecondMs), heightM:range(struck.map(s=>s.launchState[1])),
+    depthM:range(struck.map(s=>-s.launchState[2])),
+    forward:struck.filter(s=>s.launchState[5]>0).length })
+  margins(lowContact,'double bounce and low at contact')
+  margins(struck.filter(s=>s.launchState[1]>=top),'double bounce and higher at contact')
 }
