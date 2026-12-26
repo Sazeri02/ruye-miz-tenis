@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Animation rig inspection</title>
+<style>body{margin:0;background:#141c28;color:white;font:15px system-ui}canvas{width:100%;display:block}form{display:flex;gap:12px;padding:12px}input{flex:1}</style>
+<form>
+  <select id="stroke" aria-label="Stroke"></select>
+  <select id="view" aria-label="View"><option>front</option><option>side</option><option>rear</option></select>
+  <input id="tick" aria-label="Tick" type="range" min="0" max="420" value="240">
+  <output></output>
+</form>
+<script type="module" src="./pose.ts"></script>
+</html>

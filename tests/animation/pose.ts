@@ -1,0 +1,88 @@
+import {
+  CapsuleGeometry,
+  Color,
+  CylinderGeometry,
+  DirectionalLight,
+  GridHelper,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  WebGLRenderer,
+} from 'three'
+import { strokes, type Stroke } from '../../src/animation'
+import { fixture } from './fixture'
+
+const { scene, animation, state, frame } = fixture()
+const rig = animation.rigs[0]
+const renderer = new WebGLRenderer({ antialias: true })
+document.body.append(renderer.domElement)
+renderer.setSize(960, 650, false)
+const camera = new PerspectiveCamera(40, 960 / 650, 0.1, 10)
+const key = new DirectionalLight(0xfff6e1, 2.3)
+key.position.set(2, 3, -3)
+scene.background = new Color(0x192635)
+scene.add(
+  key,
+  new HemisphereLight(0xe1f1ff, 0x8491aa, 1.65),
+  new GridHelper(10, 40, 0x6699bb, 0x455566),
+)
+const skin = new MeshStandardMaterial({ color: 0xe09e76 })
+const kit = new MeshStandardMaterial({ color: 0x448dda })
+const shoe = new MeshStandardMaterial({ color: 0xeeeeee })
+const shorts = new MeshStandardMaterial({ color: 0x303857 })
+for (const limb of [rig.leftLeg, rig.rightLeg, rig.leftArm, rig.rightArm]) {
+  const leg = limb === rig.leftLeg || limb === rig.rightLeg
+  const upper = new Mesh(
+    new CapsuleGeometry(leg ? 0.085 : 0.057, limb.solve.upper - 0.08),
+    leg ? shorts : kit,
+  )
+  upper.position.y = -limb.solve.upper / 2
+  limb.top.add(upper)
+  const lower = new Mesh(new CapsuleGeometry(leg ? 0.062 : 0.046, limb.solve.lower - 0.06), skin)
+  lower.position.y = -limb.solve.lower / 2
+  limb.middle.add(lower)
+  const end = new Mesh(new CapsuleGeometry(leg ? 0.065 : 0.05, leg ? 0.145 : 0.03), leg ? shoe : skin)
+  if (leg) {
+    end.rotation.x = Math.PI / 2
+    end.position.set(0, -0.018, -0.055)
+  }
+  limb.end.add(end)
+}
+const body = new Mesh(new CapsuleGeometry(0.185, 0.265), kit)
+body.scale.z = 0.66
+body.position.y = 0.03
+rig.spine.add(body)
+rig.head.add(new Mesh(new CapsuleGeometry(0.105, 0.05), skin))
+const paddle = new Mesh(
+  new CylinderGeometry(0.084, 0.084, 0.014, 36),
+  new MeshStandardMaterial({ color: 0xe44c46 }),
+)
+paddle.rotation.x = Math.PI / 2
+const handle = new Mesh(
+  new CylinderGeometry(0.019, 0.019, 0.13, 12),
+  new MeshStandardMaterial({ color: 0xc68855 }),
+)
+handle.position.z = 0.13
+paddle.add(handle)
+scene.add(paddle)
+const stroke = document.querySelector<HTMLSelectElement>('#stroke')!
+const view = document.querySelector<HTMLSelectElement>('#view')!
+const tick = document.querySelector<HTMLInputElement>('#tick')!
+const output = document.querySelector('output')!
+for (const key of Object.keys(strokes)) stroke.add(new Option(key, key))
+function draw() {
+  const f = Number(tick.value)
+  const action = stroke.value as Stroke
+  rig.motion.reset()
+  animation.cue(0, action, 240, 0)
+  paddle.position.copy(state.players[0].paddle)
+  frame(f)
+  const a = view.value === 'side' ? Math.PI / 2 : view.value === 'rear' ? Math.PI - 0.32 : 0.23
+  camera.position.set(Math.sin(a) * 2.9, 1.26, 2 - Math.cos(a) * 2.9)
+  camera.lookAt(0, 0.83, 2)
+  output.value = f + ' · ' + rig.motion.stage + ' · ' + (rig.gripError * 1000).toFixed(1) + ' mm'
+  renderer.render(scene, camera)
+}
+document.querySelector('form')!.oninput = draw
+draw()

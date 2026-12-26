@@ -1,0 +1,152 @@
+import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
+import { HZ, type Side, type Snapshot } from '../contracts'
+import { Limb } from './limb'
+import { Motion } from './strokes'
+
+function joint(parent: Bone | Group, name: string, x: number, y: number, z = 0) {
+  const bone = new Bone()
+  bone.name = name
+  bone.position.set(x, y, z)
+  parent.add(bone)
+  return bone
+}
+
+function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
+  const solve = leg ? new Limb(0.44, 0.43) : new Limb(0.316, 0.325)
+  const x = (side === 'Right' ? 1 : -1) * (leg ? 0.102 : 0.192)
+  const top = joint(parent, side + (leg ? 'Thigh' : 'UpperArm'), x, 0)
+  const middle = joint(top, side + (leg ? 'Shin' : 'Forearm'), 0, -solve.upper)
+  const end = joint(middle, side + (leg ? 'Foot' : 'Hand'), 0, -solve.lower)
+  const start = new Vector3()
+  return { top, middle, end, solve, start }
+}
+
+const yAxis = new Vector3(0, 1, 0)
+const xAxis = new Vector3(1, 0, 0)
+const identity = new Quaternion()
+
+/** Pose space faces -Z. Root transform takes it into the shared court. */
+export class PlayerRig {
+  readonly root = new Group()
+  readonly hips = joint(this.root, 'Hips', 0, 0.84)
+  readonly spine = joint(this.hips, 'Spine', 0, 0.22)
+  readonly chest = joint(this.spine, 'Chest', 0, 0.3)
+  readonly neck = joint(this.chest, 'Neck', 0, 0.075)
+  readonly head = joint(this.neck, 'Head', 0, 0.13)
+  readonly leftArm = chain(this.chest, 'Left', false)
+  readonly rightArm = chain(this.chest, 'Right', false)
+  readonly leftLeg = chain(this.hips, 'Left', true)
+  readonly rightLeg = chain(this.hips, 'Right', true)
+  readonly motion = new Motion()
+  readonly skeleton: Skeleton
+  readonly side: Side
+  readonly gripTarget = new Vector3()
+  gripError = 0
+  readonly #chestPosition = new Vector3()
+  readonly #chestOrientation = new Quaternion()
+  readonly #face = new Quaternion()
+  readonly #target = new Vector3()
+  readonly #pole = new Vector3()
+  readonly #rotation = new Quaternion()
+
+  constructor(side: Side) {
+    this.side = side
+    this.root.name = 'studio.animation.' + side
+    this.root.rotation.y = side * Math.PI
+    // Cache bind transforms in a neutral, vertical limb configuration.
+    this.root.updateMatrixWorld(true)
+    const bones: Bone[] = []
+    this.root.traverse((node) => {
+      if (node instanceof Bone) bones.push(node)
+    })
+    this.skeleton = new Skeleton(bones)
+  }
+
+  #apply(
+    limb: ReturnType<typeof chain>,
+    parent: Vector3,
+    orientation: Quaternion,
+    endRotation: Quaternion,
+  ) {
+    const { top, middle, end, solve, start } = limb
+    start.copy(top.position).applyQuaternion(orientation).add(parent)
+    const residual = solve.solve(start, this.#target, this.#pole)
+    top.quaternion.copy(orientation).invert().multiply(solve.proximal)
+    middle.quaternion.copy(solve.proximal).invert().multiply(solve.distal)
+    end.quaternion.copy(solve.distal).invert().multiply(endRotation)
+    return residual
+  }
+
+  update(state: Snapshot, tick: number) {
+    const player = state.players[this.side]
+    const direction = this.side ? -1 : 1
+    this.root.position.copy(player.position)
+    const action = this.motion
+    action.sample(tick)
+    const t = tick / HZ
+    const lean = -0.34 - action.compression * 1.4
+    this.hips.position.set(action.shift, 0.84 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
+    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
+    this.chest.rotation.set(-0.07, action.yaw * 0.2, 0, 'YXZ')
+    const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
+    const chest = this.#chestPosition
+      .copy(this.chest.position)
+      .applyQuaternion(q)
+      .add(this.spine.position)
+      .add(this.hips.position)
+    q.multiply(this.chest.quaternion)
+    const target = this.#target
+    target.subVectors(state.ball.position, player.position)
+    target.x *= direction
+    target.z *= direction
+    target.sub(chest)
+    const gaze = Math.max(-0.7, Math.min(0.7, Math.atan2(-target.x, Math.max(0.3, -target.z))))
+    const pitch = Math.max(
+      -0.55,
+      Math.min(0.24, Math.atan2(target.y - 0.2, Math.max(0.4, Math.hypot(target.x, target.z)))),
+    )
+    this.neck.quaternion.copy(q).invert().multiply(this.#rotation.setFromAxisAngle(yAxis, gaze))
+    this.head.quaternion.setFromAxisAngle(xAxis, pitch)
+
+    // Snapshot paddle is the blade centre. The handle runs down local Y.
+    const face = this.#face
+      .copy(this.root.quaternion)
+      .invert()
+      .multiply(this.#rotation.copy(player.rotation))
+      .normalize()
+    this.gripTarget.set(0, -0.13, 0).applyQuaternion(face)
+    target.subVectors(player.paddle, player.position)
+    target.x *= direction
+    target.z *= direction
+    this.gripTarget.add(target)
+    target.copy(this.gripTarget)
+    this.#pole.set(0.63, -1, 0.48 + action.elevation)
+    this.gripError = this.#apply(this.rightArm, chest, q, face)
+    this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
+    target.set(
+      -0.3 - action.yaw * 0.16,
+      1.105 + action.elevation + 0.29 * action.toss,
+      -0.41 - 0.1 * action.toss,
+    )
+    this.#pole.set(-0.86, -1, 0.62)
+    this.#apply(this.leftArm, chest, q, this.#rotation.setFromAxisAngle(xAxis, -1.15 * action.toss))
+
+    for (let sign = -1; sign <= 1; sign += 2) {
+      target.set(sign * 0.32, 0.083, sign * 0.065)
+      this.#pole.set(sign * 0.27, 0, -1)
+      this.#apply(
+        sign < 0 ? this.leftLeg : this.rightLeg,
+        this.hips.position,
+        this.hips.quaternion,
+        identity,
+      )
+    }
+    this.root.updateMatrixWorld(true)
+  }
+
+  dispose() {
+    this.root.removeFromParent()
+    this.skeleton.dispose()
+  }
+}
