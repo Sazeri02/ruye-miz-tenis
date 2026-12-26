@@ -211,3 +211,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     animation 98148d9 showed thinner, even piping at the arm openings.
     The build and 21 tests passed. Next, constrain differential
     motion across narrow sewn bands during strokes.
+
+16. The narrow piping changed direction independently of its neighbours
+    during rapid reversals. Grouped short runs of 2–8 vertices, preserving
+    their fitted cross-section while satisfying the tightest contact and
+    travel limits. Across the same 160-frame run the jersey had no flips
+    relative to either source or fit. Shorts had two relative to source
+    and 179 relative to fit, mostly at the turned-in return. Front and
+    back views retained continuous trim. The upper-arm sweep maintained
+    4.21 mm minimum exterior clearance. Twenty-three tests and build
+    passed. Next, resolve the inner return without thickening the hem.

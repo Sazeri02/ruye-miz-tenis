@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3, type Mesh } from 'three'
 
 import { fitLimbs } from './thigh'
+import { trimConstraint } from './trim'
 import { fitHem } from './waist'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
@@ -129,6 +130,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     edges[e+4] = wb * gain
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
+  const constrainTrim = trimConstraint(rest, edges, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
@@ -260,6 +262,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
         }
       }
     }
+    constrainTrim(x)
   }
   return { step, publish, reset, count, rest, particle, dispose: () => graph.dispose(), travel: spec.travel }
 }

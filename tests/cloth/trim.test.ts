@@ -34,3 +34,28 @@ it('preserves the turned trim profile without flattening broad panel folds', () 
   expect(panel).toBeGreaterThan(0.001)
   kit.dispose()
 })
+
+it.each(['full','distant'] as const)('keeps narrow piping together under %s reversal loads', quality => {
+  const mesh = cuff()
+  const kit = bindGarment(mesh, 'jersey')
+  const fit = mesh.geometry.getAttribute('position').clone()
+  const p = mesh.geometry.getAttribute('position')
+  const d = new Vector3(), ref = new Vector3(), origin = new Vector3()
+  let separations = 0, peak = 0
+  for (let i = 0; i < 160; i++) {
+    mesh.position.x = 0.16*Math.sin(i*0.21)
+    mesh.rotation.x = -1 + 0.74*Math.sin(i*0.15)
+    kit.update(1/60, quality)
+    for (let v = 0; v < p.count; v += 9) {
+      ref.fromBufferAttribute(p,v+1).sub(origin.fromBufferAttribute(fit,v+1))
+      peak = Math.max(peak, ref.length())
+      for (let j = 2; j <= 4; j++) {
+        d.fromBufferAttribute(p,v+j).sub(origin.fromBufferAttribute(fit,v+j))
+        if (ref.distanceTo(d) > 0.000001) separations++
+      }
+    }
+  }
+  expect(peak).toBeGreaterThan(0.005)
+  expect(separations).toBe(0)
+  kit.dispose()
+})
