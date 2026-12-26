@@ -27,12 +27,17 @@ class Foot {
     return Math.hypot(this.local.x - this.sign * 0.32, this.local.z - this.sign * 0.065)
   }
 
+  nearLanding(t: number) {
+    return t - this.start >= 0.49 * this.duration
+  }
+
   step(root: Vec3, dir: number, t: number, vx: number, vz: number) {
-    this.duration = Math.max(0.075, Math.min(0.145, 0.225 / Math.max(0.01, Math.hypot(vx, vz))))
+    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, Math.hypot(vx, vz))))
+    this.duration = Math.round(this.duration * HZ) / HZ
     this.from.copy(this.anchor)
     this.start = t
     this.swing = true
-    const lead = 1.42 * this.duration
+    const lead = 1.26 * this.duration
     this.goal.set(
       root.x + dir * this.sign * 0.32 + vx * lead,
       ankleHeight,
@@ -46,6 +51,8 @@ export class Footwork {
   readonly left = new Foot(-1)
   readonly right = new Foot(1)
   readonly #previous = new Vector3()
+  readonly #sample = new Vector3()
+  readonly #from = new Vector3()
   #time = -Infinity
   #vx = 0
   #vz = 0
@@ -55,6 +62,29 @@ export class Footwork {
   }
 
   update(root: Vec3, dir: number, tick: number) {
+    // Bound the gait evaluation interval, including after a slow render.
+    // Interpolate only presentation positions between observed roots.
+    const dt = tick - this.#time * HZ
+    if (
+      dt > 1.001 &&
+      dt <= HZ * 0.2 &&
+      this.#previous.distanceTo(root) < 0.55 &&
+      (this.left.swing || this.right.swing || !this.#previous.equals(root))
+    ) {
+      const count = Math.ceil(dt - 1e-6)
+      this.#from.copy(this.#previous)
+      for (let i = 1; i < count; i++) {
+        this.#advance(
+          this.#sample.lerpVectors(this.#from, root, i / count),
+          dir,
+          tick - dt * (1 - i / count),
+        )
+      }
+    }
+    this.#advance(root, dir, tick)
+  }
+
+  #advance(root: Vec3, dir: number, tick: number) {
     const t = tick / HZ,
       dt = t - this.#time
     const dx = root.x - this.#previous.x,
@@ -66,7 +96,7 @@ export class Footwork {
       this.#vx = this.#vz = 0
       this.#next = 1
     } else if (dt > 0) {
-      const mix = 1 - Math.exp(-dt * 34)
+      const mix = 1 - Math.exp(-dt * 44)
       this.#vx += mix * (dx / dt - this.#vx)
       this.#vz += mix * (dz / dt - this.#vz)
     }
@@ -76,12 +106,13 @@ export class Footwork {
     const r = right.sample(root, dir, t)
     const speed = Math.hypot(this.#vx, this.#vz)
     const threshold = speed > 0.15 ? 0.048 : 0.078
+    const release = Math.max(0.145, 0.2 - speed * 0.013)
     let foot: Foot | undefined
     if (!left.swing && !right.swing && Math.max(l, r) > threshold) {
       if (Math.abs(l - r) < 0.005 && Math.abs(this.#vx) > 0.1) this.#next = Math.sign(this.#vx) * dir
       foot = (this.#next === 1 && r > threshold) || l <= threshold ? right : left
-    } else if (!left.swing && l > 0.2) foot = left
-    else if (!right.swing && r > 0.2) foot = right
+    } else if (!left.swing && l > release && (right.nearLanding(t) || l > 0.195)) foot = left
+    else if (!right.swing && r > release && (left.nearLanding(t) || r > 0.195)) foot = right
     if (foot) {
       foot.step(root, dir, t, this.#vx, this.#vz)
       this.#next = -foot.sign

@@ -302,3 +302,32 @@ it('prepares only the next server during a point pause before the ball reappears
   frame(HZ)
   expect(hand.getWorldPosition(new Vector3()).distanceTo(before)).toBeLessThan(1e-6)
 })
+
+it.each([1, 4, 8, 16])(
+  'maintains stance in repeated full-speed reversals sampled every %i ticks',
+  (step) => {
+    const { animation, state, frame } = fixture()
+    const rig = animation.rigs[0]
+    const p = state.players[0]
+    let width = 1,
+      minHip = 1,
+      maxAnchorError = 0
+    for (let i = 0; i <= 960; i += step) {
+      p.position.x = 0.95 * Math.sin((3.74 * i) / HZ)
+      p.paddle.x = p.position.x + 0.3
+      frame(i)
+      const left = rig.leftLeg.end.getWorldPosition(new Vector3())
+      const right = rig.rightLeg.end.getWorldPosition(new Vector3())
+      width = Math.min(width, right.x - left.x)
+      minHip = Math.min(minHip, rig.hips.position.y)
+      maxAnchorError = Math.max(
+        maxAnchorError,
+        left.distanceTo(rig.feet.left.anchor),
+        right.distanceTo(rig.feet.right.anchor),
+      )
+    }
+    expect(width).toBeGreaterThan(0.25)
+    expect(minHip).toBeGreaterThan(0.71)
+    expect(maxAnchorError).toBeLessThan(1e-6)
+  },
+)

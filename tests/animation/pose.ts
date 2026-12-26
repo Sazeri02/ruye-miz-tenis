@@ -22,7 +22,9 @@ interface Engine {
   reset(seed: number): Snapshot
   step(command: InputCommand): { state: Snapshot; events: StudioEvent[] }
 }
-const useWasm = new URLSearchParams(location.search).has('wasm')
+const query = new URLSearchParams(location.search)
+const useWasm = query.has('wasm')
+const reversal = query.has('move')
 const bridge = Object.values(
   import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
 )[0]
@@ -128,12 +130,13 @@ function draw() {
       serve: false,
     }
     for (let i = 1; i <= f; i++) {
-      command.serve = i === 30
+      command.serve = !reversal && i === 30
+      if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
       for (const e of packet.events) animation.event!(e, state)
-      frame(i)
+      if (!reversal || i % 16 === 0) frame(i)
     }
     ball.visible = true
     ball.position.copy(state.ball.position)
