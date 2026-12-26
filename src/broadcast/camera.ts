@@ -103,7 +103,11 @@ export class BroadcastRig {
       ? cue.score : undefined
     this.crop = !!score
     this.left = this.right = 0
-    this.lateral = this.crop && (cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects)) && camera.aspect < 1.15
+    // A pinned replay already knows the extreme landing. Shift once on
+    // the cut instead of spending equal width on the empty opposite side.
+    const pinnedFollow = cue.shot === 'follow' && !!cue.coverage && !!cue.finish
+    this.lateral = this.crop && camera.aspect < 1.15 &&
+      (pinnedFollow || cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects))
     const portrait = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.05)
     const insert = 1 - MathUtils.smoothstep(camera.aspect, 0.9, 1.5)
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
@@ -460,7 +464,7 @@ export class BroadcastRig {
       // widening. A pan alone would snap the net sideways on the first step.
       const centred = Math.max(this.left / (camera.aspect * (1 - 2 * left)),
         this.right / (camera.aspect * (1 - 2 * right)))
-      tangent = Math.max(tangent, MathUtils.lerp(tangent, centred, 0.48),
+      tangent = Math.max(tangent, MathUtils.lerp(tangent, centred, pinnedFollow ? 0 : 0.48),
         this.left / (2 * camera.aspect * (0.5 - left + room)),
         this.right / (2 * camera.aspect * (0.5 - right + room)),
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))

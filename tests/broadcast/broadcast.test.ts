@@ -1265,3 +1265,20 @@ it('opens the high replay lens before the lob enters a compact upper scoreboard'
   expect(fields.length).toBeGreaterThan(50)
   expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.1)
 })
+
+it('spends the empty side of a tablet replay on the recorded deep finish without moving the lens', () => {
+  const players = state(0).players
+  const finish = { x: -0.66, y: 0.032, z: 4.48 }
+  const apex = { x: 0.34, y: 2.77, z: 1.73 }
+  const coverage = { apex, ranges: players.map(({ position }) => ({ min: position, max: position })) }
+  const cue = { shot: 'follow', score: { top: 0.04, bottom: 0.14, right: 0.37 }, athletes: players,
+    impact: event.position, finish, relativeTime: 1.4 } as const
+  const rig = new BroadcastRig()
+  const original = rig.frame({ ...cue, ball: finish }, 630 / 844).fov
+  const landing = rig.frame({ ...cue, ball: finish, coverage }, 630 / 844)
+  expect(landing.fov).toBeLessThan(original - 4)
+  expect(Math.abs(new Vector3().copy(finish).project(landing).x)).toBeLessThan(0.9)
+  const matrix = landing.projectionMatrix.clone()
+  const rewind = rig.frame({ ...cue, ball: apex, coverage }, 630 / 844)
+  expect(rewind.projectionMatrix.equals(matrix)).toBe(true)
+})
