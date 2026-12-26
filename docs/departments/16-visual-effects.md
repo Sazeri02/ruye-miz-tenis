@@ -19,3 +19,7 @@ At the Vite root in Chromium with software WebGL2, ran `(await import('/tests/vf
 The app root currently displays the architecture banner. The screen fixture instantiates the public module in a separate Three scene. Live match integration and physical-device GPU timing remain unverified.
 
 Next, verify shallow-angle depth intersections and distant shots, then tighten occlusion and culling with pixel regression checks.
+
+## Cycle 2 · Depth at thin occluders
+
+Inspected the cycle 1 build d93c7cc in Chromium at 0.45 m, oblique, behind a 1 mm occluder and at the end of the court. Two crescents leaked through a surface 19 mm in front of the ball centre. The 960×540 row test recorded red up to 119 on an expected 64 background outside the physical silhouette. Replaced the bounding-mesh depth with the sphere front at the midpoint of the visible shutter interval. The same centre row now stays exactly 64 outside the ball for both viewports. The close view retains only the physical front cap. Four tests and build passed. Next address the prominent constant-colour blur wings in the close shot.

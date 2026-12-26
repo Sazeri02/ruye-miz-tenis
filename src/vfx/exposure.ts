@@ -31,6 +31,7 @@ export function createExposure() {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform mat4 projectionMatrix;
       uniform float radius;
       varying vec3 viewRay, centre, movement;
       void main() {
@@ -42,9 +43,18 @@ export function createExposure() {
         float closest = -dot(delta, sweep / span);
         float height2 = dot(delta, delta) - closest * closest;
         float halfChord = sqrt(max(radius * radius - height2, 0.));
-        float interval = min(0.5 * span, closest + halfChord)
-                       - max(-0.5 * span, closest - halfChord);
+        float start = max(-0.5 * span, closest - halfChord);
+        float end = min(0.5 * span, closest + halfChord);
+        float interval = end - start;
         if (interval <= 0.) discard;
+        // Resolve the ball's front surface at the midpoint of visible exposure.
+        // The bounding ellipsoid itself can protrude through nearby geometry.
+        float t = (start + end) * 0.5 / span;
+        vec3 offset = delta + sweep * t;
+        float front = dot(centre + movement * t, ray)
+                    - sqrt(max(0., radius * radius - dot(offset, offset)));
+        vec4 clip = projectionMatrix * vec4(ray * front, 1.);
+        gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
         gl_FragColor = vec4(0.86, 0.84, 0.79, 0.64 * interval / span);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
