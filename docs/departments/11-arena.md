@@ -427,3 +427,9 @@ Inspected #gallery and the compact game. 234 of 728 paired wrists now differ by 
 Small displays had no tracking heads. Registered compact lower-row head and matching hair indices with the same neck pivot and motion bounds as the desktop gaze, leaving the five upper rows still. The same compact head and hair buffers survive a camera cut.
 
 Inspected the 640×360 graphite game and #galleryLeft / #galleryRight. 152 of 728 heads moved. 27,245 fixture pixels changed by over one level in at least one channel with none in the first 200 rows. The WebGL probe measured 4,736 tracking bytes and zero held bytes. Six comparisons matched, typecheck and 40 tests passed. A repeated tick with a changed target still kept all previous poses. Next, handle in-step seeks.
+
+## Broadcast audience 04 · Replay seeks
+
+At a fixed tick of 324, switching the target from +1.7 to −1.7 metres moved zero heads in either mode. Cached gaze now distinguishes forward playback inside a 24 Hz sample from a rewind, a corrected target or a phase change. Added a second actual WebGL matrix-transfer guard for compact gameplay.
+
+Inspected #left and the blue game. The same correction turned 152 compact heads and 245 desktop heads. Repeating identical input left both held and paused uploads at zero. Browser measurements were 4,736 B / 11,136 B tracking and 12,544 B / 19,136 B during the point pose. Twelve comparisons, typecheck and 42 tests passed. The gallery shirts read as rigid cones in the reverse angle. Next, refine the shoulder and garment shapes.

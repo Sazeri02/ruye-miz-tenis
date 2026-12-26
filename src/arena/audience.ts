@@ -29,14 +29,27 @@ export function bindAudience(root: Group, locks: Map<number, number>, scalps: nu
   const rotation = new Matrix4(),
     pose = new Matrix4(),
     right = new Vector3()
-  let previous = -1
+  let previous = -1,
+    lastTick = -1,
+    previousX = NaN,
+    previousZ = NaN,
+    tracking = false
   return ({ tick, phase, ball }: Snapshot) => {
     const step = Math.floor(tick / (HZ / 24))
-    if (!Number.isFinite(step) || step === previous) return
-    previous = step
+    if (!Number.isFinite(step)) return
     const seconds = step / 24
     const bx = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.x)) : 0
     const bz = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.z)) : 0
+    // Sequential presentation samples the crowd at 24 Hz. A changed target
+    // at the same tick, or an in-step rewind, is a seek and must be sampled now.
+    const forward = tick > lastTick
+    const repeated = tick === lastTick && previousX === bx && previousZ === bz
+    lastTick = tick
+    previousX = bx
+    previousZ = bz
+    if (step === previous && tracking === (phase === 'rally') && (forward || repeated)) return
+    previous = step
+    tracking = phase === 'rally'
     for (const i of gaze) {
       const base = i * 16
       const x = rest[0]![base + 12]!,

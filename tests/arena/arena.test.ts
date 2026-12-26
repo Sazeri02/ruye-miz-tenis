@@ -778,6 +778,31 @@ describe('tournament venue', () => {
     expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
   })
 
+  it.each([640, 1280])('refreshes gaze on corrected targets and in-step rewind at %i', (width) => {
+    const { arena, batch } = mount(width)
+    const heads = batch(width === 640 ? 'gallery-heads' : 'crowd-heads').instanceMatrix
+    const seek = (tick: number, z: number) =>
+      arena.frame!(
+        { tick, phase: 'rally', score: [0, 0], ball: { position: { x: 0, y: 1, z } } } as Snapshot,
+        1 / 60,
+        0,
+      )
+    seek(324, 1.7)
+    const first = heads.array.slice(),
+      version = heads.version
+    seek(325, 1.5)
+    seek(325, 1.5)
+    expect(heads.version).toBe(version)
+    seek(324, -1.7)
+    expect(heads.version).toBe(version + 1)
+    expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
+    seek(324, 1.7)
+    expect(heads.array).toEqual(first)
+    seek(324, 1.7)
+    expect(heads.version).toBe(version + 2)
+    arena.dispose!()
+  })
+
   it('moves compact heads and their matching scalps together only in the lower tiers', () => {
     const { arena, batch } = mount(640)
     const heads = batch('gallery-heads'),
