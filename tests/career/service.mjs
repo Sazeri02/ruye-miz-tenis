@@ -112,6 +112,27 @@ try {
           }
         }
         report.placement = placement
+        const setup = { samples: 0, maxDriftMm: 0 }
+        function walk(moveX, rated) {
+          let state = engine.reset(engineSeed)
+          const positions = []
+          for (let i = 1; i <= 240; i++) {
+            const step = { ...idle, moveX }
+            if (rated) career.input(step, state)
+            state = engine.step(step).state
+            if (i % 60 === 0) positions.push(state.players[0].position.x)
+          }
+          return positions
+        }
+        for (const axis of [-.45, .45]) {
+          const raw = walk(axis, false)
+          const rated = walk(axis, true)
+          raw.forEach((x, i) => {
+            setup.samples++
+            setup.maxDriftMm = Math.max(setup.maxDriftMm, Math.abs(x - rated[i]) * 1000)
+          })
+        }
+        report.setup = setup
       }
       return report
     }, style)
@@ -126,6 +147,7 @@ try {
       assert.equal(report.placement.invalid, 0)
       assert.equal(report.placement.crossed, 0)
       assert.ok(report.placement.maxDriftMm <= 10)
+      assert.deepEqual(report.setup, { samples: 8, maxDriftMm: 0 })
     }
     await page.close()
   }

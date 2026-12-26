@@ -264,11 +264,14 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       if (serving && command.spin < 0) {
         if (command.spin < -.80) command.spin = -.80 + (command.spin + .80) * brush
       } else command.spin *= brush
-      command.moveX *= 0.8 + 0.2 * footwork / 99
-      command.moveZ *= 0.8 + 0.2 * footwork / 99
       // Service targets are absolute. Pulling wide serves towards the
       // server can move a cross-court ball back over the centre line.
       if (!serving) {
+        // A server can set up unopposed. Footwork limits still apply
+        // to receiving and closing the distance in a rally.
+        const movement = 0.8 + 0.2 * footwork / 99
+        command.moveX *= movement
+        command.moveZ *= movement
         const placement = 0.85 + 0.15 * precision / 99
         command.aimX *= placement
         command.aimZ *= placement

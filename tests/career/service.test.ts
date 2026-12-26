@@ -110,3 +110,33 @@ it('keeps service targets intact while precision training extends rally placemen
   expect(trained.aimX).toBeLessThan(base.aimX)
   expect(trained.aimZ).toBeGreaterThan(base.aimZ)
 })
+
+it('keeps analogue setup speed while footwork practice still helps during receiving and rallies', () => {
+  function movement(drill: 'footwork' | 'rest') {
+    const career = createModule({} as StudioContext)
+    career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
+    career.trainPlan([drill, 'rest'])
+    career.beginMatch()
+    const input = new PlayerInput()
+    input.analog('gamepad', { x: .45, y: -.17 }, { x: .1, y: 0 }, 0, 0)
+    const move = commandFor(input.sample(20), ready)
+    const setup = { ...move }
+    const receiving = { ...move }
+    const rally = { ...move }
+    career.input!(setup, ready)
+    career.input!(receiving, { ...ready, server: 1 })
+    career.input!(rally, { ...ready, phase: 'rally' })
+    expect(move.moveX).toBeGreaterThan(0)
+    expect(move.moveZ).toBeGreaterThan(0)
+    expect(setup.moveX).toBe(move.moveX)
+    expect(setup.moveZ).toBe(move.moveZ)
+    expect(receiving.moveX).toBeLessThan(move.moveX)
+    expect(rally.moveZ).toBeLessThan(move.moveZ)
+    career.dispose!()
+    return [receiving.moveX, rally.moveZ]
+  }
+  const base = movement('rest')
+  const trained = movement('footwork')
+  expect(trained[0]).toBeGreaterThan(base[0])
+  expect(trained[1]).toBeGreaterThan(base[1])
+})
