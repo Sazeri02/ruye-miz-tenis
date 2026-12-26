@@ -24,3 +24,27 @@ describe('broadcast render profile', () => {
     });
   });
 });
+
+import { PerspectiveCamera, Vector3 } from 'three';
+import { framingFov } from '../../src/render';
+
+describe('static lens framing', () => {
+  it.each([.46, 1, 16 / 9, 2.35])('keeps points within a 5 percent inset at aspect %s', aspect => {
+    const camera = new PerspectiveCamera(40, aspect, .1, 40);
+    camera.position.set(1, 2, 4);
+    camera.lookAt(0, .7, 0);
+    camera.zoom = 1.3;
+    const points = [new Vector3(-.76, .76, 1.37), new Vector3(.76, .76, -1.37)];
+    camera.fov = framingFov(camera, points, .05);
+    camera.updateProjectionMatrix();
+    const limits = points.flatMap(p => {
+      const q = p.clone().project(camera);
+      return [Math.abs(q.x), Math.abs(q.y)];
+    });
+    expect(Math.max(...limits)).toBeCloseTo(.90);
+  });
+  it('rejects unreachable shots', () => {
+    expect(() => framingFov(new PerspectiveCamera(), [new Vector3(0, 0, 1)])).toThrow();
+    expect(() => framingFov(new PerspectiveCamera(), [], .5)).toThrow();
+  });
+});

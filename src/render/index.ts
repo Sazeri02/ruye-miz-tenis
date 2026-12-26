@@ -3,6 +3,7 @@ import type { StudioContext, StudioModule } from '../contracts';
 import { Optics } from './optics';
 import { settings, viewport, type RenderOptions } from './settings';
 
+export { framingFov } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
 
 export interface RenderModule extends StudioModule {
@@ -52,15 +53,23 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     }
   }
 
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = profile.exposure;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.enabled = profile.shadows;
+
   function configure(changes: RenderOptions) {
     if (disposed) return;
+    const previous = profile;
     options = { ...options, ...changes };
     profile = settings(options);
-    renderer.outputColorSpace = SRGBColorSpace;
-    renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = profile.exposure;
-    renderer.shadowMap.type = PCFSoftShadowMap;
-    renderer.shadowMap.enabled = profile.shadows;
+    // Preserve the lighting rig's calibrated transfer, exposure and filtering
+    // across performance adjustments. EV compensation is multiplicative.
+    if (profile.exposure !== previous.exposure)
+      renderer.toneMappingExposure *= profile.exposure / previous.exposure;
+    if (changes.shadows !== undefined || profile.shadows !== previous.shadows)
+      renderer.shadowMap.enabled = profile.shadows;
     const samples = Math.max(0, ...supported.filter(n => n <= profile.samples));
     const needsHDR = hasHDR && (profile.glare > 0 || samples > 0);
     if (!needsHDR || optics?.samples !== samples) {

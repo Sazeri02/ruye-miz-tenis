@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh,
+  BoxGeometry, Color, SpotLight, Fog, HemisphereLight, InstancedMesh,
   Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene, SphereGeometry,
 } from 'three';
 
@@ -7,16 +7,16 @@ import {
 export function makeCourt(scene: Scene) {
   scene.background = new Color(0x29334a);
   scene.fog = new Fog(0x29334a, 6, 19);
-  const key = new DirectionalLight(0xfff8f0, 3.15);
+  const key = new SpotLight(0xfff8f0, 108, 14, .87, .58);
   key.position.set(-2, 5.4, -1.7);
   key.castShadow = true;
   key.shadow.mapSize.setScalar(1024);
-  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 11 });
+  Object.assign(key.shadow.camera, { near: 2, far: 11 });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = .002;
   key.shadow.bias = -.0002;
-  const rim = new DirectionalLight(0xadcfff, 1.15);
-  rim.position.set(3, 3, -5);
+  const rim = new SpotLight(0xadcfff, 75, 14, .8, .72);
+  rim.position.set(2.3, 4, -3.3);
   scene.add(key, rim, new HemisphereLight(0xe0efff, 0xffdfd6, 1.65));
 
   const box = new BoxGeometry();
@@ -30,7 +30,7 @@ export function makeCourt(scene: Scene) {
     scene.add(mesh);
     return mesh;
   }
-  block(0, -.03, 0, 18, .06, 20, 0x622039, .52, 0, false);
+  block(0, -.03, 0, 18, .06, 20, 0x622039, .37, 0, false);
   block(0, .746, 0, 1.525, .028, 2.74, 0x0d5775, .38);
   block(0, .692, 0, 1.52, .08, 2.73, 0x344054, .31, .4);
   block(0, .7602, 0, .003, .0003, 2.74, 0xf1f1ec, .46, 0, false);
@@ -65,11 +65,15 @@ export function makeCourt(scene: Scene) {
   }
   for (let row = 0; row < 5; ++row)
     block(0, .36 + row * .37, -7.5 - row * .83, 19, .74, .83, 0x293752, .7, 0, false);
+  return { ball: makeBall(scene), key };
+}
+
+export function makeBall(scene: Scene) {
   const ball = new Mesh(new SphereGeometry(.02, 32, 24), new MeshStandardMaterial({
     color: 0xfdf9ea, roughness: .48,
   }));
   ball.position.set(.32, 1.09, .435);
   ball.castShadow = true;
   scene.add(ball);
-  return { ball, key };
+  return ball;
 }
