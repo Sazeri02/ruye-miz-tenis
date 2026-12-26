@@ -17,6 +17,7 @@ struct Results {
     unsigned landedReceive{}, raw{}, struck{}, landed{}, missed{}, calls{};
     unsigned beforeInput{}, afterInput{}, withoutInput{};
     unsigned obstructed{};
+    unsigned net{}, ownCourt{}, away{}, other{};
     unsigned added{}, changed{}, identical{}, lost{};
     unsigned first = UINT32_MAX, last = 0;
 };
@@ -101,6 +102,14 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, 
                 }
             }
             row.landed += r.returns >= 2;
+            if (third && !landing) {
+                if (r.reason == match::Reason::BadReturn) {
+                    REQUIRE(r.winner == match::Player::B && r.strokes == 3 && r.returns == 1);
+                    if (r.lastNet && *r.lastNet >= third) ++row.net;
+                    else if (r.lastBounce == r.end) ++row.ownCourt;
+                    else ++row.away;
+                } else ++row.other;
+            }
             if (r.firstReturnBounce) {
                 const auto bounce = static_cast<unsigned>(*r.firstReturnBounce);
                 ++row.landedReceive;
@@ -142,13 +151,17 @@ int main(int argc, char** argv) {
                 const auto result = play(2 * i, swing, row, idle[i], trace, shortTap);
                 if (!swing) idle[i] = result;
             }
+            if (row.struck != row.landed + row.net + row.ownCourt + row.away + row.other)
+                return 1;
             std::printf("%s command=%u calls=%u received=%u touches=%u approved=%u landed=%u "
                         "misses=%u bounce=%u..%u earlier=%u on_or_after=%u no_input=%u "
-                        "added=%u changed=%u same=%u lost=%u obstructed=%u\n",
+                        "added=%u changed=%u same=%u lost=%u obstructed=%u "
+                        "net=%u own=%u away=%u other=%u\n",
                         shortTap ? "short" : "neutral", swing, row.calls, row.landedReceive, row.raw,
                         row.struck, row.landed, row.missed, row.landedReceive ? row.first : 0, row.last,
                         row.beforeInput, row.afterInput, row.withoutInput,
-                        row.added, row.changed, row.identical, row.lost, row.obstructed);
+                        row.added, row.changed, row.identical, row.lost, row.obstructed,
+                        row.net, row.ownCourt, row.away, row.other);
         }
     }
 }
