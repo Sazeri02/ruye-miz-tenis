@@ -622,3 +622,18 @@ intrusions across 37 samples, with grip error below 0.01 mm. The
 in 49,972 samples and a 1.43 mm maximum. Native and WASM agreed exactly
 for 2,400 frames with 24 events and 3 points. Next, examine those small
 shortfalls while the shoulder moves forward.
+
+### 6 · Account for forward lean on low returns
+
+When shoulder travel was positive a previously tangent path started
+inside the moving limit. Forcing the blade directly out suppressed
+seven additional contacts. Instead project 25 ms of forward travel,
+capped at the existing 80 mm shoulder limit. With the same 237 contacts,
+none of 49,972 returning samples failed the instantaneous clearance
+check. The drive still showed zero sampled jersey intrusion in 37 frames.
+The 25 ms horizon is a simulation setting.
+
+A separate service sweep exposed a blocking regression in this series.
+Moving or standing close to the table, 314 of 558 scripted serves missed
+the blade entirely. Others hit too early. Next, preserve the service
+motion prescribed by the engine and verify the exact contact tick.

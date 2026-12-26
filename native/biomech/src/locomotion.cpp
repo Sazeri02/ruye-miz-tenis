@@ -455,10 +455,13 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   if (!valid(m)) return {{p.x, 1.1, p.z - s * .15}, 2., false};
   const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift,
                     p.z - s * (.15 + m.forwardShift)};
+  // Reserve 25 ms of forward lean. A tangent path that is clear
+  // this tick would otherwise start inside the trunk on the next.
+  const double lean = std::min(.08, m.forwardShift + .025 * std::max(0., m.shiftVelocity));
   auto front = [&](double x, double y) {
     const double lateralGap = std::max(0., std::abs(x) - .19);
     const double verticalGap = std::max(0., std::abs(y - 1.09) - .25);
-    return .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
+    return .228 + .6 * lean - 1.65 * lateralGap - 1.5 * verticalGap;
   };
   auto project = [&](Vec3 target) -> Reach {
     const double dx = target.x - center.x;

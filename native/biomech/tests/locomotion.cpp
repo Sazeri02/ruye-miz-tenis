@@ -832,6 +832,25 @@ void crossBodyRecovery() {
   std::printf("body clearance path deficit %.3f mm\n", error * 1000);
 }
 
+void leaningClearance() {
+  auto p = athlete();
+  p.paddle = {0, .8, 1.65};
+  Motion m{};
+  m.strokeTicks = 25;
+  m.shiftVelocity = .4;
+  const Vec3 request{0, .8, 1.95};
+  auto gap = [&] { return p.position.z - reach(m, p, 0, request).closest.z; };
+  const double initial = gap();
+  m.shiftVelocity = 0;
+  const double neutral = gap();
+  assert(std::abs(initial - neutral - .006) < 1e-10);
+  m.shiftVelocity = -.4;
+  assert(gap() == neutral);
+  m.forwardShift = .078;
+  m.shiftVelocity = .21;
+  assert(std::abs(gap() - neutral - .048) < 1e-10);
+}
+
 void routeStability() {
   unsigned seed = 193;
   auto unit = [&]() {
@@ -964,6 +983,7 @@ int main() {
   edgeContinuity();
   lowRecovery();
   crossBodyRecovery();
+  leaningClearance();
   routeStability();
   bodyClearance();
   reachGrid();
