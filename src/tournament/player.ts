@@ -38,6 +38,13 @@ export function playerStep(draw: Tournament, playerId: string): PlayerStep {
   return { kind: 'otherTables', fixtures }
 }
 
+export interface AdvanceOptions {
+  signal?: AbortSignal
+  onRecorded?: (draw: Tournament) => void
+  /** Independent engine for a second simultaneous match, never the live court. */
+  secondTable?: OtherTable
+}
+
 const running = new WeakMap<Tournament, { signal?: AbortSignal }>()
 
 /**
@@ -46,7 +53,7 @@ const running = new WeakMap<Tournament, { signal?: AbortSignal }>()
  */
 export async function advanceToPlayer(
   draw: Tournament, playerId: string, resolve: OtherTable,
-  options: { signal?: AbortSignal, onRecorded?: (draw: Tournament) => void } = {},
+  options: AdvanceOptions = {},
 ): Promise<Exclude<PlayerStep, { kind: 'otherTables' }>> {
   const previous = running.get(draw)
   if (previous && !previous.signal?.aborted) throw new Error('Tournament already advancing')
@@ -58,11 +65,34 @@ export async function advanceToPlayer(
       options.signal?.throwIfAborted()
       const step = playerStep(draw, playerId)
       if (step.kind !== 'otherTables') return step
-      const match = step.fixtures[0]
-      const games = await interruptible(() => resolve(match, draw.event, options.signal), options.signal)
-      options.signal?.throwIfAborted()
-      draw.record({ matchId: match.id, games })
-      options.onRecorded?.(draw)
+      const [first, second] = step.fixtures
+      const record = (match: DrawMatch, games: readonly GameScore[]) => {
+        options.signal?.throwIfAborted()
+        draw.record({ matchId: match.id, games })
+        options.onRecorded?.(draw)
+      }
+      const extra = options.secondTable
+      if (!extra || !second) {
+        record(first, await interruptible(() => resolve(first, draw.event, options.signal), options.signal))
+        continue
+      }
+      // Both fixtures are already in the same playable wave. Keep the durable
+      // transcript in draw order, independent of which simulation finishes first.
+      const stop = new AbortController()
+      const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal
+      try {
+        const [, b] = await Promise.all([
+          interruptible(() => resolve(first, draw.event, signal), signal).then(games => {
+            signal.throwIfAborted()
+            record(first, games)
+          }),
+          interruptible(() => extra(second, draw.event, signal), signal),
+        ])
+        record(second, b)
+      } catch (error) {
+        stop.abort()
+        throw error
+      }
     }
   } finally {
     if (running.get(draw) === operation) running.delete(draw)

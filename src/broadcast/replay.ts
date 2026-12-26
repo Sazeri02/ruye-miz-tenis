@@ -112,12 +112,14 @@ export class ReplayBuffer<T> {
 export type ReplayShot = 'approach' | 'contact' | 'follow'
 
 /** A random-access edit list. Cuts share source time, including on a scrub. */
-export function planReplay(first: number, impact: number, last: number, speed = 0) {
+export function planReplay(first: number, impact: number, last: number, speed = 0, extent: 'stroke' | 'point' = 'stroke') {
   if (![first, impact, last].every(Number.isFinite) || !(first <= impact && impact <= last && first < last)) {
     throw new RangeError('Impact must be in a nonempty recording')
   }
   const start = Math.max(first, impact - 1.25)
-  const end = Math.min(last, impact + 0.95)
+  // Individual strokes are short edits. Point highlights have an exact
+  // contiguous end, sometimes more than a second after the last contact.
+  const end = extent === 'point' ? last : Math.min(last, impact + 0.95)
   // A fixed time window at high speed requires a large zoom excursion.
   // Budget about 0.46 m of travel either side of impact. Keep the on-air
   // duration stable by changing playback rate, never the source snapshots.

@@ -1,3 +1,4 @@
+import type { CareerFeed } from './career'
 import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
@@ -21,7 +22,7 @@ function button(text: string, action: () => void, className = '') {
 
 export function createMenu(
   hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
-  shortNames: Pair<string>, season?: Circuit, initialTitle?: string,
+  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed,
 ) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
@@ -58,12 +59,12 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
-    dialog.dataset.page = page
+    dialog.dataset.page = page === 'match' && career?.active ? 'careerMatch' : page
     dialog.setAttribute('aria-label', name)
     body.replaceChildren(content)
     list.replaceChildren(...buttons)
@@ -141,10 +142,74 @@ export function createMenu(
     }
   }
 
+  let careerIndex = 0
+  function addCareer(buttons: HTMLButtonElement[]) {
+    if (career?.active) {
+      careerIndex = buttons.length
+      buttons.push(button(result === undefined ? 'Leave fixture' : 'Continue career', () => {
+        page = 'career'
+        label(kicker, eventTitle?.() || 'Career')
+        const pending = result === undefined
+        const outcome = pending ? undefined : career.outcome()
+        const message = pending
+          ? 'The current score will be lost. Return to your career to play this fixture again.'
+          : outcome ? 'Up next · Season ' + outcome.season + ', week ' + outcome.week
+            : 'Result not recorded. Return to your career to replay this fixture.'
+        const note = element('p', '', message)
+        const recap = element('div')
+        if (outcome) {
+          const rewards = element('div', 'tt-rewards')
+          rewards.append(element('strong', '', outcome.award), element('span', '', outcome.rank))
+          recap.append(rewards)
+        }
+        recap.append(note)
+        const backup = button('Download backup', () => {
+          if (!career.download()) label(note, 'The backup could not be created. Keep this tab open and retry the save.')
+        })
+        const save = button('Return to career', () => {
+          const status = career.resume()
+          if (status === 'saved') return
+          note.setAttribute('role', 'alert')
+          label(note, status === 'conflict'
+            ? 'The saved career changed or is damaged. No results were replaced. Download a backup before leaving.'
+            : 'Could not save. Keep this tab open, allow site storage or free up space and retry.')
+          if (!backup.isConnected) list.append(backup)
+          label(save, 'Retry save')
+          save.focus()
+        }, pending ? '' : 'tt-primary')
+        screen(pending ? 'Leave this fixture?' : 'Career result', recap, [
+          button(pending ? 'Keep playing' : 'Keep results', back, pending ? 'tt-primary' : ''), save,
+        ], pending ? 0 : 1)
+      }))
+      return
+    }
+    if (!career?.available || !actions.restart || season?.participating || season?.active) return
+    careerIndex = buttons.length
+    buttons.push(button('Career', () => {
+      page = 'career'
+      const profile = career.profile
+      const panel = element('div', 'tt-guide')
+      label(kicker, profile ? 'Season ' + profile.season + '  /  Week ' + profile.week : 'Player career')
+      if (profile) {
+        const player = element('div', 'tt-rewards')
+        player.append(element('bdi', '', profile.name), element('span', '', 'Rank ' + profile.rank))
+        panel.append(player)
+      }
+      const prompt = profile
+        ? 'Continue training and review your record on this device.'
+        : 'Create a player, train and enter your first event, or restore a backup.'
+      panel.append(element('p', '', prompt + (result === undefined ? ' This ends the exhibition.' : '')))
+      screen(profile ? 'Resume career?' : 'Open career?', panel, [
+        button(result === undefined ? 'Keep playing' : 'Keep results', back, 'tt-primary'),
+        button(profile ? 'Resume career' : 'Open career', career.openDesk),
+      ])
+    }))
+  }
+
   let circuitIndex = 0
   let request = 0
   function addCircuit(buttons: HTMLButtonElement[]) {
-    if (!season) return
+    if (!season || career?.active) return
     circuitIndex = buttons.length
     const exhibition = () => {
       season.exhibition()
@@ -242,11 +307,12 @@ export function createMenu(
     rows.forEach((row, i) => label(row.identity, names[i]))
     page = 'match'
     if (result !== undefined) {
-      label(kicker, season?.title || initialTitle || 'Match complete  /  Singles')
+      label(kicker, eventTitle?.() || 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
+      addCareer(buttons)
       addCircuit(buttons)
-      if (actions.restart && !season?.participating) buttons.push(button('Play again', () => {
+      if (actions.restart && !season?.participating && !career?.active) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
       }, stats.hasPoints ? '' : 'tt-primary'))
@@ -254,7 +320,7 @@ export function createMenu(
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
-    label(kicker, season?.title || initialTitle || 'Ruye Miz Tenis  /  Singles')
+    label(kicker, eventTitle?.() || 'Exhibition  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),
@@ -262,6 +328,7 @@ export function createMenu(
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     addReview(buttons)
+    addCareer(buttons)
     addCircuit(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
@@ -368,6 +435,7 @@ export function createMenu(
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
     else if (page === 'replace') tournament()
+    else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)

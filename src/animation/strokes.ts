@@ -3,6 +3,9 @@ import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } fro
 export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
 export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
 
+// Native returns() retains the first command through 33 simulation steps.
+export const returnSteps = 33
+
 // Authored seconds relative to impact. Contact is a short window around the
 // simulation event, never an instruction to create a collision.
 export const strokes = {
@@ -20,12 +23,19 @@ function ease(t: number) {
   return x * x * (3 - 2 * x)
 }
 
-export function classify(player: PlayerState, side: Side, command?: InputCommand): Stroke {
+export function classify(
+  player: PlayerState,
+  side: Side,
+  command?: InputCommand,
+  lane = player.paddle.x,
+): Stroke {
   if (command?.serve) return 'serve'
   if (command && command.spin < -0.45) return 'chop'
   if (player.paddle.y > 1.27 && (!command || command.power > 0.65)) return 'smash'
-  if (command && command.power < 0.27) return 'block'
-  return (player.paddle.x - player.position.x) * (side ? -1 : 1) < 0 ? 'backhand' : 'forehand'
+  // Short drive and loop taps also have low power. Preserve the winding
+  // motion when spin indicates topspin instead of a passive block.
+  if (command && command.power < 0.27 && command.spin < 0.18) return 'block'
+  return (lane - player.position.x) * (side ? -1 : 1) < 0 ? 'backhand' : 'forehand'
 }
 
 export class Motion {
@@ -33,12 +43,15 @@ export class Motion {
   stroke: Stroke = 'forehand'
   impact = -Infinity
   yaw = 0
+  pelvis = 0
   shift = 0
   compression = 0
   elevation = 0
   toss = 0
-  #previous = [0, 0, 0, 0, 0]
+  #previous = [0, 0, 0, 0, 0, 0]
   #transition = -Infinity
+  #commandImpact = -Infinity
+  #confirmed = false
   #receiving = false
   #observed = 0
   #blendDuration = 0.055
@@ -77,20 +90,38 @@ export class Motion {
     }
   }
 
-  cue(stroke: Stroke, impactTick: number, nowTick: number) {
+  cue(stroke: Stroke, impactTick: number, nowTick: number, commanded = false) {
+    this.#commandImpact = commanded ? impactTick : -Infinity
+    this.#confirmed = false
     this.#receiving = false
     this.#previous[0] = this.yaw
     this.#previous[1] = this.shift
     this.#previous[2] = this.compression
     this.#previous[3] = this.elevation
     this.#previous[4] = this.toss
+    this.#previous[5] = this.pelvis
     this.#blendDuration = impactTick > nowTick && impactTick - nowTick < 0.1 * HZ ? 0.089 : 0.055
     this.stroke = stroke
     this.impact = impactTick
     this.#transition = nowTick
   }
 
+  confirm(stroke: Stroke, tick: number) {
+    if (
+      this.stroke === stroke &&
+      Number.isFinite(this.#commandImpact) &&
+      tick <= this.#transition + returnSteps
+    ) {
+      // Keep the blend source and its velocity through the impact frame.
+      // Replacing it with the previous displayed pose stalls the trunk.
+      this.impact = tick
+      this.#confirmed = true
+    } else this.cue(stroke, tick, tick)
+  }
+
   reset() {
+    this.#commandImpact = -Infinity
+    this.#confirmed = false
     this.#receiving = false
     this.impact = this.#transition = -Infinity
     this.sample(0)
@@ -99,17 +130,30 @@ export class Motion {
   sample(tick: number) {
     const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
     const elapsed = (tick - this.impact) / HZ
-    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    // rally.cpp aims at step 18, but the blade is committed for 33 steps.
+    // Ease the torso through the full forward stroke while the ball closes.
+    // The offset grows by 12 ticks over 33, keeping the clock monotonic
+    // and the last outbound sample inside the ±18 ms strike window.
+    let t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    if (Number.isFinite(this.#commandImpact)) {
+      const predicted =
+        (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
+      const correction = this.#confirmed ? ease(elapsed / 0.075) : 0
+      t = predicted + (elapsed - predicted) * correction
+    }
+    // The stage reports the event immediately. Body weight transfers over
+    // several frames as the motion synchronizes with that authoritative tick.
+    const phase = this.#confirmed ? elapsed : t
     this.stage =
-      t < -lead || t >= end
+      phase < -lead || phase >= end
         ? 'ready'
-        : t < -peak
+        : phase < -peak
           ? 'anticipation'
-          : t < -0.018
+          : phase < -0.018
             ? 'backswing'
-            : t <= 0.018
+            : phase <= 0.018
               ? 'contact'
-              : t < finish
+              : phase < finish
                 ? 'follow-through'
                 : 'recovery'
     const preload = ease((t + lead) / (lead - peak))
@@ -121,6 +165,13 @@ export class Motion {
     const blend = ease((tick - this.#transition) / (this.#blendDuration * HZ))
     const from = this.#previous
     this.yaw = from[0] * (1 - blend) + (wind * load + unwind * release) * blend
+    // Start the uncoil at the same loaded stance, driving the pelvis
+    // through neutral first. Ease out before the shoulder finishes.
+    const driveEnd = finish * 0.52
+    const drive = ease((t + peak) / (peak + driveEnd))
+    const unload = 1 - ease((t - driveEnd) / (end - driveEnd))
+    const pelvis = wind * preload * (1 - drive) + unwind * drive * unload
+    this.pelvis = from[5] * (1 - blend) + pelvis * blend
     this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
     this.compression = from[2] * (1 - blend) + sink * (load + 0.17 * release) * blend
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend

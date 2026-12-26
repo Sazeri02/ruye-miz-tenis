@@ -1,5 +1,5 @@
-import { beginAppearance, tournamentModule, type PlayerMatch } from './module'
-import { advanceToPlayer, playerRoute, type OtherTable } from './player'
+import { beginAppearance, tournamentModule, type PlayerMatch, type PlayerDraw, type TournamentModule } from './module'
+import { advanceToPlayer, playerRoute, playerStep, type OtherTable } from './player'
 import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
 
@@ -11,14 +11,86 @@ export interface TournamentActions {
 
 /** Call from a paused menu. The host performs the actual reset between frames. */
 export function launchTournament(
-  root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
+  root: HTMLElement, actions: TournamentActions, tour: PlayerDraw, onRecorded?: () => void,
 ): Promise<PlayerMatch> {
+  const observer = tournamentModule(root)
+  if (observer && preparing.has(observer)) return Promise.reject(new Error('Match already active'))
   return launch(root, actions, tour, onRecorded)
 }
 
+/** Structural subset of the career department. Career owns its journal and attributes. */
+export interface CareerController {
+  readonly active: object | null
+  beginDrawMatch(draw: PlayerDraw['current']): {
+    fixture: { opponent: string }
+    matchId: string
+    nearIndex: 0 | 1
+    onRecorded(): void
+  }
+  leaveMatch(): void
+}
+
+/** Launch only a settled local pairing. Clean up both bindings on failure. */
+export async function launchCareerDraw(
+  root: HTMLElement, actions: TournamentActions, career: CareerController, entry: PlayerDraw,
+  signal?: AbortSignal,
+): Promise<PlayerMatch> {
+  signal?.throwIfAborted()
+  const observer = tournamentModule(root)
+  if (!observer) throw new Error('Tournament module not registered')
+  if (observer.activeMatchId || preparing.has(observer)) throw new Error('Match already active')
+  const step = playerStep(entry.current, entry.playerId)
+  if (step.kind !== 'play') throw new Error('No player fixture ready')
+  const binding = career.beginDrawMatch(entry.current)
+  const exit = new AbortController()
+  const operation = signal ? AbortSignal.any([signal, exit.signal]) : exit.signal
+  let playing = false
+  function cleanup() {
+    root.removeEventListener('careerchange', careerChanged)
+    signal?.removeEventListener('abort', release)
+  }
+  function careerChanged() {
+    if (career.active === binding.fixture) return
+    cleanup()
+    exit.abort()
+    if (playing && !career.active && !observer!.activeMatchId) actions.setPaused(true)
+    playing = false
+  }
+  function release() {
+    cleanup()
+    if (career.active !== binding.fixture) return
+    const pause = playing && !observer!.lifetime.aborted &&
+      (!observer!.activeMatchId || observer!.activeMatchId === binding.matchId)
+    playing = false
+    career.leaveMatch()
+    if (pause && !career.active) actions.setPaused(true)
+  }
+  try {
+    const { match, nearIndex, opponent } = step.appearance
+    if (binding.matchId !== match.id || binding.nearIndex !== nearIndex ||
+        binding.fixture.opponent !== opponent.name || career.active !== binding.fixture) {
+      throw new Error('Career fixture mismatch')
+    }
+    signal?.throwIfAborted()
+    root.addEventListener('careerchange', careerChanged)
+    signal?.addEventListener('abort', release, { once: true })
+    const request = await launch(root, actions, entry, () => {
+      playing = false
+      cleanup()
+      try { binding.onRecorded() } finally { release() }
+    }, operation, release)
+    operation.throwIfAborted()
+    playing = true
+    return request
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
 function launch(
-  root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
-  operation?: AbortSignal, onInterrupted?: () => void,
+  root: HTMLElement, actions: TournamentActions, tour: PlayerDraw, onRecorded?: () => void,
+  operation?: AbortSignal, onInterrupted?: (reason: string | null) => void,
 ) {
   const observer = tournamentModule(root)
   return beginAppearance(root, tour, (match, binding) => {
@@ -29,15 +101,24 @@ function launch(
       operation?.removeEventListener('abort', cancel)
       // On settlement the observer calls onRecorded synchronously after aborting.
       // Wait for it to distinguish a result from an interrupted stream.
-      if (!operation?.aborted && onInterrupted) queueMicrotask(onInterrupted)
+      if (!operation?.aborted && onInterrupted) {
+        const reason = observer?.error ?? null
+        queueMicrotask(() => onInterrupted(reason))
+      }
     }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
     actions.restart(match.engineSeed)
     binding.throwIfAborted()
-    actions.setPaused(false)
-    if (binding.aborted) {
-      actions.setPaused(true)
+    try {
+      actions.setPaused(false)
       binding.throwIfAborted()
+    } catch (error) {
+      // A host may already have resumed its loop before updating menu state.
+      try { actions.setPaused(true) }
+      catch (rollback) {
+        throw new AggregateError([error, rollback], 'Could not restore paused court')
+      }
+      throw error
     }
   }, onRecorded)
 }
@@ -56,7 +137,13 @@ export interface SessionOptions {
   storage?: TourStorage
   key?: string
   otherTable?: OtherTable
+  /** Opt in to two native background workers on hosts with spare CPU budget. */
+  workerCount?: 1 | 2
 }
+
+// A menu may be mounted more than once on the same observer. Reserve the
+// court during async preparation, before the native scoring bind can protect it.
+const preparing = new WeakMap<TournamentModule, AbortController>()
 
 /** Open once when installing the menu. Loading the slot never starts a match. */
 export function openTournament(root: HTMLElement, actions: TournamentActions, options: SessionOptions = {}) {
@@ -68,17 +155,29 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     setItem: (key, data) => root.ownerDocument.defaultView!.localStorage.setItem(key, data),
   }
   const slot = tourSlot(storage, options.key)
-  const loaded = slot.read()
+  let loaded = slot.read()
   let tour = loaded.status === 'loaded' ? loaded.tour : null
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
   let active: PlayerMatch | null = null
+  let hostError: string | null = null
+  let matchError: string | null = null
   let playing: AbortController | null = null
   let disposed = false
   let pending: AbortController | null = null
+  if (options.workerCount !== undefined && options.workerCount !== 1 && options.workerCount !== 2) {
+    throw new RangeError('Expected one or two native workers')
+  }
+  if (options.otherTable && options.workerCount === 2) {
+    throw new Error('Provide independent resolvers to advanceToPlayer for a custom pair')
+  }
   const worker = options.otherTable ? null : createWorkerTable()
+  let second = options.workerCount === 2 ? createWorkerTable() : null
+  let verified = !worker
   const resolve = options.otherTable ?? worker!.run
-  function notify() { root.dispatchEvent(new Event('tournamentchange')) }
+  function notify() {
+    if (!disposed) root.dispatchEvent(new Event('tournamentchange'))
+  }
 
   function live() {
     if (disposed || tournamentModule(root) !== observer) throw new Error('Tournament menu detached')
@@ -95,19 +194,80 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   function idle() {
     live()
-    if (pending || active || observer?.activeMatchId) throw new Error('Match already active')
+    if (pending || active || observer?.activeMatchId || preparing.has(observer!)) throw new Error('Match already active')
+  }
+
+  function launchable() {
+    idle()
+    if (hostError) throw new Error('Check tournament host before launching')
+  }
+
+  function reserve() {
+    const operation = pending = new AbortController()
+    preparing.set(observer!, operation)
+    return operation
+  }
+
+  function release(operation: AbortController) {
+    if (pending === operation) pending = null
+    if (preparing.get(observer!) === operation) preparing.delete(observer!)
+  }
+
+  function unsupported() {
+    if (!tour || tour.complete) return false
+    const upcoming = tour.current.champion ? tour.schedule[tour.events.length] : tour.current.event
+    return upcoming.bestOf !== 5
   }
 
   async function resume() {
-    idle()
+    launchable()
     if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
-    checkpoint() // Confirm another tab has not progressed before starting a match.
-    const operation = pending = new AbortController()
+    if (unsupported()) throw new Error('This host requires best of five')
+    if (tour.current.champion) return null
+    return play()
+  }
+
+  async function verify(gate: AbortSignal) {
+    try {
+      await worker!.check(gate)
+      gate.throwIfAborted()
+      if (second) {
+        try { await second.check(gate) }
+        catch {
+          gate.throwIfAborted()
+          // The first engine is usable. A device may refuse a second worker.
+          // Only startup can fall back. Never hide a rejected match result.
+          second.dispose()
+          second = null
+        }
+      }
+      gate.throwIfAborted()
+      live()
+      verified = true
+      hostError = null
+    } catch (error) {
+      verified = false
+      if (!gate.aborted) hostError = error instanceof Error ? error.message : 'Host unavailable'
+      throw error
+    }
+  }
+
+  async function play(transition?: () => void) {
+    const operation = reserve()
     notify()
     try {
+      if (!verified) await verify(operation.signal)
+      operation.signal.throwIfAborted()
+      live()
+      // A different tab may have replaced the completed event while the
+      // worker loaded. Preserve our old standings if its slot has changed.
+      if (transition && tour) checkpoint()
+      transition?.()
+      if (!tour) throw new Error('No tournament in progress')
+      checkpoint() // Recheck storage after worker initialization.
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
-        signal: operation.signal,
+        signal: operation.signal, secondTable: second?.run,
         onRecorded() { checkpoint(); notify() },
       })
       operation.signal.throwIfAborted()
@@ -117,25 +277,31 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         playing = null
         active = null
         try { checkpoint() } finally { notify() }
-      }, operation.signal, () => {
+      }, operation.signal, reason => {
         if (playing !== operation) return
         active = null
         playing = null
+        matchError = reason
+        if (reason && !observer?.activeMatchId) actions.setPaused(true)
         notify()
       })
       operation.signal.throwIfAborted()
+      matchError = null
       playing = operation
       active = request
       return request
     } finally {
-      if (pending === operation) pending = null
+      release(operation)
       notify()
     }
   }
 
   function leave() {
-    pending?.abort()
-    pending = null
+    if (pending) {
+      const operation = pending
+      release(operation)
+      operation.abort()
+    }
     if (playing) {
       const ownsMatch = active && observer?.activeMatchId === active.id
       playing.abort()
@@ -143,16 +309,31 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (ownsMatch && !observer?.activeMatchId) actions.setPaused(true)
     }
     active = null
+    worker?.release()
+    second?.release()
+    verified = !worker
     notify()
   }
 
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    observer!.lifetime.removeEventListener('abort', dispose)
+    leave()
+    worker?.dispose()
+    second?.dispose()
+  }
+  observer.lifetime.addEventListener('abort', dispose, { once: true })
+
   return {
     get phase() {
-      if (saveError) return 'blocked'
+      if (saveError || hostError) return 'blocked'
       if (pending) return 'preparing'
       if (active) return 'playing'
+      if (matchError) return 'interrupted'
       if (!tour) return 'empty'
       if (tour.complete) return 'complete'
+      if (unsupported()) return 'unsupported'
       return tour.current.champion ? 'results' : 'ready'
     },
     /** Warm and verify the isolated native table before enabling the menu action. */
@@ -160,19 +341,30 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       idle()
       signal?.throwIfAborted()
       if (!worker) return
-      const operation = pending = new AbortController()
+      const operation = reserve()
       const gate = signal ? AbortSignal.any([signal, operation.signal]) : operation.signal
       notify()
       try {
-        await worker.check(gate)
-        gate.throwIfAborted()
-        live()
+        await verify(gate)
       } finally {
-        if (pending === operation) pending = null
+        release(operation)
         notify()
       }
     },
+    get workerCount() { return second ? 2 : worker ? 1 : 0 },
+    get hostError() { return hostError },
+    get matchError() { return matchError },
     get saveError() { return saveError },
+    /** Re-read only if the menu has no local tournament to lose. */
+    retryLoad() {
+      idle()
+      if (tour) throw new Error(saveError ? 'Preserve unsaved tournament first' : 'Tournament already loaded')
+      loaded = slot.read()
+      tour = loaded.status === 'loaded' ? loaded.tour : null
+      saveError = loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
+      notify()
+      return loaded.status
+    },
     retrySave() {
       live()
       if (!tour || !saveError || pending || active) throw new Error('No pending save')
@@ -199,31 +391,31 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       }
     },
     async start(name: string, startsAt = Date.now()) {
-      idle()
+      launchable()
       if (tour || loaded.status !== 'empty') throw new Error('Tournament slot occupied or unreadable')
-      tour = invitation(name, startsAt)
-      checkpoint()
-      return resume()
+      const next = invitation(name, startsAt)
+      return play(() => { tour = next })
     },
     /** Explicitly replace a finished season. Keep the old tour if the write fails. */
     async newSeason(name: string, startsAt = Date.now()) {
-      idle()
+      launchable()
       if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
       const next = invitation(name, startsAt)
-      const result = slot.replace(next)
-      if (result !== 'saved') throw new Error('Tournament save ' + result)
-      tour = next
-      return resume()
+      return play(() => {
+        const result = slot.replace(next)
+        if (result !== 'saved') throw new Error('Tournament save ' + result)
+        tour = next
+      })
     },
     resume,
     async nextEvent() {
-      idle()
+      launchable()
       if (!tour || saveError) throw new Error('No settled event')
-      tour.nextEvent()
-      checkpoint()
-      return resume()
+      if (unsupported()) throw new Error('This host requires best of five')
+      const current = tour
+      return play(() => { current.nextEvent() })
     },
     leave,
-    dispose() { disposed = true; leave(); worker?.dispose() },
+    dispose,
   }
 }

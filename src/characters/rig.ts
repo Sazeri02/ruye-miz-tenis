@@ -11,6 +11,7 @@ export type SkinJoint =
   | Joint
   | `${Side}Iris`
   | `${Side}Wrist`
+  | `${Side}Deltoid`
   | `knuckle${number}`
   | `middle${number}`
 
@@ -105,6 +106,24 @@ export function bindRig(root: Group) {
     bones.head.add(bone)
     return bone
   })
+  // A half-turn support below each shoulder preserves the cross-section
+  // that would collapse when the sleeve spans chest and raised upper arm.
+  const deltoids = sides.map((side) => {
+    const arm = bones[`${side}UpperArm`]
+    const helper = new Bone()
+    helper.name = side + 'Deltoid'
+    helper.position.copy(arm.position)
+    bones.chest.add(helper)
+    return { arm, helper }
+  })
+  function supportSleeves() {
+    for (const { arm, helper } of deltoids) {
+      helper.position.copy(arm.position)
+      // Fade the bisector at the antipode where its two paths exchange.
+      const t = 0.5 * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
+      helper.quaternion.identity().slerp(arm.quaternion, t)
+    }
+  }
   root.updateMatrixWorld(true)
   const skeleton = new Skeleton([
     ...Object.values(bones),
@@ -112,6 +131,7 @@ export function bindRig(root: Group) {
     ...digits,
     ...irises,
     ...lids,
+    ...deltoids.map((pair) => pair.helper),
   ])
-  return { bones, skeleton }
+  return { bones, skeleton, supportSleeves }
 }
