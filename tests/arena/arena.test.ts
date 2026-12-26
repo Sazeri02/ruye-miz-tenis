@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
+import { type MeshStandardMaterial, type DataTexture } from 'three'
 import { createModule } from '../../src/arena'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 
@@ -131,6 +132,20 @@ describe('tournament venue', () => {
     expect(lit()).toEqual([0, 0, 6, 6])
     set(0, 0)
     expect(lit()).toEqual([0, 6, 0, 6])
+  })
+
+  it('grounds the feet and releases the procedural map on teardown', () => {
+    const { arena, batch } = mount()
+    const mat = batch('floor').material as MeshStandardMaterial
+    const map = mat.map as DataTexture
+    const { width, height, data } = map.image
+    const at = (x: number, z: number) =>
+      data[4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
+    for (const x of [-0.522, 0.522]) for (const z of [-0.745, 0.745]) expect(at(x, z)).toBeLessThan(80)
+    expect(at(2, 3)).toBeGreaterThan(210)
+    const release = vi.spyOn(map, 'dispose')
+    arena.dispose!()
+    expect(release).toHaveBeenCalledTimes(1)
   })
 
   it('releases shared resources once, preserving the host scene', () => {

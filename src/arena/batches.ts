@@ -1,3 +1,4 @@
+import { sportsFloor } from './floor'
 import { head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
@@ -17,7 +18,8 @@ import {
 } from 'three'
 
 export type Point = [number, number, number]
-export type Finish = 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+export type Finish =
+  'floor' | 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
 
 type Shape =
   'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
@@ -65,6 +67,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {
     const material = new MeshBasicMaterial({ toneMapped: false })
     material.name = 'arena/score'

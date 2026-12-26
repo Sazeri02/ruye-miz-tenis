@@ -1,3 +1,4 @@
+import { nameplate } from './marks'
 import type { Parts } from './batches'
 
 export const COURT = Object.freeze({ width: 8.4, length: 15.4, board: 0.76 })
@@ -32,10 +33,7 @@ function emblem(p: Parts, x: number, z: number) {
 export function makeCourt(p: Parts) {
   const { width, length, board } = COURT
   p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
-  p.box('vinyl', 0x932c43, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
-  for (let i = -2; i <= 2; i++) {
-    p.box('vinyl', 0x802739, [i * 1.68, 0.00005, 0], [0.003, 0.0001, length])
-  }
+  p.box('floor', 0x9b2942, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
   boundaries(p, (span, side) => {
     const count = side % 2 ? 8 : 4
     const pitch = span / count
@@ -52,7 +50,14 @@ export function makeCourt(p: Parts) {
       p.box('lacquer', 0x182b41, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
       p.box('alloy', 0x384252, [x, 0.737, 0], [pitch - 0.012, 0.012, 0.016])
       p.box('diode', 0x398d98, [x, 0.099, 0.004], [pitch - 0.035, 0.012, 0.008])
-      emblem(p, x, 0.009)
+      if (i % 2 === 0) {
+        emblem(p, x - 0.53, 0.009)
+        nameplate(p, 'RUYE', x + 0.26, 0.386, 0.009, 0.225)
+      } else {
+        nameplate(p, 'MIZ', x, 0.387, 0.009, 0.238)
+        for (const s of [-1, 1])
+          p.box('diode', 0x3f8997, [x + s * 0.624, 0.395, 0.009], [0.334, 0.024, 0.007])
+      }
       for (const s of [-1, 1]) {
         p.span('alloy', 0x253445, [x + s * 0.68, 0.58, -0.09], [x + s * 0.68, 0.01, -0.395], 0.035)
         p.box('vinyl', 0x151621, [x + s * 0.68, 0.006, -0.225], [0.072, 0.035, 0.41])
