@@ -134,6 +134,27 @@ it('maintains separation with rapid forearm roll on the balance arm', () => {
   // Retain earlier centre and wide traces alongside the updated opening
   // and wide poses on either side of a half-turn in the lower-arm frame.
   const frames = [
+    // Deep balance-arm folds on the revised service sequence.
+    [
+      280,
+      [0.958049693, 0.094083316, -0.151877525, -0.224103397],
+      [0.054975623, -0.350963158, 0.047375172],
+    ],
+    [
+      344,
+      [0.975225296, 0.077041575, 0.007626931, -0.20722463],
+      [0.054799286, -0.350926987, 0.047926189],
+    ],
+    [
+      624,
+      [0.904816934, 0.099518804, 0.333317067, -0.245564773],
+      [0.054762733, -0.350557131, 0.049591963],
+    ],
+    [
+      628,
+      [0.942867483, 0.102985722, 0.219004784, -0.228979813],
+      [0.054771633, -0.350639948, 0.04928134],
+    ],
     [
       564,
       [0.984758588, -0.102158273, -0.122458554, -0.069412628],
