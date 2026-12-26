@@ -246,3 +246,11 @@ node build/match/test.cjs
    an alternative winner for the abandoned ID and invalid seeds and gaps.
    Integrated replay retained the same 680 points and zero call overlaps.
    Next, bound pre-roll when the previous record has already been evicted.
+
+4. A one-entry index admitted the preceding score as soon as the record
+   was evicted. Preserve one cut boundary across wrap, and suppress unknown
+   lead-in when attaching mid-match. A fresh first rally can still request
+   full lead-in. Native sanitizer and Wasm passed 1,322,299 checks. In
+   both integrated runs, a one-entry index handled 664 evictions without
+   exposing the previous call. Next, let a broadcast reader choose a
+   bounded finishing sequence for long points using real strike markers.

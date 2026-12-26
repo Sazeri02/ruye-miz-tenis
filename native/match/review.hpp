@@ -60,6 +60,7 @@ class RecentRallies {
     static_assert(Capacity > 0, "reserve space for at least one rally");
     std::array<Replay, Capacity> records_{};
     std::size_t size_ = 0, next_ = 0;
+    Tick earliest_ = 0;
 public:
     std::size_t size() const { return size_; }
     void clear() { size_ = next_ = 0; }
@@ -76,6 +77,11 @@ public:
             if (last->seed != r.seed || r.id != last->id + 1 || r.begin <= last->end)
                 return false;
         }
+        // Retain the last evicted decision as a cut boundary even when its
+        // metadata has fallen out of the ring. A cold start mid-match has
+        // no trustworthy lead-in before the first observed service.
+        if (!size_) earliest_ = r.id == 1 ? 0 : r.begin;
+        else if (size_ == Capacity) earliest_ = records_[next_].end + 1;
         records_[next_] = r;
         next_ = (next_ + 1) % Capacity;
         if (size_ < Capacity) ++size_;
@@ -95,8 +101,8 @@ public:
                                Tick lead = 0, Tick tail = 0) const {
         const auto* entry = at(age);
         if (!entry) return std::nullopt;
-        return isolatedClip(*entry, oldest, newest, lead, tail, at(age + 1),
-                            age ? at(age - 1) : nullptr);
+        return isolatedClip(*entry, std::max(oldest, earliest_), newest, lead, tail,
+                            at(age + 1), age ? at(age - 1) : nullptr);
     }
 };
 

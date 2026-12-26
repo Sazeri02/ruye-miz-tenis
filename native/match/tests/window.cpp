@@ -10,7 +10,7 @@ using namespace tt;
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
 int main() {
-    unsigned overlap = 0, retainedCalls = 0;
+    unsigned overlap = 0, retainedCalls = 0, evictions = 0;
     unsigned complete = 0, clipped = 0, expired = 0, points = 0;
     for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot state{};
@@ -19,6 +19,7 @@ int main() {
         engine::Replay<> history;
         history.reset(state, components);
         match::RecentRallies<3> recent;
+        match::RecentRallies<1> newest;
         while (state.phase != Phase::match && state.tick < 120000) {
             InputCommand input{};
             input.serve = state.phase == Phase::ready && state.server == 0;
@@ -29,7 +30,12 @@ int main() {
             REQUIRE(history.record(input, state, components));
             const auto& rally = components.rules.lastRally();
             if (rally.end != state.tick) continue;
-            REQUIRE(recent.record(rally));
+            REQUIRE(recent.record(rally) && newest.record(rally));
+            if (const auto* previous = recent.at(1)) {
+                const auto single = newest.select(0, history.oldest(), state.tick, 720);
+                REQUIRE(single && !single->contains(previous->end));
+                ++evictions;
+            }
             if (rally.call != match::Call::Point) continue;
             ++points;
             if (const auto* previous = recent.at(1)) {
@@ -69,6 +75,7 @@ int main() {
     }
     std::printf("prior awards within pre-roll: %u before, %u after\n", overlap, retainedCalls);
     if (retainedCalls) return 1;
+    std::printf("evictions: %u\n", evictions);
     std::printf("%u points, %u complete, %u partial, %u expired\n",
                 points, complete, clipped, expired);
 }

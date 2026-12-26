@@ -769,6 +769,19 @@ void recentRallies() {
     CHECK(single.record(replacement));
     saved.point(right);
     CHECK(single.record(saved.rules.lastRally()) && single.at(0)->winner == right);
+    auto bounded = single.select(0, 0, saved.tick, 720);
+    CHECK(bounded && !bounded->contains(replacement.end));
+    single.clear();
+    CHECK(single.record(saved.rules.lastRally()));
+    bounded = single.select(0, 0, saved.tick, 720);
+    CHECK(bounded && bounded->first == saved.rules.lastRally().begin);
+    single.rewind(0);
+    Fixture fresh;
+    fresh.tick = 300;
+    fresh.point(left);
+    CHECK(single.record(fresh.rules.lastRally()));
+    const auto lead = single.select(0, 0, fresh.tick, 120);
+    CHECK(lead && lead->first == 181);
     single.clear();
     CHECK(!single.at(0));
 }
