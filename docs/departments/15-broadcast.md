@@ -278,3 +278,7 @@ In the explicit court view the larger score covered the left shoe and hip at tic
 ## Tablet framing 3 · Upper score clearance
 
 With the large top panel at 568×320 the far shoulder grazed its right edge at rest. Extend the optical shift to handle either score position. In Chromium the top score ended at row 102 and the far athlete started near row 133. Inspected that view at rest and tick 141, plus the 390×844 portrait composition. All 56 tests passed, including 153 retreat poses across three sizes. The conservative clearance shrank the short-screen table substantially. Next fit the actual vertical extents to recover image scale.
+
+## Tablet framing 4 · Recover shot scale
+
+The upper and lower clearance correction applied a fixed lens shift. That wasted the space on the other side of the court during retreat. Use the projected high and low angles to fit the actual span, and shift only as far as necessary after zoom damping. With a 1.6 m displacement along both horizontal axes, near-edge width increased from 35.15 to 44.81 pixels at 568×320, 65.54 to 83.81 at 640×540 and 115.98 to 130.44 at 390×844. Chromium showed clear bodies above and below the score on both landscape retreats at tick 141. All 59 tests passed. Next verify that the optical shift cannot leak when a separate replay director takes over the same camera.

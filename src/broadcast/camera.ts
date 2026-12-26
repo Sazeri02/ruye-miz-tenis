@@ -52,7 +52,9 @@ export class BroadcastRig {
   private shoulder = new Vector3()
   private following = false
   private shifted = false
-  private readonly framing = { ...margins }
+  private crop = false
+  private up = 0
+  private down = 0
   private extraTilt = 0
   private previousAspect = 0
   private previousTangent = 0
@@ -60,6 +62,11 @@ export class BroadcastRig {
   private fit(point: Vector3, safe: Insets) {
     const { x, y, z } = point.applyMatrix4(this.camera.matrixWorldInverse)
     const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
+    if (this.crop) {
+      this.up = Math.max(this.up, y / -z)
+      this.down = Math.max(this.down, y / z)
+      return Math.abs(x) / (-z * this.camera.aspect * width)
+    }
     const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
     return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
   }
@@ -69,21 +76,11 @@ export class BroadcastRig {
   frame(cue: CameraCue, aspect: number, safe: Insets = margins): PerspectiveCamera {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
-    let rise = 0
-    if (cue.shot === 'wide' && cue.score) {
-      // Move the optical centre instead of pitching the court. Balance
-      // the extra clearance across the two halves of the lens.
-      const high = cue.score.bottom < 0.5
-      const top = high ? MathUtils.clamp(cue.score.bottom + 0.018, safe.top, 0.4) : safe.top
-      const bottom = high ? safe.bottom : MathUtils.clamp(1 - cue.score.top + 0.018, safe.bottom, 0.4)
-      rise = (bottom - safe.bottom - (top - safe.top)) / 2
-      const adjusted = this.framing
-      adjusted.top = top + rise
-      adjusted.bottom = bottom - rise
-      adjusted.left = safe.left
-      adjusted.right = safe.right
-      safe = adjusted
-    }
+    this.up = this.down = 0
+    const score = cue.shot === 'wide' ? cue.score : undefined
+    this.crop = !!score
+    const top = score && score.bottom < 0.5 ? MathUtils.clamp(score.bottom + 0.018, safe.top, 0.4) : safe.top
+    const bottom = score && score.top > 0.5 ? MathUtils.clamp(1 - score.top + 0.018, safe.bottom, 0.4) : safe.bottom
     const eye = camera.position
     const aim = this.target
     const side = this.end
@@ -250,6 +247,11 @@ export class BroadcastRig {
       if (b && Math.abs(b.z) < 4.5 && Math.abs(b.x) < 3.5 && b.y > 0.72 && b.y < 4.5) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
       }
+    }
+    // Fit the whole vertical span, allowing the principal point to shift.
+    // A symmetric fit wastes space on the side opposite a deep retreat.
+    if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+    if ('subjects' in cue && cue.subjects) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.
@@ -263,6 +265,10 @@ export class BroadcastRig {
       this.previousAspect = 0
     }
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
+    // Recompute the allowable shift after the lens release. Prefer the
+    // unshifted camera whenever both subject bounds already fit.
+    const rise = this.crop ? MathUtils.clamp(0,
+      this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
     if (rise) {
       camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
       this.shifted = true

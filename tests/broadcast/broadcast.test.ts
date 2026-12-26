@@ -591,3 +591,13 @@ it.each([[568, 320, 102], [390, 844, 135], [540, 550, 123]])(
       expect(shoe.y).toBeGreaterThan(-0.8801)
     }
   })
+
+it.each([[568, 320, 13, 102, 44], [640, 540, 414, 518, 83], [390, 844, 34, 137, 130]])(
+  'preserves down-table scale after a 1.6 m diagonal recovery at %i×%i', (w, h, top, bottom, minimum) => {
+    const score = { top: top / h, bottom: bottom / h, right: 0.42 }
+    const subjects = state(0).players
+    subjects[0].position = { x: -1.6, y: 0, z: 3.5 }
+    const camera = new BroadcastRig().frame({ shot: 'wide', subjects, score }, w / h)
+    const edge = (x: number) => new Vector3(x, 0.76, 1.37).project(camera).x * w / 2
+    expect(edge(0.7625) - edge(-0.7625)).toBeGreaterThan(minimum)
+  })
