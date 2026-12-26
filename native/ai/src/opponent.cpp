@@ -127,8 +127,9 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         // Open the face to lift a falling serve. The shared action
         // couples blade pitch and brush direction through spin.
         shot = Stroke::push;
-        output.power = .90;
-        output.spin = axis(-.24f + 1.6f * hit.rise);
+        const float low = std::clamp((1.33f - hit.ball.z) * 10.f, 0.f, 1.f);
+        output.power = .90f + .10f * low;
+        output.spin = axis(-.24f + 1.6f * hit.rise - .55f * low);
     } else if (hit.speed >= 5.7f && hit.ball.y < .20f) {
         // Borrow pace from the drive. For a low, fast ball take speed
         // off the blade and brush more, with less room below the ball.
@@ -260,7 +261,11 @@ InputCommand Opponent::step(const Snapshot& state) {
         // contact depth. Advance the target towards the estimated apex
         // and re-evaluate the flight before stepping inside the baseline.
         if (flight.receiving() && hit.playable && hit.rise < -.20f) {
-            const float advance = std::min(.21f, -hit.rise * hit.speed / 9.81f);
+            // For a sharply dropping ball carry the stroke over the
+            // table edge. The reach solver still controls hand travel.
+            const float stepOver = hit.speed < 2.8f
+                ? std::clamp((-1.f - hit.rise) * .22f, 0.f, .15f) : 0.f;
+            const float advance = std::min(.21f + stepOver, -hit.rise * hit.speed / 9.81f);
             const auto earlier = flight.predict(state.tick * Dt, 1.56f - advance);
             if (earlier.playable) hit = earlier;
         }

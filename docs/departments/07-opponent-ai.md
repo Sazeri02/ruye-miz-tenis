@@ -447,3 +447,13 @@ spin control and drive the push forward. Short returns rose to 1,159,
 neutral to 1,427, deep stayed at 751. ArrowDown and Space produced a
 strike at 506 and a legal landing at 578. Only 238/480 positive-trim
 short returns landed. Next, inspect steep drops near the table edge.
+
+### 3. Over-table reach
+
+For slow, sharply falling balls allow a further 15 cm of approach, then
+recompute the flight and adjust the push by depth. No player or paddle
+transform is assigned. All 1,440 short serves still reached the racket.
+1,393 landed including 480/480 neutral trim and 435/480 positive trim.
+Mean absolute depth error was 43 mm. Neutral and deep reached 1,423 and
+751. Browser strikes at 516 and 512 landed at 592 and 589 with short
+neutral and positive trim. Next, examine long deliveries still rising.
