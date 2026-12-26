@@ -1,4 +1,4 @@
-import { Group, MathUtils, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, Vector3, Vector4 } from 'three'
+import { Group, MathUtils, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three'
 import { TABLE, type Snapshot } from '../contracts'
 
 // A 40 mm ball can sit entirely within the key's shadow filter at the
@@ -10,7 +10,7 @@ export function ballOcclusion(root: Group) {
   const contactZone = new Vector4()
   const geometry = new PlaneGeometry(2, 2)
   const material = new ShaderMaterial({
-    uniforms: { contactZone: { value: contactZone }, centreHeight: { value: 0 } },
+    uniforms: { contactZone: { value: contactZone }, centreHeight: { value: 0 }, linear: { value: false } },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
@@ -24,6 +24,7 @@ export function ballOcclusion(root: Group) {
       }`,
     fragmentShader: `
       uniform float centreHeight;
+      uniform bool linear;
       uniform vec4 contactZone;
       varying vec2 radius;
       varying vec2 blade;
@@ -36,12 +37,20 @@ export function ballOcclusion(root: Group) {
         float q = dot(radius, radius);
         float cosine = inversesqrt(1. + q * pow(contactZone.z / centreHeight, 2.));
         float weight = cosine * cosine * cosine * (1. - smoothstep(.49, 1., q));
-        gl_FragColor = vec4(0., 0., 0., contactZone.w * weight);
+        float depth = contactZone.w * weight;
+        // The optics pass blends radiance before tone mapping and output
+        // transfer. Match the direct path on the red midtone of the sheet.
+        if (linear) depth = 1. - pow(1. - depth, 1.8);
+        gl_FragColor = vec4(0., 0., 0., depth);
       }`,
   })
   const contact = new Mesh(geometry, material)
   contact.name = 'Ball on rubber'
   contact.visible = false
+  contact.onBeforeRender = renderer => {
+    const target = renderer.getRenderTarget()
+    material.uniforms.linear.value = !!target && target.texture.colorSpace !== SRGBColorSpace
+  }
   root.add(contact)
   return {
     frame({ players, ball }: Snapshot) {
