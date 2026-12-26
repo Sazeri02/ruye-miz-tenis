@@ -1,5 +1,6 @@
 import {
-  Bone, BoxGeometry, Color, Group, HalfFloatType, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
+  Bone, BoxGeometry, Color, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, Scene,
   SphereGeometry, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
@@ -66,6 +67,21 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
 const { width: w, length: d, height: top, netHeight: net } = TABLE
 box(26, 0.04, 28, 0, -0.02, 0, cool ? 0x35393d : teal ? 0x42605e : 0x9b2339, 0.79).name = 'floor'
 box(w, 0.045, d, 0, top - 0.0225, 0, teal ? 0x333941 : 0x16517b, 0.52).name = 'table-fields'
+if (new URLSearchParams(location.search).has('boards')) {
+  const tint = new Color(teal ? 0xe14026 : 0x308ce9)
+  const ribbon = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial({ toneMapped: false }), 4)
+  ribbon.name = 'led-ribbon'
+  for (let side = 0; side < 4; side++) {
+    const half = side % 2 ? 4 : 6
+    const yaw = side * Math.PI / 2
+    const transform = new Matrix4().makeRotationY(yaw)
+      .scale(new Vector3(side % 2 ? 12 : 8, 0.037, 0.012))
+      .setPosition(-half * Math.sin(yaw), 0.75, -half * Math.cos(yaw))
+    ribbon.setMatrixAt(side, transform)
+    ribbon.setColorAt(side, tint)
+  }
+  scene.add(ribbon)
+}
 const lighting = createModule({ scene, renderer, canvas, root, camera })
 box(0.003, 0.001, d, 0, top, 0, 0xe4eeff)
 for (const sign of [-1, 1]) {
@@ -258,4 +274,13 @@ if (mode === 'penumbra') {
     return Math.round(total / 32 * 10) / 10
   })
   canvas.dataset.cut = JSON.stringify(values)
+}
+if (mode === 'probe' && new URLSearchParams(location.search).has('boards')) {
+  // Centre of the polished sphere at 1280×720. Capture the reflected strip
+  // before the table image begins, excluding the background emitter.
+  const pixels = new Uint8Array(25 * 4)
+  gl.readPixels(370, 720 - 403, 1, 25, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  const channel = teal ? 0 : 2
+  const peak = Math.max(...pixels.filter((_, i) => i % 4 === channel))
+  canvas.dataset.band = String(peak)
 }

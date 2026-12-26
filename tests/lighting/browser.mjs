@@ -49,6 +49,10 @@ try {
       assert(frames[0].textures > frames[1].textures)
       assert.deepEqual(frames.slice(0, 2), frames.slice(2))
     }
+    if (data.band) {
+      console.log('reflected strip', data.band)
+      assert(Number(data.band) > 75 && Number(data.band) < 155)
+    }
     if (data.cut) {
       const cut = JSON.parse(data.cut)
       const peak = Math.max(...cut.slice(1).map((value, index) => value - cut[index]))
@@ -107,6 +111,7 @@ try {
     assert(luma(ball) > luma(table) + 65)
   }
   for (const tier of ['medium', 'high']) await sample(960, 'penumbra&court=cool&render=' + tier)
+  for (const surface of ['cool', 'teal']) await sample(1280, 'probe&boards&court=' + surface)
   await sample(640, 'torso')
   await sample(960, 'stream')
   await sample(960, 'switch')

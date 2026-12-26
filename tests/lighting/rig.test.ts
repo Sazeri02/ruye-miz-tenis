@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { venuePalette } from '../../src/lighting/palette'
 import { soleContacts } from '../../src/lighting/soles'
@@ -428,4 +428,28 @@ it('mirrors both end courts exactly without swapping the differently tinted bank
     expect(mismatches).toBe(0)
     rig.dispose!()
   }
+})
+
+it('derives the board horizon from the mounted symmetric venue and rejects an offset rig', () => {
+  const { scene } = fixture()
+  const strip = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 4)
+  strip.name = 'led-ribbon'
+  for (let i = 0; i < 4; i++) {
+    const yaw = Math.PI * i / 2
+    strip.setMatrixAt(i, new Matrix4().makeScale(1, 0.04, 1)
+      .setPosition(4.2 * Math.sin(yaw), 0.78, 7.7 * Math.cos(yaw)))
+    strip.setColorAt(i, new Color(0x3b85f2))
+  }
+  scene.add(strip)
+  const ribbon = venuePalette(scene).ribbon!
+  expect(ribbon.halfX).toBeCloseTo(4.2)
+  expect(ribbon.halfZ).toBeCloseTo(7.7)
+  expect(ribbon.elevation).toBeCloseTo(0.78)
+  expect(ribbon.thickness).toBeCloseTo(0.04)
+  expect(ribbon.color.getHex()).toBe(0x3b85f2)
+  strip.position.x = 1
+  expect(venuePalette(scene).ribbon).toBeUndefined()
+  strip.dispose()
+  strip.geometry.dispose()
+  strip.material.dispose()
 })

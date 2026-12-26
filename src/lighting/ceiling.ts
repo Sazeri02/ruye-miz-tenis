@@ -103,12 +103,17 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
   const stripe = new Color()
   // Both end courts have identical radiance. Compute one half-turn per
   // latitude and mirror it along Z, preserving the two different X banks.
+  const { ribbon } = palette
+  const boundary = ribbon && new Float64Array(size)
   const cos = new Float64Array(size)
   const sin = new Float64Array(size)
   for (let col = 0; col < size; col++) {
     const longitude = Math.PI * ((col + 0.5) / size - 1)
     cos[col] = Math.cos(longitude)
     sin[col] = Math.sin(longitude)
+    if (boundary && ribbon) {
+      boundary[col] = Math.min(ribbon.halfX / Math.abs(cos[col]), ribbon.halfZ / Math.abs(sin[col]))
+    }
   }
   const base = new Color()
   const alpha = DataUtils.toHalfFloat(1)
@@ -140,6 +145,17 @@ export function ceilingProbe(size: number, palette: VenuePalette) {
           color.lerp(lenses[x < 0 ? 0 : 1], along * across)
         }
       } else {
+        if (boundary && ribbon && radius > 0.5) {
+          // Intersect the outgoing ray with the nearest board. Filter both
+          // strip edges separately to conserve sub-texel coverage.
+          const distance = boundary[col]
+          const y = sampleHeight + distance / cotangent
+          const dy = 1.65 * distance * (1 + 1 / (cotangent * cotangent)) * Math.PI / size
+          const edge = y - ribbon.elevation
+          const amount = coverage(edge + ribbon.thickness / 2, dy)
+            - coverage(edge - ribbon.thickness / 2, dy)
+          color.copy(stands).lerp(floor, coverage(-y, dy)).lerp(ribbon.color, amount)
+        }
         if (radius < 2.5) {
           const ex = TABLE.width / 2 - Math.abs(x)
           const ez = TABLE.length / 2 - Math.abs(z)
