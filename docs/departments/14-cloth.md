@@ -567,3 +567,15 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     The probe renders selected views without the arena, so these are
     CPU measurements only. The sleeve cap still has a pronounced join.
     Next, check recovery when the renderer misses the 30 Hz budget.
+
+### Compatibility with the deltoid and connected head
+
+59. The new support joints in the integrated rig put part of the
+    sleeve cap outside the upper-arm weight group. Four tests failed,
+    the worst by 0.432 radians. Include the deltoid in the normal
+    correction and keep secondary creases on the free sleeve. Both
+    detail tiers now pass the posed and intervening-frame thresholds
+    of 0.001 rad. 51 of 55 cloth tests passed. The browser showed the
+    sleeve trim, but the collar camera pointed at the torso or arm.
+    Four remaining failures in the collar tests. Next, locate the
+    neck within the new connected head.
