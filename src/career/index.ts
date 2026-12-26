@@ -3,11 +3,12 @@ import { drawFixture, drawResult } from './draw'
 import type { CareerDraw } from './draw'
 import { nextMatch } from './progression'
 import type { Career, Player, Practice } from './progression'
-import { advance, loadCareer, saveCareer, startCareer } from './save'
-import type { CareerSave, LoadResult, SaveStorage } from './save'
+import { advance, openJournal, startCareer } from './save'
+import type { CareerSave, LoadResult, SaveStorage, saveCareer } from './save'
 
 export * from './progression'
-export * from './save'
+export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
+export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
 
 export type Fixture = NonNullable<ReturnType<typeof nextMatch>>
@@ -28,15 +29,16 @@ function browserStorage(ctx: StudioContext) {
 }
 
 /** Opt in via beginMatch immediately before resetting the near-side player's match. */
-export function createModule(ctx: StudioContext, storage = browserStorage(ctx) as SaveStorage | undefined): CareerModule {
-  const loaded = storage ? loadCareer(storage) : null
+export function createModule(ctx: StudioContext, storage: SaveStorage | undefined = browserStorage(ctx)): CareerModule {
+  const journal = openJournal(storage)
+  const loaded = journal?.loaded
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
   let active: Fixture | null = null
   let drawBound = false
   function update(next: CareerSave) {
     save = next
-    status = storage ? saveCareer(storage, next) : 'unavailable'
+    status = journal?.checkpoint(next) ?? 'unavailable'
   }
   return {
     get state() { return save?.state ?? null },

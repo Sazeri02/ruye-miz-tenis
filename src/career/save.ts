@@ -66,13 +66,16 @@ function readSlots(storage: SaveStorage) {
   }).sort((a, b) => (b.save?.actions.length ?? -1) - (a.save?.actions.length ?? -1))
 }
 
+function describe(entries: ReturnType<typeof readSlots>): LoadResult {
+  const save = entries[0]!.save
+  const damaged = entries.some(e => e.raw !== null && !e.save)
+  if (save) return { status: damaged ? 'recovered' : 'loaded', save }
+  return { status: damaged ? 'corrupt' : 'empty', save: null }
+}
+
 export function loadCareer(storage: SaveStorage): LoadResult {
   try {
-    const entries = readSlots(storage)
-    const save = entries[0]!.save
-    const damaged = entries.some(e => e.raw !== null && !e.save)
-    if (save) return { status: damaged ? 'recovered' : 'loaded', save }
-    return { status: damaged ? 'corrupt' : 'empty', save: null }
+    return describe(readSlots(storage))
   } catch {
     return { status: 'unavailable', save: null }
   }
@@ -96,5 +99,37 @@ export function saveCareer(storage: SaveStorage, save: CareerSave): 'saved' | 'c
     return storage.getItem(target) === encoded ? 'saved' : 'unavailable'
   } catch {
     return 'unavailable'
+  }
+}
+
+/** Internal writer for actions accepted by the live reducer. Verify both slots on
+ * open, then compare their exact contents before each write instead of replaying
+ * the career in the render loop. External imports still go through importCareer. */
+export function openJournal(storage?: SaveStorage) {
+  if (!storage) return null
+  try {
+    const entries = readSlots(storage)
+    const loaded = describe(entries)
+    return {
+      loaded,
+      checkpoint(save: CareerSave): ReturnType<typeof saveCareer> {
+        if (loaded.status === 'corrupt') return 'conflict'
+        try {
+          if (entries.some(e => storage.getItem(e.slot) !== e.raw)) return 'conflict'
+          const encoded = exportCareer(save)
+          const target = entries[1]!
+          storage.setItem(target.slot, encoded)
+          if (storage.getItem(target.slot) !== encoded) return 'unavailable'
+          target.raw = encoded
+          target.save = save
+          entries.reverse()
+          return 'saved'
+        } catch {
+          return 'unavailable'
+        }
+      }
+    }
+  } catch {
+    return null
   }
 }

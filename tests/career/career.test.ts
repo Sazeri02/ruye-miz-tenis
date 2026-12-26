@@ -108,3 +108,49 @@ it('runs the studio lifecycle and counts only the active fixture once across rel
   restored.dispose!()
   expect(restored.active).toBeNull()
 })
+
+it('detects an intervening tab even when it writes the previously empty slot', () => {
+  const storage = memory()
+  const ctx = {} as StudioContext
+  const a = createModule(ctx, storage)
+  a.start(player)
+  const b = createModule(ctx, storage)
+  b.train('spin')
+  a.train('footwork')
+  expect(a.status).toBe('conflict')
+  expect(loadCareer(storage).save?.state).toEqual(b.state)
+})
+
+it('continues offline on quota failure and saves missed actions on the next write', () => {
+  const storage = memory()
+  const career = createModule({} as StudioContext, storage)
+  career.start(player)
+  const write = storage.setItem
+  storage.setItem = () => { throw new Error('quota') }
+  career.train('precision')
+  expect(career.status).toBe('unavailable')
+  storage.setItem = write
+  career.train('rest')
+  expect(career.status).toBe('saved')
+  expect(loadCareer(storage).save?.actions).toEqual(['precision', 'rest'])
+})
+
+it('retains a 25-season history and restores exactly after 120 more actions', () => {
+  let save = startCareer(player)
+  for (let i = 0; i < 1000; i++) {
+    const match = nextMatch(save.state)
+    save = advance(save, match ? { id: match.id, games: [3, 0] } : 'rest')
+  }
+  const storage = memory()
+  saveCareer(storage, save)
+  const career = createModule({} as StudioContext, storage)
+  for (let i = 0; i < 120; i++) {
+    if (career.state!.sessions) career.train('rest')
+    else {
+      career.beginMatch()
+      career.event!({ kind: 'match', side: 0 } as StudioEvent, { phase: 'match', games: [3, 0] } as Snapshot)
+    }
+  }
+  expect(career.state?.season).toBe(29)
+  expect(loadCareer(storage).save?.state).toEqual(career.state)
+})
