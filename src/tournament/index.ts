@@ -11,13 +11,17 @@ export const circuit = Object.freeze([
 export class Tournament {
   readonly event: EventSpec
   readonly seeds: readonly Seed[]
-  #results = new Map<string, Result>()
+  #results: Result[] = []
+  #parent = new Map<string, { index: number, slot: number }>()
   #matches: readonly DrawMatch[]
 
   constructor(event: EventSpec, field: readonly Entrant[]) {
     this.event = validateEvent(event)
     this.seeds = seedField(field)
-    this.#matches = buildDraw(this.event, this.seeds, this.#results)
+    this.#matches = buildDraw(this.event, this.seeds)
+    this.#matches.forEach((match, index) => {
+      match.feedsFrom?.forEach((id, slot) => this.#parent.set(id, { index, slot }))
+    })
     Object.freeze(this)
   }
 
@@ -27,16 +31,38 @@ export class Tournament {
 
   /** Only release the next wave of parallel matches. Results within it may arrive in any order. */
   get next(): readonly DrawMatch[] {
-    const ready = this.matches.filter(m => m.status === 'ready')
-    return ready.filter(m => m.start === ready[0]?.start)
+    return this.matches.filter(m => m.status === 'ready')
   }
 
   record({ matchId, games }: Result): void {
-    if (!this.next.some(m => m.id === matchId)) throw new Error('Match not scheduled or already completed')
-    validateScore(games, this.event.bestOf)
+    const index = this.matches.findIndex(m => m.status === 'ready' && m.id === matchId)
+    if (index < 0) throw new Error('Match not scheduled or already completed')
+    const match = this.matches[index]
+    const winner = match.players[validateScore(games, this.event.bestOf)]!
     const saved = Object.freeze(games.map(([x, y]) => Object.freeze([x, y] as const)))
-    this.#results.set(matchId, { matchId, games: saved })
-    this.#matches = buildDraw(this.event, this.seeds, this.#results)
+
+    // Preserve earlier snapshots and share untouched rows across updates.
+    const next = this.matches.slice()
+    next[index] = Object.freeze({ ...match, status: 'complete', winner, games: saved })
+    const parent = this.#parent.get(matchId)
+    if (parent) {
+      const row = next[parent.index]
+      const players: [Seed | null, Seed | null] = [...row.players]
+      players[parent.slot] = winner
+      next[parent.index] = Object.freeze({
+        ...row, players: Object.freeze(players), status: players.every(Boolean) ? 'scheduled' : 'pending',
+      })
+    }
+    if (!next.some(m => m.status === 'ready')) {
+      const start = next.find(m => m.status === 'scheduled')?.start
+      if (start !== undefined) {
+        next.forEach((m, i) => {
+          if (m.start === start) next[i] = Object.freeze({ ...m, status: 'ready' })
+        })
+      }
+    }
+    this.#results.push({ matchId, games: saved })
+    this.#matches = Object.freeze(next)
   }
 
   /** Save only initial conditions and accepted results. Rebuild derived slots and points on load. */
@@ -44,7 +70,7 @@ export class Tournament {
     return JSON.stringify({
       version: 1, event: this.event,
       field: this.seeds.map(({ id, name, points }) => ({ id, name, points })),
-      results: Array.from(this.#results.values()),
+      results: this.#results,
     })
   }
 

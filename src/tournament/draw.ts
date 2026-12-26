@@ -33,7 +33,7 @@ export interface DrawMatch {
   readonly position: number
   readonly feedsFrom: readonly [string, string] | null
   readonly players: readonly [Seed | null, Seed | null]
-  readonly status: 'bye' | 'pending' | 'ready' | 'complete'
+  readonly status: 'bye' | 'pending' | 'scheduled' | 'ready' | 'complete'
   readonly start: number | null
   readonly table: number | null
   readonly games: readonly GameScore[]
@@ -121,12 +121,11 @@ function seedOrder(count: number) {
   return slots
 }
 
-export function buildDraw(event: EventSpec, seeds: readonly Seed[], results: ReadonlyMap<string, Result>) {
+export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
   const order = seedOrder(seeds.length)
   const matches: DrawMatch[] = []
   let previous: DrawMatch[] = []
   let roundStart = event.startsAt
-  let open = true
   for (let size = order.length; size >= 2; size /= 2) {
     const round = size === 2 ? 'Final' : size === 4 ? 'Semifinals' :
       size === 8 ? 'Quarterfinals' : `Round of ${size}`
@@ -139,23 +138,21 @@ export function buildDraw(event: EventSpec, seeds: readonly Seed[], results: Rea
       const left = a ? a.winner : seeds[order[i]! - 1] ?? null
       const right = b ? b.winner : seeds[order[i + 1]! - 1] ?? null
       const bye = !a && !right
-      const games = results.get(id)?.games
-      const winner = games ? (validateScore(games, event.bestOf) === 0 ? left : right) : bye ? left : null
+      const start = bye ? null : roundStart + Math.floor(scheduled / event.tables) * event.slotMinutes * 60_000
       const match: DrawMatch = {
         id, round, roundSize: size, position: i / 2 + 1,
         feedsFrom: a && b ? Object.freeze([a.id, b.id] as const) : null,
         players: Object.freeze([left, right] as const),
-        status: bye ? 'bye' : games ? 'complete' : open ? 'ready' : 'pending',
-        start: bye ? null : roundStart + Math.floor(scheduled / event.tables) * event.slotMinutes * 60_000,
+        status: bye ? 'bye' : !left || !right ? 'pending' : start === event.startsAt ? 'ready' : 'scheduled',
+        start,
         table: bye ? null : scheduled % event.tables + 1,
-        winner, games: games ?? Object.freeze([]),
+        winner: bye ? left : null, games: Object.freeze([]),
       }
       current.push(Object.freeze(match))
       if (!bye) scheduled++
     }
     matches.push(...current)
     previous = current
-    open = current.every(m => m.winner)
     roundStart += (Math.ceil(scheduled / event.tables) * event.slotMinutes + event.restMinutes) * 60_000
   }
   return Object.freeze(matches)

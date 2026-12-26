@@ -68,3 +68,19 @@ test('all field sizes through 128 produce n-1 decisions, one champion and no dou
     assert.ok(draw.rankings.every(p => p.place !== null))
   }
 })
+
+test('readiness mirrors the playable wave and old snapshots remain stable', () => {
+  const draw = fixture(128)
+  const opening = draw.matches
+  assert.equal(opening.filter(m => m.status === 'ready').length, 2)
+  assert.equal(opening.filter(m => m.status === 'scheduled').length, 62)
+  draw.record(result(draw.next[1]))
+  assert.equal(draw.next.length, 1)
+  assert.equal(draw.matches[1].status, 'complete')
+  assert.equal(opening[1].status, 'ready')
+  assert.equal(draw.matches[10], opening[10])
+  draw.record(result(draw.next[0]))
+  assert.deepEqual(draw.next.map(m => m.position), [3, 4])
+  assert.equal(draw.matches[64].status, 'scheduled')
+  assert.deepEqual(Tournament.load(draw.save()).matches, draw.matches)
+})
