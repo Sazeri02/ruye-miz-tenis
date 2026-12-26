@@ -137,7 +137,7 @@ function bank(source: InstancedMesh) {
 }
 
 // These batches span opposite banks or the two ends of the table.
-// Even six embossed apron badges account for 1,728 triangles.
+// Each embossed apron badge spans all seven letters in a single mesh.
 const signs = new Set(['board-RUYE', 'board-MIZ', 'apron-badge', 'channel-block', 'diode-block'])
 
 // Three invokes LOD.update with the actual camera before projecting children.

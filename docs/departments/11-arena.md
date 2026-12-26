@@ -547,3 +547,7 @@ Inspected #uniform and #desknear. Total blue triangles 249,491. Graphite broadsi
 The upper jacket interrupted the shirt above the knot. The tie blade ended square above the bottom of the notch. Added a closing station at the neck and lower placket, raised the split knot and tapered the blade into the V.
 
 In #uniform, dark interruptions below luma 55 in the 9×403 central strip at (601,154) fell from 695 pixels to zero. Inspected the compact graphite game. Typecheck, 48 tests and twelve camera comparisons passed. The full blue venue is at 249,497 triangles and graphite broadside at 61,453 desktop or 41,060 compact. Next, exercise the full production build and reassess the remaining triangle allowance.
+
+## Geometry 01 · Channel returns
+
+The mounted lettering submitted full end caps embedded in opaque panels. Retained the front faces and complete metal returns, removing 1,122 hidden triangles across the blue venue (249,497 to 248,375). Typecheck and 49 arena tests passed. Browser comparisons of the graphite word, board and badge showed zero changed pixels per 1280 × 720 image. Six camera cuts matched the uncropped render, and the broadcast fixture fell from 61,453 to 60,859 triangles in 47 calls. Inspected the game at 1280 × 720 and 640 × 360. Next check which spectator surfaces can use the recovered budget.

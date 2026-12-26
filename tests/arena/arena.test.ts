@@ -496,6 +496,31 @@ describe('tournament venue', () => {
     }
   })
 
+  it('opens only the recessed side of each metal channel', () => {
+    const { batch, arena } = mount()
+    for (const name of ['apron-badge', 'board-MIZ', 'board-RUYE']) {
+      const { position, normal } = batch(name).geometry.attributes
+      let front = 0,
+        walls = 0
+      expect(position.count % 3).toBe(0)
+      for (let i = 0; i < normal.count; i += 3) {
+        const z = normal.getZ(i)
+        const depth = [0, 1, 2].map((j) => position.getZ(i + j))
+        if (z > 0.99) {
+          expect(Math.min(...depth)).toBeCloseTo(0.5)
+          front++
+        } else {
+          expect(z).toBeCloseTo(0)
+          expect(Math.max(...depth) - Math.min(...depth)).toBeCloseTo(1)
+          walls++
+        }
+      }
+      expect(front).toBeGreaterThan(0)
+      expect(walls).toBeGreaterThan(front)
+    }
+    arena.dispose!()
+  })
+
   it('insets each of six raised wordmarks 0.1 mm into the apron', () => {
     const { batch, arena } = mount()
     const labels = batch('apron-badge')

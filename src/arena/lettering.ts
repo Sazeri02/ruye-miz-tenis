@@ -1,4 +1,12 @@
-import { ExtrudeGeometry, MeshStandardMaterial, Path, Shape, Vector2 } from 'three'
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  ExtrudeGeometry,
+  MeshStandardMaterial,
+  Path,
+  Shape,
+  Vector2,
+} from 'three'
 
 // Dimensionless outlines of the physical channel letters. The R has a
 // punched counter. A common cap and baseline keep the distant strip legible.
@@ -115,7 +123,22 @@ export function channelLetters(word: 'MIZ' | 'RUYE' | 'RUYE MIZ') {
     offset += Math.max(...ring.map(([x]) => x)) + (letter === 'Y' ? 0.106 : 0.192)
     outlines.push(outline)
   }
-  return new ExtrudeGeometry(outlines, { bevelEnabled: false, depth: 1 }).center()
+  // The rear cap is recessed into the opaque supporting panel on every
+  // instance. Retain the faces and the full depth of the channel returns.
+  const solid = new ExtrudeGeometry(outlines, { bevelEnabled: false, depth: 1 }).center()
+  const position = solid.getAttribute('position')
+  const normal = solid.getAttribute('normal')
+  const xyz: number[] = [],
+    normals: number[] = []
+  for (let i = 0; i < position.count; i++) {
+    if (normal.getZ(i) < -0.99) continue
+    xyz.push(position.getX(i), position.getY(i), position.getZ(i))
+    normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
+  }
+  const shell = new BufferGeometry()
+  shell.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  shell.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  return shell
 }
 
 // Anchor the module pitch to the arena axes, independent of the word width.
