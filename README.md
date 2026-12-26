@@ -88,3 +88,12 @@ previous still history and requests a frame on the next available GPU slot.
 Multiple requests coalesce. It leaves the clock, score, and viewport unchanged.
 Observe the next `data-presented` attribute write for submission, even if the
 tick value has stayed the same.
+
+## Integrated release review
+
+After building the integrated release, run `npm run test:release`. This enables
+the QA, animation and native audio checks alongside the ordinary Vitest suite.
+It requires the host C++ compiler and a working Emscripten installation.
+Forward specific paths for diagnosis, for example
+`npm run test:release -- tests/characters/rally.test.ts tests/animation/sweep.test.ts`.
+A filtered pass covers only the named suites.
