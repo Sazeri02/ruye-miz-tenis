@@ -5,6 +5,7 @@ import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/cont
 import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
 import { rally } from './fixture'
+import { auditSurface } from './surface'
 
 // Vite resolves only the optional departments present in the checkout.
 interface Peer extends StudioModule {
@@ -46,6 +47,11 @@ const standIn = athletes ? undefined : rally(scene, true)
 const cloth = standIn?.module ?? createModule(ctx)
 const shirt = standIn?.shirt ?? scene.getObjectByName('athlete-0')?.getObjectByName('jersey')
 if (!(shirt instanceof Mesh)) throw new Error('Missing jersey')
+const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
+const audits = args.has('audit') && athletes
+  ? [shirt, shorts].filter((m): m is Mesh => m instanceof Mesh).map(mesh => ({
+    name: mesh.name, audit: auditSurface(mesh),
+  })) : []
 const hidden = scene.getObjectByName('athlete-1')
 if (hidden) hidden.visible = false
 const impacts = [0.52, 1.2, 1.64, 2.08]
@@ -70,6 +76,7 @@ function advance() {
     athletes?.frame?.(state, dt, 0)
     cloth.frame!(state, dt, 0)
   }
+  for (const { audit } of audits) audit.sample()
   const v = (shirt as Mesh).geometry.getAttribute('position').array
   initial ??= Float32Array.from(v)
   for (let i = 0; i < v.length; i += 3) {
@@ -87,6 +94,11 @@ function draw() {
   renderer.render(scene, camera)
   const source = athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'
+  if (audits.length) {
+    const reports = audits.map(({ name, audit }) => ({ name, ...audit.report() }))
+    canvas.dataset.audit = JSON.stringify(reports)
+    output.textContent += ' · reversed ' + reports.reduce((n,r) => n+r.reversed, 0)
+  }
   canvas.dataset.frame = String(step-1)
 }
 function resize() {

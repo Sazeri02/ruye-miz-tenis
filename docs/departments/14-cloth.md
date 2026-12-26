@@ -232,3 +232,17 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     with 10.63 mm peak sleeve displacement. Exterior clearance stayed
     above 4.0 mm in the isolated arm run. Build and 23 tests passed.
     Next, make the orientation audit reproducible with moving peers.
+
+18. Added an optional CPU-skinned face audit to the actual Vite
+    inspection page. With characters and animation available, open
+    `/tests/cloth/?audit&angle=164&frame=180` at 960 × 540 and read
+    `canvas.dataset.audit`. Both reference and moved geometry receive
+    the same bone transforms. A reversed face has a negative normal
+    dot product. A collapsed face falls below 10% of the original
+    posed area. This diagnostic adds CPU work only to the test page.
+    On b2f6355 and 98148d9 the inspection found 28 jersey reversals
+    in 460,464 triangle samples and one shorts reversal in 234,576.
+    The 30° and 164° views showed continuous piping but did not resolve
+    all subpixel folds. Twenty-four tests and build passed. Next,
+    constrain the two affected triangles on the jersey bottom edge
+    and check the blended thigh-to-hip transition.

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { LatheGeometry, Mesh, Vector2, Vector3 } from 'three'
+import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Mesh, Vector2, Vector3 } from 'three'
 import { bindGarment } from '../../src/cloth'
+import { auditSurface } from './surface'
 
 // The inward return and piping on a turned cuff are only millimetres
 // apart. This is deliberately coarser around the arm than along the seam.
@@ -58,4 +59,19 @@ it.each(['full','distant'] as const)('keeps narrow piping together under %s reve
   expect(peak).toBeGreaterThan(0.005)
   expect(separations).toBe(0)
   kit.dispose()
+})
+
+it('detects reversed winding and collapsed triangles separately after deformation', () => {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new Float32BufferAttribute([
+    0,0,0, 1,0,0, 0,1,0,
+    0,0,0, 1,0,0, 0,1,0,
+  ], 3))
+  const audit = auditSurface(new Mesh(geometry))
+  audit.sample()
+  expect(audit.report()).toMatchObject({ checked: 2, reversed: 0, collapsed: 0 })
+  geometry.getAttribute('position').setY(2, -1)
+  geometry.getAttribute('position').setY(5, 0.02)
+  audit.sample()
+  expect(audit.report()).toMatchObject({ checked: 4, reversed: 1, collapsed: 1 })
 })
