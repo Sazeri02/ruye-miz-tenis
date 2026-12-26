@@ -8,9 +8,11 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  Group,
   WebGLRenderer,
 } from 'three'
 import { strokes, type Stroke } from '../../src/animation'
+import { swing } from './trajectory'
 import { fixture } from './fixture'
 
 const { scene, animation, state, frame } = fixture()
@@ -63,9 +65,17 @@ const handle = new Mesh(
   new CylinderGeometry(0.019, 0.019, 0.13, 12),
   new MeshStandardMaterial({ color: 0xc68855 }),
 )
+handle.rotation.x = Math.PI / 2
 handle.position.z = 0.13
 paddle.add(handle)
-scene.add(paddle)
+const blade = new Group()
+blade.add(paddle)
+scene.add(blade)
+const shoulders = new Mesh(new CapsuleGeometry(0.072, 0.35), kit)
+shoulders.rotation.z = Math.PI / 2
+rig.chest.add(shoulders)
+rig.neck.add(new Mesh(new CapsuleGeometry(0.056, 0.105), skin))
+
 const stroke = document.querySelector<HTMLSelectElement>('#stroke')!
 const view = document.querySelector<HTMLSelectElement>('#view')!
 const tick = document.querySelector<HTMLInputElement>('#tick')!
@@ -76,7 +86,9 @@ function draw() {
   const action = stroke.value as Stroke
   rig.motion.reset()
   animation.cue(0, action, 240, 0)
-  paddle.position.copy(state.players[0].paddle)
+  swing(state.players[0], action, f)
+  blade.position.copy(state.players[0].paddle)
+  blade.quaternion.copy(state.players[0].rotation)
   frame(f)
   const a = view.value === 'side' ? Math.PI / 2 : view.value === 'rear' ? Math.PI - 0.32 : 0.23
   camera.position.set(Math.sin(a) * 2.9, 1.26, 2 - Math.cos(a) * 2.9)

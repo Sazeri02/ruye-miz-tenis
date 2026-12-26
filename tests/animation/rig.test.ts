@@ -1,3 +1,4 @@
+import { swing } from './trajectory'
 import { it, expect } from 'vitest'
 import { Vector3, Quaternion } from 'three'
 import { HZ } from '../../src/contracts'
@@ -95,4 +96,24 @@ it('handles folded, unreachable and collinear targets without invalid rotations'
     expect(arm.proximal.length()).toBeCloseTo(1, 9)
     expect(arm.distal.length()).toBeCloseTo(1, 9)
   }
+})
+
+it('tracks six scripted moving paddle paths throughout the swing', () => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  const errors: Record<string, number> = {}
+  for (const stroke of Object.keys(strokes) as Stroke[]) {
+    animation.cue(0, stroke, HZ, 0)
+    errors[stroke] = 0
+    for (let i = 0; i < 2 * HZ; i++) {
+      swing(state.players[0], stroke, i)
+      frame(i)
+      errors[stroke] = Math.max(
+        rig.gripError,
+        errors[stroke],
+        rig.rightArm.end.getWorldPosition(new Vector3()).distanceTo(rig.gripTarget),
+      )
+    }
+  }
+  expect(errors).toEqual(Object.fromEntries(Object.keys(strokes).map((k) => [k, expect.closeTo(0, 6)])))
 })

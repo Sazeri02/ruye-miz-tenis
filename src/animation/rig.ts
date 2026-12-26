@@ -48,6 +48,45 @@ export class PlayerRig {
   readonly #target = new Vector3()
   readonly #pole = new Vector3()
   readonly #rotation = new Quaternion()
+  readonly #shoulder = new Vector3()
+  readonly #reach = new Vector3()
+  readonly #tilt = new Quaternion()
+
+  // Rotate the upper body around the pelvis on the shortest arc needed
+  // to approach the handle. The scapula supplies the last few centimetres.
+  #extend(chest: Vector3, q: Quaternion) {
+    const arm = this.rightArm
+    const hips = this.hips.position
+    const shoulder = this.#shoulder.set(0.192, 0, 0).applyQuaternion(q).add(chest).sub(hips)
+    const reach = this.#reach.subVectors(this.gripTarget, hips)
+    const limit = arm.solve.upper + arm.solve.lower - 0.02
+    const distance = shoulder.distanceTo(reach)
+    arm.top.position.set(0.192, 0, 0)
+    if (distance <= limit) return
+    const a = shoulder.length(),
+      b = reach.length()
+    const allowable = Math.acos(
+      Math.max(-1, Math.min(1, (a * a + b * b - limit * limit) / (2 * a * b))),
+    )
+    const bend = Math.max(0, Math.min(0.34, shoulder.angleTo(reach) - allowable))
+    const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
+    tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
+    chest.sub(hips).applyQuaternion(tilt).add(hips)
+    q.premultiply(tilt)
+    const local = this.#rotation
+      .copy(this.hips.quaternion)
+      .invert()
+      .multiply(tilt)
+      .multiply(this.hips.quaternion)
+    this.spine.position.applyQuaternion(local)
+    this.spine.quaternion.premultiply(local)
+    reach
+      .subVectors(this.gripTarget, chest)
+      .applyQuaternion(local.copy(q).invert())
+      .sub(arm.top.position)
+    const slide = Math.min(0.055, Math.max(0, reach.length() - limit))
+    arm.top.position.addScaledVector(reach.normalize(), slide)
+  }
 
   constructor(side: Side) {
     this.side = side
@@ -87,6 +126,7 @@ export class PlayerRig {
     const lean = -0.34 - action.compression * 1.4
     this.hips.position.set(action.shift, 0.84 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
     this.chest.rotation.set(-0.07, action.yaw * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
@@ -97,6 +137,18 @@ export class PlayerRig {
       .add(this.hips.position)
     q.multiply(this.chest.quaternion)
     const target = this.#target
+    // Snapshot paddle is the blade centre. The handle runs down local Y.
+    const face = this.#face
+      .copy(this.root.quaternion)
+      .invert()
+      .multiply(this.#rotation.copy(player.rotation))
+      .normalize()
+    this.gripTarget.set(0, -0.13, 0).applyQuaternion(face)
+    target.subVectors(player.paddle, player.position)
+    target.x *= direction
+    target.z *= direction
+    this.gripTarget.add(target)
+    this.#extend(chest, q)
     target.subVectors(state.ball.position, player.position)
     target.x *= direction
     target.z *= direction
@@ -109,17 +161,6 @@ export class PlayerRig {
     this.neck.quaternion.copy(q).invert().multiply(this.#rotation.setFromAxisAngle(yAxis, gaze))
     this.head.quaternion.setFromAxisAngle(xAxis, pitch)
 
-    // Snapshot paddle is the blade centre. The handle runs down local Y.
-    const face = this.#face
-      .copy(this.root.quaternion)
-      .invert()
-      .multiply(this.#rotation.copy(player.rotation))
-      .normalize()
-    this.gripTarget.set(0, -0.13, 0).applyQuaternion(face)
-    target.subVectors(player.paddle, player.position)
-    target.x *= direction
-    target.z *= direction
-    this.gripTarget.add(target)
     target.copy(this.gripTarget)
     this.#pole.set(0.63, -1, 0.48 + action.elevation)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
