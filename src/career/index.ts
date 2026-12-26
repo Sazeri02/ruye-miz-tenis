@@ -258,12 +258,9 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       if (serving) {
         if (command.power > .40) command.power = .40 + (command.power - .40) * drive
       } else command.power *= drive
-      // Negative service trim first opens the blade before it produces
-      // backspin. Keep that neutral region and scale the extra brush.
-      const brush = 0.7 + 0.3 * spin / 99
-      if (serving && command.spin < 0) {
-        if (command.spin < -.80) command.spin = -.80 + (command.spin + .80) * brush
-      } else command.spin *= brush
+      // Native service contact supplies the neutral blade pitch. Rate
+      // the signed brush equally on either side of zero.
+      command.spin *= 0.7 + 0.3 * spin / 99
       // Service targets are absolute. Pulling wide serves towards the
       // server can move a cross-court ball back over the centre line.
       if (!serving) {

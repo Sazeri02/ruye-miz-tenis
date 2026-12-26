@@ -23,14 +23,14 @@ try {
     await page.locator('.draw-details').waitFor()
     await click('Play match')
     const report = await page.evaluate(async style => {
-      const { careerFor } = await import('/src/career/index.ts')
+      const { careerFor, createModule } = await import('/src/career/index.ts')
       const career = careerFor(document.querySelector('#app'))
       const engine = await (await import('/src/app/engine.ts')).loadEngine()
       const { commandFor, profiles } = await import('/src/controls/commands.ts')
       const { engineSeed, attributes } = career.active
       const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, serve: false, swing: false }
       const { PlayerInput } = await import('/src/controls/input.ts')
-      function trial(input, applyRatings, move) {
+      function trial(input, applyRatings, move, player = career) {
         let start = engine.reset(engineSeed)
         if (move !== undefined) {
           const sideStep = { ...idle, moveX: move, moveZ: -.35 }
@@ -38,7 +38,7 @@ try {
         }
         const cmd = commandFor(input, start)
         if (!cmd.serve) throw Error('Expected near-side server')
-        if (applyRatings) career.input(cmd, start)
+        if (applyRatings) player.input(cmd, start)
         const touch = cmd.aimZ > .54 && cmd.power < .40
         let rpm = null
         let first = false
@@ -133,6 +133,30 @@ try {
           })
         }
         report.setup = setup
+        // Spin practice should affect both directions of analogue trim.
+        // Use a second in-memory player on the exact same native seed.
+        const trained = createModule({})
+        trained.start({ name: 'Sia', style: 'balanced', hand: 'right' })
+        trained.trainPlan(['spin', 'rest'])
+        trained.beginMatch()
+        const practice = { improved: 0, neutral: 0, samples: 0 }
+        for (const trim of [-1, -.8, -.6, -.4, -.2, 0, .2, .4, .6, .8, 1]) {
+          for (const y of [-1, 0, 1]) for (const ms of [0, 240, 360]) {
+            const pad = new PlayerInput()
+            pad.analog('gamepad', { x: 0, y: 0 }, { x: 0, y }, trim, 0)
+            pad.button('gamepad', 'serve', 'serve', true, 0)
+            pad.button('gamepad', 'serve', 'serve', false, ms)
+            const sample = pad.sample(ms)
+            const a = trial(sample, true, 0)
+            const b = trial(sample, true, 0, trained)
+            practice.samples++
+            if (a.rpm === null || b.rpm === null || a.depth === null || b.depth === null) continue
+            if (trim === 0 && a.rpm === b.rpm) practice.neutral++
+            if (trim && a.rpm * b.rpm > 0 && Math.abs(a.rpm) < Math.abs(b.rpm)) practice.improved++
+          }
+        }
+        trained.dispose()
+        report.practice = practice
       }
       return report
     }, style)
@@ -148,6 +172,7 @@ try {
       assert.equal(report.placement.crossed, 0)
       assert.ok(report.placement.maxDriftMm <= 10)
       assert.deepEqual(report.setup, { samples: 8, maxDriftMm: 0 })
+      assert.deepEqual(report.practice, { improved: 90, neutral: 9, samples: 99 })
     }
     await page.close()
   }

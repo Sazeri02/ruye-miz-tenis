@@ -66,7 +66,7 @@ it('a held serve has the same target and charge as its release in the same frame
   career.dispose!()
 })
 
-it('preserves the neutral blade adjustment while training improves extreme spin', () => {
+it('preserves a neutral blade while spin practice strengthens both signs of trim', () => {
   function trims(drill: 'spin' | 'rest') {
     const career = createModule({} as StudioContext)
     career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
@@ -86,7 +86,9 @@ it('preserves the neutral blade adjustment while training improves extreme spin'
   expect(trained[200]).toBeGreaterThan(base[200])
   for (let i = 1; i <= 200; i++) {
     expect(trained[i]).toBeGreaterThan(trained[i - 1])
-    if (i >= 20 && i <= 100) expect(trained[i]).toBe((i - 100) / 100)
+    expect(Math.abs(trained[i])).toBeCloseTo(Math.abs(trained[200 - i]), 12)
+    if (i !== 100) expect(Math.abs(trained[i])).toBeGreaterThan(Math.abs(base[i]))
+    else expect(trained[i]).toBe(0)
   }
 })
 
