@@ -596,3 +596,15 @@ The isolated native, audio, contract and test files from unmodified
 a079f7d produced the same mismatch without design code. No audio files
 changed here. Next, measure attainable intermediate challenges between
 a first attempt and full mastery in normal match sequences.
+
+## Practice milestones 1 · Normal match sequences
+
+The receive tests show deliberate placements are possible, but ordinary
+rallies may offer little feedback on the way to a first pass. Replay all
+72 native CPU match traces separately for each drill. Start the next block
+at the point boundary. Out of 600 completed blocks per drill there were
+five depth passes, zero touch and one switch. Only 70 of 528 repeat touch
+blocks beat an earlier personal best. All counts and error partitions
+matched. These CPU policies do not aim for the drill. Treat the results
+as incidental performance. Next, test intermediate milestones without
+changing any pass or mastery threshold.
