@@ -1,3 +1,4 @@
+import { stampCoverage } from './ball';
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace,
 } from 'three';
@@ -78,7 +79,7 @@ function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number
 
 export function bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
   // Equirectangular eye UVs cover twice as much longitude as latitude.
-  const width = kind === 'eye' ? size * 2 : size;
+  const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
   const color = new Uint8Array(width * size * 4);
   const relief = kind === 'eye' ? null : new Uint8Array(color.length);
   for (let y = 0; y < size; y++) {
@@ -144,10 +145,17 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
           value = 250 + 6 * grain + 3 * patch;
           rough = 0.92 + 0.08 * grain + 0.05 * patch;
           break;
-        case 'ball':
-          value = 252 + 5 * grain;
-          rough = 0.96 + 0.07 * grain;
+        case 'ball': {
+          const lat = Math.PI * (v - 0.5);
+          const seam = 1 - ramp(0, 0.014, Math.abs(lat));
+          const ink = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 0 :
+            stampCoverage(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat), Math.PI / size);
+          value = 252 + 5 * grain - 6 * seam - 194 * ink;
+          warmth = -7 * ink;
+          height = 0.61 * grain + 0.16 * seam;
+          rough = 0.96 + 0.07 * grain - 0.12 * ink;
           break;
+        }
       }
       color[i] = byte(value + warmth);
       color[i + 1] = byte(value);

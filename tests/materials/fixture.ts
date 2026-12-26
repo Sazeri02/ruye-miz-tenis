@@ -25,14 +25,15 @@ rim.position.set(2, 3, -4);
 scene.add(key, rim, new HemisphereLight(0xe6f1ff, 0xd6aea0, 1.17));
 const module = createModule({ canvas, root, scene, camera, renderer }, { quality });
 const sphere = new SphereGeometry(0.93, 96, 64);
-if (params.get('view') === 'gear') {
+const view = params.get('view') ?? 'swatches';
+if (['gear', 'play', 'replay'].includes(view)) {
   renderer.shadowMap.enabled = true;
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -0.24, right: 0.24, top: 0.24, bottom: -0.24 });
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00035;
-  equipment(scene, camera, module);
+  equipment(scene, camera, module, view, Number(params.get('spin') || 0));
 } else surfaces.forEach((surface, i) => {
   const mesh = new Mesh(sphere, materialsFor(scene).get(surface));
   mesh.position.set((i % 5 - 2) * 2.16, i < 5 ? 1.08 : -1.08, 0);

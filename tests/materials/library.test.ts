@@ -27,7 +27,7 @@ describe('surface library', () => {
       }
     }
     const bytes = [...maps].reduce((n, map) => n + map.image.data.byteLength, 0);
-    expect(bytes).toBe({ low: 32768, medium: 393216, high: 1572864 }[quality]);
+    expect(bytes).toBe({ low: 32768, medium: 622592, high: 2490368 }[quality]);
     expect(library.get('hair') instanceof MeshPhysicalMaterial).toBe(quality === 'high');
     library.dispose();
   });
@@ -124,5 +124,21 @@ it('keeps grain contrast across the handle stronger than along its length', () =
     }
   }
   expect(across).toBeGreaterThan(along * 2);
+  lib.dispose();
+});
+
+it.each(['medium', 'high'] as const)('bounds the %s ball print to a small front patch', quality => {
+  const lib = createMaterialLibrary({ quality });
+  const { width, height, data } = (lib.get('ball').map as DataTexture).image;
+  let dark = 0;
+  for (let i = 0; i < width * height; i++) {
+    if (data[4 * i] > 180) continue;
+    dark++;
+    expect(Math.abs((i % width) / width - 0.25)).toBeLessThan(0.05);
+    expect(Math.abs(Math.floor(i / width) / height - 0.5)).toBeLessThan(0.075);
+  }
+  expect(dark / (width * height)).toBeGreaterThan(0.001);
+  expect(dark / (width * height)).toBeLessThan(0.005);
+  expect(lib.get('ball').map!.repeat.x).toBe(1);
   lib.dispose();
 });

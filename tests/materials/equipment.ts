@@ -6,7 +6,7 @@ import type { MaterialLibrary } from '../../src/materials';
 import { TABLE } from '../../src/contracts';
 
 /** A small physical-scale fixture. Components have unit UV islands. */
-export function equipment(scene: Scene, camera: PerspectiveCamera, lib: MaterialLibrary) {
+export function equipment(scene: Scene, camera: PerspectiveCamera, lib: MaterialLibrary, view: string, spin: number) {
   const paddle = new Group();
   const blade = new CylinderGeometry(0.076, 0.076, 0.006, 96);
   const sheet = new CylinderGeometry(0.0755, 0.0755, 0.0035, 96);
@@ -43,5 +43,14 @@ export function equipment(scene: Scene, camera: PerspectiveCamera, lib: Material
   camera.near = 0.01;
   camera.position.set(-0.035, 0.37, 0.344);
   camera.lookAt(0, 0, 0);
+  if (view === 'replay') {
+    camera.position.copy(ball.position).addScalar(0.081);
+    camera.lookAt(ball.position);
+  } else if (view === 'play') {
+    camera.position.set(0.4, 1.18, 3.6);
+    camera.lookAt(0, 0, 0);
+  }
+  ball.lookAt(camera.position);
+  ball.rotateY(spin);
   camera.updateProjectionMatrix();
 }

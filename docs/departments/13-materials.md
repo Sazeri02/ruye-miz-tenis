@@ -32,3 +32,7 @@ On 188a634 the isolated sweat sphere centre was RGB (91,96,103) over (32,39,50),
 ## Iteration 4 · paddle and handle
 
 On 6efb397 the wood resembled equally spaced bands and stock box UVs placed side grain across the handle. Added a physical-scale equipment fixture, a continuous lengthwise grip UV direction, separate dark veneers, shadow reception and a wandering grain field with elongated vessels. The `?view=gear` front and side captures show lengthwise fibers on both grip faces and distinguishable laminated layers. The test requires average transverse albedo differences above twice the longitudinal differences. Ten tests, build, root smoke check and 30/30 WebGL samples passed. The ball still lacks a visible orientation cue for spin in a replay. Address that next.
+
+## Iteration 5 · rotating ball
+
+On dc0b75d the near-uniform ball provided no obvious indication of rotation. A small original stroke-based 40+ size mark and subtle seam now follow the spherical UVs on medium/high. Low remains unmarked. The WebGL `?view=replay` and `?view=replay&spin=0.75` views show the mark moving from centre toward the right edge without a duplicate on the reverse. In `?view=play` the ball remains a bright silhouette. The test limits dark coverage to 0.1–0.5% of the equirectangular map. Twelve tests, build, root smoke check and 30/30 WebGL samples passed. Base texture totals are 32,768 / 622,592 / 2,490,368 bytes. Next, assess the cost of those larger maps and the textile's disappearing weave.

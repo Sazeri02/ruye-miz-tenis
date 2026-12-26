@@ -26,7 +26,7 @@ const recipes: Record<Surface, Recipe> = {
   eye:     { color: 0xffffff, roughness: 0.18, bump: 0,    repeat: [1, 1] },
   rubber:  { color: 0xbf1626, roughness: 0.59, bump: 0.06, repeat: [4, 4] },
   wood:    { color: 0xe0af72, roughness: 0.55, bump: 0.12, repeat: [2, 1] },
-  ball:    { color: 0xf9f7ef, roughness: 0.46, bump: 0.02, repeat: [2, 1] },
+  ball:    { color: 0xf9f7ef, roughness: 0.46, bump: 0.02, repeat: [1, 1] },
   table:   { color: 0x174e72, roughness: 0.67, bump: 0.03, repeat: [14, 25] },
   floor:   { color: 0x963b48, roughness: 0.72, bump: 0.09, repeat: [20, 40] },
   textile: { color: 0x2467af, roughness: 0.91, bump: 0.24, repeat: [20, 16] },
@@ -92,7 +92,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     } else if (quality !== 'low' || kind === 'eye') {
       let maps = textures.get(kind);
       if (!maps) {
-        const size = kind === 'eye'
+        const size = kind === 'eye' || kind === 'ball'
           ? { low: 64, medium: 128, high: 256 }[quality]
           : quality === 'high' ? 128 : 64;
         maps = bakeSurface(kind, size, seed, recipe.repeat);
