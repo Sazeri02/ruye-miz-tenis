@@ -1235,3 +1235,19 @@ grids passed. The phase grid approached from above the tabletop.
 An additional probe approaching from outside while rising found a
 missed early grazing contact. Next, bracket that first inward root
 even when the ball is already descending again by the end of the step.
+
+## Boundary 8 · Earlier rising contact
+
+Starting 0.5 mm outside the baseline and 2 µm below the plane for
+a flat contact, at 10 m/s inward and 0.015 m/s upward, the solver
+reported a late face hit at 2.919434 ms. The actual first contact
+was on the rim at 0.024414 ms. The original search assumed a single
+minimum. Split the query at the upward velocity reversal for possible
+entries from outside, preserving the clock and the original path.
+
+Independent vacuum distance roots cover both signs at the end,
+sideline and corner. All 36 early and 36 late cases agreed within
+1.57e-13 s on GCC and Wasm. Both release builds and grids passed.
+A related spinning trajectory into the tape makes a similar reversal
+perpendicular to the mesh, which still selected a late mesh contact
+at 2.355 ms instead of the tape at 0.055 ms. Next, cover net entry.

@@ -82,7 +82,7 @@ struct Hit {
 // for first contact. Endpoints alone can both be outside a crossed collider.
 // Projection onto the finite rectangle includes cylindrical rims and corners.
 template<class Path>
-inline Hit sweep(State start, State end, double dt, const Air& air,
+inline Hit sweepSpan(State start, State end, double dt, const Air& air,
                  const Rectangle& rect, bool isTable, const Path& path) {
     if (!rect.overlaps(start.position, end.position, radius + 0.001)) return {};
     if (isTable && start.position.y < tableY) return {}; // no legal underside bounce
@@ -143,6 +143,30 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     const auto point = rect.nearest(at.position);
     auto kind = isTable ? Impact::Table : (point.y == netY ? Impact::Tape : Impact::Net);
     return {t, kind, n, point + n*(radius+separation)};
+}
+
+// A ball rising in from outside can clip the rim before reaching
+// its apex, separate, then approach the face again within one step.
+// An inward final velocity alone cannot exclude the earlier hit.
+template<class Path>
+inline Hit sweep(State start, State end, double dt, const Air& air,
+                 const Rectangle& rect, bool isTable, const Path& path) {
+    if (isTable && start.velocity.y>0 && end.velocity.y<0 &&
+        start.position.y>=tableY && start.position.y<tableY+radius &&
+        (std::abs(start.position.x)>halfWidth || std::abs(start.position.z)>halfLength) &&
+        rect.overlaps(start.position,end.position,radius+.001)) {
+        double lo = 0, hi = dt;
+        for (int i=0; i<36; ++i) {
+            const double mid = (lo+hi)*.5;
+            if (path(mid).velocity.y>0) lo = mid;
+            else hi = mid;
+        }
+        if (lo>0) {
+            const auto first = sweepSpan(start,path(lo),lo,air,rect,true,path);
+            if (first.time<=lo) return first;
+        }
+    }
+    return sweepSpan(start,end,dt,air,rect,isTable,path);
 }
 
 inline void resolve(State& b, Vector n, Surface surface) {

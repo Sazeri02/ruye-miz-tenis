@@ -438,6 +438,53 @@ void rimPhases() {
     assert(samples>11000 && peakPosition<2e-5 && peakVelocity<.001);
 }
 
+void risingEntry() {
+    Model vacuum{};
+    vacuum.air.density = 0;
+    double peak = 0;
+    int early = 0, late = 0;
+    constexpr double vy = .015, below = 2e-6;
+    for (double v : {8.,10.,16.}) for (double enter : {.00005,.0001,.00015,.0002}) {
+        // Analytic vacuum path in the radial/vertical section.
+        // Squared distance is strictly convex until crossing the line.
+        const auto h = [&](double t) {return radius-below+t*(vy-.5*gravity*t);};
+        double lo = 0, hi = enter;
+        for (int i=0; i<52; ++i) {
+            const auto t = .5*(lo+hi);
+            if (h(t)*(vy-gravity*t)<v*v*(enter-t)) lo = t;
+            else hi = t;
+        }
+        const auto intersects = [&](double t) {
+            return std::hypot(v*(enter-t),h(t))<radius;
+        };
+        const bool rim = intersects(hi);
+        if (rim) {
+            lo = 0;
+            for (int i=0; i<52; ++i) {
+                const double mid = .5*(lo+hi);
+                if (intersects(mid)) hi = mid;
+                else lo = mid;
+            }
+        }
+        const double time = rim ? hi : (vy+std::sqrt(vy*vy-2*gravity*below))/gravity;
+        for (int kind=0; kind<3; ++kind) for (double sign : {-1.,1.}) {
+            const Vector axis = kind==0 ? Vector{sign,0,0} : kind==1 ? Vector{0,0,sign}
+                                                        : Vector{sign*std::sqrt(.5),0,std::sqrt(.5)};
+            const Vector base = kind==0 ? Vector{sign*halfWidth,tableY,.5}
+                              : kind==1 ? Vector{0,tableY,sign*halfLength}
+                                        : Vector{sign*halfWidth,tableY,halfLength};
+            State b{base+axis*(v*enter)+Vector{0,h(0),0},Vector{0,vy,0}-axis*v,{}};
+            const auto r = advance(b,vacuum);
+            assert(!r.exhausted && r.count && r.contacts[0].kind==Impact::Table);
+            peak = std::max(peak,std::abs(r.contacts[0].seconds-time));
+            if (rim) ++early;
+            else ++late;
+        }
+    }
+    std::printf("Rising entry %d early and %d late, max error %.4g s\n",early,late,peak);
+    assert(early>0 && late>0 && peak<1e-10);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -630,6 +677,7 @@ int main() {
     nearEdgeRebound();
     spunEscape();
     rimPhases();
+    risingEntry();
     changingSlip();
     recapture();
     curvedSupport();
