@@ -122,6 +122,15 @@ with sync_playwright() as pw:
     expect(page.get_by_role("button", name="Base spin")).to_have_attribute("aria-pressed", "true")
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX < -0.7")
     page.set_viewport_size({"width": 320, "height": 568})
+    place = page.get_by_label("Tap to set placement")
+    expect(place).to_have_attribute("aria-description", "Left, deep")
+    axes = json.loads(page.locator("pre").inner_text())
+    dot = place.evaluate("e => ['--aim-x','--aim-y'].map(k=>parseFloat(e.style.getPropertyValue(k)))")
+    assert abs(dot[0] - (50 + 40 * axes["aimX"])) < 0.001
+    assert abs(dot[1] - (50 + 38 * axes["aimZ"])) < 0.001
+    place.tap()
+    expect(place).to_have_attribute("aria-description", "Centre, middle distance")
+    expect(page.locator(".tt-touch-target")).to_have_count(0)
     # Browser API double. Check the integrated polling path without physical hardware.
     page.evaluate("""() => {
         window.pad = { index: 0, id: 'test', mapping: 'standard', connected: true,

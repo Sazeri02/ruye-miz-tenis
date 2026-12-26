@@ -1,5 +1,5 @@
 import styles from './touch.css?inline';
-import type { PlayerInput, Shot, Stick } from './input';
+import { shapeAim, type PlayerInput, type Shot, type Stick } from './input';
 
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
 export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
@@ -47,6 +47,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const spinButtons: HTMLButtonElement[] = [];
   const tap = input.tuning.trigger === 'press';
   const aimPad = doc.createElement('button');
+  let renderedAim: Stick | undefined;
   if (tap) {
     aimPad.className = 'tt-touch-place';
     aimPad.textContent = 'Place';
@@ -107,9 +108,19 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       held.style.setProperty('--aim-x', 50 + 36 * aim.x + '%');
       held.style.setProperty('--aim-y', 50 - 33 * aim.y + '%');
     }
-    if (tap) {
-      const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
-      aimPad.style.backgroundImage = 'radial-gradient(circle at ' + x + '% ' + y + '%, #6ae0d4 5px, transparent 6px)';
+    if (tap && renderedAim !== aim) {
+      renderedAim = aim;
+      // Display this surface's selected target after dead zone, response
+      // curve and margin. Keep the neutral label clear of the marker.
+      const shaped = shapeAim(aim.x, aim.y, input.tuning);
+      const scale = 1 - input.tuning.margin;
+      const x = shaped.x * scale, y = shaped.y * scale;
+      aimPad.classList.toggle('tt-touch-target', !!(x || y));
+      aimPad.style.setProperty('--aim-x', 50 + x * 40 + '%');
+      aimPad.style.setProperty('--aim-y', 50 - y * 38 + '%');
+      const width = x < -0.1 ? 'Left' : x > 0.1 ? 'Right' : 'Centre';
+      const depth = y < -0.1 ? 'short' : y > 0.1 ? 'deep' : 'middle distance';
+      aimPad.setAttribute('aria-description', width + ', ' + depth);
     }
     spinButtons.forEach((button, i) => {
       const selected = trim === i - 1;
