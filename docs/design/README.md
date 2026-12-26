@@ -41,7 +41,9 @@ A playable feed begins when a far serve or stroke bounces on the near half. Eval
 the first bounce after the near player's stroke. Use world coordinates in metres
 for the returned target. No visible target is necessary if guidance is off.
 Each block has ten chances. Depth needs seven hits in the deep central zone.
-Touch needs six first bounces within 48 cm of the net. Switch needs five deep
+Touch needs six first bounces within 68 cm of the net to start, then six within
+48 cm to confirm mastery. A missed confirmation returns to the wider target
+until mastery. The target stays fixed during a block. Switch needs five deep
 alternating corner hits, at least two per side and at least one pair of consecutive
 hits. Mirror the starting side for left-handed players. A switch miss still advances the target. These drills test placement only.
 
@@ -101,3 +103,34 @@ the near player's view. At completion, return a direction and median distance
 in centimetres only with at least three examples in a strict majority of
 off-target landings. A tie gives no directional claim. Do not confuse missing
 the ball or hitting the net with a measured placement error.
+
+## Native placement sweep
+
+After integration of the six native departments, build this optional calibration
+from the repository root. Files below `build/` are local and disposable.
+
+```sh
+mkdir -p build/design
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/{engine,ball,paddle,biomech,ai,match}/src/*.cpp tests/design/native.cpp -o build/design/sweep
+build/design/sweep -0.5 > build/design/left
+build/design/sweep 0 > build/design/centre
+build/design/sweep 0.5 > build/design/right
+node tests/design/native.mjs build/design/left build/design/centre build/design/right
+```
+
+This samples one opening per reset, seed zero, stationary near player, power
+0.55 on serve and a single return command. Sweep nine aims, five spins, eleven
+powers and thirteen swing times. Count the first playable return through the
+public event hook. If the opponent or return timing changes, check pending
+outcomes before interpreting the results. This experiment compares targets
+under identical attempts. It does not estimate a human player's success rate.
+
+| Service aim X | Landed | Touch at 68 cm | Touch at 48 cm | Left target | Right target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| −0.5 | 1,267 | 211 | 24 | 254 | 439 |
+| 0 | 1,013 | 165 | 11 | 4 | 508 |
+| +0.5 | 516 | 59 | 14 | 293 | 4 |
+
+The serve can open a different return angle. The switch drill's `openingCue`
+is an optional hint before serving, only when practice guidance is on.
+Do not change controls automatically. Keep both targets symmetrical.

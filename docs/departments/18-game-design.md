@@ -97,3 +97,16 @@ touch and suppress advice with insufficient evidence. The revised traces returne
 touch and no suggestion respectively. A third trace counted all 18 short feeds
 without a miss and suggested switching. All 33 tests, build and browser fixture
 passed. Next, replay a native trace to check observer assumptions.
+
+## 10 · Validate against real native trajectories
+
+Combined read-only native sources in an isolated fixture. Tested engine cb1ad35,
+ball c132d71, paddle e0a4351, biomechanics b5911dd, AI 4252015, match c0eea4b
+and contracts f2385f6. No sibling code is committed here. In 19,305 rallies
+2,796 first returns landed. Only 49 reached the 48 cm touch zone. The new
+68 cm opening block admits 435 while keeping 48 cm for confirmation.
+Centre serves produced four left targets, rightward serves 293. Offer serve
+setup cues and keep the same physical target. No pending returns at 800 ticks.
+The neutral rerun matched byte for byte. All 35 tests, build and browser fixture
+passed. Next, evaluate the gap between landing on an edge and the reported
+ball centre, using table events rather than inferring legality.

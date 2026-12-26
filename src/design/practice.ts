@@ -5,6 +5,7 @@ import type { DesignSettings } from './balance'
 
 export const drills = ['depth', 'touch', 'switch'] as const
 export type Drill = (typeof drills)[number]
+export type Challenge = 'build' | 'confirm'
 export type Result = 'target' | 'outside' | 'miss' | 'fault'
 export interface Target {
   /** World X and Z limits of a rectangle on the far half, in metres. */
@@ -23,10 +24,10 @@ const plans = {
 } as const
 const blockSize = 10
 
-export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness']): Target {
+export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness'], challenge: Challenge = 'build'): Target {
   switch (drill) {
     case 'depth': return { minX: -0.52, maxX: 0.52, minZ: -end, maxZ: -0.81 }
-    case 'touch': return { minX: -side, maxX: side, minZ: -shortZoneM, maxZ: 0 }
+    case 'touch': return { minX: -side, maxX: side, minZ: challenge === 'confirm' ? -shortZoneM : -0.68, maxZ: 0 }
     case 'switch': {
       const right = (attempt % 2 === 0) === (hand === 'right')
       return { minX: right ? 0.19 : -side, maxX: right ? side : -0.19, minZ: -end, maxZ: -0.72 }
@@ -39,12 +40,12 @@ export function insideTarget(target: Target, x: number, z: number) {
 }
 
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
-export function createPractice(drill: Drill, hand: DesignSettings['handedness']) {
+export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
   const results: Result[] = []
   const observer = createReturnObserver()
   const placement = createPlacementReview()
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
-  const target = () => practiceTarget(drill, results.length, hand)
+  const target = () => practiceTarget(drill, results.length, hand, challenge)
 
   function observe(event: StudioEvent): Result | undefined {
     if (results.length >= blockSize) return
@@ -70,12 +71,17 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
     const plan = plans[drill]
     const alternated = Math.min(corners.left, corners.right) >= corners.minimumEach && corners.changes > 0
     const needsSwitch = drill === 'switch' && !alternated
+    const next = complete ? null : target()
+    const openingCue = drill === 'switch' && next
+      ? next.minX > 0 ? 'Try serving through the middle to open the right corner.'
+        : 'Try serving to the right to open the left corner.'
+      : null
     return {
       drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, placement: complete ? placement.read() : null,
-      target: complete ? null : target(),
+      target: next, challenge, openingCue,
     }
   }
   return { observe, read }

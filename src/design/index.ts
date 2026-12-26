@@ -25,7 +25,7 @@ export function createModule(ctx: StudioContext) {
       review = null
       match = createMatchReview()
       settings = resolveSettings(raw, drill !== undefined)
-      practice = drill ? createPractice(drill, settings.handedness) : undefined
+      practice = drill ? createPractice(drill, settings.handedness, progression.challenge(settings.difficulty, drill)) : undefined
     },
     event(event: StudioEvent, _state?: Snapshot) {
       if (!practice) return match.observe(event)

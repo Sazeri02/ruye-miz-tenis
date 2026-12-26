@@ -1,6 +1,6 @@
 import type { Placement } from './placement'
 import type { Difficulty } from './balance'
-import { drills, type Drill, type Result } from './practice'
+import { drills, type Challenge, type Drill, type Result } from './practice'
 
 interface RecordCard {
   blocks: number
@@ -35,6 +35,10 @@ export function createProgression() {
   function card(level: Difficulty, drill: Drill) {
     return cards.get(level + '/' + drill) ?? freshCard()
   }
+  function challenge(level: Difficulty, drill: Drill): Challenge {
+    const current = card(level, drill)
+    return current.mastered || current.consecutivePasses > 0 ? 'confirm' : 'build'
+  }
   function record(level: Difficulty, block: CompletedBlock) {
     const { drill, hits, passed, results } = block
     const previous = card(level, drill)
@@ -54,6 +58,7 @@ export function createProgression() {
       ? 'Hit each corner twice and link two consecutive targets.'
       : !passed && mainError === 'outside' && block.placement ? block.placement.cue
       : !passed ? tips[mainError]
+      : !mastered && drill === 'touch' ? 'Now shorten the landing zone to 48 cm from the net.'
       : !mastered ? 'Repeat the block to confirm consistency.'
       : next ? 'Take the same control into the next drill.'
       : 'Try a match to test all three placements under pressure.'
@@ -62,5 +67,5 @@ export function createProgression() {
   function read(level: Difficulty) {
     return drills.map(drill => ({ drill, ...card(level, drill) }))
   }
-  return { read, record }
+  return { read, record, challenge }
 }

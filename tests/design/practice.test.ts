@@ -210,7 +210,7 @@ test.each([
   ['depth', 0, -0.61, 'short', 20, 9],
   ['depth', -0.62, -1.1, 'left', 10, 7],
   ['depth', 0.72, -1.1, 'right', 20, 7],
-  ['touch', 0, -0.73, 'deep', 25, 8],
+  ['touch', 0, -0.93, 'deep', 25, 8],
 ] as const)('diagnose repeated %s placement error at x=%d z=%d', (drill, x, z, direction, cm, count) => {
   const { api, returnBall } = session(drill)
   for (let i = 0; i < 7; i++) returnBall(z, x)
@@ -225,4 +225,31 @@ test('inconsistent misses do not lead to a directional claim', () => {
   const { api, returnBall } = session()
   for (let i = 0; i < 10; i++) returnBall(-1, i % 2 ? 0.7 : -0.7)
   expect(api.read().review?.placement).toBeNull()
+})
+
+test('touch tightens only between blocks and requires a precision pass for mastery', () => {
+  const { api, read, returnBall } = session('touch')
+  function block(z: number, edge: number) {
+    api.configure({}, 'touch')
+    for (let i = 0; i < 10; i++) {
+      expect(read().target!.minZ).toBe(edge)
+      returnBall(z, 0)
+    }
+    return api.read().progress[1]
+  }
+  expect(block(-0.6, -0.68).consecutivePasses).toBe(1)
+  expect(block(-0.6, -0.48).mastered).toBe(false)
+  expect(block(-0.6, -0.68).mastered).toBe(false)
+  expect(block(-0.4, -0.48).mastered).toBe(true)
+  expect(block(-0.6, -0.48).mastered).toBe(true)
+})
+
+test('switch guidance follows the next world target even for a mirrored start', () => {
+  const { api, returnBall, read } = session('switch')
+  api.configure({ handedness: 'left' }, 'switch')
+  expect(read().openingCue).toContain('left corner')
+  returnBall(-1, -0.35)
+  expect(read().openingCue).toContain('right corner')
+  for (let i = 1; i < 10; i++) returnBall(-1, 0)
+  expect(read().openingCue).toBeNull()
 })
