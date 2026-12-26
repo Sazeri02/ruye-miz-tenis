@@ -128,3 +128,19 @@ it.each([
   cloth.dispose()
   actor.dispose()
 })
+
+it.each(['match','compact'] as const)('lights the seated %s torso in a low return', detail => {
+  const actor = createAthlete(0,detail)
+  const mesh = actor.meshes.jersey
+  const cloth = bindGarment(mesh,'jersey')
+  actor.bones.spine.rotation.set(-0.46,0.45,-0.18)
+  actor.bones.chest.rotation.set(0.25,-0.13,0.05)
+  actor.root.rotation.y = -0.85
+  actor.root.updateMatrixWorld(true)
+  cloth.reset()
+  const stride = detail === 'match' ? 25 : 17
+  const worst = normalError(mesh, stride, 20*stride, stride)
+  expect(worst).toBeLessThan(0.001)
+  cloth.dispose()
+  actor.dispose()
+})

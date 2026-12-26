@@ -824,3 +824,12 @@ are required by the waist fit. The probe runs on the test page only.
     passed. Four lower-frequency views remained byte-identical to
     cycle 69. Next, check the blend from the waist to the torso
     with the actual runtime skin weights.
+
+71. A low return produced errors of 0.431 and 0.410 radians at
+    the waist. Resolve all triangles spanning different bones from
+    the fitted skin weights. Skip single-bone regions. The new
+    low-return checks passed within 0.001 radians in both details.
+    The red compact front now reads lighter under the raised arm.
+    The shoulder edge remains sharp. All 77 checks, build and four
+    browser views passed. Next, remove the repeated bone transforms
+    shared by distinct rows of the same garment.
