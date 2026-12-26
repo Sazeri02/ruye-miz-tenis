@@ -1,0 +1,475 @@
+import { expect, it } from 'vitest'
+import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
+import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
+import { venuePalette } from '../../src/lighting/palette'
+import { soleContacts } from '../../src/lighting/soles'
+import { createModule } from '../../src/lighting'
+
+function fixture(width = 1440, hdr = true) {
+  const scene = new Scene()
+  const renderer = {
+    capabilities: { maxTextureSize: 1024 }, shadowMap: { enabled: false, type: 0 },
+    toneMapping: 0, outputColorSpace: 'original', toneMappingExposure: 0.93,
+  }
+  const ctx = { scene, renderer: { ...renderer, extensions: { has: () => hdr } }, canvas: { clientWidth: width } } as unknown as StudioContext
+  return { renderer: ctx.renderer, scene, ctx }
+}
+
+it('restores the renderer, detaches meshes and never replaces a venue environment', () => {
+  const { scene, ctx, renderer } = fixture()
+  const initial = { ...renderer, shadowMap: { ...renderer.shadowMap } }
+  scene.environment = new Texture()
+  const existing = scene.environment
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  expect(key.shadow.mapSize.x).toBe(1024)
+  expect(scene.environment).toBe(existing)
+  rig.dispose!()
+  rig.dispose!()
+  expect(renderer).toEqual(initial)
+  expect(scene.children).toHaveLength(0)
+  expect(scene.environment).toBe(existing)
+})
+
+it('bounds table contacts and keeps a mobile fallback without shadow targets', () => {
+  const { scene, ctx, renderer } = fixture(640)
+  const rig = createModule(ctx)
+  expect(renderer.shadowMap.enabled).toBe(false)
+  expect(scene.environment).toBeNull()
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  expect(contacts.visible).toBe(false)
+  const ball = { position: { x: TABLE.width / 2, y: TABLE.height + TABLE.ballRadius, z: TABLE.length / 2 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { ball, players } as Snapshot
+  rig.frame!(state, 0, 0)
+  const { position, profile } = contacts.geometry.attributes
+  for (let i = 0; i < 4; i++) {
+    expect(position.getX(i)).toBeLessThanOrEqual(TABLE.width / 2)
+    expect(position.getZ(i)).toBeLessThanOrEqual(TABLE.length / 2 + 1e-6)
+  }
+  const contact = profile.getZ(0)
+  ball.position.y += 0.25
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toBeLessThan(contact / 4)
+  rig.dispose!()
+})
+
+it('uses a matched diffuse fill only when the mobile tier has no venue probe', () => {
+  const mobile = fixture(640)
+  const lit = fixture(640)
+  lit.scene.environment = new Texture()
+  const rigs = [createModule(mobile.ctx), createModule(lit.ctx)]
+  const intensity = (scene: Scene) =>
+    (scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity
+  expect(intensity(mobile.scene)).toBeGreaterThan(intensity(lit.scene))
+  expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
+  rigs.forEach(rig => rig.dispose!())
+})
+
+it('keeps the soft table footprint in the same contact draw for all tiers', () => {
+  for (const width of [640, 1024, 1440]) {
+    const { scene, ctx } = fixture(width)
+    const rig = createModule(ctx)
+    const contacts = scene.getObjectByName('Contact shadows') as Mesh
+    const { position } = contacts.geometry.attributes
+    expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
+    expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
+    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 78 : 54)
+    rig.dispose!()
+  }
+})
+
+it('instances forty recessed lenses into two colour banks in a single batch', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const lamps = scene.getObjectByName('Strip diffusers') as InstancedMesh
+  expect(lamps.count).toBe(40)
+  expect(lamps.instanceColor!.getZ(0)).toBeGreaterThan(lamps.instanceColor!.getX(0))
+  expect(lamps.instanceColor!.getZ(39)).toBeLessThan(lamps.instanceColor!.getX(39))
+  expect(lamps.castShadow).toBe(false)
+  rig.dispose!()
+})
+
+it('preserves HDR energy, correct left/right bank tints and a blue table below', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const map = scene.environment!.image as { data: Uint16Array, width: number, height: number }
+  const { data, width, height } = map
+  // Compare the peak channel of the two tinted banks. Filtering blends
+  // in the bluish roof, which contributes a small difference at the edges.
+  let count = 0
+  let maxError = 0
+  for (let row = height / 2; row < height; row++) {
+    for (let x = 0; x < width / 4; x++) {
+      const left = 4 * (row * width + x)
+      const right = 4 * (row * width + width / 2 - 1 - x)
+      const cool = DataUtils.fromHalfFloat(data[left + 2])
+      const warm = DataUtils.fromHalfFloat(data[right])
+      if (Math.max(cool, warm) <= 1) continue
+      expect(cool).toBeGreaterThan(DataUtils.fromHalfFloat(data[left]))
+      expect(warm).toBeGreaterThan(DataUtils.fromHalfFloat(data[right + 2]))
+      maxError = Math.max(maxError, Math.abs(cool - warm))
+      count++
+    }
+  }
+  expect(count).toBeGreaterThan(0)
+  expect(maxError).toBeLessThan(0.09)
+  expect(data[2]).toBeGreaterThan(data[0])
+  rig.dispose!()
+  expect(scene.environment).toBeNull()
+})
+
+it('filters the table sideline across more than one texel before PMREM', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const { data, width, height } = scene.environment!.image as {
+    data: Uint16Array, width: number, height: number
+  }
+  const green = new Set<number>()
+  for (let row = 0; row < height / 2; row++) {
+    green.add(data[(row * width + width / 2) * 4 + 1])
+  }
+  // More than the four flat fill values (floor, table, white and stands).
+  expect(green.size).toBeGreaterThan(4)
+  rig.dispose!()
+})
+
+it('clips a departing ball continuously and switches to floor contact below the table', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: TABLE.width / 2, y: TABLE.height + TABLE.ballRadius, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { ball, players } as Snapshot
+  for (const mm of [-1, 1, 12, 36]) {
+    ball.position.x = TABLE.width / 2 + mm / 1000
+    rig.frame!(state, 0, 0)
+    const width = position.getX(2) - position.getX(0)
+    expect(width).toBeCloseTo(Math.max(0, 0.029 - mm / 1000), 6)
+    expect(position.getX(2)).toBeCloseTo(TABLE.width / 2, 6)
+  }
+  ball.position.y = TABLE.ballRadius
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toEqual(0)
+  expect(profile.getZ(16)).toBeCloseTo(0.51)
+  rig.dispose!()
+})
+
+it('retains resources within a tier and releases old targets on a live resize', () => {
+  const { scene, ctx, renderer } = fixture()
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const probe = scene.environment!
+  let disposed = 0
+  probe.addEventListener('dispose', () => disposed++)
+  rig.resize!(1300, 720, 1)
+  expect(scene.environment).toBe(probe)
+  rig.resize!(390, 844, 2)
+  expect(disposed).toBe(1)
+  expect(scene.environment).toBeNull()
+  expect(key.castShadow).toBe(false)
+  rig.resize!(960, 540, 1)
+  expect(renderer.shadowMap.enabled).toBe(true)
+  expect((scene.environment!.image as { height: number }).height).toBe(128)
+  rig.dispose!()
+  rig.resize!(1600, 900, 1)
+  expect(scene.environment).toBeNull()
+})
+
+it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
+  const { scene, ctx, renderer } = fixture(1440, false)
+  const rig = createModule(ctx)
+  expect(scene.environment).toBeNull()
+  expect(renderer.shadowMap.enabled).toBe(true)
+  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.64)
+  rig.dispose!()
+})
+
+it('projects the posed sole, rotates its long axis, fades on lift and unbinds removed actors', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-1'
+  actor.position.set(-1, 0, -2)
+  actor.rotation.y = Math.PI / 2
+  const foot = new Bone()
+  foot.name = 'rightFoot'
+  foot.position.y = 0.092
+  actor.add(foot)
+  const contacts = soleContacts()
+  contacts.sample(scene)
+  expect(contacts.soles[3].length()).toBe(0)
+  scene.add(actor)
+  scene.updateMatrixWorld()
+  contacts.sample(scene)
+  const sole = contacts.soles[3]
+  expect(sole.x).toBeCloseTo(-0.93)
+  expect(sole.y).toBeCloseTo(-2)
+  expect(sole.z).toBeCloseTo(1)
+  expect(sole.w).toBeCloseTo(0)
+  foot.position.y += 0.2
+  scene.updateMatrixWorld()
+  contacts.sample(scene)
+  expect(sole.z).toBeLessThan(0.05)
+  actor.removeFromParent()
+  contacts.sample(scene)
+  expect(sole.length()).toBe(0)
+})
+
+it('retains even direct coverage on the playing surface at each tier', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  for (const width of [640, 960, 1440]) {
+    rig.resize!(width, width * 9 / 16, 1)
+    const direct = []
+    for (const x of [-TABLE.width / 2, 0, TABLE.width / 2]) {
+      for (const z of [-TABLE.length / 2, 0, TABLE.length / 2]) {
+        let sum = 0
+        for (const name of ['Court key', 'Court fill']) {
+          const light = scene.getObjectByName(name) as SpotLight
+          const delta = light.position.clone()
+          delta.x -= x
+          delta.y -= TABLE.height
+          delta.z -= z
+          const normal = light.position.clone().sub(light.target.position)
+          expect(delta.angleTo(normal)).toBeLessThan(light.angle * (1 - light.penumbra))
+          const distance = delta.length()
+          const cutoff = 1 - (distance / light.distance) ** 4
+          sum += light.intensity * cutoff ** 2 * delta.y / distance ** (1 + light.decay)
+        }
+        direct.push(sum)
+      }
+    }
+    expect(Math.min(...direct) / Math.max(...direct)).toBeGreaterThan(0.88)
+  }
+  rig.dispose!()
+})
+
+it('reads arena-batched floor tint without altering the surface or leaking old bounce', () => {
+  const { scene } = fixture()
+  const surface = new MeshStandardMaterial({ color: 0xcccccc })
+  const floor = new InstancedMesh(new BoxGeometry(), surface, 1)
+  floor.name = 'floor'
+  const tint = new Color(0x315b56)
+  floor.setColorAt(0, tint)
+  scene.add(floor)
+  const { floor: color, bounce } = venuePalette(scene)
+  expect(color.g).toBeCloseTo(surface.color.g * tint.g, 6)
+  expect(bounce.g).toBeGreaterThan(bounce.r)
+  expect(surface.color.getHex()).toBe(0xcccccc)
+  floor.dispose()
+  floor.geometry.dispose()
+  surface.dispose()
+})
+
+it('models the longer bank axis and strengthens only nearby unmapped penumbrae', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: 0, y: TABLE.height + TABLE.ballRadius + 0.095, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { ball, players } as Snapshot
+  rig.frame!(state, 0, 0)
+  const unmapped = profile.getZ(0)
+  expect(position.getZ(2)).toBeGreaterThan(position.getX(2))
+  rig.resize!(960, 540, 1)
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toBeLessThan(unmapped)
+  ball.position.y += 1
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(0)).toBeLessThan(0.01)
+  rig.dispose!()
+})
+
+it('honours explicit rendering profiles through resizes and ignores unknown tiers', () => {
+  for (const profile of ['low', 'medium', 'high', 'invalid']) {
+    const { scene, ctx, renderer } = fixture(1440)
+    Object.assign(ctx.canvas, { ownerDocument: { defaultView: { location: { search: '?render=' + profile } } } })
+    const rig = createModule(ctx)
+    expect(renderer.shadowMap.enabled).toBe(profile !== 'low')
+    rig.resize!(390, 844, 2)
+    expect(renderer.shadowMap.enabled).toBe(profile === 'medium' || profile === 'high')
+    expect(Boolean(scene.environment)).toBe(renderer.shadowMap.enabled)
+    rig.dispose!()
+  }
+})
+
+it('preserves illumination at the calibrated distance as fallback and mapped banks switch', () => {
+  const { ctx, scene } = fixture(640)
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const energy = (distance: number) => key.intensity / distance ** key.decay
+  const reference = energy(6)
+  const perimeter = energy(9)
+  for (let cycle = 0; cycle < 3; cycle++) {
+    rig.resize!(960, 540, 1)
+    expect(energy(6)).toBeCloseTo(reference)
+    expect(energy(9)).toBeLessThan(perimeter)
+    rig.resize!(640, 360, 1)
+    expect(energy(9)).toBeCloseTo(perimeter)
+  }
+  rig.dispose!()
+})
+
+it('releases depth and strengthens contact shading when shadow rendering stops', () => {
+  const { ctx, scene, renderer } = fixture(960)
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const table = () => contacts.geometry.attributes.profile.getZ(12)
+  const mapped = table()
+  let releases = 0
+  key.shadow.map = { dispose: () => releases++ } as unknown as typeof key.shadow.map
+  const position = { x: 0, y: 1, z: 0 }
+  const state = { ball: { position }, players: [{ position }, { position }] } as Snapshot
+  renderer.shadowMap.enabled = false
+  rig.frame!(state, 0, 0)
+  rig.frame!(state, 0, 0)
+  expect(key.castShadow).toBe(false)
+  expect(key.shadow.map).toBeNull()
+  expect(releases).toBe(1)
+  expect(table()).toBeLessThan(mapped)
+  renderer.shadowMap.enabled = true
+  rig.frame!(state, 0, 0)
+  expect(key.castShadow).toBe(true)
+  expect(table()).toBe(mapped)
+  rig.dispose!()
+})
+
+it('releases only owned GPU resources on loss and removes the listener on teardown', () => {
+  const { ctx, scene } = fixture(960)
+  const events = new EventTarget()
+  Object.assign(ctx.canvas, {
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  })
+  const borrowed = new Texture()
+  scene.environment = borrowed
+  let releases = 0
+  borrowed.addEventListener('dispose', () => { releases++ })
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  contacts.geometry.addEventListener('dispose', () => { releases++ })
+  events.dispatchEvent(new Event('webglcontextlost'))
+  expect(releases).toBe(1)
+  expect(scene.environment).toBe(borrowed)
+  rig.dispose!()
+  events.dispatchEvent(new Event('webglcontextlost'))
+  expect(releases).toBe(2)
+  expect(scene.environment).toBe(borrowed)
+})
+
+it('projects the posed chest away from the overhead key only for an unmapped athlete', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const bone = new Bone()
+  bone.name = 'chest'
+  actor.add(bone)
+  scene.add(actor)
+  bone.position.set(0, 1.4, 2)
+  scene.updateMatrixWorld()
+  const contacts = soleContacts()
+  contacts.sample(scene)
+  const chest = contacts.bodies[1]
+  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.y).toBeCloseTo(2.5)
+  expect(chest.z).toBeCloseTo(1.25)
+  expect(chest.w).toBeCloseTo(0.1)
+  actor.visible = false
+  contacts.sample(scene)
+  expect(chest.length()).toBe(0)
+  actor.visible = true
+  contacts.sample(scene, true)
+  expect(chest.length()).toBe(0)
+})
+
+it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
+  const { ctx, scene } = fixture(960)
+  const rig = createModule(ctx)
+  const ball = { position: { x: 0, y: 1, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { players, ball } as Snapshot
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const position = contacts.geometry.getAttribute('position') as import('three').BufferAttribute
+  rig.frame!(state, 0, 0)
+  const initial = position.version
+  for (let i = 0; i < 30; i++) rig.frame!(state, 0, 0)
+  expect(position.version).toBe(initial)
+  players[0].position.x = 0.25
+  rig.frame!(state, 0, 0)
+  players[1].position.y = 0.15
+  rig.frame!(state, 0, 0)
+  ball.position.z = 0.1
+  rig.frame!(state, 0, 0)
+  expect(position.version).toBe(initial + 3)
+  expect(position.updateRanges).toEqual([{ start: 0, count: 60 }])
+  rig.dispose!()
+})
+
+it('mirrors both end courts exactly without swapping the differently tinted banks', () => {
+  for (const width of [960, 1440]) {
+    const { scene, ctx } = fixture(width)
+    const rig = createModule(ctx)
+    const { data, width: columns, height: rows } = scene.environment!.image as {
+      data: Uint16Array, width: number, height: number
+    }
+    let mismatches = 0
+    for (let row = 0; row < rows; row++) {
+      for (let x = 0; x < columns / 2; x++) {
+        const left = (row * columns + x) * 4
+        const right = ((row + 1) * columns - 1 - x) * 4
+        for (let i = 0; i < 4; i++) {
+          if (data[left + i] !== data[right + i]) mismatches++
+        }
+      }
+    }
+    expect(mismatches).toBe(0)
+    rig.dispose!()
+  }
+})
+
+it('derives the board horizon from the mounted symmetric venue and rejects an offset rig', () => {
+  const { scene } = fixture()
+  const strip = new InstancedMesh(new BoxGeometry(), new MeshStandardMaterial(), 4)
+  strip.name = 'led-ribbon'
+  for (let i = 0; i < 4; i++) {
+    const yaw = Math.PI * i / 2
+    strip.setMatrixAt(i, new Matrix4().makeScale(1, 0.04, 1)
+      .setPosition(4.2 * Math.sin(yaw), 0.78, 7.7 * Math.cos(yaw)))
+    strip.setColorAt(i, new Color(0x3b85f2))
+  }
+  scene.add(strip)
+  const ribbon = venuePalette(scene).ribbon!
+  expect(ribbon.halfX).toBeCloseTo(4.2)
+  expect(ribbon.halfZ).toBeCloseTo(7.7)
+  expect(ribbon.elevation).toBeCloseTo(0.78)
+  expect(ribbon.thickness).toBeCloseTo(0.04)
+  expect(ribbon.color.getHex()).toBe(0x3b85f2)
+  strip.position.x = 1
+  expect(venuePalette(scene).ribbon).toBeUndefined()
+  strip.dispose()
+  strip.geometry.dispose()
+  strip.material.dispose()
+})
+
+it('balances warm board return independently of overhead paint exposure', () => {
+  const { scene, ctx } = fixture(960)
+  const { bounce } = venuePalette(scene)
+  const rig = createModule(ctx)
+  const sky = scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight
+  const extra = (gain: number) => sky.groundColor.clone()
+    .sub(bounce.clone().multiplyScalar(gain)).multiplyScalar(sky.intensity)
+  const mapped = extra(1.04)
+  expect(mapped.r).toBeGreaterThan(mapped.g)
+  expect(mapped.g).toBeGreaterThan(mapped.b)
+  expect(sky.color.getHex()).toBe(0xe0eeff)
+  rig.resize!(390, 844, 1)
+  const mobile = extra(0.63)
+  expect(mobile.r).toBeCloseTo(mapped.r)
+  expect(mobile.g).toBeCloseTo(mapped.g)
+  expect(mobile.b).toBeCloseTo(mapped.b)
+  expect(sky.color.getHex()).toBe(0xeff6ff)
+  rig.dispose!()
+})

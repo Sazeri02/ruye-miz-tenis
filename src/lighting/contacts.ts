@@ -1,0 +1,186 @@
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial, SRGBColorSpace } from 'three'
+import { height, railX } from './ceiling'
+import { soleContacts } from './soles'
+import { TABLE, type Snapshot, type Vec3 } from '../contracts'
+
+// Each receiver gets one quad. Restrict its geometry to the actual surface so
+// a grazing ball cannot leave a floating halo past the edge of the table.
+export function contactShadows(parent: Group) {
+  const feet = soleContacts()
+  const geometry = new BufferGeometry()
+  const positions = new BufferAttribute(new Float32Array(13 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  const profile = new BufferAttribute(new Float32Array(13 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  geometry.setAttribute('position', positions)
+  geometry.setAttribute('profile', profile)
+  const indices = []
+  for (let i = 0; i < positions.count; i += 4) {
+    indices.push(i, i + 1, i + 2, i, i + 2, i + 3)
+  }
+  geometry.setIndex(indices)
+  const material = new ShaderMaterial({
+    uniforms: {
+      linearTarget: { value: false },
+      halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
+      tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
+      soles: { value: feet.soles },
+      bodies: { value: feet.bodies },
+    },
+    transparent: true, depthWrite: false, toneMapped: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    vertexShader: `
+      attribute vec3 profile;
+      uniform vec4 soles[4];
+      uniform vec4 bodies[4];
+      varying vec3 vProfile;
+      varying vec3 vSurface;
+      void main() {
+        vProfile = profile;
+        vec3 local = position;
+        if (profile.z >= 5.) {
+          vec4 body = bodies[int(profile.z) - 5];
+          local.xz = body.xy + position.xz * body.z;
+          vProfile.z = body.w;
+        } else if (profile.z >= 1.) {
+          vec4 sole = soles[int(profile.z) - 1];
+          float weight = length(sole.zw);
+          vec2 forward = sole.zw / max(weight, 0.0001);
+          vec2 right = vec2(forward.y, -forward.x);
+          local.xz = sole.xy + (right * position.x + forward * position.z) * (1.45 - 0.45 * weight);
+          vProfile.z = weight * 0.58;
+        }
+        vSurface = local;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
+      }`,
+    fragmentShader: `
+      uniform vec2 tableScale;
+      uniform vec2 halfTable;
+      uniform bool linearTarget;
+      varying vec3 vProfile;
+      varying vec3 vSurface;
+      // Direct presentation blends after the sRGB transfer. A linear
+      // intermediate requires greater attenuation before the final pass.
+      float opacity(float alpha) {
+        if (!linearTarget) return alpha;
+        float t = 1. - alpha;
+        t *= t;
+        if (vSurface.y > .5) {
+          // The white edge paint reaches the shoulder of the tone curve.
+          vec2 edge = halfTable - abs(vSurface.xz);
+          float paint = 1. - smoothstep(.018, .022, min(edge.x, edge.y));
+          t = mix(t, t * t, paint);
+        }
+        return 1. - t;
+      }
+      void main() {
+        // Negative opacity selects the static, broad rectangular table penumbra.
+        if (vProfile.z < 0.) {
+          vec2 distanceOutside = abs(vProfile.xy) * tableScale - tableScale + vec2(.49, .58);
+          float sdf = length(max(distanceOutside, 0.)) + min(max(distanceOutside.x, distanceOutside.y), 0.);
+          float edge = 1. - smoothstep(-.28, .48, sdf);
+          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * edge));
+          return;
+        }
+        float r2 = dot(vProfile.xy, vProfile.xy);
+        float fade = max(0., 1. - r2);
+        gl_FragColor = vec4(0., 0., 0., opacity(fade * fade * vProfile.z));
+      }`,
+  })
+  const shadows = new Mesh(geometry, material)
+  shadows.name = 'Contact shadows'
+  shadows.frustumCulled = false
+  shadows.visible = false
+  shadows.renderOrder = -1
+  shadows.onBeforeRender = (renderer, scene) => {
+    feet.sample(scene, hasMap)
+    const target = renderer.getRenderTarget()
+    material.uniforms.linearTarget.value = !!target && target.texture.colorSpace !== SRGBColorSpace
+  }
+  parent.add(shadows)
+
+  function quad(index: number, x: number, z: number, rx: number, rz: number,
+    opacity: number, table = false) {
+    const y = table ? TABLE.height : 0
+    const boundX = table ? TABLE.width / 2 : Infinity
+    const boundZ = table ? TABLE.length / 2 : Infinity
+    for (let i = 0; i < 4; i++) {
+      const px = Math.min(boundX, Math.max(-boundX, x + (i > 1 ? rx : -rx)))
+      const pz = Math.min(boundZ, Math.max(-boundZ, z + (i === 1 || i === 2 ? rz : -rz)))
+      positions.setXYZ(index + i, px, y + 0.0005, pz)
+      profile.setXYZ(index + i, (px - x) / rx, (pz - z) / rz, opacity)
+    }
+  }
+
+  // Four sole receivers use local axes. An unbound foot collapses its quad.
+  for (let i = 0; i < 4; i++) quad(20 + 4 * i, 0, 0, 0.135, 0.225, i + 1)
+
+  // The four torso quads are only submitted without a real depth pass.
+  for (let i = 0; i < 4; i++) quad(36 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
+
+  // Only the first five quads move in CPU space. The last eight track
+  // the final pose via uniforms, including when a snapshot repeats.
+  const previous = new Float64Array(9).fill(NaN)
+  function changed(offset: number, { x, y, z }: Vec3) {
+    if (previous[offset] === x && previous[offset + 1] === y && previous[offset + 2] === z) return false
+    previous[offset] = x
+    previous[offset + 1] = y
+    previous[offset + 2] = z
+    return true
+  }
+
+  function upload(attribute: BufferAttribute) {
+    // Multiple simulation frames may precede a single presentation.
+    if (attribute.updateRanges.length === 0) attribute.addUpdateRange(0, 5 * 4 * 3)
+    attribute.needsUpdate = true
+  }
+
+  let hasMap = false
+  // The two light banks subtend a larger angle along the playing axis.
+  // With no depth map, include the direct-light penumbra. The quadratic
+  // term limits distant attribution as the illuminated area expands.
+  const spreadX = railX / (height - TABLE.height)
+  const spreadZ = 0.39
+  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 18 : 6) + gap * gap * 44)
+
+  // Soft occlusion from the entire overhead grid. On desktop the key map
+  // already blocks part of the light. Keep only the ambient component there.
+  return {
+    setMapped(mapped: boolean) {
+      hasMap = mapped
+      previous[0] = NaN
+      geometry.setDrawRange(0, (mapped ? 9 : 13) * 6)
+      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.155 : -0.29)
+      upload(profile)
+    },
+    frame(state: Snapshot) {
+      const ballChanged = changed(0, state.ball.position)
+      const nearChanged = changed(3, state.players[0].position)
+      const farChanged = changed(6, state.players[1].position)
+      if (!ballChanged && !nearChanged && !farChanged) return
+      const { x, y, z } = state.ball.position
+      // Continue clipping the full footprint after the centre crosses the line.
+      // Fade the floor receiver in independently as the table stops occluding it.
+      const gap = Math.max(0, y - TABLE.ballRadius - TABLE.height)
+      const baseRadius = TABLE.ballRadius * 1.45
+      const radius = baseRadius + gap * spreadX
+      const above = MathUtils.smoothstep(y, TABLE.height, TABLE.height + TABLE.ballRadius)
+      quad(0, x, z, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
+      const outside = Math.max(Math.abs(x) - TABLE.width / 2, Math.abs(z) - TABLE.length / 2)
+      const exposed = 1 - above * (1 - MathUtils.smoothstep(outside, -radius, radius))
+      const floorGap = Math.max(0, y - TABLE.ballRadius)
+      quad(16, x, z, baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ,
+        exposed * strength(floorGap))
+      // Body-scale ambient occlusion is independent of individual foot poses.
+      for (let i = 0; i < 2; i++) {
+        const root = state.players[i].position
+        quad(4 + i * 4, root.x, root.z, 0.63, 0.34, 0.24 * Math.exp(-6 * Math.max(0, root.y)))
+      }
+      upload(positions)
+      upload(profile)
+      shadows.visible = true
+    },
+    dispose() {
+      geometry.dispose()
+      material.dispose()
+    },
+  }
+}

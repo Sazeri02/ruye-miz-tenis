@@ -1,0 +1,152 @@
+import {
+  Color, Group, HemisphereLight, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace,
+} from 'three'
+import { TABLE, type StudioContext, type StudioModule } from '../contracts'
+import { ceilingProbe, hangCeiling, height, railX } from './ceiling'
+import { venuePalette } from './palette'
+import { contactShadows } from './contacts'
+
+export type LightingQuality = 'low' | 'medium' | 'high'
+
+/** Attach once to the app scene. A narrow viewport gets contact shadows only. */
+export function createModule(ctx: StudioContext): StudioModule {
+  // Honour the same explicit launch profile as the renderer. With no
+  // override the app can still move between CSS tiers during a match.
+  const search = ctx.canvas.ownerDocument?.defaultView?.location.search ?? ''
+  const tier = new URLSearchParams(search).get('render')
+  return createLighting(ctx, tier === 'low' || tier === 'medium' || tier === 'high' ? tier : undefined)
+}
+
+/** Supply a fixed tier for managed quality profiles, or omit it to follow CSS width. */
+export function createLighting({ scene, renderer, canvas }: StudioContext, fixed?: LightingQuality): StudioModule {
+  const palette = venuePalette(scene)
+  const rig = new Group()
+  rig.name = 'Tournament lighting'
+  const releaseCeiling = hangCeiling(rig)
+  const contacts = contactShadows(rig)
+  const previous = {
+    mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
+    output: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
+    filter: renderer.shadowMap.type,
+  }
+  renderer.outputColorSpace = SRGBColorSpace
+  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 0.90
+  renderer.shadowMap.type = PCFShadowMap
+
+  // Aggregate the long banks into two cones. The second bank opens the
+  // shadows without requiring a second shadow-map pass.
+  const keyPower = 100
+  const fillPower = 54
+  const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
+  const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
+  key.name = 'Court key'
+  fill.name = 'Court fill'
+  key.position.set(railX, height, 0)
+  fill.position.set(-railX, height, 0)
+  key.target.position.y = fill.target.position.y = TABLE.height
+  key.shadow.camera.near = 3
+  key.shadow.camera.far = 18
+  key.shadow.bias = -0.00012
+  key.shadow.normalBias = 0.003
+  // Keep the broad floor component in the contact pass. A concentrated
+  // depth silhouette alone gives the banks a hard point-source edge.
+  key.shadow.intensity = 0.56
+  // Warm return from the matte boards fills the shadowed half of faces
+  // without changing upward-facing paint. Mix the same absolute contribution
+  // into the fallback, whose hemisphere also replaces the overhead probe.
+  const boardReturn = new Color(0xffeee0).multiplyScalar(0.56 * 1.12)
+  const sky = new HemisphereLight()
+  rig.add(key, key.target, fill, fill.target, sky)
+  scene.add(rig)
+  let disposed = false
+  let tier: LightingQuality | undefined
+  let probe: ReturnType<typeof ceilingProbe> | null = null
+
+  function releaseProbe() {
+    if (probe && scene.environment === probe) scene.environment = null
+    probe?.dispose()
+    probe = null
+  }
+
+  function syncShadows() {
+    // A runtime budget change can disable rendering of the key map without
+    // changing viewport size. A casting light would still sample stale depth.
+    const enabled = renderer.shadowMap.enabled
+    if (enabled === key.castShadow) return
+    if (!enabled) {
+      key.shadow.map?.dispose()
+      key.shadow.map = null
+    }
+    key.castShadow = enabled
+    contacts.setMapped(enabled)
+  }
+
+  function resize(width: number) {
+    const quality = fixed ?? (width < 720 ? 'low' : width < 1280 ? 'medium' : 'high')
+    if (disposed || tier === quality || width <= 0) return
+    tier = quality
+    // Three r180 allocates a new shadow texture only if the old one is null.
+    key.shadow.map?.dispose()
+    key.shadow.map = null
+    const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
+    key.shadow.mapSize.set(size, size)
+    key.shadow.radius = 2.1 * size / 1024
+    renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
+    contacts.setMapped(key.castShadow)
+
+    releaseProbe()
+    if (!scene.environment && quality !== 'low' && renderer.extensions.has('EXT_color_buffer_float')) {
+      probe = ceilingProbe(quality === 'high' ? 256 : 128, palette)
+      scene.environment = probe
+    }
+    // Without image-based lighting, approximate the two long banks as line
+    // sources. Match direct intensity at 6 m and allow a slower falloff at
+    // the perimeter. Keep physically based inverse-square decay with a probe.
+    const scale = scene.environment ? 1 : 1 / 6
+    key.decay = fill.decay = scene.environment ? 2 : 1
+    key.intensity = keyPower * scale
+    fill.intensity = fillPower * scale
+    // Replace lost indirect light even on wide displays lacking HDR support.
+    sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
+    sky.intensity = scene.environment ? 1.12 : 2.64
+    sky.groundColor.copy(boardReturn).multiplyScalar(1 / sky.intensity)
+      .add(palette.bounce.clone().multiplyScalar(scene.environment ? 1.04 : 0.63))
+  }
+  // WebGL handles belong to a single context. Dispose while Three still
+  // references the lost context. CPU-side geometry, materials and probe pixels
+  // survive and Three uploads them again on the first restored frame.
+  function lost() {
+    key.shadow.map?.dispose()
+    key.shadow.map = null
+    contacts.dispose()
+    releaseCeiling()
+    probe?.dispose()
+  }
+  canvas.addEventListener?.('webglcontextlost', lost)
+  resize(canvas.clientWidth || canvas.width || 1)
+  return {
+    resize,
+    frame(state) {
+      if (disposed) return
+      syncShadows()
+      contacts.frame(state)
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      canvas.removeEventListener?.('webglcontextlost', lost)
+      rig.removeFromParent()
+      key.dispose()
+      fill.dispose()
+      contacts.dispose()
+      releaseCeiling()
+      releaseProbe()
+      renderer.toneMapping = previous.mapping
+      renderer.toneMappingExposure = previous.exposure
+      renderer.outputColorSpace = previous.output
+      renderer.shadowMap.enabled = previous.shadows
+      renderer.shadowMap.type = previous.filter
+    },
+  }
+}
