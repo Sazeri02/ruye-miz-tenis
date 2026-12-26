@@ -1,0 +1,202 @@
+# 12 · Athlete modelling
+
+Baseline 103eb86. The game shell displays the revision and tick rate. Until it
+loads departments, visit `/tests/characters/` under `npm run dev` to exercise
+the same createModule and frame entry points. Drag to orbit, scroll to zoom,
+set `?side=0&angle=145` for the near player, `?face&angle=45` for a close-up,
+or `?match` for the two players. Automated checks use `npm test -- tests/characters`.
+
+## Integration
+
+The scene contains athlete-0 and athlete-1. Both start in a ready pose.
+Local +Z faces the table, +Y is up, right is anatomical −X. Positions are metres.
+Each frame updates the root from the snapshot without resetting animated bones.
+The module exposes athletes[side].bones with hips, spine, chest, neck, head and
+left/right UpperArm, LowerArm, Hand, UpperLeg, LowerLeg and Foot names in
+lower camel case. Bind joint transforms are in src/characters/rig.ts.
+Each player has one shared skeleton and individual skinned mesh surfaces named
+skin, jersey, shorts, shoes, eyes and hair. The app owns the camera and draw loop.
+The two kit designs are original. The director measured athlete height at about 25–30% of a wide match frame. The 25 fps sample showed asymmetric bent knees, trunk rotation, short recovery steps and a return to upright after the point. These are secondhand observations. No footage is included.
+
+## Iterations
+
+1. The seed had no player geometry. Implemented both complete rigs, skinning,
+   kits and the browser fixture. Three Vitest checks and npm run build passed.
+   Chromium WebGL at 500 × 700 showed 15,250 triangles and seven draws for one
+   athlete including the floor. Front, side, rear three-quarter and face views
+   exposed scalp intersections on both players, pointed nostrils, broad blurred
+   trim, a gaping collar and featureless shoes. Next, rebuild the hairline.
+2. At c810617 the crown pierced the cap. Sampled the same skull sections for
+   scalp and hair, with different sweeps and 72 tapered locks at match detail.
+   Inspected face, profile and near-player rear oblique in Chromium. No exposed
+   patches visible in these views. 23,792 athlete triangles, still six draws,
+   or 16,288 triangles at compact detail. The profile shows detached-looking
+   eyes and nostrils. The animation rig has since appeared on its own branch
+   with a −Z forward convention. Next, retarget and test with that rig.
+3. At 0d5c320 the rig was static and fallback soles hovered 16.87 mm.
+   Added a parent-first IK adapter with +Z/−Z bind corrections, garment tags
+   and floor calibration. Fallback soles now measure −0.002 mm. Four tests
+   pass including a hand-target check within 1 µm on a synthetic rig. A
+   temporary combined checkout of animation 0921539 and cloth 06f7653 ran
+   with `?rig` at the fixture route. Chromium confirmed both rigs moving into
+   the stance at frame zero. Front, profile and rear oblique views revealed
+   hanging fingers and the waist piercing the jersey. Next, fit the hand to
+   the grip and inspect it with a physical handle.
+4. At 426303d the hand hung down independently of the handle. Rebuilt
+   the right palm, thumb, index and three wrapping fingers around the rig's
+   grip origin, kept paddle rotation, and relaxed the free wrist. The
+   `?rig&grip` fixture adds a 106 mm test shaft and 152 mm test disc.
+   Front and rear obliques on both players show the index and thumb on
+   opposite faces and three fingers across the shaft. These fixture props
+   are not production equipment. The IK test now also checks orientation
+   within 1 µrad. The wrist looks narrow at extreme angles. Next, address
+   the garment intersections and trim.
+5. At 1d1e3e7 the collar had a visible void, the waistband cut through the
+   back and trim blended into broad bands. Added an inward collar return,
+   folded cuffs, asymmetrical yoke, narrow piping, waist folds and earlier
+   pelvis blending. Inspected front, rear, side, two obliques and collar.
+   The first revision still clipped thighs at the front. The revised hem
+   clears them in the sampled poses with animation 0921539 and cloth 74d9545.
+   25,740 match and 17,964 compact triangles, six athlete draws. Some
+   pinching remains where shorts meet the pelvis. Next, refine facial surfaces.
+6. At 0645b05 the floating alae and exposed eye globes were conspicuous in
+   profile. Replaced both with a denser sculpted face, inset curved sclerae,
+   tapered lids, continuous lips, ear folds and distinct jaw widths. Front,
+   17°, 32°, 46° and 74° views in Chromium confirmed flatter eye profiles
+   and removal of the separate nose bumps. Final close-up with animation
+   c2619b3 and cloth a4d3e2b drew 29,588 athlete triangles. The eyelids and
+   ears still look simplified in close-up. Next, model the footwear.
+7. At 2dd204b featureless shoe uppers and open soles showed in profile.
+   Added closed outsoles, heel counters, tongues, five rows of crossed laces
+   (three on compact) and raised side reinforcements. Inspected the
+   `?rig&foot` fixture at 5°, 50°, 72°, 110° and 185°. Lowered lace ends
+   after the first views. Six draws per athlete, 31,060 match or 19,380
+   compact triangles. The heel view shows some sock rim faceting. Next,
+   check motion, compact rendering and shoulder compression through contact.
+8. At 5da6e9e the mobile athlete used the same 31,060 triangles as desktop.
+   A separate assembly with architecture cd4afab, engine cb1ad35, animation
+   c2619b3, arena c62c30d, rendering d1712b4, lighting 7d70487, broadcast
+   8884517 and cloth a4d3e2b passed Emscripten 4.0.10 release and Chromium
+   entry checks at 960 × 540 and 390 × 844. The 30-test animation, character
+   and cloth assembly also passed. Added responsive buffer swaps with stable
+   garment topology, a smaller mobile scalp and a resize stress test. Compact
+   startup now uses 15,924 triangles per athlete. A desktop-to-phone resize
+   retains desktop cloth resolution to preserve live simulation. Inspected
+   front, rear and face views with the compact fixture. Fine locks disappear
+   on close-ups. Next, examine the posture and silhouettes at contact.
+9. At a7ac58c the overhead swing showed a pinched wrist. A regression test
+   on that revision reproduced a 12.60 mm cross-section. Added two skin-only
+   wrist helpers to the 17 animation joints, attaching the forearms to the
+   palms while preserving their twist independently of the blade. All 300
+   opposite-point measurements now exceed 51 mm over 25 paddle orientations.
+   Inspected the animation branch's shuffle smash (tick 208), forehand (212)
+   and serve (203) in Chromium. The visible pinch is gone. All three showed
+   0.0 mm control-rig residual at display precision. The arm extends from a
+   loaded, wide stance as in the qualitative reference observations. No direct
+   motion capture is claimed. Next, check shoulders and sleeve shading.
+10. At b70cae8 the garment surface was uniform, even when the material
+    library was present. Added UV islands for the jersey, sleeves and shorts
+    with split seam vertices and averaged normals. The optional material
+    adapter requests independent painted textile, skin, hair and eye
+    materials while leaving shared map ownership with the library. Six
+    tests now pass including UV continuity. With materials 53479a1, the
+    `?materials&rig` Chromium fixture used MeshPhysicalMaterial. The front
+    and rear obliques show knit detail and the collar close-up revealed a
+    tiny shoulder pinhole and bright hair sheen. Next, address these two
+    defects and recheck deformation in the loaded pose.
+11. At 16f066b a tiny gap remained at each sleeve pole and the crown
+    highlighted almost white. Closed the poles with UV-local wedges, closed
+    the scalp, added combed relief and tuned hair roughness. The first cap
+    layout failed the seam test. The new wedges preserve a local texture
+    interval and all six character tests and 55 combined tests pass.
+    Compared `?rig&materials&face&angle=35` frames in Chromium at 500 × 700.
+    Blue-dominant pixels in the red shoulder region (44,598)–(72,620) fell
+    from eight to zero. In the crown region (225,91)–(295,114), the 95th
+    percentile of pixel mean RGB fell from 227 to 142 on a 0–255 scale.
+    Next, check high-rotation shoulder volume and arm anatomy.
+12. The cycle 11 production smoke test timed out while other Chromium renders ran. The
+    isolated rerun on f4901b0 passed 960 × 540 and 390 × 844, ticks 176 and
+    448. Combining animation 04511f6, cloth 67f8731 and materials 53479a1
+    passed 79 tests. The WASM replay at tick 29 and an 80° close inspection
+    exposed a 7.13 mm ball-to-palm gap. Recontoured the free palm to fit
+    the 44 mm up and 68 mm forward presentation offset. Triangle-distance
+    checks now measure under 0.01 mm absolute clearance in both detail
+    presets, without moving the simulated ball. Rechecked both athletes in
+    Chromium using `?rig&palm&angle=80` and `?rig&palm&angle=-70&side=0`.
+    Fingertips remain curled and a few tip apertures show through. Next,
+    remove degenerate poles and close exposed fingertip geometry.
+13. Mesh inspection at 1b76e53 found 400 match and 368 compact zero-area
+    triangles at collapsed grid boundaries. Reuse coincident grid vertices,
+    skip redundant triangles and round and cap each fingertip. Both presets
+    now have zero faces under 1e-14 m² (31,009 and 15,817 triangles).
+    The eight character tests pass. Chromium at palm 12° and grip 140°
+    shows closed tips but conspicuously curled service fingers. Next,
+    articulate the free fingers to present an open hand.
+14. The free hand curled over the service ball on b2f6355. Two skin-only
+    flexion joints per finger now open with the palm normal, leaving the
+    17 control joints unchanged. Nine character tests pass. A 21-angle
+    sweep lowers the fingertips monotonically from >20 mm curl to <3 mm.
+    Chromium palm 12° and compact 74° show a clear ball and extended
+    fingers. Free-hand views at 22° and −70° show relaxed curl in rally.
+    Next, measure grip alignment in the release replay at tick 568.
+15. A correct joint could conceal a displaced skin bind. Added a WebAssembly
+    replay to the fixture using the production paddle and a separate bind
+    landmark. A test detects an injected 25 mm bind error. With all source
+    departments present, build WASM and visit
+    `/tests/characters/?trace=568&side=0&grip&angle=55`. Use a multiple of
+    four through 720. The canvas data-trace includes the maximum discrepancy
+    for fully hand-weighted vertices relative to the handle. The portrait
+    view without grip now hides the other paddle and frames the bent torso.
+
+    Reproduction used cf14115 plus engine 9d2f01a, AI 84634f1, broadcast
+    2d26989 and animation f27b800. Unmodified QA_RELEASE view failed at
+    78.0503 mm at tick 568 with b2f6355. The skinned hand tracked the
+    animation RightHand within 3.8e-16 m. Animation bd9e90e restored grip
+    without changing our −130 mm target or the 20 mm limit. On 1dc9a72
+    with animation 38e59c8, the original check now passes with 142 rally
+    frames per width, zero misses, maximum joint residual 1.67e-15 m.
+    Chromium at 1280 × 720, 844 × 390 and 390 × 844 checked 936 vertices
+    per hand on 284 hand samples per viewport, residual below 2.1e-15 m.
+    This measures alignment with the intended bind, not grip pressure.
+    Ten unit tests passed. The deep lean shows a pinched waist and a sharp
+    wrist fold. Next, improve the wrist-to-palm transition under flexion.
+16. The low return exposed an abrupt wrist end. Rounded the carpal
+    transition and fitted a rolled sweatband to the same forearm weights,
+    sharing the sock material. In the initial fit, animation f1040a0 and
+    the review 7 replay put cuff vertices inside the blade on 4 of 284
+    hand samples and underlying wrist vertices on 3. A flexion-dependent
+    attachment at the heel of the palm removed all sampled vertex hits at
+    1280 × 720 and 390 × 844. Inspected the rendered low pickup from 55°
+    and −77°. A test retains the tick 560 forearm-relative pose in both
+    presets. Vertex sampling cannot exclude every triangle intersection.
+    QA_RELEASE view and 11 character tests passed, zero grip misses at all
+    three widths. Six draws, 31,809 match and 16,393 compact triangles per
+    model. Next, check the deep-lean waist and shoulder volume.
+17. The cycle 16 production assembly (cf14115 with engine 2e8ec55,
+    AI fedc20a, animation da1f829, lights d139464, arena 9667abd, cloth
+    865374d, broadcast c7b7544 and characters 72cdf5e) passed release,
+    12 tests including QA view and both entry sizes. Ticks 176 and 448,
+    pause 608 and reset 132. The ready view at 960 × 540 showed a table
+    about 31% of frame width and athlete height about 32% of the frame.
+
+    In the review 7 low return the waist bent abruptly. Redistributed
+    six torso loops and widened the hip-to-spine blend after comparing
+    36 transition intervals. Over 40,896 compact longitudinal samples
+    in Chromium the largest bend below the chest fell from 78.37° to
+    41.84°, with minimum opposing diameter 208 mm. The independent
+    mirrored lean regression improved from 86.65° to 48.04° on match
+    and reached 48.73° on compact. Combined tests with animation da1f829,
+    cloth 865374d and materials 53479a1 passed 101/101. Front and back
+    at 30° and 147° show a softer shirt fold. Next, address the upper
+    shorts panel crossing the jersey on the bent leg.
+18. Deep step-in poses on ed29ced let the rigid upper shorts panels project
+    past the hem at the front. There were 37 vertices above the nominal
+    17 mm line relative to the hips across 284 poses in the compact
+    review 7 replay. Eased the seat into the legs and distributed the
+    thigh-to-hips weights lower on skin and shorts together. The peak
+    reduced from 47.12 to 9.65 mm. Zero sampled leg-panel vertices above
+    the line. This is a height proxy, not a guarantee against intersections.
+    Inspected both sides in Chromium at 30° and 147° without the cloth
+    solver. The 13 local tests pass, as do 105 tests with cloth 491050e,
+    animation da1f829 and materials 53479a1. Next, inspect the moving cloth
+    in the production view and address visible faceting in close-ups.
