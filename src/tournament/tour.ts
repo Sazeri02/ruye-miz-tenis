@@ -101,7 +101,11 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
       if (storage.getItem(key) !== previous || previous === undefined) return 'conflict'
       const data = tour.save()
       if (!replace && canonical && data !== canonical && !extendsHistory(canonical, data)) return 'conflict'
-      if (previous !== data) storage.setItem(key, data)
+      if (previous !== data) {
+        storage.setItem(key, data)
+        const observed = storage.getItem(key)
+        if (observed !== data) return observed === previous ? 'unavailable' : 'conflict'
+      }
       previous = canonical = data
       return 'saved'
     } catch { return 'unavailable' }

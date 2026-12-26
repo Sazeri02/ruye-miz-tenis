@@ -139,3 +139,26 @@ test('one slot cannot silently rewind, fork a score or replace a player after sa
   expect(slot.read().status).toBe('invalid')
   expect(slot.replace(original)).toBe('conflict')
 })
+
+test('a storage implementation that silently drops a write must keep retry available', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let drop = true
+  const slot = tourSlot({
+    getItem() { return raw },
+    setItem(_key, value) { if (!drop) raw = value },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(raw).toBeNull()
+  drop = false
+  expect(slot.write(tour)).toBe('saved')
+  tour.current.record(result(tour.current.next[0], 5))
+  drop = true
+  const first = raw
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(raw).toBe(first)
+  drop = false
+  expect(slot.write(tour)).toBe('saved')
+  expect(raw).toBe(tour.save())
+})
