@@ -745,3 +745,14 @@ both builds' grids reproduced byte for byte. Main had 40 long returns
 at X=+.88, Z=+.88. An intermediate revision stopped with an incomplete
 match near a net event. Next, locate the failure and avoid survivorship
 bias when comparing controller revisions.
+
+## Rally diagnosis 05 · Compare only common complete matches
+
+Some historical revisions failed before the last game. Added single
+seed replay, last-state diagnostics and explicit intersection of
+completed matches. Six tests passed. In the 22 common seed/skill pairs
+across six versions, changing only the low counter policy from 27dc945
+to 1920eb8 increased fourth-shot net failures from 80/416 to 296/571.
+A separate expanded run of 5e761b6 rejected the tick after 47612 on
+seed 19, level 0. Next, reproduce this in WASM and localize the failing
+stage without changing the game code.

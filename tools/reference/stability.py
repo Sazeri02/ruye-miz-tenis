@@ -67,32 +67,39 @@ def strokes(rally):
     return results
 
 
-def report(path):
-    outcomes = [Counter() for _ in range(6)]
-    seen = set()
-    points = excluded = raw = 0
+def read(path):
+    seen = {}
     with path.open() as stream:
         for row in stream:
             match = json.loads(row)
             key = (match["seed"], match["level"])
             if key in seen:
                 raise ValueError("Duplicate match")
-            seen.add(key)
-            for rally in match["result"]:
-                if rally["winner"] is None:
-                    continue
-                points += 1
-                raw += sum(e["kind"] == 0 for e in rally["events"]) >= 6
-                seq = strokes(rally)
-                if seq is None:
-                    excluded += 1
-                    continue
-                for n, outcome in enumerate(seq[:6]):
-                    outcomes[n][outcome] += 1
+            if key[0] < 0 or key[1] not in range(3) or not match["result"]:
+                raise ValueError("Invalid match")
+            seen[key] = match
+    return seen
+
+
+def summarize(rows):
+    outcomes = [Counter() for _ in range(6)]
+    points = excluded = raw = 0
+    for match in rows:
+        for rally in match["result"]:
+            if rally["winner"] is None:
+                continue
+            points += 1
+            raw += sum(e["kind"] == 0 for e in rally["events"]) >= 6
+            seq = strokes(rally)
+            if seq is None:
+                excluded += 1
+                continue
+            for n, outcome in enumerate(seq[:6]):
+                outcomes[n][outcome] += 1
     if not points:
         raise ValueError("No scored points")
     return {
-        "matches": len(seen),
+        "matches": len(rows),
         "points": points,
         "raw_six": raw,
         "excluded": excluded,
@@ -101,7 +108,25 @@ def report(path):
     }
 
 
+def matched(paths):
+    datasets = [read(path) for path in paths]
+    cohort = set.intersection(*(set(rows) for rows in datasets))
+    if not cohort:
+        raise ValueError("No common completed matches")
+    all_keys = set.union(*(set(rows) for rows in datasets))
+    return {
+        "omitted": sorted(all_keys - cohort),
+        "builds": [
+            {
+                "missing": sorted(all_keys - rows.keys()),
+                **summarize([rows[k] for k in sorted(cohort)]),
+            }
+            for rows in datasets
+        ],
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("path", type=Path)
-    print(json.dumps(report(parser.parse_args().path), indent=2))
+    parser.add_argument("path", type=Path, nargs="+")
+    print(json.dumps(matched(parser.parse_args().path), indent=2))

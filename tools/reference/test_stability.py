@@ -1,6 +1,9 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from stability import strokes
+from stability import matched, strokes
 
 
 def rally(*events):
@@ -50,6 +53,29 @@ class Stability(unittest.TestCase):
         point = rally((0, 1), (1, 1), (1, 0), (0, 0), (1, 1), (1, 1), (0, 1))
         point["events"][-1]["tick"] = point["decision"] = 11
         self.assertEqual(strokes(point), ["continued", "late_blade"])
+
+    def test_common_matches_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def source(name, seeds):
+                target = Path(tmp) / name
+                game = {**rally((0, 1)), "winner": 0}
+                target.write_text(
+                    "\n".join(
+                        json.dumps({"seed": n, "level": 1, "result": [game]})
+                        for n in seeds
+                    )
+                )
+                return target
+
+            a = source("a", [1, 2])
+            b = source("b", [2, 3])
+            result = matched([a, b])
+            self.assertEqual(result["omitted"], [(1, 1), (3, 1)])
+            self.assertEqual([r["points"] for r in result["builds"]], [1, 1])
+            for invalid in [[1, 1], [5]]:
+                with self.assertRaises(ValueError):
+                    matched([a, source("bad", invalid)])
 
     def test_pair(self):
         self.assertIsNone(strokes(rally((0, 1), (0, 1))))
