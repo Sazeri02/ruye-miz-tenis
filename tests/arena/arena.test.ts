@@ -64,6 +64,23 @@ describe('tournament venue', () => {
       arena.dispose!()
     }
   })
+  it('keeps red guide lights off the playing floor and inside the aisle widths', () => {
+    const { arena, batch, bounds } = mount(1280, { venue: 'graphite' })
+    expect(bounds('led-ribbon').getSize(new Vector3()).y).toBeCloseTo(0.015, 5)
+    const guides = batch('aisle-guides')
+    expect(guides.count).toBe(4 * 2 * 7 * 2)
+    for (let i = 0; i < guides.count; i++) {
+      const m = new Matrix4(),
+        color = new Color()
+      guides.getMatrixAt(i, m)
+      guides.getColorAt(i, color)
+      expect(color.r).toBeGreaterThan(5 * color.g)
+      const { x, z } = new Vector3().setFromMatrixPosition(m)
+      const end = Math.abs(m.elements[0]) > 0.1
+      expect(Math.abs(end ? x : z)).toBeCloseTo((end ? 8.4 : 15.4) * 0.32, 5)
+    }
+    arena.dispose!()
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

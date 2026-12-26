@@ -73,3 +73,9 @@ In the local game composition described in cycle 11, inspected broadside, three-
 The initial graphite side view retained the enclosed V base. The shared transoms also stopped 27 mm short of the apron. Extended them into the rails, built four graphite blades staggered around two pivot pins with end caps and mounting blocks, and preserved all four foot contacts. Inspected the actual combined broadside frame and #side. The revised silhouette opens the floor beneath the lower rails.
 
 14 tests and typecheck passed. The blade centres leave 6 mm nominal lateral clearance between 102 mm members. Broadside #cuts submitted 64,070 of 249,622 triangles, with zero channel differences above tolerance across five views. Next, replace the blue boundary and staircase accents retained by the second venue.
+
+## Graphite 03 · Perimeter and sight lines
+
+The side and main cameras still showed bright blue strips and the umpire covered portions of two signs. Added 112 thin red guides on the stair nosings, narrower 15 mm red rails, dark risers, neutral glass and seat variations, with clear space around the umpire on both courts. Browser inspection of the local game broadside and compact frames and #stand showed clear monograms on both sides of the scoring station. In a direct stand view the upper audience appeared faceted and dim.
+
+Typecheck and 15 tests passed, including measured guide centres and count. #cuts submitted 64,718 of 249,262 triangles on the broadside and preserved all five frames within tolerance. Next, improve upper crowd shape and colour.

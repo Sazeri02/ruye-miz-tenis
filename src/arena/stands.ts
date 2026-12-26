@@ -1,3 +1,4 @@
+import type { Venue } from './venue'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 
@@ -30,20 +31,36 @@ export function forEachSeat(
   }
 }
 
-function tier(p: Parts, span: number, side: number) {
+function tier(p: Parts, span: number, side: number, venue: Venue) {
+  const graphite = venue.name === 'graphite'
+  const light = graphite ? 'display' : 'diode'
   const lane = span * 0.32
   for (let row = 0; row < rows; row++) {
     const y = (row + 1) * rake,
       z = -landing - run * row
     // Alternating spans tile the four corners without coincident top faces.
     const width = span + 2 * (-z + (side % 2 === 0 ? run : 0))
-    p.box('vinyl', 0x151e30, [0, (y - 0.012) / 2, z - run / 2], [width, y + 0.012, run])
+    p.box('vinyl', venue.riser, [0, (y - 0.012) / 2, z - run / 2], [width, y + 0.012, run])
     p.box('alloy', edge, [0, y - 0.028, z + 0.004], [width - 0.05, 0.04, 0.012])
     for (const s of [-1, 1]) {
       const x = s * lane
       p.box('vinyl', 0x263348, [x, y - rake * 0.75, z + run * 0.25], [1.06, rake / 2, run / 2])
-      p.box('diode', 0x44719b, [x, y - rake / 2, z + run * 0.48], [1.05, 0.009, 0.026])
-      p.box('diode', 0x44719b, [x, y, z - 0.014], [1.05, 0.009, 0.026])
+      p.box(
+        light,
+        venue.stair,
+        [x, y - rake / 2, z + run * 0.48],
+        [1.05, graphite ? 0.014 : 0.009, 0.026],
+        undefined,
+        'aisle-guides',
+      )
+      p.box(
+        light,
+        venue.stair,
+        [x, y, z - 0.014],
+        [1.05, graphite ? 0.014 : 0.009, 0.026],
+        undefined,
+        'aisle-guides',
+      )
       if (row % 2 === 0) p.box('alloy', steel, [x, y + 0.44, z - 0.1], [0.042, 0.89, 0.042])
     }
   }
@@ -59,14 +76,20 @@ function tier(p: Parts, span: number, side: number) {
   }
   forEachSeat(span, side, ([x, y, z], row, column) => {
     const base = row % 3 === 2 ? 0x203347 : 0x19293d
-    const shell = (column + row) % 7 === 0 ? 0x355060 : base
+    const shell = graphite
+      ? (column + row) % 5
+        ? 0x191b21
+        : 0x272b31
+      : (column + row) % 7 === 0
+        ? 0x355060
+        : base
     p.box('lacquer', shell, [x, y + 0.405, z], [0.45, 0.085, 0.415], undefined, 'seat-pans')
     p.box('lacquer', shell, [x, y + 0.65, z - 0.24], [0.446, 0.478, 0.069], [-0.14, 0, 0])
     p.box('alloy', 0x222a37, [x, y + 0.19, z - 0.09], [0.13, 0.38, 0.135])
   })
 }
 
-function balustrade(p: Parts, span: number, side: number) {
+function balustrade(p: Parts, span: number, side: number, venue: Venue) {
   const width = span + 2 * (landing - 0.14)
   const sections = Math.ceil(width / 1.28)
   const pitch = width / sections
@@ -77,7 +100,7 @@ function balustrade(p: Parts, span: number, side: number) {
       (side % 2 === 0 && Math.abs(x) < pitch / 2 + 1.1)
     )
       continue
-    p.box('glass', 0x355b8c, [x, 0.854, -landing + 0.055], [pitch - 0.026, 0.96, 0.02])
+    p.box('glass', venue.glass, [x, 0.854, -landing + 0.055], [pitch - 0.026, 0.96, 0.02])
     p.box('alloy', steel, [x, 1.345, -landing + 0.055], [pitch, 0.04, 0.048])
     for (const s of [-1, 1]) {
       const post = x + s * (pitch / 2 - 0.029)
@@ -87,13 +110,18 @@ function balustrade(p: Parts, span: number, side: number) {
   }
 }
 
-function enclosure(p: Parts, span: number, side: number) {
+function enclosure(p: Parts, span: number, side: number, venue: Venue) {
   const full = span + 2 * rear
   const y = rows * rake
   p.box('vinyl', basalt, [0, y / 2, -rear + 0.75], [full - (side % 2 ? 3 : 0), y, 1.5])
   p.box('vinyl', 0x0d121e, [0, 5.82, -rear - 0.1], [full + 0.2, 11.7, 0.2])
   p.box('alloy', 0x293946, [0, 4.65, -rear + 0.265], [full, 0.54, 0.55])
-  p.box('diode', 0x398f99, [0, 4.49, -rear + 0.549], [full - 0.3, 0.039, 0.018])
+  p.box(
+    venue.name === 'graphite' ? 'display' : 'diode',
+    venue.name === 'graphite' ? venue.ribbon : 0x398f99,
+    [0, 4.49, -rear + 0.549],
+    [full - 0.3, 0.039, 0.018],
+  )
   p.box('alloy', edge, [0, 4.94, -rear + 0.25], [full, 0.05, 0.59])
   for (let i = -5; i <= 5; i++) {
     const x = (full * i) / 11
@@ -106,11 +134,11 @@ function enclosure(p: Parts, span: number, side: number) {
   }
 }
 
-export function makeStands(p: Parts) {
+export function makeStands(p: Parts, venue: Venue) {
   boundaries(p, (span, side) => {
-    tier(p, span, side)
-    balustrade(p, span, side)
-    enclosure(p, span, side)
+    tier(p, span, side, venue)
+    balustrade(p, span, side, venue)
+    enclosure(p, span, side, venue)
   })
   p.box('vinyl', 0x0d1119, [0, 11.64, 0], [30, 0.18, 36])
   for (let z = -15; z <= 15; z += 5) {

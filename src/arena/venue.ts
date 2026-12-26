@@ -13,8 +13,19 @@ const venues = {
     edge: 0x162333,
     line: 0xf6f7f3,
     accent: 0x31a0bc,
+    ribbon: 0x308ce9,
+    stair: 0x44719b,
+    glass: 0x355b8c,
+    riser: 0x151e30,
   },
-  graphite: { ...courtPalettes.graphite, accent: 0xf85a2a },
+  graphite: {
+    ...courtPalettes.graphite,
+    accent: 0xf85a2a,
+    ribbon: 0xb62d23,
+    stair: 0xdb3927,
+    glass: 0x414752,
+    riser: 0x111216,
+  },
 }
 
 export function venueFor(canvas: HTMLCanvasElement, options: ArenaOptions) {

@@ -20,7 +20,7 @@ export function createModule(
   const parts = new Parts()
   makeTable(parts, venue)
   makeCourt(parts, venue)
-  makeStands(parts)
+  makeStands(parts, venue)
   const { locks, arms } = makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
   makeProduction(parts)
   const root = parts.build()
