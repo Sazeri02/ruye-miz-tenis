@@ -135,3 +135,36 @@ it('separates the damped floor from the more resonant tabletop', () => {
     }
   }
 })
+
+function pacedContacts(initialFps: number, finalFps: number) {
+  const clock = new EventClock()
+  let previous = 0
+  let scheduled = 0
+  let spacingError = 0
+  let recoveredDelay = 0
+  // Two four-second segments. Use a 31-tick cadence to sample frame phases.
+  for (const [segment, fps] of [initialFps, finalFps].entries()) {
+    for (let frame = 1; frame <= 4 * fps; frame++) {
+      const now = 4 * segment + frame / fps
+      const tick = Math.round(now * 240)
+      for (let j = previous + 1; j <= tick; j++) {
+        if ((j - 1) % 31 !== 0) continue
+        const start = clock.at(j, now)
+        if (j > 1) spacingError = Math.max(spacingError, Math.abs(start - scheduled - 31 / 240))
+        if (now > 5) recoveredDelay = Math.max(recoveredDelay, start - now)
+        scheduled = start
+      }
+      clock.frame(tick, now)
+      previous = tick
+    }
+  }
+  return { spacingError, recoveredDelay }
+}
+
+it('keeps the simulation cadence at 25 fps and sheds stale lookahead at higher rates', () => {
+  expect(pacedContacts(25, 25).spacingError).toBeLessThan(1e-6)
+  expect(pacedContacts(25, 60).recoveredDelay).toBeLessThan(0.024)
+  const fast = pacedContacts(25, 120)
+  expect(fast.recoveredDelay).toBeLessThan(0.016)
+  expect(fast.spacingError).toBeLessThan(0.006)
+})

@@ -95,3 +95,14 @@ BufferSource connected to a running AudioContext.
    the 9.57 dB lateral test. The synthetic exchange, saved and live mutes,
    standalone 16 and composite 21 tests, builds and keyboard serve passed.
    Next stress tick timing at 25 fps and under uneven render pacing.
+9. Both tournament references were independently reported at 25 fps.
+   Used that rate as a timing stress case only, without assigning recorded
+   hits to specific frames. After four seconds at 25 fps the synthetic
+   31-tick sequence retained up to 42.83 ms lookahead at 120 fps. Track
+   recent frame intervals and trim excess lead at a bounded rate. One
+   second after switching, maximum lead is now 15.33 ms (23.67 ms at
+   60 fps), worst spacing change during acceleration 5.33 ms. Steady
+   25 fps timing error stayed below 1 µs. Sudden slowdown to 25 fps can
+   still deliver a late batch. The build, 17 standalone and 22 composite
+   tests, rendered exchange and production keyboard serve passed. Next
+   examine whether suspended audio resumes stale reactions.

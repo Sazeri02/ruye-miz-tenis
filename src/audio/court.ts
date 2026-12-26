@@ -121,6 +121,24 @@ export class Court {
 // Bound drift between simulation and audio clocks after slow frames or a pause.
 export class EventClock {
   private anchor = -Infinity
+  private previousFrame = -1
+  private interval = 0
+
+  // Retain headroom for the largest recent presentation interval. When
+  // rendering speeds up, bleed off excess latency without an audible jump.
+  frame(tick: number, now: number) {
+    const step = (tick - this.previousFrame) / HZ
+    if (this.previousFrame >= 0 && step > 0 && step <= 16 / HZ) {
+      this.interval = Math.max(step, this.interval * Math.exp(-step / 0.16))
+      const excess = this.anchor + tick / HZ - now - this.interval - 0.007
+      if (excess > 0) this.anchor -= Math.min(excess, step * 0.04)
+    } else if (step < 0 || step > 16 / HZ) {
+      this.interval = 0
+      this.anchor = -Infinity
+    }
+    this.previousFrame = tick
+  }
+
   at(tick: number, now: number) {
     const t = tick / HZ
     if (this.anchor + t < now || this.anchor + t > now + 0.055) this.anchor = now + 0.007 - t

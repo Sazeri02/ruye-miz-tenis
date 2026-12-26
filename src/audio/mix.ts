@@ -163,5 +163,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     buffers.clear()
   }
 
-  return { play, setVolume, dispose, get ready() { return ready }, get voices() { return voices.size } }
+  function frame(tick: number) {
+    clock.frame(tick, ctx.currentTime)
+  }
+
+  return { play, frame, setVolume, dispose, get ready() { return ready }, get voices() { return voices.size } }
 }
