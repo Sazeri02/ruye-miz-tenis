@@ -1,3 +1,4 @@
+import { attribution } from './attribution.mjs';
 // Run on the Vite game route. The duration samples include waiting inside
 // native calls. No source transformations or game state writes are needed.
 import assert from 'node:assert/strict';
@@ -39,6 +40,12 @@ try {
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
     for (let i = 0; i < 8; i++) await next();
     return async frames => {
+      const started = performance.now();
+      console.profile('Studio gameplay');
+      // Starting Chromium's profiler can stall for a complete frame. Exclude
+      // both that event and the first post-start submission.
+      await next();
+      await next();
       const initial = readPerformance(canvas)?.localServe?.count ?? 0;
       const first = Number(canvas.dataset.tick);
       const finish = beginCaptureWindow(canvas, widthTarget(), frames);
@@ -52,12 +59,14 @@ try {
         await next();
       }
       const elapsed = performance.now() - t;
+      console.profileEnd('Studio gameplay');
+      const overhead = { start: t - started, end: performance.now() - t - elapsed };
       const r = finish();
       const current = readPerformance(canvas);
       delete navigator.getGamepads;
       return {
         device, buffer: [canvas.width, canvas.height], tier: current.recommendedTier, elapsed,
-        frames, first, last: Number(canvas.dataset.tick), serves: (current.localServe?.count ?? 0) - initial,
+        overhead, frames, first, last: Number(canvas.dataset.tick), serves: (current.localServe?.count ?? 0) - initial,
         submitted: r.calls?.count, calls: r.calls?.p95, triangles: r.triangles?.p95,
         p95: r.submittedIntervalMs?.p95, simulation: r.simulationMs?.p95,
       };
@@ -66,40 +75,24 @@ try {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
-  await cdp.send('Profiler.start');
-  const run = await trial.evaluate((start, n) => start(n), samples);
-  const { profile } = await cdp.send('Profiler.stop');
+  let deadline;
+  const finished = new Promise((resolve, reject) => {
+    deadline = setTimeout(() => reject(Error('Missing Chromium profile')), 180000);
+    cdp.on('Profiler.consoleProfileFinished', event => {
+      if (event.title === 'Studio gameplay') {
+        clearTimeout(deadline);
+        resolve(event.profile);
+      }
+    });
+  });
+  const [run, profile] = await Promise.all([
+    trial.evaluate((start, n) => start(n), samples), finished,
+  ]).finally(() => clearTimeout(deadline));
   await cdp.detach();
   await trial.dispose();
-  const nodes = new Map(profile.nodes.map(n => [n.id, n]));
-  const parents = new Map();
-  for (const n of profile.nodes) for (const c of n.children ?? []) parents.set(c, n.id);
-  const totals = new Map();
-  const hot = new Map();
-  const add = (m, key, ms) => m.set(key, (m.get(key) ?? 0) + ms);
-  for (let i = 0; i < profile.samples.length; i++) {
-    let id = profile.samples[i];
-    const ms = profile.timeDeltas[i] / 1000;
-    const leaf = nodes.get(id).callFrame;
-    let category = leaf.functionName.startsWith('(') ? leaf.functionName : 'shared';
-    let owner;
-    while (id != null) {
-      const f = nodes.get(id).callFrame;
-      const path = /\/src\/(\w+)\/([^?]+)/.exec(f.url);
-      if (path) {
-        category = path[1];
-        owner = path[2] + '/' + f.functionName;
-        break;
-      }
-      id = parents.get(id);
-    }
-    add(totals, category, ms);
-    if (['arena','cloth','characters','animation'].includes(category)) add(hot, category + '/' + owner, ms);
-  }
-  const top = m => Object.fromEntries([...m.entries()].sort((a,b) => b[1]-a[1]).slice(0,18)
-    .map(([name, ms]) => [name, Math.round(ms * 100 / samples) / 100]));
-  console.log(JSON.stringify({ width, height, profile: tier || 'auto', ...run,
-    samples: profile.samples.length, sampledMsPerCallback: top(totals), dynamic: top(hot) }));
+  const cpu = attribution(profile, samples, run.elapsed, run.overhead.start);
+  console.log(JSON.stringify({ width, height, profile: tier || 'auto', ...run, ...cpu }));
+  assert.ok(Math.abs(cpu.boundaryErrorMs) <= Math.max(20, run.elapsed * 0.02), 'CPU and frame windows differ');
   if (process.env.PERF_CAPTURE) await page.screenshot({ path: process.env.PERF_CAPTURE });
   assert.ok(run.last > run.first && run.serves === 1 && run.submitted > 0);
   assert.deepEqual(errors, []);

@@ -642,3 +642,17 @@ character or arena stacks. Most samples were native or unattributed,
 especially on high. The profile included time outside the measured frames
 due to protocol round trips. Do not equate its totals to frame CPU cost.
 Next align profiling boundaries inside the page and bound sampling error.
+
+## Cycle 34 | Frame-aligned CPU attribution
+
+Console profiling startup itself took 172.1 ms on one 48-callback trial.
+Moved sampling boundaries into the page, excluded the startup and two
+callbacks, assigned each sample to its nearest department on the stack
+and separated intervals over 2 ms as gaps. Main a079f7d at 640×360 with
+PERF_SAMPLES=48 recorded 48 submissions. The final profile covered
+12,483.58 ms versus 12,485.4 ms frame time, an absolute difference of
+1.82 ms. Among 12,664 samples, observed durations per callback were
+0.99 ms cloth, 0.17 ms characters, 0.15 ms arena. The much larger
+163.84 ms program bucket and 90.92 ms of gaps are not measurements of
+GPU time. All three attribution tests passed. Next count real WebGL data
+transfers to distinguish solver cost from buffer writes.
