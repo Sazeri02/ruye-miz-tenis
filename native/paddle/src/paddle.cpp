@@ -53,12 +53,25 @@ inline Vec closest(Vec q, const Blade& b) {
     q.z = std::clamp(q.z,-b.halfDepth,b.halfDepth);
     if (x*x + y*y <= 1) return q;
     const double u = a*a, v = h*h;
-    double lo = 0, hi = std::hypot(a*q.x,h*q.y);
-    for (int i=0; i<36; ++i) {
-        const double l = (lo+hi)*0.5;
+    const double scale = std::hypot(a*q.x,h*q.y);
+    // Bounding both denominators by their common min/max yields a much
+    // tighter initial bracket than [0, scale]. Newton steps from below
+    // converge monotonically for this convex, decreasing constraint.
+    double lo = std::max(0.0,scale-std::max(u,v));
+    double hi = scale-std::min(u,v);
+    double l = lo;
+    for (int i=0; i<48; ++i) {
         const double px = a*q.x/(l+u), py = h*q.y/(l+v);
-        if (px*px + py*py > 1) lo = l;
+        const double residual = px*px+py*py-1;
+        if (std::abs(residual)<=2e-15) {
+            hi = l;
+            break;
+        }
+        if (residual>0) lo = l;
         else hi = l;
+        const double slope = 2*(px*px/(l+u)+py*py/(l+v));
+        const double trial = l+residual/slope;
+        l = trial>lo && trial<hi ? trial : (lo+hi)*.5;
     }
     return {q.x*u/(hi+u),q.y*v/(hi+v),q.z};
 }

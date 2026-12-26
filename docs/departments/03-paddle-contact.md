@@ -169,3 +169,18 @@ measured angle error. The case does not uniquely identify rubber properties.
 Native, Wasm, CMake and release checks passed. Integrated headless Chromium
 produced one serve, three strikes, four bounces and one point. Next, test
 rapidly rotating rim strikes in arbitrary 3D coordinate frames.
+
+### Cycle 11 · Arbitrarily oriented moving rim
+
+Back-projected 8,192 known corner strikes under simultaneous translation
+and 3D rotation. The old projection missed two impacts exactly at the
+tick endpoint. Tightened the multiplier bracket and used safeguarded
+Newton steps with bisection fallback. Both native and Wasm runs now miss
+zero, with 1.55e-11 s maximum time error and 1.19e-9 maximum unit-normal
+vector error. In paired local native runs the CPU user time fell from
+0.210 to 0.098 seconds. Earlier tests, native smoke and release passed.
+
+The isolated integrated build from cycle 9 passed native and Wasm engine
+tests and the headless Chromium entry again. Space triggered the serve at
+tick 121, paddle events at 216, 427 and 556 and a point at 621. Next,
+exercise the contact path on merged game inputs and check replay consistency.
