@@ -23,21 +23,23 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
     for (int pass = 0; pass < 16 && elapsed < Dt; ++pass) {
         const double remaining = Dt - elapsed;
         const auto from = interpolate(start, end, elapsed / Dt);
+        auto probe = end.ball;
+        const auto surfaces = ball::advance(probe, {}, remaining);
+        // The paddle solver needs a continuous segment. Never fit a
+        // curve through a table or net discontinuity. A prior surface
+        // still takes precedence and invalidates both paddle predictions.
+        const auto freeEnd = surfaces.count ? ball::flight(end.ball, remaining) : probe;
         paddle::Contact earliest{};
         int actor = 0;
         for (int side = 0; side < 2; ++side) {
-            auto hit = paddle::sweep(end.ball, from.players[side], end.players[side], remaining);
+            auto hit = paddle::sweepFlight(end.ball, freeEnd, from.players[side],
+                                           end.players[side], remaining);
             if (hit.hit && (!earliest.hit || hit.time < earliest.time)) {
                 earliest = hit;
                 actor = side;
             }
         }
 
-        // A table or net response invalidates a linear paddle prediction.
-        // Probe on a copy, then use the ball adapter to publish only that
-        // prefix. Include a nanosecond for the surface root's time tolerance.
-        auto probe = end.ball;
-        auto surfaces = ball::advance(probe, {}, remaining);
         // An initial miss does not rule out a blade on the rebound.
         // Reuse the complete probe for the ordinary free-flight case.
         if (!earliest.hit && !surfaces.count) {
@@ -46,6 +48,8 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             return true;
         }
         if (surfaces.count && (!earliest.hit || surfaces.contacts[0].seconds <= earliest.time)) {
+            // Let the ball adapter publish just this prefix, allowing
+            // a nanosecond for the surface root's time tolerance.
             const double prefix = std::min(remaining, surfaces.contacts[0].seconds + 1e-9);
             if (!ball::step(end.ball, end.tick, events, prefix)) return false;
             elapsed += prefix;

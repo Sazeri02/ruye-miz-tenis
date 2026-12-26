@@ -278,3 +278,25 @@ native and WASM frames agreed exactly, 23 events, three points. Integrated
 QA passed with zero misses. Desktop/mobile reached 176/448, Space served
 at 161 and a point followed at 693. Next, replace straight-line blade
 queries that predict contact up to 1.803 mm before a 40 m/s ball arrives.
+
+## Cycle 15 — match flight and blade trajectories
+
+A 40 m/s straight sweep produced 16 false hits while the flight solver
+still measured 0.303 to 1.803 mm of clearance. Feed the uninterrupted
+ball segment to paddle::sweepFlight. Reuse the end state on free flight.
+If the trajectory meets a table or net first, use the ball solver's free
+trajectory only for comparison, then resweep after that contact.
+
+Local integration tree on cf14115 used architecture 1d85306, AI fedc20a,
+ball 01b92ed, paddle 4bb2915, movement 710048b, rules 7da7e61, controls
+4590d3b, animation da1f829, characters 72cdf5e, broadcast c7b7544 and QA
+333b168. All 16 false positives disappeared. New tests compare both sides
+of the contact boundary on 74 approaches. The test initially assumed a
+stationary blade, but the CPU retreated 0.1875 mm on tick 1. The test
+now compares against the final face at the end of each approach.
+
+The eight QA release grip/view tests passed. Native and WASM matched all
+2,400 frames, 23 events and three points. WebGL reached 176/448, pause
+and reset passed, Space served at 160 and a point followed at 656. Depth
+ordering held for 45 serve and 22 return pairs. Next, preserve pre-impact
+velocity through the rules handoff instead of using the tick's start.

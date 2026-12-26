@@ -1,6 +1,12 @@
 #include "engine/engine.hpp"
 
+#if defined(TT_ENGINE_PADDLE)
+#include "ball/ball.hpp"
+#include "paddle/paddle.hpp"
+#endif
+
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 
 using namespace tt;
@@ -30,6 +36,35 @@ int main() {
         assert((paddle.z - state.ball.position.z)*sign > .09);
         assert(components.split[1 - side]);
     }
+
+    // A straight-line prediction at 40 m/s runs 1.8 mm beyond the
+    // integrated flight. Compare actual blade events against the solver's
+    // free-flight endpoint on each side of the face, at both ends.
+    for (int side : {0, 1}) {
+        const double sign = side ? -1. : 1.;
+        for (int i = 0; i <= 36; ++i) {
+            engine::initialize(state, components, 0);
+            state.phase = Phase::rally;
+            const auto p = state.players[side].paddle;
+            const double face = p.z - sign*(paddle::Equipment{}.halfDepth + ball::radius);
+            state.ball = {{p.x, p.y, face - sign*(40*Dt - i*.0001)}, {0, 0, sign*40}, {}};
+            auto freeEnd = state.ball;
+            assert(!ball::advance(freeEnd).count);
+            assert(engine::tick(state, components, {}, events));
+            // The CPU can start retreating on the first tick. Use the
+            // actual final face and verify this is still a central hit.
+            const auto final = state.players[side].paddle;
+            assert(std::abs(final.x - p.x) < .01 && std::abs(final.y - p.y) < .01);
+            const double gap = sign*(face + (final.z - p.z) - freeEnd.position.z);
+            if (gap > 0) {
+                assert(events.count == 0 && state.ball.position.z == freeEnd.position.z);
+            } else {
+                assert(events.count == 1 && events.items[0].kind == Kind::paddle);
+                assert(state.ball.velocity.z*sign < 0);
+            }
+        }
+    }
+    std::puts("contact: 74 drag-sensitive blade approaches matched free flight");
 
     // A net before a predicted blade collision must invalidate that hit.
     engine::initialize(state, components, 0);
