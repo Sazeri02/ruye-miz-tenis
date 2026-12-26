@@ -776,3 +776,8 @@ The standard test uses 9,600 paths. The 96-pass guard fails transactions
 that cannot consume the whole fixed step. Only repeated taps or alternating
 contacts between the same actors are compacted for the event packet.
 The solver continues to integrate their impulses and residual motion.
+
+## Pressure cycle 9 — Reject malformed or overflowing direct contact calls transactionally
+
+Four invalid standalone requests reported success on non-finite poses or flight overflow. Reject invalid start and end states and roll back any non-finite result.
+Four rejections with no emitted events. Verify main and both compiled targets on the final head.

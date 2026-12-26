@@ -79,6 +79,19 @@ int main() {
          {0.29092415683423783,0.87146311368544893,-1.2487457099758872},
          {0.0093656847507480236,0.043351033483114032,0.72862734502917359,0.68347286992303724}},
     };
+    for (int k : {0, 1, 2, 3}) {
+        Snapshot a{};
+        a.phase = Phase::rally;
+        a.ball.position = {0,1,1};
+        auto b = a;
+        ++b.tick;
+        if (k == 0) b.ball.spin.x = NAN;
+        if (k == 1) b.ball.position.y = INFINITY;
+        if (k == 2) b.players[1].rotation.w = NAN;
+        if (k == 3) b.ball.velocity.x = 1e300;
+        Events events{};
+        assert(!engine::contacts(a, b, events) && !events.count);
+    }
     for (const auto& f : cases) {
         Snapshot a{};
         a.phase = Phase::rally;

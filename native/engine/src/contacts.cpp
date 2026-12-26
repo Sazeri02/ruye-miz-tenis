@@ -21,6 +21,9 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
 #ifdef TT_ENGINE_PADDLE
     const auto capacity = static_cast<int>(std::size(events.items));
     if (events.count < 0 || events.count > capacity) return false;
+    // Detached solver callers can supply independent start and end
+    // states. Reject invalid pose or ball data before interpolation.
+    if (!valid(start) || !valid(end)) return false;
     paddle::Support support, held;
     // Retain the last compressed contact through a surface reaction.
     // Release it on any genuine gap or change of actor.
@@ -77,6 +80,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (!earliest.hit && !surfaces.count) {
             if (surfaces.exhausted) return reject();
             end.ball = probe;
+            if (!valid(end)) return reject();
             return true;
         }
         if (surfaces.count && (!earliest.hit || surfaces.contacts[0].seconds <= earliest.time)) {
@@ -108,7 +112,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             elapsed += prefix;
             continue;
         }
-        if (earliest.time < 0 || earliest.time > remaining) return reject();
+        if (!(earliest.time >= 0 && earliest.time <= remaining)) return reject();
         const auto sameBlade = [&](int slot) {
             const auto& e = events.items[slot];
             return e.kind == Kind::paddle && e.side == actor;
@@ -125,7 +129,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (compressed) held = support;
         elapsed += earliest.time;
     }
-    if (elapsed < Dt) return reject();
+    if (!(elapsed >= Dt) || !valid(end)) return reject();
     return true;
 #elif defined(TT_ENGINE_BALL)
     return ball::step(end, events);
