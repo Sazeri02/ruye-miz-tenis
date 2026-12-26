@@ -9,6 +9,7 @@ import { matchBall } from '../../src/app/matchBall'
 export async function nativeRally(ctx: StudioContext, modules: StudioModule[]) {
   const engine = await loadEngine()
   const contacts: number[] = []
+  let dropped = 0
   let pose: Snapshot
   const input: StudioModule = {
     input(command, state) {
@@ -24,7 +25,11 @@ export async function nativeRally(ctx: StudioContext, modules: StudioModule[]) {
   }
   const loop = createLoop(engine, [input, ...modules, matchBall(ctx), paddles(ctx)], 0)
   return (time: number) => {
-    loop.advance(time*1000)
+    // At the catch-up cap, absolute timestamp rounding can produce
+    // a 17th due tick. Keep the actual pose and report the lost time.
+    dropped += loop.advance(time*1000).dropped
+    ctx.canvas.dataset.dropped = String(dropped)
+    ctx.canvas.dataset.phase = pose.phase
     ctx.canvas.dataset.contacts = contacts.join(',')
     return pose
   }

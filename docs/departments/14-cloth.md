@@ -768,3 +768,14 @@ are required by the waist fit. The probe runs on the test page only.
     all 71 tests and build passed. Frame 9 at 15 Hz reached tick 141,
     three short of elapsed time. Next, distinguish dropped ticks from
     actual garment lag in the browser.
+
+66. Report the game loop's cumulative dropped ticks, phase and
+    contact history. Reject unframed native inspection instead of
+    silently falling back to the synthetic drill. The native loop
+    dropped 3 ticks by frame 9 at 15 Hz and 10 by frame 32.
+    At 60 Hz it dropped none in 121 frames. With mixed intervals
+    it reached point at tick 756 with 7 dropped. The 16-tick cap
+    and microsecond rounding are unchanged. The front, back and
+    portrait shirt edges remained continuous. Confirmed the error
+    on missing frame, all 71 tests and build passed. Next, check
+    the same motion from the receiver's end in both details.

@@ -70,9 +70,14 @@ const audits = args.has('audit') && athletes
   })) : []
 const hidden = scene.getObjectByName('athlete-1')
 if (hidden) hidden.visible = false
-const native = args.has('native') && fixed && athletes && animation
-  ? await nativeRally(ctx, [...(materials ? [materials] : []), animation, athletes, cloth])
-  : undefined
+let native: Awaited<ReturnType<typeof nativeRally>> | undefined
+if (args.has('native')) {
+  if (!fixed || !athletes || !animation) {
+    output.textContent = 'Native inspection requires a frame number, characters and animation.'
+    throw Error(output.textContent)
+  }
+  native = await nativeRally(ctx, [...(materials ? [materials] : []), animation, athletes, cloth])
+}
 const impacts = [0.52, 1.2, 1.64, 2.08]
 let step = 0
 let next = 0
@@ -129,6 +134,7 @@ function draw() {
   renderer.render(scene, camera)
   const source = native ? 'Native rally' : athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'
+  if (native) output.textContent += ' · tick ' + state.tick + ' · dropped ' + (canvas.dataset.dropped ?? 0)
   if (close) output.textContent += ' · ' + canvas.dataset.knit
   if (audits.length) {
     const reports = audits.map(({ name, audit }) => ({ name, ...audit.report() }))
