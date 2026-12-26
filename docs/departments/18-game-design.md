@@ -792,3 +792,7 @@ new openings and ensure snapshot ordering cannot contaminate the cue.
 ## Shot choice 4 · Between-point coaching
 
 Players could not see the reason for extra caution on low returns. After a fault, provide a compact block cue only when measured topspin changes the tactical choice. Keep the cue out of live rallies, reviews and serve setup. The loaded case failed before the change. All 128 design tests and type checking now pass, including light, same-tick, stale and disabled cases. Next recheck switch reachability on the integrated serves.
+
+## Integrated serves 1 · Switch calibration
+
+At 956c56e the earlier keyboard comparison produced zero consecutive left passes in 301 windows. Keep the drill, target and gate unchanged. Include eight-tick taps alongside the original 14 ticks and break ties on 48 additional feeds. On 320 fresh seeds the adaptive policy achieved 30 and 31 two-pass windows out of 301 per hand, against zero for fixed play. Of 933 timing blocks, 11 alternating blocks received the expected correction and neither fixed timing produced one. Next verify that keyboard short aim actually lands close in the browser.

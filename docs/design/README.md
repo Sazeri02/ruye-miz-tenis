@@ -216,6 +216,10 @@ blocks, scores nor external player identifiers are included. The host owns stora
 
 ## Displaying coaching prompts
 
+The optional `coaching().tactic` line follows a failed return only when
+the measured topspin changes the recommendation to a compact block.
+It clears on serve or let. Omit the line during play or when absent.
+
 Call `session.coaching()` for a displayable cue. A null result means hide the
 prompt. Use `read()` for menus and detailed statistics. Only opt-in practice
 guidance provides target geometry during the rally. Only show the serve
@@ -385,8 +389,13 @@ far bounce toward the requested side. Keep the goal at five with two per
 side and a linked pair. Use `practice.criteria` for the complete instruction.
 A straight reply can hit its target without demonstrating redirection.
 
-The adaptive comparison sees only the requested corner and the side of
-the server's first bounce when choosing a command. The fixture replays
+For switch, also test an eight-tick press released 10–55 ticks after the
+bounce. Screen 855 commands with 16 feeds each. For each incoming side
+and requested corner, test the top twelve on 48 more seeds (odd numbers
+from 1001 through 1095). Rank by total hits on all 64 feeds. Use odd
+seeds 3001–3639 for evaluation. The adaptive comparison sees only the
+requested corner and the side of the server's first bounce when choosing
+a command. The fixture replays
 actual events with the reset clocks offset to concatenate ten receives.
 Each of 301 overlapping windows per hand contains two ten-feed blocks
 drawn from 320 seeds outside calibration. Require at least 15 two-pass
