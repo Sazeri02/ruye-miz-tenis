@@ -13,7 +13,7 @@ using namespace tt::ai;
 
 struct Series {
     int points{}, games{}, wins{}, swings{}, returns{}, longest{};
-    int fourthAttempts{}, fourthLanded{};
+    int fourthAttempts{}, fourthLanded{}, sixStrokes{}, touchedNet{};
     std::vector<unsigned> gaps;
     unsigned median() {
         std::sort(gaps.begin(),gaps.end());
@@ -28,7 +28,7 @@ static void play(Series& stats, unsigned seed, Skill skill) {
     Opponent pilot(seed*881,skill,0);
     unsigned previous = 0;
     int strokes = 0, last = -1;
-    bool counted = false, fourth = false;
+    bool counted = false, fourth = false, net = false;
     while (s.phase != Phase::match) {
         assert(s.tick < 200000);
         const auto command = pilot.step(s);
@@ -44,7 +44,7 @@ static void play(Series& stats, unsigned seed, Skill skill) {
             const auto& e = events.items[i];
             switch (e.kind) {
             case Kind::serve:
-                fourth = false;
+                fourth = net = false;
                 strokes = 0;
                 last = -1;
                 break;
@@ -62,7 +62,10 @@ static void play(Series& stats, unsigned seed, Skill skill) {
                     counted = true;
                 }
                 break;
+            case Kind::net: net = true; break;
             case Kind::point:
+                stats.sixStrokes += strokes >= 6;
+                stats.touchedNet += net;
                 ++stats.points;
                 stats.longest = std::max(stats.longest,strokes);
                 break;
@@ -91,6 +94,8 @@ int main(int argc, char** argv) {
                     i,stats.wins,matches,stats.games,stats.points,stats.returns,stats.swings,
                     stats.longest,stats.gaps.size(),median);
         std::printf("Fourth shots landed %d/%d\n",stats.fourthLanded,stats.fourthAttempts);
+        std::printf("Six or more paddle contacts %d/%d, net touched on %d points\n",
+                    stats.sixStrokes,stats.points,stats.touchedNet);
         assert(stats.fourthAttempts >= (league ? 600 : 50) && stats.fourthLanded * 5 >= stats.fourthAttempts);
         // A short 25 fps reference sample suggested 0.4 to 0.7 seconds
         // between alternating strokes. This screen uses a wider interval.

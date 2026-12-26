@@ -40,7 +40,7 @@ class Flight {
     bool falling{};
     float speedBeforeBounce{};
     int sinceBounce{};
-    bool serverBounce{};
+    bool serverBounce{}, exchange{};
     float observedLoss{};
     bool sawGrip{};
 
@@ -99,6 +99,7 @@ public:
         int reversal = 0;
         if ((dz > .6f && priorDepthSpeed <= 0.f) || (dz < -.6f && priorDepthSpeed >= 0.f)) {
             reversal = dz > 0 ? 1 : -1;
+            exchange = reversal > 0 && priorDepthSpeed < 0.f;
             bounces = 0;
             sinceBounce = 0;
             serverBounce = false;
@@ -157,6 +158,7 @@ public:
 
     // A visible bounce in the server's half identifies a service.
     bool receiving() const { return serverBounce; }
+    bool countering() const { return exchange && !serverBounce; }
 
     Intercept predict(double now, float contactDepth) const {
         if (count < (sinceBounce == 2 ? 2 : 3) || bounces > 1 || priorDepthSpeed <= 0) return {};

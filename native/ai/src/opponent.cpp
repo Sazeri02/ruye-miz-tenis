@@ -123,7 +123,11 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (flight.receiving() && hit.ball.z > 1.625f) {
+    if (flight.countering() && hit.ball.z < 1.43f && hit.speed < 5.5f && hit.ball.y < .25f) {
+        shot = Stroke::push;
+        output.power = .34f + .08f * choice;
+        output.spin = -.88f + .1f * choice;
+    } else if (flight.receiving() && hit.ball.z > 1.625f) {
         // Let a long serve supply the pace. Vary the block with the
         // per-stroke decision, without looking at the server's command.
         shot = Stroke::block;
@@ -281,6 +285,17 @@ InputCommand Opponent::step(const Snapshot& state) {
             const float retreat = std::min(.20f, (hit.rise - .45f) * hit.speed / 9.81f);
             const auto later = flight.predict(state.tick * Dt, 1.56f + retreat);
             if (later.playable && later.eta > hit.eta) hit = later;
+        }
+        // Only commit to stepping in after seeing the preceding
+        // outgoing flight and the opponent's reversal.
+        // A low counter without much upward travel will sink into the
+        // net from the usual strike depth. Take it over the table and
+        // keep the original forecast if the earlier window has passed.
+        if (flight.countering() && hit.playable && hit.rise < .58f &&
+            std::abs(hit.ball.x) < .42f && hit.ball.y < .23f && hit.speed < 5.5f) {
+            const float depth = 1.20f + .12f * std::clamp(hit.rise / .58f, 0.f, 1.f);
+            const auto overTable = flight.predict(state.tick * Dt, depth);
+            if (overTable.playable && overTable.eta < hit.eta) hit = overTable;
         }
         // When an incoming angle forces a crossover, a deeper strike
         // can buy time. Only choose a second reachable point on the same

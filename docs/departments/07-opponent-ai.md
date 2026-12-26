@@ -478,3 +478,15 @@ Against advanced, club/advanced/elite won 28/42/84 of 96 matches each
 across 22,192 total points. In a separate 20-match advanced mirror test
 1,625 points included just 12 with six or more contacts. 80.2% had a
 net touch, which includes playable deflections. Next, inspect low counters.
+
+### 6. Countering a low return
+
+After observing a reversal, take a compact low counter over the table if
+the earlier window is still open. Use a varied push in that window.
+Limit the step to central balls to preserve balance on the crossover.
+The same 20-match sample produced 72 points with six or more contacts
+out of 1,463 and a 67.8% net-touch rate. In 288 full matches the three
+levels won 30/44/80 of 96 against advanced. Median gaps were 106/107/108
+ticks at 240 Hz. The timing, cadence, controlled rally and full-match
+fixtures passed. Next, investigate lower clearance on the fastest short
+placements and the abrupt end of longer exchanges.
