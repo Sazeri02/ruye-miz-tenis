@@ -192,12 +192,22 @@ export function athleteDetail(scene: Scene, side: number) {
   let coated = false;
   const cache = new WeakMap<SkinnedMesh['geometry'], ReturnType<typeof scanSkin>>();
   let binding: ReturnType<typeof sampleSkin>;
-  let time = -Infinity, expires = -Infinity, load = 0, pending = 0;
-  // Accumulate effort immediately, then reveal it gradually on the surface.
-  // Both envelopes are analytic in simulation time, including dropped frames.
-  function level(now: number) {
-    const dt = Math.max(0, now - time);
-    return load * Math.exp(-dt / coolingSeconds) - pending * Math.exp(-dt / 0.8);
+  // Explicit reviews sample earlier rallies without rewinding live effort.
+  // Store an analytic envelope at each strike, never per rendered frame.
+  const strikes = Array.from({ length: 32 }, () => ({
+    time: -Infinity, expires: -Infinity, load: 0, pending: 0,
+  }));
+  let count = 0;
+  function strikeAt(now: number) {
+    const oldest = Math.max(0, count - strikes.length);
+    for (let i = count - 1; i >= oldest; --i) {
+      const entry = strikes[i % strikes.length];
+      if (entry.time <= now) return entry;
+    }
+  }
+  function level(entry: typeof strikes[number], now: number) {
+    const dt = now - entry.time;
+    return entry.load * Math.exp(-dt / coolingSeconds) - entry.pending * Math.exp(-dt / 0.8);
   }
   function unbind() {
     binding?.dispose();
@@ -205,21 +215,26 @@ export function athleteDetail(scene: Scene, side: number) {
   }
   return {
     strike(now: number, speed: number) {
-      if (!skin?.isSkinnedMesh || now <= time || !Number.isFinite(now + speed)) return;
-      const visible = level(now);
-      const previous = load * Math.exp(-(now - time) / coolingSeconds);
-      load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
-      pending = load - visible;
-      // The delayed surface response is always below the decaying effort
-      // envelope. Once the envelope falls below onset, release both meshes
-      // even if no further strokes arrive. Keep residual effort for next time.
-      expires = load <= moistureOnset ? -Infinity : now + coolingSeconds * Math.log(load / moistureOnset);
-      time = now;
+      if (!skin?.isSkinnedMesh || !Number.isFinite(now + speed)) return;
+      const last = count ? strikes[(count - 1) % strikes.length] : undefined;
+      if (last && now <= last.time) return;
+      const visible = last ? level(last, now) : 0;
+      const previous = last ? last.load * Math.exp(-(now - last.time) / coolingSeconds) : 0;
+      const load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
+      const entry = strikes[count++ % strikes.length];
+      entry.load = load;
+      entry.pending = load - visible;
+      entry.time = now;
+      // Surface response never exceeds the decaying effort envelope.
+      entry.expires = load <= moistureOnset ? -Infinity : now + coolingSeconds * Math.log(load / moistureOnset);
     },
     update(frame: EffectsFrame) {
-      // Even the maximum effort of one stroke is below the visible
-      // threshold. Wait for a qualifying rally before scanning either rig.
-      if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion || frame.time >= expires) return unbind();
+      if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion) return unbind();
+      const entry = strikeAt(frame.time);
+      if (!entry || frame.time >= entry.expires) {
+        if (frame.playbackRate !== undefined) return binding?.hide();
+        return unbind();
+      }
       const hasCoat = hasClearcoat(skin);
       if (geometry && (geometry !== skin.geometry || coated !== hasCoat)) unbind();
       const { camera, height } = frame;
@@ -246,12 +261,11 @@ export function athleteDetail(scene: Scene, side: number) {
         coated = hasCoat;
         binding = sampleSkin(skin, side, joint, coated, cache);
       }
-      binding?.update(pixelsPerMetre, level(frame.time));
+      binding?.update(pixelsPerMetre, level(entry, frame.time));
     },
     reset() {
       unbind();
-      time = expires = -Infinity;
-      load = pending = 0;
+      count = 0;
     },
     dispose: unbind,
   };

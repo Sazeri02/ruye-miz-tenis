@@ -138,6 +138,15 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   for (let i = 0; i < 12; i++) render(1100);
   expect(drops.instanceMatrix.version).toBe(version);
   expect(radius(6)).toBe(growth);
+  fx.replay(0.1);
+  render(934);
+  expect(drops.count).toBe(6);
+  render(180);
+  expect(drops.visible).toBe(false);
+  fx.replay();
+  render(1100);
+  expect(drops.visible).toBe(true);
+  expect(radius(6)).toBe(growth);
   fx.resize!(390, 844, 1);
   render(1101);
   const coated = new MeshPhysicalMaterial({ clearcoat: 0.09 });

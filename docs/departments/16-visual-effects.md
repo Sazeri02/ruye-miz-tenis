@@ -235,3 +235,7 @@ Review measurements exercise the explicit VFX API. The main loop at a079f7d does
 ## Cycle 1 · Holding a point
 
 A 3000 → 2800 → 2500 → 3000 tick review reset the live point. Crowd weight fell from 0.65 to zero and both athlete overlays vanished. Track the source and held live clocks separately. In Chromium the returned frame matched the original byte for byte, both layers returned and the weight recovered to 0.65. An ordinary live rewind still cleared it. Twenty-one tests and TypeScript passed. Next check early source frames for cues from later strikes.
+
+## Cycle 2 · Earlier strokes
+
+The first review step preserved live detail but showed eleven beads even after a single stroke at tick 360. Store the last 32 analytic effort envelopes per athlete. The first stroke now matches the dry image exactly, tick 1420 shows five beads and returning to tick 3000 restores all twelve. Inspected both earlier views. Twenty-one tests and TypeScript passed, including repeated growth after scrubbing. Next check individual replay contact ticks.
