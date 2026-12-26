@@ -59,3 +59,16 @@ not hard runtime ceilings. A separate production run delivered the full
 room at 11.32 s, with no gaps across 4128 observed quanta. Wall times
 depend on load. Build, 54 audio checks and delayed handoff passed.
 Next address the cost of the generated palm and court modes.
+
+## 6 · Mode cost
+
+Profiling one warm browser reaction spent 73.7 of 90.8 ms on individual
+palm loops. Seed a damped sinusoid with two samples and advance it by
+recurrence instead of calling sine on every sample. Across 61 cached
+layers and four reactions only five samples differed and the largest
+absolute difference was 5.69e−14. In three warm alternating-order runs
+the four-reaction median fell from 395.9 to 305.8 ms. The cold run
+regressed from 689.6 to 731.8 ms and short-bank timing was inconsistent.
+The release audition retained blade peaks of 0.243 and 0.276, four shoes
+and one reaction. Build, 54 checks and delayed delivery passed. Next
+recover if a worker accepts the request but never answers.
