@@ -191,8 +191,18 @@ InputCommand Opponent::step(const Snapshot& state) {
         }
         // Once moving in the exchange, take the counter near the table.
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
-        const auto hit = visible && !committed && !recovery
+        auto hit = visible && !committed && !recovery
             ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        // When an incoming angle forces a crossover, a deeper strike
+        // can buy time. Only choose a second reachable point on the same
+        // observed flight. Short and falling shots keep their first target.
+        if (hit.playable && std::abs(hit.ball.x) > .72f && hit.ball.y > .15f &&
+            hit.speed * ability.timingError < .105f) {
+            const float space = std::clamp((std::abs(hit.ball.x) - .72f)*3.f, 0.f, 1.f);
+            const auto later = flight.predict(state.tick * Dt, 1.56f + 0.12f * space);
+            if (later.playable && later.ball.y > .12f && later.eta > hit.eta)
+                hit = later;
+        }
         if (hit.playable) {
             // Leave close balls to the arm. The V1 grip is offset towards
             // +X on the near side and -X on the far side, so the time

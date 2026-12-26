@@ -19,6 +19,7 @@ run_case() {
 for fixture in rallies bounce timing service dropouts; do run_case "$fixture"; done
 if [[ ${INTEGRATION:-0} == 1 ]]; then
     run_case cadence "$dep/biomech/src/locomotion.cpp"
+    run_case wide "$dep/biomech/src/locomotion.cpp"
     run_case footwork "$dep/biomech/src/locomotion.cpp"
     run_case games "$dep/biomech/src/locomotion.cpp" "$dep/ball/src/ball.cpp"
 fi

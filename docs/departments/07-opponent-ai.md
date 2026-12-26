@@ -271,3 +271,19 @@ eight ticks of the synthetic arrival, with 418 and 500 meeting the balance
 threshold. Club went from 397 to 407. Actual browser Space produced a CPU
 contact at tick 383 and a return landing at 460. Next add a measured response
 to wide shots that need a crossover and retreat.
+
+### Cycle 14 · Wide-ball retreat
+
+On 480 wide feeds per level the previous controller never moved the root
+back beyond 2.02 m at impact. Tested candidate intercepts up to 120, 200
+and 280 mm deeper. The largest reduced advanced reaches to 427 from 456.
+Use the 120 mm option only for wide, sufficiently high shots with estimated
+timing uncertainty under 105 mm of travel. The normal intercept remains
+available when the deeper target is too low or late.
+
+On cycle 12 peers, advanced / elite now retreated at 359 / 360 contacts
+with 167 / 180 crossover sequences, retaining 456 / 480 feasible reaches
+respectively. Club retained 405 and prioritized the earlier contact.
+These are modeled root and reach metrics. The physical CPU sweep again
+returned 256/256 human serves. In Chromium the service at 97 was met at
+403 and landed at 480. Next train the receiving stance on repeated patterns.
