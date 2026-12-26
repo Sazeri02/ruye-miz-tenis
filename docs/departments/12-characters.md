@@ -304,3 +304,16 @@ The two kit designs are original. The director measured athlete height at about 
    and cloth 4f15f7d in an isolated assembly. The neckline stayed covered.
    The overlapping sleeve cap still shows a hard edge where it meets
    the chest. Next, examine the cap under rapid arm elevation.
+
+## Shoulder and jersey construction
+
+1. The old shirt had a second crest above each shoulder in the powered
+   forehand. Lowered the cap, adjusted the chest weighting and tilted
+   the sleeves down over the deltoid. Sampled six transverse shoulder
+   profiles at 5 mm intervals per detail level. Maximum uphill step from
+   the preceding low fell from 4.34 / 4.32 mm to zero, maximum second
+   difference from 3.40 / 4.66 to 1.49 / 1.76 mm. Inspected real WASM
+   replay with animation cc388b9 and cloth 4f15f7d at ticks 288 and 392
+   in Chromium. The new silhouette slopes down from the neck but a bright
+   patch remains at the junction with the darker sleeve. Next, match
+   the panel colours along the curved shoulder.
