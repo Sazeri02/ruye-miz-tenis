@@ -250,3 +250,9 @@ Synchronized with a079f7d including the animated lids, native gameplay, broadcas
 The integrated winner close-up exposed a flat, overly bright band below the upper lid. Use `winner&detail&eyes` to inspect a narrower camera subfrustum. With the a079f7d lighting, the upper sclera's mean green at (595,351), 25×4, was 160.3 against 151.3 in the central 25×6 at (595,361). A bind-normal occlusion gradient brought the upper band to 150.1 and held the central sample at 151.3. The unchanged glint mesh also darkened (peak green 236 → 209). Next separate its reflection from the iris pigment.
 
 Checked the winner, both studio athletes and 800×450 entry at ticks 112 → 256. Type checking and 44 material tests passed. The stand-alone UV globe keeps its existing finish.
+
+## Eyes 2 · iris tracking
+
+Read the two iris landmarks once per bound skeleton from the existing character joints. Gaze no longer requires a static projected iris, and the authored glint stays separate from the colour treatment. No geometry or skeleton changes. At the same native reaction, peak glint green returned to 236. Green deviation in the iris at (632,351), 10×27, rose 3.27 → 4.92 while central pupil mean green stayed 0.2. The macro view revealed regular spoke spacing. Next check the pattern against different pixel footprints.
+
+Inspected both athlete reactions and the narrower eye view. Type checking and 45 material tests passed, including a moving iris and switching to an unrigged object. Entry ticks 112 → 256 passed.

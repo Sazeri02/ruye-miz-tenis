@@ -1,3 +1,4 @@
+import { trackIrises } from './iris';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 // The customizations are local to the material. Never mutate Three's shared shader chunks.
@@ -237,18 +238,40 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
 // normal in bind space follows the curvature of the exposed sclera and
 // remains independent of the current head turn.
 export function applyPaintedEye(material: MeshStandardMaterial) {
-  const varying = 'varying float lidSlope;\n';
-  material.customProgramCacheKey = () => 'studio.eye.painted.v1';
+  const varying = 'varying float lidSlope; varying vec3 irisPoint;\n';
+  const { left, right } = trackIrises(material);
+  material.customProgramCacheKey = () => 'studio.eye.painted.v2';
   material.onBeforeCompile = shader => {
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+    shader.uniforms.leftIris = { value: left };
+    shader.uniforms.rightIris = { value: right };
+    shader.vertexShader = varying + 'uniform vec3 leftIris, rightIris;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       #include <begin_vertex>
       lidSlope = normal.y;
+      irisPoint = vec3(0.0);
+      #ifdef USE_SKINNING
+        vec3 joint = skinIndex.x == leftIris.z ? leftIris : rightIris;
+        if (skinIndex.x == joint.z && skinWeight.x > 0.5) {
+          // Semi-axes of the modelled iris patch in metres.
+          irisPoint = vec3((position.xy - joint.xy) / vec2(0.00525, 0.0044), 1.0);
+        }
+      #endif
     `);
     shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
       #include <color_fragment>
       float upperLid = smoothstep(0.035, 0.285, lidSlope);
       float lowerLid = smoothstep(0.115, 0.28, -lidSlope);
-      diffuseColor.rgb *= 1.0 - 0.42 * upperLid - 0.15 * lowerLid;
+      // The character's small, pale glint mesh follows the iris joint.
+      // Keep its reflection out of the diffuse shadow and iris pigment.
+      float glint = irisPoint.z * smoothstep(0.66, 0.78, diffuseColor.g);
+      diffuseColor.rgb *= 1.0 - (0.42 * upperLid + 0.15 * lowerLid) * (1.0 - glint);
+      float radius = length(irisPoint.xy);
+      float theta = radius > 0.001 ? atan(irisPoint.y, irisPoint.x) : 0.0;
+      float mask = smoothstep(0.39, 0.48, radius) * (1.0 - smoothstep(0.8, 1.0, radius));
+      float pigment = 0.26 * sin(29.0 * theta + sin(theta * 7.0 + radius * 5.0))
+                    + 0.19 * sin(47.0 * theta + radius * 6.0);
+      float footprint = fwidth(radius);
+      float detail = 1.0 - smoothstep(0.024, 0.075, footprint);
+      diffuseColor.rgb *= 1.0 + mask * (0.26 + detail * pigment) * (1.0 - glint);
     `);
   };
 }
