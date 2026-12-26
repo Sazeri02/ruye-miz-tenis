@@ -134,3 +134,15 @@ keyboard serve, contact and crossing. The actual near edge occupied
 approximately 302 of 960 pixels. No umpire or paddle model was visible in
 this composite. 23 tests and the branch build passed. Next, check
 scoreboard clearance when the left athlete retreats toward camera.
+
+## Iteration 9 · Scoreboard clearance
+
+Keyboard diagonal movement in the integrated 960×540 match hid the left
+shoe at tick 94 and both legs at tick 219 behind the lower-left score.
+Added a pitch constraint from the projected camera-side shoe and a
+360 ms return. Retained the original centred shot at the neutral pose.
+In the repeated Chromium run the lowest shoe ended around pixel row 409
+then 367, above the scoreboard starting near 426. The 61-pose diagonal
+sweep keeps the tested left shoe above the bottom 23% at 16:9 while
+retaining the far athlete. 24 tests and type checks passed. Next, test
+the actual paddle and optional camera in the updated application.

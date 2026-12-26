@@ -44,6 +44,7 @@ export class BroadcastRig {
 
   private shoulder = new Vector3()
   private following = false
+  private extraTilt = 0
   private previousAspect = 0
   private previousTangent = 0
 
@@ -65,15 +66,33 @@ export class BroadcastRig {
     let fov: number
     let bounds: readonly Vector3[] | undefined
     if (cue.shot !== 'player') this.following = false
+    if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
     switch (cue.shot) {
-      case 'sideline':
+      case 'sideline': {
         // The projected near edge covers 31.5% of 16:9. Keep the camera on
         // the same side of the action axis as the replay cameras.
         eye.set(12 * side, 7.2, 0)
-        aim.set(0, 1.31, 0)
         fov = 21.435
+        const normal = Math.atan2(eye.y - 1.31, 12)
+        const reserve = Math.atan(0.54 * Math.tan(MathUtils.degToRad(fov / 2)))
+        let tilt = 0
+        if (cue.subjects) {
+          // The scoreboard sits below the left end. Protect the shoe closest
+          // to the camera, even for a wide split step toward the sideline.
+          for (const { position } of cue.subjects) {
+            if (side * position.z < 0) continue
+            const foot = Math.atan2(eye.y - position.y, 12 - side * position.x - 0.46)
+            tilt = Math.max(tilt, foot - reserve - normal)
+          }
+        }
+        if (cue.dt !== undefined && cue.dt >= 0) {
+          tilt += Math.max(0, this.extraTilt - tilt) * Math.exp(-cue.dt / 0.36)
+        }
+        this.extraTilt = tilt
+        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), 0)
         bounds = sideline
         break
+      }
       case 'wide':
         // With live poses we can stay closer and see the toss above the
         // near shoulder. Keep a long safety master for untracked coverage.

@@ -260,3 +260,19 @@ describe('integrated TV composition', () => {
     expect(module.shot).toBe(camera === 'player' ? 'player' : camera === 'court' ? 'wide' : 'sideline')
   })
 })
+
+it('keeps the left shoe above the score strip during a diagonal sideline retreat', () => {
+  const liveState = state(0)
+  const rig = new BroadcastRig()
+  for (let i = 0; i <= 60; i++) {
+    const foot = liveState.players[0].position
+    foot.x = 2.55 * i / 60
+    foot.z = 1.92 + 1.48 * i / 60
+    const camera = rig.frame({ shot: 'sideline', subjects: liveState.players, dt: 1 / 60 }, 16 / 9)
+    const shoe = new Vector3(foot.x + 0.46, 0, foot.z + 0.18).project(camera)
+    expect((1 - shoe.y) / 2).toBeLessThan(0.77001)
+    expect(Math.abs(shoe.x)).toBeLessThan(0.901)
+    const crown = new Vector3(0, 1.95, -1.92).project(camera)
+    expect(crown.y).toBeLessThan(0.84)
+  }
+})
