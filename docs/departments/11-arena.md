@@ -499,3 +499,9 @@ Inspected #ribbon and both compact games. All 576 samples in each colour now exc
 Individual browser probes recorded the compact uploads correctly, but the release runner attempted to read the compact sample under its camera name while the fixture had written the desktop key. Publish under the selected probe key and name any missing measurements explicitly.
 
 The original release presented both game sizes with 869 tests passing and 10 skipped, zero parity delta in 2,400 frames and 29 events. The corrected runner read blue compact tracking at 4,736 B and celebration at 12,544 B, followed by 576 visible ribbon samples. Next, inspect the original official portrait and verify both palettes again before submission.
+
+## Official portrait 01 · Facial contours
+
+The frontal fixture showed two flat ovals for the mouth, a pointed chin and isolated nostrils. Rounded the mandibular profile, blended the nose into the cheeks and formed a six-row roll from the upper lip to the recessed mouth line and lower lip.
+
+Inspected #face and the compact match. The new mouth uses 140 connected triangles in place of 20, leaving the entire blue arena at 248,687 triangles with the threaded posts. Typecheck and 46 tests passed. The eyes still have plain polygonal outlines and no lids. Next, form the orbital contours.

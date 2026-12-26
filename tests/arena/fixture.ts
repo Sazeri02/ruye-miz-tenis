@@ -41,9 +41,7 @@ switch (location.hash) {
     break
   case '#galleryUploads':
   case '#uploads':
-    canvas.dataset[location.hash.slice(1)] = JSON.stringify(
-      matrixUploads(scene, camera, renderer, arena),
-    )
+    canvas.dataset[location.hash.slice(1)] = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
     break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
@@ -182,6 +180,18 @@ switch (location.hash) {
   case '#word':
     camera.position.set(-2.32, 0.61, -5.11)
     camera.lookAt(-4.2, 0.43, -5.08)
+    break
+  case '#face':
+    camera.position.set(-3.421, 1.597, 0)
+    camera.lookAt(-3.972, 1.596, 0)
+    break
+  case '#profile':
+    camera.position.set(-3.716, 1.54, -0.467)
+    camera.lookAt(-3.972, 1.596, 0)
+    break
+  case '#uniform':
+    camera.position.set(-3.235, 1.41, -0.137)
+    camera.lookAt(-3.958, 1.33, 0)
     break
   case '#badge':
     camera.position.set(1.065, 0.712, 0.87)

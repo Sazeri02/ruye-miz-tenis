@@ -21,9 +21,9 @@ export function portrait() {
   }
   // Height, half-width, rear and front meridian limits, nasal relief.
   const profile = [
-    [-0.5, 0.077, 0.225, 0.308, 0],
-    [-0.461, 0.192, 0.084, 0.386, 0],
-    [-0.405, 0.307, -0.059, 0.408, 0],
+    [-0.48, 0.134, 0.137, 0.314, 0],
+    [-0.456, 0.237, 0.055, 0.385, 0],
+    [-0.401, 0.336, -0.059, 0.409, 0],
     [-0.348, 0.361, -0.143, 0.407, 0],
     [-0.294, 0.397, -0.216, 0.433, 0],
     [-0.254, 0.415, -0.27, 0.426, 0],
@@ -68,15 +68,29 @@ export function portrait() {
       const eye = Math.exp(-(((y + 0.013) / 0.054) ** 2)) * cheek
       const face = Math.max(0, Math.cos(t))
       const radius = y < -0.14 ? 0.135 : 0.093
+      const wing = Math.exp(-(((Math.abs(x) - 0.065) / 0.047) ** 2 + ((y + 0.145) / 0.034) ** 2))
+      const fold = Math.exp(
+        -(((Math.abs(x) - 0.157 + 0.41 * (y + 0.251)) / 0.029) ** 2 + ((y + 0.224) / 0.07) ** 2),
+      )
       const z =
         back +
         ((front - back) * (1 + Math.cos(t))) / 2 +
         face *
           (nose * Math.exp(-((x / radius) ** 2)) -
             eye * 0.032 +
+            0.035 * wing -
+            0.009 * fold +
             cheek * 0.024 * Math.exp(-(((y + 0.116) / 0.058) ** 2)))
       const shade = 1 - 0.29 * eye * face - (y < -0.34 ? 0.084 : 0)
-      vertex(x, y, z, shade, shade, shade)
+      const tint = 1 - 0.16 * wing * face - 0.13 * fold * face
+      vertex(
+        x,
+        y,
+        z,
+        shade * tint,
+        shade * tint * (1 - 0.067 * cheek * face),
+        shade * tint * (1 - 0.036 * cheek * face),
+      )
     }
   }
   stitch(0, n, profile.length)
@@ -106,10 +120,30 @@ export function portrait() {
     oval(side * 0.198, -0.028, 0.42, 0.074, 0.026, side * 0.035, -side * 0.47, [1.05, 1.6, 2.2])
     oval(side * 0.198, -0.028, 0.427, 0.033, 0.024, side * 0.035, -side * 0.47, [0.048, 0.055, 0.058])
     oval(side * 0.209, 0.042, 0.447, 0.105, 0.019, side * 0.07, -side * 0.46, [0.084, 0.074, 0.1])
-    oval(side * 0.057, -0.153, 0.492, 0.022, 0.013, side * 0.12, -side * 0.5, [0.145, 0.105, 0.105])
+    oval(side * 0.056, -0.154, 0.519, 0.024, 0.009, side * 0.12, -side * 0.5, [0.145, 0.105, 0.105])
   }
-  oval(0, -0.278, 0.436, 0.132, 0.023, 0, 0, [0.91, 0.46, 0.51])
-  oval(0, -0.27, 0.442, 0.115, 0.006, 0, 0, [0.24, 0.13, 0.15])
+  // Taper the lips into the cheeks. The upper vermilion has two
+  // shallow peaks. A narrow recessed mouth line separates both rolls.
+  const mouth = positions.length / 3
+  for (const [level, lift, tone] of [
+    [-1, -0.003, 0.75],
+    [-0.52, 0.018, 1.09],
+    [-0.08, 0.009, 0.31],
+    [0.05, 0.009, 0.23],
+    [0.56, 0.022, 0.86],
+    [1, 0.001, 0.87],
+  ] as const) {
+    for (let i = 0; i <= 14; i++) {
+      const u = i / 7 - 1
+      const taper = 1 - 0.935 * u * u
+      const bow = Math.exp(-(((Math.abs(u) - 0.247) / 0.19) ** 2))
+      const line = -0.278 + 0.005 * u * u - 0.003 * Math.cos(8 * u)
+      const y = line + level * taper * (level > 0 ? 0.017 + 0.008 * bow : 0.026)
+      vertex(u * 0.141, y, 0.435 - 0.022 * u * u + lift * taper, tone, tone * 0.49, tone * 0.57)
+      const at = positions.length / 3 - 1
+      if (i && at > mouth + 14) triangles.push(at - 16, at - 15, at - 1, at - 15, at, at - 1)
+    }
+  }
   // Swept crown with temples extending below the hairline.
   const hair = positions.length / 3
   for (let j = 0; j < 5; j++) {
