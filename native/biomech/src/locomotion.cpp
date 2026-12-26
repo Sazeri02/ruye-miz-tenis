@@ -463,6 +463,11 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     const double verticalGap = std::max(0., std::abs(y - 1.09) - .25);
     return .228 + .6 * lean - 1.65 * lateralGap - 1.5 * verticalGap;
   };
+  // The engine prescribes a service path relative to the toss through
+  // age 103. Moving this blade forward can contact a falling toss early
+  // or miss it entirely on a close serve. Keep the reach and table
+  // bounds, then resume trunk clearance once returns take over.
+  const bool prescribed = m.service && m.strokeTicks >= serviceRecovery;
   auto project = [&](Vec3 target) -> Reach {
     const double dx = target.x - center.x;
     const double dy = target.y - center.y;
@@ -478,7 +483,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     // A late cross-body swing must pass in front of the jersey. Taper
     // the clearance for a wide backswing or a high/low reach.
     const double clearance = front(result.x - p.x, result.y);
-    const bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
+    const bool bodyLimited = !prescribed && s * (p.z - result.z) + 1e-12 < clearance;
     if (bodyLimited) result.z = p.z - s * clearance;
     return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
@@ -491,7 +496,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const auto from = player.paddle;
   const double x0 = from.x - p.x;
   const double z0 = s * (p.z - from.z);
-  if ((m.strokeTicks || m.recoveringGrip) && !m.service &&
+  if ((m.strokeTicks || m.recoveringGrip) && !prescribed &&
       std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 && from.y > .2 && from.y < 2.) {
     const double dxArm = result.x - from.x, dyArm = result.y - from.y;
     const double dzArm = s * (p.z - result.z) - z0;

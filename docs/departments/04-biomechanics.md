@@ -637,3 +637,15 @@ A separate service sweep exposed a blocking regression in this series.
 Moving or standing close to the table, 314 of 558 scripted serves missed
 the blade entirely. Others hit too early. Next, preserve the service
 motion prescribed by the engine and verify the exact contact tick.
+
+### 7 · Protect the engine's service timing
+
+Retain the prescribed service trajectory through age 103, including
+reach and table bounds. The 558 cases covered straight and diagonal
+approaches of 0–120 ticks, zero or 80 ticks settling and three powers.
+All 558 now matched baseline first contact at age 95, 471 first table
+contacts and peak depth speed of 4.1 m/s. The committed checkpoint
+probe checks 72 of these cases. Native and WASM matched for 2,400
+frames and all 640 native restores passed. Return clearance remained
+intact with 237 contacts and zero sampled jersey entries in the browser
+drive. Next, test the rendered close service and low drive directly.

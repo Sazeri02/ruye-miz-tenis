@@ -832,6 +832,25 @@ void crossBodyRecovery() {
   std::printf("body clearance path deficit %.3f mm\n", error * 1000);
 }
 
+void closeServe() {
+  for (int side : {0, 1}) {
+    const double sign = side ? -1. : 1.;
+    auto p = athlete(sign * 1.61);
+    Motion m{};
+    const Vec3 toss{-.16 * sign, 1.105, sign * 1.566};
+    for (int age = 0; age <= 104; ++age) {
+      InputCommand input{};
+      input.serve = age == 0;
+      step(m, p, side, input);
+      p.paddle = toss;
+      const auto r = reach(m, p, side, toss);
+      assert(r.bodyLimited == (age > 103));
+      if (age <= 103) assert(r.reachable && r.closest.z == toss.z);
+      assert(!reach(m, p, side, {0, 1., 0}).reachable);
+    }
+  }
+}
+
 void leaningClearance() {
   auto p = athlete();
   p.paddle = {0, .8, 1.65};
@@ -983,6 +1002,7 @@ int main() {
   edgeContinuity();
   lowRecovery();
   crossBodyRecovery();
+  closeServe();
   leaningClearance();
   routeStability();
   bodyClearance();
