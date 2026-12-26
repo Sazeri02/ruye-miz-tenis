@@ -72,7 +72,7 @@ export function createCareer(profile: Player): Career {
   const name = profile.name.trim().normalize('NFC')
   check(name.length && Array.from(name).length <= 28 && !/[\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u.test(name), 'Invalid name')
   check(hand === 'left' || hand === 'right', 'Invalid playing hand')
-  check(Object.hasOwn(starting, style), 'Unknown playing style')
+  check(typeof style === 'string' && Object.hasOwn(starting, style), 'Unknown playing style')
   return {
     player: { name, hand, style }, attributes: { ...starting[style] }, energy: 100,
     season: 1, week: 1, round: 0, sessions: 2, points: [], rank: 100, bestRank: 100,
@@ -86,7 +86,7 @@ function reward(c: Career, award: Award): Career {
 export const trainingCost = { power: 26, spin: 21, precision: 17, footwork: 24, rest: -36 } as const
 export function prepare(c: Career, practice: Practice): Career {
   check(c.sessions > 0, 'Match due')
-  check(Object.hasOwn(trainingCost, practice), 'Unknown training')
+  check(typeof practice === 'string' && Object.hasOwn(trainingCost, practice), 'Unknown training')
   const energy = Math.min(100, c.energy - trainingCost[practice])
   check(energy >= 0, 'Rest to recover energy')
   const next = { ...c, sessions: c.sessions - 1, energy }

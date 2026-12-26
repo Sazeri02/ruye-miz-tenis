@@ -30,6 +30,7 @@ export function exportCareer(save: CareerSave): string {
 }
 
 export function importCareer(encoded: string): CareerSave {
+  if (typeof encoded !== 'string') throw new Error('Invalid backup')
   const envelope = JSON.parse(encoded)
   if (envelope.version !== 1 || typeof envelope.data !== 'string' || checksum(envelope.data) !== envelope.checksum) {
     throw new Error('Damaged or unsupported career')
@@ -38,7 +39,14 @@ export function importCareer(encoded: string): CareerSave {
   if (!Array.isArray(actions)) throw new Error('Invalid career history')
   let state = createCareer(player)
   for (const action of actions) {
-    state = typeof action === 'string' ? prepare(state, action as Practice) : recordResult(state, action)
+    if (typeof action === 'string') {
+      state = prepare(state, action as Practice)
+    } else {
+      if (!action || Object.keys(action).some(k => !['id', 'games', 'rival'].includes(k))) {
+        throw new Error('Invalid match record')
+      }
+      state = recordResult(state, action)
+    }
   }
   const save = { state, actions }
   if (exportCareer(save) !== encoded) throw new Error('Unexpected career data')
@@ -110,10 +118,11 @@ export function openJournal(storage?: SaveStorage) {
   try {
     const entries = readSlots(storage)
     const loaded = describe(entries)
+    let locked = loaded.status === 'corrupt'
     return {
       loaded,
-      checkpoint(save: CareerSave): ReturnType<typeof saveCareer> {
-        if (loaded.status === 'corrupt') return 'conflict'
+      checkpoint(save: CareerSave, repair = false): ReturnType<typeof saveCareer> {
+        if (locked && !repair) return 'conflict'
         try {
           if (entries.some(e => storage.getItem(e.slot) !== e.raw)) return 'conflict'
           const encoded = exportCareer(save)
@@ -123,6 +132,7 @@ export function openJournal(storage?: SaveStorage) {
           target.raw = encoded
           target.save = save
           entries.reverse()
+          locked = false
           return 'saved'
         } catch {
           return 'unavailable'

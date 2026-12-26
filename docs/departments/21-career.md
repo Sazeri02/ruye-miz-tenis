@@ -26,3 +26,9 @@ For a full draw, call `drawSetup(state, startsAtUtcMs)`, then construct `new Tou
 ## Cycle 3 · Long-career saves
 
 Cycle 2 commit `f1c789d7b8c558f05f843d978b783142c46955fd`. Autosave replayed both slots plus the proposed history every action. The live module now replays once on opening, checks both exact slot values before each write, and verifies the replacement. In Node 24 with an in-memory store, 1,000 previous actions, 20 warmups, then 100 measured training/terminal event calls, median latency fell from 3.37 to 0.22 ms and p95 from 9.71 to 2.79 ms. This measures the reducer and serialization, excluding browser disk I/O. Local storage is still synchronous and cross-tab checks are optimistic. `npm test` passed 10/10 including a full reload after 1,120 actions and recovery from a transient quota failure. `npm run build` passed. Next, allow users to rescue an offline session and recover from two damaged slots, and test browser storage through Vite.
+
+## Cycle 4 · Portable browser recovery
+
+Cycle 3 commit `10e0c635b2de2f71b3e9c979be10f21b5c7d67b6`. A Chromium test reached a dead end after both slots were damaged. `career.backup()` now exports even an offline session, and `career.recover(encoded)` restores only into an empty or damaged slot after replay validation and conflict checking. A damaged sibling is replaced on the next action. Already occupied careers stay intact.
+
+`npm test` passed 12/12 and `npm run build` passed. With Playwright available, run `npm run dev` then `node tests/career/browser.cjs` (optional VITE_PORT and CHROMIUM_PATH). In an isolated Chromium context the script loaded the Vite entry, imported the career module, sent a scripted 3–2 result, damaged both test slots, restored the backup, and verified the full state after three reloads. No actual match was simulated by the baseline banner. Next, expose preparation tradeoffs and persistent season records to the UI.

@@ -3,7 +3,7 @@ import { drawFixture, drawResult } from './draw'
 import type { CareerDraw } from './draw'
 import { nextMatch } from './progression'
 import type { Career, Player, Practice } from './progression'
-import { advance, openJournal, startCareer } from './save'
+import { advance, exportCareer, importCareer, openJournal, startCareer } from './save'
 import type { CareerSave, LoadResult, SaveStorage, saveCareer } from './save'
 
 export * from './progression'
@@ -17,6 +17,8 @@ export interface CareerModule extends StudioModule {
   readonly state: Career | null
   readonly active: Fixture | null
   readonly status: StorageStatus
+  backup(): string
+  recover(encoded: string): void
   start(player: Player): void
   train(practice: Practice): void
   beginMatch(): Fixture
@@ -44,6 +46,17 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     get state() { return save?.state ?? null },
     get active() { return active },
     get status() { return status },
+    backup() {
+      if (!save) throw new Error('No career to export')
+      return exportCareer(save)
+    },
+    recover(encoded) {
+      if (save) throw new Error('Career slot occupied')
+      const restored = importCareer(encoded)
+      status = journal?.checkpoint(restored, true) ?? 'unavailable'
+      if (status === 'conflict') throw new Error('Career changed in another tab')
+      save = restored
+    },
     start(player) {
       if (save || status === 'corrupt') throw new Error('Career slot occupied')
       update(startCareer(player))
