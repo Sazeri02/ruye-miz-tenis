@@ -161,6 +161,11 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       const taper = relief[j] * free * smooth((u-0.18)*5) * smooth((0.9-u)*5)
       const oblique = Math.sin(15*u + 2.7*normals[i+2] + 1.6*normals[i]*sleeve.panel[j])
       crease[j] = taper * 0.003 * (0.5 + 0.5*oblique)**2
+      // Opposed diagonal yarns trade tension as the arm rolls. Use
+      // the local sleeve normal for phase so seams remain continuous.
+      const phi = Math.atan2(normals[i+2], normals[i])
+      const winding = 12*u + 0.8*Math.sin(2*phi)
+      shear[j] = taper * 0.0026 * (Math.sin(winding+3*phi) - Math.sin(winding-3*phi))
     } else if (kind === 'jersey' && t > 0.35 && t < 0.92) {
       const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
       // Store diagonal fold shapes once. Opposing lines tighten or relax

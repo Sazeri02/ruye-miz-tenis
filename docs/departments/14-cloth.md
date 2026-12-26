@@ -414,3 +414,14 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     the cuff and shoulder seam continuous. Forward-lift peak remained
     4.71 mm. Build and 39 tests passed. A pure 0.7 rad upper-arm roll
     still showed no settled diagonal gathering. Next, respond to torsion.
+
+35. Added signed axial twist and opposing diagonal folds with the
+    existing contact and travel projection. A 0.7 rad roll now drives a
+    3.31 mm peak on the right sleeve, with no measurable opposite-side
+    or torso response. Reverse roll passed a symmetry test. Build and 40
+    tests passed. Replay shoulder views showed a subtle diagonal highlight
+    below the cap and stable cuff colour. No face reversals or collapses.
+    In 200 frames per detail with independent rotating arms, minimum
+    vertex clearance to interpolated upper-arm ellipses was 0.78 mm
+    and minimum centroid clearance was 1.19 mm across both sleeves.
+    Next, test between the cuff vertices on the coarser mesh.

@@ -99,7 +99,9 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
     // Image of each radial arm direction projected up the chest.
     // Positive projection shortens that side of the sleeve cap.
     const e = relative.elements
-    output.set(e[1], 0, e[9])
+    // The skew part about Y measures signed axial twist, weighted
+    // by alignment. It stays continuous through a half turn.
+    output.set(e[1], 0.5 * (e[8] - e[2]), e[9])
   }
   function measureBend() {
     if (!chest) return

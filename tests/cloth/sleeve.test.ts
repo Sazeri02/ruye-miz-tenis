@@ -41,7 +41,7 @@ function pose(influence = 0.92) {
     }
     return { torso: peak[0], left: peak[2], right: peak[3] }
   }
-  return { garment, hips, chest, left, right, read }
+  return { garment, hips, chest, left, right, read, p, baseline }
 }
 
 it('keeps a relaxed sleeve free of waist and torso creases when the player leans', () => {
@@ -82,4 +82,23 @@ it('leaves the blended shoulder cap to the authored skin and eases into the free
   expect(peaks[2]).toBeGreaterThan(0)
   expect(peaks[2]).toBeLessThan(peaks[3])
   expect(peaks[3]).toBeLessThan(peaks[4])
+})
+
+it('changes the diagonal tension with axial roll and restores the rest shape on release', () => {
+  const rig = pose()
+  rig.right.rotation.y = 0.7
+  const poseA = rig.read()
+  const first = rig.p.slice()
+  expect(poseA.right).toBeGreaterThan(0.001)
+  expect(Math.max(poseA.torso, poseA.left)).toBeLessThan(1e-6)
+  rig.right.rotation.y = -0.7
+  rig.read()
+  let residual = 0
+  for (let i = 0; i < first.length; i++) {
+    residual = Math.max(residual, Math.abs(first[i]+rig.p[i]-2*rig.baseline[i]))
+  }
+  expect(residual).toBeLessThan(1e-6)
+  rig.right.rotation.y = 0
+  expect(rig.read().right).toBeLessThan(1e-6)
+  rig.garment.dispose()
 })
