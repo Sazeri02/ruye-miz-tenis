@@ -91,3 +91,20 @@ test('daily close is inclusive and rest can carry the final into tomorrow', () =
   assert.deepEqual(Tournament.load(draw.save()).matches, draw.matches)
   assert.throws(() => fixture(4, { ...spec, dailyMinutes: 29 }))
 })
+
+test('rank views only change on accepted results and partial waves survive replay', () => {
+  const draw = fixture(97, { ...spec, tables: 7 })
+  const before = draw.rankings
+  const opening = draw.matches
+  assert.throws(() => draw.record(result(opening[0])))
+  assert.equal(draw.rankings, before)
+  assert.equal(draw.matches, opening)
+  for (let i = 0; i < 9; i++) draw.record(result(draw.next.at(-1)!))
+  assert.notEqual(draw.rankings, before)
+  assert.equal(before.every(p => p.wins === 0), true)
+  assert.equal(draw.next.length, 5)
+  const restored = Tournament.load(draw.save())
+  assert.deepEqual(restored.next, draw.next)
+  assert.deepEqual(restored.rankings, draw.rankings)
+  assert.deepEqual(restored.matches, draw.matches)
+})

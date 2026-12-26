@@ -13,7 +13,11 @@ export class Tournament {
   readonly seeds: readonly Seed[]
   #results: Result[] = []
   #parent = new Map<string, { index: number, slot: number }>()
-  #matches: readonly DrawMatch[]
+  #matches: DrawMatch[]
+  #ready = new Map<string, number>()
+  #cursor = 0
+  #view?: readonly DrawMatch[]
+  #standings?: readonly Standing[]
 
   constructor(event: EventSpec, field: readonly Entrant[]) {
     this.event = validateEvent(event)
@@ -22,28 +26,45 @@ export class Tournament {
     this.#matches.forEach((match, index) => {
       match.feedsFrom?.forEach((id, slot) => this.#parent.set(id, { index, slot }))
     })
+    this.#openWave()
     Object.freeze(this)
   }
 
-  get matches() { return this.#matches }
+  /** Materialize immutable views only when the host needs to render them. */
+  get matches() { return this.#view ??= Object.freeze(this.#matches.slice()) }
   get results(): readonly Result[] { return this.#results.slice() }
-  get champion() { return this.matches[this.matches.length - 1]!.winner }
-  get rankings(): readonly Standing[] { return standings(this.event, this.seeds, this.matches) }
+  get champion() { return this.#matches[this.#matches.length - 1]!.winner }
+  get rankings() { return this.#standings ??= standings(this.event, this.seeds, this.#matches) }
+
+  // Matches are in chronological order apart from byes. Scan each slot once per draw.
+  #openWave() {
+    let start: number | undefined
+    while (this.#cursor < this.#matches.length) {
+      const match = this.#matches[this.#cursor]
+      if (match.start !== null) {
+        start ??= match.start
+        if (match.start !== start) break
+        this.#ready.set(match.id, this.#cursor)
+        this.#matches[this.#cursor] = Object.freeze({ ...match, status: 'ready' })
+      }
+      this.#cursor++
+    }
+  }
 
   /** Only release the next wave of parallel matches. Results within it may arrive in any order. */
   get next(): readonly DrawMatch[] {
-    return this.matches.filter(m => m.status === 'ready')
+    return Array.from(this.#ready.values(), i => this.#matches[i])
   }
 
   record({ matchId, games }: Result): void {
-    const index = this.matches.findIndex(m => m.status === 'ready' && m.id === matchId)
-    if (index < 0) throw new Error('Match not scheduled or already completed')
-    const match = this.matches[index]
+    const index = this.#ready.get(matchId)
+    if (index === undefined) throw new Error('Match not scheduled or already completed')
+    const match = this.#matches[index]
     const winner = match.players[validateScore(games, this.event.bestOf)]!
     const saved = Object.freeze(games.map(([x, y]) => Object.freeze([x, y] as const)))
 
     // Preserve earlier snapshots and share untouched rows across updates.
-    const next = this.matches.slice()
+    const next = this.#matches
     next[index] = Object.freeze({ ...match, status: 'complete', winner, games: saved })
     const parent = this.#parent.get(matchId)
     if (parent) {
@@ -54,16 +75,11 @@ export class Tournament {
         ...row, players: Object.freeze(players), status: players.every(Boolean) ? 'scheduled' : 'pending',
       })
     }
-    if (!next.some(m => m.status === 'ready')) {
-      const start = next.find(m => m.status === 'scheduled')?.start
-      if (start !== undefined) {
-        next.forEach((m, i) => {
-          if (m.start === start) next[i] = Object.freeze({ ...m, status: 'ready' })
-        })
-      }
-    }
+    this.#ready.delete(matchId)
+    if (!this.#ready.size) this.#openWave()
+    this.#view = undefined
+    this.#standings = undefined
     this.#results.push(Object.freeze({ matchId, games: saved }))
-    this.#matches = Object.freeze(next)
   }
 
   /** Save only initial conditions and accepted results. Rebuild derived slots and points on load. */

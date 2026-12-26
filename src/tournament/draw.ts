@@ -166,7 +166,7 @@ export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
         id, round, roundSize: size, position: i / 2 + 1,
         feedsFrom: a && b ? Object.freeze([a.id, b.id] as const) : null,
         players: Object.freeze([left, right] as const),
-        status: bye ? 'bye' : !left || !right ? 'pending' : start === event.startsAt ? 'ready' : 'scheduled',
+        status: bye ? 'bye' : !left || !right ? 'pending' : 'scheduled',
         start,
         table: bye ? null : scheduled % event.tables + 1,
         winner: bye ? left : null, games: Object.freeze([]),
@@ -178,7 +178,7 @@ export function buildDraw(event: EventSpec, seeds: readonly Seed[]) {
     previous = current
     earliest += event.restMinutes * 60_000
   }
-  return Object.freeze(matches)
+  return matches
 }
 
 export function standings(event: EventSpec, seeds: readonly Seed[], matches: readonly DrawMatch[]): readonly Standing[] {
