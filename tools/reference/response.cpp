@@ -318,12 +318,14 @@ void run(const Trial& t, const std::string& mode) {
     if (mode == "--pitch") return pitch(t, checkpoint, baseline);
     if (mode == "--earlier" || mode == "--early-grid")
         return earlier(t, branch, mode == "--early-grid");
-    if (mode == "--grid") {
-        for (int i = 0; i <= 10; ++i) {
-            for (int j = -10; j <= 10; ++j) {
+    if (mode == "--grid" || mode == "--push") {
+        const bool fine = mode == "--push";
+        const double scale = fine ? 40 : 10;
+        for (int i = fine ? 2 : 0; i <= (fine ? 18 : 10); ++i) {
+            for (int j = fine ? -16 : -10; j <= (fine ? 0 : 10); ++j) {
                 auto w = checkpoint;
-                commit(w, i / 10., j / 10.);
-                report(t, w, observe(w), "grid");
+                commit(w, i / scale, j / scale);
+                report(t, w, observe(w), fine ? "push" : "grid");
             }
         }
         return;
@@ -345,7 +347,7 @@ void run(const Trial& t, const std::string& mode) {
 int main(int argc, char** argv) {
     const std::string mode = argc == 2 ? argv[1] : "";
     if (argc > 1 && mode != "--axes" && mode != "--grid" && mode != "--earlier" &&
-        mode != "--early-grid" && mode != "--pitch") return 2;
+        mode != "--early-grid" && mode != "--pitch" && mode != "--push") return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
     std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top,tilt_deg\n";
     std::string line;

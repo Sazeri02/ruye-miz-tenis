@@ -191,3 +191,35 @@ bounced back on the same side first and one touched the net before
 falling back. In the 5,544 altered commands, 376 yielded two bounces
 without a receiving hit. At trial 98, power 0 and spin +0.3, the deciding
 bounce occurred at 427. Keep these attempts in the denominator.
+
+## Refine the short push
+
+The coarse grid's best shared pair (0.2, −0.2) buffered 14 of 24
+short taps on the combined candidate. Run `--push` on those same rows
+to examine power 0.05–0.45 and spin −0.4–0 in 0.025 steps. The 6,936
+variants buffered 15 trials at one or more settings. Power 0.25 with
+spin −0.2 reached all 15, comprising zero of eight cut inputs, seven
+neutral and all eight positive-spin inputs. This was an exploratory
+search on the same seeds. It cannot establish a general policy.
+
+| Version added to a079f7d | All landed / 360 | Short / 72 | Centre and lateral / 216 | Deep / 72 |
+|---|---|---|---|---|
+| None | 188 | 7 | 153 | 28 |
+| Engine d3eb84f | 251 | 23 | 177 | 51 |
+| Opponent 5e761b6 | 357 | 71 | 214 | 72 |
+| Both | 331 | 48 | 211 | 72 |
+
+These are placements after any net touch, using the [service study](service.md)
+classification. Both together return all held short commands and lose
+all short taps. In trial 112, both engine configurations with d3eb84f
+receive at 361 with the same incoming velocity. The original opponent
+chose power 0.27 and spin −0.18, giving upward exit speed 2.102 m/s.
+The newer opponent chose power 1 and spin −1, giving −0.049 m/s. The
+combined candidate's actual short and deep keyboard routes reproduced
+seven and eight events respectively, both exactly through release WASM.
+
+The new engine changed every one of the 120 cut commands to negative
+travel-relative top on service exit (median −26.33 rad/s). All were
+positive again just before reception (median +128.86 rad/s). Account
+for the two bounces when choosing a receiving shot. An input label is
+insufficient evidence of the spin currently on the ball.

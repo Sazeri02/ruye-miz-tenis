@@ -565,3 +565,13 @@ missed. Added a distinct double-bounce outcome with empty kinematics.
 Both 5,544-command short-tap sweeps completed. The combined candidate
 had 376 such misses. The integrated baseline and browser regressions
 were unchanged. Next, test command resolution near the best short push.
+
+## Response test 10 · Resolve the narrow push region
+
+Added a 0.025-step command scan and checks for samples outside the
+specified range. Across 6,936 short-tap candidates the best shared
+setting rose from 14 to 15 buffered placements. No cut-input trial
+succeeded. Both candidate keyboard routes reproduced exactly (seven
+and eight events). Current main control placements and the two browser
+replays also passed. Next, test which delayed visual cues distinguish
+the short falling delivery without reading the server's input.

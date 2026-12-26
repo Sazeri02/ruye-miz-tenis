@@ -74,6 +74,9 @@ function check(file) {
   assert.equal(new Set(axes.map(r => [r.mode, r.power, r.spin].join(','))).size, 32)
   const [, ...grid] = probe(fields, '--grid', 232)
   assert.equal(new Set(grid.map(r => [r.power, r.spin].join(','))).size, 231)
+  const [, ...push] = probe(fields, '--push', 290)
+  assert.equal(new Set(push.map(r => [r.power, r.spin].join(','))).size, 289)
+  assert.ok(push.every(r => r.power >= .05 && r.power <= .45 && r.spin >= -.4 && r.spin <= 0))
   const [, ...combined] = probe(fields, '--early-grid', 463)
   assert.equal(new Set(combined.map(r => [r.decision, r.power, r.spin].join(','))).size, 462)
   for (const [index, value] of [[6, hit.tick + 1], [7, hit.x + .001], [19, 0], [19, release + 1]]) {
