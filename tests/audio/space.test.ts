@@ -118,3 +118,17 @@ it('borrows the startup bed without editing the playing buffer', () => {
     }
   }
 })
+
+it('shares claps across the stands while retaining a stereo audience', () => {
+  for (const [left, right] of renderSpace(48000).reactions) {
+    let cross = 0, l = 0, r = 0
+    for (let n = 8400; n < 26400; n++) {
+      cross += left[n] * right[n]
+      l += left[n] ** 2
+      r += right[n] ** 2
+    }
+    const correlation = cross / Math.sqrt(l * r)
+    expect(correlation).toBeGreaterThan(0.25)
+    expect(correlation).toBeLessThan(0.65)
+  }
+})

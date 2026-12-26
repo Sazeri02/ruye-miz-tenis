@@ -33,12 +33,39 @@ function* reflection(rate: number, seed: number): Generator<void, Float32Array> 
   return data
 }
 
+// Both ears hear each block of seats. Preserve a broad stereo bed,
+// with a narrower response than two unrelated mono performances.
+function* gather(left: Float32Array, right: Float32Array): Generator<void, Stereo> {
+  const share = 0.24
+  let power = 0, peak = 0
+  for (let i = 0; i < left.length; i++) {
+    if ((i & 4095) === 4095) yield
+    const a = left[i] + share * right[i]
+    const b = right[i] + share * left[i]
+    left[i] = a
+    right[i] = b
+    power += a * a
+    peak = Math.max(peak, Math.abs(a), Math.abs(b))
+  }
+  // Both inputs have the same energy. Symmetric mixing preserves
+  // that equality, so normalize with one common trim.
+  const trim = 1 / Math.max(peak, Math.sqrt(power / left.length) / 0.094)
+  for (let i = 0; i < left.length; i++) {
+    if ((i & 4095) === 4095) yield
+    left[i] *= trim
+    right[i] *= trim
+  }
+  return [left, right]
+}
+
 function* generate(rate: number): Generator<void, Space> {
   const ir: Stereo = [yield* reflection(rate, 73), yield* reflection(rate, 95)]
   const bed: Stereo = [yield* audience(425, 3.83, true), yield* audience(109, 3.83, true)]
   const reactions: Stereo[] = []
   for (const seed of [3659, 7891]) {
-    reactions.push([yield* renderCue('applause', seed), yield* renderCue('applause', seed + 264)])
+    const left = yield* renderCue('applause', seed)
+    const right = yield* renderCue('applause', seed + 264)
+    reactions.push(yield* gather(left, right))
   }
   return { ir, bed, reactions }
 }
