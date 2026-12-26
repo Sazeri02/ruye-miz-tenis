@@ -666,6 +666,7 @@ both halves. Doubling outward speed carried long. GCC and Wasm agreed.
 ```sh
 g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/serve.cpp -o build/serve && build/serve
 g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/calibration/carry.cpp -o build/ball-carry
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/strike.cpp native/paddle/src/paddle.cpp -o build/ball-strike
 node native/ball/tests/serves.mjs
 ```
 
@@ -841,3 +842,26 @@ bounce and the upper window bound was 30.387 ms or less. Both GCC
 and Emscripten agreed. Rechecked the integrated 1,050-shot grid.
 A stationary interception is not a successful return. Next, reconstruct
 the moving blade collision within actual game packets.
+
+## Receive 8 · actual paddle motion
+
+The reported return state belongs to the end of the contact tick.
+To recover the collision itself, copy the prior ball and receiver pose
+before the bridge overwrites the packet, then pair them with the new
+receiver pose. Use only single-event return ticks. Recreate the engine's
+uninterrupted cubic segment and intersect it with the moving paddle.
+Check the impact point and speed against the public event. Integrate the
+remaining time and compare position, velocity and spin with the packet.
+
+The native reconstruction matched all five comparisons exactly on
+1,049 Wasm contacts. The elapsed time between contact and publication
+was 0.0734–1.6635 ms, median 0.1050 ms. In the 18 low shorter-command
+cases, blade centres were 1.402–1.534 m deep. Upward surface speed was
+0.32536–0.32544 m/s, forward speed 2.29625–2.29641 m/s and the upward
+normal component 0.0210–0.0419. The ball left at 0.267–0.457 m/s
+vertically. Its forward travel before publication was under 0.807 mm.
+These achieved poses describe the sampled long flights only.
+
+One contact in the full set had surface velocity directed away from
+the table. Next, isolate that case, distinguish a receding blade from
+an attempted return and recompute launch bounds at the physical hit.

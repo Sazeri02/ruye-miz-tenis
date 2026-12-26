@@ -10,6 +10,9 @@ assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required
 function serve(x, z, power, spin) {
   game._tt_reset(0)
   const shot = { x, z, power, spin }
+  // Copy the prior ball (9) and receiver pose (7) before the shared
+  // Wasm packet is overwritten. The bridge orders side zero first.
+  const previous = new Float64Array(16)
   for (let t=1; t<=600; ++t) {
     const index = game._tt_step(0,0,t===1 ? x : 0,t===1 ? z : 0,t===1 ? power : 0,
       t===1 ? spin : 0,0,+(t===1))/8
@@ -28,6 +31,8 @@ function serve(x, z, power, spin) {
       if (kind===0 && side && !shot.returned) {
         shot.returned = t
         shot.reply = [...p.slice(index+9,index+18)]
+        if (t>1 && j===0 && p[index+38]===1)
+          shot.impact = [p[e+6],...p.slice(e+3,e+6),...previous,...p.slice(index+31,index+38),...shot.reply]
         // End-of-tick state no longer belongs to the incoming flight.
         if (shot.receive===t) delete shot.after
       }
@@ -41,6 +46,8 @@ function serve(x, z, power, spin) {
       }
       if (kind===5 || kind===6) return shot
     }
+    previous.set(p.subarray(index+9,index+18))
+    previous.set(p.subarray(index+31,index+38),9)
   }
   throw new Error('Unresolved serve at 600 ticks')
 }
@@ -50,6 +57,22 @@ for (let x=-2; x<=2; ++x) for (let z=-2; z<=2; ++z)
   for (let power=0; power<=5; ++power) for (let spin=-3; spin<=3; ++spin)
     grid.push(serve(x/2,z/2,power/5,spin/3))
 
+const isolated = grid.filter(s=>s.impact)
+assert.ok(isolated.length)
+const replay = execFileSync('build/ball-strike',[], {
+  input:isolated.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+}).trim().split('\n')
+assert.equal(replay.length,isolated.length)
+const worst = Array(5).fill(0)
+for (const [i,row] of replay.entries()) {
+  const r = row.split(' ').map(Number)
+  assert.ok(r.length===20 && r.every(Number.isFinite))
+  for (let k=0; k<5; ++k) worst[k] = Math.max(worst[k],r[k])
+  Object.assign(isolated[i],{ lag:r[5], depthAtHit:-r[6], ny:r[7],
+    surfaceVy:r[8], surfaceVz:r[9], grip:r[10], launchState:r.slice(11) })
+}
+console.log({ isolated:isolated.length, worst })
+assert.ok(worst.every(v=>v<1e-7))
 const valid = grid.filter(s => s.after)
 assert.ok(valid.length)
 const input = valid.map(s => s.after.concat(s.reply || Array(9).fill(0)).join(' ')).join('\n')
@@ -78,9 +101,18 @@ function report(name, shots) {
     const key = s.carry || 'noSample'
     carry[key] = (carry[key] || 0)+1
   }
+  const reconstructed = shots.filter(s=>s.launchState)
   return { name, shots: shots.length, received: count('receive'), carry,
     blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','other'].map(k=>
       [k,shots.filter(s=>s.returned && (s.first || 'other')===k).length])),
+    reconstructed:reconstructed.length,
+    lagMs:range(reconstructed.map(s=>1000*s.lag)),
+    depthAtHitM:range(reconstructed.map(s=>s.depthAtHit)),
+    normalY:range(reconstructed.map(s=>s.ny)),
+    surfaceVerticalMps:range(reconstructed.map(s=>s.surfaceVy)),
+    surfaceForwardMps:range(reconstructed.map(s=>s.surfaceVz)),
+    launchUpMps:range(reconstructed.map(s=>s.launchState[4])),
+    netTickShiftMm:range(reconstructed.map(s=>1000*(s.reply[2]-s.launchState[2]))),
     bounded:count('bounded'), tooLow:shots.filter(s=>s.bounded && s.max<top).length,
     insideTooLow:shots.filter(s=>s.inside && s.max<top).length,
     clearanceUpperMm:range(shots.filter(s=>s.bounded).map(s=>1000*(s.max-top))),
