@@ -148,9 +148,17 @@ export function createModule(ctx: StudioContext): TournamentModule {
       // Ignore the previous exhibition before the queued reset and the
       // tick-zero restart frame before the new input hook runs.
       if (!active || !state.tick || (!active.started && active.tick < 0) || preparing.has(active.controller.signal)) return
+      const near = active.nearIndex
       if (state.phase === 'match') error = 'Missing match decision'
       else if (state.games[0] + state.games[1] !== active.games.length) error = 'Missing game decision'
-      else return
+      else if (active.order === 'competitor' &&
+          (state.games[0] !== active.wins[near] || state.games[1] !== active.wins[1 - near])) {
+        error = 'Inconsistent game totals'
+      } else if (active.order === 'competitor' && state.phase === 'game') {
+        const last = active.games[active.games.length - 1]
+        if (last && state.score[0] === last[near] && state.score[1] === last[1 - near]) return
+        error = 'Inconsistent game break'
+      } else return
       cancel()
     },
     event(event, state) {

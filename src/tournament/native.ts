@@ -95,7 +95,21 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
           }
         }
         if (matchAtTick) return games
-        if (state.phase === 'match') throw new Error('Missing terminal event')
+        if (state.phase === 'match' ||
+            (gameAtTick && (wins[0] * 2 > event.bestOf || wins[1] * 2 > event.bestOf))) {
+          throw new Error('Missing terminal event')
+        }
+        // The native game counters change on the decision tick. Do not
+        // consume a second rally or accept a later packet as its substitute.
+        if (!gameAtTick && (wins[0] !== state.games[0] || wins[1] !== state.games[1])) {
+          throw new Error('Missing game decision')
+        }
+        if (state.phase === 'game' && !gameAtTick) {
+          const last = games[games.length - 1]
+          if (!last || last[0] !== state.score[0] || last[1] !== state.score[1]) {
+            throw new Error('Inconsistent game break')
+          }
+        }
       }
       throw new Error('Native table exceeded tick limit')
     } finally {

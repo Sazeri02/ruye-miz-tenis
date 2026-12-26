@@ -28,7 +28,10 @@ try {
     await page.keyboard.press('Escape')
     await button('Tournament').click()
   }
-  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1)))
+  const long = process.argv.includes('--long')
+  // This edition produced a full five games including deuce on the
+  // integrated release. Only the reset seed is selected, never a score.
+  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1) + (long ? 463 : 0)))
   await page.goto(server.resolvedUrls.local[0])
   await menu()
   await button('Start circuit').click()
@@ -51,18 +54,56 @@ try {
   assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), [0, 0])
   assert.equal(await page.evaluate(() => window.lastReset), abandoned.seed)
   assert.deepEqual((await slot()).events, [[]])
-  const result = await page.evaluate(async () => {
+  const quota = process.argv.includes('--quota')
+  if (quota) await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, bytes) {
+      if (key === 'rmt.tournament.v1') {
+        Storage.prototype.setItem = write
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      write.call(this, key, bytes)
+    }
+  })
+  const result = await page.evaluate(async long => {
+    if (long) {
+      const { driver } = await import('/tests/qa/intent.mjs')
+      const { PlayerInput } = await import('/src/controls/input.ts')
+      const { commandFor } = await import('/src/controls/commands.ts')
+      window.localOpponent = { command: driver(window.lastReset % 8, PlayerInput, commandFor) }
+      return window.finishFixture()
+    }
     const { createModule } = await import('/src/ai/index.ts')
     const { default: init } = await import('/wasm/studio.mjs')
     const ai = window.localOpponent = createModule({})
     ai.bind(await init(), 87321, 'elite', 0)
     return window.finishFixture()
-  })
+  }, long)
+  if (long) {
+    console.log('Gamepad fixture', abandoned.seed, result)
+    assert.equal(result.card.length, 5)
+    assert.ok(result.card.some(([a, b]) => Math.min(a, b) >= 10))
+  }
   assert.equal(result.side, 0)
   assert.equal(result.games[0], 3)
   await page.getByRole('dialog', { name: /^You wins?$/ }).waitFor()
   assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), result.games)
   await capture('win')
+  if (quota) {
+    assert.deepEqual((await slot()).events, [[]])
+    await button('Tournament').click()
+    await button('Retry save').waitFor()
+    await capture('quota')
+    // A reload would erase this native victory. Dismiss the browser's
+    // unsaved changes warning, then confirm persistence through the menu.
+    const warning = page.waitForEvent('dialog', { timeout: 8000 })
+    await page.evaluate(() => { setTimeout(() => location.reload(), 0) })
+    const dialog = await warning
+    assert.equal(dialog.type(), 'beforeunload')
+    await dialog.dismiss()
+    await button('Retry save').click()
+    await button('Continue draw').waitFor()
+  }
   const record = (await slot()).events[0]
   assert.equal(record.length, 1)
   // Seed eight is bracket player 1 but always native player 0.
@@ -70,7 +111,7 @@ try {
   assert.deepEqual(localFirst, result.card)
   assert.deepEqual(localFirst.at(-1), result.points)
   assert.equal(localFirst.filter(([a, b]) => a > b).length, 3)
-  await button('Tournament').click()
+  if (!quota) await button('Tournament').click()
   await button('Continue draw').waitFor()
   assert.deepEqual(await page.locator('.tt-fixture bdi').allTextContents(), opening)
   assert.deepEqual(await page.locator('.tt-sets span').allTextContents(), localFirst.map(pair => pair.join('–')))

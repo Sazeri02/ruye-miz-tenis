@@ -4,6 +4,9 @@ import { validateEvent } from './draw'
 
 /** Original three-stop calendar. Each edition opens one week after the previous one. */
 export function calendar(startsAt: number, fixedBestOf?: EventSpec['bestOf']): readonly EventSpec[] {
+  // Validate before adding the weekly offset. Otherwise JSON null/boolean
+  // values become timestamps but retain a different string in the match ID.
+  if (!Number.isSafeInteger(startsAt)) throw new RangeError('Invalid start time')
   return circuit.map((stop, index) => validateEvent({
     ...stop, bestOf: fixedBestOf === undefined ? stop.bestOf : fixedBestOf,
     startsAt: startsAt + index * 7 * 86_400_000,
@@ -95,21 +98,47 @@ function extendsHistory(before: string, after: string): boolean {
 export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
   let previous: string | null | undefined
   let canonical: string | undefined
+  // A storage adapter may accept a write and fail on the confirming read.
+  // Only that exact attempt can be acknowledged without writing again.
+  let unconfirmed: string | undefined
+
+  function changed() {
+    // Once a different writer is observed, require a fresh explicit read
+    // even if the slot is later restored to its previous bytes.
+    previous = canonical = unconfirmed = undefined
+    return 'conflict' as const
+  }
 
   function commit(tour: Tour, replace: boolean): 'saved' | 'conflict' | 'unavailable' {
     try {
-      if (storage.getItem(key) !== previous || previous === undefined) return 'conflict'
+      if (previous === undefined) return 'conflict'
+      const current = storage.getItem(key)
       const data = tour.save()
+      if (current !== previous) {
+        if (unconfirmed !== data || current !== data) return changed()
+        previous = canonical = data
+        unconfirmed = undefined
+        return 'saved'
+      }
       if (!replace && canonical && data !== canonical && !extendsHistory(canonical, data)) return 'conflict'
-      if (previous !== data) storage.setItem(key, data)
+      if (previous !== data) {
+        unconfirmed = data
+        // A storage wrapper may throw after the underlying write. The same
+        // readback distinguishes that case from quota failure or interference.
+        try { storage.setItem(key, data) } catch { /* verify below */ }
+        const observed = storage.getItem(key)
+        unconfirmed = undefined
+        if (observed !== data) return observed === previous ? 'unavailable' : changed()
+      }
       previous = canonical = data
       return 'saved'
     } catch { return 'unavailable' }
   }
 
   return {
+    get awaitingConfirmation() { return unconfirmed !== undefined },
     read(): TourSlot {
-      previous = canonical = undefined
+      previous = canonical = unconfirmed = undefined
       let raw: string | null
       try { raw = storage.getItem(key) } catch { return { status: 'unavailable' } }
       if (raw === null) {

@@ -139,3 +139,111 @@ test('one slot cannot silently rewind, fork a score or replace a player after sa
   expect(slot.read().status).toBe('invalid')
   expect(slot.replace(original)).toBe('conflict')
 })
+
+test('a storage implementation that silently drops a write must keep retry available', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let drop = true
+  const slot = tourSlot({
+    getItem() { return raw },
+    setItem(_key, value) { if (!drop) raw = value },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(raw).toBeNull()
+  drop = false
+  expect(slot.write(tour)).toBe('saved')
+  tour.current.record(result(tour.current.next[0], 5))
+  drop = true
+  const first = raw
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(raw).toBe(first)
+  drop = false
+  expect(slot.write(tour)).toBe('saved')
+  expect(raw).toBe(tour.save())
+})
+
+test('an unreadable write acknowledgement retries the same bytes without a duplicate write', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let writes = 0
+  let readFails = false
+  const slot = tourSlot({
+    getItem() {
+      if (readFails) throw Error('Temporary read failure')
+      return raw
+    },
+    setItem(_key, value) {
+      writes++
+      raw = value
+      readFails = true
+    },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(slot.write(tour)).toBe('unavailable')
+  readFails = false
+  expect(slot.write(tour)).toBe('saved')
+  expect(writes).toBe(1)
+  tour.current.record(result(tour.current.next[0], 5))
+  expect(slot.write(tour)).toBe('unavailable')
+  readFails = false
+  raw = new Tour('p2', field(8), spec.startsAt, 5).save()
+  expect(slot.write(tour)).toBe('conflict')
+  expect(writes).toBe(2)
+})
+
+test('a storage adapter reporting an error after commit can prove success by exact readback', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let writes = 0
+  const slot = tourSlot({
+    getItem: () => raw,
+    setItem(_key, data) {
+      writes++
+      raw = data
+      throw Error('Post-write observer failed')
+    },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('saved')
+  expect(slot.write(tour)).toBe('saved')
+  expect(raw).toBe(tour.save())
+  expect(writes).toBe(1)
+  expect(slot.awaitingConfirmation).toBe(false)
+})
+
+test('a competing write during readback invalidates the writer even if old bytes reappear', () => {
+  const first = new Tour('p1', field(8), spec.startsAt, 5)
+  const other = new Tour('p2', field(8), spec.startsAt, 5)
+  const original = first.save()
+  let raw = original
+  let writes = 0
+  const slot = tourSlot({
+    getItem: () => raw,
+    setItem(_key, value) {
+      writes++
+      raw = writes === 1 ? other.save() : value
+    },
+  })
+  expect(slot.read().status).toBe('loaded')
+  first.current.record(result(first.current.next[0], 5))
+  expect(slot.write(first)).toBe('conflict')
+  expect(raw).toBe(other.save())
+  raw = original
+  expect(slot.write(first)).toBe('conflict')
+  expect(slot.replace(first)).toBe('conflict')
+  expect(writes).toBe(1)
+  expect(slot.read().status).toBe('loaded')
+  expect(slot.write(first)).toBe('saved')
+  expect(raw).toBe(first.save())
+})
+
+test.each([null, true, false])('refuse a coerced circuit timestamp %j before computing fixture IDs', startsAt => {
+  const original = new Tour('p1', field(8), spec.startsAt, 5)
+  const raw = JSON.stringify({ ...JSON.parse(original.save()), startsAt })
+  const slot = tourSlot({ getItem: () => raw, setItem() { throw Error('Do not overwrite') } })
+  expect(slot.read().status).toBe('invalid')
+  expect(slot.write(original)).toBe('conflict')
+  expect(() => Tour.load(raw)).toThrow('start time')
+})

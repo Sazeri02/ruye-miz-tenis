@@ -95,3 +95,58 @@ test.each(['tick', 'phase', 'games', 'score'])('a stale reset with invalid %s ca
   expect(commands).toBe(0)
   expect(draw.results).toHaveLength(0)
 })
+
+test('a game count cannot advance before the corresponding decision', async () => {
+  const draw = fixture()
+  let tick = 0
+  const run = nativeTable({
+    reset: ready,
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const state = { ...ready(), tick, phase: 'game', games: [1, 0], score: [11, 9] } as Snapshot
+      return { state, events: [] }
+    },
+  }, { maxTicks: 8 })
+  await expect(advanceToPlayer(draw, 'p1', run)).rejects.toThrow('Missing game decision')
+  expect(tick).toBe(1)
+  expect(draw.results).toEqual([])
+})
+
+test('a game break retains the accepted score until native play resumes', async () => {
+  const draw = fixture()
+  let tick = 0
+  const run = nativeTable({
+    reset: ready,
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const state = {
+        ...ready(), tick, phase: 'game', games: [1, 0], score: tick === 1 ? [11, 9] : [9, 11],
+      } as Snapshot
+      const game = { tick, kind: 'game', side: 0 } as StudioEvent
+      return { state, events: tick === 1 ? [game] : [] }
+    },
+  }, { maxTicks: 8 })
+  await expect(advanceToPlayer(draw, 'p1', run)).rejects.toThrow('Inconsistent game break')
+  expect(tick).toBe(2)
+  expect(draw.results).toEqual([])
+})
+
+test('a deciding game requires a terminal packet on the same tick', async () => {
+  const draw = fixture()
+  let tick = 0
+  const run = nativeTable({
+    reset: ready,
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const state = { ...ready(), tick, phase: 'game', games: [tick, 0], score: [11, 5] } as Snapshot
+      const game = { tick, kind: 'game', side: 0 } as StudioEvent
+      return { state, events: [game] }
+    },
+  }, { maxTicks: 4 })
+  await expect(advanceToPlayer(draw, 'p1', run)).rejects.toThrow('Missing terminal event')
+  expect(tick).toBe(2)
+  expect(draw.results).toEqual([])
+})

@@ -160,6 +160,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let tour = loaded.status === 'loaded' ? loaded.tour : null
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
+  let pendingSeason: Tour | null = null
   let active: PlayerMatch | null = null
   let hostError: string | null = null
   let matchError: string | null = null
@@ -184,13 +185,38 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (disposed || tournamentModule(root) !== observer) throw new Error('Tournament menu detached')
   }
 
-  function checkpoint() {
+  // A failed result write can leave the only copy of a native decision
+  // in this tab. Request a browser warning only while a retry can save it.
+  const view = root.ownerDocument?.defaultView
+  function warnOnExit(event: BeforeUnloadEvent) {
+    event.preventDefault()
+  }
+
+  function checkpoint(recorded = false) {
     const result = slot.write(tour!)
     saveError = result === 'saved' ? null : result
+    if (saveError !== 'unavailable') view?.removeEventListener('beforeunload', warnOnExit)
+    else if (recorded) view?.addEventListener('beforeunload', warnOnExit)
     if (saveError) {
       notify()
       throw new Error('Tournament save ' + saveError)
     }
+  }
+
+  function replaceSeason(next: Tour) {
+    const result = slot.replace(next)
+    if (result !== 'saved') {
+      // Keep displaying the completed circuit until the attempted replacement
+      // is confirmed. Ordinary quota failures leave the old final playable.
+      if (slot.awaitingConfirmation || pendingSeason || result === 'conflict') {
+        pendingSeason = next
+        saveError = result
+      }
+      throw new Error('Tournament save ' + result)
+    }
+    pendingSeason = null
+    saveError = null
+    tour = next
   }
 
   function idle() {
@@ -288,7 +314,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       checkpoint() // Recheck storage after worker initialization.
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
         signal: operation.signal, secondTable: second?.run,
-        onRecorded() { checkpoint(); notify() },
+        onRecorded() { checkpoint(true); notify() },
       })
       operation.signal.throwIfAborted()
       live()
@@ -296,7 +322,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       const request = await launch(root, actions, tour, () => {
         playing = null
         active = null
-        try { checkpoint() } finally { notify() }
+        try { checkpoint(true) } finally { notify() }
       }, operation.signal, reason => {
         if (playing !== operation) return
         active = null
@@ -336,6 +362,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   function dispose() {
     if (disposed) return
     disposed = true
+    view?.removeEventListener('beforeunload', warnOnExit)
     observer!.lifetime.removeEventListener('abort', dispose)
     leave()
     worker?.dispose()
@@ -388,8 +415,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     retrySave() {
       live()
       if (!tour || !saveError || pending || active) throw new Error('No pending save')
-      checkpoint()
-      notify()
+      try {
+        if (pendingSeason) replaceSeason(pendingSeason)
+        else checkpoint()
+      } finally { notify() }
     },
     get tour() { return tour },
     get active() { return active },
@@ -421,11 +450,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       launchable()
       if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
       const next = invitation(name, startsAt)
-      return play(() => {
-        const result = slot.replace(next)
-        if (result !== 'saved') throw new Error('Tournament save ' + result)
-        tour = next
-      })
+      return play(() => replaceSeason(next))
     },
     resume,
     async nextEvent() {
