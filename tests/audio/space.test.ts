@@ -15,3 +15,20 @@ it('can cancel a blocked-worker fallback and reproduce the offline venue in slic
   })
   expect(cancelled).toBe(false)
 })
+
+it('keeps distant spectators dark and the loop splice close to neighbouring samples', () => {
+  for (const samples of renderSpace(48000).bed) {
+    let power = 0, changes = 0
+    for (let i = 1; i < samples.length; i++) {
+      power += samples[i] ** 2
+      changes += (samples[i] - samples[i - 1]) ** 2
+    }
+    const rms = Math.sqrt(power / samples.length)
+    expect(rms).toBeGreaterThan(0.085)
+    expect(rms).toBeLessThan(0.16)
+    // First differences weight the brighter bands more heavily.
+    expect(changes / power).toBeLessThan(0.12)
+    const seam = Math.abs(samples[0] - samples[samples.length - 1])
+    expect(seam).toBeLessThan(2 * Math.sqrt(changes / samples.length))
+  }
+})

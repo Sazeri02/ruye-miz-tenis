@@ -104,6 +104,8 @@ export function* audience(seed: number, seconds: number, loop: boolean): Generat
   let mid = 0;
   let air = 0;
   let swell = 0;
+  let distant = 0;
+  let seats = 0;
   for (let i = 0; i < data.length; i++) {
     if ((i & 4095) === 4095) yield;
     const white = random();
@@ -111,7 +113,13 @@ export function* audience(seed: number, seconds: number, loop: boolean): Generat
     mid += 0.24 * (white - mid);
     air += 0.55 * (white - air);
     swell += 0.00015 * (random() - swell);
-    data[i] = (mid - low + 0.12 * (air - mid)) * (0.72 + swell * 19);
+    // Distant spectators lose high frequencies behind the front rows.
+    // A small direct component retains air above the low murmur.
+    const wash = mid - low + 0.12 * (air - mid);
+    distant += 0.26 * (wash - distant);
+    seats += 0.15 * (distant - seats);
+    const murmur = loop ? 1.14 * seats + 0.55 * distant + 0.082 * wash : wash;
+    data[i] = murmur * (0.72 + swell * 19);
   }
   for (let i = 0; i < overlap; i++) {
     const weight = i / overlap;
