@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { advanceToPlayer, playerStep, Tournament, type OtherTable } from '../../src/tournament'
+import { advanceToPlayer, playerStep, playerRoute, Tournament, type OtherTable } from '../../src/tournament'
 import { fixture, result } from './fixture'
 
 test('a bye skips to the semifinal, an upset settles the rest without another player prompt', async () => {
@@ -66,4 +66,36 @@ test('abort, concurrent advance and provider failure cannot commit a stale resul
   expect(draw.next).toHaveLength(1)
   expect(draw.save()).toBe(saved[0])
   expect(() => playerStep(draw, 'outsider')).toThrow('outside draw')
+})
+
+test('bracket preview separates a bye, guaranteed date and conditional final', () => {
+  const draw = fixture()
+  const initial = playerRoute(draw, 'p1')
+  expect(initial.map(r => r.status)).toEqual(['bye', 'upcoming', 'conditional'])
+  expect(initial.map(r => r.opponents.map(p => p.seed))).toEqual([[], [4, 5], [2, 3, 6]])
+  expect(initial[1].opponentFrom).toBe(draw.next[0].id)
+  expect(initial[1].match.start).toBe(draw.event.startsAt + 50 * 60_000)
+  draw.record(result(draw.next[0], 3, 1))
+  const updated = playerRoute(draw, 'p1')
+  expect(updated[1].opponents.map(p => p.seed)).toEqual([5])
+  expect(updated[1].opponentFrom).toBeNull()
+  expect(playerRoute(draw, 'p4').map(r => r.status)).toEqual(['lost'])
+  const victor = playerRoute(draw, 'p5')
+  expect(victor.map(r => r.status)).toEqual(['won', 'upcoming', 'conditional'])
+  expect(victor[0].scores).toEqual([[12, 10], [12, 10]])
+  expect(victor[1].opponents.map(p => p.seed)).toEqual([1])
+})
+
+test('each other entrant occurs once on each opening route, including byes', () => {
+  for (const n of [2, 3, 6, 11, 64, 65, 127, 128]) {
+    const draw = fixture(n)
+    for (const seed of draw.seeds) {
+      const route = playerRoute(draw, seed.id)
+      const others = route.flatMap(r => r.opponents.map(p => p.id))
+      expect(others).toHaveLength(n - 1)
+      expect(new Set(others).size).toBe(n - 1)
+      expect(others.includes(seed.id)).toBe(false)
+      expect(route.filter(r => r.status === 'upcoming')).toHaveLength(1)
+    }
+  }
 })

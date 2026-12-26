@@ -64,3 +64,54 @@ export async function advanceToPlayer(
     running.delete(draw)
   }
 }
+
+export interface RouteRound {
+  readonly match: DrawMatch
+  readonly status: 'bye' | 'won' | 'lost' | 'upcoming' | 'conditional'
+  /** The remaining candidates from the opposite feeder, in bracket order. */
+  readonly opponents: readonly Seed[]
+  readonly opponentFrom: string | null
+  /** Native reset and UI names always put the tracked entrant first. */
+  readonly nearIndex: Side
+  readonly scores: readonly GameScore[]
+}
+
+/** Show the path to the final before other tables finish. Stop at an actual defeat. */
+export function playerRoute(draw: Tournament, playerId: string): readonly RouteRound[] {
+  const rows = new Map(draw.matches.map(match => [match.id, match]))
+  const parents = new Map<string, DrawMatch>()
+  for (const match of draw.matches) {
+    match.feedsFrom?.forEach(id => parents.set(id, match))
+  }
+  function candidates(id: string): Seed[] {
+    const match = rows.get(id)!
+    if (match.winner) return [match.winner]
+    if (match.feedsFrom) return match.feedsFrom.flatMap(candidates)
+    return match.players.filter((p): p is Seed => !!p)
+  }
+
+  let current = draw.matches.find(m => !m.feedsFrom && m.players.some(p => p?.id === playerId))
+  if (!current) throw new Error('Player outside draw')
+  let index: Side = current.players[0]?.id === playerId ? 0 : 1
+  let conditional = false
+  const route: RouteRound[] = []
+  while (current) {
+    const opponent = current.players[1 - index]
+    const from = current.feedsFrom?.[1 - index] ?? null
+    const status = current.status === 'bye' ? 'bye'
+      : current.winner ? current.winner.id === playerId ? 'won' : 'lost'
+      : conditional ? 'conditional' : 'upcoming'
+    route.push({
+      match: current, status, nearIndex: index,
+      opponents: opponent ? [opponent] : from ? candidates(from) : [],
+      opponentFrom: opponent ? null : from,
+      scores: index === 0 ? current.games : current.games.map(([a, b]) => [b, a] as const),
+    })
+    if (status === 'lost') break
+    if (status === 'upcoming') conditional = true
+    const parent = parents.get(current.id)
+    index = parent?.feedsFrom?.[0] === current.id ? 0 : 1
+    current = parent
+  }
+  return route
+}
