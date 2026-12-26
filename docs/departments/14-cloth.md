@@ -57,3 +57,26 @@ its revision and tick rate, so these are isolated integration checks.
    with 11.75 mm peak sleeve travel, 0.6 ms median CPU and 1.1 ms p95 for one
    player over 300 measured frames. The rear hem visibly intersects the
    waistband. Next, fit the outer layer to clear overlapping apparel.
+
+5. The shorts pierced the back trim on 8bb5e57. Fitted the jersey against
+   tangent planes derived from the matching skinned waistband. Eight tests
+   and build passed. The overlapping cylinder stress test maintained a gap
+   above 2.9 mm over 120 lateral frames. Rear trim appeared continuous in
+   Chromium with characters 426303d. In an isolated combined run with
+   animation 931d7eb and characters 426303d, the two athletes rendered
+   through their frame hooks at 47,584 triangles. Front contact and rear
+   follow-through views showed no visible rear trim tear. Jersey travel
+   reached the 33 mm cap. The pair cost 2.0 ms median and 4.6 ms p95 CPU
+   in this software-rendered run. Next, improve response near the tether limit
+   and budget for lower-powered devices.
+
+## Integration details
+
+Skinned jersey and shorts named like the character module are also detected
+without tags. The waistband proxy requires a common parent, skeleton and
+bind matrix, with the hip centre on the local Y axis. This is a bind-space
+approximation. It cannot guarantee clearance during arbitrary blends or
+leg crossings. Dispose cloth before the character resources. Simulation
+uses a 120 Hz timestep capped at four steps per render and one projection
+pass below 768 CSS pixels, two otherwise. The CPU figures above are fixture
+observations, not portable frame budgets. No external assets were used.

@@ -46,3 +46,41 @@ it('discovers the athlete kit and isolates bone-driven forces on a stationary pl
   studio.dispose!()
   expect(mesh.geometry).toBe(g)
 })
+
+it('keeps the hem outside the waistband throughout a lateral acceleration cycle', () => {
+  const scene = new Scene()
+  const hips = new Bone()
+  scene.add(hips)
+  const skeleton = new Skeleton([hips])
+  function layer(name: string, radius: number, y: number, height: number) {
+    const g = new CylinderGeometry(radius, radius, height, 24, 10, true)
+    g.translate(0, y, 0)
+    const n = g.getAttribute('position').count
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(4*n), 4))
+    const weights = new Float32Array(4*n)
+    for (let i = 0; i < weights.length; i += 4) weights[i] = 1
+    g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+    const mesh = new SkinnedMesh(g)
+    mesh.name = name
+    mesh.bind(skeleton)
+    scene.add(mesh)
+    return mesh
+  }
+  const shorts = layer('shorts', 0.17, 0.83, 0.3)
+  const jersey = layer('jersey', 0.16, 1.2, 0.5)
+  const studio = createModule({ scene } as StudioContext)
+  let gap = Infinity
+  for (let frame = 0; frame < 120; frame++) {
+    hips.position.x = Math.sin(frame/6)*0.12
+    studio.frame!({} as Snapshot, 1/60, 0)
+    const outer = jersey.geometry.getAttribute('position')
+    const inner = shorts.geometry.getAttribute('position')
+    for (let v = 0; v < 24; v++) {
+      const a = 250 + v
+      const radius = Math.hypot(outer.getX(a), outer.getZ(a))
+      gap = Math.min(gap, radius - Math.hypot(inner.getX(v), inner.getZ(v)))
+    }
+  }
+  expect(gap).toBeGreaterThan(0.0029)
+  studio.dispose!()
+})

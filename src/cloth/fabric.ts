@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three'
 
+import { fitHem } from './waist'
+
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
 /** Dimensions in metres. Tunings assume the model already represents gravity at rest. */
@@ -60,7 +62,7 @@ const smooth = (v: number) => {
  * Damped Verlet motion on the rendered triangle network. A signed-distance
  * limit along each fit normal approximates the body under the sewn garment.
  */
-export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3) {
+export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry) {
   const { rest, normals, particle, graph, edges } = topology(geometry, scale)
   const spec = fabrics[kind]
   const count = rest.length / 3
@@ -91,6 +93,8 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
+  const clearance = new Float32Array(count).fill(spec.clearance)
+  if (inner) fitHem(inner, scale, fit, normals, clearance)
   // Preserve the tailored rest lengths, including sculpted folds.
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
@@ -182,7 +186,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
         const limit = length > travel ? travel / length : 1
         const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
         const signed = (dx*nx + dy*ny + dz*nz) * limit
-        const push = Math.max(0, -spec.clearance - signed)
+        const push = Math.max(0, -clearance[j] - signed)
         x[i] = fit[i] + dx*limit + nx*push
         x[i+1] = fit[i+1] + dy*limit + ny*push
         x[i+2] = fit[i+2] + dz*limit + nz*push

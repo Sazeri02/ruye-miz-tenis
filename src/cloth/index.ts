@@ -1,5 +1,6 @@
 import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3 } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
+import { innerLayer } from './waist'
 import { motion } from './motion'
 import { createFabric, STEP, type Garment } from './fabric'
 
@@ -16,7 +17,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   const scale = mesh.getWorldScale(new Vector3())
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
-  const fabric = createFabric(geometry, kind, scale)
+  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
     if ('setUsage' in attr) attr.setUsage(DynamicDrawUsage)
