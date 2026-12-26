@@ -95,3 +95,29 @@ On base `103eb86`, the following candidate passed 90 Vitest tests across 19 file
 | 25-qa-playtesting | `43bdec2bd1bf09173db5387867142d9ca6636444` |
 
 Next, compare the integration entry with gameplay signals and verify that advances in tick numbers produce physical movement.
+
+## Cycle 3 · Repeatability versus playability
+
+Both candidate builds passed the architecture entry test, including a WASM fetch, WebGL2 and advancing ticks after resize. This was insufficient evidence of playable simulation. A new differential test feeds identical commands through the production native bridge and the actual release module. It compares every field, including event order, across 1,440 ticks plus reset, two seeds and two runs. Within a backend repeated resets must match exactly. Across backends allow 1e-8 absolute or relative error on continuous values and no error on discrete values.
+
+Run after `npm run release` on Linux with engine, architecture and dependencies assembled. Validation helpers also run alone.
+
+```sh
+python3 -B tests/qa/test_replay.py
+python3 tests/qa/replay.py
+python3 tests/qa/replay.py --require-play
+```
+
+* Two validator tests passed, including 12 malformed packet mutations, event mismatch and a 1 mm trajectory divergence.
+* Candidate from cycle 2 passed 5,764 packet pairs. Both player and ball displacement stayed at zero. The stricter play gate failed on locomotion. Chromium showed only the table, court and HUD. No central motion was detected over three intervals.
+* The next candidate passed 134 Vitest tests, native build, release and Chromium entry at 960×540 and 390×844. Both athletes were now visible. All 5,764 packet pairs matched. Near-player peak X movement reached 1.107 m. At seed 0 the ball moved 1.124 m with the server, yet the phase remained ready and there were no events for either seed. The play gate correctly failed on the missing rally. At the browser root Space and ArrowRight produced zero changed pixels in three sampled intervals. Treat this as a gameplay gap at that revision.
+
+Second candidate heads in department order 01–25 on base `103eb86`:
+
+```
+17e00004 11fd92fe eb23042c 9ba2b8a6 0921539a b78e5c24 e57ca7b4 f63d457e 0d7a8edd e9fe0b9c
+c4b2cc43 0d5c320d 6efb3971 06f76531 716b31a9 ae4a5c35 6fd068e8 00257587 c835080e c437ceb1
+10e0c635 ca0c3204 d04cb659 a697c8fa 77e057e6
+```
+
+Next, test the physical contact and scoring modules directly to isolate the source of the missing events.
