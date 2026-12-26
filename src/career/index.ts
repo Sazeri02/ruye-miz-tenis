@@ -17,6 +17,7 @@ export * from './progression'
 export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
 export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
+export * from './drawPreview'
 export * from './planner'
 export * from './history'
 

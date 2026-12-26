@@ -277,3 +277,9 @@ The archived list had no focus targets for the off-screen entries. Each event no
 The controller acceptance script timed out after 30 seconds on its first press with the paused career desk from ded20ee. A simulation tick cannot be the input polling clock while paused. A shared synthetic standard gamepad driver now presents distinct presses and releases across browser input frames. The season archive accepts the same test through GAMEPAD=1.
 
 On the combined production browser build the revised controller test completed creation, plan cancellation, both drills and match launch. The gamepad archive test traversed the previous season, compared the 70-point decline and opened the eighth historical result. Inspected the 360×640 comparison and 390×844 match launch, including focus on the selected controls. No physical gamepad was tested. Next, verify release integration and address the pre-match view of seeded opponents.
+
+## Seeded opponents · Pass 1
+
+A prepared draw previously exposed only the selected opponent on the desk. Added drawPreview to read the tournament's seeds, results and feeder links. It does not run tables or change the bracket. The player's slot follows their entrant ID, so an eighth seed can appear second without reversing completed game scores.
+
+A live Tournament unit test checked three stages, both winner slots and a completed 1–3 card including a deuce game. Type checking passed. In the Chromium gameplay fixture all 24 native appearances had exactly one current match, the correct remaining path length and the right opponent. The career player occupied each side 12 times. Next, expose the field and the remaining route from the desk.
