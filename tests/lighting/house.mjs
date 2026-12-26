@@ -20,7 +20,7 @@ try {
       await page.setViewportSize({ width, height: width * 9 / 16 })
       await page.goto(server.resolvedUrls.local[0] + 'tests/lighting/angles.html?render=' + tier + '&venue=' + venue)
       await page.waitForSelector('canvas[data-angles]', { timeout: 60000 })
-      for (const view of ['sideline', 'near', 'far']) {
+      for (const view of ['sideline', 'near', 'far', 'end']) {
         const report = await page.evaluate(view => window.inspectLighting(view, true), view)
         console.log(JSON.stringify({ view, venue, tier, report }))
         if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + [venue, tier, view].join('-') + '.png' })

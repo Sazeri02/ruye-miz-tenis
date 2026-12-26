@@ -1,8 +1,8 @@
 import { InstancedMesh, MeshStandardMaterial, type Scene } from 'three'
 import { height, railX } from './ceiling'
 
-// Evaluate the wash at spectator vertices. The two banks point out of
-// the court, so only the bank on the same side can illuminate a seat.
+// Evaluate the wash at spectator vertices. Each row is lit from
+// the closest rail or end crossbar, directed away from the athletes.
 // Use diffuse irradiance for these rough distant surfaces.
 function illuminated(source: MeshStandardMaterial, gain: number) {
   const material = source.clone()
@@ -13,18 +13,22 @@ function illuminated(source: MeshStandardMaterial, gain: number) {
     shader.vertexShader = shared + shader.vertexShader.replace('#include <project_vertex>', `
       #include <project_vertex>
       vec3 seat = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
-      float side = sign(seat.x);
-      vec3 lightRay = seat - vec3(side * ${railX.toFixed(3)}, ${height.toFixed(3)}, 0.);
+      // Both rows use the same rake. Blend through the corner so a head
+      // turning along the aisle cannot jump between two separate beams.
+      float rear = smoothstep(2.8, 4.2, abs(seat.z) - abs(seat.x));
+      vec3 axis = vec3(sign(seat.x) * (1. - rear), 0., sign(seat.z) * rear);
+      vec3 lamp = vec3(axis.x * ${railX.toFixed(3)}, ${height.toFixed(3)}, axis.z * 5.);
+      vec3 lightRay = seat - lamp;
       float dist2 = max(1., dot(lightRay, lightRay));
       lightRay *= inversesqrt(dist2);
-      vec3 aim = normalize(vec3(side * 7.35, -2.4, 0.));
+      vec3 aim = normalize(axis * 7.35 - vec3(0., 2.4, 0.));
       float beam = .13 + .87 * smoothstep(cos(1.24), cos(.88), dot(aim, lightRay));
       vec3 worldNormal = inverseTransformDirection(transformedNormal, viewMatrix);
       float end = max(0., 1. - pow(dist2 / 400., 2.));
       // A broad, diffuse return from the seats keeps cheeks at grazing
       // incidence from dropping into the black end of the transfer curve.
       float diffuse = .30 + .70 * max(0., dot(worldNormal, -lightRay));
-      galleryLight = ${gain.toFixed(4)} * diffuse * beam * 159. * end * end / dist2;
+      galleryLight = ${gain.toFixed(4)} * diffuse * beam * mix(168., 214., rear) * end * end / dist2;
     `)
     shader.fragmentShader = shared + shader.fragmentShader.replace('#include <lights_fragment_maps>', `
       #include <lights_fragment_maps>

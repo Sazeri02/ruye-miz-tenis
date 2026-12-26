@@ -62,7 +62,13 @@ const pixels = new Uint8Array(canvas.width * canvas.height * 4)
 const ids = new Uint8Array(pixels.length)
 const gl = renderer.getContext()
 function inspect(view: string, gallery = false) {
-  director.frame(cues[view], camera.aspect)
+  if (view === 'end') {
+    // Calibration from the playing end, across the net toward the rear seats.
+    camera.position.set(0.4, 1.56, 1.8)
+    camera.lookAt(0, 2.1, -12)
+    camera.fov = 15
+    camera.updateProjectionMatrix()
+  } else director.frame(cues[view], camera.aspect)
   for (const m of modules) m.frame?.(state, 0, 0)
   presenter.present()
   gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
