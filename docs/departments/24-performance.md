@@ -8,15 +8,16 @@ Use Node 22.18+ and the root toolchain. Run `npm ci`, `npm test`, and
 Use CHROME for a custom Chromium path. From the repository root run
 
 ```sh
+node tests/perf/release.mjs
 node tests/perf/browser.mjs
 PERF_ISOLATED=1 REQUIRE_RALLY=1 PERF_SERVE=1 node tests/perf/browser.mjs
 PERF_TARGET=desktop PERF_WIDTH=1920 PERF_HEIGHT=1080 PERF_GATE=1 node tests/perf/browser.mjs
 PERF_TARGET=mobile PERF_WIDTH=390 PERF_HEIGHT=844 PERF_GATE=1 node tests/perf/browser.mjs
 ```
 
-The first command also works with the original revision-only entry. Subsequent
+The first two commands also work with the original revision-only entry. Subsequent
 examples require an integrated host, with near-side service ready for PERF_SERVE.
-The runner tests the Vite development entry with release WASM. By default
+release.mjs tests the bundled route. browser.mjs tests the Vite development entry with release WASM. By default
 it reports performance misses but only fails correctness assertions.
 PERF_GATE requires every measured live-app budget check to pass and fails
 on absent data. The desktop/mobile selector controls test thresholds only.
@@ -309,3 +310,21 @@ now correspond to 30 update, draw and triangle samples vs 76 startup-inclusive
 intervals. Steady p95 45.34 ms exceeded budget. Update p95 0.265 ms, 49 calls,
 5444 triangles and 244 ticks over 1016.625 ms met measured targets.
 Next step is to compare a bundled production route to the dev instrumented route.
+
+## Cycle 15 | production entry comparison
+
+Base 270276b measured the dev entry only. release.mjs starts a local Vite
+preview of dist, checks the production WASM response and tick progress, and
+samples the same callback window without importing app internals. Browser
+resource sizes use decoded bytes. The first observed canvas timestamp includes
+automation overhead and is not a first-paint metric.
+
+Release and seed route passed. Cycle 14 compatibility bundle at 640×360
+used 526,827 bytes of JS and 58,579 bytes WASM. In sequential 30-sample
+checks, production p50/p95 were 27.8/47.4 ms vs dev 28.8/48.7 ms. Both
+advanced 232 ticks over about 967 ms. The cycle 10 heavy production bundle
+used 620,538 bytes JS and 58,579 bytes WASM. Its 154.1/236.8 ms p50/p95
+also missed target. A single pair cannot quantify instrumentation overhead,
+but the slow rendering reproduces in the built app.
+Next step is to validate against the merged host and measure graphics workloads
+at production presets on a hardware-backed browser when available.
