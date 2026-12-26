@@ -43,5 +43,5 @@ for (const seed of [345678, 923821]) {
     ++landed
   }
   console.log({seed, count, landed, signed, neutral})
-  assert.ok(neutral < .01)
+  assert.ok(neutral < .0001)
 }

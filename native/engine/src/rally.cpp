@@ -70,6 +70,8 @@ void stance(Snapshot& s) {
 
 constexpr double tossSpeed = 2.2;
 constexpr int strikeTick = 95;
+constexpr double strikeHeight = 1.105;
+constexpr double faceGap = .026; // ball radius plus a 6 mm half-blade
 
 // A vertical toss has the same free-flight speed at the planned
 // contact tick for every stationary release. Measure that once with
@@ -110,7 +112,8 @@ void service_pose(const Components& c, Snapshot& s) {
     // A hard backspin drive carries further. Taper the top third of
     // the power range while keeping speed monotone for every spin.
     const double reserve = 1. - std::abs(c.service.spin);
-    const double faceCut = cut + reserve*0.78;
+    // Blend through a neutral pose between the two full trims.
+    const double faceCut = cut + reserve*.78;
     const double trim = .47*faceCut*std::max(0., c.service.power - .67);
     // A gentle, short serve uses a slower forward stroke and a more
     // open face. The second bounce is entirely up to flight and friction.
@@ -138,17 +141,18 @@ void service_pose(const Components& c, Snapshot& s) {
     // A tilted face makes contact slightly before or after the
     // planned instant. Project the gap and relative closing speed
     // onto the normal to estimate the change in vertical velocity.
-    const double gap = ny*(toss.position.y-1.105) + .026*(nz-1);
+    const double gap = ny*(toss.position.y-strikeHeight) + faceGap*(nz-1);
     const double delay = gap/(speed*nz + slope*ny);
-    const double natural = toss.velocity.y + slope - 9.81*delay;
+    static const double verticalAcceleration = ball::acceleration(toss.velocity, {}, {}).y;
+    const double natural = toss.velocity.y + slope + verticalAcceleration*delay;
     const double brush = natural + cut*(-3-natural) + top*(1-natural);
     const double t = std::clamp((static_cast<double>(age) - strikeTick)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
     const auto& a = c.ready.paddle;
     player.paddle = {a.x + (c.release.x - a.x)*u,
-                     a.y + (1.105 - a.y + t*brush)*u,
-                     a.z + (c.release.z + sign*(.026 - t*speed) - a.z)*u};
+                     a.y + (strikeHeight - a.y + t*brush)*u,
+                     a.z + (c.release.z + sign*(faceGap - t*speed) - a.z)*u};
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif

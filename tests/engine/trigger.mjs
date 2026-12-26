@@ -60,5 +60,5 @@ try {
   assert.equal(landed, 945)
   assert.equal(signed, 900)
   assert.equal(ordered, 945)
-  assert.ok(maxNeutral < .01)
+  assert.ok(maxNeutral < .0001)
 } finally { await vite.close() }
