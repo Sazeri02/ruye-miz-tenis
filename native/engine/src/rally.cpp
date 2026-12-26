@@ -121,7 +121,7 @@ void service_pose(const Components& c, Snapshot& s) {
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
-    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + .2*faceCut*cross;
+    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + (.2*faceCut + .15*reserve)*cross;
     const double speed = drive + touch*(soft - drive);
     const double face = -.14 + .08*faceCut;
     const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);

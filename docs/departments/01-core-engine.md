@@ -680,3 +680,8 @@ The simple projection sent 122/945 out. Blend an intermediate face angle through
 
 A fixed drag offset ignored the flight model. Use the measured descent of the free toss at the planned strike tick.
 0.125 rad/s max neutral on 945 pressure samples, 939/945 after movement. Inspect the six net clips.
+
+## Analog cycle 4 — Restore cross-court drive on angled short serves
+
+Cross-court half-trim serves clipped the net. Add drive proportional to lateral travel and remaining brush range.
+945/945 moving serves reached the receiver and 911 came back cleanly. Check extreme inputs.
