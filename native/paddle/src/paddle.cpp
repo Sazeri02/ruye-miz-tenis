@@ -238,6 +238,7 @@ struct Sweep {
 // three columns include translational and rotational terms of both bodies.
 struct Recoil {
     Vec impulse, deltaVelocity, deltaOmega;
+    Vec tangential{};
 };
 
 Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double vn,
@@ -275,8 +276,9 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double 
     const double normalBrake = dot(n,brake);
     const double demand = norm(brake-n*normalBrake)-friction*normalBrake;
     const double cap = friction*dot(n,bounce);
-    const Vec j = bounce+brake*(demand>cap ? cap/demand : 1);
-    return {j,j*(-1/m),spin(j)*(-1)};
+    const double scale = demand>cap ? cap/demand : 1;
+    const Vec j = bounce+brake*scale;
+    return {j,j*(-1/m),spin(j)*(-1),(brake-n*normalBrake)*scale};
 }
 
 inline Contact resolve(const Sweep& path, Sample hit) {
@@ -327,13 +329,16 @@ inline Contact resolve(const Sweep& path, Sample hit) {
         // tangential inverse mass is 2.5/m.
         const double jn = -(1+e)*mass*vn;
         const double jt = std::min(mu*jn,grip*mass*slipSpeed/2.5);
-        response.impulse = n*jn-slip*(slipSpeed>0 ? jt/slipSpeed : 0);
+        response.tangential = slip*(slipSpeed>0 ? -jt/slipSpeed : 0);
+        response.impulse = n*jn+response.tangential;
     }
     const Vec impulse = response.impulse;
     BallState out = ball;
     out.position = point-r;
     out.velocity = out.velocity + impulse*(1/mass);
-    out.spin = out.spin + cross(r,impulse)*(1.5/(mass*radius*radius));
+    // The normal reaction goes through the center. Apply only the
+    // friction torque, preserving spin exactly when there is no traction.
+    out.spin = out.spin + cross(r,response.tangential)*(1.5/(mass*radius*radius));
     return {true,hit.t,side,point,n,surfaceV,impulse,out,weight,
             response.deltaVelocity,response.deltaOmega};
 }

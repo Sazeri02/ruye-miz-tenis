@@ -403,3 +403,12 @@ and set the exact sign on the face fast path. All pairs pass, with zero
 misses in the 8,192 rotating corner cases and zero wrong edge labels in
 the 364 rim samples. Browser serve 161 led to point 685. Next, inspect
 normal-only torque.
+
+### Counter cycle 4 · Isolate torque
+
+A cross product of the total impulse with the sphere radius generated
+minute spurious spin in 4,104 of 8,192 zero-grip strikes. The peak was
+3.01e-13 rad/s. Apply only the tangential component to ball spin, leaving
+the entire impulse in translation and blade recoil. Unintended spin is
+now exactly zero across the fixture. Browser serve 161 led to point 685.
+Next, separate friction saturation from a sign change in shot direction.
