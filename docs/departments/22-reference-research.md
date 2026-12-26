@@ -601,3 +601,12 @@ brackets. All 240 full cuts on 616ac6f plus 5e761b6 reversed to positive
 top on the first bounce. None of the partial −0.55 inputs started
 negative. All 1,200 receiver exits were negative. Three tests passed.
 Next, find the smallest sampled pressure for negative service spin.
+
+## Analog test 04 · Bound the sign transition
+
+The −0.55 and −1 samples left a wide pressure interval. Added 51 steps
+per angle, radius and hold, detecting multiple, absent and incomplete
+crossings. All 60 candidate series transitioned once, with first sampled
+negative pressure 0.72 to 0.76. Four tests pass. Next, check whether
+the strongest candidate results hide failures on new seeds and less
+regular controller samples.

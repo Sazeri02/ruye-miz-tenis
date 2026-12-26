@@ -45,11 +45,12 @@ export async function mapper() {
 }
 
 // Right stick angles are expressed from down (short), positive to the right.
-export function* inputs() {
+export function* inputs(pressure = false) {
+  const trims = pressure ? Array.from({length: 51}, (_, i) => -i / 50) : [-1, -.55, 0, .55, 1]
   for (const angle of [-45, -22.5, 0, 22.5, 45]) {
     const a = angle * Math.PI / 180
     for (const radius of [.8, .9, 1]) {
-      for (const trim of [-1, -.55, 0, .55, 1]) {
+      for (const trim of trims) {
         for (const hold of [20, 80, 140, 260]) {
           yield {angle, radius, x: radius * Math.sin(a), y: radius * Math.cos(a), trim, hold}
         }
@@ -60,13 +61,14 @@ export function* inputs() {
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const timed = process.argv[2] === '--timed'
-  if (process.argv.length > (timed ? 3 : 2)) throw Error('Use --timed or no flags')
+  const pressure = process.argv[2] === '--pressure'
+  if (process.argv.length > (timed || pressure ? 3 : 2)) throw Error('Use --timed, --pressure or no flags')
   const map = await mapper()
   const { default: init } = await import(pathToFileURL(resolve('dist/wasm/studio.mjs')).href)
   const wasm = await init()
-  for (const raw of inputs()) {
+  for (const raw of inputs(pressure)) {
     const command = map(raw)
-    for (const seed of [16, 18, 20, 22]) {
+    for (const seed of pressure ? [16] : [16, 18, 20, 22]) {
       const at = timed ? Math.floor((120 + raw.hold) * 240 / 1000) + 1 : 29
       const point = run(wasm, seed, command, at)
       console.log(JSON.stringify({raw, at, ...point}))

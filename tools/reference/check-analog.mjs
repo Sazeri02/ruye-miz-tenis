@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { inputs, mapper, pad } from './analog.mjs'
+import { report, threshold } from './signs.mjs'
 
 test('synthetic pad is constrained to one stick and one active trigger', () => {
   for (const v of [[1, 1, 0], [0, 0, 1.1], [NaN, .2, 0]]) assert.throws(() => pad(...v, false))
@@ -25,7 +26,6 @@ test('the standard mapper shapes the grid and rejects repeated held shots', asyn
   assert.throws(() => map({...raw, hold: 0}))
 })
 
-import { report } from './signs.mjs'
 
 test('spin reversal requires a pair of unambiguous brackets', () => {
   const event = (kind, side, top) => ({ kind, side,
@@ -43,4 +43,18 @@ test('spin reversal requires a pair of unambiguous brackets', () => {
   assert.equal(s.approach.median, 42)
   assert.throws(() => report([...rows, rows[0]]))
   assert.throws(() => report([row(0, NaN, 2)]))
+})
+
+test('pressure scan separates missing, multiple and absent crossings', () => {
+  const series = f => Array.from({length: 51}, (_, i) => ({
+    raw: {x: 0, y: 1, hold: 80, trim: -i/50}, seed: 16, outcome: 'serve_miss',
+    events: [{kind: 'paddle', side: 0, bracket: {after: {top: f(i)}}}],
+  }))
+  const one = series(i => 36-i)
+  assert.deepEqual(threshold(one).brackets, {'0.72..0.74': 1})
+  assert.equal(threshold(one.slice(1)).missing, 1)
+  assert.equal(threshold(series(i => i % 2 ? 1 : 0)).never, 1)
+  assert.equal(threshold(series(i => i % 2 ? -1 : 1)).multiple, 1)
+  assert.equal(threshold(series(() => -1)).startsNegative, 1)
+  assert.throws(() => threshold([...one, one[0]]))
 })

@@ -74,3 +74,24 @@ outgoing top. This directional consistency is specific to the simulated
 short returns, not a rate established from live footage. On a079f7d
 the same browser controller route returned onto the receiver's half.
 All eight observed events matched the production WASM run there too.
+
+## Bracket the pressure where service spin changes sign
+
+```sh
+node tools/reference/analog.mjs --pressure > "$PRIVATE/pressure.jsonl"
+node tools/reference/signs.mjs "$PRIVATE/pressure.jsonl" --pressure
+```
+
+This diagnostic steps the raw left trigger from 0 to 1 by 0.02,
+with seed 16 and submission at tick 29. At each fixed angle, radius
+and hold the program scans every entry, grouping by whether signed
+top is strictly negative. Missing measurements, multiple crossings
+and inputs already negative at zero use separate counts.
+
+In the combined candidate, all 60 series had a single observed
+transition across 3,060 trials. The first sampled negative was
+0.72 in five series, 0.74 in twenty and 0.76 in thirty-five.
+The preceding sample in each series was nonnegative. These bounds
+describe raw pressure on the simulated device before applying the
+trigger dead zone. They do not establish a universal controller
+threshold or identify unsampled transitions between adjacent values.

@@ -54,7 +54,43 @@ export function report(rows) {
   }).sort((a,b) => a.trim - b.trim)
 }
 
+// Test every pressure step. Do not assume there is only one sign transition.
+export function threshold(rows) {
+  const sweeps = new Map()
+  for (const row of rows) {
+    const {x, y, trim, hold} = row.raw
+    const id = [x, y, hold, row.seed]
+    const i = -trim * 50
+    if (![...id, i].every(Number.isFinite) || i < 0 || i > 50 ||
+        Math.abs(i - Math.round(i)) > 1e-10) throw Error('Invalid pressure series')
+    const key = id.join()
+    if (!sweeps.has(key)) sweeps.set(key, new Map())
+    const series = sweeps.get(key)
+    if (series.has(Math.round(i))) throw Error('Duplicate pressure')
+    series.set(Math.round(i), phases(row).exit)
+  }
+  if (!sweeps.size) throw Error('Empty data')
+  const counts = {series: sweeps.size, missing: 0, never: 0, multiple: 0,
+    startsNegative: 0, brackets: {}}
+  for (const sweep of sweeps.values()) {
+    const values = Array.from({length: 51}, (_, i) => sweep.get(i))
+    if (values.some(v => v == null)) { counts.missing++; continue }
+    let changes = 0
+    for (let i = 1; i <= 50; ++i)
+      if ((values[i] < 0) !== (values[i - 1] < 0)) changes++
+    if (values[0] < 0) counts.startsNegative++
+    else if (!changes) counts.never++
+    else if (changes > 1) counts.multiple++
+    else {
+      const first = values.findIndex(v => v < 0)
+      const range = [(first - 1) / 50, first / 50].join('..')
+      counts.brackets[range] = (counts.brackets[range] ?? 0) + 1
+    }
+  }
+  return counts
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const rows = readFileSync(process.argv[2], 'utf8').trim().split('\n').map(line => JSON.parse(line))
-  console.log(JSON.stringify(report(rows), null, 2))
+  console.log(JSON.stringify(process.argv[3] === '--pressure' ? threshold(rows) : report(rows), null, 2))
 }
