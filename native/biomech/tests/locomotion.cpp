@@ -791,6 +791,29 @@ void edgeContinuity() {
   std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
+void lowStance() {
+  auto p = athlete();
+  Motion m{};
+  InputCommand stroke{};
+  stroke.swing = true;
+  step(m, p, 0, stroke);
+  for (int i = 1; i <= 160; ++i) {
+    const double drop = std::clamp(std::min(i, 93 - i) / 28., 0., 1.);
+    p.paddle.y = 1. - .42 * drop;
+    const auto v = m.compressionVelocity;
+    step(m, p, 0, {});
+    assert(valid(m));
+    assert(m.compressionVelocity - v <= 9.81 * Dt + 1e-9);
+    assert(m.compressionVelocity - v >= -23. * Dt - 1e-9);
+    if (i == 62) {
+      assert(!m.strokeTicks && m.recoveringGrip);
+      assert(m.compression > .07 && m.stanceWidth > .63);
+      std::printf("low return hold %.3f mm, stance %.3f m\n", m.compression * 1000, m.stanceWidth);
+    }
+  }
+  assert(!m.recoveringGrip && m.compression < .001 && m.stanceWidth < .58);
+}
+
 void lowRecovery() {
   auto p = athlete();
   p.paddle = {.1, .60, 1.98};
@@ -1021,6 +1044,7 @@ int main() {
   midStepReplay();
   forecastTiming();
   edgeContinuity();
+  lowStance();
   lowRecovery();
   crossBodyRecovery();
   closeServe();

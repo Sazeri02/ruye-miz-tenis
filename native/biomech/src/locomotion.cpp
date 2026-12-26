@@ -416,13 +416,21 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     const double time = speed > .2 ? .055 : .16;
     m.depthPlant = std::max(0., m.depthPlant - Dt / time);
   }
-  const double stance = .57 + std::max(.16 * plant, .06 * m.depthPlant) + .06 * retreating;
+  // Use the last physical blade sample, never the desired shot.
+  // Flex both legs on a low return, even after the stroke timer has
+  // expired if the hand is still below guard. Keep the existing
+  // vertical acceleration limits and avoid stacking two full crouches.
+  const double low = !m.service && (m.strokeTicks || m.recoveringGrip)
+      ? std::clamp((.96 - finite(player.paddle.y, 1.)) / .52, 0., 1.) : 0.;
+  const double stance = .57 + std::max({.16 * plant, .06 * m.depthPlant, .10 * low})
+                        + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
   // Maintain flexion on a fast step in, even after reaching cruise
   // speed. Blend with the braking crouch instead of summing both.
   const double advancing = std::max(0., -s * m.velocity.z) / toward;
-  const double crouch = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant}) + preparation
-                       + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
+  const double moving = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant})
+                        + .042 * retreating + .026 * plant;
+  const double crouch = std::max(moving, .105 * low) + preparation + (m.splitTicks ? .035 : 0.);
   if (!m.airborne) {
     // Limit the vertical drop before extending against the ground.
     // Reach the takeoff velocity by the last grounded interval.
@@ -441,9 +449,10 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (m.splitTicks) --m.splitTicks;
   // A long swing can leave the blade out of position even after
   // weight transfer ends. Retain routing until it returns in front.
-  if (m.strokeTicks || s * (p.z - player.paddle.z) >= .28) m.recoveringGrip = false;
+  const bool atGuard = s * (p.z - player.paddle.z) >= .28 && finite(player.paddle.y, 1.) >= .96;
+  if (m.strokeTicks || atGuard) m.recoveringGrip = false;
   if (m.strokeTicks && --m.strokeTicks == 0) {
-    m.recoveringGrip = !m.service && s * (p.z - player.paddle.z) < .28;
+    m.recoveringGrip = !m.service && !atGuard;
     m.strokeLoad = m.stepIn = m.strokeDrive = 0;
     m.service = false;
   }

@@ -696,3 +696,24 @@ movement is the relevant quantity for the game. The two committed
 browser drive still had 50 planted pairs, no sampled shirt intrusion
 and 708 mm minimum blade height. Next, inspect native pelvis response
 during the lowest strokes.
+
+### 11 · Share the low reach with both legs
+
+A low drive at tick 492 held exactly the same 34 mm of native knee
+compression as a level return. Blend in a stance-width and pelvis target
+from the previous physical blade height. Keep the existing acceleration
+caps, then release the stance as the grip returns to guard. The same
+native trial reached 81.5 mm compression at the lowest blade sample.
+A sustained synthetic drop held 99.56 mm compression and a 642 mm base.
+On the live browser drive at tick 491 the minimum observed height changed
+from 708 to 678 mm. All 37 frames had zero sampled shirt intrusions,
+with 50 planted pairs and grip error and slip below 0.01 mm.
+
+This controller limits the blade centre. For the next task, measure
+the actual rim and handle envelope around the table. A separate sweep
+of 1,520 approaches including withdrawals had zero centres but 1,359
+rim and 9,734 handle samples below the tabletop within its horizontal
+footprint in 134,826 live ticks. This is a conservative volume test
+which also counts points below the slab. Distinguish actual intersections
+before tuning. Keep the separate service-pose issue visible to core
+and animation.
