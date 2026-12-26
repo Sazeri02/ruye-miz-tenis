@@ -202,3 +202,150 @@ retained just one target. Deriving scale from the long edge yielded four
 centres, tagged three one-row footprints and left the longest smear blank.
 Five motion tests pass. The scale needs validation on real ball-frame
 annotations and cannot resolve rotation or unobserved locations.
+
+## Exchange comparison 01 · Native match sampling
+
+Single-shot synthetic cases could not establish the distribution of simulated
+stroke spacing. Added a read-only trace at the engine tick interface and ran
+24 full matches using separately staged module snapshots. An elite seed-1
+recheck reproduced all 347 contacts byte-for-byte. A malformed skill argument
+failed. Next, remove cross-point and service intervals before comparing timings.
+
+## Exchange comparison 02 · Eligible gaps
+
+Raw event deltas include service flights and intervals between points. Added
+file, toss and side boundaries with two passing tests. The 24-match sample
+contains 5,252 paddle events and 2,252 eligible gaps. The 5th, 50th and
+95th percentiles are 87, 111 and 121 ticks. Next, check whether whole
+four-stroke sequences align to one common origin within the observed bounds.
+
+## Exchange comparison 03 · One clock across all contacts
+
+Three separately plausible gaps can imply incompatible offsets for shared
+contacts. Added a common-offset intersection check. Three tests pass. Gaps
+145, 77 and 87 ticks require 96.25 ms of phase expansion despite fitting
+individually. None of 274 overlapping simulated windows fit as recorded. The
+best needed 56.25 ms per end. Next, examine lateral and depth excursions.
+
+## Exchange comparison 04 · Movement between impacts
+
+Contact positions alone can miss recovery steps. The native probe now samples
+both roots at every tick. Four comparison tests pass, including a constant
+endpoint case with significant motion in between. Across 274 windows, median
+lateral excursions were 0.421 and 0.400 m. Depth excursions were just 0.037
+and 0.029 m. The reviewed shot shows a retreat without a measured distance.
+Next, check rarity across independent matches and avoid counting overlapping
+windows as independent evidence.
+
+## Exchange comparison 05 · Match weighting and browser check
+
+Added match identity checks, a duplicate trace rejection and one-best-window
+statistics per match. All five comparison tests pass. The 24 independent
+seed/skill combinations each contributed at least one window, and median
+best expansion was 63.54 ms. The browser fixture measured 47 live frames
+with actual skinned meshes. Full silhouettes were larger than the root-based
+estimate by several percentage points. See the comparison report for the
+sample selection and revisions. Next, repeat against merged modules and
+validate the effect of purposeful depth changes on recovery cadence.
+
+## Screen comparison 01 · Read the actual browser image
+
+The requested integrated base cf14115 passes browser entry checks but uses the
+static calibration fallback. In a separate checkout, added pending departmental
+snapshots to that base and built the browser entry with Emscripten 4.0.10.
+The first screen detector found 30.83% blue fill in the staged 960 × 540 view,
+rejected portrait and found no candidate in the fallback. Its generated CLI
+test passed. The inner paint underestimates the projected 31.50% outer edge.
+Next, recover the outer white boundary and exclude attached blue supports.
+
+## Screen comparison 02 · White border and supports
+
+A 960 px screen width gave about 296 px of blue fill instead of 302.4 px
+of projected tabletop. Recovered boundary pixels and discarded support bars
+by requiring continuous row support. Two generated tests pass. Real staged
+captures measured 31.55% at ready, 31.57% during a short retreat and 22.39%
+after a sustained retreat. All three near-edge widths are within 1 px of
+the camera calculation. Next, reject lookalike rectangular graphics.
+
+## Screen comparison 03 · Perspective and false positives
+
+A plain blue rectangle with no perspective was accepted as a court. Added
+bilateral taper checks and a separate far-edge width. Three tests pass,
+including flat and inverted negatives and four resolutions. In staged
+captures, near/far widths were 31.55/28.55% at ready and 22.39/20.26%
+after retreat. Next, measure served poses directly at the game entry route.
+
+## Screen comparison 04 · Production route
+
+A saved still did not establish whether play input widened the camera.
+Added a private Chromium capture driver. On a staged release, six screenshots
+showed near widths of 31.57, 31.57, 26.24, 23.18, 22.29 and 22.29 percent.
+I inspected the serve, retreat and point views. Both players remained visible.
+A destination inside the checkout was rejected. At three samples the last
+presentation lagged the engine by 14–15 ticks. Next, calculate movement on
+the presented timeline and reject stale or unmeasurable sequences.
+
+## Screen comparison 05 · Presented timing
+
+The steepest interval spanned 72 simulation ticks but only 58 presented
+ticks. Using presentation times changed its magnitude from 10.19 to 12.65
+percentage points per second. Added sequence analysis with stale time,
+path and missing-court checks. The staged release widened by 9.27 points,
+with horizontal centre error below 0.1 px. The fallback returned missing.
+The suite passed 39 offline tests and 154 frontend tests with one skipped.
+The build passed with a chunk size warning. Next, inspect a controlled
+multi-contact rally for recovery and paddle timing relative to contact.
+
+## Exchange 01 · Reach post-service play in the browser
+
+The retreat test ended after reception. Used a controlled keyboard clock
+and two J taps through the app to reach six paddle contacts at ticks 124,
+335, 438, 541, 632 and 741. The repeated instrumented run produced the same
+contacts. The test uses the staged snapshot in screen.md. The engine kept
+full control of player motion and outcomes. Next, check which animation
+updates were actually presented near each contact.
+
+## Exchange 02 · Confirm submitted frames
+
+The hook observed 193 updates but only 96 distinct canvas presentations
+were confirmed on one run. Added a clock join with strict ordering and
+two passing tests. The sixth physical hit first appeared seven ticks later
+in follow-through. Two four-hit windows needed 121.25 and 108.75 ms
+of phase expansion. Next, check for follow-through before contact and
+a subsequent phase reversal.
+
+## Exchange 03 · Isolate early follow-through
+
+Added a phase-order diagnostic and a skipped-frame regression. Three tests
+pass. Observed follow-through at 436, contact at 438 and a new contact cue
+at 441 on two staged revisions. Both cues were submitted in the first run
+and only the early follow-through was confirmed in the second. The latest
+staged point ended at 676 after four paddle hits. Next, directly measure
+hand, blade and body kinematics across the stage correction.
+
+## Exchange 04 · Measure blade, grip, hip and feet
+
+Stage labels could not establish a wrist discontinuity. Added a direct
+world-space observer and measured four hit windows on the newer staging.
+Grip error stayed under 0.01 mm. From ticks 436 to 441 the blade moved
+46.4 mm and the hand 45.4 mm, with no sampled reversal in blade Z.
+Four tests pass, including unequal time intervals. Next, test adjacent
+physical contacts by the same side and avoid counting them as a rally.
+
+## Exchange 05 · Distinguish contact pairs from distinct strokes
+
+The alternative U then J route produced adjacent side-0 paddle events
+at 642 and 643. Verified matching event sequences on two browser runs.
+Kept both markers, excluded incident gaps and flagged both as uncertain.
+The CLI kept two gaps of 104 and 111 ticks. Five focused tests pass. An
+independent set of 24 newer native matches contained three same-side
+pairs. Next, check how the exclusions affect whole-match comparisons.
+
+## Exchange 06 · Native and browser parity for ambiguous strokes
+
+The native comparator initially counted a window ending at the first of
+two same-side taps. Shared the pair rule with the browser analyzer. Across
+24 matches at each snapshot, the older 5,252-contact study was unchanged.
+The newer 6,565-contact set lost three gaps and one window, retaining
+2,919 gaps and 391 windows. Median spacing stayed at 107 ticks. Next,
+check recovery time and foot travel on wider defensive trajectories.

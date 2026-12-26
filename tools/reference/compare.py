@@ -1,0 +1,126 @@
+"""Summarize native contact samples without joining serves or separate matches."""
+
+import argparse
+import csv
+import json
+from fractions import Fraction
+from itertools import groupby, pairwise
+from pathlib import Path
+
+import numpy as np
+from scenario import HZ, OBSERVATIONS
+
+
+def read(path, seen):
+    run = None
+    last_serve = previous = -1
+    with path.open(newline="") as stream:
+        for row in csv.DictReader(stream):
+            key = int(row["seed"]), int(row["level"])
+            if run is None:
+                if key in seen:
+                    raise ValueError("Duplicate seed and skill")
+                seen.add(key)
+                run = key
+            if key != run or not 0 <= key[0] <= 2**32 - 1 or key[1] not in range(3):
+                raise ValueError("Invalid or mixed match identity")
+            hit = {name: int(row[name]) for name in ("serve_tick", "hit_tick", "side")}
+            serve, tick, side = hit["serve_tick"], hit["hit_tick"], hit["side"]
+            if not (last_serve <= serve < tick and previous < tick and side in (0, 1)):
+                raise ValueError("Invalid match event order or actor")
+            if serve != last_serve and serve <= previous:
+                raise ValueError("Serve boundary crosses an earlier contact")
+            last_serve, previous = serve, tick
+            for key in ("x0", "z0", "x1", "z1"):
+                x, lo, hi = (
+                    float(row[key + suffix]) for suffix in ("", "_min", "_max")
+                )
+                if not -np.inf < lo <= x <= hi < np.inf:
+                    raise ValueError("Position outside sampled root excursion")
+                hit[key] = (x, lo, hi)
+            yield hit
+    if previous < 0:
+        raise ValueError("Empty match sample")
+
+
+def percentiles(seq):
+    return np.percentile(seq, [5, 50, 95]).round(4).tolist() if seq else None
+
+
+def live_bounds():
+    data = json.loads(OBSERVATIONS.read_text())
+    live = next(clip for clip in data["review_windows"] if clip["mode"] == "live")
+    source = next(row for row in data["sources"] if row["view"] == live["view"])
+    unit = Fraction(HZ, source["encoded_fps"])
+    return [(e["first"] * unit, e["last"] * unit) for e in live["stroke_windows"]]
+
+
+def minimum_slack(bounds, ticks):
+    """Minimum symmetric expansion of every phase for a single shared clock offset."""
+    offsets = [
+        (lo - tick, hi - tick) for (lo, hi), tick in zip(bounds, ticks, strict=True)
+    ]
+    mismatch = max(lo for lo, _ in offsets) - min(hi for _, hi in offsets)
+    return float(max(0, mismatch) * 500 / HZ)
+
+
+def same_side_pairs(hits, key):
+    """Mark both physical events. Do not assign separate stroke intent to either."""
+    return [[a[key], b[key]] for a, b in pairwise(hits) if a["side"] == b["side"]]
+
+
+def compare(paths):
+    gaps = []
+    bounds = live_bounds()
+    slack = []
+    movement = {key: [] for key in ("x0", "z0", "x1", "z1")}
+    total = repeated_count = 0
+    runs = set()
+    best = []
+    for path in paths:
+        start_index = len(slack)
+        for _, events in groupby(read(path, runs), key=lambda r: r["serve_tick"]):
+            rally = list(events)
+            total += len(rally)
+            repeated = same_side_pairs(rally, "hit_tick")
+            repeated_count += len(repeated)
+            ambiguous = {t for pair in repeated for t in pair}
+            for start in range(1, len(rally) - len(bounds) + 1):
+                window = rally[start : start + len(bounds)]
+                if all(r["hit_tick"] not in ambiguous for r in window):
+                    for key, values in movement.items():
+                        # The first row also contains motion before the window.
+                        lo = min(r[key][1] for r in window[1:])
+                        hi = max(r[key][2] for r in window[1:])
+                        values.append(hi - lo)
+                    slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
+            # Start with reception. Omit the service flight.
+            for a, b in pairwise(rally[1:]):
+                if ambiguous.isdisjoint([a["hit_tick"], b["hit_tick"]]):
+                    gaps.append(b["hit_tick"] - a["hit_tick"])
+        if len(slack) > start_index:
+            best.append(min(slack[start_index:]))
+    return {
+        "matches_with_windows": len(best),
+        "matches_with_fit": best.count(0),
+        "match_best_ms_p05_p50_p95": percentiles(best),
+        "matches": len(paths),
+        "root_excursion_m_p05_p50_p95": {
+            k: percentiles(v) for k, v in movement.items()
+        },
+        "contacts": total,
+        "same_side_pairs": repeated_count,
+        "windows": len(slack),
+        "shared_offset_matches": slack.count(0),
+        "best_expansion_ms": round(min(slack), 4) if slack else None,
+        "expansion_ms_p05_p50_p95": percentiles(slack),
+        "alternating_gaps": len(gaps),
+        "gap_ticks_p05_p50_p95": percentiles(gaps),
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv", type=Path, nargs="+")
+    args = parser.parse_args()
+    print(json.dumps(compare(args.csv), indent=2, allow_nan=False))
