@@ -94,3 +94,20 @@ describe('surface library', () => {
     next.dispose();
   });
 });
+
+it('applies local shader edits without modifying other surfaces or global shader chunks', async () => {
+  const { ShaderLib, ShaderChunk } = await import('three');
+  const original = ShaderChunk.lights_physical_pars_fragment;
+  const lib = createMaterialLibrary({ quality: 'high' });
+  function shaderFor(surface: 'skin' | 'sweat' | 'table') {
+    const material = lib.get(surface);
+    const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+    material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0], {} as StudioContext['renderer']);
+    return shader.fragmentShader;
+  }
+  expect(shaderFor('skin')).toContain('diffuseWrap');
+  expect(shaderFor('sweat')).toContain('reflectedLamp');
+  expect(shaderFor('table')).toBe(ShaderLib.physical.fragmentShader);
+  expect(ShaderChunk.lights_physical_pars_fragment).toBe(original);
+  lib.dispose();
+});

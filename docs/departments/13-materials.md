@@ -24,3 +24,7 @@ The magnified iris showed stair steps and the droplet appeared milky. Next, refi
 ## Iteration 2 · spherical eye
 
 On 1483e6f the 128² eye map looked stair-stepped at 190 screen pixels. Changed the spherical lookup to equal angular sampling, with a 512 × 256 high map, a softer limbal transition, iris crypts, a collarette and peripheral vessels. The same close-up now shows a smooth circular outline, fine radial fibers and a distinct pupil. Added a test for two or more transition texels and iris variation. Eight tests, build, root smoke check and 30/30 WebGL centre samples passed. Current base texture totals are 32,768 / 393,216 / 1,572,864 bytes. Next, correct overly opaque sweat and inspect specular response at grazing angles.
+
+## Iteration 3 · skin and droplets
+
+On 188a634 the isolated sweat sphere centre was RGB (91,96,103) over (32,39,50), obscuring skin. Added view-dependent single-pass bead coverage driven by incident angle and the actual GGX light response. High skin now redistributes directional diffuse light with a normalized per-channel wrap. The local shader patch leaves other surfaces and global chunks unchanged. On the new `?view=skin` fixture under both front and side keys (`&key=side`), highlights follow the lamp while pores remain visible through the drops. The isolated centre fell to (40,47,57). Nine tests, build, root smoke check and 30/30 WebGL samples passed. Next, inspect the conspicuously regular wood bands on paddle-scale geometry.

@@ -1,3 +1,4 @@
+import { applyBeadOptics, applySkinDiffusion } from './optics';
 import type { StudioContext, StudioModule } from '../contracts';
 import type { Scene } from 'three';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation } from 'three';
@@ -37,6 +38,7 @@ export const surfaces = Object.freeze(Object.keys(recipes) as Surface[]);
 function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
   switch (kind) {
     case 'skin':
+      applySkinDiffusion(material);
       material.ior = 1.4;
       material.clearcoat = 0.09;
       material.clearcoatRoughness = 0.31;
@@ -86,9 +88,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
 
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
-      material.transparent = true;
-      material.opacity = 0.32;
-      material.depthWrite = false;
+      applyBeadOptics(material);
     } else if (quality !== 'low' || kind === 'eye') {
       let maps = textures.get(kind);
       if (!maps) {

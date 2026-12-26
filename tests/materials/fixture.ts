@@ -4,7 +4,8 @@ import {
 } from 'three';
 import { createModule, materialsFor, surfaces } from '../../src/materials';
 
-const requested = new URLSearchParams(location.search).get('quality');
+const params = new URLSearchParams(location.search);
+const requested = params.get('quality');
 const quality = requested === 'low' || requested === 'medium' ? requested : 'high';
 const canvas = document.querySelector('canvas')!;
 const root = document.querySelector('main')!;
@@ -17,6 +18,7 @@ const camera = new PerspectiveCamera(19, 2.5, 0.1, 30);
 camera.position.z = 13;
 const key = new DirectionalLight(0xfff6ed, 2.9);
 key.position.set(-3, 5, 3);
+if (params.get('key') === 'side') key.position.set(5, 1, 0.3);
 const rim = new DirectionalLight(0xc0e3ff, 3.5);
 rim.position.set(2, 3, -4);
 scene.add(key, rim, new HemisphereLight(0xe6f1ff, 0xd6aea0, 1.17));
@@ -31,6 +33,17 @@ surfaces.forEach((surface, i) => {
   label.textContent = surface;
   document.querySelector(i < 5 ? '#top' : '#bottom')!.append(label);
 });
+if (params.get('view') === 'skin') {
+  camera.position.set(-4.32, 1.08, 6.9);
+  const skin = scene.children.find(child => child instanceof Mesh)!;
+  skin.rotation.set(0, 0, 0);
+  for (const [x, y, r] of [[-0.32, 0.26, 0.095], [-0.16, 0.31, 0.042], [0.29, -0.08, 0.069]]) {
+    const drop = new Mesh(sphere, module.get('sweat'));
+    drop.scale.set(r, r * 1.18, r * 0.61);
+    drop.position.set(x, y, Math.sqrt(0.93 ** 2 - x ** 2 - y ** 2));
+    skin.add(drop);
+  }
+}
 renderer.render(scene, camera);
 document.querySelector('output')!.textContent =
   quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
