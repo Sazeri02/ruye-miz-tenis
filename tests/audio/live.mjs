@@ -1,5 +1,6 @@
 // After npm run release, run node tests/audio/live.mjs. With an active
 // gameplay engine and keyboard controls, add --play to exercise a serve.
+// Add --no-worker to test a browser policy that blocks the audio worker.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -86,6 +87,21 @@ try {
       return result
     }
   })
+  const noWorker = process.argv.includes('--no-worker')
+  if (noWorker) {
+    await page.addInitScript(() => {
+      window.audioBlocked = 0
+      window.Worker = class extends Worker {
+        constructor(url, options) {
+          if (String(url).includes('space.worker-')) {
+            window.audioBlocked++
+            throw new DOMException('Audio worker blocked for test', 'SecurityError')
+          }
+          super(url, options)
+        }
+      }
+    })
+  }
   await page.goto(server.resolvedUrls.local[0])
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
   await page.waitForFunction(() => +document.querySelector('canvas[data-tick]')?.dataset.tick > 8)
@@ -99,6 +115,10 @@ try {
   await page.waitForFunction(() => window.meters.some(s =>
     s.roomAge > 0.65 && s.left > 0.002 && s.right > 0.002))
   const bed = await page.evaluate(() => window.meters)
+  if (noWorker) {
+    const blocked = await page.evaluate(() => window.audioBlocked)
+    assert.equal(blocked, 1, 'Expected exactly one blocked venue worker')
+  }
   assert.equal(bed.length, 1)
   assert(bed[0].left > 0.001 && bed[0].right > 0.001)
   assert(bed[0].peak < 0.1, 'Unexpected foreground audio before serve')

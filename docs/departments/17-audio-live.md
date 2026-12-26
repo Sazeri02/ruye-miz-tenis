@@ -42,3 +42,12 @@ calibration). Both builds measured 0.0038–0.0039 RMS per ear while
 paused. The resumed composite produced two blade and two board sources
 with a peak of 0.260. Next exercise blocked worker policy at the release
 entry rather than only on the direct mixer.
+
+## 5 · Policy fallback
+
+The earlier checks could not verify the fallback through a bundled
+worker URL. Add `--no-worker` to block only the venue worker and assert
+one attempt. Running it with `--play` on the production composite
+returned 0.00410 and 0.00377 RMS in the room, two menu clicks at displayed
+tick 239 and a service peak of 0.268. The largest gap was 10496 samples,
+with none missed. Next check output on the studio's latest merged game.
