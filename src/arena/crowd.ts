@@ -103,11 +103,13 @@ export function makeCrowd(p: Parts, compact: boolean) {
     return seed / 4294967296
   }
   const tint = new Color()
+  const house = new Color(0.46, 0.66, 1)
   function pick(palette: number[], row: number) {
     // The upper banks sit under the gallery canopy.
     return tint
       .setHex(palette[Math.floor(random() * palette.length)]!)
-      .multiplyScalar(0.76 - row * 0.087)
+      .multiply(house)
+      .multiplyScalar(0.57 - row * 0.066)
       .getHex()
   }
   boundaries(p, (span, side) => {

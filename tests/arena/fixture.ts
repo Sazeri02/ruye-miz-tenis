@@ -1,3 +1,4 @@
+import { broadside } from './broadcast'
 import {
   DirectionalLight,
   HemisphereLight,
@@ -16,14 +17,19 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = PCFSoftShadowMap
 const canvas = renderer.domElement
 document.body.appendChild(canvas)
-const light = new DirectionalLight(0xfff4e8, 2.55)
-light.position.set(-3, 8, 2)
+const light = new DirectionalLight(0xfff8f0, 1.45)
+light.position.set(-1.1, 8, 1.2)
 light.castShadow = true
 light.shadow.mapSize.set(2048, 2048)
 light.shadow.normalBias = 0.002
-scene.add(light, new HemisphereLight(0xdde7ff, 0xffc4be, 1.2))
+const fill = new DirectionalLight(0xe9efff, 1.05)
+fill.position.set(3, 7, -3)
+scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#broadcast':
+    broadside(camera)
+    break
   case '#clap':
   case '#rest': {
     camera.position.set(3.3, 1.9, 0.05)

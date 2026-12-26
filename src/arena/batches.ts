@@ -70,7 +70,7 @@ function makeSurface(finish: Finish) {
   if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {
     const material = new MeshBasicMaterial({ toneMapped: false })
-    material.name = 'arena/score'
+    material.name = 'arena/display'
     return material
   }
   const properties = {

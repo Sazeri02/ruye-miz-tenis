@@ -21,7 +21,7 @@ function emblem(p: Parts, x: number, z: number) {
     const a = x + i * 0.17
     p.span(
       'diode',
-      i === 1 ? 0x48c8bb : 0x9bbfce,
+      i === 1 ? 0x2b8aad : 0x7390ab,
       [a - 0.08, 0.27, z],
       [a + 0.08, 0.51, z],
       0.076,
@@ -33,8 +33,13 @@ function emblem(p: Parts, x: number, z: number) {
 export function makeCourt(p: Parts) {
   const { width, length, board } = COURT
   p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
-  p.box('floor', 0x9b2942, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
+  p.box('floor', 0x41454a, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
   boundaries(p, (span, side) => {
+    // The lit perimeter is set behind the boards. Keep the light source
+    // static throughout play and out of the ball's foreground silhouette.
+    p.box('lacquer', 0x162b48, [0, 0.772, -0.126], [span, 0.073, 0.086])
+    p.box('display', 0x308ce9, [0, 0.781, -0.081], [span, 0.037, 0.012], undefined, 'led-ribbon')
+    p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
     const count = side % 2 ? 8 : 4
     const pitch = span / count
     for (let i = 0; i < count; i++) {
@@ -47,9 +52,9 @@ export function makeCourt(p: Parts) {
         undefined,
         'surrounds',
       )
-      p.box('lacquer', 0x182b41, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
+      p.box('lacquer', 0x101823, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
       p.box('alloy', 0x384252, [x, 0.737, 0], [pitch - 0.012, 0.012, 0.016])
-      p.box('diode', 0x398d98, [x, 0.099, 0.004], [pitch - 0.035, 0.012, 0.008])
+      p.box('alloy', 0x243143, [x, 0.078, 0.004], [pitch - 0.035, 0.023, 0.008])
       if (i % 2 === 0) {
         emblem(p, x - 0.53, 0.009)
         nameplate(p, 'RUYE', x + 0.26, 0.386, 0.009, 0.225)

@@ -31,3 +31,9 @@ At 8eeb580 all spectators had fixed gaze. Added per-person yaw and nod to the 24
 ## 07 · Respond to a point
 
 At c62c30d the folded arms all used two poses and elbows separated at their seams. Joined the elbow volumes, added crossed and offset poses, and captured paired wrist transforms for eligible spectators. Point, game and match events start short applause bursts with individual timing, cancelled by a new rally. Browser inspection of #clap and #rest at the same tick found 12,350 pixels varying by more than 8 levels in a colour channel. Forearms separate at the hands and stay joined at the elbow. Ten tests passed, including pivot error below 0.01 mm and exact bind restoration. The game fixture measured 33 calls and 237,514 triangles. The animated geometry remains below the 250,000 test cap, but the full stands are submitted even behind a camera. Next, reduce off-camera work.
+
+## 08 · Broadcast palette and framing
+
+The studio's reference analysis places the table near 31–32% of the broadside frame, roughly 53–67% down the picture. It also identifies matte charcoal flooring, cool gallery lighting, blue playing surface and a continuous blue edge. These supplied observations changed the priority from culling to colour and composition. Converted the red mat, shaded the tiers, installed a blue ribbon behind each boundary and added a test-only #broadcast camera. The host camera is untouched.
+
+Chromium 1280 × 720, thresholding bright line pixels below row 375, measured 425 px before and 404 px after, or 31.56% wide, y = 53.2–65.0% (about ±2 px edge uncertainty). Median floor RGB in x = 120–319, y = 430–589 changed from (161, 67, 81) to (72, 75, 82). These are renderer samples, not source-video colours. Also inspected compact and end views. Eleven tests and build passed. Broadside measured 35 calls and 237,778 triangles. Next, address camera culling and crowd detail.

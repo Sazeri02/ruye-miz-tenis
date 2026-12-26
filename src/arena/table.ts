@@ -12,7 +12,7 @@ export const TABLE = Object.freeze({
 
 const black = 0x151b25,
   silver = 0x9eacb3,
-  jade = 0x43bfb2,
+  jade = 0x31a0bc,
   white = 0xf6f7f3
 const W = TABLE.width / 2,
   L = TABLE.length / 2,
@@ -100,7 +100,7 @@ export function makeTable(p: Parts) {
   for (const s of [-1, 1]) {
     p.box(
       'vinyl',
-      0x175178,
+      0x13588f,
       [(s * (field + centre)) / 2, H - 0.001, 0],
       [field, 0.002, length - 2 * border],
       undefined,

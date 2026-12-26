@@ -1,3 +1,5 @@
+import { broadside } from './broadcast'
+import { PerspectiveCamera } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
@@ -206,6 +208,21 @@ describe('tournament venue', () => {
       0,
     )
     expect(mesh.instanceMatrix.array.every((v, i) => v === rest[i])).toBe(true)
+  })
+
+  it('frames the table and official inside the measured broadside envelope', () => {
+    const { bounds, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const lines = bounds('table-lines')
+    const near = lines.max.project(camera)
+    const far = lines.min.project(camera)
+    expect(Math.abs(near.x)).toBeGreaterThan(0.31)
+    expect(Math.abs(near.x)).toBeLessThan(0.32)
+    expect((1 - near.y) * 0.5).toBeLessThan(0.67)
+    expect((1 - far.y) * 0.5).toBeGreaterThan(0.52)
+    expect(bounds('umpire-desk').getCenter(new Vector3()).project(camera).x).toBeCloseTo(0, 6)
+    expect(batch('led-ribbon').count).toBe(4)
   })
 
   it('releases shared resources once, preserving the host scene', () => {

@@ -37,13 +37,13 @@ function tier(p: Parts, span: number, side: number) {
       z = -landing - run * row
     // Alternating spans tile the four corners without coincident top faces.
     const width = span + 2 * (-z + (side % 2 === 0 ? run : 0))
-    p.box('vinyl', 0x232b37, [0, (y - 0.012) / 2, z - run / 2], [width, y + 0.012, run])
+    p.box('vinyl', 0x151e30, [0, (y - 0.012) / 2, z - run / 2], [width, y + 0.012, run])
     p.box('alloy', edge, [0, y - 0.028, z + 0.004], [width - 0.05, 0.04, 0.012])
     for (const s of [-1, 1]) {
       const x = s * lane
-      p.box('vinyl', 0x424651, [x, y - rake * 0.75, z + run * 0.25], [1.06, rake / 2, run / 2])
-      p.box('diode', 0xb2946a, [x, y - rake / 2, z + run * 0.48], [1.05, 0.009, 0.026])
-      p.box('diode', 0xb2946a, [x, y, z - 0.014], [1.05, 0.009, 0.026])
+      p.box('vinyl', 0x263348, [x, y - rake * 0.75, z + run * 0.25], [1.06, rake / 2, run / 2])
+      p.box('diode', 0x44719b, [x, y - rake / 2, z + run * 0.48], [1.05, 0.009, 0.026])
+      p.box('diode', 0x44719b, [x, y, z - 0.014], [1.05, 0.009, 0.026])
       if (row % 2 === 0) p.box('alloy', steel, [x, y + 0.44, z - 0.1], [0.042, 0.89, 0.042])
     }
   }
@@ -77,7 +77,7 @@ function balustrade(p: Parts, span: number, side: number) {
       (side % 2 === 0 && Math.abs(x) < pitch / 2 + 1.1)
     )
       continue
-    p.box('glass', 0x75afc8, [x, 0.854, -landing + 0.055], [pitch - 0.026, 0.96, 0.02])
+    p.box('glass', 0x355b8c, [x, 0.854, -landing + 0.055], [pitch - 0.026, 0.96, 0.02])
     p.box('alloy', steel, [x, 1.345, -landing + 0.055], [pitch, 0.04, 0.048])
     for (const s of [-1, 1]) {
       const post = x + s * (pitch / 2 - 0.029)
