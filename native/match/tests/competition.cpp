@@ -4,14 +4,18 @@
 #include "match/report.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 using namespace tt;
 #define REQUIRE(x) do { if (!(x)) { \
     std::fprintf(stderr, "seed %u tick %u failed at line %d: %s\n", \
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
-int main() {
-    for (unsigned seed = 0; seed < 16; ++seed) {
+int main(int argc, char** argv) {
+    const bool stress = argc == 2 && std::strcmp(argv[1], "--stress") == 0;
+    if (argc != 1 && !stress) return 2;
+    const unsigned matches = stress ? 128 : 16;
+    for (unsigned seed = 0; seed < matches; ++seed) {
         Snapshot state{};
         engine::Components components;
         engine::initialize(state, components, seed);

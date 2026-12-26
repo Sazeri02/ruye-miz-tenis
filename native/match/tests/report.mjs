@@ -10,7 +10,9 @@ const rows = (await text(process.stdin)).split(/\r?\n/)
 const expected = rows.filter(s => s.startsWith('card '))
 const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).split(' ').map(Number))
 const calls = rows.filter(s => s.startsWith('call ')).map(s => s.slice(5).split(' ').map(Number))
-assert.equal(expected.length, 16)
+// Require the requested complete set. A truncated stress trace must
+// never pass as a successful 16-seed check.
+assert.equal(expected.length, process.argv.includes('--stress') ? 128 : 16)
 assert(calls.length >= decisions.length)
 const server = await loadModules()
 try {
@@ -21,7 +23,8 @@ try {
   const display = existsSync('src/ui/score.ts')
     ? await server.ssrLoadModule('/src/ui/score.ts') : null
   const wasm = await init()
-  let games = 0, points = 0
+  let games = 0, points = 0, ticks = 0, extendedGames = 0, decidingGames = 0
+  let longest = { seed: -1, ticks: 0 }
   const contactDifferences = []
   let labels = 0, formatSensitive = 0
   let announced = 0, signals = 0, lets = 0, extended = 0, matchPoints = 0
@@ -121,6 +124,11 @@ try {
     assert.equal(frame.state.tick, tick)
     assert.equal(frame.state.phase, 'match')
     assert.deepEqual(result.card.flat(), scores)
+    assert(result.card.length >= 3 && result.card.length <= 5)
+    ticks += tick
+    if (tick > longest.ticks) longest = { seed, ticks: tick, games: result.card }
+    decidingGames += +(result.card.length === 5)
+    extendedGames += result.card.filter(pair => Math.min(...pair) >= 10).length
     assert.deepEqual(best, [a, b])
     if (stats) {
       const summary = stats.read()
@@ -136,7 +144,10 @@ try {
   assert.equal(points, decisions.length)
   assert.equal(announced, calls.length)
   if (display) assert.equal(labels, calls.length)
-  const summary = { labels, formatSensitive, announced, signals, lets, extended, matchPoints, matches: expected.length, games, points, ui: !!ui, contactDifferences }
+  const summary = {
+    matches: expected.length, games, points, ticks, longest, extendedGames, decidingGames,
+    labels, formatSensitive, announced, signals, lets, extended, matchPoints, ui: !!ui, contactDifferences
+  }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
 } finally {
   await server.close()
