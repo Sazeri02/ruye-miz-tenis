@@ -51,3 +51,11 @@ The two kit designs are original. Source frame measurements are unavailable.
    are not production equipment. The IK test now also checks orientation
    within 1 µrad. The wrist looks narrow at extreme angles. Next, address
    the garment intersections and trim.
+5. At 1d1e3e7 the collar had a visible void, the waistband cut through the
+   back and trim blended into broad bands. Added an inward collar return,
+   folded cuffs, asymmetrical yoke, narrow piping, waist folds and earlier
+   pelvis blending. Inspected front, rear, side, two obliques and collar.
+   The first revision still clipped thighs at the front. The revised hem
+   clears them in the sampled poses with animation 0921539 and cloth 74d9545.
+   25,740 match and 17,964 compact triangles, six athlete draws. Some
+   pinching remains where shorts meet the pelvis. Next, refine facial surfaces.

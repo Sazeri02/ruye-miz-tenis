@@ -42,10 +42,10 @@ export function body(
   const light = new Color(k.shirt).multiplyScalar(1.25)
   jersey.loft(
     [
-      [0.945, 0.163, 0.118],
-      [0.96, 0.168, 0.12],
-      [0.976, 0.165, 0.118],
-      [1.009, 0.16, 0.117],
+      [0.944, 0.184, 0.142, 0, -0.009],
+      [0.949, 0.185, 0.143, 0, -0.009],
+      [0.96, 0.183, 0.141, 0, -0.009],
+      [0.98, 0.17, 0.127, 0, -0.006],
       [1.05, 0.15, 0.113],
       [1.068, 0.156, 0.115],
       [1.081, 0.153, 0.108],
@@ -55,15 +55,20 @@ export function body(
       [1.25, 0.168, 0.116],
       [1.3, 0.182, 0.126],
       [1.335, 0.188, 0.127],
-      [1.351, 0.192, 0.125],
-      [1.363, 0.196, 0.123],
-      [1.378, 0.203, 0.12],
+      [1.344, 0.192, 0.125],
+      [1.349, 0.194, 0.124],
+      [1.354, 0.196, 0.123],
       [1.4, 0.212, 0.112],
       [1.432, 0.22, 0.1],
       [1.459, 0.202, 0.088],
       [1.476, 0.143, 0.078],
-      [1.492, 0.081, 0.072],
-      [1.494, 0.069, 0.063],
+      [1.487, 0.09, 0.078],
+      [1.488, 0.087, 0.076],
+      [1.49, 0.083, 0.074],
+      [1.491, 0.082, 0.073],
+      [1.495, 0.076, 0.067],
+      [1.496, 0.064, 0.058],
+      [1.49, 0.035, 0.032],
     ],
     torso,
     k.shirt,
@@ -76,10 +81,19 @@ export function body(
       p[2] += wrinkle * Math.cos(a)
       p[0] += wrinkle * Math.sin(a)
       if (i >= 19) p[1] -= Math.max(0, Math.cos(a)) ** 6 * 0.036
-      if (i > 11 && i < 18) p[1] -= 0.075 * side ** 2
-      if (i === 1 || i === 20 || (i === 14 && side < 0.83)) return k.trim
-      if (side > 0.87 || i === 19) return dark
-      return i > 14 ? light : k.shirt
+      if (i > 10 && i < 18) {
+        const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2
+        p[1] -= sweep * (i < 12 ? 0.5 : i > 16 ? 0.6 : 1)
+      }
+      if (i < 10) {
+        p[1] += 0.006 * Math.cos(4 * a + i * 0.41)
+        p[2] += 0.003 * Math.sin(i * 2 + a * 4) * Math.cos(a)
+      }
+      if (i === 21 || i === 22 || i === 14) return k.trim
+      if (i >= 23 || i === 0) return k.ink
+      if (i === 15 || i === 16 || i === 17) return dark
+      if (side > 0.88 && i < 13) return dark
+      return i >= 18 ? light : k.shirt
     },
   )
   skin.loft(
@@ -153,7 +167,10 @@ export function body(
     )
     jersey.loft(
       mirror([
+        [1.261, 0.043, 0.052, 0.235],
         [1.258, 0.059, 0.067, 0.235],
+        [1.26, 0.061, 0.068, 0.235],
+        [1.264, 0.061, 0.068, 0.234],
         [1.265, 0.061, 0.067, 0.234],
         [1.272, 0.062, 0.067, 0.233],
         [1.29, 0.061, 0.069, 0.229],
@@ -168,15 +185,17 @@ export function body(
       (y) => mix(upper, 'chest', y, 1.362, 1.494),
       k.shirt,
       (p, a, i) => {
-        if (i < 4) p[1] += s * 0.016 * Math.sin(a)
-        return i === 1 || i === 5 ? k.trim : i < 3 ? k.ink : undefined
+        if (i < 7) p[1] += s * 0.016 * Math.sin(a)
+        if (i === 2 || i === 3) return k.trim
+        if (i < 6) return k.ink
+        return i > 8 ? dark : undefined
       },
     )
     if (side === 'right') gripHand(skin, k)
     else freeHand(skin, k)
     const leg = (y: number) =>
       y > 0.707
-        ? mix(thigh, 'hips', y, 0.829, 0.974)
+        ? mix(thigh, 'hips', y, 0.808, 0.927)
         : mix(shin, thigh, y, 0.447, 0.578)
     skin.loft(
       mirror([
@@ -201,7 +220,10 @@ export function body(
     )
     shorts.loft(
       mirror([
+        [0.672, 0.068, 0.081, 0.114],
         [0.67, 0.087, 0.099, 0.114],
+        [0.671, 0.088, 0.1, 0.114],
+        [0.675, 0.088, 0.1, 0.114],
         [0.676, 0.088, 0.1, 0.114],
         [0.689, 0.09, 0.101, 0.112],
         [0.724, 0.091, 0.106, 0.11],
@@ -209,13 +231,18 @@ export function body(
         [0.811, 0.092, 0.114, 0.102],
         [0.856, 0.093, 0.118, 0.094, -0.003],
         [0.888, 0.09, 0.118, 0.088, -0.003],
-        [0.925, 0.078, 0.094, 0.086, -0.007],
+        [0.92, 0.071, 0.086, 0.086, -0.007],
       ]),
       leg,
       k.ink,
       (p, a, i) => {
         p[1] += Math.cos(a) * 0.009
-        return i === 1 || s * Math.sin(a) > 0.96 ? k.trim : undefined
+        const sidePanel = s * Math.sin(a) > 0.94
+        const fold = 0.004 * Math.sin(9 * a + i * 0.13)
+        p[0] += fold * Math.sin(a)
+        p[2] += fold * Math.cos(a)
+        if (i === 2 || i === 3) return k.trim
+        return sidePanel && i >= 4 ? dark : undefined
       },
     )
     shoes.loft(
