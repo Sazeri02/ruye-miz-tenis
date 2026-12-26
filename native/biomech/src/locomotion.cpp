@@ -126,6 +126,16 @@ double supportBias(Motion& m, double s) {
 }
 } // namespace
 
+Pressure pressure(const Motion& m) noexcept {
+  // Right and forefoot shares describe retained posture even in flight.
+  // When supported, use the same toe/heel ratio for each planted foot.
+  if (m.airborne) return {};
+  const double left = 1 - m.rightLoad;
+  const double heel = 1 - m.forefootLoad;
+  return {left * heel, left * m.forefootLoad,
+          m.rightLoad * heel, m.rightLoad * m.forefootLoad};
+}
+
 InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 target,
                    InputCommand input) noexcept {
   const double s = sign(side);
@@ -278,7 +288,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
   // A planted stroke can still use up balance reserve. Weight far from
   // the middle of the base leaves less capacity to reach and accelerate.
-  const double commitment = m.strokeTicks
+  const double commitment = m.strokeTicks && !m.airborne
       ? .32 * std::abs(m.rightLoad - .5) + .34 * std::abs(m.forefootLoad - .56)
       : 0.;
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral - commitment

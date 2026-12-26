@@ -33,6 +33,14 @@ struct Motion {
   double strokeLoad{};     // signed load amplitude latched at commitment
 };
 
+// Fractions of total ground load. A flight tick has four zeros. These
+// are relative weights for consumers, not forces or bone transforms.
+struct Pressure {
+  double leftHeel{}, leftToe{}, rightHeel{}, rightToe{};
+};
+
+Pressure pressure(const Motion&) noexcept;
+
 // side 0 near (+Z), 1 far (-Z). Call once per fixed tick.
 // On opponent impact pass splitCue for one tick. Never modifies paddle or rotation.
 void step(Motion&, PlayerState&, int side, const InputCommand&, bool splitCue = false) noexcept;

@@ -297,3 +297,15 @@ keyboard checks passed. On the department branch, npm test reported
 960 × 540 and 390 × 844, plus pause and reset. This checkout still uses
 the calibration bridge until the core integrates. Next, distinguish
 ground pressure from retained pose values during split flight.
+
+### 6 · Ground contact versus retained posture
+
+At 9b101c1 the side and toe fractions remained nonzero throughout a split
+hop. They describe retained pose and cannot alone indicate ground loads.
+`pressure(motion)` now separates left/right toe and heel shares, using a
+common toe ratio on the two feet, zeroing all four while airborne. The
+stroke balance penalty ignores unsupported weights. A 5,000-tick trace
+measured 4,680 grounded samples summing to one within 1e−12, and 320 flight
+samples summing to zero. This models relative distribution only. GCC,
+WASM, cycle 3 overlay release, replay and Chromium D/W/A/S passed. Next,
+limit the sharp drop in compression on the first braking tick.

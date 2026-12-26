@@ -227,6 +227,33 @@ void splitFlight() {
   }
 }
 
+void pressureConservation() {
+  auto p = athlete();
+  Motion m{};
+  int air = 0;
+  for (int i = 0; i < 5000; ++i) {
+    InputCommand shot{};
+    const int t = i % 250;
+    shot.moveX = t < 60 ? .75 : t < 130 ? -.8 : 0.;
+    shot.moveZ = t < 120 ? -.45 : t < 180 ? .65 : 0.;
+    shot.swing = t == 38;
+    step(m, p, 0, shot, t == 0);
+    const auto f = pressure(m);
+    const double sum = f.leftHeel + f.leftToe + f.rightHeel + f.rightToe;
+    assert(std::min({f.leftHeel, f.leftToe, f.rightHeel, f.rightToe}) >= 0);
+    if (m.airborne) {
+      ++air;
+      assert(sum == 0);
+    } else {
+      assert(std::abs(sum - 1) < 1e-12);
+      assert(std::abs(f.rightHeel + f.rightToe - m.rightLoad) < 1e-12);
+      assert(std::abs(f.leftToe + f.rightToe - m.forefootLoad) < 1e-12);
+    }
+  }
+  assert(air >= 16);
+  std::printf("pressure %d grounded, %d airborne\n", 5000 - air, air);
+}
+
 void shoulderTurn() {
   Motion m{};
   auto p = athlete(2.4);
@@ -521,6 +548,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  pressureConservation();
   shoulderTurn();
   strokeReserve();
   counterExchange();
