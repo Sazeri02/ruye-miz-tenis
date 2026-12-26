@@ -706,3 +706,8 @@ Next, reject invalid forecast inputs before collision prediction.
 
 12 of 16 corrupt early or late rotations escaped validation. Check every forecast pose and the initial ball before predicting. All 16 degenerate or NaN quaternions rejected plus eight non-finite centres. Browser serve 161 led to point 687.
 Next, compare per-shot decisions and physical outcomes across native and WASM.
+
+### Placement cycle 13 · Compare per-shot decisions and physical outcomes across native and WASM
+
+Aggregate counts could hide platform-specific changes to individual shots. Compare candidate choices and actual tick results per actor using the same two half-steps as the game. 720 decisions aligned. Zero location or impulse difference. Peak spin difference 1.42e-14 rad/s. Browser serve 177 led to point 703.
+Next, fit vertical preparation within available stroke speed.

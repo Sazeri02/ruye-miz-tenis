@@ -21,6 +21,7 @@ BallState turn(BallState b) {
     return {turn(b.position),turn(b.velocity),turn(b.spin)};
 }
 
+int trial=0;
 int total=0, low=0, wrong=0, world=0, travel=0;
 int direct=0, lowDirect=0, blocked=0;
 PlayerState turn(PlayerState p) {
@@ -111,6 +112,12 @@ void preview(const Snapshot& before, const Snapshot& after, bool isLow, double s
         Events events{};
         check(engine::contacts(a,b,events));
         check(events.count==1 && events.items[0].kind==Kind::paddle && events.items[0].side==side);
+        const auto signedSpin=paddle::spinFrame(b.ball);
+        check(signedSpin.has_value());
+        std::printf("sample %d %d %u %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\n",
+                    trial,side,b.tick,c.motion.radians,c.motion.brushDelta,
+                    c.strike.normalImpulse,signedSpin->top,signedSpin->side,
+                    signedSpin->axial,c.landing.centre.x,c.landing.centre.z);
         auto probe=b.ball;
         const auto atEnd=flight(c.strike.outgoing,Dt-c.strike.time);
         check(norm(atEnd.spin-probe.spin)<1e-8);
@@ -129,8 +136,10 @@ void preview(const Snapshot& before, const Snapshot& after, bool isLow, double s
 }
 
 void measure(const Snapshot& before, const Snapshot& after, double spin) {
-    const auto hit=paddle::sweepFlight(before.ball,flight(before.ball,Dt),
-                                      before.players[1],after.players[1]);
+    auto free=before.ball;
+    const auto surfaces=advance(free);
+    if (surfaces.count) free=flight(before.ball,Dt);
+    const auto hit=paddle::sweepFlight(before.ball,free,before.players[1],after.players[1]);
     check(hit.hit);
     ++total;
     preview(before,after,hit.point.y<=netY+radius,spin);
@@ -180,9 +189,6 @@ void measure(const Snapshot& before, const Snapshot& after, double spin) {
     check(opened.has_value());
     const auto from=paddle::reorient(before.players[1],*opened);
     const auto to=paddle::reorient(after.players[1],*opened);
-    auto free=before.ball;
-    const auto surfaces=advance(free);
-    if (surfaces.count) free=flight(before.ball,Dt);
     const auto adjusted=paddle::sweepFlight(before.ball,free,from,to);
     if (!adjusted.hit) { ++noHit; return; }
     boundary+=adjusted.time==0;
@@ -271,6 +277,7 @@ int main() {
     // decision and swing. Evaluate the actual sub-tick at the first return.
     for (double hold : {0.,180.,360.}) for (int aim=0;aim<5;++aim)
     for (double spin : {-1.,0.,1.}) for (unsigned seed=0;seed<16;seed+=2) {
+        ++trial;
         InputCommand serve{};
         serve.serve=true;
         serve.aimX=aim==1 ? -.88 : aim==2 ? .88 : 0;
