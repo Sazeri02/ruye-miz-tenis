@@ -126,9 +126,31 @@ struct Score {
     bool deuce() const { return points.a >= 10 && points.b >= 10; }
     bool levelAtDeuce() const { return deuce() && points.a == points.b; }
 };
+inline Player gameWinner(Pair points) {
+    const auto high = points.a > points.b ? Player::A : Player::B;
+    const auto won = points.get(high);
+    return won >= 11 && won - points.get(other(high)) >= 2 ? high : Player::None;
+}
+
+// Evaluate after a point, before the next rally. Game end is handled
+// separately because the next game's opener depends on the draw.
+inline bool rotatesService(const Score& s) {
+    return s.expedite || s.deuce() || s.points.total() % 2 == 0;
+}
+
+inline bool changesEnds(const Score& s, unsigned bestOf, Player winner) {
+    return s.game == bestOf && s.points.get(winner) == 5 && s.points.get(other(winner)) < 5;
+}
+
+constexpr Player gameOpener(Player firstServer, unsigned game) {
+    return game % 2 ? firstServer : other(firstServer);
+}
+
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     Mode mode = Mode::Singles;
+    Player firstServer = Player::None; // Original draw, absent on older records.
+    unsigned bestOf = 0; // Unknown on legacy records. Required for match-point calls.
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
     std::uint32_t receiverReturns = 0;
     // The initial attempt may legitimately start at tick 0. Absent contacts are
@@ -241,20 +263,18 @@ private:
     void scorePoint(Decision& result) {
         auto winner = result.winner;
         score_.points.add(winner);
-        const auto won = score_.points.get(winner);
-        const auto lost = score_.points.get(other(winner));
-        if (won >= 11 && won - 2 >= lost) {
+        if (gameWinner(score_.points) == winner) {
             score_.games.add(winner);
             result.gameWon = true;
             result.matchWon = score_.games.get(winner) > config_.bestOf / 2;
             phase_ = result.matchWon ? Phase::Complete : Phase::BetweenGames;
             return;
         }
-        if (score_.game == config_.bestOf && won == 5 && lost < 5) {
+        if (changesEnds(score_, config_.bestOf, winner)) {
             score_.nearEnd = other(score_.nearEnd);
             result.changedEnds = true;
         }
-        if (score_.expedite || score_.deuce() || score_.points.total() % 2 == 0)
+        if (rotatesService(score_))
             score_.server = other(score_.server);
     }
     Decision start(const Event& e) {
@@ -265,6 +285,8 @@ private:
         if (e.action != (drill ? Action::Feed : Action::TossBall) || !valid(e.player)) return {};
         current_.id = last_.id + 1;
         current_.mode = config_.mode;
+        current_.firstServer = config_.firstServer;
+        current_.bestOf = config_.bestOf;
         current_.seed = config_.seed;
         current_.begin = e.tick;
         current_.before = score_;
@@ -399,7 +421,7 @@ private:
             score_.points = {};
             activeTicks_ = 0;
             ++score_.game;
-            score_.server = score_.game % 2 ? config_.firstServer : other(config_.firstServer);
+            score_.server = gameOpener(config_.firstServer, score_.game);
             score_.nearEnd = other(score_.nearEnd);
             return {Call::GameStarted, Reason::None, Player::None, false, false, true};
         }

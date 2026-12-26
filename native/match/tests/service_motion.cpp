@@ -14,7 +14,7 @@ using namespace tt;
 
 int main() {
     static engine::Replay<> prefix, history;
-    unsigned restored = 0, tossReviews = 0;
+    unsigned restored = 0, tossReviews = 0, delayed = 0, longestSetup = 0;
     unsigned probes = 0, playable = 0, neutral = 0, missed = 0;
     unsigned first = 0, second = 0, lets = 0, nets = 0;
     for (int z : {-1, 0, 1}) for (int x : {-1, 0, 1}) {
@@ -39,7 +39,7 @@ int main() {
                     auto state = launch;
                     auto world = base;
                     unsigned contacts = 0;
-                    bool decided = false;
+                    bool decided = false, released = false;
                     for (int tick = 0; tick < 4*Hz; ++tick) {
                         InputCommand input{};
                         input.serve = tick == 0;
@@ -50,7 +50,22 @@ int main() {
                         Events batch{};
                         CHECK(engine::tick(state, world, input, batch));
                         CHECK(history.record(input, state, world));
-                        if (!tick) CHECK(world.rules.phase() == match::Phase::Tossing);
+                        // A one-tick request may first plant the server's
+                        // feet. This interval must not consume a point.
+                        if (state.phase == Phase::ready) {
+                            CHECK(!released && !batch.count && !world.rules.live());
+                            CHECK(!state.score[0] && !state.score[1] && state.server == 0);
+                            continue;
+                        }
+                        if (!released) {
+                            CHECK(world.rules.phase() == match::Phase::Tossing);
+                            CHECK(batch.count == 1 && batch.items[0].kind == Kind::serve);
+                            CHECK(batch.items[0].side == 0 && batch.items[0].tick == state.tick);
+                            CHECK(world.rules.currentRally().begin == state.tick);
+                            released = true;
+                            delayed += tick > 0;
+                            if (unsigned(tick) > longestSetup) longestSetup = tick;
+                        }
                         for (int i = 0; i < batch.count; ++i) {
                             const auto& e = batch.items[i];
                             contacts += e.kind == Kind::paddle && e.side == 0;
@@ -106,11 +121,12 @@ int main() {
                         decided = true;
                         break;
                     }
-                    CHECK(decided);
+                    CHECK(released && decided);
                 }
             }
         }
     }
+    std::printf("delayed=%u max_setup_ticks=%u\n", delayed, longestSetup);
     CHECK(restored == probes - playable && tossReviews == first + second + lets);
     std::printf("replayed_decisions=%u replayed_strikes=%u\n", restored, tossReviews);
     CHECK(probes == 3402 && neutral == 378);

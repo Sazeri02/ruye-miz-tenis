@@ -101,15 +101,29 @@ verifyRelease(
   'the release decoder and career scorecard match all native game lines', () => {
     requireModules([...live, 'src/app/engine.ts', 'src/career/scorecard.ts',
       'dist/wasm/studio.mjs', 'dist/wasm/studio.wasm'])
-    const trace = runSuite(compiler, false, 'competition', liveSources())
-    const result = execFileSync(process.execPath, ['native/match/tests/report.mjs', '--json'], {
+    const stress = process.env.MATCH_STRESS === '1'
+    const args = stress ? ['--stress'] : []
+    const trace = runSuite(compiler, false, 'competition', liveSources(), args)
+    const result = execFileSync(process.execPath, [
+      'native/match/tests/report.mjs', '--json', '--history', ...args
+    ], {
       cwd: root, input: trace, encoding: 'utf8', timeout: 90000
     })
     const summary = JSON.parse(result)
-    expect(summary.matches).toBe(16)
+    expect(summary.matches).toBe(stress ? 128 : 16)
+    expect(summary.history.resets).toBe(summary.matches)
+    expect(summary.history.crossings).toBe(summary.games - summary.matches)
+    expect(summary.history.expired).toBeGreaterThan(0)
+    expect(summary.history.seeks).toBeGreaterThan(5 * summary.points)
+    const excluded = summary.rawContacts - summary.accepted
+    expect(summary.history.contacts + summary.history.unavailable).toBe(excluded)
+    expect(summary.excluded.onAward + summary.excluded.earlier).toBe(excluded)
+    expect(summary.excluded.samePlayer + summary.excluded.beforeBounce).toBe(excluded)
     expect(summary.games).toBeGreaterThanOrEqual(summary.matches * 3)
     expect(summary.points).toBe(trace.match(/^shots /gm).length)
-    console.info('Match verification', summary)
+    const { contactDifferences, ...totals } = summary
+    console.info('Match verification', totals, 'UI rally differences', contactDifferences.length,
+      'First example', contactDifferences[0])
   }, 160000)
 
 verifyRelease(

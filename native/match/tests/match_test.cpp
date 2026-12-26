@@ -268,6 +268,10 @@ void expedite() {
     const auto start = time(limit);
     CHECK(start.expediteStarted && start.call == Call::Let && f.server() == left);
     CHECK(f.rules.score().expedite && !f.send(A::RequestExpedite).accepted());
+    auto expediteReplay = f.rules.lastRally();
+    CHECK(archivedCue(expediteReplay) && archivedCue(expediteReplay)->raiseHand);
+    expediteReplay.after.expedite = false;
+    CHECK(!archivedCue(expediteReplay));
     CHECK(f.land().accepted());
     for (int i = 1; i <= 13; ++i) {
         CHECK(f.send(A::Strike, right).call == Call::Continue);
@@ -281,6 +285,7 @@ void expedite() {
             CHECK(result.reason == Reason::ReturnLimit && result.winner == right);
             CHECK(f.rules.lastRally().returns == 25);
             CHECK(f.rules.lastRally().receiverReturns == 13);
+            CHECK(archivedCue(f.rules.lastRally())->signalServer == right);
         }
     }
     CHECK(f.server() == right);
@@ -409,6 +414,15 @@ void contactBatch() {
     CHECK(!fresh.live() && state.score[1] == 1);
 }
 
+void compareCue(const Match& match, const Cue& live) {
+    const auto saved = archivedCue(match.lastRally());
+    CHECK(saved && saved->first == live.first);
+    CHECK(saved->firstPoints == live.firstPoints && saved->secondPoints == live.secondPoints);
+    CHECK(saved->gamePoint == live.gamePoint && saved->matchPoint == live.matchPoint);
+    CHECK(saved->levelAtDeuce == live.levelAtDeuce && saved->raiseHand == live.raiseHand);
+    CHECK(saved->signalServer == live.signalServer && saved->towelBreak == live.towelBreak);
+}
+
 void calls() {
     unsigned count = 0, points = 0, changes = 0, gamePoints = 0, matchPoints = 0;
     unsigned deuce = 0, towel = 0;
@@ -439,6 +453,7 @@ void calls() {
                         const auto let = f.land(true);
                         CHECK(report.record(f.rules));
                         const auto replay = cue(f.rules, let);
+                        compareCue(f.rules, replay);
                         CHECK(replay.raiseHand && !replay.towelBreak && replay.first == before);
                     }
                     const auto winner = coin();
@@ -466,6 +481,7 @@ void calls() {
                         CHECK(t.matchPoints.converted.get(Player(p)) == (result.matchWon && p == w));
                     }
                     const auto call = cue(f.rules, result);
+                    compareCue(f.rules, call);
                     if (game + 1 == best && !switched && score[w] == 5) {
                         near = other(near);
                         switched = true;
@@ -922,6 +938,166 @@ void contactsInClip() {
     miss.send(A::Out);
     const auto& fault = miss.rules.lastRally();
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
+}
+
+void reviewServiceOrder() {
+    for (auto server : {left, right}) for (bool expedite : {false, true}) {
+        Fixture f({3, server});
+        if (expedite) CHECK(f.send(A::RequestExpedite).expediteStarted);
+        for (unsigned i = 0; i < 11; ++i) f.point(server);
+        const auto won = f.rules.lastRally();
+        CHECK(f.send(A::NextGame).accepted());
+        CHECK(f.land(true).call == Call::Let);
+        auto retry = f.rules.lastRally();
+        CHECK(retry.firstServer == server && follows(won, retry));
+        retry.before.server = retry.after.server = server;
+        CHECK(!follows(won, retry));
+        if (!expedite) CHECK(!archivedCue(retry));
+        auto draw = f.rules.lastRally();
+        draw.firstServer = other(server);
+        CHECK(!follows(won, draw));
+    }
+}
+
+void reviewFrameEvents() {
+    Fixture f;
+    const auto result = f.point(left);
+    const auto& r = f.rules.lastRally();
+    tt::Snapshot state{};
+    state.tick = static_cast<unsigned>(*r.serviceStrike);
+    state.phase = tt::Phase::rally;
+    tt::Events batch{};
+    batch.items[batch.count++] = {state.tick, tt::Kind::paddle, 0, {}, 1};
+    CHECK(rallyFrameMatches(r, state, batch));
+    for (int i = 0; i < 5; ++i) {
+        auto bad = batch;
+        auto& event = bad.items[bad.count++];
+        event = {state.tick, tt::Kind::table, 0, {}, 1};
+        switch (i) {
+        case 0: event.kind = tt::Kind::point; break;
+        case 1: --event.tick; break;
+        case 2: event.side = 2; break;
+        case 3: event.position.z = NAN; break;
+        case 4: event.speed = -1; break;
+        }
+        CHECK(!rallyFrameMatches(r, state, bad));
+    }
+    for (auto n : {-1, 17}) {
+        batch.count = n;
+        CHECK(!rallyFrameMatches(r, state, batch));
+    }
+    state.tick = static_cast<unsigned>(r.end);
+    batch.count = 1;
+    batch.items[0] = {state.tick, tt::Kind::floor, 1, {}, 1};
+    CHECK(publish(f.rules, result, state, batch));
+    CHECK(rallyFrameMatches(r, state, batch));
+    batch.items[0].side = 2;
+    CHECK(!rallyFrameMatches(r, state, batch));
+}
+
+void forkedClip() {
+    Fixture first, second;
+    first.point(left);
+    second.point(right);
+    // Restart at the same clock after different point outcomes.
+    first.tick = second.tick = 100;
+    first.point(left);
+    second.point(left);
+    const auto& a = first.rules.lastRally();
+    const auto& b = second.rules.lastRally();
+    CHECK(a.end == b.end && a.id == b.id && a.reason == b.reason &&
+          a.winner == b.winner && a.seed == b.seed);
+    const auto cut = clip(a, 0, a.end);
+    CHECK(cut && cut->belongsTo(a) && focus(a, *cut));
+    CHECK(!cut->belongsTo(b) && !focus(b, *cut) && !finishClip(b, *cut, 40));
+    auto earlier = a;
+    --earlier.begin;
+    CHECK(completed(earlier) && !cut->belongsTo(earlier));
+    auto longer = a;
+    longer.bestOf = 7;
+    CHECK(completed(longer) && !cut->belongsTo(longer));
+}
+
+void reviewContactOrder() {
+    Fixture f;
+    f.point(right);
+    const auto played = f.rules.lastRally();
+    CHECK(completed(played));
+    for (int i = 0; i < 9; ++i) {
+        auto broken = played;
+        switch (i) {
+        case 0: broken.receiverBounce.reset(); break;
+        case 1: broken.lastBounce = broken.serverBounce; break;
+        case 2: broken.firstReturnStrike.reset(); break;
+        case 3: broken.firstReturnBounce.reset(); break;
+        case 4: broken.returns = 2; break;
+        case 5: broken.strokes += 2; break;
+        case 6: ++broken.nets; break;
+        case 7: broken.lastStrike.reset(); break;
+        case 8: broken.serviceStrike.reset(); break;
+        }
+        CHECK(!completed(broken));
+    }
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, right).accepted());
+    CHECK(f.send(A::Net).accepted());
+    CHECK(f.send(A::Interrupt).call == Call::Let);
+    CHECK(completed(f.rules.lastRally()));
+    Fixture feed({1, left, left, Mode::RallyPractice});
+    CHECK(feed.send(A::Feed, left).accepted());
+    CHECK(feed.send(A::TopBounce, right).accepted());
+    CHECK(feed.send(A::Strike, right).accepted());
+    CHECK(feed.send(A::Out).call == Call::Drill);
+    CHECK(completed(feed.rules.lastRally()));
+}
+
+void adjacentScores() {
+    Fixture one, two;
+    one.point(left);
+    const auto first = one.rules.lastRally();
+    two.point(right);
+    two.point(left);
+    const auto alternate = two.rules.lastRally();
+    CHECK(completed(first) && completed(alternate));
+    RecentRallies<2> recent;
+    CHECK(recent.record(first));
+    CHECK(!recent.record(alternate) && recent.size() == 1);
+    CHECK(!isolatedClip(first, 0, alternate.end, 0, 720, nullptr, &alternate));
+    CHECK(!isolatedClip(alternate, 0, alternate.end, 720, 0, &first, nullptr));
+    CHECK(one.land(true).call == Call::Let);
+    CHECK(recent.record(one.rules.lastRally()));
+    CHECK(one.send(A::RequestExpedite).expediteStarted);
+    one.point(left);
+    CHECK(recent.record(one.rules.lastRally()));
+    for (int i = 2; i < 11; ++i) {
+        one.point(left);
+        CHECK(recent.record(one.rules.lastRally()));
+    }
+    CHECK(one.send(A::NextGame).accepted());
+    one.point(right);
+    CHECK(recent.record(one.rules.lastRally()));
+}
+
+void reviewScoreTransition() {
+    for (const auto server : {left, right}) {
+        Fixture f({3, server});
+        const auto decision = f.point(server);
+        auto replay = f.rules.lastRally();
+        tt::Snapshot state{};
+        tt::Events events{};
+        state.tick = static_cast<unsigned>(replay.end);
+        CHECK(publish(f.rules, decision, state, events));
+        CHECK(rulingMatches(replay, state, events));
+        replay.before.points.add(other(server));
+        CHECK(!rulingMatches(replay, state, events));
+        CHECK(!clip(replay, 0, replay.end));
+        replay = f.rules.lastRally();
+        replay.before.server = other(server);
+        CHECK(!rulingMatches(replay, state, events));
+        replay = f.rules.lastRally();
+        replay.bestOf = 0; // Legacy clips carry no match-point information.
+        CHECK(clip(replay, 0, replay.end) && !archivedCue(replay));
+    }
 }
 
 void clipIdentity() {
@@ -1403,7 +1579,84 @@ void firstReturns() {
     }
 }
 
+void archivedPressure() {
+    for (unsigned best : {1u, 3u}) {
+        Fixture f({best});
+        for (int i = 0; i < 10; ++i) f.point(left);
+        auto saved = f.rules.lastRally();
+        CHECK(f.point(left).gameWon);
+        const auto call = archivedCue(saved);
+        CHECK(call && call->gamePoint == left);
+        CHECK(call->matchPoint == (best == 1 ? left : Player::None));
+        saved.bestOf = 0;
+        CHECK(!archivedCue(saved));
+        saved.bestOf = 2;
+        CHECK(!archivedCue(saved));
+    }
+}
+
+void archivedEnds() {
+    for (const auto p : {left, right}) {
+        Fixture f({1, p, other(p)});
+        f.point(p);
+        auto wrong = f.rules.lastRally();
+        wrong.changedEnds = true;
+        wrong.after.nearEnd = p;
+        CHECK(!archivedCue(wrong));
+        for (int i = 0; i < 4; ++i) f.point(p);
+        auto fifth = f.rules.lastRally();
+        CHECK(fifth.changedEnds && archivedCue(fifth)->towelBreak);
+        fifth.after.nearEnd = fifth.before.nearEnd;
+        CHECK(!archivedCue(fifth));
+        fifth.changedEnds = false;
+        CHECK(!archivedCue(fifth));
+        CHECK(f.land(true).call == Call::Let);
+        const auto retry = archivedCue(f.rules.lastRally());
+        CHECK(retry && !retry->towelBreak && retry->raiseHand);
+    }
+}
+
+void corruptCall() {
+    Fixture f({1});
+    for (unsigned i = 0; i < 10; ++i) f.point(left);
+    CHECK(f.land(true).call == Call::Let);
+    auto replay = f.rules.lastRally();
+    CHECK(archivedCue(replay)->raiseHand);
+    ++replay.after.points.b;
+    CHECK(!archivedCue(replay));
+    replay = f.rules.lastRally();
+    replay.after.server = other(f.server());
+    CHECK(!archivedCue(replay));
+    CHECK(f.point(left).matchWon);
+    const auto final = f.rules.lastRally();
+    CHECK(archivedCue(final)->first == left);
+    for (int n = 0; n < 9; ++n) {
+        auto bad = final;
+        switch (n) {
+        case 0: ++bad.after.games.a; break;
+        case 1: ++bad.after.points.a; break;
+        case 2: ++bad.before.points.b; break;
+        case 3: bad.matchWon = false; break;
+        case 4: bad.winner = right; break;
+        case 5: bad.before.game = bad.after.game = 2; break;
+        case 6: ++bad.before.games.b; break;
+        case 7: bad.after.server = other(bad.after.server); break;
+        case 8: bad.before.points.b = bad.after.points.b = 10; break;
+        }
+        CHECK(!archivedCue(bad));
+    }
+}
+
 int main() {
+    reviewServiceOrder();
+    reviewFrameEvents();
+    forkedClip();
+    reviewContactOrder();
+    adjacentScores();
+    reviewScoreTransition();
+    archivedEnds();
+    corruptCall();
+    archivedPressure();
     firstReturns();
     deuceReviews();
     interruptedService();
