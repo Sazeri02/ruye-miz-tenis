@@ -117,9 +117,49 @@ export function portrait() {
     for (let i = 0; i < 10; i++) triangles.push(start + i, start + ((i + 1) % 10), mid)
   }
   for (const side of [-1, 1]) {
-    oval(side * 0.198, -0.028, 0.42, 0.074, 0.026, side * 0.035, -side * 0.47, [1.05, 1.6, 2.2])
-    oval(side * 0.198, -0.028, 0.427, 0.033, 0.024, side * 0.035, -side * 0.47, [0.048, 0.055, 0.058])
-    oval(side * 0.209, 0.042, 0.447, 0.105, 0.019, side * 0.07, -side * 0.46, [0.084, 0.074, 0.1])
+    // Ring the sclera with lower and upper lids. The outer corners recede
+    // into the cheek and the brow arcs over the socket.
+    const cx = side * 0.198
+    const start = positions.length / 3
+    const lid = [
+      [-0.049, -0.004, 0.73, 0.67, 0.69],
+      [-0.032, 0.009, 1.11, 1.11, 1.13],
+      [-0.021, 0.008, 0.38, 0.32, 0.34],
+      [-0.018, 0.009, 1.47, 2.76, 4.29],
+      [0.004, 0.013, 1.82, 3.72, 5.88],
+      [0.022, 0.007, 1.25, 2.51, 3.55],
+      [0.024, 0.011, 0.145, 0.099, 0.092],
+      [0.032, 0.013, 0.37, 0.29, 0.29],
+      [0.045, 0.009, 0.96, 0.85, 0.87],
+      [0.056, 0.001, 0.62, 0.51, 0.47],
+    ] as const
+    for (const [dy, lift, r, g, b] of lid) {
+      for (let i = 0; i <= 10; i++) {
+        const u = i / 5 - 1,
+          arc = 1 - 0.957 * u * u,
+          dx = 0.087 * u
+        const x = cx + dx,
+          y = -0.028 + dy * arc + 0.003 * side * u
+        const z = 0.421 - side * dx * 0.45 - 0.008 * u * u + lift * arc
+        vertex(x, y, z, r, g, b)
+        const at = positions.length / 3 - 1
+        if (i && at > start + 10) triangles.push(at - 12, at - 11, at - 1, at - 11, at, at - 1)
+      }
+    }
+    oval(cx, -0.027, 0.435, 0.032, 0.021, side * 0.035, -side * 0.45, [0.117, 0.093, 0.091])
+    oval(cx, -0.027, 0.44, 0.016, 0.012, 0, -side * 0.45, [0.026, 0.028, 0.032])
+    oval(cx - 0.008, -0.02, 0.447, 0.0051, 0.0037, 0, -side * 0.45, [3.2, 6.4, 9.4])
+    const brow = positions.length / 3
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 5 - 1,
+        dx = u * 0.113
+      const y = 0.05 + 0.018 * (1 - u * u) + 0.005 * side * u
+      const z = 0.451 - side * dx * 0.448 - 0.008 * u * u
+      const d = 0.012 * (1 - 0.58 * u * u - 0.28 * u * side)
+      const a = vertex(cx + dx, y - d, z, 0.071, 0.064, 0.078)
+      vertex(cx + dx, y + d, z, 0.19, 0.17, 0.21)
+      if (a > brow) triangles.push(a - 2, a, a - 1, a - 1, a, a + 1)
+    }
     oval(side * 0.056, -0.154, 0.519, 0.024, 0.009, side * 0.12, -side * 0.5, [0.145, 0.105, 0.105])
   }
   // Taper the lips into the cheeks. The upper vermilion has two

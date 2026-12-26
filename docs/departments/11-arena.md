@@ -505,3 +505,9 @@ The original release presented both game sizes with 869 tests passing and 10 ski
 The frontal fixture showed two flat ovals for the mouth, a pointed chin and isolated nostrils. Rounded the mandibular profile, blended the nose into the cheeks and formed a six-row roll from the upper lip to the recessed mouth line and lower lip.
 
 Inspected #face and the compact match. The new mouth uses 140 connected triangles in place of 20, leaving the entire blue arena at 248,687 triangles with the threaded posts. Typecheck and 46 tests passed. The eyes still have plain polygonal outlines and no lids. Next, form the orbital contours.
+
+## Official portrait 02 · Orbital contours
+
+The official looked forward through two flat unframed white polygons. Added arched upper and lower lids, a scleral surface and a tapered brow above each socket, with iris, pupil and catchlight relief.
+
+Inspected #face and #profile. The socket contours remain legible in profile but the independent pupil and iris discs intersect at the scleral ridge and the upper lid stays raised. The eye work adds 400 triangles, to 249,087 for blue with threads. Typecheck, 46 tests and compact game presentation passed. Next, eliminate the intersecting relief and fit the upper lid.
