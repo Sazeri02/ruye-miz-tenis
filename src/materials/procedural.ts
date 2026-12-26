@@ -1,6 +1,6 @@
 import { stampCoverage } from './ball';
 import {
-  DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace,
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, RGBAFormat, SRGBColorSpace,
 } from 'three';
 
 export type Surface = 'skin' | 'hair' | 'eye' | 'rubber' | 'wood' | 'ball' |
@@ -35,8 +35,9 @@ function field(u: number, v: number, width: number, height: number, seed: number
   );
 }
 
-function texture(name: string, pixels: Uint8Array, size: number, repeat: readonly [number, number]) {
-  const map = new DataTexture(pixels, pixels.length / (4 * size), size);
+function texture(name: string, pixels: Uint8Array, width: number, height: number,
+                 repeat: readonly [number, number], format: typeof RGFormat | typeof RGBAFormat) {
+  const map = new DataTexture(pixels, width, height, format);
   map.name = name;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.repeat.set(...repeat);
@@ -53,14 +54,18 @@ function texture(name: string, pixels: Uint8Array, size: number, repeat: readonl
 function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number) {
   const longitude = tau * (u - 0.25), latitude = Math.PI * (v - 0.5);
   const x = Math.sin(longitude) * Math.cos(latitude), y = Math.sin(latitude);
-  const r = Math.hypot(x, y);
-  const a = Math.atan2(y, x) / tau;
-  const iris = Math.cos(longitude) > 0 ? 1 - ramp(0.455, 0.49, r) : 0;
+  const isIris = u < 0.5 && x * x + y * y < 0.49 ** 2;
   const blush = ramp(0.5, 0.92, Math.abs(x));
-  const blood = field(u, v, 20, 10, seed + 9);
-  const veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
+  let veins = 0;
+  if (blush > 0) {
+    const blood = field(u, v, 20, 10, seed + 9);
+    veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
+  }
   let red = 228, green = 218 - 18 * blush - 20 * veins, blue = 206 - 15 * blush - 17 * veins;
-  if (iris > 0) {
+  if (isIris) {
+    const r = Math.hypot(x, y);
+    const a = Math.atan2(y, x) / tau;
+    const iris = 1 - ramp(0.455, 0.49, r);
     const twist = 0.008 * Math.sin(24 * r);
     const spoke = field(a + twist, r, 86, 4, seed);
     const crypt = field(a, r, 27, 10, seed + 3);
@@ -81,7 +86,7 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
   const color = new Uint8Array(width * size * 4);
-  const relief = kind === 'eye' ? null : new Uint8Array(color.length);
+  const relief = kind === 'eye' ? null : new Uint8Array(width * size * 2);
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size;
     for (let x = 0; x < width; x++) {
@@ -92,7 +97,7 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
         continue;
       }
       const grain = noise(x, y, seed) - 0.5;
-      const patch = field(u, v, 5, 5, seed + 1) - 0.5;
+      const patch = kind === 'ball' ? 0 : field(u, v, 5, 5, seed + 1) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
       switch (kind) {
         case 'skin': {
@@ -169,12 +174,11 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
       color[i + 1] = byte(value);
       color[i + 2] = byte(value - warmth);
       // Three samples red for height and green for perceptual roughness.
-      relief[i] = byte(255 * (height + 0.5));
-      relief[i + 1] = byte(255 * rough);
-      relief[i + 3] = 255;
+      relief[i / 2] = byte(255 * (height + 0.5));
+      relief[i / 2 + 1] = byte(255 * rough);
     }
   }
-  const map = texture(kind + '/albedo', color, size, repeat);
+  const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
   map.colorSpace = SRGBColorSpace;
-  return { map, relief: relief && texture(kind + '/relief', relief, size, repeat) };
+  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, RGFormat) };
 }

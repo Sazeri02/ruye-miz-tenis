@@ -40,3 +40,7 @@ On dc0b75d the near-uniform ball provided no obvious indication of rotation. A s
 ## Iteration 6 · folded jersey
 
 On 9bfee0b the magnified textile read as a square checkerboard. Replaced crossed waves with offset yarn legs, shaded recesses and smoother loop crowns. A new `?view=fabric` fixture reveals aligned knit columns under front and grazing lights, with broad folds still legible. It uses one draw and two textures. The test checks for at least 15 byte levels of separation in average roughness between crowns and recesses. Thirteen tests, build, root smoke check and 30/30 WebGL samples passed. Next, profile texture generation and reduce memory traffic without losing close-up detail.
+
+## Iteration 7 · map bandwidth
+
+On a149141 the two unused channels of each linear map wasted 491,520 high-tier bytes. Switched these maps to RG8 and gated unnecessary field evaluations outside the iris, sclera vessels and ball print. A local bytewise comparison against a149141 matched every active map channel at all tiers. The high-tier browser capture matched byte-for-byte, including the sweat, iris and ball. The exact base totals are now 32,768 / 499,712 / 1,998,848 bytes. A local Node 24 run constructing all ten materials 11 times per tier showed high median 62.52 → 47.53 ms and medium 16.86 → 11.07 ms. Timing varies with the host. Thirteen tests, build, root and all 30 WebGL samples passed. Next, address the cold-start spike for consumers preparing a full scene.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, Scene, SRGBColorSpace } from 'three';
+import { DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, RGFormat, Scene, SRGBColorSpace } from 'three';
 import type { StudioContext } from '../../src/contracts';
 import { createMaterialLibrary, createModule, materialsFor, surfaces } from '../../src/materials';
 
@@ -14,7 +14,10 @@ describe('surface library', () => {
       expect(material.roughness).toBeLessThanOrEqual(1);
       expect(material.transparent).toBe(surface === 'sweat');
       if (material.map) expect(material.map.colorSpace).toBe(SRGBColorSpace);
-      if (material.roughnessMap) expect(material.roughnessMap.colorSpace).toBe(NoColorSpace);
+      if (material.roughnessMap) {
+        expect(material.roughnessMap.colorSpace).toBe(NoColorSpace);
+        expect(material.roughnessMap.format).toBe(RGFormat);
+      }
       if (material.bumpMap) {
         expect(quality).toBe('high');
         expect(material.bumpMap).toBe(material.roughnessMap);
@@ -27,7 +30,7 @@ describe('surface library', () => {
       }
     }
     const bytes = [...maps].reduce((n, map) => n + map.image.data.byteLength, 0);
-    expect(bytes).toBe({ low: 32768, medium: 622592, high: 2490368 }[quality]);
+    expect(bytes).toBe({ low: 32768, medium: 499712, high: 1998848 }[quality]);
     expect(library.get('hair') instanceof MeshPhysicalMaterial).toBe(quality === 'high');
     library.dispose();
   });
@@ -147,7 +150,7 @@ it('gives exposed yarn crowns a lower roughness than recessed interlocks', () =>
   const lib = createMaterialLibrary({ quality: 'high' });
   const { data } = (lib.get('textile').roughnessMap as DataTexture).image;
   let high = 0, low = 0, highCount = 0, lowCount = 0;
-  for (let i = 0; i < data.length; i += 4) {
+  for (let i = 0; i < data.length; i += 2) {
     if (data[i] > 180) { high += data[i + 1]; highCount++; }
     if (data[i] < 80) { low += data[i + 1]; lowCount++; }
   }
