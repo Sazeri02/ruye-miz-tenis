@@ -268,8 +268,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
           const t = (u * 2 - 1) * s * direction
           const pt = eye(t, direction > 0 ? 0.0046 : -0.0042)
           pt[1] += v * direction * 0.007 * arc(t)
-          pt[2] +=
-            0.0018 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * v * t * t
+          // Follow the sampled orbital rim before turning under the skin.
+          const rim = depthAt(pt[0], pt[1]) - 0.00045
+          pt[2] =
+            MathUtils.lerp(pt[2], rim, v) +
+            0.00074 * arc(t) * Math.sin(v * Math.PI)
           return [
             pt,
             [
