@@ -65,3 +65,27 @@ it('a held serve has the same target and charge as its release in the same frame
   expect({ jumps, deltaPower, deltaDepth }).toEqual({ jumps: 0, deltaPower: 0, deltaDepth: 0 })
   career.dispose!()
 })
+
+it('preserves the neutral blade adjustment while training improves extreme spin', () => {
+  function trims(drill: 'spin' | 'rest') {
+    const career = createModule({} as StudioContext)
+    career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
+    career.trainPlan([drill, 'rest'])
+    career.beginMatch()
+    const mapped = Array.from({ length: 201 }, (_, i) => {
+      const cmd = { serve: true, swing: false, spin: (i - 100) / 100, power: .5, aimX: 0, aimZ: 1, moveX: 0, moveZ: 0 }
+      career.input!(cmd, ready)
+      return cmd.spin
+    })
+    career.dispose!()
+    return mapped
+  }
+  const base = trims('rest')
+  const trained = trims('spin')
+  expect(trained[0]).toBeLessThan(base[0])
+  expect(trained[200]).toBeGreaterThan(base[200])
+  for (let i = 1; i <= 200; i++) {
+    expect(trained[i]).toBeGreaterThan(trained[i - 1])
+    if (i >= 20 && i <= 100) expect(trained[i]).toBe((i - 100) / 100)
+  }
+})

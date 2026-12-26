@@ -258,7 +258,12 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       if (serving) {
         if (command.power > .40) command.power = .40 + (command.power - .40) * drive
       } else command.power *= drive
-      command.spin *= 0.7 + 0.3 * spin / 99
+      // Negative service trim first opens the blade before it produces
+      // backspin. Keep that neutral region and scale the extra brush.
+      const brush = 0.7 + 0.3 * spin / 99
+      if (serving && command.spin < 0) {
+        if (command.spin < -.80) command.spin = -.80 + (command.spin + .80) * brush
+      } else command.spin *= brush
       command.moveX *= 0.8 + 0.2 * footwork / 99
       command.moveZ *= 0.8 + 0.2 * footwork / 99
       command.aimX *= 0.85 + 0.15 * precision / 99
