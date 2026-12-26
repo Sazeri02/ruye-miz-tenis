@@ -55,3 +55,26 @@ test('leaving through the career host releases the tournament observer', async (
   expect(entry.current.results).toHaveLength(0)
   await expect(launchCareerDraw(root, actions, career, entry)).resolves.toEqual(match)
 })
+
+test('a career win saves the same draw and detaches cancellation before settlement', async () => {
+  const { root, career, entry, observer } = setup()
+  const stop = new AbortController()
+  const changes: boolean[] = []
+  const match = await launchCareerDraw(root, {
+    restart() {}, setPaused(value) { changes.push(value) },
+  }, career, entry, stop.signal)
+  for (let game = 1; game <= 3; game++) {
+    const snapshot = { tick: game, games: [game, 0], score: [11, 7], phase: game === 3 ? 'match' : 'game' }
+    observer.event!({ kind: 'game', tick: game, side: 0 } as never, snapshot as never)
+    if (game === 3) observer.event!({ kind: 'match', tick: game, side: 0 } as never, snapshot as never)
+  }
+  stop.abort()
+  await Promise.resolve()
+  expect(changes).toEqual([false])
+  expect(career.state!.results).toHaveLength(1)
+  expect(career.state!.results[0]).toMatchObject({
+    opponent: match.names[1], games: [3, 0], card: [[11, 7], [11, 7], [11, 7]],
+  })
+  expect(career.restoreDraw(Tournament.load)?.save()).toBe(entry.current.save())
+  expect(observer.notificationError).toBeNull()
+})

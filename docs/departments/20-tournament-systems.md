@@ -49,6 +49,24 @@ For distinct deterministic encounters, forward the optional unsigned argument of
 
 After a release build run `node tests/tournament/menu.mjs` on the merged shell. Use `--partial` to assert rejection on the calibration build or `--native` with a complete engine and AI build. The partial test deliberately continues with just the launcher callbacks after verifying rejection. It produces no match results. A test-only Vite plugin forwards the UI factory and accesses the actual private app loop. The fixture opens the pause dialog, invokes the adapter via the two menu actions and checks abort, reload and stale storage. Native mode drives serve-only input in 50 ms slices through that same loop, checks the actual result dialog and reloads after each final. It does not add a visible navigation item or update production HUD labels. The optional `--variation` mode supplies an isolated test adapter for the proposed seed argument and uses elite native input on the local side. It checks that the live loop produces more than one game transcript. This option tests the proposed wiring only. The other modes run the unmodified host callbacks. The probe assumes the app imports ./loop and discovers the UI via its factory glob.
 
+## Optional career draw handoff
+
+Use one career controller from `careerFor(ctx.root)`. Keep this path separate from the standalone session and its invitation slot. After training and host readiness, supply a stable event date in UTC milliseconds. Reuse the same worker while advancing and dispose it at mode exit.
+
+```ts
+const { event, field, playerId } = drawSetup(career.state, startsAt)
+const current = career.restoreDraw(Tournament.load) ?? new Tournament(event, field)
+const step = await advanceToPlayer(current, playerId, worker.run, { signal })
+if (step.kind === 'play') {
+  const match = await launchCareerDraw(ctx.root, actions, career, { current, playerId }, signal)
+  showPlayers(match.names, match.eventTitle, match.bestOf)
+}
+```
+
+The caller supplies the UI function and signal. Only launch from a paused menu and keep the abort controller until the match settles. An abort or career.leaveMatch() releases the binding. On a recorded decision the career module saves its own player-first card and retains the bracket after a mid-event win. On reload resume from that journal. Calling beginDrawMatch a second time would double-bind the same fixture. The career module owns training, rank progression and eligibility. The app still owns exclusion between modes.
+
+Add `--career` to the browser entry probe to exercise real career launch, reset failure and cancellation. With `--native` or `--variation`, the probe also completes a career match and reloads the career and invitation slots to compare the native card, saved draw when applicable, and standalone circuit.
+
 ## Evidence
 
 1. Baseline 103eb86. Added the seeded elimination draw, match calendar, scoring adapter, settlement and versioned replay. `npm run build` passed. `npm test` passed four tests, including 127 field sizes from 2 to 128, n−1 decisions per field, no repeated table/time pair, reversed native sides and a six-player restart. The app baseline displays a toolchain label. Full browser navigation and a live native scoring feed remain unverified. Next, provide a player-focused path that advances external matches and resumes the circuit across reloads.
@@ -93,6 +111,7 @@ After a release build run `node tests/tournament/menu.mjs` on the merged shell. 
 39. Direct launch required callers to clean up both career and tournament on failure. launchCareerDraw checks round, player index and opponent against the registered career and releases both on cancellation or reset errors. Type check and 55 tests passed. Chromium forced a rejected restart then retried and cancelled the career meeting without changing the invitation or career record. Next, guard an interrupted career match against a stale reset or unpaused court.
 40. Cancelling a live draw released scoring but left the orphaned career match running. Explicit abort now pauses only the live owned court and leaves completed decisions alone. Type check and 56 tests passed. Chromium observed a paused canvas after career cancellation, and the unit trace contained exactly resume followed by pause. Next, verify independent career exits cannot produce unowned scores.
 41. Using career.leaveMatch independently left a scoring listener on the previous draw. Subscribe to careerchange for the owned fixture, abort on external exits and detach before result settlement. Type check and 57 tests passed. Chromium retried the same ID after career exit and cancelled without leaving a binding. Next, verify a live career decision through the native host and reload the dual journal.
+42. The earlier browser career check stopped at cancellation. The extended --career probe now compares actual native winners, games, card, stored draw and invitation across a page reload. With UI 7c77a6b, architecture 1d85306, engine ae39d72 and AI 993d3d4 the seed-aware test adapter recovered a 1–3 loss with local input seed 87321 and a 3–0 win with 0. The committed variation probe uses 0. Type check, 58 tests and calibration checks passed. Next, run full builds against the current shared baseline before handoff.
 
 ## Host sequence
 

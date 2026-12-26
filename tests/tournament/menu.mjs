@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
+import { verifyCareer } from './career.mjs'
 
 const probe = {
   name: 'tournament-menu-probe',
@@ -294,39 +295,7 @@ try {
     return report
   })
   assert.deepEqual(rejected, ['unsupported', 'This host requires best of five', true])
-  if (process.argv.includes('--career')) {
-    const careerLaunch = await page.evaluate(async () => {
-      const { careerFor, drawSetup } = await import('/src/career/index.ts')
-      const { Tournament, launchCareerDraw, tournamentModule } = await import('/src/tournament/index.ts')
-      const root = document.getElementById('app')
-      const career = careerFor(root)
-      const invitation = window.session.tour.save()
-      career.start({ name: 'Rin', style: 'attack', hand: 'left' })
-      career.train('rest')
-      career.train('rest')
-      const { event, field, playerId } = drawSetup(career.state, Date.UTC(2027, 3, 1))
-      const current = new Tournament(event, field)
-      const broken = { ...window.menuActions, restart() { throw Error('Host reset rejected') } }
-      const error = await launchCareerDraw(root, broken, career, { current, playerId }).catch(e => e.message)
-      if (error !== 'Host reset rejected' || career.active || tournamentModule(root).activeMatchId) {
-        throw Error('Career still bound after reset failure')
-      }
-      const original = await launchCareerDraw(root, window.menuActions, career, { current, playerId })
-      career.leaveMatch()
-      if (tournamentModule(root).activeMatchId) throw Error('Stale career binding')
-      const stop = new AbortController()
-      const match = await launchCareerDraw(root, window.menuActions, career, { current, playerId }, stop.signal)
-      if (original.id !== match.id) throw Error('Career fixture changed')
-      const armed = tournamentModule(root).activeMatchId
-      const opponent = career.active.opponent
-      stop.abort()
-      if (document.querySelector('canvas').dataset.paused !== 'true') throw Error('Orphaned career court')
-      return [!career.active && !tournamentModule(root).activeMatchId, match.id === armed, match.names[0],
-        match.names[1] === opponent, current.results.length, window.session.tour.save() === invitation]
-    })
-    assert.deepEqual(careerLaunch, [true, true, 'Rin', true, 0, true])
-    console.log('Career fixture and invitation isolation passed')
-  }
+  if (process.argv.includes('--career')) await verifyCareer(page, process.argv.includes('--native') || variation)
   const teardown = await page.evaluate(async () => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
