@@ -71,3 +71,36 @@ it.each([1, 4, 8, 16])(
     expect(left.swing || right.swing).toBe(false)
   },
 )
+
+it('retains support through repeated lateral reversals', () => {
+  const { animation, state, frame } = fixture()
+  const p = state.players[0]
+  let airborne = 0,
+    maximum = 0
+  for (let t = 0; t <= HZ * 5; t++) {
+    p.position.x = 1.33 * Math.sin((3.2 * t) / HZ)
+    p.paddle.x = p.position.x + 0.35
+    frame(t)
+    const { left, right } = animation.rigs[0].feet
+    airborne = left.anchor.y > 0.084 && right.anchor.y > 0.084 ? airborne + 1 : 0
+    maximum = Math.max(maximum, airborne)
+  }
+  expect(maximum).toBeLessThanOrEqual(15)
+})
+
+it('keeps the estimated landing fixed on repeated presentation of the same tick', () => {
+  const { animation, state, frame } = fixture()
+  const p = state.players[0]
+  for (let tick = 0; tick <= 45; tick++) {
+    p.position.x = (tick * tick) / 6000
+    p.paddle.x = p.position.x + 0.35
+    frame(tick)
+    for (const foot of [animation.rigs[0].feet.left, animation.rigs[0].feet.right]) {
+      const anchor = foot.anchor.clone(),
+        goal = foot.goal.clone()
+      frame(tick)
+      expect(anchor.distanceTo(foot.anchor)).toBeLessThan(1e-8)
+      expect(goal.distanceTo(foot.goal)).toBeLessThan(1e-8)
+    }
+  }
+})

@@ -25,9 +25,15 @@ class Foot {
     this.pitch = 0
   }
 
-  sample(root: Vec3, dir: number, t: number) {
+  sample(root: Vec3, dir: number, t: number, vx: number, vz: number, dt: number) {
     if (this.swing) {
       const f = Math.min(1, (t - this.start) / this.duration)
+      // Re-estimate the plant from current travel while the foot is
+      // airborne. Ease out changes to the landing as the heel descends.
+      const lead = (1.26 - f) * this.duration
+      const gain = (1 - f * f) * (1 - Math.pow(0.64, dt * HZ))
+      this.goal.x += gain * (root.x + dir * this.sign * 0.32 + vx * lead - this.goal.x)
+      this.goal.z += gain * (root.z + dir * this.sign * 0.065 + vz * lead - this.goal.z)
       const weight = f * f * (3 - 2 * f)
       this.anchor.lerpVectors(this.from, this.goal, weight)
       this.yaw = this.#takeoff * (1 - weight) + this.#landing * weight
@@ -42,11 +48,11 @@ class Foot {
   }
 
   nearLanding(t: number) {
-    return t - this.start >= 0.49 * this.duration
+    return t - this.start >= 0.56 * this.duration
   }
 
-  step(root: Vec3, dir: number, t: number, vx: number, vz: number) {
-    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, Math.hypot(vx, vz))))
+  step(root: Vec3, dir: number, t: number, vx: number, vz: number, speed: number) {
+    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, speed)))
     this.duration = Math.round(this.duration * HZ) / HZ
     this.from.copy(this.anchor)
     this.#takeoff = this.yaw
@@ -141,8 +147,8 @@ export class Footwork {
     }
     this.#time = t
     this.#previous.copy(root)
-    const l = left.sample(root, dir, t)
-    const r = right.sample(root, dir, t)
+    const l = left.sample(root, dir, t, this.#vx, this.#vz, dt)
+    const r = right.sample(root, dir, t, this.#vx, this.#vz, dt)
     const speed = Math.hypot(this.#vx, this.#vz)
     const threshold = speed > 0.15 ? 0.048 : 0.078
     const release = Math.max(0.145, 0.2 - speed * 0.013)
@@ -150,8 +156,8 @@ export class Footwork {
     if (!left.swing && !right.swing && Math.max(l, r) > threshold) {
       if (Math.abs(l - r) < 0.005 && Math.abs(this.#vx) > 0.1) this.#next = Math.sign(this.#vx) * dir
       foot = (this.#next === 1 && r > threshold) || l <= threshold ? right : left
-    } else if (!left.swing && l > release && (right.nearLanding(t) || l > 0.195)) foot = left
-    else if (!right.swing && r > release && (left.nearLanding(t) || r > 0.195)) foot = right
+    } else if (!left.swing && l > release && right.nearLanding(t)) foot = left
+    else if (!right.swing && r > release && left.nearLanding(t)) foot = right
     // Once lateral momentum has settled, take one low realignment
     // step per turned shoe. Do not swivel a planted foot in place.
     if (!foot && speed < 0.08 && !left.swing && !right.swing) {
@@ -160,7 +166,8 @@ export class Footwork {
       if (Math.max(lTurn, rTurn) > 0.055) foot = lTurn > rTurn ? left : right
     }
     if (foot) {
-      foot.step(root, dir, t, this.#vx, this.#vz)
+      const instantaneous = dt > 0 ? Math.hypot(dx, dz) / dt : 0
+      foot.step(root, dir, t, this.#vx, this.#vz, Math.max(speed, instantaneous))
       this.#next = -foot.sign
     }
   }

@@ -179,7 +179,7 @@ function draw() {
         if (e.kind === 'point') points++
         animation.event!(e, state)
       }
-      if (serviceTrace ? i % 4 === 0 : !reversal || i % 16 === 0) frame(i)
+      if (serviceTrace ? i % 4 === 0 : !reversal || query.has('tickrate') || i % 16 === 0) frame(i)
     }
     ball.visible = true
     ball.position.copy(state.ball.position)
