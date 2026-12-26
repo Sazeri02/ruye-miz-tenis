@@ -61,6 +61,10 @@ const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
 });
 const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
+export function isShot(action: Action): action is Shot {
+  return shots.includes(action);
+}
+
 type Stroke = { source: Source; id: string; shot: Shot; start: number };
 type Target = { aim: Stick; trim: number };
 export type Strike = Target & { shot: Shot; power: number; time: number; source: Source };
@@ -100,8 +104,8 @@ export class PlayerInput {
     if (down) {
       if (keys.has(id)) return;
       keys.set(id, action);
-      if (!shots.includes(action)) return;
-      const stroke = { source, id, shot: action as Shot, start: time };
+      if (!isShot(action)) return;
+      const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time);
       else this.active = stroke;
     } else {

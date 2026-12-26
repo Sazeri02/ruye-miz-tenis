@@ -26,3 +26,7 @@ Baseline lacked player input. Added the three device paths, explicit shot profil
 ### Iteration 2
 
 At e0f591b a 320 by 568 Chromium viewport constrained a Smash drag to the lower right to (0.591, 0.529). Single-press touch could only hit centre, and had no separate spin trim. Projected circular aim onto the table rectangle, scaled thumb travel near edges, added Back/Base/Top and provided a persistent Place pad in press mode. A two-finger Chromium gesture now reached (0.88, 0.88) with +0.48 spin. Left-handed press mode reached (-0.88, -0.866) at power 0.51. Eight Vitest cases and the build passed. Both fingers lifted together produced zero movement on the strike step. Next inspect whether movement and buttons survive rapid transitions in a single device sample.
+
+### Iteration 3
+
+At b78e5c2 four failing regressions showed lost d-pad placement on same-poll press and release, a lost Loop when slot 0 reconnected, and phantom spin from a remapped trigger. Resolve modifiers before shots, stay with the current controller and reserve remapped triggers. Support swapped stick axes and inverted Y via `axes`. Releasing both touch fingers ends movement, as intended. Fourteen Vitest cases passed, including exactly 200 strokes over 1,000 noisy samples. Build and Chromium fixture passed. A simulated navigator gamepad produced (0.88, -0.88) aim on simultaneous Loop and d-pad. Next inspect stale strokes across focus and phase boundaries.

@@ -1,11 +1,11 @@
 import type { StudioContext, StudioModule } from '../contracts';
 import { commandFor } from './commands';
-import { bindKeys, gamepadReader, type Bindings } from './devices';
+import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
 import { PlayerInput, type Tuning } from './input';
 import { mountTouch } from './touch';
 
 export { commandFor, profiles } from './commands';
-export { gamepadLayout, keyboardLayout, gamepadReader, type Bindings } from './devices';
+export { gamepadLayout, keyboardLayout, gamepadReader, type Bindings, type PadAxes } from './devices';
 export { PlayerInput, defaults, shapeStick, type Action, type Intent, type Shot, type Tuning } from './input';
 export { mountTouch } from './touch';
 
@@ -14,6 +14,7 @@ export interface ControlOptions {
   keys?: Bindings;
   buttons?: Bindings;
   padIndex?: number;
+  axes?: Partial<PadAxes>;
   touch?: 'auto' | 'always' | 'never';
   leftHanded?: boolean;
 }
@@ -24,7 +25,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   const win = doc.defaultView!;
   const player = new PlayerInput(options.tuning);
   const keyboard = bindKeys(player, win, options.keys);
-  const pad = gamepadReader(player, options.buttons, options.padIndex);
+  const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
   const touchEnabled = options.touch === 'always' ||
     (options.touch !== 'never' && win.matchMedia('(any-pointer: coarse)').matches);
   const host = doc.createElement('div');

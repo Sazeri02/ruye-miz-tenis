@@ -1,4 +1,4 @@
-import { PlayerInput, type Action } from './input';
+import { PlayerInput, isShot, type Action } from './input';
 
 export type Bindings = Readonly<Record<string, Action>>;
 export const keyboardLayout: Bindings = Object.freeze({
@@ -50,30 +50,46 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
   };
 }
 
-/** Poll before each step. Ignore already depressed buttons on connection/resume. */
-type Pad = Pick<Gamepad, "index" | "id" | "connected" | "mapping" | "axes" | "buttons">;
-export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout, index?: number) {
+type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'>;
+export type PadAxes = {
+  /** Axis indices, ordered horizontal then vertical. Negative indices disable axes. */
+  move: readonly [number, number];
+  aim: readonly [number, number];
+  invertAimY: boolean;
+  invertMoveY: boolean;
+};
+
+/** Poll before each step. Ignore already depressed shots on connection/resume. */
+export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout,
+  index?: number, axes: Partial<PadAxes> = {}) {
   let current: string | undefined;
   const held = new Set<string>();
-  const bindings = Object.entries(layout);
+  // Process placement and precision first, independent of button numbering.
+  const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
+  const [mx, my] = axes.move ?? [0, 1];
+  const [ax, ay] = axes.aim ?? [2, 3];
+  const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&
+    (pad.mapping === 'standard' || layout !== gamepadLayout) && (index === undefined || pad.index === index);
+  const identity = (pad: Pad) => pad.index + ':' + pad.id;
+  const trigger = (pad: Pad, i: number) => Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
   function cancel() {
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;
     held.clear();
   }
   function poll(pads: readonly (Pad | null)[], time: number) {
-    const pad = pads.find(p => p?.connected && (p.mapping === 'standard' || layout !== gamepadLayout) &&
-      (index === undefined || p.index === index));
+    const pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
     if (!pad) return cancel();
-    const key = pad.index + ':' + pad.id;
+    const key = identity(pad);
     const connected = current !== key;
     if (connected) {
       cancel();
       current = key;
     }
-    const [mx = 0, my = 0, ax = 0, ay = 0] = pad.axes;
-    input.analog('gamepad', { x: mx, y: -my }, { x: ax, y: -ay },
-      (pad.buttons[7]?.value ?? 0) - (pad.buttons[6]?.value ?? 0));
+    input.analog('gamepad',
+      { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) },
+      { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) },
+      trigger(pad, 7) - trigger(pad, 6));
     for (const [id, action] of bindings) {
       const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
@@ -81,7 +97,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
-      if (!connected) input.button('gamepad', id, action, down, time);
+      if (!connected || !isShot(action)) input.button('gamepad', id, action, down, time);
     }
   }
   return { poll, cancel };

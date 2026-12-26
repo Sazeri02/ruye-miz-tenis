@@ -50,6 +50,20 @@ with sync_playwright() as pw:
     last = json.loads(out.get_attribute("data-last"))
     print("Left-handed single press", last)
     assert last["aimX"] < -0.8 and last["aimZ"] < -0.8
+    # Browser API double. Check the integrated polling path without physical hardware.
+    page.evaluate("""() => {
+        window.pad = { index: 0, id: 'test', mapping: 'standard', connected: true,
+          axes: [-1,0,0,0], buttons: [] };
+        Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
+    }""")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === -1")
+    page.evaluate("""() => {
+        window.pad.buttons = Array.from({length: 16}, (_, i) => ({pressed: [2,12,15].includes(i)}));
+    }""")
+    expect(out).to_have_text("2 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    assert last["aimX"] == 0.88 and last["aimZ"] == -0.88 and last["spin"] == 0.82
+    print("Polled simulated controller", last)
     assert not errors, errors
     print("Keyboard, text entry, touch, serve and 320px layout passed.")
     browser.close()
