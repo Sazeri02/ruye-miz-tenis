@@ -51,7 +51,7 @@ export function portrait() {
       }
       const result = { view, draws, dim, bright, peak };
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (dim || (reduced ? draws || peak : !bright || draws !== 1)) throw new Error(JSON.stringify(result));
+      if (dim || (reduced ? draws || peak : !bright || draws !== 2)) throw new Error(JSON.stringify(result));
       return result;
     });
   } finally {

@@ -63,9 +63,12 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   const shifted = new Matrix4();
   replacement.getMatrixAt(0, shifted);
   expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
-  expect(head.children).toHaveLength(1);
+  expect(head.children).toHaveLength(2);
+  const film = head.getObjectByName('vfx.skinFilm')!;
+  expect(film.visible).toBe(true);
   fx.reset();
   expect(replacement.visible).toBe(false);
+  expect(film.visible).toBe(false);
   compact.dispose();
   fx.dispose!();
   expect(head.children).toHaveLength(0);

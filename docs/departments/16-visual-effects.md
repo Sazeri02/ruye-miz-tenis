@@ -115,3 +115,7 @@ Release and stock entry tests passed on cf14115 with this change. Inspected the 
 ## Cycle 1 · Reflection and skin colour
 
 Tested with character ea60df3 and broadcast c7b7544 in a local combined checkout. The old diffuse beads darkened 56 frontal and 35 oblique green-channel samples by more than three code values at 640×400. The water now contributes only its dielectric reflection. Both views had zero darkened samples and 46 and 35 brightened samples respectively after twelve strikes. Inspected both images. Reduced motion had no changed pixels or extra draws. All 13 VFX tests and TypeScript passed. The optional browser probe uses the actual skinned athlete when installed. The 720p reaction framing still showed no sweat and at 1080p no samples exceeded the three-level threshold. Next inspect a low-frequency reflection from damp skin at those distances.
+
+## Cycle 2 · Reaction distance
+
+A film sampled from the actual head-weighted triangles now reflects a broad highlight under the smaller beads. Inspected front, angled and reaction-camera views. The peak wet-minus-dry green-channel difference rose from 0 to 4 at 720p and from 2 to 5 at 1080p. In the close view, 5,896 of 256,000 samples exceeded three code levels, with a peak difference of 19. No darkened samples. Thirteen tests, TypeScript and the rig probe passed with both motion preferences. The film is invisible beyond the close-up distance. Next remove the two redundant draws observed from directly behind the athlete.

@@ -2,6 +2,7 @@ import {
   AdditiveBlending, IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
+import { skinFilm } from './film';
 import type { EffectsFrame } from './layer';
 
 // In the character rig's head bind space, select only forward-facing forehead
@@ -13,7 +14,7 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   const position = skin.geometry.getAttribute('position');
   const weights = skin.geometry.getAttribute('skinWeight');
   const joints = skin.geometry.getAttribute('skinIndex');
-  if (joint < 0 || !index || !position || !weights || !joints) return;
+  if (joint < 0 || !index || !skin.geometry.getAttribute('normal') || !position || !weights || !joints) return;
   const bind = new Matrix4().multiplyMatrices(skin.skeleton.boneInverses[joint], skin.bindMatrix);
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
   const normal = new Vector3(), up = new Vector3(0, 0, 1);
@@ -75,16 +76,21 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   beads.name = 'vfx.skinSweat';
   for (let i = 0; i < count; i++) beads.setMatrixAt(i, samples[i]);
   const head = skin.skeleton.bones[joint];
-  head.add(beads);
+  const film = skinFilm(skin, bind, masks);
+  head.add(beads, film);
   beads.visible = false;
   const centre = new Vector3();
   function update(frame: EffectsFrame, load: number) {
-    beads.visible = false;
+    beads.visible = film.visible = false;
     const { camera, height } = frame;
     if (!camera || !height || frame.lowPower || frame.reducedMotion || load < 0.16 || !skin.visible) return;
     head.getWorldPosition(centre).applyMatrix4(camera.matrixWorldInverse);
     if (centre.z >= 0) return;
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
+    if (pixelsPerMetre <= 360) return;
+    const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
+    film.material.opacity = 0.73 * load * fade * fade * (3 - 2 * fade);
+    film.visible = true;
     if (pixelsPerMetre <= 650) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
@@ -94,12 +100,15 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     beads.visible = true;
   }
   function dispose() {
+    film.removeFromParent();
+    film.geometry.dispose();
+    film.material.dispose();
     beads.removeFromParent();
     beads.dispose();
     beads.geometry.dispose();
     beads.material.dispose();
   }
-  return { update, dispose, hide() { beads.visible = false; } };
+  return { update, dispose, hide() { beads.visible = film.visible = false; } };
 }
 
 export function athleteDetail(scene: Scene, side: number) {
