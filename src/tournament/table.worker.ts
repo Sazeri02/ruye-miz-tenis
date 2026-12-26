@@ -61,7 +61,7 @@ self.onmessage = async ({ data }: MessageEvent<TableRequest>) => {
   let reply: TableReply
   try {
     table ??= await initialize(data.wasmUrl)
-    reply = 'check' in data ? { ready: true } : { games: await table(data.match, data.event) }
+    reply = 'check' in data ? { ready: true } : { matchId: data.match.id, games: await table(data.match, data.event) }
   } catch (error) {
     reply = { error: error instanceof Error ? error.message : 'Native simulation failed' }
   }

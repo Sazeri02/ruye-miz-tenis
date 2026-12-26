@@ -194,6 +194,7 @@ try {
       if (!(await request({ check: true })).ready) throw Error('Production worker failed its startup check')
       for (const { match, event } of jobs) {
         const reply = await request({ match, event })
+        if (reply.matchId !== match.id) throw Error('Worker responded to another fixture')
         scores.push(reply.games)
       }
     } finally {

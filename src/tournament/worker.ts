@@ -8,7 +8,7 @@ export interface TableJob {
   wasmUrl: string
 }
 export type TableRequest = TableJob | { check: true, wasmUrl: string }
-export type TableReply = { ready: true } | { games: readonly GameScore[] } | { error: string }
+export type TableReply = { ready: true } | { matchId: string, games: readonly GameScore[] } | { error: string }
 
 /** One private WASM instance per worker, created lazily and reused for successive fixtures. */
 export function createWorkerTable(
@@ -61,6 +61,7 @@ export function createWorkerTable(
           return resolve([])
         }
         if (!('games' in data)) return fail(new Error('Missing worker score'))
+        if (data.matchId !== job.match.id) return fail(new Error('Mismatched worker fixture'))
         try { validateScore(data.games, job.event.bestOf) }
         catch { return fail(new Error('Invalid worker score')) }
         finish()
