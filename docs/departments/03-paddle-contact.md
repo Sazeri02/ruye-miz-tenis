@@ -412,3 +412,81 @@ minute spurious spin in 4,104 of 8,192 zero-grip strikes. The peak was
 the entire impulse in translation and blade recoil. Unintended spin is
 now exactly zero across the fixture. Browser serve 161 led to point 685.
 Next, separate friction saturation from a sign change in shot direction.
+
+### Counter cycle 5 · Friction limit and mirrored returns
+
+An impulse vector alone did not record whether friction constrained
+the requested transfer. Contact now reports normalImpulse in N s and
+frictionLimited for both prescribed and finite-mass motion. These are
+internal C++ values. The public game event stays unchanged.
+
+The 15,000 mirrored counter cases cover both faces, five tilts, 0.05–12 m/s
+normal closing, vertical cuts and brushes, and ±650 rad/s initial spin.
+Of 12,000 nonzero initial spins, 610 reversed X sign and 11,390 retained
+it. Friction limited 7,780 cases overall. The analytic comparison measured
+maximum error of 9.66e-13 rad/s in spin and 4.86e-17 N s in normal impulse.
+The largest mirrored spin residual was 5.68e-13 rad/s. Browser serve 161
+led to point 685.
+
+With the engine present, run `bash native/paddle/tests/engine_counter.sh`.
+For 5,000 imposed poses 120 mm from the net at five heights, compare the
+engine event and remaining flight against an independent thin-shell strike
+at a known time. Native and Wasm produced one correct-face contact each
+and zero spin sign errors. There were 240 X sign reversals. Following
+the outgoing ball gave 1,412 net or tape contacts, 1,876 clearances and
+1,712 short bounces. Maximum residuals were 8.38e-6 rad/s in spin,
+3.74e-10 N s in normal impulse and 1.21e-7 m/s in velocity. The poses
+isolate contact and do not test reach or service legality.
+
+### Two contacts during one swing
+
+Reproduced the [reference block case](../reference/exchange.md) in the
+staged browser and replayed the three command packets on both targets.
+At ticks 642 and 643 two front-face hits were 1.99164 ms apart. After
+the first 0.007929 N s normal impulse, the ball separated at 1.314 m/s.
+At the tick boundary there was 2.090 mm clearance with a 6.573 mm radial
+offset from the blade axis. The two contact-point velocities differed
+by 9.021 m/s. The second approach was 5.180 m/s with 0.025313 N s normal
+impulse. The prescribed motion caught the ball again. A blanket cooldown
+would suppress a distinct closing contact. Review the stroke target
+transition before changing impact or scoring logic. With the newer
+assembly above, this input ended the point at 515, before that exchange.
+Initially tangent paths are tested in the next section.
+
+### Shot timing diagnostic for the engine team
+
+The later isolated assembly with these counter changes, the following
+tangent fixes and match a05db6b used the regular keyboard commands.
+In Chromium with a controlled clock, Space at 120 ms and one of U, J, K,
+L or I at 1,720 ms reached the bridge at 29 and 413. Against this seed-0
+serve, the incoming X spin one tick before the loop return was +107.36
+rad/s. The return at 442 had −2.32 m/s Z velocity and +13.54 rad/s X
+spin, retaining the sign. The same input timing with push gave +77.34
+rad/s. These are tick samples, not impact-time measurements.
+
+In a separate trace, tapped serve power was 0.28 × 0.76 on tick 29.
+Set a single swing after ticks 388–450, inclusive, with zero movement
+and aim. Multiply the five shot power profiles by 0.28, 0.64 or 1.00
+and use their corresponding spin values. Native and Wasm matched at
+the logged precision on all 945 inputs. The first table, net or point
+event after a near strike was a far-half bounce in 127 cases. Of 189 loop
+attempts, 132 made contact, 119 reversed X spin and none landed directly
+on the far half. The sample includes deliberately mistimed strokes.
+
+A separate local experiment on engine a7753ba added 0.020 to the near
+player's pitch quaternion component before normalization and used 0.035
+instead of 0.050 for its positive spin coefficient. The other player's
+pose and both rubbers were unchanged. On the same grid, the count became
+480, including 100 loops. This is a sensitivity test on a single serve.
+The extension below tests that adjustment against
+other seeds and movement.
+
+A separate grid tested even seeds 2 through 16, near service power
+0.2128, 0.50 or 0.76, movement X −0.4, 0 or +0.4 for ticks 341–380,
+and 22 swing times after ticks 354–459 in five-tick increments. Power
+was 0.64 times each profile. Native and Wasm agreed on the grouped counts.
+Both versions made 3,687 contacts in 7,920 attempts. Far-half bounce
+counts changed from 66 to 234, 351 to 231 and 259 to 44 respectively as
+serve power rose. The aggregate fell from 676 to 509. The single-serve
+improvement did not generalize. No change was made to the engine or
+the default rubber coefficients. Next, test shallow tangent re-entry.

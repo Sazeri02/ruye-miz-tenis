@@ -239,6 +239,8 @@ struct Sweep {
 struct Recoil {
     Vec impulse, deltaVelocity, deltaOmega;
     Vec tangential{};
+    double normalImpulse{};
+    bool limited{};
 };
 
 Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double vn,
@@ -258,12 +260,17 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double 
         const Vec tangent = j-n*dot(j,n);
         return j*(1/mass+1/m)+tangent*(1.5/mass)+cross(spin(j),arm);
     };
-    const Vec compression = n*(-vn/dot(n,response(n)));
+    const double normalLoad = -vn/dot(n,response(n));
+    const Vec compression = n*normalLoad;
     const Vec bounce = compression*(1+restitution);
     // With no traction the entire impulse is fixed by the normal
     // constraint. The tangential solve cannot affect the result.
-    if (friction==0 || grip==0)
-        return {bounce,bounce*(-1/m),spin(bounce)*(-1)};
+    const double normalBounce = normalLoad*(1+restitution);
+    if (friction==0 || grip==0) {
+        const Vec remaining = rel+response(compression);
+        return {bounce,bounce*(-1/m),spin(bounce)*(-1),{},normalBounce,
+                grip>0 && norm(cross(n,remaining))>1e-12};
+    }
     const Vec x = response({1,0,0}), y = response({0,1,0}), z = response({0,0,1});
     const double det = dot(x,cross(y,z));
     const Vec stop = Vec{dot(rel,cross(y,z)),dot(rel,cross(z,x)),dot(rel,cross(x,y))}*(-1/det);
@@ -278,7 +285,8 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double 
     const double cap = friction*dot(n,bounce);
     const double scale = demand>cap ? cap/demand : 1;
     const Vec j = bounce+brake*scale;
-    return {j,j*(-1/m),spin(j)*(-1),(brake-n*normalBrake)*scale};
+    return {j,j*(-1/m),spin(j)*(-1),(brake-n*normalBrake)*scale,
+            normalBounce+normalBrake*scale,demand>cap};
 }
 
 inline Contact resolve(const Sweep& path, Sample hit) {
@@ -328,7 +336,10 @@ inline Contact resolve(const Sweep& path, Sample hit) {
         // For a prescribed surface and thin shell I = 2mr²/3 the
         // tangential inverse mass is 2.5/m.
         const double jn = -(1+e)*mass*vn;
-        const double jt = std::min(mu*jn,grip*mass*slipSpeed/2.5);
+        const double demand = grip*mass*slipSpeed/2.5;
+        const double jt = std::min(mu*jn,demand);
+        response.normalImpulse = jn;
+        response.limited = demand>mu*jn;
         response.tangential = slip*(slipSpeed>0 ? -jt/slipSpeed : 0);
         response.impulse = n*jn+response.tangential;
     }
@@ -340,7 +351,8 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     // friction torque, preserving spin exactly when there is no traction.
     out.spin = out.spin + cross(r,response.tangential)*(1.5/(mass*radius*radius));
     return {true,hit.t,side,point,n,surfaceV,impulse,out,weight,
-            response.deltaVelocity,response.deltaOmega};
+            response.deltaVelocity,response.deltaOmega,
+            response.normalImpulse,response.limited};
 }
 
 
@@ -493,6 +505,7 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
         }
     }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
+                     std::isfinite(hit.normalImpulse) && hit.normalImpulse>=0 &&
                      finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
     return hit;
