@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Mesh, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
+  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Mesh, MeshPhysicalMaterial, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
   SkinnedMesh, Uint16BufferAttribute,
 } from 'three';
 import { fixture } from './fixture';
@@ -99,6 +99,15 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   fx.reset();
   expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(false);
   expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(false);
+  fx.resize!(390, 844, 1);
+  render(254);
+  const coated = new MeshPhysicalMaterial({ clearcoat: 0.09 });
+  skin.material = coated;
+  fx.resize!(1280, 720, 1);
+  render(255);
+  expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
+  expect(head.getObjectByName('vfx.skinSweat')).toBeDefined();
+  coated.dispose();
   compact.dispose();
   fx.dispose!();
   expect(head.children).toHaveLength(0);

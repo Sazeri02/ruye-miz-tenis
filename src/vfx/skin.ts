@@ -76,12 +76,21 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   beads.name = 'vfx.skinSweat';
   for (let i = 0; i < count; i++) beads.setMatrixAt(i, samples[i]);
   const head = skin.skeleton.bones[joint];
-  const film = skinFilm(skin, bind, masks);
-  head.add(beads, film);
+  // The high-tier skin already handles the moisture film in its clearcoat.
+  // Leave the broad response to that material and add discrete beads only.
+  const hasCoat = !Array.isArray(skin.material) &&
+    skin.material instanceof MeshPhysicalMaterial && skin.material.clearcoat > 0;
+  const film = hasCoat ? undefined : skinFilm(skin, bind, masks);
+  head.add(beads);
+  if (film) head.add(film);
   beads.visible = false;
   const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
+  function hide() {
+    beads.visible = false;
+    if (film) film.visible = false;
+  }
   function update(frame: EffectsFrame, load: number) {
-    beads.visible = film.visible = false;
+    hide();
     const { camera, height } = frame;
     if (!camera || !height || frame.lowPower || frame.reducedMotion || load < 0.16 || !skin.visible) return;
     head.getWorldPosition(centre);
@@ -95,9 +104,11 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
     if (pixelsPerMetre <= 360) return;
     const onset = MathUtils.smoothstep(load, 0.16, 0.28);
-    const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
-    film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
-    film.visible = true;
+    if (film) {
+      const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
+      film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
+      film.visible = true;
+    }
     if (pixelsPerMetre <= 650) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
@@ -107,15 +118,15 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     beads.visible = true;
   }
   function dispose() {
-    film.removeFromParent();
-    film.geometry.dispose();
-    film.material.dispose();
+    film?.removeFromParent();
+    film?.geometry.dispose();
+    film?.material.dispose();
     beads.removeFromParent();
     beads.dispose();
     beads.geometry.dispose();
     beads.material.dispose();
   }
-  return { update, dispose, hide() { beads.visible = film.visible = false; } };
+  return { update, dispose, hide };
 }
 
 export function athleteDetail(scene: Scene, side: number) {
