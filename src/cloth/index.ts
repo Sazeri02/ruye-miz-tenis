@@ -24,7 +24,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   const scale = mesh.getWorldScale(new Vector3())
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
-  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined)
+  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
     if ('setUsage' in attr) attr.setUsage(DynamicDrawUsage)

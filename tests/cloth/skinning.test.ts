@@ -170,3 +170,40 @@ it('reads the retargeted pose in the same frame and resets when the match clock 
   expect(live).toEqual(neutral)
   studio.dispose!()
 })
+
+it('separates a tight shorts panel from the matching thigh during repeated plants', () => {
+  const scene = new Scene()
+  const leg = new Bone()
+  leg.name = 'rightUpperLeg'
+  scene.add(leg)
+  const skeleton = new Skeleton([leg])
+  function surface(name: string, radius: number) {
+    const g = new CylinderGeometry(radius, radius, 0.2, 20, 8, true)
+    g.translate(-0.12, 0.72, 0.006)
+    const count = g.getAttribute('position').count
+    const w = new Float32Array(4*count)
+    for (let i = 0; i < w.length; i+=4) w[i] = 1
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(w.length), 4))
+    g.setAttribute('skinWeight', new Float32BufferAttribute(w, 4))
+    const mesh = new SkinnedMesh(g)
+    mesh.name = name
+    mesh.bind(skeleton)
+    scene.add(mesh)
+    return mesh
+  }
+  surface('skin', 0.08)
+  const shorts = surface('shorts', 0.079)
+  const studio = createModule({ scene } as StudioContext)
+  let gap = Infinity
+  for (let t = 0; t < 160; t++) {
+    leg.rotation.x = -0.55 + 0.28*Math.sin(t*0.15)
+    leg.position.x = 0.16*Math.sin(t*0.21)
+    studio.frame!({ tick: t*4 } as Snapshot, 1/60, 0)
+    const p = shorts.geometry.getAttribute('position')
+    for (let v = 0; v < p.count; v++) {
+      gap = Math.min(gap, Math.hypot(p.getX(v)+0.12, p.getZ(v)-0.006)-0.08)
+    }
+  }
+  expect(gap).toBeGreaterThan(0.0029)
+  studio.dispose!()
+})

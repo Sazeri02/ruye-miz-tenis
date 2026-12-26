@@ -159,3 +159,19 @@ Omit `frame` to play, set `rate` to change the sampling frequency, or add
 characters and animation when available. The measurement at the bottom
 reports maximum jersey vertex movement in bind space since frame zero.
 It excludes the rigid pose applied by skinning.
+
+12. A 160-frame stress sweep of the right thigh on 67f8731 found 125
+    shorts samples inside an elliptical proxy of the skin between heights
+    0.682 and 0.800 m. Recovered weighted thigh cross sections at bind time
+    and constrained the shorts to outward tangent planes. The same sweep
+    found zero negative samples and a minimum 4.22 mm proxy gap. A separate
+    deliberately tight leg fixture stayed above 2.9 mm. Build and eighteen
+    tests passed. At 520 × 580 the three athlete views retained the garment
+    silhouette. A fine vertical line in the 30° view remained. A ray at
+    pixel (221,480) hit shorts about 21 mm before skin, so that line cannot
+    be attributed to thigh penetration from this evidence. Next, compare
+    rasterization settings and inspect cuff clearance with the latest skin.
+
+The thigh approximation reads the character module's `skin` mesh and
+`leftUpperLeg` / `rightUpperLeg` weight groups. It assumes horizontal
+rings in bind space. Incompatible templates retain fit-normal limits.
