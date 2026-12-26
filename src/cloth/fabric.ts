@@ -17,17 +17,29 @@ export const STEP = 1 / 120
 
 /** One particle for coincident vertices, including UV splits and unindexed triangles. */
 function topology(geometry: BufferGeometry, scale: Vector3) {
-  const map = new Map<string, number>()
+  const map = new Map<number, number>()
   const source = geometry.getAttribute('position')
   const particle = new Uint32Array(source.count)
   const coords: number[] = []
+  const next = new Int32Array(source.count)
   const p = new Vector3()
   for (let i = 0; i < source.count; i++) {
     p.fromBufferAttribute(source, i).multiply(scale)
-    const key = [p.x, p.y, p.z].map(v => Math.round(v * 1e6)).join(',')
-    let index = map.get(key)
-    if (index === undefined) {
-      index = map.size
+    // Select a bucket without allocating an array and string per
+    // vertex. Verify all three quantized coordinates before welding.
+    const x = Math.round(p.x*1e6), y = Math.round(p.y*1e6), z = Math.round(p.z*1e6)
+    const key = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)
+    const head = map.get(key) ?? -1
+    let index = head
+    while (index >= 0) {
+      const j = 3*index
+      if (Math.round(coords[j]*1e6) === x && Math.round(coords[j+1]*1e6) === y &&
+          Math.round(coords[j+2]*1e6) === z) break
+      index = next[index]
+    }
+    if (index < 0) {
+      index = coords.length/3
+      next[index] = head
       map.set(key, index)
       coords.push(p.x, p.y, p.z)
     }

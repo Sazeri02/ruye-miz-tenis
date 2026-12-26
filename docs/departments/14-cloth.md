@@ -343,3 +343,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     The late-mount test verified a fresh scan on the next discovery.
     Build and 35 tests passed, with exact image matches at 17°, 76°
     and 164°. Next, measure allocation cost in the topology builder.
+
+28. Removed per-vertex string and array allocation from seam welding.
+    A numeric bucket selects candidates, with exact micrometre-bin
+    comparisons before sharing a particle. A regression fixture puts
+    two different points in the same bucket. In 36 alternating warm
+    two-player Chromium binds per variant the match median fell from
+    24.8 to 22.1 ms and compact from 14.1 to 13.0 ms. These figures
+    include discovery and one zero-time update. Build and 36 tests
+    passed, with three unchanged textured views. Next, remove
+    repeated edge measurements during fitting.
