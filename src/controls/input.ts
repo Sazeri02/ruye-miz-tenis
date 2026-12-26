@@ -62,6 +62,7 @@ export function shapeAim(x: number, y: number, tuning = defaults): Stick {
 const neutral = () => ({ x: 0, y: 0 });
 const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
+  mx: 0, my: 0, ax: 0, ay: 0,
 });
 const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
 export function isShot(action: Action): action is Shot {
@@ -100,6 +101,7 @@ export class PlayerInput {
 
   private active: Stroke | null = null;
   private pending: Strike | null = null;
+  private axes: (Target & { move: Stick }) | null = null;
 
   constructor(options?: Partial<Tuning>) {
     this.tuning = Object.freeze(settings(options));
@@ -107,14 +109,29 @@ export class PlayerInput {
 
   analog(source: Source, move: Stick, aim: Stick, trim = 0) {
     const device = this.devices[source];
-    device.move = shapeStick(move.x, move.y, this.tuning);
-    device.aim = shapeAim(aim.x, aim.y, this.tuning);
-    device.trim = clamp(trim);
+    // Physical devices often report identical readings on several simulation ticks.
+    if (device.mx !== move.x || device.my !== move.y) {
+      device.mx = move.x;
+      device.my = move.y;
+      device.move = shapeStick(move.x, move.y, this.tuning);
+      this.axes = null;
+    }
+    if (device.ax !== aim.x || device.ay !== aim.y) {
+      device.ax = aim.x;
+      device.ay = aim.y;
+      device.aim = shapeAim(aim.x, aim.y, this.tuning);
+      this.axes = null;
+    }
+    if (device.trim !== trim) {
+      device.trim = clamp(trim);
+      this.axes = null;
+    }
   }
 
   /** IDs identify physical buttons, so multiple bindings can share one action. */
   button(source: Source, id: string, action: Action, down: boolean, time: number) {
     if (!Number.isFinite(time)) return;
+    this.axes = null;
     const keys = this.devices[source].keys;
     if (down) {
       if (keys.has(id)) return;
@@ -134,6 +151,7 @@ export class PlayerInput {
 
   /** Aborted gestures, focus loss and disconnection must never count as releases. */
   cancel(source?: Source) {
+    this.axes = null;
     if (source) this.devices[source] = channel();
     else this.devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
     if (!source || this.active?.source === source) this.active = null;
@@ -147,6 +165,7 @@ export class PlayerInput {
   }
 
   private controls() {
+    if (this.axes) return this.axes;
     const held = new Set<Action>();
     let move = neutral(), aim = neutral(), trim = 0;
     for (const device of Object.values(this.devices)) {
@@ -162,7 +181,8 @@ export class PlayerInput {
     if (ax || ay) aim = { x: ax, y: ay };
     trim = axis('topspin', 'backspin') || trim;
     const range = (1 - this.tuning.margin) * (held.has('precision') ? 0.5 : 1);
-    return { move, aim: { x: aim.x * range, y: aim.y * range }, trim };
+    this.axes = { move, aim: { x: aim.x * range, y: aim.y * range }, trim };
+    return this.axes;
   }
 
   private charge(stroke: Stroke, time: number) {
@@ -184,7 +204,7 @@ export class PlayerInput {
       if (time - this.pending.time > this.deadline(this.pending)) this.counters.expired++;
       else this.counters.superseded++;
     }
-    this.pending = { shot: stroke.shot, source: stroke.source, aim, trim,
+    this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim,
       time, power: this.charge(stroke, time) };
   }
 
@@ -200,7 +220,8 @@ export class PlayerInput {
       } else this.counters.expired++;
       this.pending = null;
     }
-    return { ...this.controls(), preparing: this.active?.shot ?? null,
+    const { move, aim, trim } = this.controls();
+    return { move: { ...move }, aim: { ...aim }, trim, preparing: this.active?.shot ?? null,
       charge: this.active ? this.charge(this.active, time) : 0, strike };
   }
 }

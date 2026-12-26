@@ -50,3 +50,9 @@ Cross-branch check with architecture f2385f6, engine 7359e64, ball c132d71, padd
 ### Iteration 7
 
 The integration test with `DROP_FRAMES=1` reproduced missing service at 111.4 ms after Space release. Keep the 75 ms rally limit, and give pre-toss initiation a separate 250 ms limit via `serveBufferMs`. Focus loss, phase invalidation and supersession still cancel. With UI b8c4ac7 in the same composite, delayed and normal entry runs each produced exactly one backspin serve in Wasm at ages 103.5 ms and 42.4 ms respectively. Twenty-seven Vitest cases passed, including deadline boundaries and rejection of the equivalent delayed rally strike. Build and Chromium fixture passed. Next profile the steady 240 Hz polling path and test event timing under repeated unchanged inputs.
+
+### Iteration 8
+
+At ea9db28 changing a sampled movement vector altered the next tick. Cache unchanged axes internally and return isolated snapshots, including at release. Repeat `python tests/controls/poll.py` against Vite. Across two Chromium runs, median idle computation dropped from 0.447–0.583 to 0.230–0.270 microseconds per synthetic poll. Movement timings overlapped and checksums matched. This excludes OS and display latency.
+
+28 unit tests, build and fixture passed. Updated isolated overlay to architecture cd4afab and engine cb1ad35. 34 tests, release and browser passed with the new paused loop. Space reached serve at tick 132, paddle at 227, CPU return at 438 and CPU point at 661 with no human return. A separate 90-service test found all 45 deep/short pairs produced identical events. The engine consumes aimX but currently ignores aimZ. Next quantify depth control and coordinate any engine-side changes with architecture.

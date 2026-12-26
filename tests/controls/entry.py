@@ -56,12 +56,22 @@ with sync_playwright() as pw:
     assert moved > 0
     p.keyboard.press("Escape")
     p.locator("dialog[open]").wait_for()
-    advance()
+    # Older hosts continue stepping under the menu. Newer hosts pause simulation.
+    paused = p.locator("canvas[data-tick]").get_attribute("data-paused") == "true"
+    def advance_menu():
+        if paused:
+            p.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        else:
+            advance()
+    advance_menu()
     p.evaluate("window.start=calls.length; pad.axes=[-1,0,0,0]; pad.buttons[5]={pressed:true,value:1}")
-    advance()
+    advance_menu()
     p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
-    advance()
-    assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
+    advance_menu()
+    if paused:
+        assert p.evaluate("calls.length === start")
+    else:
+        assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
     p.keyboard.press("Escape")
     advance()
     p.evaluate("window.start=calls.length")

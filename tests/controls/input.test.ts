@@ -107,3 +107,18 @@ it('drops illegal preparation and strike power while retaining valid movement', 
   end(91);
   expect(commandFor(p.sample(92), rally)).toMatchObject({ power: 0, serve: false, moveX: -1 });
 });
+
+it('isolates sampled vectors from callers and live device objects', () => {
+  const p = new PlayerInput();
+  const raw = { x: 1, y: 0 };
+  p.analog('touch', raw, raw);
+  const intent = p.sample(1);
+  intent.move.x = 0;
+  intent.aim.x = 0;
+  expect(p.sample(2)).toMatchObject({ move: { x: 1 }, aim: { x: 0.88 } });
+  raw.x = -1;
+  p.analog('touch', raw, raw);
+  expect(p.sample(3)).toMatchObject({ move: { x: -1 }, aim: { x: -0.88 } });
+  p.cancel('touch');
+  expect(p.sample(4)).toMatchObject({ move: { x: 0 }, aim: { x: 0 } });
+});
