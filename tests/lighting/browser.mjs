@@ -21,7 +21,7 @@ try {
   async function sample(width, view) {
     await page.setViewportSize({ width, height: width * 9 / 16 })
     await page.goto(server.resolvedUrls.local[0] + 'tests/lighting/court.html?view=' + view)
-    await page.waitForSelector('canvas[data-meter]')
+    await page.waitForSelector(view === 'restore' ? 'canvas[data-frames]' : 'canvas[data-meter]')
     const data = await page.locator('canvas').evaluate(c => ({ ...c.dataset }))
     const profile = new URLSearchParams('view=' + view).get('render')
     const mapped = profile ? profile !== 'low' : width >= 720
@@ -29,7 +29,18 @@ try {
     assert.equal(data.shadow, String(mapped))
     assert.equal(data.probe, String(mapped))
     assert.equal(Number(data.shadowSize), mapped ? high ? 2048 : 1024 : 0)
-    if (data.frames) {
+    if (view === 'restore') {
+      const { frames, disposed } = JSON.parse(data.frames)
+      assert.equal(disposed, 0)
+      assert.equal(frames.length, 3)
+      for (const [index, f] of frames.entries()) {
+        assert.equal(f.lostMap, index > 0)
+        assert.equal(f.error, 0)
+        assert.equal(f.textures, frames[0].textures)
+        assert.equal(f.shadow, 1024)
+        assert.deepEqual(f.display, frames[0].display)
+      }
+    } else if (data.frames) {
       const frames = JSON.parse(data.frames)
       assert.deepEqual(frames.map(f => f.map), [1024, 0, 1024, 0])
       assert(frames.every(f => f.casting === f.enabled))
@@ -81,6 +92,7 @@ try {
     assert(luma(ball) > luma(table) + 65)
   }
   await sample(960, 'switch')
+  await sample(960, 'restore')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

@@ -336,3 +336,26 @@ it('releases depth and strengthens contact shading when shadow rendering stops',
   expect(table()).toBe(mapped)
   rig.dispose!()
 })
+
+it('releases only owned GPU resources on loss and removes the listener on teardown', () => {
+  const { ctx, scene } = fixture(960)
+  const events = new EventTarget()
+  Object.assign(ctx.canvas, {
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  })
+  const borrowed = new Texture()
+  scene.environment = borrowed
+  let releases = 0
+  borrowed.addEventListener('dispose', () => { releases++ })
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  contacts.geometry.addEventListener('dispose', () => { releases++ })
+  events.dispatchEvent(new Event('webglcontextlost'))
+  expect(releases).toBe(1)
+  expect(scene.environment).toBe(borrowed)
+  rig.dispose!()
+  events.dispatchEvent(new Event('webglcontextlost'))
+  expect(releases).toBe(2)
+  expect(scene.environment).toBe(borrowed)
+})

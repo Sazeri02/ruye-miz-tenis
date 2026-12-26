@@ -180,3 +180,31 @@ if (mode === 'switch') {
   })
   canvas.dataset.frames = JSON.stringify(frames)
 }
+if (mode === 'restore') {
+  const ext = gl.getExtension('WEBGL_lose_context')!
+  const key = scene.getObjectByName('Court key') as import('three').SpotLight
+  const frames: unknown[] = []
+  let lostMap = false
+  const read = () => ({
+    display: sample(0.35, top, 0.85), shadow: key.shadow.map?.width,
+    textures: renderer.info.memory.textures, error: gl.getError(), lostMap,
+  })
+  frames.push(read())
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault()
+    lostMap = !key.shadow.map
+    requestAnimationFrame(() => ext.restoreContext())
+  })
+  canvas.addEventListener('webglcontextrestored', () => {
+    lighting.resize?.(innerWidth, innerHeight, 1)
+    lighting.frame?.(state, 1 / 60, 0)
+    present()
+    frames.push(read())
+    if (frames.length < 3) requestAnimationFrame(() => ext.loseContext())
+    else {
+      lighting.dispose?.()
+      canvas.dataset.frames = JSON.stringify({ frames, disposed: gl.getError() })
+    }
+  })
+  ext.loseContext()
+}

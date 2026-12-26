@@ -106,6 +106,17 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     sky.groundColor.copy(palette.bounce).multiplyScalar(scene.environment ? 1 : 0.61)
     sky.intensity = scene.environment ? 1.12 : 2.64
   }
+  // WebGL handles belong to a single context. Dispose while Three still
+  // references the lost context. CPU-side geometry, materials and probe pixels
+  // survive and Three uploads them again on the first restored frame.
+  function lost() {
+    key.shadow.map?.dispose()
+    key.shadow.map = null
+    contacts.dispose()
+    releaseCeiling()
+    probe?.dispose()
+  }
+  canvas.addEventListener?.('webglcontextlost', lost)
   resize(canvas.clientWidth || canvas.width || 1)
   return {
     resize,
@@ -117,6 +128,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     dispose() {
       if (disposed) return
       disposed = true
+      canvas.removeEventListener?.('webglcontextlost', lost)
       rig.removeFromParent()
       key.dispose()
       fill.dispose()
