@@ -58,3 +58,13 @@ fell to 69/2,048 (3.37%). The two skewed samples detected 1,934/2,048 and
 1,949/2,048 mismatches, both above 80%, with zero reversed suggestions.
 22 tests, production build and Chromium adapter checks passed. See docs/design
 for the reproduction command. Next, test drill criteria for unintended shortcuts.
+
+## 6 · Require an actual change of direction
+
+At b794303 aiming at a single corner for every attempt passed the switch drill.
+Reproduced the false pass, then required two hits per corner and a consecutive
+pair on opposite sides. Kept the five-hit goal and added a corrective cue.
+Across all 1,024 binary result patterns per hand, passing patterns fell from
+638 to 574. Neither fixed corner passed for either hand. All 24 tests, build
+and 30-return Chromium check passed. The studio app does not yet load modules.
+Next, validate the hook with the native event path as integration becomes available.

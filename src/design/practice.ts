@@ -41,6 +41,7 @@ export function insideTarget(target: Target, x: number, z: number) {
 export function createPractice(drill: Drill, hand: DesignSettings['handedness']) {
   const results: Result[] = []
   const observer = createReturnObserver()
+  const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
   const target = () => practiceTarget(drill, results.length, hand)
 
   function observe(event: StudioEvent): Result | undefined {
@@ -50,6 +51,10 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
     const result = outcome.kind === 'landed'
       ? insideTarget(target(), outcome.x, outcome.z) ? 'target' : 'outside'
       : outcome.kind
+    if (result === 'target' && drill === 'switch') {
+      corners[target().minX > 0 ? 'right' : 'left']++
+      if (results.at(-1) === 'target') corners.changes++
+    }
     results.push(result)
     return result
   }
@@ -58,9 +63,13 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
     const hits = results.filter(x => x === 'target').length
     const complete = results.length === blockSize
     const plan = plans[drill]
+    const alternated = Math.min(corners.left, corners.right) >= corners.minimumEach && corners.changes > 0
+    const needsSwitch = drill === 'switch' && !alternated
     return {
       drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
-      complete, passed: complete && hits >= plan.goal,
+      complete, passed: complete && hits >= plan.goal && !needsSwitch,
+      corners: drill === 'switch' ? { ...corners } : null,
+      needsSwitch,
       target: complete ? null : target(),
     }
   }

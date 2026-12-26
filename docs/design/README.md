@@ -38,8 +38,8 @@ the first bounce after the near player's stroke. Use world coordinates in metres
 for the returned target. No visible target is necessary if guidance is off.
 Each block has ten chances. Depth needs seven hits in the deep central zone.
 Touch needs six first bounces within 48 cm of the net. Switch needs five deep
-alternating corners and mirrors the starting side for left-handed players.
-A switch miss still advances the target. These drills test placement only.
+alternating corner hits, at least two per side and at least one pair of consecutive
+hits. Mirror the starting side for left-handed players. A switch miss still advances the target. These drills test placement only.
 
 ## A practice session
 

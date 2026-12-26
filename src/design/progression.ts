@@ -22,6 +22,8 @@ interface CompletedBlock {
   drill: Drill
   hits: number
   passed: boolean
+  needsSwitch: boolean
+  goal: number
   results: readonly Result[]
 }
 
@@ -46,7 +48,9 @@ export function createProgression() {
       .reduce((a, b) => errors[a] >= errors[b] ? a : b)
     const next = drills.find(item => !card(level, item).mastered)
     const recommendation = !passed || !mastered ? drill : next ?? null
-    const cue = !passed ? tips[mainError]
+    const cue = block.needsSwitch && hits >= block.goal
+      ? 'Hit each corner twice and link two consecutive targets.'
+      : !passed ? tips[mainError]
       : !mastered ? 'Repeat the block to confirm consistency.'
       : next ? 'Take the same control into the next drill.'
       : 'Try a match to test all three placements under pressure.'

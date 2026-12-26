@@ -165,3 +165,43 @@ test('six successful blocks lead to match recommendation without input or score 
   expect(api.read().review).toBeNull()
   expect(api.read().progress[0].blocks).toBe(3)
 })
+
+test('repeating a single corner cannot pass switch even at the raw goal', () => {
+  for (const handedness of ['left', 'right']) for (const x of [-0.38, 0.38]) {
+    const { api, returnBall, read } = session()
+    api.configure({ handedness }, 'switch')
+    for (let i = 0; i < 10; i++) returnBall(-1.1, x)
+    expect(read().hits).toBe(5)
+    expect(read().passed).toBe(false)
+    expect(api.read().review?.cue).toMatch(/corner/)
+  }
+})
+
+test('all 1,024 hit patterns have symmetric results and require a linked pair', () => {
+  let before = 0
+  let after = 0
+  for (let bits = 0; bits < 1024; bits++) {
+    const { api, returnBall, read } = session()
+    for (const handedness of ['right', 'left']) {
+      api.configure({ handedness }, 'switch')
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? 1 : -1
+        const x = side * (handedness === 'left' ? -0.4 : 0.4)
+        returnBall(-1.1, bits & (1 << i) ? x : 0)
+      }
+      const { hits, goal, passed, corners } = read()
+      const left = corners!.left
+      const right = corners!.right
+      expect(left + right).toBe(hits)
+      expect(passed).toBe(hits >= goal && Math.min(left, right) >= 2 && (bits & (bits >> 1)) !== 0)
+      if (handedness === 'right') {
+        if (hits >= goal) before++
+        if (passed) after++
+      }
+    }
+  }
+  console.info({ before, after })
+  expect(before).toBe(638)
+  expect(after).toBeGreaterThan(500)
+  expect(after).toBeLessThan(before)
+})

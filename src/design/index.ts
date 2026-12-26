@@ -1,4 +1,4 @@
-import type { StudioContext, StudioEvent, StudioModule } from '../contracts'
+import type { Snapshot, StudioContext, StudioEvent, StudioModule } from '../contracts'
 import { opponentTuning, resolveSettings } from './balance'
 import { createMatchReview } from './match'
 import { createProgression } from './progression'
@@ -27,7 +27,7 @@ export function createModule(ctx: StudioContext) {
       settings = resolveSettings(raw, drill !== undefined)
       practice = drill ? createPractice(drill, settings.handedness) : undefined
     },
-    event(event: StudioEvent) {
+    event(event: StudioEvent, _state?: Snapshot) {
       if (!practice) return match.observe(event)
       if (!practice.observe(event)) return
       const block = practice.read()
