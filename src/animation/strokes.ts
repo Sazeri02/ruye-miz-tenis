@@ -39,7 +39,8 @@ export class Motion {
   toss = 0
   #previous = [0, 0, 0, 0, 0]
   #transition = -Infinity
-  #commanded = false
+  #commandImpact = -Infinity
+  #confirmed = false
   #receiving = false
   #observed = 0
   #blendDuration = 0.055
@@ -79,7 +80,8 @@ export class Motion {
   }
 
   cue(stroke: Stroke, impactTick: number, nowTick: number, commanded = false) {
-    this.#commanded = commanded
+    this.#commandImpact = commanded ? impactTick : -Infinity
+    this.#confirmed = false
     this.#receiving = false
     this.#previous[0] = this.yaw
     this.#previous[1] = this.shift
@@ -92,8 +94,22 @@ export class Motion {
     this.#transition = nowTick
   }
 
+  confirm(stroke: Stroke, tick: number) {
+    if (
+      this.stroke === stroke &&
+      Number.isFinite(this.#commandImpact) &&
+      tick <= this.#transition + 33
+    ) {
+      // Keep the blend source and its velocity through the impact frame.
+      // Replacing it with the previous displayed pose stalls the trunk.
+      this.impact = tick
+      this.#confirmed = true
+    } else this.cue(stroke, tick, tick)
+  }
+
   reset() {
-    this.#commanded = false
+    this.#commandImpact = -Infinity
+    this.#confirmed = false
     this.#receiving = false
     this.impact = this.#transition = -Infinity
     this.sample(0)
@@ -106,18 +122,25 @@ export class Motion {
     // Ease the torso through the full forward stroke while the ball closes.
     // The offset grows by 12 ticks over 33, keeping the clock monotonic
     // and the last outbound sample inside the ±18 ms strike window.
-    const delay = this.#commanded ? (12 / HZ) * ease((tick - this.#transition) / 33) : 0
-    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed - delay
+    let t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    if (Number.isFinite(this.#commandImpact)) {
+      const predicted = (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / 33)) / HZ
+      const correction = this.#confirmed ? ease(elapsed / 0.075) : 0
+      t = predicted + (elapsed - predicted) * correction
+    }
+    // The stage reports the event immediately. Body weight transfers over
+    // several frames as the motion synchronizes with that authoritative tick.
+    const phase = this.#confirmed ? elapsed : t
     this.stage =
-      t < -lead || t >= end
+      phase < -lead || phase >= end
         ? 'ready'
-        : t < -peak
+        : phase < -peak
           ? 'anticipation'
-          : t < -0.018
+          : phase < -0.018
             ? 'backswing'
-            : t <= 0.018
+            : phase <= 0.018
               ? 'contact'
-              : t < finish
+              : phase < finish
                 ? 'follow-through'
                 : 'recovery'
     const preload = ease((t + lead) / (lead - peak))

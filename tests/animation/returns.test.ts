@@ -39,3 +39,26 @@ it('finishes a missed swing and returns to neutral even without an event', () =>
   expect(animation.rigs[0].motion.stage).toBe('ready')
   expect(animation.rigs[0].motion.yaw).toBe(0)
 })
+
+it.each([438, 442, 445])('retains the incoming angular velocity at hit %i', (hit) => {
+  const { state, animation, frame } = fixture()
+  const { motion } = animation.rigs[0]
+  frame(412)
+  animation.input!(lateReturn(413), state)
+  frame(hit - 2)
+  const first = motion.yaw
+  frame(hit - 1)
+  const before = motion.yaw
+  state.tick = hit
+  animation.event!(
+    { kind: 'paddle', side: 0, tick: hit, position: state.players[0].paddle, speed: 8 },
+    state,
+  )
+  frame(hit)
+  const velocity = motion.yaw - before
+  expect(velocity).toBeLessThan(-0.002)
+  expect(Math.abs(velocity - (before - first))).toBeLessThan(0.003)
+  const at = motion.yaw
+  frame(hit + 1)
+  expect(motion.yaw).toBeLessThan(at)
+})

@@ -76,7 +76,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
         Math.abs(action.impact - event.tick) < HZ * 0.24
           ? action.stroke
           : classify(state.players[event.side], event.side)
-      action.cue(stroke, event.tick, event.tick)
+      action.confirm(stroke, event.tick)
     },
     frame(state, _dt, alpha) {
       advance(state.tick)
