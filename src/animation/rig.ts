@@ -342,13 +342,17 @@ export class PlayerRig {
     this.#balanceHand.rotateTowards(aligned, seek || weight >= 1 ? Math.PI : 22 * dt)
     this.leftArm.end.quaternion.copy(forearm.distal).invert().multiply(this.#balanceHand)
     for (let sign = -1; sign <= 1; sign += 2) {
-      target.copy((sign < 0 ? this.feet.left : this.feet.right).local)
+      const foot = sign < 0 ? this.feet.left : this.feet.right
+      target.copy(foot.local)
+      const sole = this.#rotation
+        .setFromAxisAngle(yAxis, foot.yaw)
+        .multiply(this.#tilt.setFromAxisAngle(xAxis, foot.pitch))
       this.#pole.set(sign * 0.27, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,
         this.hips.position,
         this.hips.quaternion,
-        identity,
+        sole,
       )
     }
     this.root.updateMatrixWorld(true)

@@ -7,6 +7,11 @@ class Foot {
   readonly goal = new Vector3()
   readonly from = new Vector3()
   readonly local = new Vector3()
+  yaw = 0
+  pitch = 0
+  #landing = 0
+  #takeoff = 0
+  #stride = 0
   start = -Infinity
   duration = 0
   swing = false
@@ -14,12 +19,19 @@ class Foot {
   align(root: Vec3, dir: number) {
     this.anchor.set(root.x + dir * this.sign * 0.32, ankleHeight, root.z + dir * this.sign * 0.065)
     this.swing = false
+    this.yaw = -this.sign * 0.14
+    this.pitch = 0
   }
 
   sample(root: Vec3, dir: number, t: number) {
     if (this.swing) {
       const f = Math.min(1, (t - this.start) / this.duration)
-      this.anchor.lerpVectors(this.from, this.goal, f * f * (3 - 2 * f))
+      const weight = f * f * (3 - 2 * f)
+      this.anchor.lerpVectors(this.from, this.goal, weight)
+      this.yaw = this.#takeoff * (1 - weight) + this.#landing * weight
+      // Heel rises first, toe lifts before plant. Bound by the same
+      // clearance envelope as the ankle so neither end clips the court.
+      this.pitch = this.#stride * (f - 0.5) * 0.44 * 16 * f * f * (1 - f) * (1 - f)
       this.anchor.y += 0.048 * 16 * f * f * (1 - f) * (1 - f)
       this.swing = f < 1
     }
@@ -35,6 +47,9 @@ class Foot {
     this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, Math.hypot(vx, vz))))
     this.duration = Math.round(this.duration * HZ) / HZ
     this.from.copy(this.anchor)
+    this.#takeoff = this.yaw
+    this.#landing = -this.sign * (0.14 + Math.min(0.34, Math.max(-0.09, 0.095 * vx * dir * this.sign)))
+    this.#stride = Math.min(1, Math.hypot(vx, vz) / 2)
     this.start = t
     this.swing = true
     const lead = 1.26 * this.duration
