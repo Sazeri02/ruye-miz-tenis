@@ -1,5 +1,5 @@
 import {
-  Group, HemisphereLight, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace,
+  Color, Group, HemisphereLight, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace,
 } from 'three'
 import { TABLE, type StudioContext, type StudioModule } from '../contracts'
 import { ceilingProbe, hangCeiling, height, railX } from './ceiling'
@@ -52,6 +52,10 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   // Keep the broad floor component in the contact pass. A concentrated
   // depth silhouette alone gives the banks a hard point-source edge.
   key.shadow.intensity = 0.56
+  // Warm return from the matte boards fills the shadowed half of faces
+  // without changing upward-facing paint. Mix the same absolute contribution
+  // into the fallback, whose hemisphere also replaces the overhead probe.
+  const boardReturn = new Color(0xffeee0).multiplyScalar(0.56 * 1.12)
   const sky = new HemisphereLight()
   rig.add(key, key.target, fill, fill.target, sky)
   scene.add(rig)
@@ -105,8 +109,9 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     fill.intensity = fillPower * scale
     // Replace lost indirect light even on wide displays lacking HDR support.
     sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
-    sky.groundColor.copy(palette.bounce).multiplyScalar(scene.environment ? 1 : 0.61)
     sky.intensity = scene.environment ? 1.12 : 2.64
+    sky.groundColor.copy(boardReturn).multiplyScalar(1 / sky.intensity)
+      .add(palette.bounce.clone().multiplyScalar(scene.environment ? 1.04 : 0.63))
   }
   // WebGL handles belong to a single context. Dispose while Three still
   // references the lost context. CPU-side geometry, materials and probe pixels

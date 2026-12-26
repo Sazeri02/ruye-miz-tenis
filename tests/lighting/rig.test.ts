@@ -453,3 +453,23 @@ it('derives the board horizon from the mounted symmetric venue and rejects an of
   strip.geometry.dispose()
   strip.material.dispose()
 })
+
+it('balances warm board return independently of overhead paint exposure', () => {
+  const { scene, ctx } = fixture(960)
+  const { bounce } = venuePalette(scene)
+  const rig = createModule(ctx)
+  const sky = scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight
+  const extra = (gain: number) => sky.groundColor.clone()
+    .sub(bounce.clone().multiplyScalar(gain)).multiplyScalar(sky.intensity)
+  const mapped = extra(1.04)
+  expect(mapped.r).toBeGreaterThan(mapped.g)
+  expect(mapped.g).toBeGreaterThan(mapped.b)
+  expect(sky.color.getHex()).toBe(0xe0eeff)
+  rig.resize!(390, 844, 1)
+  const mobile = extra(0.63)
+  expect(mobile.r).toBeCloseTo(mapped.r)
+  expect(mobile.g).toBeCloseTo(mapped.g)
+  expect(mobile.b).toBeCloseTo(mapped.b)
+  expect(sky.color.getHex()).toBe(0xeff6ff)
+  rig.dispose!()
+})
