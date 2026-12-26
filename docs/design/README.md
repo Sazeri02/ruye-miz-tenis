@@ -90,3 +90,12 @@ It deliberately isolates advice from physics and opponent implementation.
 Keep the last 32 points for recent rally feedback. Only the full sample informs
 future difficulty, and the match event closes it. Recheck with real match traces
 for serve bias, rally length, learning effects and differences between controllers.
+
+## Placement diagnosis
+
+For a missed target, measure the larger of the bounce's lateral and depth gaps
+from the marked rectangle. Positive Z is short and positive X is right from
+the near player's view. At completion, return a direction and median distance
+in centimetres only with at least three examples in a strict majority of
+off-target landings. A tie gives no directional claim. Do not confuse missing
+the ball or hitting the net with a measured placement error.

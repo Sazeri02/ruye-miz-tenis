@@ -40,7 +40,7 @@ export function createModule(ctx: StudioContext) {
         practice: practice?.read() ?? null,
         progress: progression.read(settings.difficulty),
         review: review && settings.guidance !== 'off'
-          ? { ...review, errors: { ...review.errors } } : null,
+          ? { ...review, placement: review.placement && { ...review.placement }, errors: { ...review.errors } } : null,
       }
     },
     dispose() {

@@ -1,3 +1,4 @@
+import type { Placement } from './placement'
 import type { Difficulty } from './balance'
 import { drills, type Drill, type Result } from './practice'
 
@@ -23,6 +24,7 @@ interface CompletedBlock {
   hits: number
   passed: boolean
   needsSwitch: boolean
+  placement: Placement | null
   goal: number
   results: readonly Result[]
 }
@@ -50,11 +52,12 @@ export function createProgression() {
     const recommendation = !passed || !mastered ? drill : next ?? null
     const cue = block.needsSwitch && hits >= block.goal
       ? 'Hit each corner twice and link two consecutive targets.'
+      : !passed && mainError === 'outside' && block.placement ? block.placement.cue
       : !passed ? tips[mainError]
       : !mastered ? 'Repeat the block to confirm consistency.'
       : next ? 'Take the same control into the next drill.'
       : 'Try a match to test all three placements under pressure.'
-    return { recommendation, cue, masteredNow: mastered && !previous.mastered, errors }
+    return { recommendation, cue, placement: block.placement, masteredNow: mastered && !previous.mastered, errors }
   }
   function read(level: Difficulty) {
     return drills.map(drill => ({ drill, ...card(level, drill) }))

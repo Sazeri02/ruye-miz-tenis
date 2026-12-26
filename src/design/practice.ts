@@ -1,3 +1,4 @@
+import { createPlacementReview } from './placement'
 import { createReturnObserver } from './return'
 import { TABLE, type StudioEvent } from '../contracts'
 import type { DesignSettings } from './balance'
@@ -41,6 +42,7 @@ export function insideTarget(target: Target, x: number, z: number) {
 export function createPractice(drill: Drill, hand: DesignSettings['handedness']) {
   const results: Result[] = []
   const observer = createReturnObserver()
+  const placement = createPlacementReview()
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
   const target = () => practiceTarget(drill, results.length, hand)
 
@@ -51,6 +53,9 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
     const result = outcome.kind === 'landed'
       ? insideTarget(target(), outcome.x, outcome.z) ? 'target' : 'outside'
       : outcome.kind
+    if (outcome.kind === 'landed' && result === 'outside') {
+      placement.outside(target(), outcome.x, outcome.z)
+    }
     if (result === 'target' && drill === 'switch') {
       corners[target().minX > 0 ? 'right' : 'left']++
       if (results.at(-1) === 'target') corners.changes++
@@ -69,7 +74,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'])
       drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
-      needsSwitch,
+      needsSwitch, placement: complete ? placement.read() : null,
       target: complete ? null : target(),
     }
   }

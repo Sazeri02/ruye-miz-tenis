@@ -205,3 +205,24 @@ test('all 1,024 hit patterns have symmetric results and require a linked pair', 
   expect(after).toBeGreaterThan(500)
   expect(after).toBeLessThan(before)
 })
+
+test.each([
+  ['depth', 0, -0.61, 'short', 20, 9],
+  ['depth', -0.62, -1.1, 'left', 10, 7],
+  ['depth', 0.72, -1.1, 'right', 20, 7],
+  ['touch', 0, -0.73, 'deep', 25, 8],
+] as const)('diagnose repeated %s placement error at x=%d z=%d', (drill, x, z, direction, cm, count) => {
+  const { api, returnBall } = session(drill)
+  for (let i = 0; i < 7; i++) returnBall(z, x)
+  returnBall(-0.01, 0.74)
+  returnBall(-0.02, -0.74)
+  returnBall(-1.36, 0)
+  expect(api.read().review?.placement).toMatchObject({ direction, count, medianCm: cm })
+  expect(api.read().review?.cue).toContain(cm + ' cm')
+})
+
+test('inconsistent misses do not lead to a directional claim', () => {
+  const { api, returnBall } = session()
+  for (let i = 0; i < 10; i++) returnBall(-1, i % 2 ? 0.7 : -0.7)
+  expect(api.read().review?.placement).toBeNull()
+})

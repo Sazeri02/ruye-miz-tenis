@@ -78,3 +78,12 @@ arguments with a test double. After aligning the choices to club, advanced
 source is included in this change. All 25 tests, build and Chromium fixture
 passed. The host must still connect the CPU dispatcher. Next, inspect practice
 difficulty and feedback using less regular placement traces.
+
+## 8 · Diagnose consistent placement errors
+
+At 81fe26b every misplaced return got the same cue. Five new traces initially
+failed. Added dominant-axis gap measurement, a strict-majority check and a median
+for resistance to outliers. Synthetic blocks recovered short, left, right and
+deep offsets of 20, 10, 20 and 25 cm respectively. A left/right tie returned
+no diagnosis. All 30 tests, production build and Chromium checks passed, including
+a 23 cm short block. Next, assess short-feed versus deep-feed recommendations.
