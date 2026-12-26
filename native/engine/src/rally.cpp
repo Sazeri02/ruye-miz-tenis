@@ -192,6 +192,13 @@ void returns(Components& c, Snapshot& s) {
                                             - .020*(shot.power - .4), -.025, .033);
             pitch = .08*push - .027 + .002*depth - .050*shot.spin + reach
                     + std::clamp((1.03 - target.y)*.19, -.04, .04);
+            // Open the face for a steeply descending approach. On a
+            // push the existing open-face preparation supplies part
+            // of this correction. A rising ball needs no extra lift.
+            const double drive = std::clamp((shot.spin + .10)/.50, 0., 1.);
+            const double fall = std::max(0., -stroke.rise);
+            pitch += drive*std::min(.075, .053*fall)
+                   + push*std::clamp(.048*(fall - 1.26), 0., .055);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
         }

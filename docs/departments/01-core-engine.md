@@ -591,3 +591,25 @@ All 45 controls spin pairs reversed. Zero parity error over 2,400
 frames. No grip misses in the unchanged QA test or three extra short
 traces across the same three widths. Space served at 161, point 686.
 Next, inspect the real keyboard short request through the live bridge.
+
+## Service cycle 12 — descent and first contact
+
+Synced main a079f7d. The new movement, grip, rules, ball and animation
+modules changed the traces. On the previous integration the late wide
+swing differed by 165 mm at tick 419. The updated peers passed the
+unchanged eight joint view and grip tests. No tolerance changes.
+
+Added an independent 576-case release sweep and a second disjoint set.
+These use the same keyboard depth bias, three spins, three lateral aims,
+eight depth and charge combinations and eight seeds per set. In local
+native measurements main achieved 220 and 210 clean first responses.
+Cycle 11 achieved 342 and 327. Replaying committed swings at varied
+blade angles showed a steep descent still sent the ball into the net.
+Open the face with the committed drop speed, with less assistance for
+a push which starts open. No post-contact adjustment.
+
+The release and native probe counted 522/576 and 503/576, including
+72/72 at the lightest short setting on both. The moving sweep reported
+922/945 clean replies, parity was exact for 2,400 frames and all eight
+joint QA tests passed. Chromium Space reached a point at 688. Next,
+reduce long replies on rising drives.
