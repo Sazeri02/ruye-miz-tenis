@@ -15,16 +15,27 @@ using namespace tt;
 struct Results {
     unsigned landedReceive{}, raw{}, struck{}, landed{}, missed{}, calls{};
     unsigned beforeInput{}, afterInput{}, withoutInput{};
+    unsigned added{}, changed{}, identical{}, lost{};
     unsigned first = UINT32_MAX, last = 0;
 };
 
-void play(unsigned seed, unsigned swing, Results& row) {
+struct Reply {
+    unsigned tick{};
+    Vec3 velocity{};
+    bool sameAs(const Reply& other) const {
+        return tick == other.tick && velocity.x == other.velocity.x &&
+               velocity.y == other.velocity.y && velocity.z == other.velocity.z;
+    }
+};
+
+Reply play(unsigned seed, unsigned swing, Results& row, Reply idle) {
     Snapshot state{};
     engine::Components world;
     engine::initialize(state, world, seed);
     REQUIRE(state.server == 0);
     bool touched = false;
-    unsigned third = 0;
+    Reply reply;
+    auto& third = reply.tick;
     for (unsigned tick = 1; tick <= 8 * Hz; ++tick) {
         InputCommand command{};
         command.serve = tick == 1;
@@ -49,11 +60,24 @@ void play(unsigned seed, unsigned swing, Results& row) {
             }
             REQUIRE(blade);
             third = tick;
+            reply.velocity = state.ball.velocity;
         }
         if (r.end != state.tick) continue;
         REQUIRE(match::rulingMatches(r, state, events));
         ++row.calls;
         if (r.call == match::Call::Point) {
+            // Compare the same seed without a swing. The command
+            // cannot change any stroke that already happened.
+            if (swing) {
+                if ((third && third < swing) || (idle.tick && idle.tick < swing))
+                    REQUIRE(reply.sameAs(idle));
+                if (third && !idle.tick) ++row.added;
+                if (!third && idle.tick) ++row.lost;
+                if (third && idle.tick) {
+                    if (reply.sameAs(idle)) ++row.identical;
+                    else ++row.changed;
+                }
+            }
             row.raw += touched;
             REQUIRE(bool(third) == (r.strokes >= 3));
             if (third) {
@@ -77,18 +101,25 @@ void play(unsigned seed, unsigned swing, Results& row) {
                 ++row.missed;
             }
         }
-        return;
+        return reply;
     }
     REQUIRE(false);
 }
 
 int main() {
-    for (unsigned swing : {395, 0, 370, 380, 390, 400, 410, 420, 430, 440, 450}) {
+    Reply idle[64]{};
+    for (unsigned swing : {0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450}) {
         Results row;
-        for (unsigned seed = 0; seed < 128; seed += 2) play(seed, swing, row);
+        for (unsigned i = 0; i < 64; ++i) {
+            const auto result = play(2 * i, swing, row, idle[i]);
+            if (!swing) idle[i] = result;
+        }
         std::printf("command=%u calls=%u received=%u touches=%u approved=%u landed=%u "
-                    "misses=%u bounce=%u..%u earlier=%u on_or_after=%u no_input=%u\n", swing, row.calls, row.landedReceive, row.raw,
+                    "misses=%u bounce=%u..%u earlier=%u on_or_after=%u no_input=%u "
+                    "added=%u changed=%u same=%u lost=%u\n",
+                    swing, row.calls, row.landedReceive, row.raw,
                     row.struck, row.landed, row.missed, row.landedReceive ? row.first : 0, row.last,
-                    row.beforeInput, row.afterInput, row.withoutInput);
+                    row.beforeInput, row.afterInput, row.withoutInput,
+                    row.added, row.changed, row.identical, row.lost);
     }
 }
