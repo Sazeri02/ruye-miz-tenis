@@ -97,10 +97,22 @@ export class BroadcastRig {
             const left = 0.5 + viewX / (2 * viewZ * camera.aspect * tangent)
             const reserve = Math.atan((2 * shoeLimit(cue.score, left) - 1) * tangent)
             tilt = Math.max(tilt, foot - reserve - normal)
+            if (cue.score && cue.score.bottom < 0.5) {
+              // A top-mounted board can hide the face on a retreat toward
+              // the far sideline. Bound the pitch with the far crown.
+              const far = (side * position.x - 0.46) * along + (side * position.z + 0.22) * across
+              const crown = Math.atan2(eye.y - position.y - 1.9, 12 - far)
+              const top = Math.min(0.44, cue.score.bottom + 0.012)
+              const room = Math.atan((1 - 2 * top) * tangent)
+              tilt = Math.min(tilt, crown + room - normal)
+            }
           }
         }
         if (cue.dt !== undefined && cue.dt >= 0) {
-          tilt += Math.max(0, this.extraTilt - tilt) * Math.exp(-cue.dt / 0.36)
+          // Protect immediately, then ease back from either direction.
+          if (Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {
+            tilt += (this.extraTilt - tilt) * Math.exp(-cue.dt / 0.36)
+          }
         }
         this.extraTilt = tilt
         aim.set(0, eye.y - 12 * Math.tan(normal + tilt), 0)

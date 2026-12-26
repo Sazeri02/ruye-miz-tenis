@@ -519,3 +519,20 @@ it('holds the master through footwork when the top or distant score is clear', (
     }
   }
 })
+
+it.each([[568, 320, 90, 215], [740, 320, 111, 287]])(
+  'retains headroom below the upper score on a %i by %i retreat', (width, height, bottom, right) => {
+    const score = { top: 12 / height, bottom: bottom / height, right: right / width }
+    const rig = new BroadcastRig()
+    const subjects = state(1).players
+    for (let i = 0; i <= 100; ++i) {
+      const part = Math.sin(Math.PI * i / 100)
+      const player = subjects[0].position
+      player.x = -2.4 * part
+      player.z = 1.9 + 2 * part
+      const camera = rig.frame({ shot: 'sideline', score, subjects, dt: 1 / 60 }, width / height)
+      const head = new Vector3(player.x - 0.46, 1.9, player.z + 0.22).project(camera)
+      expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0119)
+      expect(Math.abs(head.x)).toBeLessThan(0.901)
+    }
+  })
