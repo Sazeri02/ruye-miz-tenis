@@ -249,12 +249,17 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       lastInputTick = state.tick
       // Only constrain the player's command. Physics and contact remain native.
       const { power, spin, footwork, precision } = active.attributes
-      command.power *= 0.7 + 0.3 * power / 99
+      const drive = 0.7 + 0.3 * power / 99
+      // Preserve control of a touch serve. Native stance and brush use
+      // the requested service depth and a 0.40 power transition.
+      if (command.serve) {
+        if (command.power > .40) command.power = .40 + (command.power - .40) * drive
+      } else command.power *= drive
       command.spin *= 0.7 + 0.3 * spin / 99
       command.moveX *= 0.8 + 0.2 * footwork / 99
       command.moveZ *= 0.8 + 0.2 * footwork / 99
       command.aimX *= 0.85 + 0.15 * precision / 99
-      command.aimZ *= 0.85 + 0.15 * precision / 99
+      if (!command.serve) command.aimZ *= 0.85 + 0.15 * precision / 99
     },
     event(event, snapshot) {
       if (drawBound || !active || !save) return
