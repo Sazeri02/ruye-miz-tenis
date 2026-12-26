@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
+import { fitCourt } from './framing'
 import { calibration } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
@@ -49,6 +50,7 @@ async function boot() {
       const ratio = Math.min(devicePixelRatio, width < 768 ? 1.25 : 2)
       camera.aspect = width / height
       camera.updateProjectionMatrix()
+      if (!factories['../broadcast/index.ts']?.createModule) fitCourt(camera)
       renderer.setPixelRatio(ratio)
       renderer.setSize(width, height)
       for (const m of modules) m.resize?.(width, height, ratio)
