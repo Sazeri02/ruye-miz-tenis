@@ -1,0 +1,178 @@
+// Offline receiving-stroke experiment. This requires an integrated engine checkout.
+#include "engine/engine.hpp"
+#include <cmath>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+
+using namespace tt;
+
+namespace {
+struct World {
+    Snapshot state{};
+    engine::Components components;
+};
+
+struct Trial {
+    int id{};
+    unsigned seed{}, tick{};
+    InputCommand serve{};
+    Vec3 point{};
+    BallState exit{};
+};
+
+std::istream& operator>>(std::istream& in, Vec3& v) {
+    return in >> v.x >> v.y >> v.z;
+}
+
+// Inputs from service.mjs --contact. No extrapolation through ambiguous ticks.
+Trial read(const std::string& line, int last) {
+    std::istringstream in(line);
+    Trial t;
+    t.serve.serve = true;
+    std::string extra;
+    if (!(in >> t.id >> t.seed >> t.serve.aimX >> t.serve.aimZ >> t.serve.power
+             >> t.serve.spin >> t.tick >> t.point >> t.exit.position
+             >> t.exit.velocity >> t.exit.spin) || in >> extra || t.id <= last ||
+        t.tick <= 29 || t.tick > 1200 || t.seed % 2 ||
+        std::abs(t.serve.aimX) > 1 || std::abs(t.serve.aimZ) > 1 ||
+        std::abs(t.serve.spin) > 1 || t.serve.power < 0 || t.serve.power > 1)
+        throw std::runtime_error("Invalid trial");
+    return t;
+}
+
+bool near(Vec3 a, Vec3 b) {
+    return std::hypot(a.x-b.x, a.y-b.y, a.z-b.z) <= 1e-8;
+}
+
+Events step(World& w, InputCommand command = {}) {
+    Events events{};
+    if (!engine::tick(w.state, w.components, command, events))
+        throw std::runtime_error("Native tick rejected");
+    return events;
+}
+
+// Pause just before the opponent's first commitment. Preserve its decision
+// state as well as footwork, time of commitment and aim.
+World prepare(const Trial& t) {
+    World w;
+    engine::initialize(w.state, w.components, t.seed);
+    while (w.state.tick < t.tick) {
+        auto probe = w;
+        const auto emitted = step(probe, w.state.tick == 28 ? t.serve : InputCommand{});
+        if (probe.components.command[1].swing) {
+            if (emitted.count || probe.state.phase != Phase::rally ||
+                probe.state.tick <= probe.components.releaseTick + 103 ||
+                w.components.stroke[1].age || w.components.toss)
+                throw std::runtime_error("Unsupported swing boundary");
+            return w;
+        }
+        w = probe;
+    }
+    throw std::runtime_error("No receiving swing before hit");
+}
+
+// Reproduce only the commitment tick using public native adapters, so a
+// changed command can reach both biomechanics and the blade on that tick.
+void commit(World& w) {
+    auto& c = w.components;
+    const auto before = w.state;
+    auto& s = w.state;
+    Events events{};
+    if (!engine::advance_tick(s, {}, events)) throw std::runtime_error("Invalid clock");
+    c.command[0] = {};
+    c.command[1] = engine::sanitize(c.cpu.step(s));
+    if (!c.command[1].swing) throw std::runtime_error("Missing decision");
+    for (int i = 0; i < 2; ++i) {
+        auto& p = s.players[i];
+        const auto origin = p.position;
+        biomech::step(c.motion[i], p, i, c.command[i], c.split[i]);
+        c.split[i] = false;
+        p.paddle.x += p.position.x - origin.x;
+        p.paddle.z += p.position.z - origin.z;
+    }
+    if (!engine::rally(before, s, c, events) || events.count || !engine::valid(s))
+        throw std::runtime_error("Rejected commitment");
+}
+
+struct Outcome {
+    unsigned tick{};
+    Vec3 point{};
+    BallState exit{};
+    StudioEvent first{};
+};
+
+Outcome observe(World w) {
+    Outcome result;
+    while (w.state.tick < 1200) {
+        const auto events = step(w);
+        for (int i = 0; i < events.count; ++i) {
+            const auto& e = events.items[i];
+            if (!result.tick) {
+                if (e.kind == Kind::table && e.side == 1) continue;
+                if (e.kind != Kind::paddle || e.side != 1 || events.count != 1)
+                    throw std::runtime_error("Expected a single receiver contact");
+                result.tick = e.tick;
+                result.point = e.position;
+                result.exit = w.state.ball;
+            } else {
+                result.first = e;
+                return result;
+            }
+        }
+    }
+    throw std::runtime_error("No first event");
+}
+
+bool matches(const Trial& t, const Outcome& a) {
+    return a.tick == t.tick && near(a.point, t.point) &&
+        near(a.exit.position, t.exit.position) && near(a.exit.velocity, t.exit.velocity)
+        && near(a.exit.spin, t.exit.spin);
+}
+
+const char* name(const StudioEvent& e) {
+    switch (e.kind) {
+        case Kind::table: return e.side ? "own" : "landed";
+        case Kind::net: return "net";
+        case Kind::floor: return "floor";
+        case Kind::paddle: return "blade";
+        default: throw std::runtime_error("Unsupported first event");
+    }
+}
+
+void run(const Trial& t) {
+    auto branch = prepare(t);
+    auto original = branch;
+    step(original);
+    const auto baseline = observe(original);
+    commit(branch);
+    const auto check = observe(branch);
+    if (!matches(t, baseline) || !matches(t, check) ||
+        check.first.tick != baseline.first.tick || check.first.kind != baseline.first.kind ||
+        check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
+        throw std::runtime_error("Control difference");
+    const auto& shot = branch.components.command[1];
+    std::cout << t.id << ',' << branch.state.tick << ',' << shot.power << ',' << shot.spin
+              << ',' << check.tick << ',' << name(check.first) << ',' << check.first.tick << '\n';
+}
+} // namespace
+
+int main() {
+    static_assert(engine::Features == 31, "Requires all gameplay adapters");
+    std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick\n";
+    std::string line;
+    int last = -1;
+    try {
+        while (std::getline(std::cin, line)) {
+            const auto t = read(line, last);
+            last = t.id;
+            run(t);
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "At or after " << last << ": " << e.what() << '\n';
+        return 2;
+    }
+    return !std::cin.eof() || last < 0;
+}

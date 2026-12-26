@@ -487,3 +487,12 @@ All seven events per route matched the replay at each actual release tick,
 with zero position delta. Six service tests and 52 Python tests pass.
 Next, compare later engine changes against these command and placement
 diagnostics before recommending a specific contact adjustment.
+
+## Response test 01 · Preserve the decision boundary
+
+Launch sweeps skipped command and movement physics. Added a single-tick
+adapter path and compared against complete native and WASM runs. All 360
+controls matched through first event. A 1-tick error was rejected. Five
+swings began before the last service bounce, including trial 312. The
+delayed observer lacked the completed bounce in 184 cases. Next, vary
+one command component at a time without changing commitment time.
