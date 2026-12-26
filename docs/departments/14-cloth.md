@@ -304,3 +304,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     posed face reversals in either run. Build and 31 tests passed.
     Next, distinguish open panels and intentional nonuniform UVs
     from the studio's regular closed lofts.
+
+24. The first mapping pass recognized some open and custom panels.
+    Required coincident seam vertices, uniformly authored source
+    coordinates, and a matching fan before adjusting cap wedges.
+    Added regression cases for open panels, custom U and custom V.
+    The 17° and 164° Chromium views retained knit detail and showed
+    no posed face reversals. All 34 tests and build passed. Next,
+    reproduce the textured inspection with an optional materials
+    module through the checked-in test page.

@@ -77,3 +77,15 @@ it('keeps columns straight and evenly spaced on an elliptical torso', () => {
   expect(Math.max(...spacing)/Math.min(...spacing)).toBeLessThan(1.00001)
   kit.dispose()
 })
+
+it.each(['open', 'custom-U', 'custom-V'])('preserves an authored %s panel on the same knit', variant => {
+  const m = panel()
+  const { position, uv } = m.geometry.attributes
+  if (variant === 'open') position.setX(33, 0.04)
+  if (variant === 'custom-U') for (let j = 1; j < uv.count; j += 17) uv.setX(j, 0.08)
+  if (variant === 'custom-V') for (let j = 17; j < 34; j++) uv.setY(j, 0.1)
+  const saved = uv.array.slice()
+  const kit = bindGarment(m, 'jersey')
+  expect(m.geometry.getAttribute('uv').array).toEqual(saved)
+  kit.dispose()
+})
