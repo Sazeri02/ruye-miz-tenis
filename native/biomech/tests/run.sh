@@ -10,3 +10,8 @@ if [ "${WASM:-0}" = 1 ]; then
   em++ "$@" -o build/biomech/test.mjs
   node --input-type=module -e "import test from './build/biomech/test.mjs'; await test()"
 fi
+if [ "${RELEASE:-0}" = 1 ]; then
+  "${CXX:-c++}" -std=c++17 -O2 -ffp-contract=off -Inative \
+    native/biomech/src/locomotion.cpp native/biomech/tests/trace.cpp -o build/biomech/trace
+  node native/biomech/tests/release.mjs
+fi

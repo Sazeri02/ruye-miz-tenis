@@ -190,6 +190,31 @@ void splitFlight() {
   }
 }
 
+void midStepReplay() {
+  PlayerState player = athlete();
+  Motion motion{};
+  for (int i = 0; i < 18; ++i) step(motion, player, 0, {.1}, i == 0);
+  assert(motion.airborne);
+  auto replay = motion;
+  auto copy = player;
+  for (int i = 0; i < 480; ++i) {
+    InputCommand input{};
+    input.moveX = i < 225 ? .6 : -.92;
+    input.moveZ = i % 101 < 60 ? .4 : -.5;
+    input.swing = i == 7 || i == 350;
+    step(motion, player, 0, input);
+    // Interleave another world to detect accidental static controller state.
+    PlayerState other = athlete(-2);
+    Motion spare{};
+    step(spare, other, 1, {-1}, true);
+    step(replay, copy, 0, input);
+    assert(player.position.x == copy.position.x && player.position.z == copy.position.z);
+    assert(motion.support == replay.support && motion.gait == replay.gait);
+    assert(motion.balance == replay.balance && motion.rightLoad == replay.rightLoad);
+    assert(motion.stepPhase == replay.stepPhase && motion.lift == replay.lift);
+  }
+}
+
 void forecastTiming() {
   Motion m{};
   PlayerState p = athlete();
@@ -284,6 +309,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  midStepReplay();
   forecastTiming();
   reachGrid();
   cuesAndReach();

@@ -137,3 +137,16 @@ A neutral 0.55-power serve resulted in paddle events at 96, 306 and 438, then
 a point at 501. The third contact was passive with no swing requested. The
 native explicit swing test also returned the opponent shot. Next, make
 release packet movement and rollback assertions reproducible in this module.
+
+### 9 · Reproducible release parity
+
+The seed and local fixture could pass without checking any movement packets.
+After an integrated `npm run release`, run
+`RELEASE=1 native/biomech/tests/run.sh`. The optional test requires the
+core adapter and ABI v1. It reads the actual starting root, generates a
+native trajectory, then replays its movement and swing inputs through
+the production WASM bridge twice. Both 3,600-tick runs of the cycle 8
+overlay had zero peak position error. A mid-flight checkpoint interleaved
+with an unrelated world also matched through 480 native and WASM ticks.
+Chromium repeated the 120-tick keyboard drive and release. Next, model a
+wide plant after a crossover and a lower stance during retreat.
