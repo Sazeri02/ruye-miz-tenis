@@ -27,6 +27,15 @@ class Pressure(unittest.TestCase):
         self.assertEqual(packets[:3], [(1, 0, 1, 0), (3, 1, 0, 0), (5, 0, 0, 1)])
         self.assertEqual([n for _, _, _, n in packets if n > 1], [2, 2, 3])
 
+    def test_mismatched_award(self):
+        data = match()
+        data["slots"] = [list(row) for row in counts(data)]
+        expected = len(data["slots"])
+        self.assertEqual(pressure([json.dumps(data)])["verified_packets"], expected)
+        data["slots"][-1][3] -= 1
+        with self.assertRaisesRegex(ValueError, "Release packet mismatch"):
+            pressure([json.dumps(data)])
+
     def test_full_packet_and_risk(self):
         data = match()
         final = data["result"][-1]

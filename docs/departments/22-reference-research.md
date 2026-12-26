@@ -859,3 +859,13 @@ covering both failure modes. The native and WASM CSVs matched all
 and peak prefix five. The strict exit was 1. The refactored original
 edge CSV remained byte-identical. Next, compare event accounting
 against actual release packets for the scripted patterns.
+
+## Scoring pressure 06 · Compare recorded and reconstructed packets
+
+Earlier occupancy totals were inferred. Added an optional WASM
+packet recorder with per-tick category checks. The four 128-match
+QA sweeps agreed at all 311,201 populated packets. A deliberately
+removed award was rejected. All four pressure tests passed, and
+the normal no-recorder path reproduced 24 native matches and 20,888
+physical events exactly. Next, rerun the edge and scoring fixtures
+on the next integrated build, with both normal and strict results.

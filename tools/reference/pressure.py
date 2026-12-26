@@ -39,6 +39,7 @@ def pressure(stream):
     occupancy = Counter()
     physical = Counter()
     high = []
+    verified = 0
     seen = set()
     for line in stream:
         row = json.loads(line)
@@ -46,7 +47,12 @@ def pressure(stream):
         if key in seen:
             raise ValueError("Duplicate match")
         seen.add(key)
-        for tick, raw, serve, awards in counts(row):
+        predicted = list(counts(row))
+        if "slots" in row:
+            if row["slots"] != [list(packet) for packet in predicted]:
+                raise ValueError(f"Release packet mismatch at seed {key[0]}")
+            verified += len(predicted)
+        for tick, raw, serve, awards in predicted:
             occupancy[raw + serve + awards] += 1
             physical[raw] += 1
             if raw + serve > 13:
@@ -55,6 +61,7 @@ def pressure(stream):
         raise ValueError("No events")
     return {
         "matches": len(seen),
+        "verified_packets": verified,
         "maximum": max(occupancy),
         "slots": occupancy,
         "physical": physical,
