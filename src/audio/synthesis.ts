@@ -1,7 +1,7 @@
 // Original one-shot models. Render off the hot path at 24 kHz and let Web Audio
 // resample at playback. Frequencies and envelopes are sound-design parameters.
 export const BANK_RATE = 24_000;
-export type Cue = 'racket' | 'rim' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
+export type Cue = 'racket' | 'brush' | 'rim' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
 const TAU = 2 * Math.PI;
 
 export function noise(seed: number): () => number {
@@ -121,13 +121,26 @@ export function audience(seed: number, seconds: number, loop: boolean) {
 
 export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
   const random = noise(seed);
-  const duration = { racket: 0.11, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
+  const duration = { racket: 0.11, brush: 0.044, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
   const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
   switch (cue) {
     case 'table':
     case 'racket':
       impact(out, random, cue === 'racket', hard);
       break;
+    case 'brush': {
+      // Short random slip pulses, softened to avoid a broadband click.
+      for (let i = 0; i < 5; i++) {
+        burst(out, random, 0.0005 + i * (0.0012 + random() * 0.00022),
+              0.0023, 0.49 - i * 0.057, 0.27);
+      }
+      let smooth = 0;
+      for (let i = 0; i < out.length; i++) {
+        smooth += 0.58 * (out[i]! - smooth);
+        out[i] = smooth;
+      }
+      break;
+    }
     case 'rim': {
       // A lighter, sharper component for wood near the rubber perimeter.
       const tune = 1 + random() * 0.038;

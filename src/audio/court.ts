@@ -1,4 +1,4 @@
-import { HZ, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
+import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
 
@@ -12,6 +12,7 @@ export interface Sound {
   room?: number
   hardness?: number
   edge?: number
+  brush?: number
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -78,6 +79,8 @@ export class Court {
   private lastReaction = -Infinity
   private rally = 0
   private incoming = { x: 0, y: 0, z: 0 }
+  private previousSpin = { x: 0, y: 0, z: 0 }
+  private spinTick = -1
   private velocityTick = -1
   private feet = [new Gait(), new Gait()]
 
@@ -85,7 +88,7 @@ export class Court {
     if (tick < this.lastTick) {
       this.feet = [new Gait(), new Gait()]
       this.lastHit = this.lastReaction = -Infinity
-      this.velocityTick = -1
+      this.velocityTick = this.spinTick = -1
       this.rally = 0
     }
     this.lastTick = tick
@@ -111,7 +114,22 @@ export class Court {
     }
     const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
     // Only the first physical event can trust the previous tick's velocity.
-    if (sound && e.kind !== 'let') this.velocityTick = -1
+    if (sound && e.kind !== 'let') {
+      const spin = state.ball?.spin
+      if (this.spinTick >= 0 && this.spinTick === e.tick - 1 && spin &&
+          (e.kind === 'paddle' || e.kind === 'table')) {
+        // Angular impulse is an indicator of tangential traction. A ball
+        // already spinning rapidly without a change should not hiss.
+        const change = Math.hypot(spin.x - this.previousSpin.x,
+          spin.y - this.previousSpin.y, spin.z - this.previousSpin.z)
+        const transfer = change * TABLE.ballRadius
+        if (Number.isFinite(transfer)) {
+          const load = clamp((transfer - 0.3) / 5, 0, 1)
+          if (load > 0) sound.brush = load * (e.kind === 'table' ? 0.38 : 1)
+        }
+      }
+      this.velocityTick = this.spinTick = -1
+    }
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
       const edge = edgeWeight(e.position, state.players?.[e.side])
@@ -138,6 +156,13 @@ export class Court {
       this.incoming.y = state.ball.velocity.y
       this.incoming.z = state.ball.velocity.z
       this.velocityTick = tick
+      const spin = state.ball.spin
+      if (spin) {
+        this.previousSpin.x = spin.x
+        this.previousSpin.y = spin.y
+        this.previousSpin.z = spin.z
+        this.spinTick = tick
+      }
     }
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position

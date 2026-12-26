@@ -50,3 +50,24 @@ it('colours peripheral contacts in the rotated blade plane and tolerates a missi
   expect(rim.rate / core.rate).toBeCloseTo(1.049)
   expect(rim.gain).toBeLessThan(core.gain)
 })
+
+it('uses angular change instead of absolute spin and consumes it only once', () => {
+  function amount(from: number, to: number, kind: StudioEvent['kind'] = 'paddle') {
+    const court = new Court()
+    const previous = before(121, 0.5)
+    const current = before(122, 0)
+    previous.ball.spin = { x: from, y: 0, z: 0 }
+    current.ball.spin = { x: to, y: 0, z: 0 }
+    court.step(previous, () => {})
+    const first = court.event({ ...hit, kind }, current)!
+    expect(court.event(hit, current)?.brush).toBeUndefined()
+    return first.brush ?? 0
+  }
+  expect(amount(380, 380)).toBe(0)
+  expect(amount(380, 379)).toBe(0)
+  expect(amount(-150, 30)).toBeCloseTo(0.66)
+  expect(amount(-150, 30, 'table')).toBeCloseTo(0.66 * 0.38)
+  expect(amount(150, -30)).toBeCloseTo(0.66)
+  expect(amount(-900, 900)).toBe(1)
+  expect(amount(0, NaN)).toBe(0)
+})

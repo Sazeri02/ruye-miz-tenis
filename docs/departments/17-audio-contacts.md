@@ -42,3 +42,15 @@ from 18.2% to 28.0%. The edge was about 3 dB quieter. Invalid or missing
 poses retain the central sound. All 28 audio tests, integrated build and
 a keyboard point passed. Mono audition peak −12.8 dBFS. Next measure the
 effect of the change in surface rotation across an impact.
+
+## 4 · Contact brush
+
+A WASM trace at 0.15 serve power changed the ball spin by about 178 rad/s
+on the first return yet the timbre was identical to no change. Map angular
+change times the ball radius to a short filtered friction layer. The layer
+is silent for constant spin and bounded for extreme changes. Use 38% of
+the paddle amount at the table. A five-level listening sweep gave energy
+centroids of 1939, 1965, 2008, 2086 and 2219 Hz, with only 0.43 dB RMS
+change. Chromium keyboard point and 29 tests passed. Spin change is an
+impulse proxy, not a measured rubber slip speed. Next budget the cold
+synthesis cost for dense exchanges.
