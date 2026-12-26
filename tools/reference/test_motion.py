@@ -31,8 +31,9 @@ def capture(images, *options, pts=None):
                     frame.pts = pts[i]
                 out.mux(stream.encode(frame))
             out.mux(stream.encode())
+        scale = [] if "--broadside-px" in options else ["--diameter", "6"]
         csv_text = run_cli(
-            "track.py", path, "0", str(len(images) - 1), "--diameter", "6", *options
+            "track.py", path, "0", str(len(images) - 1), *scale, *options
         )
         return list(csv.DictReader(io.StringIO(csv_text)))
 
@@ -80,6 +81,19 @@ class MotionTest(unittest.TestCase):
         self.assertEqual(rows[3]["state"], "gap")
         self.assertEqual(rows[3]["u"], "")
         self.assertEqual(rows[4]["u"], "110.0")
+
+    def test_broadcast_scale(self):
+        images = []
+        for i, blur in enumerate([0, 0, 2, 4, 6, 8]):
+            im = np.full((96, 320), 55, np.uint8)
+            cv2.circle(im, (50 + 20 * i, 48), 1, 245, -1)
+            images.append(cv2.blur(im, (blur + 1, 1)))
+        rows = capture(images, "--broadside-px", "201.6")
+        self.assertEqual(
+            [r["u"] for r in rows[1:]], ["70.0", "90.0", "110.0", "130.0", ""]
+        )
+        self.assertEqual([r["thin"] for r in rows[1:]], ["0", "1", "1", "1", ""])
+        self.assertEqual(sum(bool(r["u"]) for r in capture(images)), 1)
 
     def test_slow(self):
         xs = [80, 81, 83, 86, 91, 98, 97, 95, 92, 87, 80]

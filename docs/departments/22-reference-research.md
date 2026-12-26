@@ -193,3 +193,12 @@ and guarded against a long clock gap. Four motion tests pass. The outlier
 and a separate 320 ms gap stayed blank. The next real detection at x = 110
 was available for review. Next, challenge the detector at the observed
 broadcast scale of roughly three pixels per ball.
+
+## Motion review 05 · Broadcast resolution
+
+The reviewed width near 201.6 px implies a diameter around 2.94 px at the
+same depth. In the synthetic five-position small-object sweep a 6 px filter
+retained just one target. Deriving scale from the long edge yielded four
+centres, tagged three one-row footprints and left the longest smear blank.
+Five motion tests pass. The scale needs validation on real ball-frame
+annotations and cannot resolve rotation or unobserved locations.

@@ -212,7 +212,8 @@ def track(path, start, stop, diameter, blur=False, continuity=False):
                     history = [*history[-1:], (pts, fields[:2])]
                 else:
                     history = []
-            yield i, seconds(pts - first), state, len(found), *fields
+            thin = int(min(fields[2:4]) == 1) if fields[0] != "" else None
+            yield i, seconds(pts - first), state, len(found), *fields, thin
             previous = gray
             if i == stop:
                 return
@@ -224,8 +225,12 @@ if __name__ == "__main__":
     parser.add_argument("video", type=Path)
     parser.add_argument("start", type=int, help="First zero-based frame, inclusive")
     parser.add_argument("stop", type=int, help="Final frame, inclusive")
-    parser.add_argument(
-        "--diameter", type=float, required=True, help="Apparent diameter in pixels"
+    scale = parser.add_mutually_exclusive_group(required=True)
+    scale.add_argument("--diameter", type=float, help="Apparent diameter in pixels")
+    scale.add_argument(
+        "--broadside-px",
+        type=float,
+        help="Projected length of a 2.74 m long edge in pixels, broadside only",
     )
     parser.add_argument(
         "--blur",
@@ -238,9 +243,11 @@ if __name__ == "__main__":
         help="Rank multiple candidates over short continuous flights",
     )
     args = parser.parse_args()
+    if args.broadside_px is not None:
+        args.diameter = args.broadside_px * 0.04 / 2.74
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
-        ["frame", "elapsed_s", "state", "count", "u", "v", "w", "h", "area"]
+        ["frame", "elapsed_s", "state", "count", "u", "v", "w", "h", "area", "thin"]
     )
     writer.writerows(
         track(

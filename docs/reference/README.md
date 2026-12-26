@@ -151,3 +151,10 @@ With continuity active, a lone outlier after two measurements is a
 `discontinuity`. An interval over 125 ms following a measurement triggers
 `gap`. Both leave coordinates blank and reset history. Review detections after
 a reset, especially in clutter. A new first detection remains unverified.
+
+For a broadside view, substitute `--broadside-px 201.6` for `--diameter` if
+the 2.74 m long edge measures 201.6 px and is roughly parallel to the image
+plane. This implies about 2.94 px per 40 mm ball at that depth. Perspective
+changes with depth and a diagonal view invalidates the scale. A `thin` value
+of 1 flags a footprint occupying only a single row or column. Such a dot
+provides especially weak evidence. No contour can establish its spin.
