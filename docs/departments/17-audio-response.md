@@ -38,3 +38,16 @@ power in each channel. All 61 audio tests and the build passed. The
 production reaction peaked at 0.083 and kept a +2.21 dB rightward
 bias in its loudest quarter second. Its background still sounded like
 a stationary wash. Next model the changing vowel bands of a cheer.
+
+## 4 · Nonverbal swell
+
+In the main 350–1100 ms window the background had less energy in
+the 360–680 Hz band than the fading crowd. Excite two broad moving
+resonances with the same original noise. Across both stereo banks,
+the main-window share in that band rose from 29.65 and 27.73% to
+46.17 and 43.81%. It fell to 29.28 and 31.43% in the 1.30–2.05 s
+window. No single FFT bin held 1% of the main-window power. The
+production game scheduled one response and had no page errors.
+FFmpeg reported one repeated timestamp in this MediaRecorder capture,
+so use it for audition only. The 61 audio tests and build passed.
+The new swell masks the last few hands. Next separate those attacks.

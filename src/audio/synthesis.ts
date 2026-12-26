@@ -226,6 +226,13 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
       let body = 0;
       let upper = 0;
       let lower = 0;
+      // A loose, nonverbal group swell behind the hands. Excite two
+      // broad, moving formant bands with the existing diffuse noise.
+      // Update the resonances in short blocks, never at game frame rate.
+      const lowPole = Math.exp(-Math.PI * 165 / BANK_RATE);
+      const highPole = Math.exp(-Math.PI * 310 / BANK_RATE);
+      let a = 0, a1 = 0, b = 0, b1 = 0;
+      let lowGain = 0, highGain = 0, swell = 0;
       for (let i = 0; i < out.length; i++) {
         if ((i & 4095) === 4095) yield;
         body += 0.19 * (out[i]! - body);
@@ -233,7 +240,18 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         const t = i / BANK_RATE;
         upper += 0.24 * (body - upper);
         lower += 0.073 * (upper - lower);
-        out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
+        if ((i & 127) === 0) {
+          swell = Math.min(1, t / 0.39) * Math.exp(-1.6 * Math.max(0, t - 0.49));
+          lowGain = 2 * lowPole * Math.cos(TAU * (385 + 160 * swell) / BANK_RATE);
+          highGain = 2 * highPole * Math.cos(TAU * (1040 + 235 * swell) / BANK_RATE);
+        }
+        const voice = lowGain * a - lowPole * lowPole * a1 + (1 - lowPole) * out[i]!;
+        const air = highGain * b - highPole * highPole * b1 + (1 - highPole) * out[i]!;
+        a1 = a;
+        a = voice;
+        b1 = b;
+        b = air;
+        out[i] = 1.12 * (upper - lower) + 0.19 * body + swell * (0.47 * voice + 0.32 * air);
       }
       for (let person = 0; person < 39; person++) {
         yield;
