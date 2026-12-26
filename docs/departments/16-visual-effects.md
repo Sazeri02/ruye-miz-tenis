@@ -95,3 +95,7 @@ Tested on integrated main cf14115 after PR #6 merged. The former world-space shu
 ## Cycle 2 · Clipping invariance
 
 A near-plane change from 0.01 to 0.12 m during a lateral test turned the previous projection's dimensionless depth into a spurious velocity. The silhouette shrank from 64 to 63 px. Reconstruct X and Y with the lens's perspective scale and offset while retaining physical Z. The test now measures 7.5 mm transverse shutter travel at 6 m/s, zero axial travel and 64 px width. The clipped and unchanged camera renders matched byte-for-byte in Chromium. Ten VFX tests and TypeScript passed. Next test abrupt changes of sensor framing during desktop/mobile resize.
+
+## Cycle 3 · Responsive framing
+
+A change in aspect from 0.5 to 1.5 widened an off-axis stationary ball to 65 px. Discarding the obsolete sensor framing on resize brought the ball back to the 61 px stationary reference and removed a redundant draw. Inspected both renders in Chromium and tested mobile, desktop and reduced motion. All eleven tests and TypeScript passed. Next distinguish a lens cut from a smooth change of focal length.

@@ -3,7 +3,7 @@ import type { Motion } from './exposure';
 
 function pose() {
   return {
-    time: -Infinity, view: new Matrix4(), projection: new Matrix4(), eye: new Vector3(), front: new Vector3(),
+    time: -Infinity, aspect: 0, view: new Matrix4(), projection: new Matrix4(), eye: new Vector3(), front: new Vector3(),
     camera: undefined as PerspectiveCamera | undefined,
   };
 }
@@ -26,13 +26,16 @@ export function createCameraMotion() {
     }
     current.time = now;
     current.camera = camera;
+    current.aspect = camera.aspect;
     current.eye.setFromMatrixPosition(camera.matrixWorld);
     current.front.setFromMatrixColumn(camera.matrixWorld, 2);
     current.view.copy(camera.matrixWorldInverse);
     current.projection.copy(camera.projectionMatrix);
     const dt = now - previous.time;
     velocity.copy(ball.velocity);
-    if (camera !== previous.camera || dt <= 0 || dt > 0.05 ||
+    // A resize changes framing instantly even for a completely stationary
+    // subject. Never turn that change into a physical shutter sweep.
+    if (camera !== previous.camera || previous.aspect !== current.aspect || dt <= 0 || dt > 0.05 ||
         previous.eye.distanceToSquared(current.eye) >= 0.16 ||
         previous.front.dot(current.front) <= 0.97 ||
         (current.view.equals(previous.view) && current.projection.equals(previous.projection))) return velocity;
