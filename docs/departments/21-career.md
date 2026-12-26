@@ -265,3 +265,9 @@ A season's earned points and the points still counting toward rank diverge at ro
 Record did not show the past seasons already preserved by the career. Added Season records with current and archived matches, games, titles, points, starting and closing rank and all completed event finishes. The arrow controls retain focus when reaching either end of the archive.
 
 Type checking and all 52 career tests passed. Restored a synthetic 24–0 season followed by a single first-round loss. `node tests/career/season.mjs` switched between 960 and 10 season points, confirming the archived game count of 72–24 and all eight titles. Inspected 1060×760 and 360×640, including the shared paused-desk route on ded20ee with UI 4df6234. The last stop was below the phone viewport and had no directional focus target. Next, make each archived match reachable without a pointer, show the score and compare last season.
+
+### Standings pass 6
+
+The archived list had no focus targets for the off-screen entries. Each event now opens its deciding score and any saved game card, with prior-season comparison when available. The heading avoids repeating the selected year. Only one match is expanded at a time.
+
+52 tests and type checking passed. `node tests/career/season.mjs` on the combined host with ded20ee, 4df6234 and 89f4c17 showed the 1–3 quarterfinal loss and the previous title worth 80 points, for a 70-point decline. Inspected the 1060×760 full court and phone layout. Eight keyboard advances then opened the archived 3–1 Tour Finals win within the phone viewport. Next, verify gamepad input while the newer shared host pauses the court under the desk.

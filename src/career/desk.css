@@ -163,3 +163,15 @@
 .tt-career .season-content .caption { margin-top:6px }
 .tt-career .season-content .skills strong { font-size:20px }
 .tt-career .season-content .meta { flex-wrap:wrap }
+.tt-career .season-content .stops li { display:block;padding:0;min-height:0 }
+.tt-career .season-content .season-stop {
+  display:grid;grid-template-columns:1.6em 1fr auto;align-items:center;gap:5px;
+  padding:8px 1px;border:none;background:none;font-weight:500;
+  text-transform:none;text-align:left;scroll-margin-block:8px;
+}
+.tt-career .season-content .season-stop span { font-size:16px;color:#edf5ff }
+.tt-career .season-content .season-stop:is(:hover,[aria-expanded=true]) span { color:#c3f75a }
+.tt-career .season-content .season-stop:focus { outline-offset:0 }
+.tt-career .event-record { padding:10px 12px;background:#13273e;color:#c4d6ea;font-size:14px }
+.tt-career .event-record strong {font-size:16px}
+.tt-career .event-record p {margin:4px 0 0}
