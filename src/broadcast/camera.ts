@@ -55,6 +55,9 @@ export class BroadcastRig {
   private shoulder = new Vector3()
   private following = false
   private crop = false
+  private lateral = false
+  private left = 0
+  private right = 0
   private up = 0
   private down = 0
   private extraTilt = 0
@@ -66,11 +69,15 @@ export class BroadcastRig {
 
   private fit(point: Vector3, safe: Insets) {
     const { x, y, z } = point.applyMatrix4(this.camera.matrixWorldInverse)
+    if (this.lateral) {
+      this.left = Math.max(this.left, x / z)
+      this.right = Math.max(this.right, x / -z)
+    }
     const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
     if (this.crop) {
       this.up = Math.max(this.up, y / -z)
       this.down = Math.max(this.down, y / z)
-      return Math.abs(x) / (-z * this.camera.aspect * width)
+      return this.lateral ? 0 : Math.abs(x) / (-z * this.camera.aspect * width)
     }
     const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
     return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
@@ -85,6 +92,10 @@ export class BroadcastRig {
     const score = cue.shot === 'wide' || cue.shot === 'approach' || cue.shot === 'follow'
       ? cue.score : undefined
     this.crop = !!score
+    this.left = this.right = 0
+    this.lateral = this.crop && cue.shot === 'wide' && camera.aspect < 1
+    const left = MathUtils.clamp(safe.left, 0, 0.4)
+    const right = MathUtils.clamp(safe.right, 0, 0.4)
     const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
     const eye = camera.position
@@ -160,7 +171,12 @@ export class BroadcastRig {
       case 'wide':
         // With live poses we can stay closer and see the toss above the
         // near shoulder. Keep a long safety master for untracked coverage.
-        if (cue.subjects) eye.set(-1.75 * side, 6.45, 6.18 * side)
+        if (cue.subjects) {
+          // Reduce lateral offset as the display narrows. Otherwise the
+          // diagonal depth of the court consumes most of a phone's width.
+          const offset = MathUtils.lerp(1.1, 1.75, MathUtils.smoothstep(camera.aspect, 0.48, 1))
+          eye.set(-offset * side, 6.45, 6.18 * side)
+        }
         else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
         fov = 24
@@ -290,6 +306,9 @@ export class BroadcastRig {
     }
     // Fit the whole vertical span, allowing the principal point to shift.
     // A symmetric fit wastes space on the side opposite a deep retreat.
+    if (this.lateral) {
+      tangent = Math.max(tangent, (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
+    }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
     if ('subjects' in cue && cue.subjects) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
@@ -317,8 +336,11 @@ export class BroadcastRig {
       const crown = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
       rise = Math.min(0, crown - Math.min(0.47, cue.titleBottom + 0.022))
     }
-    if (rise) {
-      camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
+    const span = 2 * camera.aspect * tangent
+    const shift = this.lateral ? MathUtils.clamp(0,
+      this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
+    if (rise || shift) {
+      camera.setViewOffset(camera.aspect, 1, shift * camera.aspect, rise, camera.aspect, 1)
       shifted.add(camera)
     } else if (shifted.delete(camera)) {
       camera.clearViewOffset()

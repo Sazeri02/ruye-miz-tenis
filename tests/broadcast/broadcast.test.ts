@@ -824,3 +824,20 @@ describe('native review cursor', () => {
     expect(createReviewReplay(read, 1040, { ...point, side: 0 })).toBeUndefined()
   })
 })
+
+it.each([[0, 170], [-1.6, 130], [1.6, 100]])('retains a readable phone table at x=%i m', (dx, min) => {
+  const subjects = state(1).players
+  subjects[0].position = { x: dx, y: 0, z: 1.92 + Math.abs(dx) }
+  const camera = new BroadcastRig().frame({
+    shot: 'wide', subjects, score: { top: 0.04, bottom: 0.15, right: 0.57 },
+  }, 390 / 844)
+  const edge = (x: number) => new Vector3(x, 0.76, 1.37).project(camera).x * 195
+  expect(edge(0.7625) - edge(-0.7625)).toBeGreaterThan(min)
+  for (const { position } of subjects) {
+    for (const x of [-0.46, 0.46]) for (const y of [0, 2]) for (const z of [-0.22, 0.22]) {
+      const corner = new Vector3(x, y, z)
+      const p = corner.add(position).project(camera)
+      expect(Math.abs(p.x)).toBeLessThan(0.901)
+    }
+  }
+})
