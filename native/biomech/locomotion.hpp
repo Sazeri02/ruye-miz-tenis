@@ -18,15 +18,34 @@ struct Motion {
   double stepPhase{};      // [0, 1) within one support interval
   double balance{1};      // 0..1 control available to the stroke
   double rightLoad{.5};   // anatomical right, including on the far side
+  double forefootLoad{.56}; // toe-side fraction of vertical support when grounded
+  double forwardShift{};    // shoulder-centre displacement toward net (m)
+  double shiftVelocity{};   // shoulder travel relative to the root (m/s)
   double compression{};   // metres below neutral pelvis height
+  double compressionVelocity{}; // downward speed relative to the neutral stance (m/s)
   double stanceWidth{.57}; // target separation of foot centres in metres
   int plantTicks{};        // loaded stance retained through a crossover stop
   double lift{};          // ballistic vertical displacement during flight (m)
   bool airborne{};        // no ground force or weight on either foot
   int splitTicks{};
   int strokeTicks{};       // remaining ticks including toss preparation
+  double strokeDrive{};    // forward commitment latched independently of blade side
+  double stepIn{};         // approach carried into a short stroke, 0..1
   double strokeLoad{};     // signed load amplitude latched at commitment
+  bool service{};          // determines when a return may interrupt recovery
 };
+
+// Use before committing an external checkpoint. Invalid controller state
+// resets to neutral on step without discarding a valid world root.
+bool valid(const Motion&) noexcept;
+
+// Fractions of total ground load. A flight tick has four zeros. These
+// are relative weights for consumers, not forces or bone transforms.
+struct Pressure {
+  double leftHeel{}, leftToe{}, rightHeel{}, rightToe{};
+};
+
+Pressure pressure(const Motion&) noexcept;
 
 // side 0 near (+Z), 1 far (-Z). Call once per fixed tick.
 // On opponent impact pass splitCue for one tick. Never modifies paddle or rotation.
@@ -41,7 +60,7 @@ struct Reach {
   Vec3 closest{};    // closest feasible paddle centre along the requested ray
   double effort{};   // ellipsoid radius fraction, >1 means unreachable
   bool reachable{};
-  bool obstructed{}; // straight reach would enter the tabletop footprint below its surface
+  bool obstructed{}; // clipped at the tabletop or limited by edge clearance
 };
 
 Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;

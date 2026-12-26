@@ -223,3 +223,152 @@ the cycle 13 overlay release, 7,200 live samples and 7,200 replay seeks
 passed. Chromium tested 380 sideline ticks down to Z = 0.55 m and X =
 1.0025 m. Next, check whether a short forward step and a braking step
 produce distinguishable forefoot loading.
+
+## Forward balance
+
+### 1 · Short in/out step
+
+At b49c072 the reach extent after 20 ticks differed by only 0.2 mm between
+opposite 55% depth commands. The qualitative short-step and forward-lean
+observation motivates a separate longitudinal transfer model. Estimate
+forefoot loading from signed velocity and acceleration, delay shoulder
+travel and shift the geometric reach origin. At 55 ticks forward extent
+is 0.9901 m versus 0.9212 m on retreat. Forefoot share transitions from
+0.4567 at initial push to 0.8263 under braking. Reverse and mirrored
+samples pass, and neutral recovery is within 0.1 mm by tick 192. Values
+are model responses. GCC, Node WASM, the cycle 13 overlay release, 7,200
+live and replay samples each, and Chromium D/W/A/S passed. Next, check
+the response to rapid direction changes and braking under a short stroke.
+
+### 2 · Short approach and strike
+
+At 248e135 the short stroke carried the shoulders only 15.8 mm forward
+at impact while a no-swing control carried 17.0 mm. Carry positive depth
+momentum through the plant on commitment, decay during recovery and clear
+on withdrawal. In the 25-tick approach, swing at elapsed tick 18 and 0.9
+power, displacement reached 38.2 mm at elapsed tick 35. Retreating before
+follow-through cancelled the remaining commitment. Recovery finished within
+1 mm in both cases. Native, Node WASM, cycle 13 overlay, 7,200 packet and
+seek checks, and Chromium D/W/A/S passed. Next, test switching between
+short strokes and wider counters using the reference timing envelopes.
+
+### 3 · Counter exchange
+
+In a stationary 0.85-power four-counter drill, 4d25b1a maintained a flat
+0.56 toe share and zero shoulder travel throughout. Added a forward
+pressure pulse over preparation, impact and follow-through. Use the
+[reference](../reference/calibration.md) midpoint spacings as a stress
+case, rounded to 163, 101 and 115 ticks. At each contact toe share was
+0.63485 and shoulder travel 13.11 mm. At 16 more ticks travel reached
+23.01 mm, recovering below 1 mm by 72 ticks. This test checks timing
+and direction. The amplitudes remain model choices.
+
+Native and WASM passed. In an overlay of main cf14115, core e7eff58 and
+AI 84634f1 with this module, the engine release checks, 7,200 live and
+7,200 replay comparisons and the Chromium D/W/A/S test passed. Chromium
+Space generated one serve at tick 177 and a point at 673. Next, check
+balance under a heavily loaded stationary shot.
+
+### 4 · Balance reserve under load
+
+A stationary full-power stroke at b073731 retained exactly 1.0 balance.
+Use longitudinal and lateral loading to reduce available control during
+a stroke. Balance now bottoms at 0.9195 and recovers to 0.9995 by elapsed
+tick 200. This exposed a fixture error of 20 nm at tick 86. Its native
+player left the grip at the world origin, then assumed a mirrored player
+for opposite input. The comparison now reads the ready grip and runs both
+drive directions with that grip independently. Peak live error returned
+to zero over 7,200 ticks, including 4,354 sideline ticks. All 7,200
+replay seeks, native and WASM fixtures, Chromium D/W/A/S and the engine
+release suite passed on the cycle 3 overlay. Next, bound shoulder
+acceleration through an abrupt plant and withdrawal.
+
+### 5 · Shoulder inertia
+
+At 82f187c the forward-then-backward stroke trace changed relative
+shoulder velocity at a peak 185.0726 m/s² when the stroke began. Retain
+this velocity across ticks and reserve stopping space near both travel
+limits. In 4,212 native approach, split and withdrawal cases the largest
+acceleration was 32.0000 m/s², the tuning cap. Peak speed was 0.9292 m/s
+and all residual shifts were below 0.1 mm by tick 300.
+Native and WASM tests and the cycle 3 overlay release, replay and
+keyboard checks passed. On the department branch, npm test reported
+154 passes and one skip. The built app entry test passed WebGL2 at
+960 × 540 and 390 × 844, plus pause and reset. This checkout still uses
+the calibration bridge until the core integrates. Next, distinguish
+ground pressure from retained pose values during split flight.
+
+### 6 · Ground contact versus retained posture
+
+At 9b101c1 the side and toe fractions remained nonzero throughout a split
+hop. They describe retained pose and cannot alone indicate ground loads.
+`pressure(motion)` now separates left/right toe and heel shares, using a
+common toe ratio on the two feet, zeroing all four while airborne. The
+stroke balance penalty ignores unsupported weights. A 5,000-tick trace
+measured 4,680 grounded samples summing to one within 1e−12, and 320 flight
+samples summing to zero. This models relative distribution only. GCC,
+WASM, cycle 3 overlay release, replay and Chromium D/W/A/S passed. Next,
+limit the sharp drop in compression on the first braking tick.
+
+### 7 · Vertical continuity
+
+At 32310c4 lateral braking drove a 258.8417 m/s² downward spike in
+pelvis displacement. Track vertical velocity, limit the drop and extension,
+and match the discrete ballistic velocity at takeoff and landing. Across
+201 native and WASM traces the peak was 9.81 m/s² downward and 23 m/s²
+upward. All 1,008 flight ticks matched gravity within 1e−9 m/s². A separate
+five-million-tick native sweep stayed within these limits.
+
+The branch calibration build passed desktop and portrait entry, pause and
+reset, and 2,400 parity frames (no gameplay events). With e7eff58 and
+84634f1, the integrated release matched 2,400 native frames including
+23 events and three points with zero peak error. An earlier comparison
+had run against the previous WASM before compilation finished. Both
+builds completed before the passing rerun. Chromium D/W/A/S, 7,200 live
+and 7,200 seek checks passed. Next, check exact movement and recovery
+against the merged engine once available.
+
+### 8 · Missing targets and damaged movement state
+
+An invalid tracking sample at 710048b moved the player from (−1.75, 3.80)
+almost to (0, 2) after one second. A NaN forefoot share also propagated
+into the reach origin. Stop steering on missing X/Z and expose
+`tt::biomech::valid(motion)` for checkpoint consumers. A damaged state
+resets at the next step, retaining the world root. Invalid queries give
+no reach or support. The engine separately owns checkpoint acceptance.
+The invalid target now gives zero displacement from rest. Thirteen scalar
+corruption cases plus vector, counter and flight-state checks passed.
+Native and WASM fixtures, overlay release and Chromium D/W/A/S passed.
+The integrated 2,400-frame parity test included 23 events and three
+points with zero peak error. Next, quantify any reach discontinuity
+when a moving player crosses the side of the table.
+
+### 9 · Reach continuity at table corners
+
+At 6b0e1d7 a 1 mm target change could move the constrained paddle centre
+341.829 mm when the shoulder ray grazed the corner at target height 0.46 m.
+Cap further travel below the top at seven times the horizontal clearance,
+testing the linear envelope at its breakpoints. The gain is a tuning choice.
+The same sweep now peaked at 3.961 mm, and six heights in both directions
+peaked at 6.130 mm in native and WASM. A separate exploratory million-ray
+probe found no under-table intrusion at 17 samples per ray. The combined
+engine and AI build passed keyboard side travel, 7,200 release ticks and
+seeks, and 2,400 parity frames with zero peak error. Next, check that
+checkpoints preserve intermediate support and stroke states during live play.
+
+### 10 · Align weight commitment with rapid returns
+
+At a62e4cf the engine accepted five swing edges starting at tick 105 and
+spaced 33 ticks apart. Only two restarted movement loading. Track service
+recovery separately and accept the next return as soon as its blade action
+can begin. The new integration probe restored all 640 checkpoints before
+advancing each tick and compared both athletes' movement, roots and paddle
+centres. All five accepted swings now relatch, including the first tick
+after service. The probe covered 16 airborne and 47 plant ticks.
+
+Run `ENGINE=1 native/biomech/tests/run.sh` with all five native systems
+present. The temporary integration build used core 017e181e and AI d25878e
+on cf14115. Native and WASM movement tests passed. Chromium D/W/A/S, 7,200
+live and replay samples and 2,400 parity frames (24 events, 3 points, zero
+peak difference) passed. Next, measure approaches to a moving intercept
+when the player must reverse through a side lane.

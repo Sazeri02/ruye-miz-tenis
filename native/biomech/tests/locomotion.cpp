@@ -138,6 +138,7 @@ void boundarySteering() {
       input.moveZ = axis();
     }
     step(m, p, 0, input);
+    assert(valid(m));
     const double a = std::hypot(m.acceleration.x, m.acceleration.z);
     peak = std::max(a, peak);
     assert(a <= 14.000001);
@@ -227,6 +228,198 @@ void splitFlight() {
   }
 }
 
+void pelvisResponse() {
+  double peakDrop = 0, peakRise = 0;
+  int airborne = 0;
+  for (int cue = -1; cue < 200; ++cue) {
+    Motion m{};
+    PlayerState p = athlete(2.4);
+    for (int i = 0; i < 300; ++i) {
+      InputCommand input{};
+      input.moveX = i < 110 && cue >= 32 ? 1 : 0;
+      input.swing = i == 0 && cue == -1;
+      const double start = m.compression - m.lift;
+      const double velocity = m.compressionVelocity;
+      step(m, p, 0, input, i == cue);
+      const double measured = ((m.compression - m.lift) - start) * Hz;
+      assert(std::abs(measured - m.compressionVelocity) < 1e-9);
+      const double acceleration = (measured - velocity) * Hz;
+      if (m.airborne) {
+        ++airborne;
+        assert(std::abs(acceleration - 9.81) < 1e-9);
+      }
+      peakDrop = std::max(peakDrop, acceleration);
+      peakRise = std::max(peakRise, -acceleration);
+    }
+  }
+  assert(airborne > 0 && peakDrop <= 9.810001 && peakRise <= 23.000001);
+  std::printf("vertical acceleration down %.4f, up %.4f, flight ticks %d\n",
+              peakDrop, peakRise, airborne);
+}
+
+void pressureConservation() {
+  auto p = athlete();
+  Motion m{};
+  int air = 0;
+  for (int i = 0; i < 5000; ++i) {
+    InputCommand shot{};
+    const int t = i % 250;
+    shot.moveX = t < 60 ? .75 : t < 130 ? -.8 : 0.;
+    shot.moveZ = t < 120 ? -.45 : t < 180 ? .65 : 0.;
+    shot.swing = t == 38;
+    step(m, p, 0, shot, t == 0);
+    const auto f = pressure(m);
+    const double sum = f.leftHeel + f.leftToe + f.rightHeel + f.rightToe;
+    assert(std::min({f.leftHeel, f.leftToe, f.rightHeel, f.rightToe}) >= 0);
+    if (m.airborne) {
+      ++air;
+      assert(sum == 0);
+    } else {
+      assert(std::abs(sum - 1) < 1e-12);
+      assert(std::abs(f.rightHeel + f.rightToe - m.rightLoad) < 1e-12);
+      assert(std::abs(f.leftToe + f.rightToe - m.forefootLoad) < 1e-12);
+    }
+  }
+  assert(air >= 16);
+  std::printf("pressure %d grounded, %d airborne\n", 5000 - air, air);
+}
+
+void shoulderTurn() {
+  Motion m{};
+  auto p = athlete(2.4);
+  double peak = 0;
+  for (int tick = 0; tick < 300; ++tick) {
+    const Motion before = m;
+    InputCommand input{};
+    input.moveZ = tick < 30 ? -.8 : tick < 80 ? .8 : 0;
+    input.power = 1;
+    input.swing = tick == 27;
+    step(m, p, 0, input);
+    peak = std::max(peak, std::abs(m.shiftVelocity - before.shiftVelocity) * Hz);
+    assert(m.forwardShift >= -.055 && m.forwardShift <= .08);
+    assert(std::abs((m.forwardShift - before.forwardShift) * Hz - m.shiftVelocity) < 1e-12);
+  }
+  assert(peak <= 32.000001 && std::abs(m.forwardShift) < 1e-6);
+  std::printf("shoulder acceleration %.4f m/s^2\n", peak);
+}
+
+void strokeReserve() {
+  auto p = athlete();
+  Motion m{};
+  double low = 1;
+  for (int i = 0; i <= 200; ++i) {
+    InputCommand input{};
+    input.swing = i == 0;
+    input.power = 1;
+    step(m, p, 0, input);
+    low = std::min(low, m.balance);
+    assert(p.position.x == 0 && p.position.z == 2);
+    if (i == 32) {
+      const auto projection = reach(m, p, 0, {0, 1.1, .5});
+      assert(m.balance < .95 && 2 - projection.closest.z < 1);
+    }
+  }
+  assert(low > .85 && low < .95 && m.balance > .999);
+  std::printf("stationary stroke min balance %.4f, recovered %.4f\n", low, m.balance);
+}
+
+void counterExchange() {
+  Motion motion[2]{};
+  PlayerState players[2]{athlete(), athlete(-2)};
+  players[1].paddle.x = -.18;
+  // Midpoint stress case in docs/reference/calibration.md rounded to
+  // 240 Hz, relative to the first predicted contact. No inferred speeds.
+  constexpr int contact[]{17, 180, 281, 396};
+  for (int tick = 0; tick <= contact[3] + 72; ++tick) {
+    for (int side = 0; side < 2; ++side) {
+      InputCommand input{};
+      input.power = .85;
+      bool split = false;
+      for (int i = 0; i < 4; ++i) {
+        if (i % 2 == side) input.swing |= tick == contact[i] - 17;
+        else split |= tick == contact[i] + 1;
+      }
+      Motion& m = motion[side];
+      step(m, players[side], side, input, split);
+      for (int i = side; i < 4; i += 2) {
+        const int elapsed = tick - contact[i];
+        if (elapsed == 0) assert(m.forefootLoad > .62 && m.forwardShift > .012);
+        if (elapsed == 16) assert(m.forwardShift > .02 && m.rightLoad < .4);
+        if (elapsed == 72) {
+          assert(m.strokeTicks == 0 && std::abs(m.forefootLoad - .56) < .001);
+          assert(m.forwardShift < .001 && m.compression < .001);
+        }
+      }
+    }
+  }
+}
+
+void stepIntoStroke() {
+  for (bool withdraw : {false, true}) {
+    PlayerState player = athlete(2.05);
+    Motion m{};
+    double impact = 0;
+    for (int i = 0; i < 140; ++i) {
+      InputCommand command{};
+      command.moveZ = i < 25 ? -.65 : (withdraw && i < 60 ? .65 : 0.);
+      command.swing = i == 18;
+      command.power = .9;
+      step(m, player, 0, command);
+      if (i == 35) impact = m.forwardShift;
+      if (i == 55) {
+        if (withdraw) assert(m.stepIn == 0);
+        else assert(m.stepIn > .5 && m.forwardShift > .025);
+      }
+      assert(m.forwardShift <= .08 && m.forwardShift >= -.055);
+    }
+    assert(impact > .035 && m.stepIn == 0 && std::abs(m.forwardShift) < .001);
+    std::printf("short stroke shoulder displacement %.3fmm\n", impact * 1000);
+  }
+}
+
+void longitudinalLoad() {
+  for (double axis : {-.55, .55}) {
+    Motion a{}, b{};
+    auto near = athlete(2.25), far = athlete(-2.25);
+    double push = 0, plant = 0;
+    for (int i = 1; i <= 192; ++i) {
+      const double z = i <= 55 ? axis : 0.;
+      step(a, near, 0, {0, z});
+      step(b, far, 1, {0, -z});
+      assert(a.forwardShift == b.forwardShift && a.forefootLoad == b.forefootLoad);
+      assert(a.forefootLoad > 0 && a.forefootLoad < 1);
+      if (i == 20) push = a.forefootLoad;
+      if (i == 55) {
+        const auto projected = reach(a, near, 0, {0, 1.1, near.position.z - 1.4});
+        const double extent = near.position.z - projected.closest.z;
+        assert(axis < 0 ? extent > .98 : extent < .94);
+      }
+      if (i == 75) plant = a.forefootLoad;
+    }
+    assert(axis < 0 ? plant - push > .3 : push - plant > .3);
+    assert(std::abs(a.forwardShift) < .0001 && std::abs(a.forefootLoad - .56) < .0001);
+    std::printf("depth axis %.2f, toe load %.4f to %.4f\n", axis, push, plant);
+  }
+}
+
+void rapidReturns() {
+  for (const bool service : {false, true}) {
+    Motion m{};
+    auto p = athlete();
+    for (int i = 0; i < 240; ++i) {
+      InputCommand shot{};
+      shot.serve = service && i == 0;
+      shot.swing = !shot.serve; // stress every possible boundary
+      shot.power = i % 2;
+      step(m, p, 0, shot);
+      const int elapsed = i - (service ? 104 : 0);
+      assert(m.service == (elapsed < 0));
+      assert(m.strokeTicks == (elapsed < 0 ? 133 - i : 55 - elapsed % 33));
+      if (elapsed >= 0) assert(m.strokeDrive == ((i - elapsed % 33) % 2 ? 1. : .55));
+    }
+  }
+}
+
 void plantedStroke() {
   for (bool service : {false, true}) {
     auto right = athlete(), left = athlete(), far = athlete(-2);
@@ -280,6 +473,36 @@ void retreatAndPlant() {
   assert(!m.plantTicks && m.compression < .001 && m.stanceWidth < .571);
   std::printf("retreat compression %.3fmm, plant %.3fm, recovery %.3fm\n",
               low * 1000, planted, m.stanceWidth);
+}
+
+void missingData() {
+  Motion m{};
+  PlayerState p = athlete(3.8);
+  p.position.x = -1.75;
+  const double bad = std::numeric_limits<double>::quiet_NaN();
+  const Vec3 missing{bad, 0, bad};
+  for (int t = 0; t < Hz; ++t) step(m, p, 0, track(m, p, 0, missing));
+  assert(p.position.x == -1.75 && p.position.z == 3.8);
+  for (auto field : {&Motion::balance, &Motion::forefootLoad, &Motion::rightLoad,
+                     &Motion::forwardShift, &Motion::shiftVelocity, &Motion::compression,
+                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::lift,
+                     &Motion::stepPhase, &Motion::stepIn, &Motion::strokeLoad, &Motion::strokeDrive}) {
+    m.*field = bad;
+    assert(!valid(m));
+    const auto rejected = reach(m, p, 0, p.position);
+    assert(!rejected.reachable && std::isfinite(rejected.closest.z));
+    assert(forecast(m, p, 0, p.position, &p.position, 1).first < 0);
+    step(m, p, 0, {});
+    assert(valid(m) && p.position.x == -1.75 && p.position.z == 3.8);
+  }
+  m.splitTicks = -1;
+  assert(!valid(m));
+  m = {};
+  m.driveRequest.z = bad;
+  assert(!valid(m));
+  m = {};
+  m.support = Support::flight;
+  assert(!valid(m));
 }
 
 void midStepReplay() {
@@ -340,6 +563,29 @@ void forecastTiming() {
   }
   std::printf("reach ticks wide %d..%d, near %d..%d, moving %d..%d\n",
               wide.first, wide.last, near.first, near.last, crossing.first, crossing.last);
+}
+
+void edgeContinuity() {
+  double peak = 0;
+  for (double sign : {-1., 1.}) {
+    auto player = athlete(1.61);
+    player.position.x = sign * .72;
+    for (double y : {.18, .46, .6, .7, .76, .8}) {
+      Vec3 previous{};
+      for (int i = 0; i <= 1000; ++i) {
+        const Vec3 target{sign * (.1 + .001 * i), y, 1.12};
+        const auto result = reach({}, player, 0, target);
+        const auto p = result.closest;
+        assert(reach({}, player, 0, p).reachable);
+        assert(p.y >= .76 || std::abs(p.x) >= .7625 || p.z >= 1.37);
+        if (i > 0)
+          peak = std::max(peak, std::hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z));
+        previous = p;
+      }
+    }
+  }
+  assert(peak < .008);
+  std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
 void reachGrid() {
@@ -403,10 +649,20 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  pelvisResponse();
+  pressureConservation();
+  shoulderTurn();
+  strokeReserve();
+  counterExchange();
+  stepIntoStroke();
+  longitudinalLoad();
+  rapidReturns();
   plantedStroke();
   retreatAndPlant();
+  missingData();
   midStepReplay();
   forecastTiming();
+  edgeContinuity();
   reachGrid();
   cuesAndReach();
 }

@@ -15,20 +15,26 @@ function read(pointer, tick) {
 }
 
 const start = read(game._tt_reset(0), 0)
-const trace = execFileSync('build/biomech/trace', start.map(String), { encoding: 'utf8' })
-  .trim().split('\n').map(row => row.split(' ').map(Number))
-assert.equal(trace.length, 3600)
 let peak = 0
 let sideTicks = 0
 let seeks = 0
 for (let run = 0; run < 2; ++run) {
-  assert.deepEqual(read(game._tt_reset(0), 0), start)
+  const initial = game._tt_reset(0)
+  assert.deepEqual(read(initial, 0), start)
   // Exercise both sideline approaches with the same deterministic drive.
   const sign = run ? -1 : 1
-  assert.equal(start[0], 0, 'Expected the initial root on the centreline')
+  // Reverse input, not handedness. Read the ready grip after the
+  // first idle step because some engines initialize it on that tick.
+  const ready = game._tt_step(0, 0, 0, 0, 0, 0, 0, 0) / 8
+  const grip = game.HEAPF64[ready + 21] - game.HEAPF64[ready + 18]
+  assert.deepEqual(read(game._tt_reset(0), 0), start)
+  const args = [...start, sign, grip].map(String)
+  const trace = execFileSync('build/biomech/trace', args, { encoding: 'utf8' })
+    .trim().split('\n').map(row => row.split(' ').map(Number))
+  assert.equal(trace.length, 3600)
   trace.forEach(([mx, mz, swing, x, z], index) => {
-    const [px, pz] = read(game._tt_step(sign * mx, mz, 0, 0, 0, 0, swing, 0), index + 1)
-    const error = Math.hypot(px - sign * x, pz - z)
+    const [px, pz] = read(game._tt_step(mx, mz, 0, 0, 0, 0, swing, 0), index + 1)
+    const error = Math.hypot(px - x, pz - z)
     if (pz < 1.61) {
       ++sideTicks
       assert.ok(Math.abs(px) >= 1.0025 && pz >= .55)
@@ -44,7 +50,7 @@ for (let run = 0; run < 2; ++run) {
       const [rx, rz] = read(game._tt_engine_replay(tick, alpha), tick)
       const [, , , x1, z1] = trace[tick - 1]
       const [x0, z0] = tick === 1 ? start : trace[tick - 2].slice(3)
-      const predictedX = sign * (x0 + (x1 - x0) * alpha)
+      const predictedX = x0 + (x1 - x0) * alpha
       const predictedZ = z0 + (z1 - z0) * alpha
       assert.ok(Math.hypot(rx - predictedX, rz - predictedZ) < 1e-9)
       assert.ok(rz >= 1.61 || Math.abs(rx) >= 1.0025)
