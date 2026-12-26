@@ -272,9 +272,10 @@ export class BroadcastRig {
         // spends most of this frame on the ceiling and a near barrier.
         // Look toward the server for the portrait opening. Interpolate
         // around the table to avoid flipping ends on a narrow resize.
+        // Lift the sightline over the shoulder through the first exchange.
         const angle = MathUtils.lerp(Math.atan2(3.9, 5.65), Math.atan2(-6.25, 2.5), portrait)
         const radius = MathUtils.lerp(Math.hypot(5.65, 3.9), Math.hypot(2.5, 6.25), portrait)
-        eye.set(side * radius * Math.cos(angle), 2.88 + 1.15 * portrait, side * radius * Math.sin(angle))
+        eye.set(side * radius * Math.cos(angle), 2.88 + 3.2 * portrait, side * radius * Math.sin(angle))
         aim.set(0, 0.9, 0)
         fov = 28
         bounds = table

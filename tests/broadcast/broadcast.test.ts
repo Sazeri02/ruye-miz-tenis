@@ -1213,3 +1213,13 @@ it('looks back toward the net for a deep portrait landing at either end', () => 
     expect(floor.y).toBeGreaterThan(-0.88)
   }
 })
+
+it('clears the near shoulder in the high portrait lead-in without changing the landscape mount', () => {
+  const rig = new BroadcastRig()
+  const cue = { shot: 'approach', impact: event.position, ball: event.position, relativeTime: -0.7 } as const
+  const phone = rig.frame(cue, 390 / 844)
+  expect(phone.position.y).toBeGreaterThan(6)
+  const tablet = rig.frame(cue, 630 / 844)
+  expect(tablet.position.y).toBeGreaterThan(4.6)
+  expect(rig.frame(cue, 740 / 440).position.y).toBeCloseTo(2.88)
+})

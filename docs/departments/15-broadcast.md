@@ -457,3 +457,7 @@ On the current native high replay the 390×844 approach contracted from 59.0° t
 ## Review stability 2 · Receiver obstruction
 
 SCAN=1 in the replay fixture now checks the actual animated meshes between rendered cuts using camera rays at 30 Hz. The high phone follow lost five of 64 samples to the receiver at ticks 850–871. Inspected the occluded frames. Select a high camera behind the landing when the known finish is deep and close to the centre line. Chromium at 390×844 and 630×844 showed the white ball in the foreground well below both players. The new ray counts were 0/64 for each follow. 108 tests passed. This ray check covers players only, not blade or table occlusion. Two approach samples remain obstructed on each mobile size.
+
+## Review stability 3 · First exchange
+
+The phone approach had two ray intersections at ticks 292 and 298, and the tablet two at 272 and 279. Increase camera height progressively as the display narrows, retaining 2.88 m landscape height. Browser inspection on both 390×844 and 630×844 showed a clear white ball and both players. No athlete blocked the ball-centre ray in the 46 approach, 42 insert or 64 follow samples of either high replay. SCAN=1 now guards all three high shots. 109 tests passed. The high desktop contact lens still varies 2.68° across the stroke. Inspect this separately from the mobile sightline.
