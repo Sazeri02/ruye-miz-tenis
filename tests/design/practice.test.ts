@@ -325,3 +325,16 @@ test('simply following the incoming lane cannot demonstrate a change of directio
   expect(read().passed).toBe(false)
   expect(api.read().review?.cue).toMatch(/redirect/i)
 })
+
+test('the switch instruction explains redirection before the block and clears once met', () => {
+  const { api, send, read } = session('switch')
+  expect(api.coaching()?.text).toMatch(/redirect/i)
+  send('paddle', 1)
+  send('table', 1, 0.92, -0.43)
+  send('paddle', 0)
+  send('table', 0, -0.86, 0.31)
+  send('point', 0)
+  expect(read().corners?.redirected).toBe(1)
+  expect(api.coaching()?.text).not.toMatch(/redirect/i)
+  expect(read().criteria).toMatch(/each corner/)
+})

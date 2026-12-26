@@ -437,3 +437,13 @@ Require one target hit from the centre or opposite side with at least
 target hits can now still fail. Both fixed-input counts fell to zero,
 83 tests and build passed. Next, verify success is reachable using
 different commands selected from visible feed information.
+
+## Practice calibration 3 · Test active redirection
+
+Added an adaptive benchmark. It chooses the return using the requested
+target and the side of the server's first bounce. The player sees the
+new condition in the drill criteria and live guidance until achieved.
+Over 301 overlapping windows per hand, this strategy earned paired
+passes 49 times starting left and 51 starting right. A fixed block earned
+none. 84 tests and build passed. Next, prevent repeated unanswered serves
+from leaving the player without practice feedback.

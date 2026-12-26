@@ -25,7 +25,9 @@ try {
     right: practiceTarget('switch', 0, 'right'),
   }
 
-  function receive(seed, { key, aim, depth, offset }) {
+  function receive(seed, option) {
+    let { key, aim, depth, offset } = option
+    let approach
     const player = new PlayerInput()
     const observer = createReturnObserver()
     session.configure({}, 'touch')
@@ -47,6 +49,10 @@ try {
       for (const event of events) {
         session.event(event, state)
         trace.push(event)
+        if (event.kind === 'table' && event.position.z < 0 && !approach) {
+          approach = event.position.x < 0 ? 'left' : 'right'
+          if (option[approach]) ({ key, aim, depth, offset } = option[approach])
+        }
         if (event.kind === 'table' && event.position.z > 0 && !bounce) {
           bounce = event.position
           due = tick + offset
@@ -58,7 +64,7 @@ try {
         ]))
         const score = session.read().practice.results[0]
         assert.equal(score === 'target', hits.touch)
-        return { bounce, score, hits, trace }
+        return { bounce, approach, score, hits, trace }
       }
       if (state.phase === 'point') break
     }
@@ -110,6 +116,33 @@ try {
       if (first.passed && second.passed) consecutive++
     }
     console.info({ hand, windows: passive.length - 19, passed, consecutive })
+    assert.equal(consecutive, 0, 'A fixed block can still earn switch mastery')
+  }
+  // Read only the server-side bounce to select a pre-calibrated command.
+  // No future contact, seed, outcome or receiver bounce is a policy input.
+  const dynamic = {}
+  for (const goal of ['left', 'right']) {
+    const policy = {}
+    for (const approach of ['left', 'right']) {
+      const count = row => row.results.filter(r => r?.approach === approach && r.hits[goal]).length
+      policy[approach] = training.reduce((a, b) => count(a) >= count(b) ? a : b).option
+    }
+    console.info({ goal, policy })
+    dynamic[goal] = Array.from({ length: 320 }, (_, i) => receive(i * 2 + 33, policy))
+  }
+  for (const hand of ['left', 'right']) {
+    let passed = 0, consecutive = 0
+    const other = hand === 'left' ? 'right' : 'left'
+    for (let i = 0; i <= 300; i++) {
+      const trials = Array.from({ length: 20 }, (_, j) => dynamic[j % 2 ? other : hand][i + j])
+      assert.ok(trials.every(Boolean))
+      const first = switchBlock(trials.slice(0, 10), hand)
+      const second = switchBlock(trials.slice(10), hand)
+      if (first.passed) passed++
+      if (first.passed && second.passed) consecutive++
+    }
+    console.info({ adaptive: hand, windows: 301, passed, consecutive })
+    assert.ok(consecutive >= 15, 'Selected controls rarely meet the switch criterion')
   }
   session.dispose()
 } finally {

@@ -356,3 +356,27 @@ and engine still need to address the underlying response.
 For browser verification, add `--menu --short-serve` to the Chromium check.
 If software rendering is too slow, `--compact` uses 640×360 for the wide
 viewport while retaining the 390×844 narrow check.
+
+## Reading the first bounce
+
+Run `node tests/design/receive.mjs` with the integrated native opponent.
+Choose from 405 keyboard commands at nine trigger times, five strokes,
+three lateral aims and three depth settings. Each key is held for 14 ticks
+and released 15–55 ticks after a near bounce. This isolates placement and
+timing with no footwork. The first 16 odd seeds calibrate the command, then
+80 fresh seeds measure the fixed choice for each target.
+
+For switch, one return must redirect a feed from the middle or opposite
+side into a deep corner. Allow 10 cm either side of centre for a middle
+feed. Measure at least 19 cm of lateral change from the near bounce to the
+far bounce toward the requested side. Keep the goal at five with two per
+side and a linked pair. Use `practice.criteria` for the complete instruction.
+A straight reply can hit its target without demonstrating redirection.
+
+The adaptive comparison sees only the requested corner and the side of
+the server's first bounce when choosing a command. The fixture replays
+actual events with the reset clocks offset to concatenate ten receives.
+Each of 301 overlapping windows per hand contains two ten-feed blocks
+drawn from 320 seeds outside calibration. Require at least 15 two-pass
+windows per starting side and none for a fixed short block. These
+overlapping windows measure reachability, not independent player odds.

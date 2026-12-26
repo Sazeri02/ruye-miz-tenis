@@ -108,11 +108,20 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     const needsRedirect = drill === 'switch' && alternated && corners.redirected === 0
     const needsSwitch = drill === 'switch' && (!alternated || needsRedirect)
     const next = complete ? null : target()
+    const redirectDue = drill === 'switch' && !corners.redirected
+    const cue = redirectDue
+      ? 'Alternate deep corners. Redirect one ball from the middle or opposite side.'
+      : plan.cue
+    const criteria = drill === 'switch'
+      ? 'Hit five targets, two in each corner. Link a pair and redirect one feed.'
+      : drill === 'touch'
+      ? `Land six returns within ${challenge === 'confirm' ? 48 : 68} cm of the net.`
+      : 'Land seven returns deep through the middle.'
     const openingCue = drill === 'switch' && next
       ? `Recover after serving. Aim your next stroke into the ${next.minX > 0 ? 'right' : 'left'} corner.`
       : null
     return {
-      drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
+      drill, ...plan, cue, criteria, stage: observer.stage(), results: results.slice(), hits, blockSize,
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
