@@ -1,4 +1,11 @@
-import { matrixUploads, printCoverage, compareCuts, stripeCoverage, apronOcclusion } from './probe'
+import {
+  ribbonCoverage,
+  matrixUploads,
+  printCoverage,
+  compareCuts,
+  stripeCoverage,
+  apronOcclusion,
+} from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -29,8 +36,14 @@ scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#ribbon':
+    canvas.dataset.ribbon = JSON.stringify(ribbonCoverage(scene, camera, renderer))
+    break
+  case '#galleryUploads':
   case '#uploads':
-    canvas.dataset.uploads = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
+    canvas.dataset[location.hash.slice(1)] = JSON.stringify(
+      matrixUploads(scene, camera, renderer, arena),
+    )
     break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
@@ -83,11 +96,14 @@ switch (location.hash) {
     )
     break
   }
+  case '#galleryLeft':
+  case '#galleryRight':
   case '#left':
   case '#right': {
+    canvas.style.width = ''
     camera.position.set(3.3, 1.9, 0.05)
     camera.lookAt(7, 1.6, 0.09)
-    const position = { x: 0, y: 0.97, z: location.hash === '#left' ? -1.7 : 1.7 }
+    const position = { x: 0, y: 0.97, z: location.hash.toLowerCase().endsWith('left') ? -1.7 : 1.7 }
     arena.frame?.(
       {
         score: [5, 3],
@@ -158,6 +174,41 @@ switch (location.hash) {
       0,
       0,
     )
+    break
+  case '#board':
+    camera.position.set(-2.1, 0.71, -2.55)
+    camera.lookAt(-4.2, 0.42, -2.8)
+    break
+  case '#word':
+    camera.position.set(-2.32, 0.61, -5.11)
+    camera.lookAt(-4.2, 0.43, -5.08)
+    break
+  case '#blink':
+    arena.frame?.(
+      { score: [0, 0], tick: 498, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+  // fall through
+  case '#face':
+    camera.position.set(-3.421, 1.597, 0)
+    camera.lookAt(-3.972, 1.596, 0)
+    break
+  case '#profile':
+    camera.position.set(-3.716, 1.54, -0.467)
+    camera.lookAt(-3.972, 1.596, 0)
+    break
+  case '#uniform':
+    camera.position.set(-3.235, 1.41, -0.137)
+    camera.lookAt(-3.958, 1.33, 0)
+    break
+  case '#badge':
+    camera.position.set(1.065, 0.712, 0.87)
+    camera.lookAt(0.715, 0.705, 0.818)
+    break
+  case '#rail':
+    camera.position.set(-3.51, 0.82, -3.45)
+    camera.lookAt(-4.2, 0.59, -3.17)
     break
   case '#platform':
     camera.position.set(-1.36, 1.97, -6.59)

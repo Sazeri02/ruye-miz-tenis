@@ -409,3 +409,161 @@ Inspected #hands and the compact game. The full sweep now reports 0.34 mm minimu
 The fingertip ends read as bare tubes. Added local nail, cuticle and fold shading with filtered edges and a separate nail roughness response across the moving finger pieces. Inspected #hands, #knuckles and the compact game. Nails catch highlights at rest and on the thumb across the fist. The palm is still faceted at macro zoom.
 
 Typecheck, 37 arena tests and 12 visible-to-full comparisons passed. Graphite broadcast used 60,667 of 248,047 triangles in 43 colour calls. The signal uploaded 19,136 bytes in seven matrix writes. Next, inspect updated main lighting and measure the complete entry point.
+
+## Broadcast audience 01 · First-row visibility
+
+On main 956c56e, the front rows sank into the dark rail in the actual game. Added gentler low-tier falloff for skin and cloth under cool lighting and reduced the glazed rail tint. The palette is constructed once with the same stable seat seed.
+
+At 1280×720 inspected the blue game, the 640×360 game, #seats and #gallery. In x=340–949 and y=55–97, luma standard deviation went from 9.4 to 15.7 with p90 from 31 to 39. The y=320–480 region stayed at 30.4. Typecheck and 37 tests passed. The gallery silhouettes still hold the same arm poses. Next, vary their seated posture.
+
+## Broadcast audience 02 · Seated posture
+
+Every compact spectator held their wrists level. A bind-pose scan found 491 compact arm vectors outside our 225–335 mm design interval, ranging from 145 to 365 mm. Added folded arms, single wrists across the lap and independently offset resting palms. Clamp reach from the transformed cuff, retaining the applause hinges.
+
+Inspected #gallery and the compact game. 234 of 728 paired wrists now differ by more than 40 mm in elevation. Both detail modes measure 226–334 mm and all cuff positions remain attached. Typecheck, 39 tests and six compact comparisons passed. Compact heads still face forward during play. Next, carry neck tracking to the lower compact rows.
+
+## Broadcast audience 03 · Compact neck motion
+
+Small displays had no tracking heads. Registered compact lower-row head and matching hair indices with the same neck pivot and motion bounds as the desktop gaze, leaving the five upper rows still. The same compact head and hair buffers survive a camera cut.
+
+Inspected the 640×360 graphite game and #galleryLeft / #galleryRight. 152 of 728 heads moved. 27,245 fixture pixels changed by over one level in at least one channel with none in the first 200 rows. The WebGL probe measured 4,736 tracking bytes and zero held bytes. Six comparisons matched, typecheck and 40 tests passed. A repeated tick with a changed target still kept all previous poses. Next, handle in-step seeks.
+
+## Broadcast audience 04 · Replay seeks
+
+At a fixed tick of 324, switching the target from +1.7 to −1.7 metres moved zero heads in either mode. Cached gaze now distinguishes forward playback inside a 24 Hz sample from a rewind, a corrected target or a phase change. Added a second actual WebGL matrix-transfer guard for compact gameplay.
+
+Inspected #left and the blue game. The same correction turned 152 compact heads and 245 desktop heads. Repeating identical input left both held and paused uploads at zero. Browser measurements were 4,736 B / 11,136 B tracking and 12,544 B / 19,136 B during the point pose. Twelve comparisons, typecheck and 42 tests passed. The gallery shirts read as rigid cones in the reverse angle. Next, refine the shoulder and garment shapes.
+
+## Broadcast audience 05 · Garment profile
+
+The chest came to a point, distorting the shoulder line and hem. Phased the six-point torso rings by half a segment to carry the cloth across the chest, lifted the hem above the lap and sloped both shoulder seams. The cuff centres stay attached to the animated elbows.
+
+Inspected the graphite game and #gallery. The front panel spans 41.1% of the local shirt width parameter at chest level. Geometry still uses 40 triangles per jacket. Full-to-visible comparisons matched in twelve views with 60,667 and 40,274 triangles at broadcast size. Typecheck and 43 tests passed. The new front panels show large unbroken areas. Next, vary collar construction and cloth folds.
+
+## Broadcast audience 06 · Cloth detail
+
+The new front panel made the four unbroken shirt finishes conspicuous. Expanded them to six cuts with curved and V collars, plackets, shoulder panels, side bands, seat-compression folds and diagonal arm tension. The creases fade with projected size and the same seat keeps its cut through camera changes.
+
+Inspected #gallery and the compact graphite game. Both modes retained the previous broadside cost of 60,667 / 40,274 triangles, with 43 tests and twelve cuts passing. The inspection found dotted collar trim in the closer view. Next, address the interpolated garment style and collar filtering.
+
+## Broadcast audience 07 · Collar stability
+
+At an oblique angle, equality tests against an interpolated cut number changed within single triangles. Rounded the interpolated style back to its integral value, filtered neckline trim along its own slope and softened the compression creases.
+
+Inspected #gallery and the graphite game again. Across four 41×24 patches starting at (819,249), (285,235), (1133,477) and (352,543), interior pixels differing from the 3×3 luma median by over 9 fell from 108 to 8. Typecheck, 43 tests and twelve cut comparisons passed. Next, improve the continuity of the backboard LEDs in the main camera.
+
+## Court boards 01 · Small-screen ribbon
+
+In the 640×360 graphite game the thin red perimeter changed apparent brightness along the same span. Added a 30 mm backing lens behind the 15 mm emitter. Both use the existing shared display material. Added #board and #rail cameras for inspection.
+
+Inspected the compact game and both fixture views. In a 579-column sample excluding the desk, peak red-minus-blue per column exceeded 80 in 60.3% of columns before and 100% after. Minimum increased from 73 to 95, standard deviation fell from 23.59 to 14.75. Typecheck and 43 tests passed. The close view showed overlapping strokes and broken corners in MIZ. Next, model the word outlines.
+
+## Court boards 02 · Channel letters
+
+The M and Z had protruding joints, and short box ends were visible across the letter faces. Authored seven cap outlines with a punched counter in the R and extruded them 16 mm from behind the boards. Register whole-word batches with the camera visibility banks to avoid drawing all 22 signs in every shot.
+
+Inspected #word, #board and the graphite game. M and Z now meet both cap and baseline without protrusions. The R counter is open. The blue unculled venue with threads fell to 248,783 triangles. Graphite broadside cost 60,739 triangles in 45 colour calls, two more batches. All twelve cut comparisons, 43 tests and typecheck passed. RUYE still nearly touches the split mark and the faces look solid at close range. Next, open the spacing and shape the LED response.
+
+## Court boards 03 · LED lenses
+
+Opaque flat fills lacked detail in #word and the split mark approached the R. Anchored the 6 mm lens grid to world metres, filtered to an average output as the dots shrink, and adjusted mark spacing. Added geometry tests for all 22 channel signs against panel, desk and mounting dimensions.
+
+In #word the clear interval between the split mark and R increased from 37 to 83 pixels. Luma deviation in a 12×71 patch inside the U rose from 0 to 43.8. In the 640×360 graphite game the lettering reads continuously. Typecheck, 44 tests and six comparisons passed. #rail exposed dots wrapping onto metal sides. Next, separate sidewall and front optics and carry the lens finish to the split emblem.
+
+## Court boards 04 · Light leakage
+
+The top and side faces in #rail carried wrapped dots, while the split emblem and rules retained the flat fill. Used the local face normal to mask the emission, with matte returns and one shared filtered optical face for words, split bars and rules. Included the two smaller light batches in camera culling.
+
+Inspected #rail, #word and the 640×360 graphite game. The 792-pixel sidewall sample of the I went from luma deviation 23.89 to 0. The emblem interior changed from 0 to 36.23. Broadside held 60,739 triangles in 46 colour calls. Typecheck, 44 tests and twelve comparisons passed. The table still has an older disconnected stroke treatment, floating about 0.96 mm from the apron. Next, seat the emblems on the apron.
+
+## Court boards 05 · Apron identity
+
+The old 1.088 mm strokes were floating 0.956 mm in front of the apron. Reused the new outlines in a non-emitting 1.2 mm relief, with 0.1 mm of backing embedded in both end and side rails. Rebased the plate transforms on the actual outer apron faces.
+
+Inspected #badge and the compact game. Six placement tests measure a 1.1 mm projection with no interference at the deck. The apron-edge probe passed 1,040 samples, typecheck, 45 tests and twelve comparisons passed. Graphite broadside fell to 60,523 triangles but the portrait camera now submits 43,956 because all six badges share bounds. Next, cull hidden plate work.
+
+## Court boards 06 · Off-camera relief
+
+The six high-detail emblems shared one bounding sphere, submitting every letter even in an official close-up. Included them in the camera visibility banks. The mounting test now checks the zero-to-six transition between portrait and broadcast.
+
+Inspected the desk camera and the compact game. The desktop portrait fell from 43,956 to 42,228 triangles, compact from 32,825 to 31,097. The broadside still draws all six. Typecheck, 46 tests and twelve camera comparisons passed. The ribbon check so far covers one game framing. Next, sample the light under a lateral camera move.
+
+## Court boards 07 · Camera motion
+
+Three lateral camera offsets exposed partial dropout on the graphite emitter. 573 of 576 projected samples exceeded the red/blue contrast threshold of 80 in the 640×360 fixture. Increased the recessed backing lens from 30 to 33 mm and adjusted its tint, retaining the original 15 mm emitter. Added both palettes to the WebGL checks.
+
+Inspected #ribbon and both compact games. All 576 samples in each colour now exceed 80, with minima 99 graphite and 147 blue. Typecheck and 46 tests passed. The fixture cameras are deterministic and separate from the live camera. Next, validate multi-venue gameplay on the updated production build.
+
+## Court boards 08 · Full runner
+
+Individual browser probes recorded the compact uploads correctly, but the release runner attempted to read the compact sample under its camera name while the fixture had written the desktop key. Publish under the selected probe key and name any missing measurements explicitly.
+
+The original release presented both game sizes with 869 tests passing and 10 skipped, zero parity delta in 2,400 frames and 29 events. The corrected runner read blue compact tracking at 4,736 B and celebration at 12,544 B, followed by 576 visible ribbon samples. Next, inspect the original official portrait and verify both palettes again before submission.
+
+## Official portrait 01 · Facial contours
+
+The frontal fixture showed two flat ovals for the mouth, a pointed chin and isolated nostrils. Rounded the mandibular profile, blended the nose into the cheeks and formed a six-row roll from the upper lip to the recessed mouth line and lower lip.
+
+Inspected #face and the compact match. The new mouth uses 140 connected triangles in place of 20, leaving the entire blue arena at 248,687 triangles with the threaded posts. Typecheck and 46 tests passed. The eyes still have plain polygonal outlines and no lids. Next, form the orbital contours.
+
+## Official portrait 02 · Orbital contours
+
+The official looked forward through two flat unframed white polygons. Added arched upper and lower lids, a scleral surface and a tapered brow above each socket, with iris, pupil and catchlight relief.
+
+Inspected #face and #profile. The socket contours remain legible in profile but the independent pupil and iris discs intersect at the scleral ridge and the upper lid stays raised. The eye work adds 400 triangles, to 249,087 for blue with threads. Typecheck, 46 tests and compact game presentation passed. Next, eliminate the intersecting relief and fit the upper lid.
+
+## Official portrait 03 · Corneal relief
+
+The three independent discs surfaced through each other. Replaced the iris and pupil with a shared four-ring convex cap and lowered the upper lid. The first build had reversed winding around the pupil, visible as a pinhole in the frontal browser view. Reversed the ring traversal and added a regression for the outward normals of both 49-vertex caps.
+
+Inspected #face and the compact game. Both irises now show a dark rim, warm middle, dark centre and upper highlight. The blue venue uses 249,215 triangles. Typecheck and 47 tests passed. The eyes never close. Next, make a blink seekable without uploading the entire head.
+
+## Official portrait 04 · Eyelid movement
+
+The gaze stayed open throughout the match. Gave both lid strips an authored closing displacement, with separate upper-lid travel and corneal clearance. One per-venue uniform follows a repeatable asymmetric sequence from the presentation tick. No random sampling or updates to the position buffer.
+
+Inspected #blink, #face and the compact game. The closed pose covered both catchlights. Typecheck and 48 tests passed including close, hold, reopen and rewind. The upload probes reported 11,136 / 4,736 B tracking with no held writes. The hair still ends in an uneven 1 mm open ring. Next, round the crown and add direction to the hair finish.
+
+## Official portrait 05 · Crown silhouette
+
+A steep final ring terminated in an uneven open hole. Replaced that taper with a wider last two rings, a closed fan and a directional hair response that fades when undersampled. Added 90 triangles without another draw.
+
+Inspected #face and the compact game. Blue with threads is at 249,305 triangles. Graphite broadside used 61,261 in 47 calls. Typecheck, 48 tests and twelve comparisons passed. The large-scale glint forms parallel bands in the fixed portrait. Next, break their repetition and reduce the contrast.
+
+## Official portrait 06 · Scalp lighting
+
+The filtered sweep still produced regular bands under oblique lighting. Introduced a second direction field and separate fine and coarse oscillations with a weaker roughness change, anchored to the moving head.
+
+Inspected #face and compact graphite. In the 177×74 crop at (548,118), the standard deviation of the residual after a 6-pixel Gaussian fell from 4.41 to 1.69 levels. Typecheck and 48 tests passed. The collar above the tie still reads as a rectangular block in #uniform. Next, model shirt, lapels and tie against the jacket.
+
+## Official portrait 07 · Jacket construction
+
+The official used a spectator shirt and six rectangular trims. Built one 18-sample seated jacket profile with a shirt insert, pocket welt, separate notched lapels, turned collar and a two-face tie knot. It takes the place of the former shirt batch.
+
+Inspected #uniform and #desknear. Total blue triangles 249,491. Graphite broadside 61,447 in 47 colour submissions. All twelve camera comparisons, 48 tests and typecheck passed. A central gap remains between the tie knot and neck and the blade ends before the lapels close. Next, anchor those ends against the jacket surface.
+
+## Official portrait 08 · Collar fit
+
+The upper jacket interrupted the shirt above the knot. The tie blade ended square above the bottom of the notch. Added a closing station at the neck and lower placket, raised the split knot and tapered the blade into the V.
+
+In #uniform, dark interruptions below luma 55 in the 9×403 central strip at (601,154) fell from 695 pixels to zero. Inspected the compact graphite game. Typecheck, 48 tests and twelve camera comparisons passed. The full blue venue is at 249,497 triangles and graphite broadside at 61,453 desktop or 41,060 compact. Next, exercise the full production build and reassess the remaining triangle allowance.
+
+## Geometry 01 · Channel returns
+
+The mounted lettering submitted full end caps embedded in opaque panels. Retained the front faces and complete metal returns, removing 1,122 hidden triangles across the blue venue (249,497 to 248,375). Typecheck and 49 arena tests passed. Browser comparisons of the graphite word, board and badge showed zero changed pixels per 1280 × 720 image. Six camera cuts matched the uncropped render, and the broadcast fixture fell from 61,453 to 60,859 triangles in 47 calls. Inspected the game at 1280 × 720 and 640 × 360. Next check which spectator surfaces can use the recovered budget.
+
+## Geometry 02 · Applause alignment
+
+Compact applause wrists ended 25 to 74 mm apart with 22 mm maximum vertical mismatch because each arm clamped its reach separately. Projected each target onto the elbow bisector and solved a common radial distance. All 249 compact and 168 rear desktop pairs sampled at tick 324 now rest 54 mm apart, within 4 mm vertically to nearest millimetre. Forearms remain 226 to 326 mm long in this group. Typecheck, 51 tests, and all six compact camera comparisons passed. Inspected the 640 game and gallery applause. The triangular hands still pinch to tips and need a contact surface.
+
+## Geometry 03 · Knuckle contact
+
+In the closed pose, measuring the nearest support point of each hand against the meeting plane showed signed gaps from −3 to +13 mm. Recut the palm with a two-vertex contact edge, rolled the transverse axis into the wrist plane and scaled by its projection. Browser inspection of the rest and moving gallery and live compact game showed the closed hands meeting. Both edge endpoints now match within 5 μm in the authored meshes, with no vertex beyond this tolerance through the plane across all measured pairs. Typecheck, 51 tests and six compact cut comparisons passed. The compact broadcast remains at 40,466 triangles. Next measure contact across the animation samples.
+
+## Geometry 04 · Sampled applause
+
+The sinusoidal animation sampled at 24 Hz reached the common edge within 10 μm on only 294/1,118 compact and 198/768 desktop gallery closures in the fixture. Reserved one sample for contact and biased the remaining travel toward a faster closing stroke. All 1,118 and 768 closures now meet, including with an off-grid event at tick 123. Replaced one-sample participation inference with full-cycle counting because a correct closed pose otherwise hides active spectators. Inspected live compact, desktop, applause and gallery cameras. Typecheck, 51 tests and twelve cut comparisons passed. Compact celebration still transferred 12,544 bytes and paused 0. The front three desktop rows still have fist-like palms.
+
+## Geometry 05 · Front-row hands
+
+The front row showed round, forward-facing fists with about 0.35 mm overlap at rest. Extended and tilted the hand along the wrist or the clapping plane, setting width from the support edge of the existing icosahedron. Measured less than 1 μm projected gap in all 81 front-row applauding pairs. Inspected rest, applause and live graphite renders at 1280 and 640 pixels wide. The simplified hands read as paired palms and remain faceted in close-up. Typecheck, 51 tests and six matching camera cuts passed, with 60,859 graphite broadcast triangles and zero held uploads. Feature freeze. Hand off for review.

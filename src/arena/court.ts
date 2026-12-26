@@ -20,7 +20,14 @@ export function boundaries(p: Parts, build: (width: number, side: number) => voi
 function emblem(p: Parts, x: number, z: number, accent: number) {
   for (let i = -1; i <= 1; i++) {
     const a = x + i * 0.17
-    p.span('diode', i === 1 ? accent : 0x7390ab, [a - 0.08, 0.27, z], [a + 0.08, 0.51, z], 0.076, 0.006)
+    p.span(
+      'channel',
+      i === 1 ? accent : 0x7390ab,
+      [a - 0.08, 0.27, z],
+      [a + 0.08, 0.51, z],
+      0.076,
+      0.016,
+    )
   }
 }
 
@@ -42,7 +49,10 @@ export function makeCourt(p: Parts, venue: Venue) {
       undefined,
       'led-ribbon',
     )
-    if (!graphite) p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
+    // A dim recessed lens on the graphite rail limits subpixel dropout
+    // of the 15 mm emitter, especially on a compact broadcast camera.
+    if (graphite) p.box('display', 0x88261d, [0, 0.781, -0.0821], [span, 0.033, 0.008])
+    else p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
     const count = side % 2 ? 8 : 4
     const pitch = span / count
     for (let i = 0; i < count; i++) {
@@ -63,16 +73,16 @@ export function makeCourt(p: Parts, venue: Venue) {
         // Move the monogram away from the plinth and omit obscured type.
         emblem(p, x + Math.sign(x) * 0.22, 0.009, accent)
       } else if (i % 2 === 0) {
-        emblem(p, x - 0.53, 0.009, accent)
-        nameplate(p, 'RUYE', x + 0.26, 0.386, 0.009, 0.225)
+        emblem(p, x - 0.575, 0.009, accent)
+        nameplate(p, 'RUYE', x + 0.289, 0.386, 0.009, 0.225)
       } else {
         nameplate(p, 'MIZ', x, 0.387, 0.009, 0.238)
         for (const s of [-1, 1])
           p.box(
-            'diode',
+            'channel',
             graphite ? 0xbb624a : 0x3f8997,
             [x + s * 0.624, 0.395, 0.009],
-            [0.334, 0.024, 0.007],
+            [0.334, 0.024, 0.016],
           )
       }
       for (const s of [-1, 1]) {

@@ -1,10 +1,12 @@
+import { blazer } from './blazer'
+import { channelLetters, channelLens } from './lettering'
 import { digit, handSkin } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
-import { portrait } from './portrait'
+import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
@@ -27,6 +29,7 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'channel'
   | 'wardrobe'
   | 'binding'
   | 'seating'
@@ -35,6 +38,7 @@ export type Finish =
   | 'floor'
   | 'display'
   | 'complexion'
+  | 'umpire'
   | 'face'
   | 'apron'
   | 'lacquer'
@@ -46,6 +50,10 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'blazer'
+  | 'RUYE MIZ'
+  | 'MIZ'
+  | 'RUYE'
   | 'digit'
   | 'seat'
   | 'tape'
@@ -67,6 +75,12 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'blazer':
+      return blazer()
+    case 'RUYE MIZ':
+    case 'MIZ':
+    case 'RUYE':
+      return channelLetters(shape)
     case 'digit':
       return digit()
     case 'seat':
@@ -121,6 +135,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'umpire') return officialSkin()
+  if (finish === 'channel') return channelLens()
   if (finish === 'hand') return handSkin()
   if (finish === 'complexion') return gallerySkin()
   if (finish === 'binding') return tapeCloth()
@@ -147,7 +163,7 @@ function makeSurface(finish: Finish) {
     seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
-    glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },
+    glass: { roughness: 0.14, transparent: true, opacity: 0.145, depthWrite: false },
     diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
     vinyl: { roughness: 0.82 },
     face: { vertexColors: true, roughness: 0.91 },

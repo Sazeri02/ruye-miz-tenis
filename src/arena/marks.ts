@@ -1,6 +1,6 @@
 import type { Parts } from './batches'
 
-// A bespoke stroke alphabet cut into physical LED bars. Coordinates are
+// Stroke centre lines for the floor insignia. Coordinates are
 // normalized to cap height. No raster or third-party type asset.
 type Path = [number, number][]
 export const letters: Record<string, Path[]> = {
@@ -88,31 +88,18 @@ export const letters: Record<string, Path[]> = {
 }
 export function nameplate(
   p: Parts,
-  text: string,
+  text: 'MIZ' | 'RUYE' | 'RUYE MIZ',
   x: number,
   y: number,
   z: number,
   h: number,
-  trim = false,
 ) {
-  const step = 1.05
-  for (let i = 0; i < text.length; i++) {
-    const start = x + h * ((i - text.length / 2) * step + 0.17)
-    for (const path of letters[text[i]!] ?? []) {
-      for (let j = 1; j < path.length; j++) {
-        const [ax, ay] = path[j - 1]!,
-          [bx, by] = path[j]!
-        p.span(
-          trim ? 'lacquer' : 'diode',
-          trim ? 0xa2b3bc : 0x9dbacb,
-          [start + h * ax, y + h * (ay - 0.5), z],
-          [start + h * bx, y + h * (by - 0.5), z],
-          h * 0.166,
-          h * 0.034,
-        )
-      }
-    }
+  if (text === 'RUYE MIZ') {
+    p.solid(text, 'lacquer', 0xc1ced6, [x, y, z], [h * 1.127, h, 0.0012], undefined, 'apron-badge')
+    return
   }
+  const widthScale = text === 'MIZ' ? 1.23 : 1.07
+  p.solid(text, 'channel', 0x9dbacb, [x, y, z], [h * widthScale, h, 0.016], undefined, 'board-' + text)
 }
 
 // Section plates attach to the first upright, not the glazing. All strokes

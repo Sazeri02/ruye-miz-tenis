@@ -136,6 +136,10 @@ function bank(source: InstancedMesh) {
   return { source, draw, select }
 }
 
+// These batches span opposite banks or the two ends of the table.
+// Each embossed apron badge spans all seven letters in a single mesh.
+const signs = new Set(['board-RUYE', 'board-MIZ', 'apron-badge', 'channel-block', 'diode-block'])
+
 // Three invokes LOD.update with the actual camera before projecting children.
 // This also handles camera cuts that occur after the studio module's frame hook.
 export class ArenaLOD extends LOD {
@@ -154,7 +158,7 @@ export class ArenaLOD extends LOD {
       for (const child of [...this.children]) {
         if (
           !(child instanceof InstancedMesh) ||
-          child.count < 128 ||
+          (child.count < 128 && !signs.has(child.name)) ||
           child.castShadow ||
           child.name === 'net-threads'
         )

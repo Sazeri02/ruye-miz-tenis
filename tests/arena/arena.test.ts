@@ -142,6 +142,50 @@ describe('tournament venue', () => {
     }
     arena.dispose!()
   })
+  it('closes the umpire lids deterministically without modifying the portrait buffer', () => {
+    const { batch, arena } = mount()
+    const mesh = batch('face-head')
+    const shift = mesh.geometry.attributes.lidShift
+    const skin = mesh.material as MeshStandardMaterial
+    const seek = (tick: number) => {
+      arena.frame!({ tick, score: [0, 0], phase: 'point' } as Snapshot, 1 / 60, 0)
+      return skin.userData.lid.value
+    }
+    expect(shift.count).toBe(mesh.geometry.attributes.position.count)
+    const source = shift.array.slice()
+    expect(seek(470)).toBe(0)
+    const closing = seek(487)
+    expect(closing).toBeGreaterThan(0)
+    expect(closing).toBeLessThan(1)
+    expect(seek(498)).toBe(1)
+    expect(seek(518)).toBeLessThan(0.5)
+    expect(seek(530)).toBe(0)
+    expect(seek(487)).toBe(closing)
+    expect(shift.array).toEqual(source)
+    arena.dispose!()
+  })
+
+  it('keeps both umpire irises facing outward from the socket', () => {
+    const { batch, arena } = mount()
+    const g = batch('face-head').geometry
+    const p = g.attributes.position,
+      c = g.attributes.color,
+      n = g.attributes.normal
+    let count = 0
+    for (let i = 0; i < p.count; i++) {
+      if (
+        c.getX(i) > 0.22 ||
+        Math.abs(p.getY(i) + 0.029) > 0.018 ||
+        Math.abs(Math.abs(p.getX(i)) - 0.198) > 0.033 ||
+        p.getZ(i) < 0.42
+      )
+        continue
+      expect(n.getZ(i)).toBeGreaterThan(0.45)
+      count++
+    }
+    expect(count).toBeGreaterThanOrEqual(98)
+    arena.dispose!()
+  })
   it('follows a rally around a stable official neck pivot even in the compact venue', () => {
     for (const width of [640, 1280]) {
       const { arena, batch } = mount(width)
@@ -452,6 +496,90 @@ describe('tournament venue', () => {
     }
   })
 
+  it('opens only the recessed side of each metal channel', () => {
+    const { batch, arena } = mount()
+    for (const name of ['apron-badge', 'board-MIZ', 'board-RUYE']) {
+      const { position, normal } = batch(name).geometry.attributes
+      let front = 0,
+        walls = 0
+      expect(position.count % 3).toBe(0)
+      for (let i = 0; i < normal.count; i += 3) {
+        const z = normal.getZ(i)
+        const depth = [0, 1, 2].map((j) => position.getZ(i + j))
+        if (z > 0.99) {
+          expect(Math.min(...depth)).toBeCloseTo(0.5)
+          front++
+        } else {
+          expect(z).toBeCloseTo(0)
+          expect(Math.max(...depth) - Math.min(...depth)).toBeCloseTo(1)
+          walls++
+        }
+      }
+      expect(front).toBeGreaterThan(0)
+      expect(walls).toBeGreaterThan(front)
+    }
+    arena.dispose!()
+  })
+
+  it('insets each of six raised wordmarks 0.1 mm into the apron', () => {
+    const { batch, arena } = mount()
+    const labels = batch('apron-badge')
+    labels.geometry.computeBoundingBox()
+    const m = new Matrix4()
+    expect(labels.count).toBe(6)
+    for (let i = 0; i < labels.count; i++) {
+      labels.getMatrixAt(i, m)
+      const b = labels.geometry.boundingBox!.clone().applyMatrix4(m)
+      const { x, z } = b.getSize(new Vector3())
+      const c = b.getCenter(new Vector3())
+      const support = x < z ? TABLE.width / 2 - 0.0475 : TABLE.length / 2 - 0.0495
+      const depth = Math.abs(x < z ? c.x : c.z) - support
+      expect(depth - Math.min(x, z) / 2).toBeCloseTo(-0.0001, 6)
+      expect(depth + Math.min(x, z) / 2).toBeCloseTo(0.0011, 6)
+      expect(b.max.y).toBeLessThan(TABLE.height - 0.028)
+    }
+    arena.dispose!()
+  })
+
+  it('drops apron badges behind an official portrait and restores the six at broadcast distance', () => {
+    const { arena, root, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    camera.position.set(-1.2, 1.4, 0.04)
+    camera.lookAt(-3.68, 1.3, 0)
+    camera.updateMatrixWorld()
+    const lod = root as LOD
+    lod.update(camera)
+    expect(batch('apron-badge').count).toBe(0)
+    broadside(camera)
+    lod.update(camera)
+    expect(batch('apron-badge').count).toBe(6)
+    arena.dispose!()
+  })
+  it('seats all 22 solid channel signs inside their panel face and clears the desk', () => {
+    const { arena, batch } = mount()
+    const m = new Matrix4()
+    for (const name of ['board-MIZ', 'board-RUYE']) {
+      const words = batch(name)
+      expect(words.count).toBe(11)
+      expect((words.material as Material).name).toBe('arena/channel')
+      words.geometry.computeBoundingBox()
+      for (let i = 0; i < words.count; i++) {
+        words.getMatrixAt(i, m)
+        const box = words.geometry.boundingBox!.clone().applyMatrix4(m)
+        const size = box.getSize(new Vector3())
+        const back = box.getCenter(new Vector3())
+        expect(Math.min(size.x, size.z)).toBeCloseTo(0.016, 5)
+        expect(box.min.y).toBeGreaterThan(0.24)
+        expect(box.max.y).toBeLessThan(0.52)
+        if (size.x < size.z) {
+          expect(Math.abs(back.x)).toBeCloseTo(4.191, 5)
+          if (back.x < 0) expect(Math.abs(back.z) - size.z / 2).toBeGreaterThan(1.8)
+        } else expect(Math.abs(back.z)).toBeCloseTo(7.691, 5)
+      }
+    }
+    arena.dispose!()
+  })
+
   it('keeps the aisle runs and court clear of seating and glass', () => {
     const { batch } = mount()
     const seats = batch('seat-pans')
@@ -535,6 +663,102 @@ describe('tournament venue', () => {
     const n = arms.geometry.attributes.normal
     expect(n.getY(0)).toBeLessThan(0)
     expect(n.getY(9)).toBeGreaterThan(0.95)
+    arena.dispose!()
+  })
+  it.each([640, 1280])('varies gallery rest poses within the forearm reach at %i', (width) => {
+    const { batch, arena } = mount(width)
+    const arms = batch('fabric-forearm')
+    const tip = new Vector3(),
+      m = new Matrix4()
+    let left = 0,
+      separated = 0
+    for (let i = 0; i < arms.count; i++) {
+      arms.getMatrixAt(i, m)
+      const reach = tip.setFromMatrixScale(m).y
+      expect(reach).toBeGreaterThan(0.225)
+      expect(reach).toBeLessThan(0.335)
+      tip.set(0, 0.5, 0).applyMatrix4(m)
+      if (i % 2 === 0) left = tip.y
+      else if (Math.abs(left - tip.y) > 0.04) separated++
+    }
+    expect(separated).toBeGreaterThan(arms.count / 8)
+    arena.dispose!()
+  })
+  it.each([640, 1280])(
+    'keeps both applause wrists aligned at the compact gallery cuffs at %i',
+    (width) => {
+      const { batch, arena } = mount(width)
+      const hands = batch('fabric-forearm'),
+        m = new Matrix4()
+      const wrist = (i: number) => {
+        hands.getMatrixAt(i, m)
+        return new Vector3(0, 0.5, 0).applyMatrix4(m)
+      }
+      const closed = hands.instanceMatrix.array.slice()
+      const position = hands.geometry.attributes.position
+      const point = (instance: number, vertex: number) =>
+        new Vector3()
+          .fromBufferAttribute(position, vertex)
+          .applyMatrix4(m.fromArray(closed, 16 * instance))
+      const rest = Array.from({ length: hands.count }, (_, i) => wrist(i))
+      const state = { score: [0, 1], tick: 123, phase: 'point' } as Snapshot
+      arena.event!({ kind: 'point', tick: state.tick } as StudioEvent, state)
+      // A single sample can fall on the closed pose. Count whole strokes
+      // from release to impact, including the last return to rest.
+      const open = new Set<number>(),
+        participants = new Set<number>()
+      let contacts = 0
+      for (let tick = 130; tick <= 1010; tick += 10) {
+        arena.frame!({ ...state, tick }, 1 / 60, 0)
+        for (let i = 0; i < hands.count; i += 2) {
+          if (wrist(i).distanceTo(rest[i]!) > 0.035) {
+            open.add(i)
+            participants.add(i)
+          }
+          if (open.has(i) && wrist(i).distanceTo(rest[i]!) < 0.000001) {
+            open.delete(i)
+            contacts++
+          }
+        }
+      }
+      expect(open.size).toBe(0)
+      expect(contacts).toBe(width === 640 ? 1118 : 768)
+      for (const i of participants) {
+        expect(rest[i]!.distanceTo(rest[i + 1]!)).toBeCloseTo(0.054, 5)
+        // Opposite edge order because the palm frames face each other.
+        expect(point(i, 6).distanceTo(point(i + 1, 7))).toBeLessThan(0.000005)
+        expect(point(i, 7).distanceTo(point(i + 1, 6))).toBeLessThan(0.000005)
+        const plane = rest[i + 1]!.clone().sub(rest[i]!).normalize()
+        const centre = rest[i + 1]!.clone().lerp(rest[i]!, 0.5)
+        let overlap = 0
+        for (let v = 0; v < position.count; v++) {
+          overlap = Math.max(
+            overlap,
+            point(i, v).sub(centre).dot(plane),
+            -point(i + 1, v)
+              .sub(centre)
+              .dot(plane),
+          )
+        }
+        expect(overlap).toBeLessThan(0.000005)
+        expect(Math.abs(rest[i]!.y - rest[i + 1]!.y)).toBeLessThan(0.006)
+      }
+      expect(participants.size).toBe(width === 640 ? 249 : 168)
+      arena.dispose!()
+    },
+  )
+
+  it('builds one continuous gallery shirt panel above each seated lap', () => {
+    const { batch, arena } = mount(640)
+    const geometry = batch('wardrobe-jacket').geometry
+    const p = geometry.attributes.position
+    expect(geometry.index!.count / 3).toBe(40)
+    for (const ring of [0, 6, 12]) {
+      expect(p.getZ(ring)).toBeCloseTo(p.getZ(ring + 5), 6)
+      expect(p.getX(ring)).toBeCloseTo(-p.getX(ring + 5), 6)
+    }
+    expect(p.getX(6) - p.getX(11)).toBeGreaterThan(0.4)
+    expect(p.getY(0)).toBeGreaterThan(p.getY(3) + 0.06)
     arena.dispose!()
   })
   it('seats all compact elbows at their own rotated sleeve centre', () => {
@@ -759,6 +983,72 @@ describe('tournament venue', () => {
     expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
   })
 
+  it.each([640, 1280])('refreshes gaze on corrected targets and in-step rewind at %i', (width) => {
+    const { arena, batch } = mount(width)
+    const heads = batch(width === 640 ? 'gallery-heads' : 'crowd-heads').instanceMatrix
+    const seek = (tick: number, z: number) =>
+      arena.frame!(
+        { tick, phase: 'rally', score: [0, 0], ball: { position: { x: 0, y: 1, z } } } as Snapshot,
+        1 / 60,
+        0,
+      )
+    seek(324, 1.7)
+    const first = heads.array.slice(),
+      version = heads.version
+    seek(325, 1.5)
+    seek(325, 1.5)
+    expect(heads.version).toBe(version)
+    seek(324, -1.7)
+    expect(heads.version).toBe(version + 1)
+    expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
+    seek(324, 1.7)
+    expect(heads.array).toEqual(first)
+    seek(324, 1.7)
+    expect(heads.version).toBe(version + 2)
+    arena.dispose!()
+  })
+
+  it('moves compact heads and their matching scalps together only in the lower tiers', () => {
+    const { arena, batch } = mount(640)
+    const heads = batch('gallery-heads'),
+      caps = batch('fabric-hair')
+    const base = heads.instanceMatrix.array.slice(),
+      hair = caps.instanceMatrix.array.slice()
+    const seek = (tick: number) =>
+      arena.frame!(
+        {
+          tick,
+          phase: 'rally',
+          score: [0, 0],
+          ball: { position: { x: 0.4, y: 1, z: 1.7 } },
+        } as Snapshot,
+        1 / 60,
+        0,
+      )
+    seek(120)
+    const m = new Matrix4(),
+      a = new Matrix4(),
+      b = new Matrix4()
+    let moved = 0
+    for (let i = 0; i < heads.count; i++) {
+      heads.getMatrixAt(i, m)
+      if (!m.equals(a.fromArray(base, 16 * i))) moved++
+      a.invert().multiply(b.fromArray(hair, 16 * i))
+      caps.getMatrixAt(i, b)
+      m.invert().multiply(b)
+      expect(Math.max(...m.elements.map((v, k) => Math.abs(v - a.elements[k]!)))).toBeLessThan(0.00001)
+    }
+    expect(moved).toBeGreaterThan(120)
+    expect(moved).toBeLessThan(200)
+    const version = heads.instanceMatrix.version,
+      pose = heads.instanceMatrix.array.slice()
+    seek(120)
+    expect(heads.instanceMatrix.version).toBe(version)
+    seek(300)
+    seek(120)
+    expect(heads.instanceMatrix.array).toEqual(pose)
+    arena.dispose!()
+  })
   it('rotates joined gallery hands at fixed elbows and cancels them on rewind', () => {
     const { arena, batch } = mount(640)
     const arms = batch('fabric-forearm')

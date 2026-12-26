@@ -30,6 +30,8 @@ try {
   for (const venue of ['blue', 'graphite']) {
     for (const shot of [
       'uploads',
+      'galleryUploads',
+      'ribbon',
       'thread',
       'ink',
       'stripe',
@@ -40,17 +42,23 @@ try {
     ]) {
       const page = await open(fixture.href + '?venue=' + venue + '#' + shot)
       const data = await page.locator('canvas[data-stats]').evaluate((c) => ({ ...c.dataset }))
+      assert.ok(data[shot], `Missing ${shot} measurement for ${venue}`)
       const result = JSON.parse(data[shot])
       console.log(venue, shot, result)
-      if (shot === 'uploads') {
-        assert.deepEqual(result.gaze, { calls: 2, bytes: 192 })
+      if (shot === 'uploads' || shot === 'galleryUploads') {
+        const compact = shot === 'galleryUploads'
+        assert.deepEqual(result.gaze, { calls: 2, bytes: compact ? 320 : 192 })
         assert.ok(result.track.calls > 0 && result.track.calls <= 3)
-        assert.ok(result.track.bytes > 0 && result.track.bytes <= 12288)
+        assert.ok(result.track.bytes > 0 && result.track.bytes <= (compact ? 5120 : 12288))
         // The articulated official hands occupy one additional small instance batch.
         assert.ok(result.celebrate.calls > 0 && result.celebrate.calls <= 7)
-        assert.ok(result.celebrate.bytes > 0 && result.celebrate.bytes <= 20480)
+        assert.ok(result.celebrate.bytes > 0 && result.celebrate.bytes <= (compact ? 13312 : 20480))
         assert.deepEqual(result.held, { calls: 0, bytes: 0 })
         assert.deepEqual(result.paused, { calls: 0, bytes: 0 })
+      } else if (shot === 'ribbon') {
+        assert.equal(result.sampled, 576)
+        assert.equal(result.visible, 576)
+        assert.ok(result.worst > 80)
       } else if (shot === 'thread') {
         assert.deepEqual(result, [
           [1, 1120],

@@ -282,10 +282,10 @@ export function makeTable(p: Parts, venue: Venue) {
   if (venue.name === 'blue')
     p.box('lacquer', black, [0, 0.198, 0], [0.47, 0.16, 1.48], undefined, 'table-frame', true)
   for (const side of [-1, 1]) {
-    p.at(side * (W - 0.046), 0, (side * Math.PI) / 2)
-    for (const end of [-1, 1]) nameplate(p, 'RUYE MIZ', end * 0.818, H - 0.055, 0, 0.032, true)
-    p.at(0, side * (L - 0.048), side === 1 ? 0 : Math.PI)
-    nameplate(p, 'RUYE MIZ', 0, H - 0.055, 0, 0.032, true)
+    p.at(side * (W - 0.0475), 0, (side * Math.PI) / 2)
+    for (const end of [-1, 1]) nameplate(p, 'RUYE MIZ', end * 0.818, H - 0.055, 0.0005, 0.032)
+    p.at(0, side * (L - 0.0495), side === 1 ? 0 : Math.PI)
+    nameplate(p, 'RUYE MIZ', 0, H - 0.055, 0.0005, 0.032)
   }
   p.at(0, 0)
   makeNet(p)

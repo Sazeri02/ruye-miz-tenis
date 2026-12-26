@@ -1,19 +1,27 @@
 import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
-import { BufferGeometry, Color, Float32BufferAttribute, Euler, Vector3 } from 'three'
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Euler,
+  Matrix4,
+  Quaternion,
+  Vector3,
+} from 'three'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 import { forEachSeat } from './stands'
 
 // Elliptical cross sections, from lower to upper. Fourth coordinate shifts
 // each ring in depth to give the face a brow, jaw and chin.
-export function profile(rings: [number, number, number, number][], steps = 7) {
+export function profile(rings: [number, number, number, number][], steps = 7, phase = 0) {
   const positions: number[] = [],
     indices: number[] = []
   rings.forEach(([y, rx, rz, z], row) => {
     for (let i = 0; i < steps; i++) {
-      const angle = (i * Math.PI * 2) / steps
+      const angle = ((i + phase) * Math.PI * 2) / steps
       positions.push(rx * Math.sin(angle), y, z + rz * Math.cos(angle))
       if (!row) continue
       const a = (row - 1) * steps + i,
@@ -144,6 +152,9 @@ function roundedProfile(
   return geometry
 }
 
+const knuckle = 0.33,
+  halfGrip = 0.027
+
 // Two enclosed ends avoid a hollow tube at the elbow or the hand.
 // The palm broadens after the narrow wrist and turns towards the lap.
 export function galleryArm() {
@@ -152,19 +163,24 @@ export function galleryArm() {
   for (const [y, r, z] of [
     [-0.56, 0.58, 0],
     [0.23, 0.37, 0],
-    [0.44, 0.46, 0.06],
+    [0.5, knuckle, 0],
   ] as const) {
     const first = xyz.length / 3
     for (let i = 0; i < 3; i++) {
       const a = (i * 2 * Math.PI) / 3,
         j = first + i,
         k = first + ((i + 1) % 3)
-      xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
+      // The two inner knuckles share a flat contact edge in the +X
+      // direction. Keep the outside of the hand rounded toward the wrist.
+      if (first === 6) {
+        if (i === 2) xyz.push(-0.42, 0.434, 0)
+        else xyz.push(r, y, i === 0 ? 0.32 : -0.32)
+      } else xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
       if (first > 0) indices.push(j - 3, k - 3, j, k - 3, k, j)
       if (first === 6) indices.push(j, k, 9)
     }
   }
-  xyz.push(0, 0.61, 0.135)
+  xyz.push(-0.061, 0.611, 0)
   const arm = new BufferGeometry()
   arm.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   arm.setIndex(indices)
@@ -176,16 +192,19 @@ const cuff = (s: number): Point => [s * 0.425, -0.026, 0.197]
 export function galleryJacket() {
   const mesh = profile(
     [
-      [-0.5, 0.369, 0.402, 0.04],
-      [0.32, 0.418, 0.423, 0],
-      [0.476, 0.166, 0.237, 0],
+      [-0.5, 0.355, 0.445, 0.049],
+      [0.32, 0.411, 0.497, 0.017],
+      [0.476, 0.185, 0.268, 0],
     ],
     6,
+    0.5, // Put a broad panel across the chest instead of a forward ridge.
   )
   const pos = mesh.getAttribute('position')
   for (let i = 0; i < pos.count; i++) {
+    // The front hem gathers above the legs. The back stays on the seat.
+    if (i < 6) pos.setY(i, -0.5 + 0.16 * Math.max(0, pos.getZ(i)))
     // Round the shoulders without increasing the mesh density.
-    if (i >= 6 && i < 12) pos.setY(i, 0.36 - 0.19 * Math.abs(pos.getX(i)))
+    if (i >= 6 && i < 12) pos.setY(i, 0.394 - 0.275 * Math.abs(pos.getX(i)))
     if (i >= 12) pos.setY(i, 0.49 - 0.14 * Math.abs(pos.getX(i)))
   }
   // Keep both short sleeves in the garment batch. The inside point of
@@ -197,11 +216,15 @@ export function galleryJacket() {
     const first = xyz.length / 3
     for (const [cx, cy, cz, rx, rz] of [
       [x, y, z, 0.183, 0.234],
-      [0.302 * sign, 0.302, 0.017, 0.211, 0.279],
+      [0.321 * sign, 0.291, 0.032, 0.231, 0.31],
     ] as const) {
       for (let i = 0; i < 3; i++) {
         const a = (i * 2 * Math.PI) / 3 + (sign * Math.PI) / 6
-        xyz.push(cx + rx * Math.sin(a), cy - 0.023 * sign * Math.sin(a), cz + rz * Math.cos(a))
+        xyz.push(
+          cx + rx * Math.sin(a),
+          cy - (cy < 0 ? 0.023 : 0.064) * sign * Math.sin(a),
+          cz + rz * Math.cos(a),
+        )
       }
     }
     for (let i = 0; i < 3; i++) {
@@ -294,13 +317,28 @@ const clothes = [
   0x68604b, 0x28323f,
 ]
 
+// The closed pose must be reachable from both cuffs at once. Project the
+// desired contact onto the perpendicular bisector of the elbows, then use
+// the common in-plane distance to enforce the forearm length limits.
+function clapCentre(left: Vector3, right: Vector3, target: Vector3) {
+  const mid = left.clone().lerp(right, 0.5)
+  const axis = right.clone().sub(left)
+  const span = axis.length() * 0.5 - halfGrip
+  axis.normalize()
+  const radial = target.sub(mid).projectOnPlane(axis)
+  const distance = (length: number) => Math.sqrt(Math.max(0, length * length - span * span))
+  radial.clampLength(distance(0.226), distance(0.334))
+  return { centre: mid.add(radial), axis }
+}
+
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
   const arms: Arm[] = [],
     gallery: Arm[] = []
   const locks = new Map<number, number>()
-  const scalps: number[] = []
+  const scalps: number[] = [],
+    gaze: number[] = []
   let seed = 911
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -315,12 +353,17 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       ]
     : clothes
   const house = warm ? new Color(1, 0.92, 0.79) : new Color(0.46, 0.66, 1)
+  // Cool aisle spill reaches the lower tiers. Preserve some warmth in skin
+  // while the seats and upper canopy stay on the house colour.
+  const fill = new Color(0.67, 0.84, 1)
   function pick(palette: number[], row: number) {
     // The upper banks sit under the gallery canopy.
+    const face = !warm && palette === skin
+    const exposure = warm ? 0.96 - row * 0.093 : face ? 0.88 - row * 0.117 : 0.73 - row * 0.092
     return tint
       .setHex(palette[Math.floor(random() * palette.length)]!)
-      .multiply(house)
-      .multiplyScalar(warm ? 0.96 - row * 0.093 : 0.57 - row * 0.066)
+      .multiply(face ? fill : house)
+      .multiplyScalar(exposure)
       .getHex()
   }
   boundaries(p, (span, side) => {
@@ -364,7 +407,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           [tilt, yaw, 0],
           'gallery-heads',
         )
-        p.solid(
+        const scalp = p.solid(
           'hair',
           'fabric',
           cut,
@@ -372,26 +415,72 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           [0.198 + 0.008 * part, crown, 0.227],
           [tilt - 0.054, yaw, sweep * 0.7],
         )
+        if (compact && row < 2) {
+          gaze.push(actor)
+          scalps[actor] = scalp
+        }
+        const angle = Math.cos(2 * x + side + row)
+        const toSeat = new Euler(...rotation)
+        const scale = new Vector3(...size),
+          origin = new Vector3(...centre)
+        const joint = (s: number) =>
+          new Vector3(...cuff(s)).multiply(scale).applyEuler(toSeat).add(origin)
+        const left = joint(-1),
+          right = joint(1)
+        const meeting = together
+          ? clapCentre(
+              left,
+              right,
+              new Vector3(x, shoulder - 0.167 + 0.038 * angle, z + 0.235 + 0.028 * angle),
+            )
+          : undefined
         for (const s of [-1, 1]) {
-          const angle = Math.cos(2 * x + side + row)
-          const forearm = p.span(
-            'fabric',
-            face,
-            new Vector3(...cuff(s))
-              .multiply(new Vector3(...size))
-              .applyEuler(new Euler(...rotation))
-              .add(new Vector3(...centre))
-              .toArray(),
-            [
-              x + s * (together ? 0.027 : 0.097 + 0.047 * angle),
-              together ? shoulder - 0.167 + 0.038 * angle : y + 0.58,
-              z + 0.235 + 0.028 * angle,
-            ],
-            0.105,
-            0.102,
-            'forearm',
-          )
-          if (together) gallery.push({ actor, forearm, sign: s, side })
+          const elbow = s < 0 ? left : right
+          // Some viewers fold their arms or rest one wrist on the other thigh.
+          // Keep both palms together for the spectators that applaud.
+          const folded = !together && actor % 5 === 1
+          const offset = !together && !folded && actor % 3 === 1 && s === (actor % 2 ? -1 : 1)
+          const wrist = meeting
+            ? meeting.centre.clone().addScaledVector(meeting.axis, s * halfGrip)
+            : folded
+              ? new Vector3(x - s * 0.062, shoulder - 0.2 + s * 0.051, z + 0.196 + lean * 0.38)
+              : new Vector3(
+                  x + s * (offset ? -0.018 : 0.097 + 0.047 * angle),
+                  y + (offset ? 0.674 : 0.57) + 0.017 * Math.sin(actor + s),
+                  z + 0.257 + 0.022 * angle,
+                )
+          const reach = wrist.sub(elbow).clampLength(0.226, 0.334).add(elbow)
+          if (meeting) {
+            // Turn the palm toward its partner around the forearm axis.
+            // Compensate for the foreshortening of the transverse contact
+            // edge so both knuckles land exactly on the common plane.
+            const arm = reach.clone().sub(elbow)
+            const length = arm.length()
+            arm.normalize()
+            const inward = meeting.axis.clone().multiplyScalar(-s).projectOnPlane(arm)
+            const breadth = halfGrip / (knuckle * inward.length())
+            inward.normalize()
+            const basis = new Matrix4().makeBasis(inward, arm, new Vector3().crossVectors(inward, arm))
+            const forearm = p.solid(
+              'forearm',
+              'fabric',
+              face,
+              elbow.lerp(reach, 0.5).toArray(),
+              [breadth, length, 0.105],
+              new Quaternion().setFromRotationMatrix(basis),
+            )
+            gallery.push({ actor, forearm, sign: s, side })
+          } else {
+            p.span(
+              'fabric',
+              folded ? tee : face,
+              elbow.toArray(),
+              reach.toArray(),
+              0.105,
+              0.102,
+              'forearm',
+            )
+          }
         }
         p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])
         return
@@ -413,6 +502,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         [tilt, yaw, 0],
         'crowd-heads',
       )
+      gaze.push(headIndex)
       scalps.push(
         p.solid(
           'hair',
@@ -478,11 +568,30 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           0.092,
           'limb',
         )
-        const palm = p.solid('oval', 'fabric', face, wrist, [0.078, 0.081, 0.134])
+        // In the near rows rotate the long hand axis out from each cuff.
+        // Mated palms meet at the most lateral edge of an icosahedron.
+        // Its support distance for unit diameter is cos(atan(1/phi))/2.
+        const grip = 0.066 * Math.hypot(1, 2 / (1 + Math.sqrt(5)))
+        const direction = new Vector3(...wrist).sub(new Vector3(...elbow)).normalize()
+        const pitch = 0.72 + 0.19 * shift
+        const rotation = together
+          ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -pitch)
+          : new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), direction)
+        const centre = new Vector3(...wrist).add(
+          new Vector3(0, 0, together ? 0.044 : 0.033).applyQuaternion(rotation),
+        )
+        const palm = p.solid(
+          'oval',
+          'fabric',
+          face,
+          centre.toArray(),
+          together ? [grip, 0.103, 0.186] : [0.087, 0.073, 0.161],
+          rotation,
+        )
         if (together) arms.push({ forearm, palm, actor: headIndex, side, sign: s })
         p.solid('leg', 'fabric', pants, [x + s * 0.113, y, z], [1, 1, 1], [0, s * 0.067, 0])
       }
     })
   })
-  return { locks, arms, scalps, gallery }
+  return { locks, arms, scalps, gallery, gaze }
 }

@@ -55,13 +55,13 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
   p.box('lacquer', suit, [0, 1.142, 0.031], [0.443, 0.503, 0.058])
   p.box('alloy', steel, [0, 0.456, 0.19], [0.119, 0.84, 0.119])
   p.solid('round', 'lacquer', black, [0, 0.03, 0.251], [0.479, 0.06, 0.479])
-  p.solid('shirt', 'fabric', suit, [0, 1.192, 0.186], [0.431, 0.558, 0.28], [0.081, 0, 0])
+  p.solid('blazer', 'face', 0xffffff, [0, 0, 0], [1, 1, 1], undefined, 'official-coat')
   p.solid('limb', 'fabric', skin, [0, 1.478, 0.22], [0.121, 0.139, 0.11])
   head.push([
     'face-head',
     p.solid(
       'portrait',
-      'face',
+      'umpire',
       skin,
       [0, 1.607, 0.228],
       [0.167, 0.231, 0.201],
@@ -69,8 +69,6 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       'face-head',
     ),
   ])
-  p.box('fabric', 0xabb8c1, [0, 1.351, 0.342], [0.068, 0.126, 0.012], [0.15, 0, 0])
-  p.box('fabric', cyan, [0, 1.341, 0.35], [0.026, 0.127, 0.011], [0.15, 0, 0])
   for (const s of [-1, 1]) {
     head.push([
       'fabric-oval',
@@ -79,8 +77,6 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
   }
   // Keep both ear matrices adjacent for gaze-only updates between claps.
   for (const s of [-1, 1]) {
-    p.span('fabric', 0x959fa7, [s * 0.052, 1.459, 0.274], [s * 0.029, 1.392, 0.342], 0.043, 0.018)
-    p.span('fabric', 0x32415a, [s * 0.081, 1.438, 0.293], [s * 0.02, 1.264, 0.339], 0.036, 0.018)
     p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])
     const upper = p.span(
       'fabric',
