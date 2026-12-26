@@ -14,6 +14,8 @@ export default async function() {
   window.impacts = []
   engine._tt_step = (...args) => {
     if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
+    const issued = window.issues?.at(-1)
+    if (issued && !issued.stepTime) issued.stepTime = performance.now()
     const ptr = step(...args)
     const heap = engine.HEAPF64
     const i = ptr / 8
@@ -239,5 +241,42 @@ with sync_playwright() as pw:
             assert rotations[0] > rotations[1]
             if getenv("CONTROLS_REQUIRE_REVERSAL"):
                 assert rotations[0] > 0 > rotations[1], rotations
+        assert not errors, errors
+    if getenv("CONTROLS_RALLY"):
+        # Observe the same production buttons as an assistive activation.
+        # Schedule in a frame callback so the slow software renderer does not
+        # turn a command-mapping check into a host scheduling benchmark.
+        p.add_init_script("""
+          window.issues = []
+          function checkFrame() {
+            if (issues.length >= 6) return
+            requestAnimationFrame(checkFrame)
+            if (!window.calls?.length || !document.querySelector('.tt-touch-shots')) return
+            const state = calls.at(-1)
+            const age = state.tick - (issues[0]?.tick ?? 0)
+            if (!issues.length && state.tick < 50) return
+            if (issues.length && age < issues.length * 54 + 60) return
+            const label = ['Serve', 'Drive', 'Loop', 'Push', 'Block', 'Smash'][issues.length]
+            const button = Array.from(document.querySelectorAll('.tt-touch-shots button'))
+              .find(b => b.textContent === label)
+            button.focus()
+            issues.push({label, tick:state.tick, t:performance.now()})
+            button.click()
+          }
+          requestAnimationFrame(checkFrame)
+        """)
+        p.goto(f"http://127.0.0.1:{port}/?controlMode=tap&controlHand=left")
+        p.wait_for_function("issues.length === 6 && calls.at(-1).tick > issues.at(-1).tick + 16",
+                            timeout=90000)
+        commands = p.evaluate("calls.filter(c => c.args[6] || c.args[7])")
+        issues = p.evaluate("issues")
+        delays = [round(e["stepTime"] - e["t"], 2) for e in issues]
+        print("Frame-aligned activations to step (ms)", delays, "commands", len(commands))
+        assert len(commands) == 6, commands
+        profiles = [(0.456, 0), (0.51, 0.26), (0.48, 0.82), (0.312, -0.72), (0.252, -0.04), (0.6, 0.08)]
+        for i, (c, issued, (power, spin)) in enumerate(zip(commands, issues, profiles)):
+            assert c["tick"] == issued["tick"] + 1
+            assert c["args"][6:] == ([0, 1] if i == 0 else [1, 0])
+            assert abs(c["args"][4] - power) < 1e-9 and c["args"][5] == spin
         assert not errors, errors
     browser.close()

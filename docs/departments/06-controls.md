@@ -12,9 +12,9 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Precision | left Shift | left stick click | small drag |
 | Cancel backswing | R | right stick click | slide inward until Cancel, then lift |
 
-Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms in a rally and is superseded by a newer release. The toss deadline defaults to 250 ms. The integrated game configures 400 ms, plus up to 600 ms of measured event dispatch delay only while waiting to serve. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
-In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction for one second for sequential input. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap the Place pad before a touch shot. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
+In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction or spin selection for one second for sequential input. A separate trigger pull stores its peak, while a held trigger uses live pressure. Releasing an already used modifier leaves the next stroke neutral. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap the Place pad before a touch shot. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
@@ -24,7 +24,20 @@ With more than one controller, a deliberate fresh stick deflection or button pre
 
 ## Verification
 
-Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. The initial app entry at 103eb86 only prints toolchain versions. No integrated game or physical controller was available.
+Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
+
+On a complete engine build, run `npm run release`, start `npm run preview -- --port 4199`, then run `python tests/controls/entry.py`. Set `CONTROLS_PORT` for another port. Enable any of these checks with a value of 1.
+
+| Variable | Additional browser check |
+| --- | --- |
+| CONTROLS_CONTEXT | Lose and restore WebGL during a held service |
+| CONTROLS_PAD | Simultaneous stick, trigger and Serve release on the second pad |
+| CONTROLS_MIXED | A keyboard command wins over an older controller reading |
+| CONTROLS_TAP | Left-hand placement and one-time consumption of a modifier |
+| CONTROLS_SPIN | Compare held and tapped signed spin at native service contact |
+| CONTROLS_RALLY | Activate all six buttons before frames and compare command values on the next tick |
+
+Run `node tests/controls/depth.mjs` separately for matched serve pairs. Set `CONTROLS_REQUIRE_REVERSAL=1` to require opposite rotation in that diagnostic or in the CONTROLS_SPIN browser check. These probes observe actual native outcomes. Frame-aligned clicks exercise the command path and exclude real device and display latency.
 
 ### Iteration 1
 
@@ -187,3 +200,7 @@ At d4394bd the focused Place button ignored arrows and the focused service had (
 ### Iteration 37 · Device accessibility, cycle 7
 
 At 10be761 one Enter hold on a focused Drive produced seven swings over seven repeat samples in the Chromium fixture. Suppress repeated Enter and Space activations while retaining a new press and pointerless activation. Seven keydowns now give one stroke and a new press gives a second. In the integrated game with render=low, four Enter events produced exactly one click with the three repeat defaults prevented. Under software WebGL this click was 543.9 ms old at the next step, so the 75 ms rally deadline discarded it. The same zero-edge result occurred before and after the change on the default tier. Browser fixture, 69 controls tests and both builds passed. Next measure command delivery for a normal-latency browser event alongside the stale case without lengthening the deadline.
+
+### Iteration 38 · Device accessibility, cycle 8
+
+Prior entry coverage checked service but could not distinguish a stale Drive from an incorrectly mapped one. Added a browser path that activates the six production controls from frame callbacks and validates their signed spin, power and edge flags against actual Wasm calls. With CONTROLS_RALLY=1 on 0b0176b plus the same unmerged engine, AI and controls, all six arrived exactly once on the following tick. Delays were 0.9, 0.4, 0.1, 0.2, 0.4 and 0.3 ms in the checked run. This measures frame-aligned DOM activation only. The previously observed 543.9 ms stale command remains discarded. No change to rally timing or contact outcomes. Next check physical hold duration via focused keyboard buttons and revalidate the integration suite.
