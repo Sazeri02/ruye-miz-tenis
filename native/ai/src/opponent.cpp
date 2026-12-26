@@ -369,7 +369,13 @@ InputCommand Opponent::step(const Snapshot& state) {
             const float contactHeight = hit.ball.y + dt * (hit.rise - 4.905f * dt);
             const bool room = !flight.countering() || hit.ball.z > 1.55f ||
                               contactHeight >= .075f;
-            if (room && hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
+            // On a short serve the last reachable forecast can be
+            // only a few centimetres above the table. Begin the pickup
+            // earlier when the observed drop consumes that margin.
+            const float pickup = flight.receiving() && hit.ball.z < 1.25f &&
+                                 hit.rise < -1.f
+                ? std::clamp((.13f - hit.ball.y) / -hit.rise, 0.f, .022f) : 0.f;
+            if (room && hit.eta <= .078f + pickup + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
                 plannedDepth = hit.ball.z;
                 plan(hit, gap, seen.rivalX, pressure);

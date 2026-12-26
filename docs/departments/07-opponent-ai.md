@@ -606,3 +606,18 @@ over the table. All seven matches now finish, including one rally
 lasting longer than 3,600 ticks that still progressed normally. Clean
 low returns 2,258/2,942. Advanced fourth shots 144/220. Next, verify
 the wider seeded replay and inspect signed short-service misses.
+
+### Integrated stroke cycle 4 — descent margin
+
+Both 288-match engine sweeps completed after cycle 3. Club, advanced
+and elite won 6/41/71 then 7/50/75 per 96 against advanced. The short
+tap still fell rapidly during the swing. At 0.28 charge, mean measured
+height on a positive trim was only about 7 cm above the surface.
+
+Advance the start of the pickup by at most 22 ms where the estimated
+drop consumes the height margin. The 96 unopposed positive-trim taps
+all bounced twice. With a receiver, clean returns rose from 82 to 89,
+and median post-contact height from 0.831 to 0.860 m above the floor.
+The short grid rose from 1,378 to 1,400 of 1,440, with zero net touches.
+The 12-match clean low count remained 2,258/2,942. Next, check the
+long replies on higher, moderately charged short serves.
