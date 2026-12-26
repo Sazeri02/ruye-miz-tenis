@@ -403,3 +403,20 @@ test('changing an event cannot advance local state over another tab’s replacem
   expect(storage.getItem(key)).toBe(replacement)
   expect(calls).toEqual([])
 })
+
+test('a partial host resume failure restores pause and releases the original fixture', async () => {
+  const { root, actions, observer, calls } = setup()
+  let broken = true
+  const menu = localSession(root, {
+    ...actions, setPaused(value) {
+      actions.setPaused(value)
+      if (!value && broken) throw Error('Incomplete resume')
+    },
+  }, { storage: memory() })
+  await expect(menu.start('Hana', spec.startsAt)).rejects.toThrow('Incomplete resume')
+  expect(calls).toEqual(['reset', 'resume', 'pause'])
+  expect(observer.activeMatchId).toBeNull()
+  expect(menu.tour!.current.results).toHaveLength(0)
+  broken = false
+  await expect(menu.resume()).resolves.toMatchObject({ ids: ['local', 'guest-1'] })
+})

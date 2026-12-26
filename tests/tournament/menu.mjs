@@ -152,6 +152,19 @@ try {
     const root = document.getElementById('app')
     const actions = window.menuActions
     actions.setPaused(true)
+    const failed = openTournament(root, {
+      ...actions,
+      setPaused(value) {
+        actions.setPaused(value)
+        if (!value) throw Error('Incomplete resume')
+      },
+    }, { otherTable() { throw Error('No rival jobs') } })
+    const rejected = await failed.resume().catch(error => error.message)
+    if (rejected !== 'Incomplete resume' || document.querySelector('canvas').dataset.paused !== 'true' ||
+        tournamentModule(root).activeMatchId || failed.tour.current.results.length) {
+      throw Error('Incomplete host rollback')
+    }
+    failed.dispose()
     const cancelled = openTournament(root, {
       ...actions, restart() { actions.restart(); cancelled.leave() },
     }, sessionStorage.getItem('calibration') ? { otherTable() { throw Error('Calibration') } } : {})

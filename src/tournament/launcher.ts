@@ -109,10 +109,16 @@ function launch(
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
     actions.restart(match.engineSeed)
     binding.throwIfAborted()
-    actions.setPaused(false)
-    if (binding.aborted) {
-      actions.setPaused(true)
+    try {
+      actions.setPaused(false)
       binding.throwIfAborted()
+    } catch (error) {
+      // A host may already have resumed its loop before updating menu state.
+      try { actions.setPaused(true) }
+      catch (rollback) {
+        throw new AggregateError([error, rollback], 'Could not restore paused court')
+      }
+      throw error
     }
   }, onRecorded)
 }
