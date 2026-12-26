@@ -103,6 +103,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     games: GameScore[]
     wins: [number, number]
     tick: number
+    started: boolean
     onRecorded?: () => void
   } | null = null
   const lifetime = new AbortController()
@@ -126,13 +127,15 @@ export function createModule(ctx: StudioContext): TournamentModule {
       error = null
       notificationError = null
       const controller = new AbortController()
-      active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, onRecorded }
+      active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, started: false, onRecorded }
       return controller.signal
     },
     input(_command, state) {
       // The v1 app restarts a match between frames. The first command sees
       // tick zero before any scoring events from the new attempt can arrive.
-      if (state.tick !== 0 || !active || !active.games.length) return
+      if (state.tick !== 0 || !active) return
+      active.started = true
+      if (!active.games.length) return
       active.games = []
       active.wins = [0, 0]
       active.tick = -1
@@ -140,8 +143,12 @@ export function createModule(ctx: StudioContext): TournamentModule {
     frame(state) {
       // The loop dispatches every event before the frame. A posted terminal
       // game is insufficient evidence of the native match decision.
-      if (state.phase !== 'match' || !active || active.tick < 0 || preparing.has(active.controller.signal)) return
-      error = 'Missing match decision'
+      // Ignore the previous exhibition before the queued reset and the
+      // tick-zero restart frame before the new input hook runs.
+      if (!active || !state.tick || (!active.started && active.tick < 0) || preparing.has(active.controller.signal)) return
+      if (state.phase === 'match') error = 'Missing match decision'
+      else if (state.games[0] + state.games[1] !== active.games.length) error = 'Missing game decision'
+      else return
       cancel()
     },
     event(event, state) {

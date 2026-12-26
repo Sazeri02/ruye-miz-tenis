@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { probe } from './probe.mjs'
 
+const missing = process.argv.includes('--game') ? 'game' : 'match'
 const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4189 } })
 let browser
 try {
@@ -25,26 +26,30 @@ try {
   await button('Start circuit').click()
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   const original = await slot()
-  const report = await page.evaluate(async () => {
+  const report = await page.evaluate(async missing => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const observer = tournamentModule(document.getElementById('app'))
     const event = observer.event
     let lost = false
     observer.event = (e, state) => {
-      if (e.kind === 'match') lost = true
+      if (e.kind === missing) lost = true
       else event(e, state)
     }
     try {
-      const decision = window.finishFixture()
+      const decision = window.finishFixture(missing)
       await Promise.resolve()
       return { lost, decision, id: observer.activeMatchId, reason: observer.error, seed: window.lastReset }
     } finally {
       observer.event = event
     }
-  })
+  }, missing)
   assert.equal(report.lost, true)
   assert.equal(report.id, null)
-  assert.match(report.reason, /Missing match/)
+  assert.match(report.reason, new RegExp('Missing ' + missing))
+  if (missing === 'game') {
+    assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
+    await page.keyboard.press('Escape')
+  }
   assert.deepEqual(await slot(), original)
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'decision.png' })
   assert.equal(await button('Leave fixture').count(), 0)
@@ -55,7 +60,7 @@ try {
   await page.waitForFunction(() => window.resets === 3)
   assert.equal(await page.evaluate(() => window.lastReset), report.seed)
   const replay = await page.evaluate(() => window.finishFixture())
-  assert.deepEqual(replay.card, report.decision.card)
+  assert.deepEqual(replay.card.slice(0, report.decision.card.length), report.decision.card)
   assert.equal((await slot()).events[0].length, 1)
   assert.deepEqual(errors, [])
   console.log('Native interruption and retry', report.reason, report.seed, replay.card)

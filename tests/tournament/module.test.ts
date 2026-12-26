@@ -137,3 +137,16 @@ test('a terminal frame without its native match event interrupts and releases th
   expect(module.error).toBeNull()
   expect(draw.results).toHaveLength(1)
 })
+
+test('a missing game stops the attempt on its first frame without trusting a stale exhibition', () => {
+  const { draw, module } = liveMatch()
+  const id = draw.next[0].id
+  module.bind(draw, id)
+  module.frame?.(last as Snapshot, 1 / 60, 0)
+  expect(module.activeMatchId).toBe(id)
+  module.input!({} as never, { tick: 0 } as Snapshot)
+  module.frame?.(first as Snapshot, 1 / 60, 0)
+  expect(module.error).toMatch(/Missing game/)
+  expect(module.activeMatchId).toBeNull()
+  expect(draw.results).toHaveLength(0)
+})
