@@ -304,3 +304,9 @@ Compared the winner on both courts and the second player. Type checking, 49 test
 The lip inherited uniform cheek pores. A soft local mask now reduces the pore strength, modifies roughness and resolves fine furrows with a footprint filter in close-up shots. Across the winner's lip at (573,455), 44×9, mean absolute red deviation from horizontal neighbours' average rose 0.602 → 1.690 and mean red moved from 123.78 to 122.93. The second athlete at (367,403), 21×10, moved 0.924 → 1.424 with mean red changing by 0.57.
 
 Type check, 49 tests and the 800×450 browser at ticks 96 → 240 passed. Rechecked winner, damp close-up and second player. Next improve film retention where skin was still nearly unchanged under moisture.
+
+## Portrait 5 · localized moisture
+
+At full moisture, forehead green changed less than one level even while the rest of the face was damp. Reuse the existing filtered coverage and oil mask to retain more of the film across the brow and bridge and reduce their local diffuse contribution. Winner brow mean green dropped 5.03 levels in the full-film test versus 0.26 previously, while the temple changed by 0.28. The ordinary post-point shot changed by at most one level in 212 pixels. In these winner comparisons the nominal dry baseline includes any small activity value from the actual served point when no override is provided.
+
+Inspected the winner at ordinary, half and full activity, the second athlete and the medium tier. Type check, 49 tests and 800×450 entry at ticks 112 → 256 passed. Next address the lack of activity response on the compact tiers.

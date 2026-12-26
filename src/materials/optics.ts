@@ -47,7 +47,13 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
             if (studioMoisture > 0.0) {
               vec2 filmUV = (skinBindPosition.xy + skinBindPosition.z * vec2(-0.61, 0.37)) * 0.215;
               float coverage = texture2D(bumpMap, filmUV).g;
-              spread *= mix(0.28, 0.82, smoothstep(0.82, 0.91, coverage));
+              float pool = smoothstep(0.82, 0.91, coverage);
+              // The brow and nose retain a slightly more continuous film.
+              // Reuse the filtered surface field. Reduce the diffuse term
+              // locally as light is redirected by the wet outer layer.
+              float retention = faceZones.x * studioMoisture;
+              spread *= mix(0.28, 0.82, pool) + 0.15 * retention;
+              material.diffuseColor *= 1.0 - 0.13 * retention * spread;
             }
           #endif
           material.clearcoat = mix(material.clearcoat, 0.46, spread);
@@ -104,7 +110,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v10';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v11';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
