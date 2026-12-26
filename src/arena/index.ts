@@ -1,3 +1,4 @@
+import { ArenaLOD } from './visibility'
 import { bindApplause } from './applause'
 import { bindAudience } from './audience'
 import { makeProduction, bindScore } from './production'
@@ -20,7 +21,8 @@ export const createModule: CreateModule = ({ scene, canvas }) => {
   const applause = bindApplause(root, arms)
   const animate = bindAudience(root, locks)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
-  scene.add(root)
+  const arena = new ArenaLOD(root)
+  scene.add(arena)
   return {
     event: applause?.event,
     frame(state) {
@@ -30,16 +32,17 @@ export const createModule: CreateModule = ({ scene, canvas }) => {
       updateScore(score[0], score[1])
     },
     dispose() {
-      root.removeFromParent()
+      arena.removeFromParent()
+      arena.disposeBuffers()
       const geometries = new Set<BufferGeometry>()
       const materials = new Set<Material>()
-      for (const mesh of root.children) {
+      for (const mesh of arena.children) {
         if (!(mesh instanceof InstancedMesh)) continue
         geometries.add(mesh.geometry)
         materials.add(mesh.material)
         mesh.dispose()
       }
-      root.clear()
+      arena.clear()
       geometries.forEach((item) => item.dispose())
       materials.forEach((item) => item.dispose())
     },

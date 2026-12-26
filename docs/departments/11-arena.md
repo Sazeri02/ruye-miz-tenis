@@ -37,3 +37,9 @@ At c62c30d the folded arms all used two poses and elbows separated at their seam
 The studio's reference analysis places the table near 31–32% of the broadside frame, roughly 53–67% down the picture. It also identifies matte charcoal flooring, cool gallery lighting, blue playing surface and a continuous blue edge. These supplied observations changed the priority from culling to colour and composition. Converted the red mat, shaded the tiers, installed a blue ribbon behind each boundary and added a test-only #broadcast camera. The host camera is untouched.
 
 Chromium 1280 × 720, thresholding bright line pixels below row 375, measured 425 px before and 404 px after, or 31.56% wide, y = 53.2–65.0% (about ±2 px edge uncertainty). Median floor RGB in x = 120–319, y = 430–589 changed from (161, 67, 81) to (72, 75, 82). These are renderer samples, not source-video colours. Also inspected compact and end views. Eleven tests and build passed. Broadside measured 35 calls and 237,778 triangles. Next, address camera culling and crowd detail.
+
+## 09 · Remove hidden work
+
+At c3febc7, 237,778 triangles were submitted on the broadside camera because each stand shared the same batch. A Three LOD hook now filters large non-shadow batches using the actual render camera and conservative local bounds, retaining stable pose indices for animation. Matrix and colour uploads cover only selected instances, and stationary views reuse the selection.
+
+Compared Chromium captures against c3febc7 with byte equality in all four views. Broadside measured 60,962 triangles, end 54,290, side 61,392 and compact 28,756. The corresponding call counts were 35, 33, 35 and 31. Build and 12 tests passed, including repacking after a camera cut and disposal of both pose and draw resources. Counts measure geometry submission only. Next, inspect motion through repeated WebGL frames and improve close audience silhouettes.

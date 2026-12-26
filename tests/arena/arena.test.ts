@@ -1,5 +1,5 @@
 import { broadside } from './broadcast'
-import { PerspectiveCamera } from 'three'
+import { PerspectiveCamera, LOD } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
@@ -223,6 +223,39 @@ describe('tournament venue', () => {
     expect((1 - far.y) * 0.5).toBeGreaterThan(0.52)
     expect(bounds('umpire-desk').getCenter(new Vector3()).project(camera).x).toBeCloseTo(0, 6)
     expect(batch('led-ribbon').count).toBe(4)
+  })
+
+  it('reuses compact draw buffers and repacks after a camera cut and animated frame', () => {
+    const { root, arena, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const model = batch('crowd-heads')
+    const release = vi.spyOn(model, 'dispose')
+    const lod = root as LOD
+    lod.update(camera)
+    const visible = batch('crowd-heads')
+    expect(visible.count).toBeLessThan(model.count / 2)
+    expect(visible.count).toBeGreaterThan(8)
+    const matrices = visible.instanceMatrix.array.slice(0, 16 * visible.count)
+    const version = visible.instanceMatrix.version
+    lod.update(camera)
+    expect(visible.instanceMatrix.version).toBe(version)
+    camera.position.set(0, 2, 6)
+    camera.lookAt(0, 0.7, 0)
+    camera.updateMatrixWorld()
+    lod.update(camera)
+    expect(visible.instanceMatrix.version).toBeGreaterThan(version)
+    broadside(camera)
+    lod.update(camera)
+    expect(visible.instanceMatrix.array.slice(0, 16 * visible.count)).toEqual(matrices)
+    arena.frame!({ score: [0, 0], phase: 'ready', tick: 420 } as Snapshot, 1 / 60, 0)
+    lod.update(camera)
+    expect(visible.instanceMatrix.array.slice(0, 16)).not.toEqual(matrices.slice(0, 16))
+    expect(visible.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 * visible.count }])
+    const free = vi.spyOn(visible, 'dispose')
+    arena.dispose!()
+    expect(free).toHaveBeenCalledTimes(1)
+    expect(release).toHaveBeenCalledTimes(1)
   })
 
   it('releases shared resources once, preserving the host scene', () => {
