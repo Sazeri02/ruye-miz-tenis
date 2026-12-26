@@ -201,6 +201,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     // A cold cache miss can span multiple Web Audio quanta. Read the clock
     // after synthesis so we never intentionally schedule in the past.
     const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
+    if (cue === 'applause' && pan !== 0) {
+      // Let the far rows catch up. Avoid dragging the whole audience to
+      // one ear, especially after a winner close-up changes the camera.
+      stereoPan.pan.setValueAtTime(pan, start)
+      stereoPan.pan.setTargetAtTime(0, start + 0.35, 0.32)
+    }
     source.start(start)
   }
 

@@ -77,3 +77,20 @@ it('keeps sideline ends equally distant and changes depth only with microphone d
   expect(at(side, 1, 0).gain).toBe(near.gain)
   expect(at(lens(0, 4), 0, 1.8).gain).toBeGreaterThan(at(lens(0, 4), 0, -1.8).gain)
 })
+
+it('gives only a bounded early sector cue towards the scoring end', () => {
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const reaction = (x: number, side: 0 | 1) => {
+    const court = new Court()
+    court.listen(lens(x, 0))
+    const state = { phase: 'point', players, score: [10, 10] } as Snapshot
+    return court.event({ ...strike, kind: 'point', side }, state)!
+  }
+  const left = reaction(12, 0)
+  const right = reaction(12, 1)
+  expect(left.pan).toBeLessThan(-0.1)
+  expect(right.pan).toBeGreaterThan(0.1)
+  expect(right.pan).toBeLessThanOrEqual(0.24)
+  expect(left.gain).toBe(right.gain)
+  expect(reaction(-12, 1).pan).toBeCloseTo(left.pan)
+})

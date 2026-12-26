@@ -119,7 +119,12 @@ export class Court {
       const rate = match ? 0.85 : game ? 0.92 : 1 - 0.04 * pressure
       this.rally = 0
       this.lastReaction = e.tick
-      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan: 0 }
+      // The first few spectators behind the winner react ahead of the
+      // rest of the room. Use the live angle before the reaction edit.
+      const root = state.players?.[e.side]?.position
+      const sector = root ? this.view.pan({ x: root.x, y: 1.1, z: root.z }, 0) : 0
+      const pan = clamp(0.57 * sector, -0.24, 0.24)
+      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan }
     }
     // Engine V1 emits serve on release from the open hand. Only the later
     // paddle collision excites the blade, even if the serve is a fault.

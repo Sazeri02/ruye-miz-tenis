@@ -43,3 +43,14 @@ unchanged. Build and 41 checks passed. Both strikes and three shoe
 sources were present in a keyboard point with no page errors. The crowd
 currently has no directional response to a winner. Next stage the first
 nearby claps while retaining a diffuse tail.
+
+## 4 · Audience direction
+
+With matched seeds, a 10–10 response had the same early and late balance
+regardless of which end scored. Give the initial claps a bounded cue
+towards the projected scoring player and ease the stereo panner back to
+centre after 350 ms. The Chromium left and right winner cases gave −0.876
+and +0.845 dB right/left energy at 0.29–0.65 s. Their 1.75–2.12 s balances
+differed by under 0.001 dB. The release exchange triggered one reaction
+at pan +0.24 with no page errors. All 42 tests passed. Next use actual
+changes in normal velocity to distinguish glance from reversal.
