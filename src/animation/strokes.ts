@@ -10,7 +10,7 @@ export const returnSteps = 33
 // simulation event, never an instruction to create a collision.
 export const strokes = {
   //                  lead, load peak, finish, settle, wind, unwind, sink, arm elevation
-  forehand: [0.26, 0.095, 0.12, 0.34, 0.59, -0.48, 0.066, 0.06],
+  forehand: [0.29, 0.095, 0.12, 0.34, 0.59, -0.48, 0.066, 0.06],
   backhand: [0.2, 0.07, 0.09, 0.26, -0.36, 0.24, 0.042, 0.03],
   serve: [0.64, 0.142, 0.13, 0.42, 0.72, -0.34, 0.086, 0.12],
   chop: [0.29, 0.118, 0.17, 0.43, 0.33, -0.26, 0.095, -0.09],
@@ -49,6 +49,7 @@ export class Motion {
   elevation = 0
   toss = 0
   forward = 0
+  #stepScale = 1
   #previous = [0, 0, 0, 0, 0, 0, 0]
   #transition = -Infinity
   #commandImpact = -Infinity
@@ -102,6 +103,9 @@ export class Motion {
     this.#previous[4] = this.toss
     this.#previous[5] = this.pelvis
     this.#previous[6] = this.forward
+    // A late tap straight out of the receiver split does not leave time
+    // for a full lunge. Continue an existing anticipation at full depth.
+    this.#stepScale = commanded ? 0.38 + 0.62 * ease(this.forward / 0.6) : 1
     const lead = (impactTick - nowTick) / HZ
     // At release the serve is partway into its authored wind-up. Build
     // the load during the rising toss instead of snapping into that pose.
@@ -186,8 +190,8 @@ export class Motion {
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend
     // Transfer toward the table before the grip starts moving. Hold the
     // preload through the stroke, then release it with the shoulders.
-    const stepIn = this.stroke === 'forehand' ? ease(preload / 0.68) * settle : 0
-    this.forward = from[6] * (1 - blend) + stepIn * blend
+    const stepIn = this.stroke === 'forehand' ? ease((t + lead) / 0.204) * settle : 0
+    this.forward = from[6] * (1 - blend) + this.#stepScale * stepIn * blend
     this.toss = from[4] * (1 - blend) + toss * blend
   }
 }

@@ -259,14 +259,14 @@ export class PlayerRig {
     // Adding the standing preload can put a short grip behind the ribs.
     const preload = action.forward * (1 - effort)
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
-    const hinge = 0.124 * preload * uncoil * uncoil * (3 - 2 * uncoil)
+    const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean = 0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.107 * preload - 0.025 * through,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through,
     )
-    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.032 * preload - 0.042 * through
+    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw * (1 - 1.22 * room)
