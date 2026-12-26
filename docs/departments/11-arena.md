@@ -433,3 +433,9 @@ Inspected the 640×360 graphite game and #galleryLeft / #galleryRight. 152 of 72
 At a fixed tick of 324, switching the target from +1.7 to −1.7 metres moved zero heads in either mode. Cached gaze now distinguishes forward playback inside a 24 Hz sample from a rewind, a corrected target or a phase change. Added a second actual WebGL matrix-transfer guard for compact gameplay.
 
 Inspected #left and the blue game. The same correction turned 152 compact heads and 245 desktop heads. Repeating identical input left both held and paused uploads at zero. Browser measurements were 4,736 B / 11,136 B tracking and 12,544 B / 19,136 B during the point pose. Twelve comparisons, typecheck and 42 tests passed. The gallery shirts read as rigid cones in the reverse angle. Next, refine the shoulder and garment shapes.
+
+## Broadcast audience 05 · Garment profile
+
+The chest came to a point, distorting the shoulder line and hem. Phased the six-point torso rings by half a segment to carry the cloth across the chest, lifted the hem above the lap and sloped both shoulder seams. The cuff centres stay attached to the animated elbows.
+
+Inspected the graphite game and #gallery. The front panel spans 41.1% of the local shirt width parameter at chest level. Geometry still uses 40 triangles per jacket. Full-to-visible comparisons matched in twelve views with 60,667 and 40,274 triangles at broadcast size. Typecheck and 43 tests passed. The new front panels show large unbroken areas. Next, vary collar construction and cloth folds.

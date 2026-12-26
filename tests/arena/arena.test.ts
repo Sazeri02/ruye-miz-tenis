@@ -556,6 +556,19 @@ describe('tournament venue', () => {
     expect(separated).toBeGreaterThan(arms.count / 8)
     arena.dispose!()
   })
+  it('builds one continuous gallery shirt panel above each seated lap', () => {
+    const { batch, arena } = mount(640)
+    const geometry = batch('wardrobe-jacket').geometry
+    const p = geometry.attributes.position
+    expect(geometry.index!.count / 3).toBe(40)
+    for (const ring of [0, 6, 12]) {
+      expect(p.getZ(ring)).toBeCloseTo(p.getZ(ring + 5), 6)
+      expect(p.getX(ring)).toBeCloseTo(-p.getX(ring + 5), 6)
+    }
+    expect(p.getX(6) - p.getX(11)).toBeGreaterThan(0.4)
+    expect(p.getY(0)).toBeGreaterThan(p.getY(3) + 0.06)
+    arena.dispose!()
+  })
   it('seats all compact elbows at their own rotated sleeve centre', () => {
     const { batch, arena } = mount(640)
     const jackets = batch('wardrobe-jacket'),

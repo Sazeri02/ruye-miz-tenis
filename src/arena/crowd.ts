@@ -8,12 +8,12 @@ import { forEachSeat } from './stands'
 
 // Elliptical cross sections, from lower to upper. Fourth coordinate shifts
 // each ring in depth to give the face a brow, jaw and chin.
-export function profile(rings: [number, number, number, number][], steps = 7) {
+export function profile(rings: [number, number, number, number][], steps = 7, phase = 0) {
   const positions: number[] = [],
     indices: number[] = []
   rings.forEach(([y, rx, rz, z], row) => {
     for (let i = 0; i < steps; i++) {
-      const angle = (i * Math.PI * 2) / steps
+      const angle = ((i + phase) * Math.PI * 2) / steps
       positions.push(rx * Math.sin(angle), y, z + rz * Math.cos(angle))
       if (!row) continue
       const a = (row - 1) * steps + i,
@@ -176,16 +176,19 @@ const cuff = (s: number): Point => [s * 0.425, -0.026, 0.197]
 export function galleryJacket() {
   const mesh = profile(
     [
-      [-0.5, 0.369, 0.402, 0.04],
-      [0.32, 0.418, 0.423, 0],
-      [0.476, 0.166, 0.237, 0],
+      [-0.5, 0.355, 0.445, 0.049],
+      [0.32, 0.411, 0.497, 0.017],
+      [0.476, 0.185, 0.268, 0],
     ],
     6,
+    0.5, // Put a broad panel across the chest instead of a forward ridge.
   )
   const pos = mesh.getAttribute('position')
   for (let i = 0; i < pos.count; i++) {
+    // The front hem gathers above the legs. The back stays on the seat.
+    if (i < 6) pos.setY(i, -0.5 + 0.16 * Math.max(0, pos.getZ(i)))
     // Round the shoulders without increasing the mesh density.
-    if (i >= 6 && i < 12) pos.setY(i, 0.36 - 0.19 * Math.abs(pos.getX(i)))
+    if (i >= 6 && i < 12) pos.setY(i, 0.394 - 0.275 * Math.abs(pos.getX(i)))
     if (i >= 12) pos.setY(i, 0.49 - 0.14 * Math.abs(pos.getX(i)))
   }
   // Keep both short sleeves in the garment batch. The inside point of
@@ -197,11 +200,15 @@ export function galleryJacket() {
     const first = xyz.length / 3
     for (const [cx, cy, cz, rx, rz] of [
       [x, y, z, 0.183, 0.234],
-      [0.302 * sign, 0.302, 0.017, 0.211, 0.279],
+      [0.321 * sign, 0.291, 0.032, 0.231, 0.31],
     ] as const) {
       for (let i = 0; i < 3; i++) {
         const a = (i * 2 * Math.PI) / 3 + (sign * Math.PI) / 6
-        xyz.push(cx + rx * Math.sin(a), cy - 0.023 * sign * Math.sin(a), cz + rz * Math.cos(a))
+        xyz.push(
+          cx + rx * Math.sin(a),
+          cy - (cy < 0 ? 0.023 : 0.064) * sign * Math.sin(a),
+          cz + rz * Math.cos(a),
+        )
       }
     }
     for (let i = 0; i < 3; i++) {
