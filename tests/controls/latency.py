@@ -12,14 +12,25 @@ export default async function() {
   window.unrelated = 0
   let tick = 0, phase = 0, pending
   const labels = {Space:'Serve', KeyJ:'Drive', KeyK:'Loop', KeyL:'Push', KeyU:'Block', KeyI:'Smash'}
+  let start
+  const begin = (event, label) => {
+    if (!event.isTrusted || !label || event.repeat) return
+    start = {label, down:event.timeStamp, downReceipt:performance.now()}
+  }
   const add = (event, label) => {
     if (!event.isTrusted || !label) return
     if (pending) throw Error('overlapping edge in sequential input probe')
-    pending = {device:event.pointerType || 'key', label, tick, phase, physical:event.timeStamp, receipt:performance.now()}
+    if (!start) throw Error('unpaired stroke release')
+    if (start.label !== label) label = 'Outside'
+    pending = {...start, device:event.pointerType || 'key', label, tick, phase, physical:event.timeStamp, receipt:performance.now()}
     records.push(pending)
+    start = undefined
   }
+  window.addEventListener('keydown', e=>begin(e, labels[e.code]), true)
+  window.addEventListener('pointerdown', e=>begin(e, e.target.closest('.tt-touch-shots button')?.textContent || 'Outside'), true)
   window.addEventListener('keyup', e=>add(e, labels[e.code]), true)
-  window.addEventListener('pointerup', e=>add(e, e.target.closest('.tt-touch-shots button')?.textContent), true)
+  window.addEventListener('pointerup', e=>add(e, e.target.closest('.tt-touch-shots button')?.textContent || 'Outside'), true)
+  window.addEventListener('pointercancel', e=>add(e, 'Outside'), true)
   engine._tt_step = (...args) => {
     const before = performance.now()
     const ptr = step(...args)
@@ -31,6 +42,8 @@ export default async function() {
     if (pending) {
       pending.next = before
       pending.delivered = !!args[pending.label === 'Serve' ? 7 : 6]
+      pending.power = args[4]
+      pending.spin = args[5]
       pending.nextTick = tick
       pending = undefined
     } else if (args[6] || args[7]) window.unrelated++
@@ -46,11 +59,19 @@ with sync_playwright() as pw:
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.route("**/wasm/studio.mjs", lambda route: route.fulfill(content_type="text/javascript", body=observer))
     port = int(os.getenv("CONTROLS_PORT", "4199"))
+    tier = "?render=low" if os.getenv("CONTROLS_LOW") else ""
     for device in ("touch", "key"):
-        p.goto(f"http://127.0.0.1:{port}/")
+        p.goto(f"http://127.0.0.1:{port}/{tier}")
         p.wait_for_function("window.gameTick > 8")
         shots = [("j", "Drive"), ("k", "Loop"), ("l", "Push"), ("u", "Block"), ("i", "Smash")]
         rows = []
+        targets = p.locator(".tt-touch-shots button").evaluate_all("""buttons =>
+          Object.fromEntries(buttons.map(b => {
+            const box = b.getBoundingClientRect()
+            return [b.textContent, [box.x + box.width/2, box.y + box.height/2]]
+          }))""")
+        profiles = {"Serve": (0.76, 0), "Drive": (0.85, 0.26), "Loop": (0.8, 0.82),
+                    "Push": (0.52, -0.72), "Block": (0.42, -0.04), "Smash": (1, 0.08)}
         def trials():
             for _ in range(3):
                 yield "Space", "Serve"
@@ -65,13 +86,27 @@ with sync_playwright() as pw:
             if device == "key":
                 p.keyboard.press(key)
             else:
-                p.get_by_role("button", name=button, exact=True).tap()
+                # Read button centres once. Repeated role lookups wait on
+                # layout stability and can span the entire rally on software GL.
+                p.touchscreen.tap(*targets[button])
             p.wait_for_function("i=>records[i]?.nextTick",arg=i, timeout=15000)
             row = p.evaluate("records.at(-1)")
+            if row["label"] == "Outside":
+                print(device, button, "lost touch target", row, flush=True)
+                assert not row["delivered"], row
+                break
             assert row["device"] == device and row["label"] == button, row
             assert row["tick"] + 1 == row["nextTick"], row
+            held = row["physical"] - row["down"]
+            assert held >= 0
+            if row["delivered"]:
+                power, spin = profiles[button]
+                expected = power * (0.28 + 0.72 * min(1, held / 360))
+                assert abs(row["power"] - expected) < 1e-8 and row["spin"] == spin, row
             rows.append(row)
-            print(device,button,row["tick"],row["phase"],"dispatch",round(row["receipt"]-row["physical"],1),
+            print(device, button, row["tick"], row["phase"], "held", round(held, 1),
+                  "dispatch down/up", round(row["downReceipt"]-row["down"], 1),
+                  round(row["receipt"]-row["physical"],1),
                   "poll",round(row["next"]-row["receipt"],1),"delivered",row["delivered"],flush=True)
         rally = [r for r in rows if r["phase"] == 1]
         if rally:
