@@ -55,9 +55,25 @@ const finish = /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
+  uniform float smoothing;
+  uniform vec2 stepUV;
   varying vec2 vUv;
   void main() {
     gl_FragColor = texture2D(source, vUv);
+    // Four half-texel bilinear taps form a separable tent around a single
+    // current-frame sample. Protect steep transitions (paint, ball and LED edges).
+    if (smoothing > 0.) {
+      vec2 b = vec2(stepUV.x, -stepUV.y);
+      vec3 nw = texture2D(source, vUv - stepUV).rgb;
+      vec3 se = texture2D(source, vUv + stepUV).rgb;
+      vec3 ne = texture2D(source, vUv + b).rgb;
+      vec3 sw = texture2D(source, vUv - b).rgb;
+      vec3 mean = .25 * (nw + se + ne + sw);
+      vec3 delta = abs(nw - se) + abs(ne - sw);
+      float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
+      float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mean, weight);
+    }
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -67,7 +83,7 @@ const finish = /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
-      history: { value: null }, weight: { value: 1 },
+      smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -140,7 +156,7 @@ export class Optics {
     return this.history;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, stillId?: StillId) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId?: StillId) {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
@@ -159,6 +175,8 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
+      this.display.uniforms.smoothing!.value = this.sequence.count ? 0 : smoothing;
       this.draw(renderer, this.display, source, null);
     } finally {
       renderer.setRenderTarget(null);

@@ -13,6 +13,8 @@ export interface RenderOptions {
   samples?: 0 | 2 | 4;
   /** Highlight scattering fraction. Zero disables glare. */
   glare?: number;
+  /** Optional live HDR subpixel smoothing strength. No temporal feedback. */
+  smoothing?: number;
   /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
   temporal?: boolean;
 }
@@ -39,6 +41,7 @@ export function settings(options: RenderOptions) {
     shadows: options.shadows ?? defaults.shadows,
     samples: options.samples ?? defaults.samples,
     temporal: options.temporal ?? false,
+    smoothing: bounded(options.smoothing, tier === 'high' ? .65 : 0, 0, 1),
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };
 }

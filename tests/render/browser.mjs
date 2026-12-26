@@ -19,10 +19,13 @@ try {
     if (m.type() === 'error' || m.text().includes('INVALID_OPERATION')) errors.push(m.text());
   });
 
+  const comparisons = [];
   for (const [tier, width, height, params] of [
     ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
     ['high', 640, 360, 'shot=end&switch'],
+    ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
+    ['high', 640, 360, 'compare&still'],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(server.resolvedUrls.local[0] + 'tests/render/?tier=' + tier + '&' + params);
@@ -55,6 +58,7 @@ try {
       assert.equal(direct.width, 480);
     }
     const png = await page.screenshot();
+    if (params.includes('compare') && report.hdr) comparisons.push(png.toString('base64'));
     const metrics = await page.evaluate(async ({ data, ballX, ballY }) => {
       const img = new Image();
       img.src = 'data:image/png;base64,' + data;
@@ -78,6 +82,32 @@ try {
     console.log({ tier, ...report, ...metrics });
     assert.ok(metrics.dark < .05 && metrics.clipped < .02 && metrics.peak > 190);
     assert.deepEqual(errors, []);
+  }
+  if (comparisons.length === 3) {
+    const [raw, filtered] = await page.evaluate(async images => {
+      const [a, b, still] = await Promise.all(images.map(async data => {
+        const img = new Image();
+        img.src = 'data:image/png;base64,' + data;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, c.width, c.height).data;
+      }));
+      return [a, b].map(pixels => {
+        let squared = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const delta = .2126 * (pixels[i] - still[i]) + .7152 * (pixels[i+1] - still[i+1])
+            + .0722 * (pixels[i+2] - still[i+2]);
+          squared += delta * delta;
+        }
+        return Math.sqrt(4 * squared / pixels.length);
+      });
+    }, comparisons);
+    console.log('Display luminance RMS against the locked shot', { raw, filtered });
+    assert.ok(filtered < raw, 'Spatial filtering should approach the accumulated image');
   }
 } finally {
   await browser?.close();

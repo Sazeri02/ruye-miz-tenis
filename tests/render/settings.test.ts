@@ -68,3 +68,11 @@ it('scales proportionately even when the attachment budget is binding', () => {
     viewport(3840, 2160, 2, 8192, settings({ tier: 'high', resolutionScale }), 4);
   expect(capped(.75).ratio).toBeCloseTo(.75 * capped(1).ratio);
 });
+
+it('keeps spatial filtering opt-in outside high and clamps runtime intensity', () => {
+  expect(settings({ tier: 'medium' }).smoothing).toBe(0);
+  expect(settings({ tier: 'low' }).smoothing).toBe(0);
+  expect(settings({ tier: 'high' }).smoothing).toBeGreaterThan(0);
+  expect(settings({ smoothing: 2 }).smoothing).toBe(1);
+  expect(settings({ smoothing: -1 }).smoothing).toBe(0);
+});

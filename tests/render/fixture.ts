@@ -15,7 +15,9 @@ const renderer = new WebGLRenderer({ canvas, antialias: true });
 const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.get('tier')) ?? 'high';
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
-const stack = createModule(ctx, { tier, temporal: still });
+const stack = createModule(ctx, {
+  tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
+});
 
 // Only load siblings on demand, even when they are present in the integrated tree.
 const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting}/index.ts');

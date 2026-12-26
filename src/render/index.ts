@@ -88,7 +88,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
     const needsHDR = hasHDR && !preserveCanvasAA &&
-      (profile.glare > 0 || samples > canvasSamples || profile.temporal);
+      (profile.glare > 0 || profile.smoothing > 0 || samples > canvasSamples || profile.temporal);
     if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
@@ -105,7 +105,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const beforeCalls = info.render.calls, beforeTriangles = info.render.triangles;
     info.autoReset = false;
     try {
-      if (optics) optics.render(renderer, scene, camera, profile.glare, stillId);
+      if (optics) optics.render(renderer, scene, camera, profile.glare, profile.smoothing, stillId);
       else renderer.render(scene, camera);
       calls = info.render.calls - beforeCalls;
       triangles = info.render.triangles - beforeTriangles;
