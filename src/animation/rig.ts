@@ -298,6 +298,11 @@ export class PlayerRig {
     const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
     const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
     const tuck = action.stroke === 'chop' ? centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep) : 0
+    // A standing forehand can also finish against the shirt. Keep
+    // knee compression but shorten the step when the grip is inside.
+    const tight = Math.max(0, Math.min(1, (0.49 - depthGap) / 0.27))
+    const shorten = centre * centre * (3 - 2 * centre) * tight * tight * (3 - 2 * tight)
+    const step = preload * (1 - 0.82 * shorten)
     const cross = action.stroke === 'serve' ? 0 : Math.max(space, tuck)
     // The blade can cross the waistband in a few simulation ticks.
     // Turn the shoulders promptly, but load the hips over a longer step.
@@ -306,13 +311,13 @@ export class PlayerRig {
     this.#crossLoad += seek ? delta : Math.max(-rate * dt, Math.min(rate * dt, delta))
     const support = this.#crossLoad
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
-    const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
+    const hinge = step * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
       0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
       action.shift + 0.035 * drive - 0.12 * tuck,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * support + 0.09 * tuck,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * step - 0.025 * through + 0.144 * support + 0.09 * tuck,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
@@ -388,7 +393,7 @@ export class PlayerRig {
     this.#pole.set(
       0.63 + rear * 0.52 - 0.9 * chase,
       -1,
-      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross,
+      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross - 1.9 * shorten * preload,
     )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open

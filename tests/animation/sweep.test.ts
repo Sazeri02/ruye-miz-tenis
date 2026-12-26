@@ -25,7 +25,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     const { default: init } = await import(/* @vite-ignore */ url)
     const wasm: Engine = await init()
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
-    let runningGap = Infinity
+    let runningGap = Infinity, torsoGap = Infinity, sleeveGap = Infinity
     const axis = new Vector3(), base = new Vector3(), arm = new Vector3()
     let worst = 0,
       drift = 0,
@@ -87,7 +87,16 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             armGap = Math.min(armGap, clearance(palm, elbow))
             fingerGap = Math.min(fingerGap, clearance(palm, fingers))
           }
-          if (travel && rig.side === 0 && rig.motion.stroke === 'forehand') {
+          const running = travel && rig.side === 0 && rig.motion.stroke === 'forehand'
+          // The forearm can intersect the abdomen while grip error is zero.
+          // Also measure the upper sleeve, missed by the free-hand check.
+          const returning = rig.side === 0 && tick > 155 && rig.motion.stroke !== 'serve'
+          if (returning) {
+            const forearmStart = arm.copy(elbow)
+            rig.leftArm.top.getWorldPosition(base).sub(blade).applyQuaternion(inverse)
+            sleeveGap = Math.min(sleeveGap, clearance(forearmStart, base))
+          }
+          if (running || returning) {
             // Compare against the finite segment from the hips to the
             // chest. Below the waistband the axis must stop at the hips.
             rig.hips.getWorldPosition(base)
@@ -97,7 +106,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             for (let j = 0; j <= 20; j++) {
               point.lerpVectors(arm, target, j / 20).sub(base)
               const t = Math.max(0, Math.min(1, point.dot(axis) / axis.lengthSq()))
-              runningGap = Math.min(runningGap, point.addScaledVector(axis, -t).length())
+              const distance = point.addScaledVector(axis, -t).length()
+              if (running) runningGap = Math.min(runningGap, distance)
+              if (returning) torsoGap = Math.min(torsoGap, distance)
             }
           }
           const gap = rig.rightArm.end.getWorldPosition(point).distanceTo(rig.gripTarget)
@@ -121,6 +132,10 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       expect(Number.isFinite(runningGap)).toBe(true)
       expect(runningGap).toBeGreaterThan(0.125)
     }
+    console.info({ torsoGap, sleeveGap })
+    expect(Number.isFinite(torsoGap) && Number.isFinite(sleeveGap)).toBe(true)
+    expect(torsoGap).toBeGreaterThan(0.125)
+    expect(sleeveGap).toBeGreaterThan(0.085)
     expect(armGap).toBeGreaterThan(0.04)
     expect(fingerGap).toBeGreaterThan(0.03)
     expect(closest).toBeGreaterThan(0.145)
