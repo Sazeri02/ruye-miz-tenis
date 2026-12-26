@@ -24,6 +24,7 @@ int main() {
             case Carry::crossedBack: name = "crossed"; break;
             case Carry::unresolved: name = "unresolved"; break;
         }
-        std::printf("%s %.17g %.17g\n",name,r.apexY,r.next.seconds);
+        std::printf("%s %.17g %.17g %.17g %.17g %.17g\n",name,r.apexY,r.next.seconds,
+                    r.line.seconds,r.line.height,r.line.tickHeight);
     }
 }

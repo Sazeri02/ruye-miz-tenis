@@ -51,11 +51,19 @@ const input = valid.map(s => s.after.join(' ')).join('\n')
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
-  const [carry,apex] = rows[i].split(' ')
+  const [carry,apex,,seconds,height,tickHeight] = rows[i].split(' ')
   assert.ok(Number.isFinite(+apex))
-  Object.assign(valid[i],{carry,apex:+apex})
+  Object.assign(valid[i],{carry,apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight})
 }
 
+const top = .76+.1525+.020
+const measurable = valid.filter(s=>s.seconds>=0)
+const low = s=>s.seconds>=0 && s.height<top
+function range(values) {
+  values.sort((a,b)=>a-b)
+  if (!values.length) return null
+  return [0,.1,.5,.9,1].map(q=>+values[Math.round(q*(values.length-1))].toFixed(6))
+}
 function report(name, shots) {
   const count = key => shots.filter(s => s[key]).length
   const carry = {}
@@ -64,10 +72,17 @@ function report(name, shots) {
     carry[key] = (carry[key] || 0)+1
   }
   return { name, shots: shots.length, received: count('receive'), carry,
-    blade: count('returned'), landed: count('landed') }
+    blade: count('returned'), landed: count('landed'),
+    firstToReceiverMs: range(shots.filter(s=>s.receive && s.bounce).map(s=>(s.receive-s.bounce)*1000/240)),
+    endHeightM: range(shots.filter(s=>s.seconds>=0).map(s=>s.height)) }
 }
 console.log(JSON.stringify([
   report('all',grid),
   report('aimZ >= 0.5',grid.filter(s=>s.z>=.5)),
-  report('double bounce',grid.filter(s=>s.carry==='double'))
+  report('double bounce',grid.filter(s=>s.carry==='double')),
+  report('below tape clearance at end',measurable.filter(low)),
+  report('aimZ >= 0.5 and low',measurable.filter(s=>s.z>=.5 && low(s))),
+  { crossingSamples:measurable.length,
+    changes:measurable.filter(s=>low(s)!==(s.tickHeight<top)).length,
+    quantizationMm:range(measurable.map(s=>Math.abs(s.height-s.tickHeight)*1000)) }
 ],null,2))

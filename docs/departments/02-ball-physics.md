@@ -671,3 +671,25 @@ node native/ball/tests/serves.mjs
 
 The Node check needs a release build with all five engine features.
 Next, recover sub-tick crossings and separate low balls from shallow ones.
+
+## Receive 2 · continuous end-line height
+
+The tick after crossing can be as much as 4.167 ms late. Use a
+bracketed crossing before the next surface, sampling the original state
+without moving the prediction clock. Distances refer to ball centres.
+The low group uses end-line height below 0.9325 m, the minimum centre
+height over a bare net. This is a diagnostic group, not a rule about
+contact height. A ball already over the line has no crossing sample.
+
+Both vacuum directions agreed with the analytical crossing within
+1e-11 s and 1e-10 m. Integrated main and peers from Receive 1 gave
+1,049 measurable end-line crossings and one already past. Rounding
+to the subsequent tick changed nine low-group assignments. Median
+absolute height error was 1.074 mm and maximum 7.235 mm. The two
+serve bounces were 475–558.33 ms apart in published ticks with a
+median of 516.67 ms. Physical intervals can differ by up to one tick.
+The 10th, median and 90th percentiles of crossing height were
+0.9344, 1.0051 and 1.0474 m. All 99 low cases reached a blade,
+including 18 with aimZ ≥ 0.5. None landed on the other half.
+Next, bound possible net-plane height directly from the measured
+outgoing state and inspect the cause of failures.

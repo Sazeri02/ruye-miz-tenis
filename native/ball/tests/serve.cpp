@@ -18,7 +18,16 @@ int main() {
         assert(std::abs(shortBall.next.centre.z*sign-centre)<1e-9);
         auto longBall = b;
         longBall.velocity.z *= 2;
-        assert(receive(longBall,vacuum).carry==Carry::longBall);
+        const auto crossing = receive(longBall,vacuum);
+        assert(shortBall.line.seconds<0 && crossing.carry==Carry::longBall);
+        const double t = (halfLength-.45)/5;
+        const double expectedY = tableY+radius+1.4*t-.5*gravity*t*t;
+        assert(std::abs(crossing.line.seconds-t)<1e-11);
+        assert(std::abs(crossing.line.height-expectedY)<1e-10);
+        assert(std::abs(crossing.line.tickHeight-expectedY)>.001);
+        auto past = longBall;
+        past.position.z = sign*(halfLength+.005);
+        assert(receive(past).line.seconds<0);
         auto back = b;
         back.velocity.z *= -1;
         assert(receive(back,vacuum).carry==Carry::net);
