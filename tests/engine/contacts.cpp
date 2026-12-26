@@ -40,6 +40,28 @@ int main() {
     assert(events.count == 1 && events.items[0].kind == Kind::net);
     assert(state.ball.velocity.z < 0);
     std::puts("contact: both ends, residual time and net-before-paddle passed");
+
+    // A blade behind the initial trajectory can meet the net rebound,
+    // then send it back into the mesh, all within a single tick.
+    for (int side : {0, 1}) {
+        const double sign = side ? -1. : 1.;
+        for (int gap : {52, 56, 62}) {
+            engine::initialize(state, components, 0);
+            state.phase = Phase::rally;
+            state.ball = {{0, .84, sign*.024}, {0, 0, -sign*30}, {}};
+            state.players[side].paddle = {0, .84, sign*gap*.001};
+            assert(engine::tick(state, components, {}, events));
+            assert(events.count == (gap == 52 ? 3 : gap == 56 ? 2 : 1));
+            assert(events.items[0].kind == Kind::net);
+            if (gap <= 56) {
+                assert(events.items[1].kind == Kind::paddle && events.items[1].side == side);
+                assert(components.split[1 - side]);
+            }
+            if (gap == 52) assert(events.items[2].kind == Kind::net);
+            assert((sign*state.ball.velocity.z < 0) == (gap == 56));
+        }
+    }
+    std::puts("contact: mirrored one, two and three impact rebound paths passed");
 #ifdef TT_ENGINE_MATCH
     // An unbounced serve that already crossed the receiver's end line
     // is out even if the receiver then touches it with the blade.

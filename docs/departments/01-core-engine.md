@@ -263,3 +263,18 @@ length mismatch. Clean native and WASM builds agreed over 2,400 frames
 with 12 events, two points and maximum field delta 0 without the AI.
 Desktop/mobile reached ticks 176/444 and pause/reset passed. Next, test
 whether a surface rebound can create an unpredicted blade hit in one tick.
+
+## Cycle 14 — rebound collision ordering
+
+Actions 51921609081 passed at 2e8ec55. A 30 m/s approach starting 24 mm
+from the net reported only one net hit for blade centres 52, 56 and
+62 mm from the mesh. The ball was initially moving away from the blade.
+Resweep the remaining interval after each surface response, including
+initial blade misses. Reuse the surface probe for clear free flight.
+
+Using cycle 13 peers, mirrored tests now report three impacts (net,
+paddle, net), two (net, paddle) and one (net) respectively. The 2,400
+native and WASM frames agreed exactly, 23 events, three points. Integrated
+QA passed with zero misses. Desktop/mobile reached 176/448, Space served
+at 161 and a point followed at 693. Next, replace straight-line blade
+queries that predict contact up to 1.803 mm before a 40 m/s ball arrives.
