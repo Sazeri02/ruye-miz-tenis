@@ -705,3 +705,8 @@ Very light trigger inputs still changed sign on angled serves. Use the vertical 
 
 The timing estimate used gravity alone. Include the flight model’s vertical acceleration and test another 10000 commands.
 20000/20000 clean deliveries, 18180/18180 signed nonzero commands and peak neutral under 0.000064 rad/s. Recheck on integrated peers.
+
+## Analog cycle 9 — Check both service ends and the live browser gamepad path
+
+Stationary tests covered one end and skipped browser sampling. Mirror the full native sweep and exercise both half triggers in Chromium.
+12300/12300 native and WASM, worst neutral 0.000048 rad/s. Each emulated half trigger served once, +11.23 and −48.97 rad/s. Inspect the charged keyboard sample.
