@@ -310,3 +310,26 @@ if (chosen.length) {
       firstDegrees:range(first), surfaceUpMps:range(surface), spinChangeRadPerS:range(spin) })
   }
 }
+
+// Report the actual reply before any change. For a changed contact,
+// withhold poses that fail conservative grip or blade clearance.
+if (chosen.length) {
+  const data = execFileSync('build/ball-strike',['--margin'], {
+    input:chosen.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+  }).trim().split('\n').map(r=>r.split(' ').map(Number))
+  assert.equal(data.length,chosen.length*10)
+  for (const [i,shot] of chosen.entries()) {
+    const row = data[i*10]
+    if (shot.first) assert.equal(row[0]===1,shot.first==='target')
+    if (row[0]===1 && shot.flightMs) assert.ok(Math.abs(row[4]*1000-shot.flightMs)<1e-6)
+  }
+  for (const modified of [false,true]) {
+    const rows = data.filter((_,i)=>(i%10>=5)===modified)
+    const hits = rows.filter(r=>r[0]===1)
+    assert.ok(rows.every(r=>r.length===5 && r.every(Number.isFinite)))
+    console.log({ marginModified:modified, total:rows.length, withheld:rows.filter(r=>r[0]<0).length,
+      target:hits.length, inside:hits.filter(r=>r[1]>0 && r[2]>0 && r[3]>0).length,
+      lowerNetMm:range(hits.map(r=>1000*r[1])), edgeMm:range(hits.map(r=>1000*r[2])),
+      descentMps:range(hits.map(r=>r[3])), flightMs:range(hits.map(r=>1000*r[4])) })
+  }
+}

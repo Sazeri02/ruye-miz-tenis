@@ -1045,3 +1045,25 @@ the earlier losses (129 and 184). The primary ±20 ms subset has five
 certifiable low comparisons out of seven selected. Unresolved pairs are
 withheld from both numerator and denominator. Next, quantify physical
 clearance and landing margins for these low replies.
+
+## Receive 17 · Flight margins
+
+A first-contact label alone cannot distinguish a glancing edge from
+a safe landing. Use the physical post-blade state and fractional first
+step. For each uninterrupted chord, minimize distance to the infinite
+net half-plane and subtract radius plus the acceleration interpolation
+allowance a dt²/8. This conservatively scores over-net shots, including
+the approach to the tape. Measure signed edge inset, descent and time
+at the first opposite table contact. RK4 error is not formally enclosed.
+
+Three analytic chord checks and four vacuum flights at distinct
+fractional phases passed on GCC and Wasm. On a079f7d the unmodified
+low shallow samples produced no target first contacts. For the fixed
+offset, 80 of 90 primary trials cleared the net by at least 9.897 mm
+(rounded) and landed at least 240.96 mm inside the outer lines. Ten
+were withheld by the moving-paddle check. All 90 held-out trials
+cleared by at least 11.089 mm and landed at least 309.97 mm inside.
+Downward speeds were 1.93–2.12 m/s and flight times 368–416 ms
+across both groups. Five scenarios per contact are dependent.
+Next, inspect the native low-return changes on genuine double bounces
+in a separate staging build.

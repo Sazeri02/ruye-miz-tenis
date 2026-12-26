@@ -4,6 +4,7 @@
 #include "ball/trajectory.hpp"
 #include "paddle/paddle.hpp"
 #include "sensitivity.hpp"
+#include "ball/calibration/margin.hpp"
 #include <cstdio>
 #include <string_view>
 
@@ -23,7 +24,7 @@ bool read(tt::PlayerState& p) {
 
 int main(int argc, char** argv) {
     const std::string_view mode = argc==2 ? argv[1] : "";
-    if (argc>2 || (argc==2 && mode!="--vertical" && mode!="--pitch" && mode!="--pair")) return 1;
+    if (argc>2 || (argc==2 && mode!="--vertical" && mode!="--pitch" && mode!="--pair" && mode!="--margin")) return 1;
     State from{}, packet{};
     Vector point{};
     tt::PlayerState p0{},p1{};
@@ -38,6 +39,17 @@ int main(int argc, char** argv) {
         if (r.count) end = flight(from,fixedStep);
         const auto c = tt::paddle::sweepFlight(from,end,p0,p1);
         if (!c.hit || (r.count && r.contacts[0].seconds<=c.time)) return 4;
+        if (mode=="--margin") {
+            for (int up : {0,1}) {
+                const auto trial = up ? sensitivity::openFace(from,end,p0,p1,c,1,9) : c;
+                for (const auto& model : calibration::variations()) {
+                    if (!trial.hit) { std::puts("-1 0 0 0 0"); continue; }
+                    const auto g = calibration::margin(trial.outgoing,fixedStep-trial.time,model);
+                    std::printf("%d %.17g %.17g %.17g %.17g\n",g.target,g.netGap,g.edgeGap,g.descent,g.seconds);
+                }
+            }
+            continue;
+        }
         if (mode=="--pair") {
             for (int up : {0,1}) {
                 const auto trial = sensitivity::openFace(from,end,p0,p1,c,up,up*9);

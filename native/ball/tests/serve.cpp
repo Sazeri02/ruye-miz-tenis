@@ -1,5 +1,6 @@
 #include "ball/calibration/height.hpp"
 #include "ball/calibration/bounds.hpp"
+#include "ball/calibration/margin.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -54,6 +55,20 @@ void checkBounds() {
 
 int main() {
     checkBounds();
+    assert(std::abs(chordClearance({0,1,-1},{0,1,1})-(1-netY-radius))<1e-12);
+    assert(chordClearance({0,.8,-1},{0,.9,1})==-radius);
+    const double diagonal = chordClearance({0,netY,-.1},{0,netY+.1,0});
+    assert(std::abs(diagonal-(.1/std::sqrt(2.)-radius))<1e-12);
+    Model ideal{};
+    ideal.air.density = 0;
+    const State arc{{0,1.1,-1.2},{0,0,8},{}};
+    for (double dt : {0.,.0001,.002,fixedStep}) {
+        const auto landing = margin(arc,dt,ideal);
+        const double t = std::sqrt(2*(1.1-tableY-radius)/gravity);
+        assert(landing.target && std::abs(landing.seconds-t)<1e-10);
+        assert(std::abs(landing.edgeGap-(halfLength+1.2-8*t))<1e-9);
+        assert(std::abs(landing.descent-gravity*t)<1e-9);
+    }
     const State start{{0,.86,-1.48},{.3,.35,5.9},{100,0,0}};
     const auto floor = planeBounds(start);
     const auto sample = search(start);
