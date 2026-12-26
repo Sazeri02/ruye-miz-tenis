@@ -11,7 +11,7 @@ test('one registered observer per app context, reset failure releases the bindin
   expect(createModule(ctx)).toBe(module)
   await expect(beginAppearance(ctx, tour, () => { throw Error('Engine offline') })).rejects.toThrow('Engine offline')
   const match = await beginAppearance(ctx, tour, () => {})
-  expect(match).toMatchObject({ names: ['Player 8', 'Player 1'], ids: ['p8', 'p1'], table: 1, bestOf: 3 })
+  expect(match).toMatchObject({ eventTitle: 'Opal Quay Open · Quarterfinals', startsAt: spec.startsAt, names: ['Player 8', 'Player 1'], ids: ['p8', 'p1'], table: 1, bestOf: 3 })
   await expect(beginAppearance(ctx, tour, () => {})).rejects.toThrow('unavailable')
   module.dispose?.()
   expect(tournamentModule(ctx)).toBeUndefined()

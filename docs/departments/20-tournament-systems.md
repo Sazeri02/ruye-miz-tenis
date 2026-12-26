@@ -27,6 +27,7 @@ A separate engine can call `draw.record({matchId, games})` with terminal game sc
 14. Background matches shared the browser render thread. Added a reusable Web Worker with isolated native state, cancellation, capability checks and disposal. At 480×270 in software-rendered Chromium, a two-match sample completed in 649 ms in the worker versus 1,926 ms on the cooperative inline path. The saves matched byte for byte and a forced abort/retry reproduced the same result. This is a single local timing sample. Build, 26 standalone tests, 32 combined tests and responsive entry passed. Next, verify the bundled worker on a production preview against the same save.
 15. The development browser path did not verify Vite's bundled worker. Extended `wasm-stream.mjs` to open the production root, start the hashed worker and compare each returned game with the inline native run. Both production fixtures matched. Architecture 09a1d75 and engine 6c8228f replaced their cycle 12 versions. Release, 26 standalone tests and 32 combined tests passed. Next, verify full 8-player progression with a loss followed by worker settlement through all remaining rounds.
 16. Prior live tests isolated the local finals and worker jobs. Drove both through a single eight-player season with browser storage. The local player lost three first-round appearances. All 18 remaining fixtures ran in the worker. Each of 21 results generated one save and restored event champions were p6, p6 and p2. The two production worker comparisons and 26 standalone tests passed with the cycle 15 build. Next, harden the save boundary and exercise schedule and ranking validation against malformed imports.
+17. A host restart after a game retained the interrupted score history. Clear pending game scores on the first tick-zero input without releasing the fixture, and expose event title and start time in the appearance request. An actual app-loop restart after game one still settled exactly 21 decisions and the same three champions as cycle 16. Both builds, 27 standalone tests, 33 combined tests and production worker comparisons passed. Next, check the latest architecture and UI host integration after coordinator review.
 
 ## Host sequence
 
@@ -45,7 +46,7 @@ if (step.kind === 'play') {
 }
 ```
 
-Call `tournamentModule(ctx)?.cancel()` before abandoning an encounter. On a fresh test origin only, run `(await import('/tests/tournament/host.ts')).runCheckpoint(localStorage)` in a Vite development page to exercise one scripted appearance. Reload and repeat for nine total appearances. Use an isolated profile because this fixture writes tournament data.
+Pass `eventTitle`, `names` and `bestOf` from the appearance request to the UI options. A host restart at tick zero clears the interrupted score history. Call `tournamentModule(ctx)?.cancel()` before abandoning an encounter. On a fresh test origin only, run `(await import('/tests/tournament/host.ts')).runCheckpoint(localStorage)` in a Vite development page to exercise one scripted appearance. Reload and repeat for nine total appearances. Use an isolated profile because this fixture writes tournament data.
 
 ## Optional native interop check
 

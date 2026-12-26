@@ -19,7 +19,9 @@ export type ScoreOrder = 'competitor' | 'court'
 
 export interface PlayerMatch {
   readonly id: string
+  readonly eventTitle: string
   readonly round: string
+  readonly startsAt: number
   readonly table: number
   readonly names: readonly [string, string]
   readonly ids: readonly [string, string]
@@ -41,7 +43,8 @@ export async function beginAppearance(
   const { match, nearIndex, opponent } = step.appearance
   const player = match.players[nearIndex]!
   const request: PlayerMatch = {
-    id: match.id, round: match.round, table: match.table!,
+    id: match.id, round: match.round, table: match.table!, startsAt: match.start!,
+    eventTitle: tour.current.event.name + ' · ' + match.round,
     names: [player.name, opponent.name], ids: [player.id, opponent.id],
     bestOf: tour.current.event.bestOf,
   }
@@ -97,6 +100,14 @@ export function createModule(ctx: StudioContext): TournamentModule {
       const controller = new AbortController()
       active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, onRecorded }
       return controller.signal
+    },
+    input(_command, state) {
+      // The v1 app restarts a match between frames. The first command sees
+      // tick zero before any scoring events from the new attempt can arrive.
+      if (state.tick !== 0 || !active || !active.games.length) return
+      active.games = []
+      active.wins = [0, 0]
+      active.tick = -1
     },
     event(event, state) {
       if (!active || (event.kind !== 'game' && event.kind !== 'match')) return

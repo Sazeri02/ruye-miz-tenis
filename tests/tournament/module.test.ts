@@ -83,3 +83,19 @@ test('court packets map to stable competitors after each end change, including t
     }
   }
 })
+
+test('a tick-zero restart discards an interrupted attempt without unbinding the tournament', () => {
+  const { draw, module, emit } = liveMatch()
+  const id = draw.next[0].id
+  let decisions = 0
+  module.bind(draw, id, 0, () => decisions++)
+  emit('game', { ...first, tick: 100, score: [8, 11], games: [0, 1] }, 1)
+  module.input!({} as never, { tick: 0 } as Snapshot)
+  expect(draw.next[0].id).toBe(id)
+  emit('game', first)
+  emit('game', last)
+  emit('match', last)
+  expect(module.error).toBeNull()
+  expect(draw.matches[0].games).toEqual([[11, 9], [14, 12]])
+  expect(decisions).toBe(1)
+})

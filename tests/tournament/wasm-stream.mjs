@@ -41,6 +41,7 @@ try {
     }
     const results = []
     let decisions = 0
+    let restarted = false
     for (let seed = 0; seed < 3; seed++) {
       if (seed) tour.nextEvent()
       let step = await advanceToPlayer(tour.current, tour.playerId, background.run, { onRecorded: save })
@@ -52,6 +53,10 @@ try {
             command.serve = state.phase === 'ready' && state.server === 0
           },
           event(event, state) {
+            if (event.kind === 'game' && !restarted) {
+              restarted = true
+              loop.restart()
+            }
             if (event.kind === 'match') terminal = { tick: state.tick, winner: event.side }
           },
         }
@@ -128,7 +133,7 @@ try {
       throw Error('Non-reproducible background table')
     }
     return {
-      jobs, results, decisions, writes, champions: tour.events.map(e => e.champion.id), complete: tour.complete, backgroundTicks: ticks,
+      jobs, results, decisions, writes, restarted, champions: tour.events.map(e => e.champion.id), complete: tour.complete, backgroundTicks: ticks,
       checkpoints: snapshots.length, opponent: a.opponent, inlineMs: split - start, workerMs: end - split,
     }
   })
@@ -137,6 +142,7 @@ try {
   assert.deepEqual(errors, [])
   assert.equal(report.complete, true)
   assert.equal(report.writes, 21)
+  assert.equal(report.restarted, true)
   assert.equal(report.champions.length, 3)
   assert.ok(report.decisions >= 3)
   assert.equal(report.decisions, report.results.length)
