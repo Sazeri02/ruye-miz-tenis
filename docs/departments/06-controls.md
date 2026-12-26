@@ -124,3 +124,7 @@ Engine e7eff58 now consumes aimZ directly. With architecture 358745b, the 45 ser
 ### Iteration 22 · Service reliability, cycle 7
 
 At 959a202 a simultaneous LT and RB release cancelled the requested -1 spin at the step boundary. A 3% resting trigger also produced unintended trim. Rescale each analog trigger above a configurable 5% dead zone and remember a released modifier briefly while a stroke is held. On the integrated game, `CONTROLS_PAD=1 CONTROLS_PORT=4299 python tests/controls/entry.py` verified one keyboard serve after the menu and one simulated gamepad serve with both axes -0.88 and spin -1 when three controls released together. 43 controls tests passed including strict mode, expiry, noise and no carry to the next stroke. Both builds passed. Next check analog precision and release under cross-device interference.
+
+### Iteration 23 · Service reliability, cycle 8
+
+At 4590d3b, six of 24 release permutations for Precision, Left, Deep and Serve lost precision. An integrated keyboard test prepared -0.44 lateral aim but served at -0.88 when Shift lifted first. Include precision release in the one-shot grace for held shots. All 24 permutations now match. Early intentional release still restores full effort and changing direction supersedes the retained chord. The full game kept -0.44 at tick 153 on release. All 45 controls tests and both builds passed. Next examine stale charge on WebGL context restoration.

@@ -181,7 +181,7 @@ export class PlayerInput {
         this.releasedTrim = null;
         return;
       }
-      if (directions.includes(action)) this.releasedAim = null;
+      if (directions.includes(action) || action === 'precision') this.releasedAim = null;
       if (action === 'topspin' || action === 'backspin') this.releasedTrim = null;
       if (!isShot(action) || !this.allowed(action)) return;
       const stroke = { source, id, shot: action, start: time };
@@ -189,7 +189,9 @@ export class PlayerInput {
       else this.active = stroke;
     } else {
       // Preserve the full chord on its first release, including diagonals.
-      if (keys.has(id) && directions.includes(action) && this.tuning.aimHoldMs &&
+      const affectsAim = directions.includes(action) ||
+        (action === 'precision' && this.active?.source === source);
+      if (keys.has(id) && affectsAim && this.tuning.aimHoldMs &&
           (!this.releasedAim || this.releasedAim.source !== source ||
             time - this.releasedAim.time > this.tuning.aimHoldMs)) {
         this.releasedAim = { source, time, aim: this.controls().aim };

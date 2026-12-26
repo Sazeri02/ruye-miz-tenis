@@ -192,3 +192,36 @@ it('applies a spin modifier lifted during preparation only within the enabled gr
     expect(p.sample(50 + gap).strike?.trim).toBe(expected);
   }
 });
+
+it('keeps precision on every permutation of releasing a four-key service chord', () => {
+  type Key = 'precision' | 'aimLeft' | 'deep' | 'serve';
+  const keys: Key[] = ['precision', 'aimLeft', 'deep', 'serve'];
+  function orders(items: Key[]): Key[][] {
+    return items.length ? items.flatMap(k => orders(items.filter(x => x !== k)).map(rest => [k, ...rest])) : [[]];
+  }
+  const targets = [];
+  for (const order of orders(keys)) {
+    const p = new PlayerInput();
+    for (const key of keys) p.button('keyboard', key, key, true, 0);
+    order.forEach((key, i) => p.button('keyboard', key, key, false, 90 + i));
+    const strike = p.sample(100).strike!;
+    if (strike.aim.x !== -0.44 || strike.aim.y !== 0.44) targets.push(order);
+  }
+  expect(targets).toEqual([]);
+});
+
+it('respects deliberate early precision release and a later change of aim', () => {
+  for (const reverse of [false, true]) {
+    const p = new PlayerInput();
+    p.button('keyboard', 'P', 'precision', true, 0);
+    p.button('keyboard', 'Space', 'serve', true, 0);
+    p.button('keyboard', 'L', 'aimLeft', true, 0);
+    p.button('keyboard', 'P', 'precision', false, 20);
+    if (reverse) {
+      p.button('keyboard', 'L', 'aimLeft', false, 21);
+      p.button('keyboard', 'R', 'aimRight', true, 22);
+    }
+    p.button('keyboard', 'Space', 'serve', false, reverse ? 25 : 65);
+    expect(p.sample(70).strike?.aim.x).toBe(reverse ? 0.88 : -0.88);
+  }
+});
