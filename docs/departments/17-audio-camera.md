@@ -31,3 +31,15 @@ audition showed distinct blade peaks with right/left differences of
 −4.98 and +4.59 dB. From this trial on the composite uses 0b0176b as
 the updated studio base. Next correct the fixed near-end attenuation
 that still favours one player in broadside shots.
+
+## 3 · Broadcast depth
+
+A 12 m/s stroke at z = ±1.8 m had a fixed 2.69 dB direct and 4.00 dB
+relative room imbalance in every view. Rotate the four-metre microphone
+radius to match the camera's horizontal axis. The sideline difference
+fell to 0.093 dB direct and 0.134 dB relative room, while the player's
+view retained 2.68 dB direct depth. Changing zoom alone leaves the level
+unchanged. Build and 41 checks passed. Both strikes and three shoe
+sources were present in a keyboard point with no page errors. The crowd
+currently has no directional response to a winner. Next stage the first
+nearby claps while retaining a diffuse tail.

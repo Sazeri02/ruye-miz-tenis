@@ -5,6 +5,9 @@ import type { Vec3 } from '../contracts'
 // In particular a winner close-up must not reverse the stereo image of the
 // preceding exchange. Constrain off-screen effects to keep mono headroom.
 export class CourtView {
+  // Keep the pair near the action even for a long broadcast lens.
+  // Lens yaw selects a courtside azimuth. No gain change on zoom.
+  readonly mic = { x: 0, z: 4 }
   private scale = 0
   private shift = 0
   private view = new Float64Array(16)
@@ -13,7 +16,14 @@ export class CourtView {
     const matrix = camera?.matrixWorldInverse?.elements
     const lens = camera?.projectionMatrix?.elements
     this.scale = 0
+    this.mic.x = 0
+    this.mic.z = 4
     if (!matrix || !lens || !(lens[0] > 0)) return
+    const horizontal = Math.hypot(matrix[2], matrix[10])
+    if (horizontal > 0.1 && Number.isFinite(horizontal)) {
+      this.mic.x = 4 * matrix[2] / horizontal
+      this.mic.z = 4 * matrix[10] / horizontal
+    }
     this.view.set(matrix)
     this.scale = lens[0]
     this.shift = lens[8]

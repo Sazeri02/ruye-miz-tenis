@@ -19,12 +19,12 @@ export interface Sound {
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
 
-// A near-end pair of courtside microphones, independent of camera cuts.
-// This keeps hard pans off centre court and distant hits audible in mono.
-export function location(p: Vec3) {
-  const distance = Math.hypot(p.x, p.y - 1, p.z - 4)
+// A near-end pair is the fallback until the first live camera frame.
+export function location(p: Vec3, view?: CourtView) {
+  const distance = Math.hypot(p.x - (view?.mic.x ?? 0), p.y - 1, p.z - (view?.mic.z ?? 4))
+  const fallback = clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86)
   return {
-    pan: clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86),
+    pan: view?.pan(p, fallback) ?? fallback,
     // The diffuse hall return falls off more slowly than the direct path.
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
     level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
@@ -49,7 +49,7 @@ export function edgeWeight(point: Vec3, player?: PlayerState) {
   return t * t * (3 - 2 * t)
 }
 
-export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined {
+export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): Sound | undefined {
   const { kind, position, tick } = event
   let speed = event.speed
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
@@ -59,7 +59,7 @@ export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined 
   if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
     speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
   }
-  const { pan, level, room } = location(position)
+  const { pan, level, room } = location(position, view)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
@@ -127,10 +127,9 @@ export class Court {
       this.rally = 0
       return
     }
-    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
+    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined, this.view)
     // Only the first physical event can trust the previous tick's velocity.
     if (sound && e.kind !== 'let') {
-      sound.pan = this.view.pan(e.position, sound.pan)
       const spin = state.ball?.spin
       if (this.spinTick >= 0 && this.spinTick === e.tick - 1 && spin &&
           (e.kind === 'paddle' || e.kind === 'table')) {
@@ -194,8 +193,7 @@ export class Court {
       if (!landing) continue
       const { speed, loaded } = landing
       const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
-      const { level, pan: localPan, room } = location(foot)
-      const pan = this.view.pan(foot, localPan)
+      const { level, pan, room } = location(foot, this.view)
       play({ cue: 'shoe', tick, room, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
     }

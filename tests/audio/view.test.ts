@@ -60,3 +60,20 @@ it('keeps both shoe sources with their athletes when the camera crosses the cour
   expect(collected[0]).toBeLessThan(-0.2)
   expect(collected[1]).toBeGreaterThan(0.2)
 })
+
+it('keeps sideline ends equally distant and changes depth only with microphone direction', () => {
+  const at = (camera: PerspectiveCamera, x: number, z: number) => {
+    const court = new Court()
+    court.listen(camera)
+    return court.event({ ...strike, position: { x, y: 1, z } }, {} as Snapshot)!
+  }
+  const side = lens(12, 0)
+  expect(at(side, 0, 1.8).gain).toBeCloseTo(at(side, 0, -1.8).gain)
+  const near = at(side, 1, 0)
+  expect(near.gain).toBeGreaterThan(at(side, -1, 0).gain)
+  expect(near.room).toBeLessThan(at(side, -1, 0).room!)
+  side.zoom = 3
+  side.updateProjectionMatrix()
+  expect(at(side, 1, 0).gain).toBe(near.gain)
+  expect(at(lens(0, 4), 0, 1.8).gain).toBeGreaterThan(at(lens(0, 4), 0, -1.8).gain)
+})
