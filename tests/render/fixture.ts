@@ -49,6 +49,13 @@ async function setup() {
         if (all(equal(ivec2(gl_FragCoord.xy), ivec2(70, 50)))) {
           gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
         }
+        // A second fault sits next to valid zero-radiance fragments.
+        // A normalized-coordinate fetch can interpolate across them.
+        ivec2 pos = ivec2(gl_FragCoord.xy);
+        if (pos.x >= 80 && pos.x < 156 && pos.y >= 20 && pos.y < 76) {
+          if (pos.x % 4 == 0) gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
+          if (pos.x % 2 != 0) gl_FragColor.rgb = vec3(0.);
+        }
         #include <tonemapping_fragment>
       `);
     };

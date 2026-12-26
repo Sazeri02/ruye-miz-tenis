@@ -72,11 +72,14 @@ const radiance = /* glsl */ `
     // One negative texel can contaminate all four bilinear taps.
     return validLight(c) ? c : fallback;
   }
-  vec4 radianceAt(sampler2D source, vec2 uv) {
-    vec4 c = texture2D(source, uv);
+  vec4 radianceAt(sampler2D source) {
+    // Live display, accumulation and history presentation have matching
+    // source and destination extents. Even tiny interpolation errors at a
+    // texel centre can borrow negative radiance from the adjacent material.
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 c = texelFetch(source, p, 0);
     if (validLight(c.rgb)) return c;
     ivec2 size = textureSize(source, 0);
-    ivec2 p = ivec2(uv * vec2(size));
     vec3 total = vec3(0.);
     float count = 0.;
     const ivec2 steps[4] = ivec2[4](ivec2(1,0), ivec2(-1,0), ivec2(0,1), ivec2(0,-1));
@@ -94,7 +97,7 @@ const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
   varying vec2 vUv;
   void main() {
-    vec4 current = radianceAt(source, vUv);
+    vec4 current = radianceAt(source);
     current.rgb *= visibility();
     gl_FragColor = current;
   }`;
@@ -108,7 +111,7 @@ const finish = radiance + contactPass + /* glsl */ `
   uniform vec2 stepUV;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = radianceAt(source, vUv);
+    gl_FragColor = radianceAt(source);
     // Four half-texel bilinear taps form a separable tent around a single
     // current-frame sample. Protect steep transitions (paint, ball and LED edges).
     if (smoothing > 0.) {
