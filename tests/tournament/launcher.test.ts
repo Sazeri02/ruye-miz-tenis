@@ -348,3 +348,13 @@ test('an unsupported match format never runs rival tables or rewrites a saved br
   expect(session.phase).toBe('unsupported')
   expect(calls).toEqual([])
 })
+
+test('a standalone draw can launch through the same adapter without a new circuit', async () => {
+  const { root, actions, observer } = setup()
+  const { Tournament } = await import('../../src/tournament')
+  const draw = new Tournament({ ...spec, id: 'single', name: 'Festival Cup', bestOf: 5 }, field(8))
+  const match = await launchTournament(root, actions, { current: draw, playerId: 'p8' })
+  expect(match.eventTitle).toBe('Festival Cup · Quarterfinals')
+  expect(match.ids).toEqual(['p8', 'p1'])
+  expect(observer.activeMatchId).toBe(match.id)
+})

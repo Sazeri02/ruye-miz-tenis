@@ -1,7 +1,6 @@
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import type { GameScore, Tournament } from './tournament'
 import { gameWinner, validateScore } from './draw'
-import type { Tour } from './tour'
 import { fixtureSeed } from './native'
 import { playerStep } from './player'
 import { interruptible } from './operation'
@@ -23,6 +22,12 @@ export function tournamentModule(ctx: Host) {
 /** The engine publishes stable competitor IDs. Select court only for a physical-end feed. */
 export type ScoreOrder = 'competitor' | 'court'
 
+/** Shared by a full Tour and one event owned by a career or other mode. */
+export interface PlayerDraw {
+  readonly current: Tournament
+  readonly playerId: string
+}
+
 export interface PlayerMatch {
   /** Same unsigned engine seed on every retry, independent of the player seed in the draw. */
   readonly engineSeed: number
@@ -39,7 +44,7 @@ export interface PlayerMatch {
 /** Bind the active player in native side order, then request a fresh native reset. */
 export async function beginAppearance(
   ctx: Host,
-  tour: Tour,
+  tour: PlayerDraw,
   reset: (match: PlayerMatch, signal: AbortSignal) => void | Promise<void>,
   onRecorded?: () => void,
   order: ScoreOrder = 'competitor',

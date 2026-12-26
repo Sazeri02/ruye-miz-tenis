@@ -294,6 +294,29 @@ try {
     return report
   })
   assert.deepEqual(rejected, ['unsupported', 'This host requires best of five', true])
+  if (process.argv.includes('--career')) {
+    const careerLaunch = await page.evaluate(async () => {
+      const { careerFor, drawSetup } = await import('/src/career/index.ts')
+      const { Tournament, launchTournament, tournamentModule } = await import('/src/tournament/index.ts')
+      const root = document.getElementById('app')
+      const career = careerFor(root)
+      const invitation = window.session.tour.save()
+      career.start({ name: 'Rin', style: 'attack', hand: 'left' })
+      career.train('rest')
+      career.train('rest')
+      const { event, field, playerId } = drawSetup(career.state, Date.UTC(2027, 3, 1))
+      const current = new Tournament(event, field)
+      const binding = career.beginDrawMatch(current)
+      const match = await launchTournament(root, window.menuActions, { current, playerId }, binding.onRecorded)
+      const armed = tournamentModule(root).activeMatchId
+      tournamentModule(root).cancel()
+      career.leaveMatch()
+      return [match.id === binding.matchId, match.id === armed, match.names[0],
+        match.names[1] === binding.fixture.opponent, current.results.length, window.session.tour.save() === invitation]
+    })
+    assert.deepEqual(careerLaunch, [true, true, 'Rin', true, 0, true])
+    console.log('Career fixture and invitation isolation passed')
+  }
   const teardown = await page.evaluate(async () => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')

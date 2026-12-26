@@ -1,4 +1,4 @@
-import { beginAppearance, tournamentModule, type PlayerMatch, type TournamentModule } from './module'
+import { beginAppearance, tournamentModule, type PlayerMatch, type PlayerDraw, type TournamentModule } from './module'
 import { advanceToPlayer, playerRoute, type OtherTable } from './player'
 import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
@@ -11,13 +11,15 @@ export interface TournamentActions {
 
 /** Call from a paused menu. The host performs the actual reset between frames. */
 export function launchTournament(
-  root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
+  root: HTMLElement, actions: TournamentActions, tour: PlayerDraw, onRecorded?: () => void,
 ): Promise<PlayerMatch> {
+  const observer = tournamentModule(root)
+  if (observer && preparing.has(observer)) return Promise.reject(new Error('Match already active'))
   return launch(root, actions, tour, onRecorded)
 }
 
 function launch(
-  root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
+  root: HTMLElement, actions: TournamentActions, tour: PlayerDraw, onRecorded?: () => void,
   operation?: AbortSignal, onInterrupted?: (reason: string | null) => void,
 ) {
   const observer = tournamentModule(root)
