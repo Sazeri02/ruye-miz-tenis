@@ -287,3 +287,21 @@ export function renderBank() {
   }
   return bank
 }
+
+// The two net layers share a panel mode but have different spectra and
+// envelope durations. Match the energy of the actual sum to its mesh seed.
+// Leave depth and striking force to the event fader. Its maximum gain is
+// below 0.5, allowing a short-term peak above unity inside the voice.
+export function blendNet(mesh: Float32Array, tape: Float32Array, amount: number, out: Float32Array) {
+  let reference = 0
+  let energy = 0
+  for (let i = 0; i < out.length; i++) {
+    const v = mesh[i] + amount * (tape[i] - mesh[i])
+    out[i] = v
+    reference += mesh[i] ** 2
+    energy += v * v
+  }
+  if (energy === 0) return
+  const scale = Math.min(2.1, Math.sqrt(reference / energy))
+  for (let i = 0; i < out.length; i++) out[i] *= scale
+}

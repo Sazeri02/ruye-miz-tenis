@@ -36,3 +36,14 @@ keys and the tape samples within the same 768 KiB budget (61 layers,
 The equal-speed audition shifted centroid from 907 to 2079 Hz, but RMS
 fell to −50.0 dBFS just below the tape endpoint of −49.5 dBFS. Next
 correct the mismatch across partial and full clips.
+
+## 4 · Crossfade energy
+
+Mesh and binding correlation was only 0.15–0.21 across the bank, with
+the binding up to 5.37 dB lower in energy. Normalize each actual sum
+against its mesh seed before applying the strike gain. All 105 blends
+across five variants matched mesh energy while keeping the worst direct
+voice peak under 0.94. The same fixed-speed five-height audition now
+rose smoothly from −45.5 to −44.0 dBFS. All 47 tests and the integrated
+tape route passed, including all eight physical events. Next separate
+shallow skim speed from head-on tape compression.

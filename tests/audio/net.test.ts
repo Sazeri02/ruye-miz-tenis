@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { contact } from '../../src/audio/court'
-import { BANK_RATE, synthesize } from '../../src/audio/synthesis'
+import { BANK_RATE, blendNet, synthesize } from '../../src/audio/synthesis'
 
 it('lets a mesh rustle clear the following bounce within sixteen ticks', () => {
   for (let i = 0; i < 5; i++) {
@@ -30,5 +30,20 @@ it('blends mesh into top binding and preserves the original event geometry', () 
       return signal.reduce((s, v, i) => s + (v - (signal[i - 1] ?? 0)) ** 2, 0) / power
     }
     expect(roughness(true)).toBeGreaterThan(roughness(false) * 1.1)
+  }
+})
+
+it('keeps every intermediate net blend audible without clipping the voice', () => {
+  const energy = (x: Float32Array) => x.reduce((s, v) => s + v * v, 0)
+  for (let n = 0; n < 5; n++) {
+    const mesh = synthesize('net', 3659 + n * 4232)
+    const tape = synthesize('net', 3659 + n * 4232, true)
+    const result = new Float32Array(mesh.length)
+    for (let i = 0; i <= 20; i++) {
+      blendNet(mesh, tape, i / 20, result)
+      expect(energy(result) / energy(mesh)).toBeCloseTo(1, 5)
+      const peak = result.reduce((p, v) => Math.max(p, Math.abs(v)), 0)
+      expect(peak * 0.805 * 0.61).toBeLessThan(0.94)
+    }
   }
 })

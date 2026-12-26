@@ -1,5 +1,5 @@
 import { EventClock, type Sound } from './court'
-import { BANK_RATE, clipKey, synthesize, type Cue } from './synthesis'
+import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
 import { prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
@@ -137,11 +137,15 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       return clip(cue, hard, variant)
     }
     const edge = cue === 'racket' ? sound.edge ?? 0 : 0
-    if (!edge && !sound.brush && (hardness <= 0 || hardness >= 1)) return clip(cue, hardness >= 1, variant)
+    if (!edge && !sound.brush && (hardness <= 0 || (hardness >= 1 && cue !== 'net'))) return clip(cue, hardness >= 1, variant)
     const soft = clip(cue, false, variant).getChannelData(0)
     const strong = clip(cue, true, variant).getChannelData(0)
     const result = ctx.createBuffer(1, soft.length, BANK_RATE)
     const data = result.getChannelData(0)
+    if (cue === 'net') {
+      blendNet(soft, strong, hardness, data)
+      return result
+    }
     for (let i = 0; i < data.length; i++) data[i] = soft[i] + hardness * (strong[i] - soft[i])
     if (edge) {
       const rim = clip('rim', false, variant).getChannelData(0)
