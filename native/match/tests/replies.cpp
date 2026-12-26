@@ -31,7 +31,17 @@ struct Reply {
     }
 };
 
-Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, bool shortTap) {
+// The first two profiles reproduce the engine's fixed .55 trigger.
+// The others use a keyboard tap with no aim or spin modifier. The JS
+// fixture derives its commands independently from the real bindings.
+struct Profile { const char* name; double power, spin; };
+constexpr Profile profiles[] = {
+    {"neutral", .55, 0}, {"short", .55, 0}, {"KeyJ", .85 * .28, .26},
+    {"KeyK", .8 * .28, .82}, {"KeyU", .42 * .28, -.04}, {"KeyL", .52 * .28, -.72},
+    {"KeyI", .28, .08}
+};
+
+Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, unsigned profile) {
     Snapshot state{};
     engine::Components world;
     engine::initialize(state, world, seed);
@@ -43,12 +53,16 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, 
     for (unsigned tick = 1; tick <= 8 * Hz; ++tick) {
         InputCommand command{};
         command.serve = tick == 1;
-        command.power = .55;
-        if (shortTap && command.serve) {
+        command.power = profile < 2 ? .55 : 0;
+        if (profile && command.serve) {
             command.aimZ = .88;
             command.power = .76 * (.28 - .88 * .25 * .28);
         }
         command.swing = tick == swing;
+        if (command.swing) {
+            command.power = profiles[profile].power;
+            command.spin = profiles[profile].spin;
+        }
         Events events{};
         REQUIRE(engine::tick(state, world, command, events));
         REQUIRE(state.tick == tick);
@@ -127,7 +141,7 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, 
             }
         }
         if (trace) {
-            std::printf("reply %u %u %u %u %u %u %u %u %u %u %u %u %u\n", unsigned(shortTap), seed, swing,
+            std::printf("reply %u %u %u %u %u %u %u %u %u %u %u %u %u\n", profile, seed, swing,
                         unsigned(r.serviceStrike.value_or(0)), unsigned(r.serverBounce.value_or(0)),
                         unsigned(r.receiverBounce.value_or(0)), unsigned(r.firstReturnStrike.value_or(0)),
                         unsigned(r.firstReturnBounce.value_or(0)), third, landing, state.tick, unsigned(r.winner),
@@ -139,16 +153,18 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace, 
 }
 
 int main(int argc, char** argv) {
-    const bool trace = argc == 2 && std::strcmp(argv[1], "--trace") == 0;
+    const bool keys = argc == 2 && std::strcmp(argv[1], "--keyboard") == 0;
+    const bool trace = keys || (argc == 2 && std::strcmp(argv[1], "--trace") == 0);
     if (argc > 1 && !trace) return 2;
-    for (const bool shortTap : {false, true}) {
+    for (unsigned profile = keys ? 2 : 0; profile < (keys ? std::size(profiles) : 2); ++profile) {
         Reply idle[64]{};
         for (unsigned swing : {0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450,
                                460, 470, 480, 490, 500, 510, 520, 530, 540}) {
-            if (!shortTap && swing > 450) continue;
+            if (!profile && swing > 450) continue;
+            if (keys && (swing == 370 || swing == 395)) continue;
             Results row;
             for (unsigned i = 0; i < 64; ++i) {
-                const auto result = play(2 * i, swing, row, idle[i], trace, shortTap);
+                const auto result = play(2 * i, swing, row, idle[i], trace, profile);
                 if (!swing) idle[i] = result;
             }
             if (row.struck != row.landed + row.net + row.ownCourt + row.away + row.other)
@@ -157,7 +173,7 @@ int main(int argc, char** argv) {
                         "misses=%u bounce=%u..%u earlier=%u on_or_after=%u no_input=%u "
                         "added=%u changed=%u same=%u lost=%u obstructed=%u "
                         "net=%u own=%u away=%u other=%u\n",
-                        shortTap ? "short" : "neutral", swing, row.calls, row.landedReceive, row.raw,
+                        profiles[profile].name, swing, row.calls, row.landedReceive, row.raw,
                         row.struck, row.landed, row.missed, row.landedReceive ? row.first : 0, row.last,
                         row.beforeInput, row.afterInput, row.withoutInput,
                         row.added, row.changed, row.identical, row.lost, row.obstructed,
