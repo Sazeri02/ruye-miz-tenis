@@ -5,6 +5,7 @@
 #endif
 #ifdef TT_ENGINE_PADDLE
 #include "paddle/paddle.hpp"
+#include "paddle/support.hpp"
 #include <algorithm>
 #include <iterator>
 #endif
@@ -20,6 +21,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
 #ifdef TT_ENGINE_PADDLE
     const auto capacity = static_cast<int>(std::size(events.items));
     if (events.count < 0 || events.count > capacity) return false;
+    paddle::Support support;
     double elapsed = 0;
     for (int pass = 0; pass < 16 && elapsed < Dt; ++pass) {
         const double remaining = Dt - elapsed;
@@ -35,7 +37,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         for (int side = 0; side < 2; ++side) {
             auto hit = paddle::sweepFlight(end.ball, freeEnd, from.players[side],
                                            end.players[side], remaining);
-            if (hit.hit && (!earliest.hit || hit.time < earliest.time)) {
+            if (hit.hit && !support.sustained(side,hit) && (!earliest.hit || hit.time < earliest.time)) {
                 earliest = hit;
                 actor = side;
             }
@@ -52,7 +54,13 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             // Let the ball adapter publish just this prefix, allowing
             // a nanosecond for the surface root's time tolerance.
             const double prefix = std::min(remaining, surfaces.contacts[0].seconds + 1e-9);
+            const int begin = events.count;
             if (!ball::step(end.ball, end.tick, events, prefix)) return false;
+            const int accepted = events.count - begin;
+            if (accepted > 0 && accepted <= static_cast<int>(surfaces.count)) {
+                const auto& last = surfaces.contacts[accepted-1];
+                support.observe(last.centre, last.normal);
+            }
             elapsed += prefix;
             continue;
         }
@@ -62,6 +70,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (approach)
             approach->velocity[events.count] = ball::flight(end.ball, earliest.time).velocity;
         events.items[events.count++] = paddle::apply(end.ball, earliest, actor, end.tick);
+        support.settle(actor, earliest, end.ball);
         elapsed += earliest.time;
     }
     return elapsed >= Dt;

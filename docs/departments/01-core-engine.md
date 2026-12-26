@@ -722,3 +722,14 @@ for the two 10,000-command cohorts. The browser probe takes one of
 --short-cut, --short-top, --pad-cut or --pad-top as an argument to
 node tests/engine/keyboard.mjs. The pad options emulate only the
 standard controller API. Browser keypresses and the app loop are real.
+
+## Pressure cycle 1 — React to the last accepted court support during an opposed blade contact
+
+The regression harness used main 956c56e with AI 5e761b6 to reproduce
+seven rejected ticks on seeds 19, 95, 117 and 176 at club, 159 and 173
+at advanced, and 39 at elite. The pilot uses seed times 881. Reproduction
+was independent of the browser driver, which passed seeds 0 to 127.
+No real-world data or raw gameplay logs are needed for the fixtures.
+
+The baseline exhausted 16 events in 242 of 28,800 opposed net trials. Engage the paddle support reaction only after a committed court contact.
+Zero net failures, one of seven historical WASM stalls recovered. Table pressure still stalled 1,760 times.
