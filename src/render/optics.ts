@@ -190,6 +190,7 @@ export class Optics {
   glareRejected = false;
   private shortSide = 0;
   private shadowMode?: number;
+  private shadowsHeld = false;
   private environment?: number;
   private environmentVersion?: number;
   private environmentIntensity?: number;
@@ -281,7 +282,12 @@ export class Optics {
     // paused. Compare resource IDs so a replaced venue texture can be freed.
     const mode = renderer.shadowMap.enabled ? renderer.shadowMap.type : -1;
     const env = scene.environment;
-    if ((mode !== -1 && renderer.shadowMap.needsUpdate) || mode !== this.shadowMode || this.layers !== camera.layers.mask ||
+    // The frame budget controller releases autoUpdate after a paused
+    // lighting edit. Rebuild once on release, never when it takes the hold.
+    const released = this.shadowsHeld && renderer.shadowMap.autoUpdate;
+    this.shadowsHeld = mode !== -1 && !renderer.shadowMap.autoUpdate;
+    if (released || (mode !== -1 && renderer.shadowMap.needsUpdate) ||
+        mode !== this.shadowMode || this.layers !== camera.layers.mask ||
         this.environment !== env?.id || this.environmentVersion !== env?.version ||
         this.environmentIntensity !== scene.environmentIntensity ||
         (env && !this.environmentRotation.equals(scene.environmentRotation))) {
