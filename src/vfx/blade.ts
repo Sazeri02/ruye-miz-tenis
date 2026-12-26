@@ -7,8 +7,49 @@ import type { Motion } from './exposure';
 const width = .075, height = .079, depth = .006;
 const radius = TABLE.ballRadius;
 
+// Outside the ellipse, solve for its closest point in one quadrant.
+// The two blade axes differ by just 4 mm. Three Newton steps from the
+// radial intercept give sub-micron precision throughout the rim region.
+function headDistance(d: Vector3, p: Vector3) {
+  const x = Math.abs(p.x), y = Math.abs(p.y);
+  d.set(0, 0, p.z - Math.max(-depth, Math.min(depth, p.z)));
+  if ((x / width) ** 2 + (y / height) ** 2 <= 1) return;
+  let angle = Math.atan2(y * width, x * height);
+  const delta = height ** 2 - width ** 2;
+  for (let i = 0; i < 3; ++i) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    angle -= (delta * c * s + width * x * s - height * y * c)
+      / (delta * (c * c - s * s) + width * x * c + height * y * s);
+  }
+  d.x = p.x - Math.sign(p.x) * width * Math.cos(angle);
+  d.y = p.y - Math.sign(p.y) * height * Math.sin(angle);
+}
+
+// Step along the optical path to the supporting plane of the nearest
+// surface. A miss cannot shorten the interval on the other side of now.
+function trim(interval: Vector2, source: Vector3, v: Vector3, seconds: number, q: Vector3, d: Vector3) {
+  q.copy(source);
+  let t = 0, sign = 0;
+  for (let i = 0; i < 8; ++i) {
+    headDistance(d, q);
+    const distance = d.length(), dot = d.dot(v);
+    if (i === 0) sign = Math.sign(-dot);
+    if (!sign) return;
+    if (distance <= radius + 1e-8) {
+      if (sign > 0) interval.y = Math.min(interval.y, t / seconds);
+      else interval.x = Math.max(interval.x, t / seconds);
+      return;
+    }
+    if (dot * sign >= 0) return;
+    t -= (distance - radius) * distance / dot;
+    if (Math.abs(t) >= seconds * .5) return;
+    q.copy(source).addScaledVector(v, t);
+  }
+}
+
 export function bladeClipper() {
   const local = new Quaternion(), p = new Vector3(), v = new Vector3();
+  const q = new Vector3(), d = new Vector3();
   return function clip(interval: Vector2, ball: Motion, seconds: number, players?: Snapshot['players']) {
     if (!players) return;
     const half = seconds * .5;
@@ -19,15 +60,7 @@ export function bladeClipper() {
       local.copy(rotation).normalize().conjugate();
       p.applyQuaternion(local);
       v.applyQuaternion(local);
-      const dz = p.z < 0 ? -v.z : v.z;
-      if (!dz) continue;
-      const time = -Math.max(0, Math.abs(p.z) - depth - radius) / dz;
-      if (Math.abs(time) >= half) continue;
-      const x = (p.x + v.x * time) / width;
-      const y = (p.y + v.y * time) / height;
-      if (x * x + y * y > 1) continue;
-      if (dz < 0) interval.y = Math.min(interval.y, time / seconds);
-      else interval.x = Math.max(interval.x, time / seconds);
+      trim(interval, p, v, seconds, q, d);
     }
   };
 }

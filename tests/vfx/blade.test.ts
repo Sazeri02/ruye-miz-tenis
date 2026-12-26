@@ -30,3 +30,15 @@ it('clips on either face of a rotated paddle and leaves misses unchanged', () =>
     expect(sample(.1, 0, .029, -15, theta).toArray()).toEqual([-.5, .5]);
   }
 });
+
+it('clips near the rounded blade rim and preserves misses around the corners', () => {
+  // Impact is slightly later on a rim than on the full rubber surface.
+  for (const theta of [0, .52, -1.3, 2.61]) {
+    for (const side of [-1, 1]) {
+      const x = .084 * side, dist = .024 - .006 - Math.sqrt(.02 ** 2 - .009 ** 2);
+      expect(sample(x, 0, .024, -15, theta).y).toBeCloseTo(dist / .015, 6);
+      expect(sample(0, .088 * side, .024, 15, theta).x).toBeCloseTo(-dist / .015, 6);
+      expect(sample(.071, .077, .026, -15, theta).toArray()).toEqual([-.5, .5]);
+    }
+  }
+});

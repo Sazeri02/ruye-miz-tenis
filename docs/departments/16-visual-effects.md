@@ -277,3 +277,7 @@ Import `selectReviewFrame` from `src/vfx`. Use `const pose = selectReviewFrame(d
 ## Cycle 1 · Rubber faces
 
 Between native contacts the shutter extrapolated into the paddle. A controlled 15 m/s oblique insert with the production court, host blade and match ball showed 260 summed red-channel changes above one level on the rubber side at the face. Transform the optical path into paddle coordinates and limit its interval at either elliptical face. The same capture now measures zero on that side and retains 893 on the open side. At 1 mm separation the departure residual dropped from 354 to 31. The 21 mm clear-flight comparison remained 930 and 1102. Inspected the 640×360 oblique contact. This is a display constraint only, with no new physics events. TypeScript and 26 VFX tests passed. Next inspect rounded edge grazes beyond the ellipse.
+
+## Cycle 2 · Elliptical rim
+
+At an offset of 84 mm the centre misses the rubber face while the finite ball can still meet its edge. The old exposure kept both complete halves and contributed 252 summed red levels on the obstructed side. Compute the closest point of the finite elliptical cylinder and advance the optical path toward its tangent plane, for at most eight steps. The same oblique view retained 927 on the open side and zero on the obstructed side. A 102 mm lateral miss was unchanged at 859 and 330. Inspected two rim views. TypeScript and 27 VFX tests passed. Next evaluate actual native strokes and measure how often this bound changes the exposure under current render settings.
