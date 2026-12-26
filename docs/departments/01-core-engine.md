@@ -88,3 +88,22 @@ Two runs matched, including 1,201 packet comparisons. Native and release
 builds passed standalone and integrated. Chromium WebGL2 reached ticks 160
 and 276. The seed branch alone cannot exercise peer calls. Next, measure
 a keyboard serve and resolve the lack of an active return stroke.
+
+## Cycle 6 — keyboard rally and swing reach
+
+The opponent requested a swing at tick 273 but its grip remained 277 mm
+from the incoming line. Added a one-shot stroke target, reach limit,
+preparation, forward stroke and recovery. Only the existing paddle solver
+can turn that motion into a hit. A low return originally clipped the net.
+Height-dependent blade pitch allowed a legal return onto the far half.
+
+Using cycle 5 native peers plus architecture 5757bbf and controls 9ca3274,
+native and WASM passed. At power .55 the opponent hit at 290 and bounced
+at 384. A human swing edge at 395 returned at 412, bouncing at 495.
+The no-swing control produced a point at 535. Native and release builds
+also passed standalone. Chromium at desktop/mobile reached 175/427.
+Run `node tests/engine/keyboard.mjs` after integrated release to observe
+the real entry. Space generated one serve at 145, strikes at 240/442,
+three table bounces and one point at 676. This is a headless keyboard
+check. Physical controller feel and full character animation remain unverified.
+Next, stress long matches and reset stability across the latest peer builds.

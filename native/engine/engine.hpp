@@ -15,6 +15,7 @@ bool valid(const Snapshot& state) noexcept;
 bool valid_events(const Events&, std::uint32_t tick) noexcept;
 bool rally(const Snapshot&, Snapshot&, Components&, Events&) noexcept;
 bool contacts(const Snapshot& start, Snapshot& end, Events&) noexcept;
+Quat blend_rotation(Quat a, Quat b, double alpha) noexcept;
 Snapshot interpolate(const Snapshot& previous, const Snapshot& now, double alpha) noexcept;
 
 // Adapters receive the new absolute tick and a private candidate state.

@@ -24,8 +24,11 @@ Vec3 mix(Vec3 a, Vec3 b, double t) noexcept {
     return {u*a.x + t*b.x, u*a.y + t*b.y, u*a.z + t*b.z};
 }
 
+} // namespace
+
 // Normalized shortest-arc lerp. q and -q describe the same orientation.
-Quat mix(Quat a, Quat b, double t) noexcept {
+Quat blend_rotation(Quat a, Quat b, double t) noexcept {
+    t = axis(t, 0);
     const double u = 1 - t;
     if (dot(a, b) < 0) t = -t;
     const Quat r{u*a.x + t*b.x, u*a.y + t*b.y, u*a.z + t*b.z, u*a.w + t*b.w};
@@ -33,8 +36,6 @@ Quat mix(Quat a, Quat b, double t) noexcept {
     if (!(length > 0) || !std::isfinite(length)) return {};
     return {r.x/length, r.y/length, r.z/length, r.w/length};
 }
-
-} // namespace
 
 bool valid_events(const Events& events, std::uint32_t tick) noexcept {
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items))) return false;
@@ -79,7 +80,7 @@ Snapshot interpolate(const Snapshot& a, const Snapshot& b, double alpha) noexcep
         const auto& start = a.players[i];
         const auto& end = b.players[i];
         out.players[i] = {mix(start.position, end.position, t), mix(start.paddle, end.paddle, t),
-                          mix(start.rotation, end.rotation, t)};
+                          blend_rotation(start.rotation, end.rotation, t)};
     }
     return out;
 }

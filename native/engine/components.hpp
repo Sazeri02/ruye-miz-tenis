@@ -57,6 +57,11 @@ struct Components {
     ai::Opponent cpu;
 #endif
 #ifdef TT_ENGINE_MATCH
+    struct Stroke {
+        int age{};
+        Vec3 target{};
+        InputCommand command{};
+    } stroke[2]{};
     match::Match rules{};
     std::optional<match::TossTracker> toss{};
     std::uint32_t releaseTick{};

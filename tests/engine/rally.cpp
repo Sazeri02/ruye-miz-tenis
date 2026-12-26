@@ -39,6 +39,32 @@ int main() {
     assert(state.phase == Phase::ready);
     std::printf("rally: peak %.6f m, %d strokes, %d bounces, one point\n", peak, strokes, bounces);
 
+#ifdef TT_ENGINE_CPU
+    // The neutral first serve must permit an opponent return. At tick
+    // 395 a second human command should be able to reach that return.
+    assert(strokes >= 2 && bounces >= 3);
+    engine::reset(state, 0);
+    int lastActor = -1;
+    int returns = 0;
+    for (unsigned t = 1; t <= 650; ++t) {
+        InputCommand shot{};
+        shot.serve = t == 1;
+        shot.swing = t == 395;
+        shot.power = .55;
+        engine::step(state, shot, events);
+        assert(state.tick == t);
+        for (int i = 0; i < events.count; ++i) {
+            const auto& event = events.items[i];
+            if (event.kind != Kind::paddle) continue;
+            assert(lastActor != event.side);
+            lastActor = event.side;
+            if (t >= 395 && lastActor == 0) ++returns;
+        }
+    }
+    assert(returns == 1);
+    std::puts("rally: one swing edge returned the opponent shot");
+#endif
+
     // Checkpoint during ascent. Replay must retain the toss, input latch,
     // delayed CPU observations and movement history through adjudication.
     engine::Simulation sim;

@@ -1,5 +1,6 @@
 #include "engine/engine.hpp"
 #ifdef TT_ENGINE_MATCH
+#include "ball/ball.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -25,6 +26,7 @@ bool dispatch(Components& c, Snapshot& s, Events& out, Action action,
     }
     if (result.rallyEnded()) {
         c.toss.reset();
+        for (auto& stroke : c.stroke) stroke = {};
         c.pauseTicks = result.gameWon ? Hz * 2 : Hz;
     }
     return true;
@@ -72,6 +74,52 @@ void service_pose(const Components& c, Snapshot& s) {
     const double yaw = .09*c.service.aimX*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+}
+
+// A swing chooses a reachable target once. There is no homing after
+// commitment. The solver can miss a late, early or out-of-reach attempt.
+void returns(Components& c, Snapshot& s) {
+    constexpr int impact = 18;
+    for (int side = 0; side < 2; ++side) {
+        auto& stroke = c.stroke[side];
+        auto& player = s.players[side];
+        const double sign = side ? -1 : 1;
+        if (!stroke.age && c.command[side].swing && !c.toss) {
+            auto prediction = s.ball;
+            for (int i = 0; i < impact; ++i)
+                if (ball::advance(prediction).exhausted) break;
+            stroke.age = 1;
+            stroke.command = c.command[side];
+            stroke.target = prediction.position;
+            stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
+        }
+        const auto root = player.position;
+        Vec3 target{root.x + sign*.31, 1, root.z - sign*.35};
+        double pitch = 0, yaw = 0;
+        if (stroke.age) {
+            const auto& shot = stroke.command;
+            const double dt = std::clamp((stroke.age - impact)*Dt, -.030, .044);
+            const double forward = 1.55 + 2.5*shot.power;
+            target = stroke.target;
+            target.z += sign*(.026 - dt*forward);
+            target.y += dt*(.65 + shot.spin*1.8);
+            pitch = -.022 - .055*shot.spin + std::clamp((1.03 - target.y)*.19, -.04, .04);
+            yaw = .11*shot.aimX;
+            if (++stroke.age > 33) stroke = {};
+        }
+#ifdef TT_ENGINE_MOVEMENT
+        target = biomech::reach(c.motion[side], player, side, target).closest;
+#endif
+        auto& p = player.paddle;
+        const double x = target.x - p.x, y = target.y - p.y, z = target.z - p.z;
+        const double length = std::sqrt(x*x + y*y + z*z);
+        const double limit = (stroke.age ? 8.5 : 3.0)*Dt;
+        const double k = length > limit ? limit/length : 1;
+        p = {p.x + x*k, p.y + y*k, p.z + z*k};
+        const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
+        const Quat rotation = side ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+        player.rotation = blend_rotation(player.rotation, rotation, .25);
+    }
 }
 
 bool judge(Components& c, Snapshot& s, Events& out) {
@@ -128,6 +176,7 @@ bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexc
     // A detached rally snapshot is also a supported solver fixture.
     if (!c.rules.live()) return contacts(start, s, out);
     if (s.tick - c.releaseTick <= 103) service_pose(c, s);
+    else returns(c, s);
     if (!contacts(start, s, out)) return false;
     if (c.toss && !c.toss->sample(s.tick, s.ball, true, true)) return false;
     return judge(c, s, out);
