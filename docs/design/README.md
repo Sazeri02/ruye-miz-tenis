@@ -574,3 +574,21 @@ to isolate preparation. Add `--details` to each run to print the
 per-match results as a JSON array on the last line, in the same order.
 The held version also verifies that every release has the expected
 aim, spin and power within floating point tolerance.
+
+## Direction and incoming lane
+
+Run `node tests/design/lanes.mjs` on the integrated build. Compare 64
+opening feeds for each of five keyboard aim settings and four release
+delays in ticks. Each paired trajectory through the receiving bounce
+must match in tick, position and velocity. The aim column uses the
+requested stick fraction, with the actual command subject to the normal
+control margin. Half aim uses the precision key. Keep the player stationary
+and hold the block for 14 ticks.
+
+Read fromLeft and fromRight as legal returns by incoming side. Mean X
+covers legal landings only, in metres. Wide and long describe the first
+observed sample below table contact height after the stroke. These labels
+are diagnostic estimates and can overlap, with wide counted first. They
+do not affect scoring. A net touch followed by a legal landing remains
+legal. Do not infer handedness or physical controller latency from the
+keyboard results.

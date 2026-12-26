@@ -848,3 +848,7 @@ The continuous and replay fixtures differed in hold time and preparation at once
 ## Difficulty 11 · Consistent evidence across match lengths
 
 A twentieth receive changed the rule even though performance had improved from 4/18 to 5/20. Apply the same 2.576 margin to the opposite role for all third-ball recommendations. The boundary regression now passes. All 151 design tests passed. At balanced receive the controlled trials went from 4 and 14 suggestions to 0 and 4 per 1,024. Severe deficits still yielded 729 and 745. All 288 native review rows stayed unchanged. The 80-match replays offered 71 lower options for 60 ms and 74 for 14 ticks without any higher. Next validate the release and recheck browser behavior before synchronization.
+
+## Difficulty 12 · Stationary block asymmetry
+
+A continuous control probe across seeds 16–31 won 528/714 points at full left and 4/532 at full right. Separate opening feeds, then hold each feed constant across five aims and four release delays. All 1,280 WASM trials checked actual keyboard commands against the configured margin and verified event-based outcomes. Of the 64 unique feeds 47 arrived on the right and 17 on the left. Releasing after 15 ticks gave 46 legal left-aim blocks, all from the right, and none at full right with 54 wide samples. The three other delays yielded 44/2, 39/5 and 5/1 legal left/right pairs. Next distinguish angles from upper-body reach with the same feeds.
