@@ -43,3 +43,22 @@ it('keeps signed contour distance continuous across both arc tips', async () => 
     expect(Math.abs(stampDistance(x, y - 0.001) - stampDistance(x, y + 0.001))).toBeLessThanOrEqual(0.0021);
   }
 });
+
+it('softens the terminator without increasing integrated diffuse energy', async () => {
+  const { shellSpread: w, shellReturn: f, shellLighting } = await import('../../src/materials/shell');
+  const { ShaderChunk } = await import('three');
+  const original = ShaderChunk.lights_physical_pars_fragment;
+  expect(shellLighting()).toContain('directLight.color * cavity');
+  expect(ShaderChunk.lights_physical_pars_fragment).toBe(original);
+  const response = (cosine: number) => {
+    const t = Math.max(0, Math.min(2 * w, cosine + w));
+    const broad = (t * t / (4 * w) + Math.max(0, cosine - w)) / (1 + w * w / 3);
+    return broad * (1 - f) + 0.25 * f;
+  };
+  expect(response(-1)).toBeGreaterThan(0);
+  expect(response(0)).toBeGreaterThan(response(-1));
+  expect(response(1)).toBeLessThan(1);
+  let sum = 0;
+  for (let i = 0; i < 10000; i++) sum += response((i + 0.5) / 5000 - 1);
+  expect(sum / 5000).toBeCloseTo(0.5, 7);
+});

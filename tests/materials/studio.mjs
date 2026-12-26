@@ -45,10 +45,20 @@ try {
           cheek += Math.max(0, pixels[i] - pixels[i + 1]);
         }
       }
+      let shell;
+      if (canvas.dataset.impactTick && location.search.includes('macro')) {
+        const strip = y => {
+          let sum = 0;
+          for (let x = 531; x < 591; x++) sum += pixels[4 * ((height - y - 1) * width + x) + 1];
+          return sum / 60;
+        };
+        shell = [strip(120), strip(415)];
+      }
       return {
         lit: lit / (width * height), clipped: bright / (width * height), skin,
         tier: canvas.dataset.ready, reactionTick: Number(canvas.dataset.reactionTick || 0),
         cheek: cheek / 30000, crown: crown / 26000,
+        impactTick: Number(canvas.dataset.impactTick || 0), shell,
       };
     });
     console.log(query, data);
@@ -57,7 +67,11 @@ try {
     if (requested) assert.equal(data.tier, requested);
     if (query.startsWith('winner')) assert.ok(data.reactionTick > 12, 'Missing native winner reaction');
     assert.ok(data.lit > 0.1 && data.clipped < 0.05, 'Studio exposure outside inspection range');
-    assert.ok(data.skin > 250, 'No warm skin visible in the frame');
+    if (query.startsWith('impact')) assert.ok(data.impactTick > 12, 'Missing native paddle contact');
+    if (query.includes('macro')) {
+      const [top, bottom] = data.shell;
+      assert.ok(top > bottom + 15 && top < 253 && bottom > 130, 'Check ball lighting or lens occlusion');
+    } else assert.ok(data.skin > 250, 'No warm skin visible in the frame');
     if (process.env.CAPTURE) {
       await page.locator('canvas').screenshot({ path: process.env.CAPTURE + query.replace(/\W/g, '-') + '.png' });
     }
@@ -66,6 +80,7 @@ try {
   for (const view of views.length ? views : [
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
+    'impact', 'impact&macro',
     'winner', 'winner&detail', 'winner&detail&moisture=1',
     'winner&detail&materialTier=medium', 'winner&detail&moisture=1&materialTier=medium',
     'winner&detail&eyes', 'winner&detail&eyes&materialTier=medium', 'winner&detail&eyes&materialTier=low',

@@ -1,3 +1,4 @@
+import { shellLighting } from './shell';
 import { Quaternion, Vector3, type MeshStandardMaterial } from 'three';
 import { DT, type Snapshot } from '../contracts';
 
@@ -30,7 +31,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => 'studio.ball.print.v5';
+    material.customProgramCacheKey = () => 'studio.ball.print.v6';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -41,6 +42,7 @@ export function createBallPrint() {
           printDir = normal + 2.0 * cross(q, cross(q, normal) + studioInverse.w * normal);
         `);
       shader.fragmentShader = 'uniform vec3 studioSweep;\nvarying vec3 printDir;\n' + shader.fragmentShader
+        .replace('#include <lights_physical_pars_fragment>', shellLighting())
         .replace('#include <map_fragment>', /* glsl */ `
           vec3 d = normalize(printDir);
           float u = atan(d.z, -d.x) / (2.0 * PI);
