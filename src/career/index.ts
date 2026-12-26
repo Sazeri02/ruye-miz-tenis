@@ -1,0 +1,228 @@
+import type { StudioContext, StudioModule } from '../contracts'
+import { drawFixture, drawResult } from './draw'
+import type { CareerDraw } from './draw'
+import { captureScorecard } from './scorecard'
+import { nextMatch } from './progression'
+import type { Career, Player, Practice } from './progression'
+import { advance, exportCareer, importCareer, openJournal, saveCareer, startCareer } from './save'
+import type { CareerSave, LoadResult, SaveStorage } from './save'
+
+export * from './progression'
+export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
+export type { CareerSave, LoadResult, SaveStorage } from './save'
+export * from './draw'
+export * from './planner'
+
+export type Fixture = NonNullable<ReturnType<typeof nextMatch>>
+export type StorageStatus = LoadResult['status'] | ReturnType<typeof saveCareer>
+export interface CareerModule extends StudioModule {
+  readonly state: Career | null
+  readonly active: Fixture | null
+  readonly status: StorageStatus
+  readonly scoringError: string | null
+  retryStorage(): StorageStatus
+  backup(): string
+  recover(encoded: string): void
+  start(player: Player): void
+  train(practice: Practice): void
+  beginMatch(): Fixture
+  restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
+  beginDrawMatch(draw: CareerDraw): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
+  leaveMatch(): void
+}
+
+const instances = new WeakMap<HTMLElement, CareerModule>()
+
+/** UI receives the same root as the host. Never instantiate a second career to reach it. */
+export function careerFor(root: HTMLElement) {
+  return instances.get(root)
+}
+
+export interface MatchActions {
+  restart(): void
+  setPaused(paused: boolean): void
+}
+
+/** Request a fresh match at the next frame boundary through the app's own controls. */
+export function launchCareerMatch(root: HTMLElement, actions: MatchActions): Fixture {
+  const career = careerFor(root)
+  if (!career) throw new Error('Career module unavailable')
+  const fixture = career.beginMatch()
+  try {
+    actions.restart()
+    actions.setPaused(false)
+    return fixture
+  } catch (error) {
+    career.leaveMatch()
+    throw error
+  }
+}
+
+function browserStorage(ctx: StudioContext) {
+  try { return ctx.root.ownerDocument.defaultView?.localStorage } catch { return undefined }
+}
+
+/** Opt in via beginMatch immediately before resetting the near-side player's match. */
+export function createModule(ctx: StudioContext, storage: SaveStorage | undefined = browserStorage(ctx)): CareerModule {
+  let journal = openJournal(storage)
+  const loaded = journal?.loaded
+  let save = loaded?.save ?? null
+  let status: StorageStatus = loaded?.status ?? 'unavailable'
+  let active: Fixture | null = null
+  let disposed = false
+  let drawBound = false
+  let lastInputTick = -1
+  function ensureMounted() {
+    if (disposed) throw new Error('Career module disposed')
+  }
+  function notify() {
+    if (ctx.root?.dispatchEvent) ctx.root.dispatchEvent(new Event('careerchange'))
+  }
+  let scoringError: string | null = null
+  let capture = captureScorecard()
+  function retry(): StorageStatus {
+    storage ??= browserStorage(ctx)
+    if (!storage) return 'unavailable'
+    if (!save) {
+      journal = openJournal(storage)
+      if (!journal) return 'unavailable'
+      save = journal.loaded.save
+      return journal.loaded.status
+    }
+    // Reconnecting to a store may expose a different player or a newer history.
+    // Use full prefix verification before attaching the fast live writer.
+    const result = saveCareer(storage, save)
+    if (result !== 'saved') return result
+    journal = openJournal(storage)
+    if (!journal) return 'unavailable'
+    if (!journal.loaded.save || exportCareer(journal.loaded.save) !== exportCareer(save)) {
+      journal = null
+      return 'conflict'
+    }
+    return 'saved'
+  }
+  function update(next: CareerSave) {
+    save = next
+    status = journal?.checkpoint(next) ?? retry()
+    notify()
+  }
+  const module: CareerModule = {
+    get state() { return save?.state ?? null },
+    get active() { return active },
+    get status() { return status },
+    get scoringError() { return scoringError },
+    retryStorage() {
+      ensureMounted()
+      status = retry()
+      notify()
+      return status
+    },
+    backup() {
+      if (!save) throw new Error('No career to export')
+      return exportCareer(save)
+    },
+    recover(encoded) {
+      ensureMounted()
+      if (save) throw new Error('Career slot occupied')
+      const restored = importCareer(encoded)
+      status = journal?.checkpoint(restored, true) ?? 'unavailable'
+      if (status === 'conflict') throw new Error('Career changed in another tab')
+      save = restored
+      notify()
+    },
+    start(player) {
+      ensureMounted()
+      if (save || status === 'corrupt') throw new Error('Career slot occupied')
+      update(startCareer(player))
+    },
+    train(practice) {
+      ensureMounted()
+      if (!save) throw new Error('Create a player first')
+      update(advance(save, practice))
+    },
+    beginMatch() {
+      ensureMounted()
+      const fixture = save && nextMatch(save.state)
+      if (!fixture || active) throw new Error('Fixture unavailable')
+      scoringError = null
+      capture = captureScorecard()
+      drawBound = false
+      active = fixture
+      lastInputTick = -1
+      notify()
+      return fixture
+    },
+    restoreDraw(load) {
+      ensureMounted()
+      if (!save?.draw) return null
+      const draw = load(save.draw)
+      drawFixture(save.state, draw)
+      return draw
+    },
+    beginDrawMatch(draw) {
+      ensureMounted()
+      if (active || !save) throw new Error('Fixture unavailable')
+      const binding = drawFixture(save.state, draw)
+      if (!binding) throw new Error('Waiting for the bracket')
+      scoringError = null
+      drawBound = true
+      active = binding.fixture
+      notify()
+      return {
+        ...binding,
+        onRecorded() {
+          if (!save || active !== binding.fixture) return
+          const next = advance(save, drawResult(draw, binding))
+          // A single journal write preserves both sides of a mid-event win.
+          const bracket = next.state.round > 0 ? draw.save?.() : undefined
+          active = null
+          update(bracket ? { ...next, draw: bracket } : next)
+        }
+      }
+    },
+    leaveMatch() {
+      if (!active) return
+      active = null
+      notify()
+    },
+    input(command, state) {
+      if (!active) return
+      // The host can restart between frames after an abandoned partial match.
+      if (!drawBound && state.tick < lastInputTick) capture = captureScorecard()
+      lastInputTick = state.tick
+      // Only constrain the player's command. Physics and contact remain native.
+      const { power, spin, footwork, precision } = active.attributes
+      command.power *= 0.7 + 0.3 * power / 99
+      command.spin *= 0.7 + 0.3 * spin / 99
+      command.moveX *= 0.8 + 0.2 * footwork / 99
+      command.moveZ *= 0.8 + 0.2 * footwork / 99
+      command.aimX *= 0.85 + 0.15 * precision / 99
+      command.aimZ *= 0.85 + 0.15 * precision / 99
+    },
+    event(event, snapshot) {
+      if (drawBound || !active || !save) return
+      let outcome
+      try { outcome = capture(event, snapshot) } catch (error) {
+        scoringError = error instanceof Error ? error.message : 'Invalid scoring stream'
+        // A broken stream must not affect the render loop or advance the bracket.
+        active = null
+        notify()
+        return
+      }
+      if (!outcome) return
+      const next = advance(save, { id: active.id, ...outcome })
+      active = null
+      update(next)
+    },
+    dispose() {
+      active = null
+      disposed = true
+      if (ctx.root && instances.get(ctx.root) === module) instances.delete(ctx.root)
+    }
+  }
+  if (ctx.root) {
+    instances.get(ctx.root)?.dispose?.()
+    instances.set(ctx.root, module)
+  }
+  return module
+}

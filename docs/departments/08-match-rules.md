@@ -1,0 +1,212 @@
+# 08 · Singles match rules
+
+## Integration
+
+Include `match/studio.hpp`. Keep one `tt::match::Match` per contest, initialized
+with an odd best-of length and the resolved choices of server and ends.
+Player A and B are stable IDs 0 and 1. Resolve world Z to a court with
+`occupant(rules, z)`. Use `score().nearEnd` for changes of end, including
+at five in a decider. Never swap the score arrays.
+
+1. In time order call `auto d = rules.apply({snapshot.tick, action, player, toss})`.
+   Use `Action::TossBall` at intentional launch, then `Strike` with measured
+   `Toss` facts for the service. Missing facts fail closed. A doubtful service
+   can receive one warning per server in a match. A clearly illegal serve
+   always costs a point.
+2. Route each distinct contact once. `TopBounce` includes top edges, excludes
+   vertical faces. Send `Net` for the ball, `PlayerNet` for an offending person,
+   and `ThroughNet` for a ball through the assembly. Out means definitively
+   dead, including missed toss, vertical face, floor or missed end line.
+   Net alone never decides a service. A ball returning over the net after
+   a legal bounce is still playable. Use `Obstruction` only for an unbounced
+   ball above or moving toward the surface. Coalesce accidental double contacts.
+   Send `ReceiverUnready` only after verifying no attempt to play.
+3. For each accepted event call `tt::match::publish(rules, d, snapshot, events)`.
+   This appends scoring calls to existing physics events. Reserve three slots.
+   Overflow returns false after writing the score, without appending a partial
+   set. Warnings map to let. Rich reasons and drill outcomes stay in Decision.
+   The engine owns contact and serve notifications and presentation delay.
+4. On `d.rallyEnded()` archive `lastRally()` with the engine input stream and
+   reset the physical ball. The record contains tick bounds, seed, unique
+   attempt number, stroke/return/net counts, reason, winner and both scores.
+   Retain the final score until `NextGame`. Match completion is terminal.
+   ServePractice ends on legal landing or fault. RallyPractice begins with
+   `Feed` from the configured server. Drills never advance the score.
+
+Basis: [ITTF Statutes 2026, chapter 2, pp. 40–45](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=40),
+especially 2.5–2.14. Standing singles only. Equipment, visibility and
+officiating judgements require external observations.
+
+## Verification
+
+From the repository root with C++17 and Emscripten 4.0.10 activated:
+
+```sh
+mkdir -p build/match
+sources="native/match/src/studio.cpp native/match/tests/match_test.cpp"
+g++ -std=c++17 -Wall -Wextra -Werror -pedantic -Inative -fsanitize=address,undefined $sources -o build/match/test
+build/match/test
+em++ -std=c++17 -Inative -O2 $sources -o build/match/test.cjs
+node build/match/test.cjs
+```
+
+## Iterations
+
+1. Baseline 103eb86 had no match adjudication. Added C++ state machine,
+   practice modes, replay summary and v1 adapter. GCC 14.2 ASan/UBSan and
+   Emscripten 4.0.10 under Node each passed 2,431 checks, including a 112–110
+   decider, serve legality, net obstruction and atomic point/game/match calls.
+   Native CMake executable and npm run release passed. npm test found zero
+   frontend tests. The app only displays a status line on this baseline.
+   Next gap is ITTF 2.15, including time, interruption and return counts.
+
+2. At cycle 1, GameClock and RequestExpedite were absent. Implemented ITTF
+   2.15. Send GameClock with cumulative activeTicks in 240 Hz units for this
+   game, excluding pauses. Send RequestExpedite only for mutual agreement.
+   Native sanitizer and Wasm passed 2,805 checks. No start at 143,999 ticks,
+   start with let at 144,000, 17 versus 18 points checked, receiver wins on
+   legal landing of return 13, one serve per player persists after NextGame.
+   Next issue is converting physical service trajectory into observations.
+
+3. In a ballistic 240 Hz fixture with gravity 9.81 m/s², sampling heights
+   alone measured a 160.00 mm toss at 159.98979 mm. Added
+   `match/toss.hpp` with TossTracker. Supply launch state and Release at
+   TossBall, call sample each subsequent tick with pre-contact ball data,
+   visibility and arm clearance, then read the Toss for Strike. A false
+   return means invalid telemetry. Reject the tick instead of scoring.
+   Uses linear vertical velocity to interpolate the apex. The model requires
+   the full sphere above and behind the planes. Near-vertical and spin-free
+   judgements are inputs. Both builds passed 4,439 checks. All 22 cases from
+   159.95–160.05 mm at 0.01 mm spacing across both ends were adjudicated
+   correctly, with missing samples and NaN rejected. Next, atomically couple
+   a whole tick to engine state so event overflow can never advance a score.
+
+4. Direct publish could update the score before an event-buffer overflow.
+   Added transactional `consumeContacts(rules, candidate, events, &toss)`
+   to replace steps 1–3 for raw batches. Send Kind::serve for intentional
+   launch, Kind::paddle with stable player ID for strike, table/net/floor
+   for physics. Supply the Toss pointer on the service strike. The table
+   centre Y above 0.76 identifies a top/rim bounce. Use typed actions for
+   special officiating decisions including obstruction. Do not send already
+   adjudicated events. Call after advance_tick on a candidate snapshot,
+   committing only when ok() is true. Keep Match alongside the snapshot in
+   rollback saves. No external mutable state in an engine System callback.
+   Both builds passed 4,545 checks including 11 full-buffer rollbacks and
+   retries. Also corrected the drill feed being counted as a completed return.
+   With engine 49411e3 and ball eaf9ae3 read-only sources on baseline 103eb86,
+   native and Wasm logs matched for both initial servers. Real ball steps
+   after a fixture strike produced bounces on ticks 26 and 132 and one point
+   on tick 282. The toss and stroke are scripted, not generated by paddles.
+   Reproduce when both dependencies are present with
+
+   ```sh
+   g++ -std=c++17 -ffp-contract=off -Inative native/match/tests/engine_ball.cpp native/match/src/studio.cpp native/engine/src/engine.cpp native/ball/src/ball.cpp -o build/match/integration
+   build/match/integration
+   ```
+
+   Next, make score calls actionable at deuce and match point and verify
+   their perspective under server and end changes across complete contests.
+
+5. Raw scores lacked next-server ordering and game-ending winner priority.
+   Added `match/umpire.hpp`. Call `cue(rules, decision)` immediately after
+   adjudication. For the initial score use Decision{Call::GameStarted}.
+   Signal game/match point for the player who can win on the next rally.
+   Towel cues are optional opportunities during play, not forced pauses.
+   Based on [ITTF 3.4.1 and 3.4.4](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=55).
+   GCC ASan/UBSan, Emscripten 4.0.10 in Node and a separate Wasm fixture in
+   headless Chromium passed 1,259,746 checks each. A seeded independent
+   score oracle tracked 1,024 matches across best-of 1, 3, 5 and 7, 64,310
+   points, 30,521 changes of server, 6,805 game points, 2,004 match points
+   and 1,169 deuce calls. Native CMake and npm run release passed. Chromium
+   displayed the baseline status and loaded the release Wasm at 240 Hz.
+   The app does not yet route inputs to gameplay. Next, verify department
+   match state survives rollback and seek during active service and deuce.
+
+6. Before this fix a receiver paddle arriving before a legal first bounce
+   rejected the tick. The optional batch adapter now distinguishes a clear
+   volley above the table, a net-serve obstruction, and a missed shot beyond
+   the end line. Near the perimeter the contact point alone cannot resolve
+   travel direction. On NeedsTrajectory, supply Flight::TowardsSurface or
+   Flight::AwayFromSurface based on incoming motion. Native and Wasm ran
+   1,259,844 checks including all 16 combinations of initial server, ends,
+   net and beyond-end contact, plus both directions outside the sideline.
+   With architecture 5757bbf, engine c7a117e, ball c132d71, paddle 8ab9d6e,
+   biomech 4038959 and AI 3bd7d2a in a separate tree, the scripted fixture
+   scored at tick 280. The combined release passed the architecture browser
+   check at 960×540 and 390×844. This engine revision had no serve path yet.
+   Next, exercise the newer engine's measured service and rollback path.
+
+7. Tick bounds alone lost service highlights and game-ending calls during
+   replay. Added optional impact and bounce timestamps, measured strike
+   facts and finish flags. Zero is a valid tick. Tests now resume a deuce
+   rally mid-toss and compare every marker through match completion. Both
+   GCC ASan/UBSan and Emscripten passed 1,260,011 checks. Integrated engine
+   7359e64, controls 9ca3274 and UI b8c4ac7 with the other cycle 6 revisions
+   in an isolated tree. Both builds replayed tick 48 to 480, reaching 1.259077 m,
+   one stroke, two bounces and one point. Release packet trace was launch 1,
+   contact 96, bounces 125/248 and point 408. Headless Chromium ran the real
+   app via `node native/match/tests/keyboard.mjs` after npm run release.
+   Two Space taps yielded 1–0 then 2–0 and changed server on the second point.
+   The browser test requires the integrated app, UI selectors, Playwright
+   Core and Chromium. Architecture's desktop/mobile entry checks also passed.
+   Next, inspect near/far projections across game and deciding-end transitions.
+
+8. With engine cb1ad35 the first game changed from 0–1 to 1–0 at tick 8,985
+   of seed 0. The court rotated while input owners stayed fixed. Engine
+   5343ce6 corrected the typed path. Our optional batch interface now accepts
+   View::FollowA for the player-relative v1 input frame. The default
+   View::FixedCourt preserves absolute observations. Use courtBall for
+   toss tracking when starting in FollowA. Never rotate twice.
+   Both builds passed 1,260,091 checks. The competition.cpp fixture compared
+   every public tick with independently counted award events. Using 5343ce6
+   and the remaining cycle 7 peers, seeds 0–3 completed in 26,580, 26,772,
+   26,722 and 26,618 ticks. All four no-swing contests correctly ended 0–3
+   after 33 points. Native and Wasm traces matched. Release, desktop/mobile
+   entry and keyboard tests passed. An AI return now changed the two keyboard
+   scores to 0–1 and 0–2. Run competition.cpp with C++17 and all native
+   department source units except the contracts bridge. Next, ensure npm
+   test actually executes the rules suite on the seed branch.
+
+9. The baseline npm test succeeded without running match checks. A Vitest
+   entry now compiles and runs the C++ oracle when a C++17 compiler exists.
+   With emsdk active it compares the Wasm output byte for byte. Native npm
+   test passed in 1.73 seconds and the dual run in 3.14 seconds here.
+   The integrated tree passed all five Vitest cases. In a separate mutation
+   experiment changing only 160 mm to 159 mm made npm test fail at the toss
+   boundary assertion. The release build passed with the original threshold.
+   Next, probe net and out faults where a physics tick contains more than
+   one impact and verify exactly one terminal umpire call.
+
+10. A one-tick service and fault batch could be submitted a second time
+    and award another point. Reject a new rally at the exact terminal tick,
+    reject scoring events anywhere in a raw contact buffer, and coalesce
+    identical adjacent paddle samples. Eight combinations of net, wrong
+    court and duplicate contact each emitted exactly one terminal call
+    and rejected both raw and already-published retries. Native sanitizer,
+    Node and separate Chromium Wasm fixture passed 1,260,181 checks each.
+    npm test passed with emsdk enabled. Four integrated matches retained
+    the same 106,692 total ticks and 132 points as cycle 8. Next, check
+    whether interrupted or expired game-clock observations can obscure
+    scoring calls during a replay or between games.
+
+11. GitHub Actions job 160522739190 failed in the new npm test on Ubuntu
+    at match_test.cpp line 347. The runner rejected assignment of an empty
+    braced initializer to Snapshot. Use named value initialization for
+    Snapshot and Events. Local dual npm test, native CMake executable and
+    npm run release passed. Verify the replacement remote job before review.
+    Next, continue the clock and interruption checks from cycle 10.
+
+12. Replacement GitHub Actions run 51919527713 passed at 5b2ebc5.
+    Unused time-outs and interval time were missing from the match state.
+    Added ITTF 3.4.4.2 time-outs. Submit RequestTimeout with a player ID
+    between rallies. Two claims on the same tick consume both allowances.
+    Submit Resume for each claimant or IntervalTick on each simulation
+    tick until 14,400 elapsed ticks. Input and active game time are blocked
+    during the interval. Expose waiting players via timeout().waiting(player)
+    for the umpire's white card. A new game never restores the allowance.
+    GameClock observations now remain safe after expedite activation.
+    Calls and indicators are native only pending app integration.
+    Both builds passed 1,260,298 checks including simultaneous requests,
+    early return, separation from expedite and the 14,399/14,400 boundary.
+    The four integrated contests retained identical results. Next, inspect
+    phase and interval semantics with the latest integrated replay build.

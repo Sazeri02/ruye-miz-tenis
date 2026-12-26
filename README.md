@@ -2,7 +2,32 @@
 
 ## Build
 
-Node 22.18+, npm ci, npm run dev. Run npm test for Vitest and npm run build for frontend checks and bundling. With CMake 3.20+ and Emscripten SDK 4.0.10 activated, npm run release builds public/wasm/studio.mjs and studio.wasm before bundling. Native check via cmake -S . -B build/native && cmake --build build/native && build/native/studio. This seed checks toolchains. Runtime integration follows separately.
+Use Node 22.18+, CMake 3.20+, and Emscripten SDK 4.0.10 activated in the shell.
+
+```sh
+npm ci
+npm run release
+npm run dev
+```
+
+Run `npm run wasm` after any C++ change. The dev server and production build use the generated `public/wasm/studio.mjs` and `studio.wasm`. The static alignment fixture is compiled only in checkouts without engine sources. The host loads available department modules automatically. A partial checkout can show the court and equipment without athletes or match simulation.
+
+Run `npm test` for Vitest and `npm run build` for frontend checks and bundling. After release run `npm run test:entry` for both responsive Chromium sizes. Set CHROME to your executable if different from /usr/bin/chromium. Native smoke test via `cmake -S . -B build/native && cmake --build build/native && build/native/studio`.
+
+## Engine boundary
+
+One Emscripten module per match host. The C ABI exposes tt_hz(), tt_reset(seed) and tt_step(moveX, moveZ, aimX, aimZ, power, spin, swing, serve). Reset and step return a byte pointer into HEAPF64 valid until the next call. Never expose a view of native memory to a module. V1 packet offsets in doubles follow.
+
+| Index | Data |
+| --- | --- |
+| 0–4 | Version, tick rate, tick, phase ordinal, server |
+| 5–8 | Two point scores, two game scores |
+| 9–17 | Ball position, velocity, spin as XYZ triples |
+| 18–37 | Two players, each root XYZ, paddle XYZ, rotation XYZW |
+| 38 | Number of events, 0–16 |
+| 39 onward | Tick, kind ordinal, side, position XYZ, speed per event |
+
+Enum order follows native/contracts/studio.hpp. Module order gives controls the first chance to mutate commands, then animation samples them. Animation creates its rig before the character module, so character skinning can bind during traversal. After all frame hooks, the rendering module's present() runs once if available. Only the host schedules frames.
 
 ## Contracts v1
 
@@ -18,3 +43,5 @@ Frontend entry src/<department>/index.ts exports named createModule(ctx: StudioC
 - src/{animation,controls,render,lighting,arena,characters,materials,cloth,broadcast,vfx,audio,design,ui,tournament,career,perf} by corresponding teams. assets/{arena,characters,audio} by same owners, including attribution.
 - docs/design and docs/reference by design and reference. tests/qa by QA, tests/perf by performance. Each team owns docs/departments/NN-*.md and its tests.
 - Architecture owns shared build, contracts, src/app and integration. Coordinate shared changes before implementation. Keep assets redistributable and keep private references out of this public repository.
+
+After both builds, `npm run test:parity` compares 2,400 native and WASM packets from identical inputs, then checks repeatability after a reset. CI uses native Clang. GCC 14 also passes locally. A checkout lacking native/engine produces static fixture packets and no events.

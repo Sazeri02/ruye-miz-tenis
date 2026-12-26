@@ -1,4 +1,113 @@
-import { REVISION } from 'three'
-import { HZ } from '../contracts'
+import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
+import type { CreateModule, StudioContext, StudioModule } from '../contracts'
+import { loadEngine } from './engine'
+import { createLoop } from './loop'
+import { framePacer } from './pacing'
+import { display, type Presenter } from './display'
+import { paddles } from './paddles'
+import { matchBall } from './matchBall'
+import { calibration, fallbackLights } from './calibration'
 
-document.querySelector('#app')!.textContent = `Ruye Miz Tenis · Three r${REVISION} · ${HZ} Hz`
+const root = document.querySelector<HTMLElement>('#app')!
+const factories = import.meta.glob<{ createModule?: CreateModule }>(
+  ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
+)
+const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
+  'controls', 'ai', 'animation', 'characters', 'cloth', 'broadcast', 'vfx', 'audio', 'tournament', 'career', 'ui']
+
+function report(error: unknown) {
+  console.error(error)
+  root.textContent = 'Unable to start the match. Check WebGL 2 and run npm run release to build the engine.'
+}
+
+async function boot() {
+  const engine = await loadEngine()
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const pacer = framePacer(renderer.getContext() as WebGL2RenderingContext)
+  const canvas = renderer.domElement
+  canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
+  canvas.setAttribute('aria-label', 'Table tennis court')
+  root.replaceChildren(canvas)
+  const camera = new PerspectiveCamera(34, 1, 0.04, 120)
+  camera.position.set(1.25, 2.35, 5.4)
+  camera.lookAt(0, .72, 0)
+  const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
+  const modules: StudioModule[] = []
+  let presenter: Presenter | undefined
+  const loop = createLoop(engine, modules, 0)
+  const actions = {
+    setPaused(paused: boolean) {
+      loop.setPaused(paused)
+      canvas.dataset.paused = String(paused)
+    },
+    restart() { loop.restart() }
+  }
+  let raf = 0
+  const controller = new AbortController()
+  const options = { signal: controller.signal }
+  function stop() {
+    if (controller.signal.aborted) return
+    cancelAnimationFrame(raf)
+    controller.abort()
+    for (const m of modules.reverse()) m.dispose?.()
+    pacer.clear()
+    renderer.dispose()
+  }
+  try {
+    for (const name of order) {
+      const create = factories['../' + name + '/index.ts']?.createModule
+      if (create) {
+        const install: (ctx: StudioContext, options?: object) => StudioModule = create
+        const extra = name === 'ui' ? { actions } :
+          name === 'controls' ? { tuning: { serveBufferMs: 400 } } :
+          name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
+        const module = install(ctx, extra)
+        modules.push(module)
+        if (name === 'render') presenter = module
+      }
+      else if (name === 'arena') modules.push(calibration(ctx))
+      else if (name === 'lighting') modules.push(fallbackLights(ctx))
+      if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
+    }
+    modules.push(paddles(ctx))
+    const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    let lost = false
+    function resume() {
+      cancelAnimationFrame(raf)
+      loop.pause()
+      if (!document.hidden && !lost) raf = requestAnimationFrame(draw)
+    }
+    function draw(now: number) {
+      try {
+        const result = loop.advance(now)
+        if (pacer.present(screen.present)) canvas.dataset.presented = String(result.tick)
+        canvas.dataset.tick = String(result.tick)
+        raf = requestAnimationFrame(draw)
+      } catch (error) {
+        stop()
+        report(error)
+      }
+    }
+    screen.resize()
+    window.addEventListener('resize', screen.resize, options)
+    document.addEventListener('visibilitychange', resume, options)
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault()
+      pacer.clear()
+      lost = true
+      resume()
+    }, options)
+    canvas.addEventListener('webglcontextrestored', () => {
+      lost = false
+      screen.resize()
+      resume()
+    }, options)
+    import.meta.hot?.dispose(stop)
+    resume()
+  } catch (error) {
+    stop()
+    throw error
+  }
+}
+
+void boot().catch(report)
