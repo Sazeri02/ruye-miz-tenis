@@ -207,6 +207,24 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
     return std::nullopt;
 }
 
+namespace detail {
+// A deep receiver can commit just before the ball bounces. Only cross a
+// table discontinuity when the entire blade is provably out of range.
+// Account for motion on both sides of that bounce without interpolating
+// through the change in velocity. Reject ambiguous close volleys.
+inline bool distantBounce(const ball::Result& r, const PlayerState& a,
+                          const PlayerState& b, const Equipment& gear) {
+    using namespace tt::ball;
+    if (r.count!=1 || r.contacts[0].kind!=Impact::Table) return false;
+    const auto& bounce=r.contacts[0];
+    const double blunt=norm2(std::max(gear.halfWidth,gear.halfHeight),gear.halfDepth);
+    const double shaft=gear.includeHandle ? gear.halfHeight+.126 : 0;
+    const double speed=std::max(norm(bounce.incoming),norm(bounce.outgoing));
+    const double reach=std::max(blunt,shaft)+radius+norm(b.paddle-a.paddle);
+    return norm(bounce.centre-a.paddle)>reach+(speed+gravity*Dt)*Dt+.001;
+}
+} // namespace detail
+
 // Project ONE candidate swing at commitment using poses on the game grid.
 // The caller owns the base path, including reach/footwork prediction.
 // A missing forecast, an earlier impact, a partial ramp, or excessive
@@ -229,7 +247,12 @@ inline std::optional<CounterPlan> planCounter(BallState state,
     for (int i=1;i+12<int(N);++i) {
         auto end=state;
         const auto surfaces=ball::advance(end,model);
-        if (surfaces.exhausted || surfaces.count) return std::nullopt;
+        if (surfaces.exhausted) return std::nullopt;
+        if (surfaces.count) {
+            if (!detail::distantBounce(surfaces,path[i-1],path[i],gear)) return std::nullopt;
+            state=end;
+            continue;
+        }
         const auto hit=sweepFlight(state,end,path[i-1],path[i],Dt,gear);
         if (!hit.hit) { state=end; continue; }
         if (i<13) return std::nullopt;
@@ -244,8 +267,11 @@ inline std::optional<CounterPlan> planCounter(BallState state,
             if (!(norm(b.paddle-a.paddle)<=maxSpeed*Dt+1e-12)) return std::nullopt;
             if (j<i) {
                 auto free=ballState;
-                if (advance(free,model).exhausted ||
-                    sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
+                const auto prior=advance(free,model);
+                if (prior.exhausted) return std::nullopt;
+                if (prior.count) {
+                    if (!detail::distantBounce(prior,a,b,gear)) return std::nullopt;
+                } else if (sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
                 ballState=free;
             }
             a=b;

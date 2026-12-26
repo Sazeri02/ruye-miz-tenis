@@ -226,6 +226,18 @@ void forecast() {
             check(h.hit==(i==18));
             probe=next;
         }
+        BallState deep={{0,.80,s*1.19},{0,-2,s*6},{s*100,0,0}};
+        auto end=deep;
+        int bounces=0;
+        for (int i=0;i<17;++i) bounces+=advance(end).count;
+        check(bounces==1);
+        end=flight(end,.002);
+        auto projected=path;
+        for (auto& frame:projected) frame.paddle=frame.paddle+(end.position-centre.position);
+        const auto deepPlan=paddle::planCounter(deep,projected,actor,{},8.5);
+        check(deepPlan && deepPlan->contactTick==18);
+        projected[3].paddle=deep.position;
+        check(!paddle::planCounter(deep,projected,actor,{},8.5));
         path[4].paddle=start.position;
         check(!paddle::planCounter(start,path,actor,{},8.5));
     }

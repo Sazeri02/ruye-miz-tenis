@@ -691,3 +691,8 @@ Next, validate a complete forecast path before stroke commitment.
 
 A single-tick solution ignored early collisions and motion limits. Resweep the approach and check the complete adjustment against a caller speed limit. Both ends accepted the 18th-tick case and rejected an early hit and speed violations. Staged game landed 355 of 360. Browser serve 161 led to point 685.
 Next, handle a clear table bounce during early stroke preparation.
+
+### Placement cycle 10 · Handle a clear table bounce during early stroke preparation
+
+A table bounce during the approach rejected four deep low counters. Accept isolated table bounces only beyond conservative blade reach. Both sides accepted distant bounces and rejected ambiguous ones. Staged game landed 359 of 360. Browser serve 177 led to point 702.
+Next, separate brush preparation from the initial reach.
