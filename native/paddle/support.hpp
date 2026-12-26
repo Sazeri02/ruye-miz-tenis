@@ -135,7 +135,11 @@ public:
         previousGap_=gap;
         const bool narrowing=halfWidth_>0 &&
             ((reductions_>=3 && gap<firstGap_*.75) || slowing_>=4);
-        const double limit=(shrinking_>=3 || narrowing) ? persistent : shrinking_>=2 ? collapse : tolerance;
+        // Keep the larger tolerance for slowly closing returns with
+        // at least four losses. Faster hits still resolve separately.
+        const bool slow=halfWidth_>0 && slowing_>=4 && -vn<1.8;
+        const double limit=slow ? .00035 : (shrinking_>=3 || narrowing) ? persistent :
+                           shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
         // Projecting an overlap upward costs potential energy. A support
         // may remove the normal kinetic energy, but cannot supply work.
