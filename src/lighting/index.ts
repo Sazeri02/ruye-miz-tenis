@@ -54,6 +54,20 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   const zenith = new Vector3().fromArray(new Color(0xeff6ff).toArray())
   const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
   const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
+  // The cool venue has more subdued seating. Aim the house lights away
+  // from the centre so they never become another key on an athlete.
+  const house: SpotLight[] = []
+  if (palette.ribbon && scene.getObjectByName('gallery-heads')) {
+    const power = palette.ribbon.color.b > palette.ribbon.color.r ? 334 : 34
+    for (const sign of [-1, 1]) {
+      const side = new SpotLight(0xffefda, power, 21, 1.24, 0.29, 2)
+      side.name = 'Gallery wash'
+      side.position.set(railX * sign, height, 0)
+      side.target.position.set(9 * sign, 4.6, 0)
+      house.push(side)
+      rig.add(side, side.target)
+    }
+  }
   key.name = 'Court key'
   fill.name = 'Court fill'
   key.position.set(railX, height, 0)
@@ -165,6 +179,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       rig.removeFromParent()
       key.dispose()
       fill.dispose()
+      for (const lamp of house) lamp.dispose()
       gallery.dispose()
       contacts.dispose()
       releaseCeiling()

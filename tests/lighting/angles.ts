@@ -51,11 +51,17 @@ const black = unlit(0)
 const labels = actors.athletes.flatMap(({ meshes }, side) => [
   { mesh: meshes.skin, name: 'skin' + side }, { mesh: meshes.jersey, name: 'jersey' + side },
 ]).map((tag, i) => ({ ...tag, id: 48 * (i + 1), material: unlit(48 * (i + 1)) }))
+// The venue LOD replaces its batches on first presentation. Label the
+// active heads by name, stripping per-instance tints only in the ID pass.
+const audience = unlit(240)
+audience.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
+}
 const original = new Map<Mesh, Material | Material[]>()
 const pixels = new Uint8Array(canvas.width * canvas.height * 4)
 const ids = new Uint8Array(pixels.length)
 const gl = renderer.getContext()
-function inspect(view: string) {
+function inspect(view: string, gallery = false) {
   director.frame(cues[view], camera.aspect)
   for (const m of modules) m.frame?.(state, 0, 0)
   presenter.present()
@@ -65,7 +71,8 @@ function inspect(view: string) {
     scene.traverse(mesh => {
       if (!(mesh instanceof Mesh)) return
       original.set(mesh, mesh.material)
-      mesh.material = labels.find(t => t.mesh === mesh)?.material ?? black
+      mesh.material = gallery && (mesh.name === 'gallery-heads' || mesh.name === 'crowd-heads')
+        ? audience : labels.find(t => t.mesh === mesh)?.material ?? black
     })
     renderer.shadowMap.enabled = false
     renderer.setRenderTarget(mask)
@@ -78,7 +85,8 @@ function inspect(view: string) {
     original.clear()
   }
   const row = canvas.width * 4
-  return labels.map(({ name, id }) => {
+  const regions = gallery ? [{ name: 'crowd', id: 240 }, ...labels] : labels
+  return regions.map(({ name, id }) => {
     const samples: number[] = []
     let clipped = 0
     for (let i = row + 4; i < ids.length - row - 4; i += 4) {
