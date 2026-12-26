@@ -94,10 +94,16 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     } else {
       summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
     }
-    // The host supplies reset to its own menu. A fresh court guarantees no
-    // points from a post-match exhibition are included in the next fixture.
-    if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
-      summary.append(button('Continue career', () => {
+    // Only an attached host can start another fixture without discarding
+    // volatile progress. Keep backup and retry available on that route too.
+    const persisted = career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered'
+    if (!persisted) {
+      const recovery = node('div', '', 'recovery')
+      recovery.append(button('Download backup', backup), button('Retry save', () => career.retryStorage()))
+      summary.append(node('span', 'Unsaved progress. Back up before leaving.'), recovery)
+    }
+    if (persisted || careerHost(root)) {
+      summary.append(button(persisted ? 'Continue career' : 'Continue in this tab', () => {
         const host = careerHost(root)
         if (!host) {
           if (career.retryStorage() === 'saved') location.reload()
@@ -112,9 +118,6 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
         desk.showModal()
         navActive()
       }))
-    } else {
-      summary.append(node('span', 'Unsaved progress. Download before leaving.'),
-        button('Download backup', backup), button('Retry save', () => career.retryStorage()))
     }
     summary.hidden = false
   }
