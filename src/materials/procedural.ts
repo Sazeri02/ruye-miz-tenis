@@ -1,4 +1,4 @@
-import { stampCoverage } from './ball';
+import { stampDistance } from './ball';
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, RGBAFormat, SRGBColorSpace,
 } from 'three';
@@ -169,8 +169,12 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
         case 'ball': {
           const lat = Math.PI * (v - 0.5);
           const seam = 1 - ramp(0, 0.014, Math.abs(lat));
-          const ink = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 0 :
-            stampCoverage(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat), Math.PI / size);
+          const distance = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 1 :
+            stampDistance(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat));
+          const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
+          // The ball is opaque. Encode signed distance (±0.03 radii) in the
+          // otherwise unused linear alpha channel for subtexel edge recovery.
+          if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
           value = 252 + 5 * grain - 6 * seam - 194 * ink;
           warmth = -7 * ink;
           height = 0.61 * grain + 0.16 * seam;

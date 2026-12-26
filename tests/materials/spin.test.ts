@@ -36,3 +36,10 @@ it('retains unit length during sustained high spin and duplicate frame samples',
   expect(print.inverse.angleTo(new Quaternion().setFromAxisAngle(axis.normalize(), angle))).toBeLessThan(1e-6);
   expect(print.inverse.length()).toBeCloseTo(1, 12);
 });
+
+it('keeps signed contour distance continuous across both arc tips', async () => {
+  const { stampDistance } = await import('../../src/materials/ball');
+  for (const [x, y] of [[0.234, 0.014 - 0.28 * 0.234], [0.10, 0.071]]) {
+    expect(Math.abs(stampDistance(x, y - 0.001) - stampDistance(x, y + 0.001))).toBeLessThanOrEqual(0.0021);
+  }
+});

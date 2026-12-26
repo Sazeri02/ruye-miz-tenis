@@ -30,7 +30,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => 'studio.ball.print.v3';
+    material.customProgramCacheKey = () => 'studio.ball.print.v4';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -57,6 +57,18 @@ export function createBallPrint() {
               vec3 travel = cross(studioSweep, d);
               float footprint = max(length(dFdx(d)), length(dFdy(d)));
               float span = length(travel) / max(footprint, 1e-6);
+              // Fade from baked coverage to a signed contour only when the
+              // print is enlarged and moving less than a few pixels.
+              if (d.z > 0.90 && footprint < 0.012 && span < 3.0) {
+                float edge = (ink.a - 0.5) * 0.06;
+                float width = max(footprint, 0.001);
+                float fill = saturate(0.5 - edge / width);
+                vec3 sharp = mix(vec3(0.974), vec3(0.033, 0.042, 0.053), fill);
+                float weight = (1.0 - smoothstep(0.016, 0.029, edge)) *
+                               (1.0 - smoothstep(0.006, 0.012, footprint)) *
+                               (1.0 - smoothstep(1.0, 3.0, span));
+                ink.rgb = mix(ink.rgb, sharp, weight);
+              }
               if (d.z > 0.74 && span > 1.0) {
                 float r2 = dot(d.xz, d.xz);
                 vec2 sweep = vec2((d.z * travel.x - d.x * travel.z) / (2.0 * PI * r2),
@@ -79,7 +91,7 @@ export function createBallPrint() {
                 ink = mix(ink, sum / 9.0, weight);
               }
             #endif
-            diffuseColor *= ink;
+            diffuseColor.rgb *= ink.rgb;
           #endif
         `)
         .replace('#include <roughnessmap_fragment>', /* glsl */ `

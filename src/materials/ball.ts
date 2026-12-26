@@ -10,8 +10,8 @@ const strokes = [
   [0.07, -0.11, 0.15, -0.11], [0.11, -0.07, 0.11, -0.15],
 ] as const;
 
-export function stampCoverage(x: number, y: number, texel: number): number {
-  if (Math.abs(x) > 0.26 || Math.abs(y) > 0.26) return 0;
+export function stampDistance(x: number, y: number): number {
+  if (Math.abs(x) > 0.26 || Math.abs(y) > 0.26) return 1;
   let distance = 1;
   for (const [ax, ay, bx, by] of strokes) {
     const dx = bx - ax, dy = by - ay;
@@ -20,8 +20,10 @@ export function stampCoverage(x: number, y: number, texel: number): number {
   }
   // Two broken arcs and a dot give slow-motion rotation a directional cue.
   const radius = Math.hypot(x, y + 0.066);
-  if (y > 0.014 - 0.28 * x) distance = Math.min(distance, Math.abs(radius - 0.236) - 0.014);
-  if (y > 0.051 + 0.2 * x) distance = Math.min(distance, Math.abs(radius - 0.17) - 0.011);
+  // Intersect each annulus with a half plane so arc tips also retain a
+  // continuous distance across texels.
+  distance = Math.min(distance, Math.max(Math.abs(radius - 0.236) - 0.014, (0.014 - 0.28 * x - y) / 1.03846));
+  distance = Math.min(distance, Math.max(Math.abs(radius - 0.17) - 0.011, (0.051 + 0.2 * x - y) / 1.0198));
   distance = Math.min(distance, Math.hypot(x + 0.171, y - 0.063) - 0.03);
-  return Math.max(0, Math.min(1, 0.5 - distance / texel));
+  return distance;
 }

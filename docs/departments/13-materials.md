@@ -136,3 +136,9 @@ Vitest passed 161 with one skip. All 19 WebGL views passed, including the new st
 At 754 rad/s, a 50 × 28 region of the printed numerals showed a visible sequence of vertical stripes. Measured mean absolute green deviation from the average at ±5 pixels horizontally. Adjusting the filter footprint to the 2:1 map aspect and direction of rotation lowered this from 1.055 to 0.435. The perpendicular peak-to-trough range increased from 46.8 to 49.6 levels. At half that speed the same horizontal deviation grew slightly from 2.04 to 2.21, where the ink itself has substantial structure. No extra shader taps.
 
 Twenty browser views passed with the new high-speed ripple limit of 0.8. Vitest passed 161 tests with one skipped. The frontend build against the existing WASM and game entry passed at ticks 172/424, including pause and restart. Next, improve the magnified resting stamp's blurry contours.
+
+## Match ball 4 · resting detail
+
+In the host macro the resting numerals looked soft. In a 97 × 78 region there were 967 pixels with green in [65, 150). Stored distance to the original strokes in the opaque high ball albedo's spare alpha component, corrected the two arc endpoints and blended antialiased contours only under magnification at low motion. Transition count dropped to 243 and the counter in the zero remains open. The same two textures are used. The 754 rad/s ripple check still passed at 0.426.
+
+Twenty browser views, 162 tests with one skipped, frontend build and game entry passed at ticks 176/384 including pause and restart. The medium tier still has a blurred stamp and rendered three turns identically to a stationary ball. Address the mobile path next.

@@ -64,7 +64,12 @@ try {
         for (let y = 230; y < 258; y++) for (let x = 525; x < 575; x++) {
           ripple += Math.abs(rgb(x, y)[1] - (rgb(x - 5, y)[1] + rgb(x + 5, y)[1]) / 2);
         }
-        return { count, centre: count ? sum / count : null, minimum, ripple: ripple / (28 * 50) };
+        let transition = 0;
+        for (let y = 182; y < 260; y++) for (let x = 505; x < 602; x++) {
+          const green = rgb(x, y)[1];
+          if (green >= 65 && green < 150) transition++;
+        }
+        return { count, centre: count ? sum / count : null, minimum, transition, ripple: ripple / (28 * 50) };
       }
       if (view === 'court') {
         return { floor: rgb(160, 365), table: rgb(385, 306), shadow: rgb(450, 390) };
@@ -112,6 +117,8 @@ try {
     assert.ok(motion.texture > 0.4, 'Relief disappeared');
   }
   const still = await inspect('view=match&spin=0');
+  assert.ok(still.transition > 120 && still.transition < 500 && still.count > 1100,
+    'Stationary mark lost antialiased contours');
   // Three complete turns in 50 ms end at the same angular position.
   const rapid = await inspect('view=match&spin=' + 6 * Math.PI);
   assert.ok(still.minimum < 60 && rapid.minimum > 100, 'Fast spin aliases to a static stamp');
