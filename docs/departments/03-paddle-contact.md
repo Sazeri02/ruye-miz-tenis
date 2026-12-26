@@ -16,7 +16,7 @@ Input poses prescribe the blade motion. The ball is a thin shell, and its
 contact velocity includes spin. Friction is capped by the normal impulse.
 Blocks, loops, chops and sidespin come from the relative motion at contact.
 Profiles are provisional game inputs. No exact impact coefficients, spin or
-timing were inferred from video. The handle is outside this model.
+timing were inferred from video. The grip can be enabled for the match paddle.
 
 ## Evidence
 
@@ -256,3 +256,29 @@ sweep over swing ticks 385–405 and five power and five spin inputs saw
 bounces among table, net and point events. This is a scripted stress case,
 not a player success estimate. Next, exercise replay of curved flight
 and impact ordering after a table bounce.
+
+## Grip contact
+
+These checks use the procedural match paddle in src/app/paddles.ts. Only
+the wooden grip and its end band are modeled here. A visible hand may cover
+part of that grip. No hand collider or hand response is assumed. Grip
+contacts use the rim coefficients and report Surface::Handle, retaining
+Kind::paddle and the existing event packet. The optional finite-mass model
+still approximates the inertia of the head only.
+
+For each of the first six cycles, tested an isolated gameplay build with
+base cf14115, paddle 4bb2915 plus the work in that cycle, engine e7eff58,
+opponent 84634f1, animation 98148d9, characters b2f6355 and broadcast
+2d26989. Enabled the grip explicitly for the first three builds. On each
+build, Chromium's Space input led to one serve, three paddle contacts, four
+bounces and a point. The same scripted 525 swings from replay cycle 5
+produced 525 near contacts and 228 first far-half bounces each time.
+These scripted counts do not estimate player performance.
+
+### Grip cycle 1 · Swept shaft
+
+The blade missed all 64 shots through the center of the visible handle at
+55 m/s. Added an optional twelve-sided shaft. Native and Wasm passed all
+64 crossings with no immediate repeat. Browser serve 133 led to point 630.
+A uniform shaft still deviated up to 1.308 mm from the tapered profile.
+Next, measure contacts against the changing cross-section.

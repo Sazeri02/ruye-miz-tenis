@@ -77,6 +77,32 @@ inline Vec closest(Vec q, const Blade& b) {
     return {q.x*u/(hi+u),q.y*v/(hi+v),q.z};
 }
 
+// Twelve-sided grip profile of the match mesh, in blade coordinates.
+constexpr double unit = 0.86602540378443864676;
+constexpr Vec profile[] = {
+    {0,0,.73},{.5,0,.73*unit},{unit,0,.365},{1,0,0},
+    {unit,0,-.365},{.5,0,-.73*unit},{0,0,-.73},{-.5,0,-.73*unit},
+    {-unit,0,-.365},{-1,0,0},{-unit,0,.365},{-.5,0,.73*unit}
+};
+Vec segment(Vec p, Vec a, Vec b) {
+    const Vec v = b-a;
+    return a+v*std::clamp(dot(p-a,v)/dot(v,v),0.0,1.0);
+}
+Vec closestHandle(Vec q) {
+    const double height = std::clamp(q.y,-.186,-.066);
+    const Vec target{q.x,0,q.z};
+    Vec best = profile[0]*.0155;
+    bool outside = false;
+    for (int i=0; i<12; ++i) {
+        const Vec a = profile[i]*.0155, b = profile[(i+1)%12]*.0155;
+        const Vec v = b-a;
+        if (dot(target-a,{-v.z,0,v.x})>0) outside = true;
+        const Vec p = segment(target,a,b);
+        if (dot(p-target,p-target)<dot(best-target,best-target)) best = p;
+    }
+    return outside ? Vec{best.x,height,best.z} : Vec{q.x,height,q.z};
+}
+
 struct Sample {
     double t, gap, rate;
     Vec closestPoint, normal;
@@ -100,6 +126,7 @@ struct Sweep {
     Vec offset, speed;
     double accelerationBound, duration;
     Arc arc;
+    bool handle;
 
     // A rotation around the supporting normal cannot accelerate its
     // associated plane. In this case only projected flight curvature counts.
@@ -112,7 +139,7 @@ struct Sweep {
     Sample sample(double t) const {
         const Vec d = offset + speed*t + arc.displacement(t);
         const Vec q = axes.local(rotate(d,blade.omega,-t));
-        const Vec p = closest(q,blade);
+        const Vec p = handle ? closestHandle(q) : closest(q,blade);
         const Vec delta = q-p;
         const double length = norm(delta);
         // A center already inside the blade is invalid input for first impact.
@@ -216,8 +243,8 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     // ball rolls around the sharp geometric corner.
     const Vec axis = rotate(path.axes.z,blade.omega,hit.t);
     const double projection = std::clamp(dot(n,axis),-1.0,1.0);
-    const double weight = projection*projection;
-    const Surface side = weight<0.5 ? Surface::Edge :
+    const double weight = path.handle ? 0 : projection*projection;
+    const Surface side = path.handle ? Surface::Handle : weight<0.5 ? Surface::Edge :
                          (projection<0 ? Surface::Back : Surface::Front);
     const Rubber rubber = projection<0 ? blade.back : blade.front;
     const auto blend = [weight](double rim, double face) {
@@ -257,7 +284,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
 
 // Returns the first closing contact on a linear or cubic flight segment.
 // Each segment must be uninterrupted by other collisions.
-Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc) {
+Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc, bool handle) {
     if (!(blade.effectiveMass>=0 && std::isfinite(blade.effectiveMass) &&
           blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
           std::isfinite(blade.halfWidth+blade.halfHeight+blade.halfDepth))) return {};
@@ -267,8 +294,9 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
     const double acceleration = arc.acceleration(seconds);
     const double deviation = 0.5*acceleration*seconds*seconds;
-    const double bound = detail::norm2(std::max(blade.halfWidth,blade.halfHeight),
-                                    blade.halfDepth)+radius+deviation;
+    const double extent = handle ? .188 :
+        detail::norm2(std::max(blade.halfWidth,blade.halfHeight),blade.halfDepth);
+    const double bound = extent+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
           std::isfinite(bound) && finite(blade.front) && finite(blade.back) &&
           finite(blade.rim))) return {};
@@ -279,13 +307,13 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc};
+                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc,handle};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
-    if (path.projectedBound(z)==0 && dot(speed,z)==0 &&
+    if (!handle && path.projectedBound(z)==0 && dot(speed,z)==0 &&
         std::abs(dot(offset,z))>=blade.halfDepth+radius-1e-13) return {};
-    if (omega == 0 && acceleration == 0) {
+    if (!handle && omega == 0 && acceleration == 0) {
         const double height = dot(offset,z);
         const double side = height<0 ? -1 : 1;
         const double gap = std::abs(height)-blade.halfDepth-radius;
@@ -354,7 +382,11 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
           finite(from.paddle) && finite(to.paddle) && normalize(a) && normalize(b))) return {};
     const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
-    const Contact hit = solve(ball,blade,seconds,arc);
+    Contact hit = solve(ball,blade,seconds,arc,false);
+    if (equipment.includeHandle) {
+        const Contact handle = solve(ball,blade,seconds,arc,true);
+        if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
+    }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
                      finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
