@@ -158,10 +158,16 @@ export function bindRig(root: Group) {
       // Half the difference between the two outgoing unit directions
       // is the sine of half the opening angle, independent of axial twist.
       const sep = 0.5 * bend.length()
+      // Axial roll can bring a forearm ridge into the biceps even when
+      // the two bones have enough clearance. Limit compensation to folds.
+      const roll =
+        MathUtils.smoothstep(sep - Math.abs(joint.quaternion.w), 0.06, 0.33) *
+        (1 - MathUtils.smoothstep(sep, 0.48, 0.65))
       const load = Math.min(
         0.07,
         Math.max(0, 0.082 - 0.132 * sep) +
-          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)),
+          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)) +
+          0.013 * roll,
       )
       if (load <= 0) continue
       bend.normalize()

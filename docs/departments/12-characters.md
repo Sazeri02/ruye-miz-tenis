@@ -466,3 +466,14 @@ requires multiples of four for both tick numbers.
    in Chromium. The thumb still shows a tonal join with the palm.
    These measurements cover the authored hand and grip model, independent
    of physics contacts. Next, refine the open hand and wrist silhouette.
+
+## Arm follow-up during integration
+
+7. Candidate animation c6caa7c and cloth 628ccc0 on a079f7d introduced
+   five folded-arm failures at 60 Hz during axial roll. Saved three new
+   poses (ticks 412, 416 and 512), then added bounded tissue clearance
+   for roll during tight bends. On that same combination all 48 selected
+   checks and 5,792 arm samples passed. Inspected 416 and 512 in Chromium.
+   A dark waist patch was also visible on the far player's shirt in the
+   centre trace. Next, verify against integrated physics and isolate
+   the waistband before changing any garment surfaces.

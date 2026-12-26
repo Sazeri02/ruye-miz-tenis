@@ -129,3 +129,38 @@ it('keeps the inner flexor crease free of skin crossings', () => {
   }
   player.dispose()
 })
+
+it('maintains separation with rapid forearm roll on the balance arm', () => {
+  // Three posed frames from the late centre and wide service traces.
+  const frames = [
+    [
+      512,
+      [0.882322498, -0.206508273, 0.355847337, -0.228547621],
+      [0.054608447, -0.350928768, 0.048196474],
+    ],
+    [
+      412,
+      [0.964792554, -0.212104873, -0.043225669, -0.149393416],
+      [0.052072486, -0.351568328, 0.0468027],
+    ],
+    [
+      416,
+      [0.942953963, -0.266408711, -0.151878538, -0.129603751],
+      [0.052200349, -0.351537808, 0.046981024],
+    ],
+  ] as const
+  const player = createAthlete(0)
+  const { leftLowerArm: joint, leftHand: hand } = player.bones
+  hand.position.set(0.050562864, -0.335311623, 0.045240457)
+  for (const detail of ['match', 'compact'] as const) {
+    player.setDetail(detail)
+    const crossings = elbowCrossings(player.meshes.skin, 'left')
+    for (const [tick, q, wrist] of frames) {
+      joint.quaternion.fromArray(q).normalize()
+      joint.getObjectByName('leftWrist')!.position.fromArray(wrist)
+      player.root.updateMatrixWorld(true)
+      expect(crossings(), 'tick ' + tick).toBe(0)
+    }
+  }
+  player.dispose()
+})
