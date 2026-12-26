@@ -849,3 +849,13 @@ completed pilot matches from the earlier sweeps the inferred maximum
 was nine occupied slots, six physical. These successful runs cannot
 exclude failed contact loops. Next, compare inferred counts to packets
 read directly at the release WASM boundary.
+
+## Scoring pressure 05 · Prevent partial success from masking rejections
+
+The score rows contained only accepted physics. Added explicit totals,
+an assertion-enabled build requirement and optional strict verification
+covering both failure modes. The native and WASM CSVs matched all
+186 contexts. Both reported 20/82 physics rejections, four overflows
+and peak prefix five. The strict exit was 1. The refactored original
+edge CSV remained byte-identical. Next, compare event accounting
+against actual release packets for the scripted patterns.

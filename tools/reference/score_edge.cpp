@@ -2,8 +2,13 @@
 // In these scenarios the actor is allowed to play after the service bounce.
 #include "edge.hpp"
 #include "match/studio.hpp"
+#ifdef NDEBUG
+#error "Run scoring diagnostics with assertions enabled"
+#endif
 #include <cassert>
+#include <cstring>
 #include <cstdio>
+#include <algorithm>
 
 using namespace tt;
 using match::Action;
@@ -69,13 +74,22 @@ static DecisionTrace find_end(match::Match rules, Snapshot state, const Events& 
     return trace;
 }
 
-static void inspect(int actor,int shift) {
+struct Totals {
+    int rejected{}, checks{}, overflow{}, peak{};
+};
+
+static void inspect(int actor,int shift,Totals& totals) {
     auto [start,end]=reference::sample(actor,shift);
     Events packet{};
-    if (!engine::contacts(start,end,packet)) return;
+    if (!engine::contacts(start,end,packet)) {
+        ++totals.rejected;
+        return;
+    }
     for (int extra=1;extra<=3;++extra) {
         auto rules=prepare(actor,extra);
+        ++totals.checks;
         const auto trace=find_end(rules,end,packet);
+        totals.peak=std::max(totals.peak,trace.packet.count);
         assert(trace.decisive && trace.packet.count==trace.decisive+extra);
         assert(trace.packet.items[trace.decisive].side==1-actor);
         assert(engine::valid_events(trace.packet,end.tick));
@@ -101,6 +115,7 @@ static void inspect(int actor,int shift) {
             if (extra>1) assert(events.items[packet.count+1].kind==Kind::game);
             if (extra>2) assert(events.items[packet.count+2].kind==Kind::match);
         } else {
+            ++totals.overflow;
             assert(decision.status==match::Status::Overflow);
             assert(events.count==packet.count && rules.live());
         }
@@ -109,9 +124,15 @@ static void inspect(int actor,int shift) {
     }
 }
 
-int main() {
+int main(int argc,char** argv) {
+    if (argc>2 || (argc==2 && std::strcmp(argv[1],"--require-complete"))) return 2;
+    Totals totals;
     std::puts("side,offset_um,physical,awards,accepted,decisive,prefix_count");
     for (int actor=0;actor<2;++actor)
         for (int shift=-20;shift<=20;++shift)
-            inspect(actor,shift);
+            inspect(actor,shift,totals);
+    assert(totals.checks+3*totals.rejected==246);
+    std::fprintf(stderr,"Rejected physics: %d/82. Overflows: %d/%d. Peak prefix: %d slots.\n",
+        totals.rejected,totals.overflow,totals.checks,totals.peak);
+    return argc==2 && (totals.rejected || totals.overflow) ? 1 : 0;
 }
