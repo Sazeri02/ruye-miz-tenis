@@ -51,3 +51,21 @@ npm run test:entry. Two reset runs produced 1,201 identical packets including
 nonfinite input probes. Near-side X moved 1.244438 m over 120 ticks.
 Chromium WebGL2 advanced at 960×540 and 390×844 (ticks 93 and 141). No peer
 files are in this diff. Next, compose continuous ball and paddle contacts.
+
+## Cycle 4 — collision ordering
+
+A rally snapshot previously stayed frozen. The engine now orders both
+paddle sweeps against the ball solver's first surface hit and delegates the
+remaining substep after each response. Features bits 2 and 3 indicate ball
+and paddle. A contact sets a split cue on the opposing athlete.
+
+Native and Emscripten fixtures passed with ball 072f9de and paddle afe243d.
+Both ends reversed a 40 m/s approach and moved over 90 mm clear of the
+blade centre before the tick ended. A net-first case suppressed a later
+predicted blade hit. A table bounce emitted exactly once on tick 1. These
+fixtures require the corresponding headers and sources. On the engine-only
+checkout the runner explicitly reports the unavailable adapter. Release
+and entry tests on architecture d04cb65 plus cycle 3 peers passed with
+1,201 equal packets and WebGL2 ticks 176/320 at desktop/mobile sizes.
+Next, turn serve edges into a measured toss and scored rally via the
+match department's rules, which the current release does not trigger.

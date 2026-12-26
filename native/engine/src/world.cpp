@@ -38,7 +38,14 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
         }
     }
 #endif
-    if (!valid(next)) return false;
+    Events emitted{};
+    if (next.phase == Phase::rally && !contacts(state, next, emitted)) return false;
+    if (!valid(next) || !valid_events(emitted, next.tick)) return false;
+    for (int i = 0; i < emitted.count; ++i) {
+        const auto& event = emitted.items[i];
+        if (event.kind == Kind::paddle) candidate.split[1 - event.side] = true;
+    }
+    events = emitted;
     state = next;
     components = candidate;
     return true;

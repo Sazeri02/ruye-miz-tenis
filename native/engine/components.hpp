@@ -11,6 +11,13 @@
 #define TT_ENGINE_CPU 1
 #endif
 
+#if __has_include("ball/ball.hpp")
+#define TT_ENGINE_BALL 1
+#if __has_include("paddle/paddle.hpp")
+#define TT_ENGINE_PADDLE 1
+#endif
+#endif
+
 namespace tt::engine {
 
 inline constexpr unsigned Features = 0
@@ -19,6 +26,12 @@ inline constexpr unsigned Features = 0
 #endif
 #ifdef TT_ENGINE_CPU
     | 2
+#endif
+#ifdef TT_ENGINE_BALL
+    | 4
+#endif
+#ifdef TT_ENGINE_PADDLE
+    | 8
 #endif
     ;
 

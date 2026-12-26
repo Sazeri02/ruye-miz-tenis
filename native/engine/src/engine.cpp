@@ -34,6 +34,8 @@ Quat mix(Quat a, Quat b, double t) noexcept {
     return {r.x/length, r.y/length, r.z/length, r.w/length};
 }
 
+} // namespace
+
 bool valid_events(const Events& events, std::uint32_t tick) noexcept {
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items))) return false;
     for (int i = 0; i < events.count; ++i) {
@@ -44,8 +46,6 @@ bool valid_events(const Events& events, std::uint32_t tick) noexcept {
     }
     return true;
 }
-
-} // namespace
 
 InputCommand sanitize(InputCommand i) noexcept {
     return {axis(i.moveX), axis(i.moveZ), axis(i.aimX), axis(i.aimZ),
