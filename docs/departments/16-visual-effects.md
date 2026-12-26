@@ -1,0 +1,21 @@
+# Department 16 · Broadcast effects
+
+## Integration
+
+Use the contracts v1 factory `createModule(ctx)` from `src/vfx`. It attaches one group to the supplied Three scene. Call its standard event, frame, resize and dispose hooks. The module owns no render loop, gameplay state, assets, input or DOM. All meshes are procedural.
+
+- The renderer owns the opaque 40 mm ball. The VFX shader adds depth-tested, partial shutter coverage just outside the ball silhouette. At 1/800 s the sweep is capped at 26 mm. It clears on contact ticks and outside rallies.
+- Arena can read `effectsFor(scene)?.crowd ?? 0` for a delayed 0–1 reaction after a point. Use this as a blend weight. The arena owns spectator geometry.
+- For an explicit replay call `effectsFor(scene)?.replay(rate, dipProgress)`. A rate of zero freezes exposure. Optional progress 0–1 gives a short dip to black, peaking at 0.5. Call `replay()` to resume live play.
+- Character and venue adapters can supply `emit({ kind, origin, velocity, strength, seed }, tick)` on the same handle. Use SI world-space values, strength 0–1 and stable integer seeds. Only shed sweat from confirmed moving skin anchors, and only scuff a dusty floor at shoe contact. Contracts v1 has neither signal, so these channels remain opt-in. No table or paddle dust.
+- Reduced motion suppresses all moving effects. The smaller CSS dimension below 480 px suppresses particles. Call reset on a timeline change. Backwards ticks clear the transient state automatically.
+
+## Cycle 1 · 2026-12-26
+
+Built against main 103eb86, Three r180. `npm test -- --reporter=verbose --silent=false` passed 4 tests including 10,000 updates under load averaging 0.012 ms CPU per update against a 0.25 ms budget. This excludes GPU work. `npm run build` passed.
+
+At the Vite root in Chromium with software WebGL2, ran `(await import('/tests/vfx/screen.ts')).screen()` and `screen(390,844)` in standard and reduced-motion modes. At a fixed 1 m test distance the centre row grew from 48 to 78 pixels at 960×540 and 76 to 122 pixels at 390×844 for a 20 m/s lateral shot, within the 1.40–1.75 ratio budget. The moving shot cost one additional draw. Core white pixels were preserved and an opaque foreground blocker fully occluded the effect. Reduced motion matched the static width with no extra draw.
+
+The app root currently displays the architecture banner. The screen fixture instantiates the public module in a separate Three scene. Live match integration and physical-device GPU timing remain unverified.
+
+Next, verify shallow-angle depth intersections and distant shots, then tighten occlusion and culling with pixel regression checks.

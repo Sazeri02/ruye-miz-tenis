@@ -1,0 +1,53 @@
+import {
+  BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, SphereGeometry, WebGLRenderer,
+} from 'three';
+import { TABLE } from '../../src/contracts';
+import { fixture } from './fixture';
+
+// Invoke from Vite's app page with (await import('/tests/vfx/screen.ts')).screen().
+export function screen(width = 960, height = 540) {
+  const { scene, fx, render, velocity } = fixture();
+  const renderer = new WebGLRenderer({ preserveDrawingBuffer: true });
+  renderer.setSize(width, height);
+  fx.resize!(width, height, 1);
+  const camera = new PerspectiveCamera(25, width / height, 0.05, 10);
+  camera.position.set(0, 1, 1);
+  const ball = new Mesh(new SphereGeometry(TABLE.ballRadius, 64, 48), new MeshBasicMaterial());
+  ball.position.y = 1;
+  const blocker = new Mesh(new BoxGeometry(0.2, 0.2, 0.03), new MeshBasicMaterial({ color: 0x404040 }));
+  blocker.position.set(0, 1, 0.85);
+  scene.add(ball, blocker);
+  const gl = renderer.getContext();
+  const row = new Uint8Array(width * 4);
+  function sample(speed: number, blocked = false) {
+    velocity.x = speed;
+    blocker.visible = blocked;
+    render(1);
+    renderer.render(scene, camera);
+    gl.readPixels(0, height >> 1, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+    const red = row.filter((_, i) => i % 4 === 0);
+    return { red, width: red.filter(value => value > 1).length, calls: renderer.info.render.calls };
+  }
+  try {
+    const still = sample(0);
+    const moving = sample(20);
+    const blocked = sample(20, true);
+    const dip = (() => { fx.replay(0, 0.5); return sample(0); })();
+    const gain = moving.width / still.width;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still.width < 5 || still.calls !== 1 || moving.calls !== (reduced ? 1 : 2)
+      || (reduced ? gain !== 1 || dip.width !== still.width : gain < 1.4 || gain > 1.75 || dip.width !== 0)
+      || moving.red.some((value, i) => still.red[i] === 255 && value !== 255)
+      || blocked.red.some(value => value !== 64) || gl.getError() !== gl.NO_ERROR) {
+      throw new Error(JSON.stringify({ gain, calls: moving.calls, blocked: [...new Set(blocked.red)], dip: dip.width }));
+    }
+    return { reduced, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
+  } finally {
+    fx.dispose!();
+    ball.geometry.dispose();
+    ball.material.dispose();
+    blocker.geometry.dispose();
+    blocker.material.dispose();
+    renderer.dispose();
+  }
+}

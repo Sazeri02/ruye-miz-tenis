@@ -1,0 +1,87 @@
+import { expect, it } from 'vitest';
+import type { InstancedMesh, Mesh, ShaderMaterial } from 'three';
+import { effectsFor } from '../../src/vfx';
+import { fixture } from './fixture';
+
+it('retains a sharp ball on contact, on hold and outside a rally', () => {
+  const { scene, fx, render, state, position, velocity } = fixture();
+  const exposure = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  render(0);
+  expect(exposure.visible).toBe(true);
+  expect(exposure.material.uniforms.travel.value.length()).toBeCloseTo(0.025);
+  velocity.x = 100;
+  render(1);
+  expect(exposure.material.uniforms.travel.value.length()).toBeCloseTo(0.026);
+  fx.event!({ kind: 'table', position, side: 0, speed: 10, tick: 2 }, state);
+  render(2);
+  expect(exposure.visible).toBe(false);
+  render(3);
+  expect(exposure.visible).toBe(true);
+  fx.replay(0, 0.5);
+  render(4);
+  expect(exposure.visible).toBe(false);
+  expect(scene.getObjectByName('vfx.replayDip')?.visible).toBe(true);
+  fx.replay();
+  state.phase = 'point';
+  render(5);
+  expect(exposure.visible).toBe(false);
+  expect(scene.getObjectByName('vfx.replayDip')?.visible).toBe(false);
+});
+
+it('delays reactions and clears them on a seek or disposal', () => {
+  const { scene, fx, render, state, position } = fixture();
+  expect(effectsFor(scene)).toBe(fx);
+  fx.event!({ kind: 'point', position, side: 1, speed: 12, tick: 10 }, state);
+  render(30);
+  expect(fx.crowd).toBe(0);
+  render(100);
+  expect(fx.crowd).toBeCloseTo(0.65);
+  render(600);
+  expect(fx.crowd).toBe(0);
+  render(100);
+  expect(fx.crowd).toBe(0);
+  fx.dispose!();
+  fx.dispose!();
+  expect(effectsFor(scene)).toBeUndefined();
+  expect(scene.children).toHaveLength(0);
+});
+
+it('caps and expires seeded emissions, rejecting airborne scuffs and small screens', () => {
+  const { scene, fx, render, position, velocity } = fixture();
+  const drops = scene.getObjectByName('vfx.sweat') as InstancedMesh;
+  const dust = scene.getObjectByName('vfx.shoe') as InstancedMesh;
+  const event = { origin: position, velocity, strength: 1, seed: 42 };
+  fx.emit({ ...event, kind: 'shoe' }, 0);
+  for (let i = 0; i < 100; i++) fx.emit({ ...event, kind: 'sweat' }, 0);
+  render(12);
+  expect(dust.count).toBe(0);
+  expect(drops.count).toBe(24);
+  const before = drops.instanceMatrix.array.slice(0, 16);
+  fx.reset();
+  fx.emit({ ...event, kind: 'sweat' }, 0);
+  fx.emit({ ...event, kind: 'shoe', origin: { ...position, y: 0 } }, 0);
+  render(12);
+  expect(dust.count).toBe(7);
+  expect(drops.instanceMatrix.array.slice(0, 16)).toEqual(before);
+  render(120);
+  expect(drops.count + dust.count).toBe(0);
+  fx.resize!(390, 844, 3);
+  fx.emit({ ...event, kind: 'sweat' }, 120);
+  render(130);
+  expect(drops.count).toBe(0);
+});
+
+it('keeps frame updates below a 0.25 ms per-frame CPU budget with full pools', () => {
+  const { fx, render, position, velocity } = fixture();
+  const start = performance.now();
+  for (let tick = 0; tick < 10000; tick++) {
+    if (tick % 4 === 0) {
+      fx.emit({ kind: 'sweat', origin: position, velocity, strength: 1, seed: tick }, tick);
+      fx.emit({ kind: 'shoe', origin: { ...position, y: 0 }, velocity, strength: 1, seed: tick }, tick);
+    }
+    render(tick);
+  }
+  const mean = (performance.now() - start) / 10000;
+  console.log('VFX CPU ms/update', mean);
+  expect(mean).toBeLessThan(0.25);
+});
