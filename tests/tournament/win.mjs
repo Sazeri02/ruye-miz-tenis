@@ -1,0 +1,74 @@
+// Exercise the same menu as the user. Only the near player's input comes from
+// a second native AI. Observe all scoring via the integrated app loop.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+import { probe } from './probe.mjs'
+
+const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4186 } })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.setDefaultTimeout(90_000)
+  const button = name => page.getByRole('button', { name, exact: true })
+  const capture = async name => {
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + name + '.png' })
+  }
+  const slot = () => page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1')))
+  const names = () => page.locator('.tt-name').allTextContents()
+  async function menu() {
+    await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.presented) > 0)
+    await page.keyboard.press('Escape')
+    await button('Tournament').click()
+  }
+  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1)))
+  await page.goto(server.resolvedUrls.local[0])
+  await menu()
+  await button('Start circuit').click()
+  await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
+  const opening = await names()
+  assert.deepEqual(opening, ['You', 'Dara Veil'])
+  assert.deepEqual((await slot()).events, [[]])
+  const result = await page.evaluate(async () => {
+    const { createModule } = await import('/src/ai/index.ts')
+    const { default: init } = await import('/wasm/studio.mjs')
+    const ai = window.localOpponent = createModule({})
+    ai.bind(await init(), 87321, 'elite', 0)
+    return window.finishFixture()
+  })
+  assert.equal(result.side, 0)
+  assert.equal(result.games[0], 3)
+  await page.getByRole('dialog', { name: /^You wins?$/ }).waitFor()
+  assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), result.games)
+  await capture('win')
+  const record = (await slot()).events[0]
+  assert.equal(record.length, 1)
+  // Seed eight is bracket player 1 but always native player 0.
+  const localFirst = record[0].games.map(([a, b]) => [b, a])
+  assert.deepEqual(localFirst.at(-1), result.points)
+  assert.equal(localFirst.filter(([a, b]) => a > b).length, 3)
+  await button('Tournament').click()
+  await button('Continue draw').waitFor()
+  assert.deepEqual(await page.locator('.tt-fixture bdi').allTextContents(), opening)
+  assert.deepEqual(await page.locator('.tt-sets span').allTextContents(), localFirst.map(pair => pair.join('–')))
+  await capture('card')
+  await button('Continue draw').click()
+  await page.locator('.tt-event', { hasText: 'Semifinals' }).waitFor()
+  const next = await names()
+  assert.equal(next[0], 'You')
+  assert.notEqual(next[1], opening[1])
+  assert.equal((await slot()).events[0].length, 4)
+  await capture('semi')
+  assert.deepEqual(errors, [])
+  console.log({ opening, result, localFirst, next })
+} finally {
+  await browser?.close()
+  await server.close()
+}
