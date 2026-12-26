@@ -15,13 +15,14 @@ using namespace tt;
 // Inject one umpire interruption in each live phase. This fixture owns
 // only the test world. A real engine adapter must clear its stroke and
 // toss state, and record the interruption alongside its command history.
-void interrupted() {
-    unsigned interruptions = 0, points = 0;
+void interrupted(engine::Replay<>& history) {
+    unsigned interruptions = 0, points = 0, unverifiable = 0;
     for (unsigned seed = 0; seed < 4; ++seed) {
         Snapshot state{};
         engine::Components world;
         engine::initialize(state, world, seed);
         match::Report<> report(world.rules);
+        history.reset(state, world);
         const match::Phase stages[] = {
             match::Phase::Tossing, match::Phase::ServerBounce, match::Phase::ReceiverBounce,
             match::Phase::Playable, match::Phase::ReturnFlight
@@ -70,15 +71,26 @@ void interrupted() {
                 ++stage;
                 ++interruptions;
             }
+            REQUIRE(history.record(input, state, world));
             const auto& r = world.rules.lastRally();
             if (r.end != state.tick) continue;
             REQUIRE(report.record(world.rules));
+            REQUIRE(match::rulingMatches(r, state, events));
+            if (r.reason == match::Reason::Interruption) {
+                Snapshot replay{};
+                Events calls{};
+                REQUIRE(history.read(state.tick, 1, replay, calls));
+                REQUIRE(!match::rulingMatches(r, replay, calls));
+                ++unverifiable;
+            }
             points += r.call == match::Call::Point;
         }
         REQUIRE(stage == std::size(stages) && retry == -1 && state.phase == Phase::match);
         REQUIRE(report.totals().lets >= stage);
         REQUIRE(report.winner() == world.rules.lastRally().winner);
     }
+    if (unverifiable != interruptions) std::abort();
+    std::printf("unrecorded_interventions_rejected=%u\n", unverifiable);
     std::printf("interruptions=%u resumed_points=%u\n", interruptions, points);
 }
 
@@ -202,7 +214,10 @@ void forkMatchPoint(unsigned seed, Snapshot state, const Snapshot& previous,
 
 int main() {
     netServices();
-    interrupted();
+    // A full history is several hundred KiB. Reuse a single test buffer
+    // off the Wasm stack, resetting it with each new world.
+    static engine::Replay<> history;
+    interrupted(history);
     unsigned reviews = 0, frames = 0, branches = 0;
     unsigned deuceTies = 0, extended = 0, finished = 0, rotations = 0;
     unsigned reportedTies = 0, reportedPoints = 0, reportedGames = 0;
@@ -213,7 +228,6 @@ int main() {
         engine::Components world;
         engine::initialize(state, world, seed);
         match::Report<> report(world.rules);
-        engine::Replay<> history;
         history.reset(state, world);
         double release = 0, peak = 0;
         while (state.phase != Phase::match && state.tick < 300000) {
@@ -252,6 +266,10 @@ int main() {
             }
             if (last.end != state.tick) continue;
             REQUIRE(match::completed(last) && report.record(world.rules));
+            Snapshot decision{};
+            Events decisionEvents{};
+            REQUIRE(history.read(state.tick, 1, decision, decisionEvents));
+            REQUIRE(match::rulingMatches(last, decision, decisionEvents));
             if (last.call == match::Call::Point) {
                 deuceTies += state.score[0] == state.score[1] && state.score[0] >= 10;
                 if (before.score[0] >= 10 && before.score[1] >= 10) {

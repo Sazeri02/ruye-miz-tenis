@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <iterator>
 
 namespace tt::match {
 
@@ -27,6 +28,37 @@ inline bool completed(const Replay& r) {
     if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
     if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
     if (r.receiverBounce && (!r.serverBounce || r.receiverBounce < r.serverBounce)) return false;
+    return true;
+}
+
+// An input-only replay cannot reproduce an external umpire instruction.
+// Verify the committed decision against the exact replay frame before
+// using it as a highlight. The v1 bridge does not serialize the reason,
+// so this verifies observable results, not historical provenance.
+inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& events) {
+    if (!completed(r) || r.mode != Mode::Singles || r.end != state.tick ||
+        !valid(r.after.server) || state.server != static_cast<int>(r.after.server) ||
+        state.score[0] != static_cast<int>(r.after.points.a) ||
+        state.score[1] != static_cast<int>(r.after.points.b) ||
+        state.games[0] != static_cast<int>(r.after.games.a) ||
+        state.games[1] != static_cast<int>(r.after.games.b) ||
+        events.count <= 0 || events.count > static_cast<int>(std::size(events.items))) return false;
+    const bool point = r.call == Call::Point;
+    if (!point && r.call != Call::Let && r.call != Call::Warning) return false;
+    if ((r.matchWon && !r.gameWon) || (r.gameWon && !point)) return false;
+    const auto phase = r.matchWon ? tt::Phase::match : r.gameWon ? tt::Phase::game : tt::Phase::point;
+    if (state.phase != phase) return false;
+    const int actor = static_cast<int>(point ? r.winner : r.after.server);
+    const Kind calls[] = {point ? Kind::point : Kind::let, Kind::game, Kind::match};
+    const int first = events.count - (1 + r.gameWon + r.matchWon);
+    if (first < 0) return false;
+    for (int i = 0; i < events.count; ++i) {
+        const auto& e = events.items[i];
+        if (e.tick != state.tick) return false;
+        if (i < first) {
+            if (e.kind < Kind::paddle || e.kind > Kind::serve) return false;
+        } else if (e.kind != calls[i-first] || e.side != actor) return false;
+    }
     return true;
 }
 

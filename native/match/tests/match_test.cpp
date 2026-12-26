@@ -222,6 +222,17 @@ void integration() {
     CHECK(events.items[0].kind == tt::Kind::point && events.items[1].kind == tt::Kind::game);
     CHECK(events.items[2].kind == tt::Kind::match && events.items[2].side == 0);
     CHECK(events.items[2].tick == snapshot.tick && events.items[2].position.z == 1.2);
+    const auto& last = f.rules.lastRally();
+    CHECK(rulingMatches(last, snapshot, events));
+    auto corrupt = events;
+    corrupt.items[2].side = 1;
+    CHECK(!rulingMatches(last, snapshot, corrupt));
+    corrupt = events;
+    std::swap(corrupt.items[0], corrupt.items[1]);
+    CHECK(!rulingMatches(last, snapshot, corrupt));
+    corrupt = events;
+    corrupt.count = 2;
+    CHECK(!rulingMatches(last, snapshot, corrupt));
 }
 
 void expedite() {
@@ -1270,6 +1281,11 @@ void interruptedService() {
     result = interruptPlay(f.rules, state, batch, right);
     CHECK(result.ok() && result.last.reason == Reason::Unready);
     CHECK(batch.count == 1 && batch.items[0].kind == tt::Kind::let);
+    CHECK(rulingMatches(f.rules.lastRally(), state, batch));
+    auto duplicate = batch;
+    duplicate.items[1] = duplicate.items[0];
+    duplicate.count = 2;
+    CHECK(!rulingMatches(f.rules.lastRally(), state, duplicate));
     CHECK(state.phase == tt::Phase::point && f.rules.score().points.total() == 0);
     CHECK(!interruptPlay(f.rules, state, batch).ok() && batch.count == 1);
 }

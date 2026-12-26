@@ -26,6 +26,10 @@ at five in a decider. Never swap the score arrays.
    Overflow returns false after writing the score, without appending a partial
    set. Warnings map to let. Rich reasons and drill outcomes stay in Decision.
    The engine owns contact and serve notifications and presentation delay.
+   Hold all completed singles rallies in the v1 dead-ball phase until
+   recovery ends. An unscored let uses phase point and event Kind::let.
+   Only a Kind::point award increments scores. The engine must release
+   the presentation to ready after the break.
 4. On `d.rallyEnded()` archive `lastRally()` with the engine input stream and
    reset the physical ball. The record contains tick bounds, seed, unique
    attempt number, stroke/return/net counts, reason, winner and both scores.
@@ -570,3 +574,14 @@ practice mode and supply targets before players can access it through UI.
    em++ -O2 -std=c++17 -ffp-contract=off -Inative native/match/tests/officiating.cpp native/*/src/*.cpp -o build/match/official.js
    node build/match/official.js
    ```
+
+7. The engine replays regular commands but cannot infer a later external
+   umpire call from those commands. rulingMatches compares the award tick,
+   phase, score, server and ordered award events. It accepted all 1,210
+   input-only results and rejected all 20 replay attempts that omitted a
+   fixture intervention. Verify a decision before presenting an externally
+   interrupted highlight. A v1 packet alone cannot prove a particular
+   reason. The first expanded test overflowed the WebAssembly stack with
+   two large histories. Reusing a single fixture buffer outside the stack
+   fixed this and restored exact parity. Both builds passed 2,183,596
+   checks. Next, gate highlight selection before any camera plan is made.
