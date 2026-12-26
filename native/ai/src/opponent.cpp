@@ -99,7 +99,7 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
     // A centred receiver leaves two lanes. Use the magnitude of the
     // same symmetric draw for a continuum from elbow to wide placement.
-    const float width = .55f + .24f * (2.f * std::abs(draw) - 1.f);
+    const float width = 0.55f + 0.24f * (2.f * std::abs(draw) - 1.f);
     float lane = open ? -std::copysign(.72f, rivalX) :
                  std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(width, draw);
     bool shortServe = noise() < (pressure ? .51f : .23f);
@@ -186,7 +186,12 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float line = std::abs(rivalX) > .12f ? -rivalX :
                        std::abs(hit.ball.x) > .001f ? -hit.ball.x : direction;
     const float wide = std::copysign(.57f + .26f * attack, line);
-    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : wide;
+    // The yaw available from wide contact rarely takes the ball past
+    // centre. Against a centred receiver attack down the line instead.
+    const bool stretched = flight.receiving() && std::abs(hit.ball.x) > .45f &&
+                           std::abs(rivalX) < .22f;
+    const float attackLane = stretched ? std::copysign(.62f, hit.ball.x) : wide;
+    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : attackLane;
     laneX = .76f * axis(lane);
     // The blade turns about the contact point. From observed return
     // landings, a unit of yaw control gives about .64 m of lateral

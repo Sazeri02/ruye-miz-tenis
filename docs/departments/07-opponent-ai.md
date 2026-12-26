@@ -534,3 +534,15 @@ included two points with at least eight contacts. All three keyboard
 cases passed. However, a 288-match sweep gave 51/45/74 wins per 96,
 failing the skill-order gate. The wider angles also lowered club's
 correct-side returns to 140/184. Keep investigating before release.
+
+### 10. Wide service return
+
+With the wider opening, yaw saturation left many crosscourt attacks on
+the wrong half. When the receiver is stretched and the server is near
+centre, play down the line or at the elbow. Of directional returns that
+landed, 179/180, 185/185 and 197/197 reached the intended side. Club's
+mean lateral error fell from 424 mm to 226 mm. Two independent 288-match
+sweeps gave 24/46/79 and 35/44/75 wins per 96, restoring the skill order.
+Release keyboard replies landed at 508, 468 and 546. The 4,320-command
+grid now returned 1,438/1,414/1,390. All 50 deep misses went long.
+Next, reduce the pace of the straighter attacking return.
