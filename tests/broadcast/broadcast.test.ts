@@ -440,3 +440,23 @@ it('trims the clip to one rally and rejects missing hit ticks', () => {
     expect(createReplay(history, { ...event, tick, kind: 'paddle' })).toBeUndefined()
   }
 })
+
+it('pins exact contact on both sides of clock rounding, including the last recorded hit', () => {
+  const history = new ReplayBuffer<Snapshot>(10, structuredClone)
+  let accumulated = 0
+  for (let i = 0; i < 600 * HZ; i++) accumulated += 1 / HZ
+  expect(accumulated).toBeGreaterThan(600)
+  for (const offset of [accumulated - 600, -1e-9, 0]) {
+    history.clear()
+    for (const tick of [600 * HZ - 1, 600 * HZ, 600 * HZ + 1]) {
+      history.record(tick / HZ + offset, state(tick))
+      if (tick < 600 * HZ) continue
+      const clip = createReplay(history, { ...event, tick: 600 * HZ, kind: 'paddle' })!
+      const impact = clip.frame(clip.impactTime)
+      expect(impact.sourceTime).toBe(600 + offset)
+      expect(impact.mix).toBe(0)
+      expect(impact.state.tick).toBe(600 * HZ)
+      expect(impact.cue.shot).toBe('contact')
+    }
+  }
+})

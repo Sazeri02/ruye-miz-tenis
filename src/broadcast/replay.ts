@@ -69,13 +69,17 @@ export class ReplayBuffer<T> {
   /** Find the uninterrupted source segment around a recorded event. */
   segmentAt(time: number, adjacent: (a: T, b: T) => boolean) {
     if (!this.count || !Number.isFinite(time)) return
-    const index = this.floor(time)
-    if (Math.abs(this.at(index).time - time) > 1e-8) return
+    // Addition of 1/HZ and division by HZ can round to opposite sides of
+    // the same contact. Seek symmetrically, then use the recorded time.
+    const tolerance = 1e-8
+    const index = this.floor(time + tolerance)
+    const recorded = this.at(index).time
+    if (Math.abs(recorded - time) > tolerance) return
     let lo = index
     let hi = index
     while (lo > 0 && adjacent(this.at(lo - 1).frame, this.at(lo).frame)) --lo
     while (hi + 1 < this.count && adjacent(this.at(hi).frame, this.at(hi + 1).frame)) ++hi
-    return { first: this.at(lo).time, last: this.at(hi).time, frame: this.at(index).frame }
+    return { recorded, first: this.at(lo).time, last: this.at(hi).time, frame: this.at(index).frame }
   }
 
   /**
@@ -131,6 +135,7 @@ export function planReplay(first: number, impact: number, last: number, speed = 
       if (!Number.isFinite(elapsed)) throw new RangeError('Invalid replay clock')
       const time = Math.max(0, Math.min(duration, elapsed))
       const done = elapsed >= duration
+      if (time === impactTime) return { shot: 'contact', sourceTime: impact, done }
       if (time < approach) return { shot: 'approach', sourceTime: start + time * 0.8, done }
       if (time < cut || closeOut === end) {
         return { shot: 'contact', sourceTime: done ? end : closeIn + (time - approach) * rate, done }

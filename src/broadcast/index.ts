@@ -13,10 +13,10 @@ export type View = 'broadcast' | 'player' | 'court'
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
 export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) {
   if (hit.kind !== 'paddle') return
-  const impact = hit.tick / HZ
-  const segment = history.segmentAt(impact, adjacentPoses)
+  const segment = history.segmentAt(hit.tick / HZ, adjacentPoses)
   if (!segment || segment.first >= segment.last || segment.frame.phase !== 'rally' ||
       segment.frame.tick !== hit.tick) return
+  const impact = segment.recorded
   const plan = planReplay(segment.first, impact, segment.last, hit.speed)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }

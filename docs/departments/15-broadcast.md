@@ -236,3 +236,7 @@ Next, trim replay edits that cross a previous or following point.
 ## Replay 4 · Source boundaries
 
 The serve clip included a ready pose before the first live tick and could continue into another score or over missing samples. Bound each edit to a contiguous rally around the actual recorded contact. A deliberately broken 240 Hz stream trims to ticks 211–276 and rejects all three absent or invalid hits. All 40 local tests passed. Inspected Chromium/WebGL start, contact and end in the combined native serve fixture. The new start shows the ball by the serving hand with both players visible, the contact clearly shows blade and ball and the last pose holds the court. Next check timestamp arithmetic at edit boundaries.
+
+## Replay 5 · Contact precision
+
+Over 144,000 240 Hz ticks, repeatedly adding the fixed time step produced 28,329 later timestamps than direct tick division. The old floor lookup could land one tick early and reject a valid hit. Match within 10 ns on either side, verify the integer tick and return its exact recorded time for the contact frame. All 41 tests passed including first-order drift at 600 s and contact at the recording edge. In a Chromium run with a deliberate 1 ns offset, inspected the full-body approach, centred blade and ball at tick 96 (0.400000001 s), then the ball crossing toward the net with both athletes in shot. Next make the replay browser check reproducible.
