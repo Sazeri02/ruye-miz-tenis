@@ -92,7 +92,18 @@ export class PlayerRig {
     // A late low return can leave the handle well below the knee.
     // Allow a deeper hinge and squat only as the handle drops.
     const low = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
-    const bend = Math.max(0, Math.min(0.34 + 0.43 * low, shoulder.angleTo(reach) - allowable))
+    // Cross-body reaches require the racket shoulder to rotate ahead
+    // of the hip. Do not drag both planted feet toward the backhand.
+    const wide = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.5))
+    // In retreat the handle can be far forward as well as low. Hinge
+    // through the hips instead of asking a loaded knee to sink farther.
+    const forward = Math.max(0, Math.min(1, (-this.gripTarget.z - 0.6) / 0.18))
+    const allowance = Math.max(
+      0.43 * low,
+      0.38 * wide * wide * (3 - 2 * wide),
+      0.33 * forward * forward * (3 - 2 * forward),
+    )
+    const bend = Math.max(0, Math.min(0.34 + allowance, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)
@@ -178,6 +189,7 @@ export class PlayerRig {
   }
 
   endPoint(tick: number) {
+    this.feet.plant(tick, 0)
     this.#restUntil = tick + 0.73 * HZ
   }
 
@@ -219,6 +231,7 @@ export class PlayerRig {
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
       0.055 + 0.025 * depth,
     )
+    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
@@ -249,6 +262,15 @@ export class PlayerRig {
     const drop = Math.min(Math.max(0, this.hips.position.y - 0.54), 0.146 * sink)
     this.hips.position.y -= drop
     chest.y -= drop
+    const lateral = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.4))
+    const transfer = 0.093 * lateral * lateral * (3 - 2 * lateral)
+    this.hips.position.x -= transfer
+    chest.x -= transfer
+    if (transfer > 0) {
+      const initial = this.hips.position.y
+      this.#constrainLegs()
+      chest.y += this.hips.position.y - initial
+    }
     this.#extend(chest, q)
     target.subVectors(state.ball.position, player.position)
     target.x *= direction
@@ -284,18 +306,29 @@ export class PlayerRig {
     // below the head instead of curling it back onto the shoulder.
     const crouch = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
     const counter = crouch * crouch * (3 - 2 * crouch)
+    // Leave space for the fingers between the off shoulder and the
+    // temple when the torso leans over a very wide backhand.
+    const open = clear * lateral * lateral
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
-      -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.25 * counter * (1 - clear),
+      -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
       1.105 +
         action.elevation +
         0.29 * action.toss -
         0.17 * relax +
         0.08 * clear -
+        0.14 * open -
         0.145 * counter -
         0.65 * drop,
-      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.14 * counter,
+      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
+    // When travel and swing lean in the same direction, keep the free
+    // palm clear of the face. The open serving pose overrides this guide.
+    const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
+    crown.y += 0.13
+    const gap = Math.max(0, 0.35 - target.distanceTo(crown))
+    target.x -= gap
+    target.y -= gap * 0.4
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
     const holding = state.server === this.side && state.phase === 'ready'
@@ -342,13 +375,18 @@ export class PlayerRig {
     this.#balanceHand.rotateTowards(aligned, seek || weight >= 1 ? Math.PI : 22 * dt)
     this.leftArm.end.quaternion.copy(forearm.distal).invert().multiply(this.#balanceHand)
     for (let sign = -1; sign <= 1; sign += 2) {
-      target.copy((sign < 0 ? this.feet.left : this.feet.right).local)
+      const foot = sign < 0 ? this.feet.left : this.feet.right
+      target.copy(foot.local)
+      target.y += this.feet.splitLift
+      const sole = this.#rotation
+        .setFromAxisAngle(yAxis, foot.yaw)
+        .multiply(this.#tilt.setFromAxisAngle(xAxis, foot.pitch))
       this.#pole.set(sign * 0.27, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,
         this.hips.position,
         this.hips.quaternion,
-        identity,
+        sole,
       )
     }
     this.root.updateMatrixWorld(true)
