@@ -78,3 +78,26 @@ it('shapes a continuous grip palm around the tapered handle', () => {
     player.dispose()
   }
 })
+
+it('wraps three graduated fingers around the handle without burying fingertips', () => {
+  const player = createAthlete(0)
+  const digits = patches(player)
+    .filter(
+      (g) => g.some((p) => p.x > 18 && p.y < 32) && g.some((p) => p.x < 0),
+    )
+    .sort((a, b) => b[0].y - a[0].y)
+  expect(digits).toHaveLength(3)
+  let previous = Infinity
+  for (const g of digits) {
+    const minimum = Math.min(...g.map(clearance))
+    const tip = g.filter((p) => p.x > 15)
+    const spread =
+      Math.max(...tip.map((p) => p.y)) - Math.min(...tip.map((p) => p.y))
+    console.info('digit', g.length, minimum, spread)
+    expect.soft(minimum).toBeGreaterThan(-0.5)
+    expect.soft(minimum).toBeLessThan(0.9)
+    expect.soft(spread).toBeLessThan(previous - 0.6)
+    previous = spread
+  }
+  player.dispose()
+})

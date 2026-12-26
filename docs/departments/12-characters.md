@@ -435,3 +435,10 @@ requires multiples of four for both tick numbers.
    and centre tick 508 in Chromium. The palm is continuous. The three
    curled fingertips still read as identical tubes. Next, shape them
    individually and measure handle contact across each finger.
+2. The three curled fingers had identical 18.61 mm spans near their tips
+   and sampled positions up to 3.55 mm inside the grip. Recut each wrap,
+   with distinct lengths, diameters and joint bends. The measured spans
+   now step down from 19.85 to 18.48 and 16.46 mm. Closest sampled facet
+   offsets are +0.45, +0.56 and −0.18 mm respectively. Chromium views at
+   44 and centre 508 show graduated knuckles. The old nail ovals still
+   appear as small round spots. Next, form thin curved nail plates.

@@ -525,30 +525,36 @@ function gripHand(surface: Surface, k: Kit) {
     return [point(x, y, z), joint, k.tone]
   })
   for (let i = 0; i < 3; i++) {
-    const y = 16 - 20 * i
+    const y = [16, -4, -22.5][i]
+    const scale = [1, 0.925, 0.815][i]
+    const shortening = [0, 1.5, 4.5][i]
     const path = [
-      point(-33, y, -3),
-      point(-27, y, 13),
-      point(-14, y, 21),
-      point(2, y, 22),
-      point(16, y - 1, 16),
-      point(21, y - 1, 5),
-      point(21, y - 2, -5),
-      point(16, y - 2, -13 + i * 3),
-      point(12, y - 2, -15 + i * 3),
-      point(10, y - 2, -16 + i * 3),
+      point(-33, y + 1, -3),
+      point(-28, y + 1, 13),
+      point(-16, y, 21),
+      point(1, y - 0.6, 22),
+      point(15, y - 1, 17),
+      point(23, y - 2, 8),
+      point(24.4, y - 2.5, -3),
+      point(20.5, y - 2.6, -11 + shortening),
+      point(15.5, y - 2.2, -15 + shortening),
+      point(11.5 + shortening, y - 2, -16 + shortening),
+    ]
+    const finger = [
+      0.013, 0.0114, 0.0106, 0.0096, 0.0102, 0.0094, 0.0091, 0.008, 0.0057,
+      0.0004,
     ]
     surface.cord(
       path,
-      [0.013, 0.011, 0.0105, 0.01, 0.0098, 0.0092, 0.008, 0.007, 0.004, 0.0004],
+      finger.map((r) => r * scale),
       joint,
       k.tone,
       10,
     )
     surface.closeTop(10)
     surface.oval(
-      point(23, y - 1, -6 + i * 2),
-      [0.0058, 0.006, 0.006],
+      point(26.5, y - 2.4, -6 + shortening),
+      [0.0055 * scale, 0.006 * scale, 0.0055 * scale],
       joint,
       tip,
       8,
