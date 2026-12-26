@@ -593,3 +593,11 @@ candidate events agreed with WASM. Across 1,200 retimed cases, no
 outcomes or relative event ticks changed. Coordinates differed by up
 to 1.07 micrometres. Two mapper tests pass. Next, isolate rotational
 sign changes before and after table friction at partial pressure.
+
+## Analog test 03 · Trace reversal at the bounce
+
+Paired spin samples across contact, distinguishing zero and missing
+brackets. All 240 full cuts on 616ac6f plus 5e761b6 reversed to positive
+top on the first bounce. None of the partial −0.55 inputs started
+negative. All 1,200 receiver exits were negative. Three tests passed.
+Next, find the smallest sampled pressure for negative service spin.

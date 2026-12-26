@@ -24,3 +24,23 @@ test('the standard mapper shapes the grid and rejects repeated held shots', asyn
   assert.ok(map({...raw, hold: 140}).power > release.power)
   assert.throws(() => map({...raw, hold: 0}))
 })
+
+import { report } from './signs.mjs'
+
+test('spin reversal requires a pair of unambiguous brackets', () => {
+  const event = (kind, side, top) => ({ kind, side,
+    bracket: top === null ? null : {after: {top}, before: {top: 42}} })
+  const row = (seed, a, b) => ({
+    raw: {x: 0, y: 1, trim: -.75, hold: 20}, seed, outcome: 'landed',
+    events: [event('paddle', 0, a), event('table', 0, b), event('table', 1, 51),
+      event('paddle', 1, 3), event('table', 0, 95)],
+  })
+  const rows = [row(16,-1,8),row(18,0,9),row(20,-1,null),row(22,null,0)]
+  const [s] = report(rows)
+  assert.equal(s.pairs, 2)
+  assert.equal(s.reversedToTop, 1)
+  assert.deepEqual(s.exit, {n: 3, negative: 2, zero: 1, median: -1})
+  assert.equal(s.approach.median, 42)
+  assert.throws(() => report([...rows, rows[0]]))
+  assert.throws(() => report([row(0, NaN, 2)]))
+})

@@ -50,3 +50,27 @@ serve bumper for 20 ms. This is a separate seed-zero check. On the
 combined build it submitted at tick 34 with aim (+0.88,+0.88), power
 0.189696 and spin −0.526316 after the trigger dead zone. All eight
 events matched the release WASM point with zero position difference.
+
+## Signed rotation through both service bounces
+
+Run `node tools/reference/signs.mjs "$PRIVATE/analog.jsonl"`. The top
+component is defined in [the service study](service.md). The comparison
+pairs each serve exit with the tick containing its first table bounce.
+Ambiguous brackets count as missing. A reversal requires a strictly
+negative exit and a strictly positive first rebound on the same trial.
+
+| Raw trigger difference | Serve exit | First bounce | Second bounce | Before receiver | Receiver exit |
+|---|---|---|---|---|---|
+| −1 | −26.13 | +112.34 | +116.42 | +113.96 | −61.39 |
+| −0.55 | +20.01 | +147.79 | +133.30 | +130.60 | −58.57 |
+| 0 | +70.47 | +165.69 | +143.30 | +140.51 | −75.61 |
+| +0.55 | +85.85 | +165.44 | +144.22 | +141.05 | −81.01 |
+| +1 | +99.69 | +165.14 | +144.22 | +141.51 | −84.32 |
+
+These are candidate medians in rad/s, with 240 samples per row. Every
+full cut reversed by the first rebound. No −0.55 input produced a
+negative exit. All 1,200 receptions had positive incoming and negative
+outgoing top. This directional consistency is specific to the simulated
+short returns, not a rate established from live footage. On a079f7d
+the same browser controller route returned onto the receiver's half.
+All eight observed events matched the production WASM run there too.
