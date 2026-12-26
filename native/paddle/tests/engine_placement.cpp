@@ -78,6 +78,10 @@ void preview(const Snapshot& before, const Snapshot& after, bool isLow, double s
         check(rate<7.21 && speed<2.1);
         prev=now;
     }
+    // At the initial reach the controller may use its entire speed budget.
+    // Leave the first four ticks of the pitch ramp vertically unchanged.
+    for (int i : {-11,-10,-9,-8,9,10,11,12})
+        check(motion.sample(pose,i*Dt).paddle.y==pose.paddle.y);
     sudden=std::max(sudden,std::abs(motion.radians)/Dt);
     const auto x=motion.sample(pose,0), y=motion.sample(after.players[1],Dt);
     check(norm(x.paddle-choice->from.paddle)<1e-10 && norm(y.paddle-choice->to.paddle)<1e-10);

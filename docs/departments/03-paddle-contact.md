@@ -696,3 +696,8 @@ Next, handle a clear table bounce during early stroke preparation.
 
 A table bounce during the approach rejected four deep low counters. Accept isolated table bounces only beyond conservative blade reach. Both sides accepted distant bounces and rejected ambiguous ones. Staged game landed 359 of 360. Browser serve 177 led to point 702.
 Next, separate brush preparation from the initial reach.
+
+### Placement cycle 11 · Separate brush preparation from the initial reach
+
+One deep forecast required 8.647 m/s on the sixth tick. Delay the vertical brush independently from wrist opening. Staged game landed 360 of 360 at an unchanged 8.5 m/s cap. Three plans still fell back under the speed constraint. Browser serve 161 led to point 685.
+Next, reject invalid forecast inputs before collision prediction.

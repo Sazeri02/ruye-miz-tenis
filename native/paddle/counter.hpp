@@ -90,11 +90,14 @@ struct CounterMotion {
         constexpr double ramp=12*Dt;
         if (!(t>-ramp && t<Dt+ramp)) return base;
         const double edge=t<0 ? -t : (t>Dt ? t-Dt : 0);
-        const double u=1-edge/ramp;
-        const double weight=u*u*(3-2*u);
-        const auto q=elevation(reference,radians*weight);
+        const auto blend=[&](double duration) {
+            const double u=std::max(0.,1-edge/duration);
+            return u*u*(3-2*u);
+        };
+        const auto q=elevation(reference,radians*blend(ramp));
         if (!q) return base;
-        base.paddle.y+=brushDelta*(t-anchor)*weight;
+        // Delay the vertical brush until the initial reach has decelerated.
+        base.paddle.y+=brushDelta*(t-anchor)*blend(8*Dt);
         return reorient(base,*q);
     }
 };
@@ -212,14 +215,14 @@ namespace detail {
 // table discontinuity when the entire blade is provably out of range.
 // Account for motion on both sides of that bounce without interpolating
 // through the change in velocity. Reject ambiguous close volleys.
-inline bool distantBounce(const ball::Result& r, const PlayerState& a,
+inline bool distantBounce(const BallState& start, const ball::Result& r, const PlayerState& a,
                           const PlayerState& b, const Equipment& gear) {
     using namespace tt::ball;
     if (r.count!=1 || r.contacts[0].kind!=Impact::Table) return false;
     const auto& bounce=r.contacts[0];
     const double blunt=norm2(std::max(gear.halfWidth,gear.halfHeight),gear.halfDepth);
     const double shaft=gear.includeHandle ? gear.halfHeight+.126 : 0;
-    const double speed=std::max(norm(bounce.incoming),norm(bounce.outgoing));
+    const double speed=std::max(norm(start.velocity),norm(bounce.outgoing));
     const double reach=std::max(blunt,shaft)+radius+norm(b.paddle-a.paddle);
     return norm(bounce.centre-a.paddle)>reach+(speed+gravity*Dt)*Dt+.001;
 }
@@ -249,7 +252,7 @@ inline std::optional<CounterPlan> planCounter(BallState state,
         const auto surfaces=ball::advance(end,model);
         if (surfaces.exhausted) return std::nullopt;
         if (surfaces.count) {
-            if (!detail::distantBounce(surfaces,path[i-1],path[i],gear)) return std::nullopt;
+            if (!detail::distantBounce(state,surfaces,path[i-1],path[i],gear)) return std::nullopt;
             state=end;
             continue;
         }
@@ -270,7 +273,7 @@ inline std::optional<CounterPlan> planCounter(BallState state,
                 const auto prior=advance(free,model);
                 if (prior.exhausted) return std::nullopt;
                 if (prior.count) {
-                    if (!detail::distantBounce(prior,a,b,gear)) return std::nullopt;
+                    if (!detail::distantBounce(ballState,prior,a,b,gear)) return std::nullopt;
                 } else if (sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
                 ballState=free;
             }
