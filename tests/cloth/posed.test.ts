@@ -98,7 +98,9 @@ function normalError(mesh: SkinnedMesh, start: number, end: number, stride: numb
   return worst
 }
 
-it.each(['match','compact'] as const)('follows the posed %s thighs through a planted turn', detail => {
+it.each([
+  ['match','cut'], ['compact','cut'], ['match','240Hz'], ['compact','240Hz'],
+] as const)('follows the posed %s thighs through a planted turn at %s', (detail, cadence) => {
   const actor = createAthlete(1,detail)
   const mesh = actor.meshes.shorts
   const cloth = bindGarment(mesh,'shorts')
@@ -108,6 +110,18 @@ it.each(['match','compact'] as const)('follows the posed %s thighs through a pla
   actor.root.position.set(0.25,0,1.2)
   actor.root.updateMatrixWorld(true)
   cloth.reset()
+  if (cadence === '240Hz') {
+    const p = mesh.geometry.attributes.position
+    cloth.update(1/240)
+    actor.bones.leftUpperLeg.rotation.x += 0.09
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    const before = p.array.slice()
+    actor.bones.rightUpperLeg.rotation.x += 0.08
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    expect(p.array).toEqual(before)
+  }
   const stride = detail === 'match' ? 25 : 17
   const worst = normalError(mesh, 6*stride, 30*stride, stride)
   expect(worst).toBeLessThan(0.001)

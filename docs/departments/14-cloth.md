@@ -815,3 +815,12 @@ are required by the waist fit. The probe runs on the test page only.
     The previous production entry passed at 960×540 and 390×844
     including pause and restart. Next, measure fast display intervals
     that end between solver steps.
+
+70. At 240 Hz the rendered thighs diverged by 0.230 and 0.207
+    radians between steps. Track joint rotations independent of
+    acceleration, and refresh only the normals during these partial
+    frames. Both errors are now under 0.001 radians without a change
+    to position buffers. All 75 tests, build and browser regression
+    passed. Four lower-frequency views remained byte-identical to
+    cycle 69. Next, check the blend from the waist to the torso
+    with the actual runtime skin weights.
