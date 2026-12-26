@@ -18,6 +18,13 @@
 #endif
 #endif
 
+#if defined(TT_ENGINE_PADDLE) && __has_include("match/toss.hpp") && __has_include("match/studio.hpp")
+#define TT_ENGINE_MATCH 1
+#include "match/studio.hpp"
+#include "match/toss.hpp"
+#include <optional>
+#endif
+
 namespace tt::engine {
 
 inline constexpr unsigned Features = 0
@@ -33,6 +40,9 @@ inline constexpr unsigned Features = 0
 #ifdef TT_ENGINE_PADDLE
     | 8
 #endif
+#ifdef TT_ENGINE_MATCH
+    | 16
+#endif
     ;
 
 // All hidden, mutable state for a single world belongs here. It is copied
@@ -46,11 +56,26 @@ struct Components {
 #ifdef TT_ENGINE_CPU
     ai::Opponent cpu;
 #endif
+#ifdef TT_ENGINE_MATCH
+    match::Match rules{};
+    std::optional<match::TossTracker> toss{};
+    std::uint32_t releaseTick{};
+    Vec3 release{};
+    InputCommand service{};
+    PlayerState ready{};
+    int pauseTicks{};
+#endif
     explicit Components(std::uint32_t seed = 0) noexcept {
 #ifdef TT_ENGINE_CPU
         cpu.reset(seed);
 #else
         (void)seed;
+#endif
+#ifdef TT_ENGINE_MATCH
+        match::Config config{};
+        config.seed = seed;
+        config.firstServer = seed & 1 ? match::Player::B : match::Player::A;
+        rules = match::Match(config);
 #endif
     }
 };

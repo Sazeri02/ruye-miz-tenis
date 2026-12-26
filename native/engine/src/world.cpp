@@ -39,7 +39,11 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
     }
 #endif
     Events emitted{};
+#ifdef TT_ENGINE_MATCH
+    if (!rally(state, next, candidate, emitted)) return false;
+#else
     if (next.phase == Phase::rally && !contacts(state, next, emitted)) return false;
+#endif
     if (!valid(next) || !valid_events(emitted, next.tick)) return false;
     for (int i = 0; i < emitted.count; ++i) {
         const auto& event = emitted.items[i];

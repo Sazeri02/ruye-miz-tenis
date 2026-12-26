@@ -13,7 +13,7 @@ suite() {
     "$compiler" "${flags[@]}" -c "$src" -o "$obj"
     objects+=("$obj")
   done
-  for test in clock history simulation contacts; do
+  for test in clock history simulation contacts rally; do
     inputs=("tests/engine/$test.cpp")
     if [[ $test != clock && $test != history ]]; then
       inputs+=("${objects[@]}")

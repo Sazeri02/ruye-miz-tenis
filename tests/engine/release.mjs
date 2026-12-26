@@ -45,3 +45,24 @@ assert.deepEqual(first, again)
 const movement = first[120][18] - first[0][18]
 if (features & 1) assert.ok(movement > .1)
 console.log({ features, deterministicPackets: first.length, movement })
+
+if (features & 16) {
+  function serve() {
+    const log = []
+    read(game._tt_reset(0), 0)
+    let peak = 0
+    for (let t = 1; t <= 800; ++t) {
+      const frame = read(game._tt_step(0, 0, 0, 0, .55, 0, 0, +(t === 1)), t)
+      if (t <= 90) peak = Math.max(peak, frame[10])
+      for (let i = 39; i < frame.length; i += 7)
+        log.push([...frame.slice(i, i + 7)])
+    }
+    assert.ok(peak >= 1.18)
+    assert.deepEqual(log.slice(0, 4).map(e => [e[1], e[2]]), [[4, 0], [0, 0], [1, 0], [1, 1]])
+    assert.equal(log.filter(e => e[1] === 5).length, 1)
+    return log
+  }
+  const events = serve()
+  assert.deepEqual(events, serve())
+  console.log('Serve trace [tick, kind, side]', events.map(e => e.slice(0, 3)))
+}

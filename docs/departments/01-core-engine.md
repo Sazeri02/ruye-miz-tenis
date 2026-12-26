@@ -69,3 +69,22 @@ and entry tests on architecture d04cb65 plus cycle 3 peers passed with
 1,201 equal packets and WebGL2 ticks 176/320 at desktop/mobile sizes.
 Next, turn serve edges into a measured toss and scored rally via the
 match department's rules, which the current release does not trigger.
+
+## Cycle 5 — serve and scoring
+
+The serve edge used to do nothing. Feature bit 4 now selects full rally
+orchestration when ball, paddle and match/toss.hpp are present. A service
+command latches one scripted release and blade preparation. Ball flight,
+paddle response, toss tracking and decisions run in their respective modules.
+Open-palm, visibility and free-arm clearance are assumptions for this
+scripted serve. Kinematic rise and fall are measured. No rules or collision
+coefficients are supplied by the engine.
+
+Native and WASM replay from tick 48 to 480 passed. With architecture d04cb65,
+ball 11fd92f, paddle 228ba60, biomechanics e5f0adb, AI c75c326 and match
+f63d457, the release packet trace was serve 1, strike 96, bounces 125 and
+247, floor and point 407. Peak was 1.259077 m from a 1.02 m release.
+Two runs matched, including 1,201 packet comparisons. Native and release
+builds passed standalone and integrated. Chromium WebGL2 reached ticks 160
+and 276. The seed branch alone cannot exercise peer calls. Next, measure
+a keyboard serve and resolve the lack of an active return stroke.

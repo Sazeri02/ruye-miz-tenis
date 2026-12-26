@@ -13,6 +13,7 @@ using FrameClock = Clock<Hz, 16>;
 InputCommand sanitize(InputCommand input) noexcept;
 bool valid(const Snapshot& state) noexcept;
 bool valid_events(const Events&, std::uint32_t tick) noexcept;
+bool rally(const Snapshot&, Snapshot&, Components&, Events&) noexcept;
 bool contacts(const Snapshot& start, Snapshot& end, Events&) noexcept;
 Snapshot interpolate(const Snapshot& previous, const Snapshot& now, double alpha) noexcept;
 
