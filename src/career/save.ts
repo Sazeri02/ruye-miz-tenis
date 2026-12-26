@@ -13,8 +13,8 @@ export function advance(save: CareerSave, input: Practice | MatchResult): Career
     return { state: prepare(save.state, input), actions: [...save.actions, input] }
   }
   const state = recordResult(save.state, input)
-  const { id, games, rival } = state.results[state.results.length - 1]!
-  return { state, actions: [...save.actions, { id, games, ...(rival !== undefined && { rival }) }] }
+  const { id, games, rival, card } = state.results[state.results.length - 1]!
+  return { state, actions: [...save.actions, { id, games, ...(rival !== undefined && { rival }), ...(card && { card }) }] }
 }
 
 // Accidental corruption detection only. Local career data is never authoritative online.
@@ -42,7 +42,7 @@ export function importCareer(encoded: string): CareerSave {
     if (typeof action === 'string') {
       state = prepare(state, action as Practice)
     } else {
-      if (!action || Object.keys(action).some(k => !['id', 'games', 'rival'].includes(k))) {
+      if (!action || Object.keys(action).some(k => !['id', 'games', 'rival', 'card'].includes(k))) {
         throw new Error('Invalid match record')
       }
       state = recordResult(state, action)

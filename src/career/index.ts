@@ -1,6 +1,7 @@
 import type { StudioContext, StudioModule } from '../contracts'
 import { drawFixture, drawResult } from './draw'
 import type { CareerDraw } from './draw'
+import { captureScorecard } from './scorecard'
 import { nextMatch } from './progression'
 import type { Career, Player, Practice } from './progression'
 import { advance, exportCareer, importCareer, openJournal, startCareer } from './save'
@@ -10,6 +11,7 @@ export * from './progression'
 export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
 export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
+export * from './planner'
 
 export type Fixture = NonNullable<ReturnType<typeof nextMatch>>
 export type StorageStatus = LoadResult['status'] | ReturnType<typeof saveCareer>
@@ -17,6 +19,7 @@ export interface CareerModule extends StudioModule {
   readonly state: Career | null
   readonly active: Fixture | null
   readonly status: StorageStatus
+  readonly scoringError: string | null
   backup(): string
   recover(encoded: string): void
   start(player: Player): void
@@ -38,6 +41,8 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   let status: StorageStatus = loaded?.status ?? 'unavailable'
   let active: Fixture | null = null
   let drawBound = false
+  let scoringError: string | null = null
+  let capture = captureScorecard()
   function update(next: CareerSave) {
     save = next
     status = journal?.checkpoint(next) ?? 'unavailable'
@@ -46,6 +51,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     get state() { return save?.state ?? null },
     get active() { return active },
     get status() { return status },
+    get scoringError() { return scoringError },
     backup() {
       if (!save) throw new Error('No career to export')
       return exportCareer(save)
@@ -68,6 +74,8 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     beginMatch() {
       const fixture = save && nextMatch(save.state)
       if (!fixture || active) throw new Error('Fixture unavailable')
+      scoringError = null
+      capture = captureScorecard()
       drawBound = false
       active = fixture
       return active
@@ -76,6 +84,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       if (active || !save) throw new Error('Fixture unavailable')
       const binding = drawFixture(save.state, draw)
       if (!binding) throw new Error('Waiting for the bracket')
+      scoringError = null
       drawBound = true
       active = binding.fixture
       return {
@@ -101,14 +110,19 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       command.aimZ *= 0.85 + 0.15 * precision / 99
     },
     event(event, snapshot) {
-      if (drawBound || !active || !save || event.kind !== 'match' || snapshot.phase !== 'match') return
-      const games = snapshot.games
-      if (games[event.side] !== (active.bestOf + 1) / 2 || games[1 - event.side] >= games[event.side]) return
-      const next = advance(save, { id: active.id, games })
+      if (drawBound || !active || !save) return
+      let outcome
+      try { outcome = capture(event, snapshot) } catch (error) {
+        scoringError = error instanceof Error ? error.message : 'Invalid scoring stream'
+        // A broken stream must not affect the render loop or advance the bracket.
+        active = null
+        return
+      }
+      if (!outcome) return
+      const next = advance(save, { id: active.id, ...outcome })
       active = null
       update(next)
     },
     dispose() { active = null }
   }
 }
-export * from './planner'

@@ -1,3 +1,4 @@
+import { validateCard } from './scorecard'
 import { finishPoints, rankFor } from './standings'
 /** The match engine owns points, games and wins. Career consumes completed matches only. */
 export type Hand = 'left' | 'right'
@@ -38,6 +39,7 @@ export interface MatchResult {
   readonly id: string
   readonly games: Games
   readonly rival?: string
+  readonly card?: readonly Games[]
 }
 export interface Result extends MatchResult {
   readonly opponent: string
@@ -154,6 +156,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
     result.games.every(n => Number.isInteger(n) && n >= 0 && n <= target), 'Invalid games')
   const [home, away] = result.games
   check((home === target) !== (away === target), 'Unfinished or tied match')
+  if (result.card !== undefined) validateCard(result.card, result.games)
   const won = home === target
   const title = won && c.round === rounds.length - 1
   const complete = !won || title
@@ -163,6 +166,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
   const entry: Result = {
     id: match.id, games: [home, away], opponent: rival ?? match.opponent, round: match.round,
     ...(rival !== undefined && { rival }),
+    ...(result.card && { card: result.card.map(([a,b]) => [a,b] as const) }),
     season: c.season, week: c.week, won, points
   }
   const endSeason = complete && c.week === calendar.length

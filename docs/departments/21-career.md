@@ -38,3 +38,20 @@ Cycle 3 commit `10e0c635b2de2f71b3e9c979be10f21b5c7d67b6`. A Chromium test reach
 Cycle 4 commit `cc4b8b842cdaafaff82f391e3481121dd7a6acea`. The form window discarded a season after 24 subsequent matches and provided no way to compare fatigue before training. `state.seasons` now archives all eight finishes, rank, points, match and game records per season. `trainingPlans(state)` previews legal sequences and both permanent and effective attributes. `rankingForecast(state)` lists reachable finishes, payouts and expiring points. Both are read-only projections.
 
 `npm test` passed 15/15 including all 25 opening training orders and 96 finish forecasts across three seasons. Build, Chromium recovery and all 32 compatibility draws against department 20 commit `b1277661dcaf16102875b9245dc416e09c7e6dc1` passed. Next, test the actual native scoring stream end to end. The shared app still needs career navigation and fixture launch wiring.
+
+## Cycle 6 · Native scorecards
+
+Cycle 5 commit `c4468287d58f741a70cc539be29797e1751345a2`. Results previously kept only a game tally. Forward the full game and match stream to retain each final game score in `result.card`. The module verifies deuce, tally, ordering and winner consistency. Inspect `career.scoringError` after a rejected card and restart that fixture. Older terminal-only saves remain readable.
+
+With match rules `fe59ce4455ac6aa5514bb37c44c955497d9f0373`, scripted contacts in the native harness produced 109 points, five game events and one match event. Five end changes and a deciding 14–12 produced the expected 3–2 result. The Chromium recovery script restored the entire card. A separate Node run routed the same 115 events through Tournament and Career together with player 0 as bracket entrant 1, recording the same five scores exactly once. `npm test` passed 18/18 and `npm run build` passed. These are native umpire events from an offline executable. The WASM loop still requires integrated verification.
+
+Once department 08 is present, compile and run the harness from the repo root with the Vite server running and Playwright available.
+
+```sh
+mkdir -p build/career
+c++ -std=c++17 -I native tests/career/native-stream.cpp native/match/src/studio.cpp -o build/career/score
+build/career/score > build/career/events.jsonl
+CAREER_STREAM=build/career/events.jsonl node tests/career/browser.cjs
+```
+
+Next, check the actual app and controls loading path and address any integration mismatch.

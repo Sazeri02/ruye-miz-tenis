@@ -57,5 +57,6 @@ export function drawResult(draw: CareerDraw, binding: NonNullable<ReturnType<typ
   const wins: [number, number] = [0, 0]
   for (const score of match.games) wins[score[nearIndex] > score[1 - nearIndex] ? 0 : 1]++
   if ((match.winner.id === playerId) !== (wins[0] > wins[1])) throw new Error('Winner mismatch')
-  return { id: fixture.id, games: wins, rival: fixture.opponent }
+  const card = match.games.map(score => [score[nearIndex], score[1 - nearIndex]] as const)
+  return { id: fixture.id, games: wins, rival: fixture.opponent, card }
 }

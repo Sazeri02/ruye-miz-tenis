@@ -1,13 +1,17 @@
 // Optional Playwright regression. Run against a local Vite server in an isolated context.
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const events = process.env.CAREER_STREAM
+  ? readFileSync(process.env.CAREER_STREAM, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  : [[{ kind: 'match', side: 0 }, { phase: 'match', games: [3, 2] }]]
 
 async function check() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true })
   try {
     const page = await browser.newPage()
     await page.goto('http://127.0.0.1:' + (process.env.VITE_PORT || '5173') + '/')
-    const stage = (step, backup) => page.evaluate(async ([step, backup]) => {
+    const stage = (step, backup) => page.evaluate(async ([step, backup, stream]) => {
       const { createModule } = await import('/src/career/index.ts')
       const career = createModule({ root: document.getElementById('app') })
       const before = career.status
@@ -16,7 +20,7 @@ async function check() {
         career.train('precision')
         career.train('rest')
         career.beginMatch()
-        career.event({ kind: 'match', side: 0 }, { phase: 'match', games: [3, 2] })
+        for (const [event, state] of stream) career.event(event, state)
       } else if (step === 'damage') {
         for (const key of Object.keys(localStorage)) {
           if (key.startsWith('ruye-miz-tenis.career.')) localStorage.setItem(key, '{')
@@ -25,10 +29,13 @@ async function check() {
         career.recover(backup)
       }
       return { before, state: career.state, data: career.backup() }
-    }, [step, backup])
+    }, [step, backup, events])
 
     const first = await stage('start')
     assert.equal(first.state.wins, 1)
+    if (process.env.CAREER_STREAM) {
+      assert.deepEqual(first.state.results[0].card, [[11,9], [8,11], [13,11], [9,11], [14,12]])
+    }
     await page.reload()
     assert.equal((await stage('damage')).data, first.data)
     await page.reload()
