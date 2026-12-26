@@ -78,6 +78,9 @@ public:
     // into an opposing support. Avoid repeatedly applying restitution to
     // the trapped ball when there is no space for a free-flight segment.
     bool settle(int player, const Contact& hit, BallState& ball) {
+        // A newly accepted hit terminates the previous constraint, even
+        // if this contact is too far from the support to form another.
+        pinned_=-1;
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
         if (player<0 || player>1 || !hit.hit || !(dot(normal_,hit.normal)<0 && vn<0)) {
@@ -85,7 +88,8 @@ public:
             return false;
         }
         // Alternating impacts can converge to sustained contact. Require
-        // two successive contractions of at least one quarter for the same actor and support normal.
+        // two reductions greater than one quarter for the same actor and
+        // support normal, three to use the extended envelope.
         if (player!=previous_ || gap>=previousGap_*.75) shrinking_=0;
         else if (shrinking_<3) ++shrinking_;
         previous_=player;
@@ -96,10 +100,7 @@ public:
         // may remove the normal kinetic energy, but cannot supply work.
         // Leave infeasible corrections to the ordinary surface solver.
         constexpr double gravity=9.80665;
-        if (!(.5*vn*vn >= -gravity*normal_.y*gap)) {
-            pinned_=-1;
-            return false;
-        }
+        if (!(.5*vn*vn >= -gravity*normal_.y*gap)) return false;
         pinned_=player;
         envelope_=opposed(hit,tolerance) ? tolerance : opposed(hit,collapse) ? collapse : limit;
         const auto project = [this](Vec3 v, double d) {
