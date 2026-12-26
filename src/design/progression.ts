@@ -91,7 +91,13 @@ export function createProgression() {
           !Number.isSafeInteger(consecutivePasses) || consecutivePasses < 0 ||
           consecutivePasses > blocks || typeof mastered !== 'boolean') return false
       if ((mastered || consecutivePasses > 0) && best < practiceGoal(drill)) return false
-      if ((mastered && blocks < 2) || (!mastered && consecutivePasses >= 2)) return false
+      if (!mastered && consecutivePasses >= 2) return false
+      // A broken mastery streak needs at least pass, pass, fail, then any new streak.
+      if (mastered && consecutivePasses < 2 && blocks < 3 + consecutivePasses) return false
+      // With one block the best result is also the latest. Seven switch hits
+      // guarantee a linked pair and two hits per corner, five or six do not.
+      const guaranteedPass = drill === 'switch' ? 7 : practiceGoal(drill)
+      if (blocks === 1 && best >= guaranteedPass && consecutivePasses === 0) return false
       restored.set(key, { blocks, best, consecutivePasses, mastered })
     }
     cards.clear()

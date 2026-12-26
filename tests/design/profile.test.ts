@@ -50,3 +50,58 @@ test('bad progress records never partially replace good data', () => {
     expect(a.exportProgress()).toBe(good)
   }
 })
+
+test('all nine skills round-trip while each difficulty keeps its own streak', () => {
+  const a = arena()
+  const b = arena()
+  for (const difficulty of ['club', 'advanced', 'elite'] as const) {
+    for (const drill of ['depth', 'touch', 'switch'] as const) {
+      complete(a, difficulty, drill)
+      if (difficulty === 'elite') complete(a, difficulty, drill)
+    }
+  }
+  const file = a.exportProgress()
+  expect(b.restoreProgress(file)).toBe(true)
+  for (const difficulty of ['club', 'advanced', 'elite'] as const) {
+    b.configure({ difficulty })
+    expect(b.read().progress.every(card => card.mastered === (difficulty === 'elite'))).toBe(true)
+  }
+  expect(b.exportProgress()).toEqual(file)
+})
+
+test('a record must represent a possible sequence of completed practice blocks', () => {
+  const a = arena()
+  let invalidAccepted = 0
+  let validRejected = 0
+  for (const [drill, goal] of [['depth', 7], ['touch', 6], ['switch', 5]] as const) {
+    let previous = new Set(['0/0/0'])
+    for (let blocks = 1; blocks <= 5; blocks++) {
+      const possible = new Set<string>()
+      for (const card of previous) {
+        const [oldBest, streak, earned] = card.split('/').map(Number)
+        for (let hits = 0; hits <= 10; hits++) {
+          // Five or six switch hits can still fail with too few on one side.
+          const results = drill === 'switch' && (hits === 5 || hits === 6)
+            ? [false, true] : [hits >= goal]
+          for (const passed of results) {
+            const next = passed ? streak + 1 : 0
+            possible.add([Math.max(hits, oldBest), next, next >= 2 ? 1 : earned].join('/'))
+          }
+        }
+      }
+      for (let best = 0; best <= 10; best++) {
+        for (let consecutivePasses = 0; consecutivePasses <= blocks; consecutivePasses++) {
+          for (const mastered of [false, true]) {
+            const entry = { difficulty: 'club', drill, blocks, best, consecutivePasses, mastered }
+            const accepted = a.restoreProgress(JSON.stringify({ version: 1, entries: [entry] }))
+            const valid = possible.has([best, consecutivePasses, Number(mastered)].join('/'))
+            if (accepted && !valid) invalidAccepted++
+            if (!accepted && valid) validRejected++
+          }
+        }
+      }
+      previous = possible
+    }
+  }
+  expect({ invalidAccepted, validRejected }).toEqual({ invalidAccepted: 0, validRejected: 0 })
+})

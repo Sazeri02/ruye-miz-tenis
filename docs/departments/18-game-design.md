@@ -168,3 +168,13 @@ fixture, 20 separately reset WASM returns replayed on a continuous event clock
 produced two perfect depth blocks. A new arena restored mastery from 126 bytes
 with no active block. Invalid records left existing data unchanged. Next, check
 old and malformed records against all difficulty and skill combinations.
+
+## 16 · Reject impossible restored records
+
+At f4256f2 field validation accepted 58 impossible histories out of 1,320
+candidate combinations. Enumerate all reachable summary states for the first
+five blocks per drill. Reject impossible single-block histories and mastery
+streaks missing the required prior pair. All 1,320 classifications now agree
+with the event model. Nine skill cards round-trip across three difficulties.
+48 tests, production build and the 20-return WASM transfer passed. Next, check
+whether menu guidance can be read independently of the active rally.
