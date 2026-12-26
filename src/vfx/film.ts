@@ -14,33 +14,37 @@ export function skinFilm(skin: SkinnedMesh, bind: Matrix4, masks: Uint8Array) {
   const xyz: number[] = [], normals: number[] = [], rgba: number[] = [];
   const point = new Vector3(), normal = new Vector3();
   const smooth = MathUtils.smoothstep;
+  // Store the mask once per candidate vertex, then reference it from
+  // adjacent triangles. Preserve zero-weight neighbours for smooth edges.
+  const weights = new Map<number, number>();
+  for (let id = 0; id < masks.length; id++) {
+    if (!masks[id]) continue;
+    const { x, y, z } = point.fromBufferAttribute(pos, id).applyMatrix4(bind);
+    if (y < 0.065 || y > 0.16 || z < 0.025) continue;
+    weights.set(id, smooth(y, 0.084, 0.103) * (1 - smooth(y, 0.107, 0.129)) *
+      smooth(z, 0.046, 0.065) * (1 - smooth(Math.abs(x), 0.036, 0.065)));
+  }
+  const triangles: number[] = [];
+  const remap = new Map<number, number>();
+  function vertex(id: number, weight: number) {
+    const existing = remap.get(id);
+    if (existing !== undefined) return existing;
+    const next = remap.size;
+    remap.set(id, next);
+    point.fromBufferAttribute(pos, id).applyMatrix4(bind).toArray(xyz, 3 * next);
+    normal.fromBufferAttribute(n, id).transformDirection(bind).toArray(normals, 3 * next);
+    rgba.push(1, 1, 1, weight);
+    return next;
+  }
   for (let i = 0; i < index.count; i += 3) {
     const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
     if (!masks[a] || !masks[b] || !masks[c]) continue;
-    const before = xyz.length;
-    for (let j = i; j < i + 3; j++) {
-      const id = index.getX(j);
-      point.fromBufferAttribute(pos, id).applyMatrix4(bind);
-      if (point.y < 0.065 || point.y > 0.16 || point.z < 0.025) break;
-      xyz.push(point.x, point.y, point.z);
-    }
-    if (xyz.length !== before + 9) { xyz.length = before; continue; }
-    const start = rgba.length;
-    let maximum = 0;
-    for (let j = 0; j < 3; j++) {
-      const { x, y, z } = point.fromArray(xyz, before + 3 * j);
-      const alpha = smooth(y, 0.084, 0.103) * (1 - smooth(y, 0.107, 0.129)) *
-        smooth(z, 0.046, 0.065) * (1 - smooth(Math.abs(x), 0.036, 0.065));
-      maximum = Math.max(maximum, alpha);
-      rgba.push(1, 1, 1, alpha);
-    }
-    if (!maximum) { xyz.length = before; rgba.length = start; continue; }
-    for (let j = i; j < i + 3; j++) {
-      normal.fromBufferAttribute(n, index.getX(j)).transformDirection(bind);
-      normals.push(normal.x, normal.y, normal.z);
-    }
+    const u = weights.get(a), v = weights.get(b), w = weights.get(c);
+    if (u === undefined || v === undefined || w === undefined || !(u || v || w)) continue;
+    triangles.push(vertex(a, u), vertex(b, v), vertex(c, w));
   }
   const geometry = new BufferGeometry();
+  geometry.setIndex(triangles);
   geometry.setAttribute('position', new Float32BufferAttribute(xyz, 3));
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('color', new Float32BufferAttribute(rgba, 4));

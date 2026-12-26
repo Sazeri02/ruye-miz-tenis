@@ -127,3 +127,9 @@ A rear camera drew both sweat layers even though the head hid all fragments. Hea
 ## Cycle 4 · Exertion onset
 
 In the prior rig test, the second strike instantly lit twelve samples at tick 480, with a twelve-level peak. Split accumulated effort from surface wetness with an analytic 0.8 s rise and a smooth fade at the threshold. On the exact same tick and ten ticks later Chromium now shows zero changed pixels. Twelve returns still give a peak of 19. Inspected both the contact and the sustained exertion frames. Thirteen tests, TypeScript and both browser motion preferences passed. Next measure and reduce duplicate moisture geometry on both rig detail levels.
+
+## Cycle 5 · Geometry and integration
+
+The triangular film repeated 1,254 vertices for 418 triangles. A shared index now references 256 vertices, reducing attribute and index storage from 50,160 to 12,748 bytes per match rig. For compact detail the change was 774 to 160 vertices and 30,960 to 7,948 bytes per actor, preserving all 258 triangles. Both athletes measured identically. Checked five exertion frames against the previous build byte-for-byte and inspected front and angled shots. The post-change optical probe passed for both motion preferences.
+
+On the integrating app with cf14115, release and entry tests passed at both viewport sizes with pause and restart. The full suite passed 159 tests with one skipped. The standalone VFX browser suite passed, with its character probe separately exercised against ea60df3. Next check startup cost on a combined live game and confirm the camera's point cut.
