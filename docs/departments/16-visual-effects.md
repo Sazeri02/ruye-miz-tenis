@@ -123,3 +123,7 @@ A film sampled from the actual head-weighted triangles now reflects a broad high
 ## Cycle 3 · Rear camera cost
 
 A rear camera drew both sweat layers even though the head hid all fragments. Head-space orientation now rejects a conservative cone behind the athlete before either draw. Real Chromium captures matched byte-for-byte for the frontal, oblique, 720p reaction, 1080p reaction and rear views. Rear draws fell from two to zero. Inspected the rear and angled frames. Tested a turning head plus standard and reduced motion. Thirteen tests and TypeScript passed. Next measure how abruptly beads appear at the first exertion threshold.
+
+## Cycle 4 · Exertion onset
+
+In the prior rig test, the second strike instantly lit twelve samples at tick 480, with a twelve-level peak. Split accumulated effort from surface wetness with an analytic 0.8 s rise and a smooth fade at the threshold. On the exact same tick and ten ticks later Chromium now shows zero changed pixels. Twelve returns still give a peak of 19. Inspected both the contact and the sustained exertion frames. Thirteen tests, TypeScript and both browser motion preferences passed. Next measure and reduce duplicate moisture geometry on both rig detail levels.

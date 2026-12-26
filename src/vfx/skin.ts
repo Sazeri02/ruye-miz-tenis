@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
+  AdditiveBlending, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
 import { skinFilm } from './film';
@@ -94,14 +94,15 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     if (centre.z >= 0) return;
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
     if (pixelsPerMetre <= 360) return;
+    const onset = MathUtils.smoothstep(load, 0.16, 0.28);
     const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
-    film.material.opacity = 0.73 * load * fade * fade * (3 - 2 * fade);
+    film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
     film.visible = true;
     if (pixelsPerMetre <= 650) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
     const t = Math.min(1, (pixelsPerMetre - 650) / 550);
-    beads.material.opacity = 0.32 * t * t * (3 - 2 * t);
+    beads.material.opacity = 0.32 * onset * t * t * (3 - 2 * t);
     beads.count = Math.ceil(count * load);
     beads.visible = true;
   }
@@ -121,14 +122,20 @@ export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
   let geometry = skin?.geometry;
   let binding = skin?.isSkinnedMesh ? sampleSkin(skin, side) : undefined;
-  let time = -Infinity, load = 0;
+  let time = -Infinity, load = 0, pending = 0;
+  // Accumulate effort immediately, then reveal it gradually on the surface.
+  // Both envelopes are analytic in simulation time, including dropped frames.
   function level(now: number) {
-    return load * Math.exp(-Math.max(0, now - time) / 90);
+    const dt = Math.max(0, now - time);
+    return load * Math.exp(-dt / 90) - pending * Math.exp(-dt / 0.8);
   }
   return {
     strike(now: number, speed: number) {
       if (!binding || now <= time || !Number.isFinite(now + speed)) return;
-      load = Math.min(1, level(now) + Math.max(0, Math.min(1, speed / 15)) * 0.09);
+      const visible = level(now);
+      const previous = load * Math.exp(-(now - time) / 90);
+      load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
+      pending = load - visible;
       time = now;
     },
     update(frame: EffectsFrame) {
@@ -144,7 +151,7 @@ export function athleteDetail(scene: Scene, side: number) {
     reset() {
       binding?.hide();
       time = -Infinity;
-      load = 0;
+      load = pending = 0;
     },
     dispose() { binding?.dispose(); },
   };
