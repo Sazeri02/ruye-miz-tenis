@@ -414,3 +414,13 @@ practice mode and supply targets before players can access it through UI.
    points and 15 saved match points. Native and Wasm traces agreed across
    984,368 ticks. Next, distinguish physical contacts from actual strokes
    and completed returns when selecting a longest exchange.
+
+4. Counting paddle events overstates strokes. There were 3,607 physical
+   contacts on scoring attempts but only 3,474 accepted strokes and
+   1,257 successful returns across those same 16 matches. Store both
+   counts and the earliest longest exchange by legal returns, excluding
+   failed serves and lets. The longest in the sample had four returns.
+   Corrected the fixture's expected player after manually tracing the
+   service change and a final return fault. Both builds passed 2,171,838
+   standalone checks. Next, compare complete game lines and scoring runs
+   with actual app release packets and the career scorecard.

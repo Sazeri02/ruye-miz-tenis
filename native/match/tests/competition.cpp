@@ -20,6 +20,8 @@ int main() {
         int games[2]{}, points[2]{};
         unsigned rallies = 0, served[2]{}, held[2]{}, received[2]{};
         int server = -1;
+        unsigned contacts = 0, counted = 0;
+        match::Replay longest{};
         bool between = false;
         while (state.tick < 300000 && state.phase != Phase::match) {
             InputCommand command{};
@@ -37,9 +39,18 @@ int main() {
             }
             for (int i = 0; i < events.count; ++i) {
                 const auto& e = events.items[i];
-                if (e.kind == Kind::serve) server = e.side;
+                if (e.kind == Kind::serve) {
+                    server = e.side;
+                    contacts = 0;
+                }
+                if (e.kind == Kind::paddle) ++contacts;
                 if (e.kind == Kind::point) {
                     REQUIRE(server == 0 || server == 1);
+                    counted += contacts;
+                    const auto& decision = components.rules.lastRally();
+                    REQUIRE(decision.strokes <= contacts);
+                    if (decision.receiverBounce && (!longest.id || longest.returns < decision.returns))
+                        longest = decision;
                     ++served[server];
                     if (e.side == server) ++held[server];
                     else ++received[e.side];
@@ -74,6 +85,16 @@ int main() {
         REQUIRE(state.phase == Phase::match && (games[0] == 3 || games[1] == 3));
         REQUIRE(report.totals().points.total() == rallies);
         REQUIRE(report.winner() == (games[0] == 3 ? match::Player::A : match::Player::B));
+        const auto& stats = report.totals();
+        REQUIRE(stats.strokes <= counted && stats.returns <= stats.strokes);
+        REQUIRE(bool(stats.longest) == bool(longest.id));
+        if (longest.id) {
+            REQUIRE(stats.longest->attempt == longest.id);
+            REQUIRE(stats.longest->begin == longest.begin && stats.longest->end == longest.end);
+            REQUIRE(stats.longest->winner == longest.winner && stats.longest->returns == longest.returns);
+        }
+        std::printf("contacts=%u strokes=%u returns=%u longest=%u\n", counted,
+                    unsigned(stats.strokes), unsigned(stats.returns), longest.returns);
         const auto& gp = report.totals().gamePoints;
         const auto& mp = report.totals().matchPoints;
         REQUIRE(gp.converted.total() == report.games().total());

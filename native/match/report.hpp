@@ -26,7 +26,17 @@ struct Opportunities {
     }
 };
 
+// A replay key, not a copy of the ball trajectory. Intersect with
+// engine history before seeking. Tick zero is a valid beginning.
+struct Exchange {
+    Tick attempt, begin, end;
+    std::uint32_t strokes, returns;
+    Player winner;
+};
+
 struct Statistics {
+    std::optional<Exchange> longest;
+    Tick strokes = 0, returns = 0;
     Opportunities gamePoints{}, matchPoints{};
     Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
     Counts serviceFaults{}, serviceLets{}, warnings{};
@@ -46,6 +56,12 @@ struct Statistics {
         if (r.call != Call::Point) return;
         gamePoints.award(stakes.gamePoint, r.winner);
         matchPoints.award(stakes.matchPoint, r.winner);
+        // Count approved strikes on scored points, including a missed
+        // return. Rank by successful returns, keeping the first tie.
+        strokes += r.strokes;
+        returns += r.returns;
+        if (r.receiverBounce && (!longest || longest->returns < r.returns))
+            longest = Exchange{r.id, r.begin, r.end, r.strokes, r.returns, r.winner};
         points.add(r.winner);
         servicePoints.add(server);
         if (r.winner == server) serviceWon.add(server);

@@ -1096,7 +1096,40 @@ void serviceReport() {
     CHECK(totals.lets == 2 && report.attempts() == 7);
 }
 
+void reportExchanges() {
+    Fixture f;
+    Report<> report(f.rules);
+    auto record = [&] { CHECK(report.record(f.rules)); };
+    auto low = legal;
+    low.riseMm = 159;
+    CHECK(f.serve(low).call == Call::Point);
+    record();
+    CHECK(!report.totals().longest);
+    CHECK(f.land(true).call == Call::Let);
+    record();
+    CHECK(!report.totals().longest);
+    for (int count : {1, 5, 5, 0}) {
+        const auto server = f.server();
+        CHECK(f.land().accepted());
+        auto hitter = other(server);
+        for (int i = 0; i < count; ++i) {
+            CHECK(f.send(A::Strike, hitter).accepted());
+            hitter = other(hitter);
+            CHECK(f.send(A::TopBounce, hitter).accepted());
+        }
+        CHECK(f.send(A::Strike, hitter).accepted());
+        CHECK(f.send(A::Out).call == Call::Point);
+        record();
+    }
+    const auto& s = report.totals();
+    CHECK(s.longest && s.longest->attempt == 4);
+    CHECK(s.longest->returns == 5 && s.longest->strokes == 7);
+    CHECK(s.longest->winner == left && s.longest->begin < s.longest->end);
+    CHECK(s.strokes == 20 && s.returns == 11);
+}
+
 int main() {
+    reportExchanges();
     serviceReport();
     reportGames();
     practiceTotals();
