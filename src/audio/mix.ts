@@ -22,13 +22,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
   }
   // Attenuate dry and wet together so a court mute also silences room tails.
-  const courtInput = ctx.createGain()
   const reverb = ctx.createConvolver()
   reverb.normalize = false
-  const send = ctx.createGain()
-  send.gain.value = 0.31
-  courtInput.connect(channels.court)
-  courtInput.connect(send).connect(reverb).connect(channels.court)
+  reverb.connect(channels.court)
   for (const channel of [channels.court, channels.ui, channels.crowd]) channel.connect(master)
 
   const safety = ctx.createWaveShaper()
@@ -110,18 +106,26 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const source = ctx.createBufferSource()
     const fader = ctx.createGain()
     const stereoPan = ctx.createStereoPanner()
-    const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : courtInput
+    const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
     const variation = next[cue]++ % 5
     source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
     stereoPan.pan.value = pan
     source.connect(fader).connect(stereoPan).connect(channel)
+    // Send before panning. A wall reflection can reach both ears even
+    // when a direct contact is hard to one side of the microphone pair.
+    const send = channel === channels.court ? ctx.createGain() : undefined
+    if (send) {
+      send.gain.value = (sound.room ?? 0.3) * Math.SQRT1_2
+      fader.connect(send).connect(reverb)
+    }
     const release = () => {
       source.onended = null
       source.disconnect()
       fader.disconnect()
       stereoPan.disconnect()
+      send?.disconnect()
       voices.delete(source)
     }
     source.onended = release
@@ -155,7 +159,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       source.stop()
       release()
     }
-    for (const node of [bed, bedGain, courtInput, send, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
 

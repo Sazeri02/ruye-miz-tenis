@@ -132,3 +132,26 @@ export async function silence() {
   }
   return results
 }
+
+// Compare equal-speed centre-line strikes at the two player ends. Measure
+// the direct transient separately from the diffuse tail with crowd disabled.
+export async function depth() {
+  async function at(z: number) {
+    const ctx = new OfflineAudioContext(2, 24000, 48000)
+    const mix = createMix(ctx, ctx.destination, false, { crowd: 0 })
+    const hit = contact({ tick: 0, speed: 14, side: 0, kind: 'paddle', position: { x: 0, y: 1, z } })!
+    mix.play(hit)
+    const data = (await ctx.startRendering()).getChannelData(0)
+    const db = (x: Float32Array) => 10 * Math.log10(x.reduce((s, v) => s + v * v, 0) / x.length)
+    const direct = db(data.subarray(330, 940))
+    const diffuse = db(data.subarray(2800, 8000))
+    mix.dispose()
+    return { direct, diffuse, balance: diffuse - direct }
+  }
+  const near = await at(1.7)
+  const far = await at(-1.7)
+  if (!(near.direct > far.direct && far.balance > near.balance + 3 && far.balance < -15)) {
+    throw new Error(JSON.stringify({ near, far }))
+  }
+  return { near, far }
+}

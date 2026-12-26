@@ -87,3 +87,11 @@ BufferSource connected to a running AudioContext.
    with no browser errors. The audition fixture now groups same-time events
    under one offline suspension and checks the crowd is audible. Next
    separate direct and reflected level falloff across the table.
+8. Equal-speed strikes at z = ±1.70 m had the same reflected-to-direct
+   balance (−25.72 dB) despite a 2.54 dB direct level difference. A separate
+   per-voice room send before the pan now lets both channels receive the
+   room and changes that balance with depth. The Chromium depth() fixture
+   measured −28.28 dB near and −24.50 dB far, preserving direct levels and
+   the 9.57 dB lateral test. The synthetic exchange, saved and live mutes,
+   standalone 16 and composite 21 tests, builds and keyboard serve passed.
+   Next stress tick timing at 25 fps and under uneven render pacing.

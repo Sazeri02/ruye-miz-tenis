@@ -8,6 +8,7 @@ export interface Sound {
   rate: number
   pan: number
   hard: boolean
+  room?: number
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -18,6 +19,8 @@ export function location(p: Vec3) {
   const distance = Math.hypot(p.x, p.y - 1, p.z - 4)
   return {
     pan: clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86),
+    // The diffuse hall return falls off more slowly than the direct path.
+    room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
     level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
   }
 }
@@ -25,9 +28,9 @@ export function location(p: Vec3) {
 export function contact(event: StudioEvent): Sound | undefined {
   const { kind, position, tick, speed } = event
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
-  const { pan, level } = location(position)
+  const { pan, level, room } = location(position)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
-  const base = { tick, pan, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  const base = { tick, pan, room, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
@@ -108,8 +111,8 @@ export class Court {
       if (foot.travel < 0.49 || tick - foot.last < HZ * 0.21) continue
       foot.travel = 0
       foot.last = tick
-      const { level, pan } = location(p)
-      play({ cue: 'shoe', tick, rate: 0.86 + speed * 0.044, pan, hard: false,
+      const { level, pan, room } = location(p)
+      play({ cue: 'shoe', tick, room, rate: 0.86 + speed * 0.044, pan, hard: false,
         gain: level * Math.min(0.176, speed * 0.038) })
     }
   }
