@@ -129,6 +129,20 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     move = neutral();
     resetShot();
   }
+  // Rotation moves the shot grid under captured pointers. Reject the old
+  // gesture without discarding the selected spin or tap-mode placement.
+  const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
+  let horizontal = landscape.matches;
+  function checkLayout() {
+    if (horizontal === landscape.matches) return;
+    horizontal = landscape.matches;
+    if (pressing === null && moving === null) return;
+    input.cancel('touch');
+    moving = null;
+    move = neutral();
+    resetShot();
+  }
+  landscape.addEventListener('change', checkLayout);
   function position(e: PointerEvent) {
     if (e.pointerId === moving) {
       const rect = movePad.getBoundingClientRect();
@@ -158,6 +172,9 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
     }
   }
+  // A queued media query change may arrive after the next pointer event.
+  panel.addEventListener('pointerdown', checkLayout, true);
+  panel.addEventListener('pointerup', checkLayout, true);
   panel.onpointercancel = panel.onlostpointercapture = abort;
   panel.onpointermove = position;
   panel.oncontextmenu = e => e.preventDefault();
@@ -205,5 +222,12 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     shots.append(button);
   }
   sync();
-  return { cancel, dispose() { cancel(); panel.remove(); } };
+  return {
+    cancel,
+    dispose() {
+      landscape.removeEventListener('change', checkLayout);
+      cancel();
+      panel.remove();
+    },
+  };
 }
