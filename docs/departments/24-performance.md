@@ -493,3 +493,16 @@ Chromium 156.0.8078.79, ANGLE Vulkan SwiftShader Subzero, Linux KVM EPYC
 9V74, five visible cores, four-core quota, 16 GB memory limit. No hardware
 GPU, physical pad, mobile silicon or scanout validation. Next isolate the
 cost of shadow casters and direct lighting with identical profiles.
+
+## Cycle 27 | Submitted geometry by pass
+
+Static mesh totals did not separate shadows or reflect actual culling. Added
+an opt-in renderer census around renderBufferDirect. It reads changes in
+Three's existing counters and groups work by scene root and r180 shadow
+target name. Run node tests/perf/passes.mjs separately from timing.
+On main 0b0176b plus #1 a7753ba and #18 32eb579, 960×540 CSS, five draws
+averaged 60 scene calls and 112,680 triangles plus 27 shadow calls and
+66,346 triangles. The two athletes accounted for 63,618 shadow triangles.
+The inspected native browser frame showed both athlete shadows, court
+edges and contact patches. Type checking and the pass attribution test
+passed. Next avoid repeating this geometry during a motionless pause.

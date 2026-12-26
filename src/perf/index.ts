@@ -1,3 +1,4 @@
+import { capturePasses } from './passes';
 import { meshResources } from './resource';
 import { QualityController, presentationAdapter, type PresentationPort, type QualityTier } from './quality';
 export * from './quality';
@@ -202,6 +203,8 @@ export interface PerformanceModule extends StudioModule {
 interface ActiveCapture {
   profiler: FrameProfiler;
   scene: StudioContext['scene'];
+  renderer: StudioContext['renderer'];
+  passes?: ReturnType<typeof capturePasses>;
   manual: boolean;
   window?: FrameProfiler;
 }
@@ -222,6 +225,18 @@ export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, ca
     if (active.window !== windowProfiler) return null;
     active.window = undefined;
     return windowProfiler.report();
+  };
+}
+
+/** Start an opt-in pass census. Stop before taking timing measurements. */
+export function beginPassCapture(canvas: HTMLCanvasElement) {
+  const active = captures.get(canvas);
+  if (!active || active.passes) throw Error('Unregistered canvas or pass capture already active');
+  const stop = active.passes = capturePasses(active.renderer);
+  return () => {
+    if (active.passes !== stop) return null;
+    active.passes = undefined;
+    return stop();
   };
 }
 
@@ -246,7 +261,7 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
-  const active: ActiveCapture = { profiler, scene: ctx.scene, manual: options.manual ?? false };
+  const active: ActiveCapture = { profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false };
   captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
@@ -256,6 +271,8 @@ export function createModule(ctx: StudioContext, options: {
   function interrupt() {
     batchStart = NaN;
     active.window = undefined;
+    active.passes?.();
+    active.passes = undefined;
     profiler.interrupt();
     lastRender = ctx.renderer.info.render.frame;
   }
