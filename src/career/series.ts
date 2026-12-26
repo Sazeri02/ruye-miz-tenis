@@ -9,6 +9,7 @@ export function series(record: RivalRecord) {
   const trigger = button('Head to head · ' + record.wins + '–' + record.losses, () => {
     details.hidden = !details.hidden
     trigger.setAttribute('aria-expanded', String(!details.hidden))
+    if (!details.hidden) section.scrollIntoView({ block: 'nearest' })
   }, 'season-toggle')
   trigger.setAttribute('aria-expanded', 'false')
   details.append(node('p', 'Your record against ' + record.opponent),
@@ -18,7 +19,12 @@ export function series(record: RivalRecord) {
     const result = (match.won ? 'W ' : 'L ') + match.games.join('–')
     row.append(node('span', 'S' + match.season + ' · ' + calendar[match.week - 1]!.name),
       node('b', result))
-    details.append(row, node('small', match.round + (match.card ? ' · ' + match.card.map(g => g.join('–')).join('  ') : '')))
+    details.append(row, node('small', match.round))
+    if (match.card) {
+      const scores = node('small', '', 'series-scores')
+      for (const pair of match.card) scores.append(node('span', pair.join('–')))
+      details.append(scores)
+    }
   }
   section.append(trigger, details)
   return section

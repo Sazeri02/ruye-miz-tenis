@@ -303,3 +303,7 @@ Recent form forgets an opponent after 24 more matches and archive finishes omit 
 ### Seeded opponents pass 6
 
 The fixture now offers the player's series record when the opponent has appeared before. It shows match and game totals plus the three latest tournament stops, including individual games only when recorded. The browser restored a 1–0 series against Ines Valo with 3 games won and none lost. Entering the seeded field replaced Ines with Sol Marin and removed the previous record. Returning to schedule and reloading restored it. Zero overflow at 1060×760 and 320×568. Typecheck and 54 career tests passed. Next check the full record when an opponent has multiple five-game encounters and support controller inspection without losing the launch action.
+
+### Seeded opponents pass 7
+
+Opening three five-game encounters with the controller placed the first detail at y=567.86 on a 568-pixel screen and split an 18–20 game over two lines. Reveal the expanded series immediately and wrap whole game pairs. The repeated controller test put all three cards between y=257.86 and 560.06. All 15 score pairs fit without horizontal overflow and one further directional press reached Play match. Desktop restore and schedule change also passed, along with typecheck and 54 career tests. Next verify the UI against the newly integrated native match and both host return paths.
