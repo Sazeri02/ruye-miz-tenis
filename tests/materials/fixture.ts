@@ -1,3 +1,4 @@
+import { court } from './court';
 import { fabric } from './fabric';
 import { equipment } from './equipment';
 import {
@@ -38,9 +39,20 @@ if (params.has('prepare')) {
   canvas.dataset.slices = JSON.stringify(costs);
 }
 const sphere = new SphereGeometry(0.93, 96, 64);
-let disposePanel: (() => void) | undefined;
+let disposeView: (() => void) | undefined;
 const view = params.get('view') ?? 'swatches';
-if (['gear', 'play', 'replay'].includes(view)) {
+if (view === 'court') {
+  renderer.setSize(960, 540, false);
+  renderer.shadowMap.enabled = true;
+  key.position.set(2, 7, 2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 0.001;
+  rim.intensity = 1.15;
+  disposeView = court(scene, camera, module, params.get('palette') === 'graphite' ? 'graphite' : 'blue');
+} else if (['gear', 'play', 'replay'].includes(view)) {
   renderer.shadowMap.enabled = true;
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -49,7 +61,7 @@ if (['gear', 'play', 'replay'].includes(view)) {
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
 } else if (view === 'fabric') {
-  disposePanel = fabric(scene, camera, module, params.has('paint'));
+  disposeView = fabric(scene, camera, module, params.has('paint'));
 } else surfaces.forEach((surface, i) => {
   const mesh = new Mesh(sphere, materialsFor(scene).get(surface));
   mesh.position.set((i % 5 - 2) * 2.16, i < 5 ? 1.08 : -1.08, 0);
@@ -75,7 +87,7 @@ document.querySelector('output')!.textContent =
   module.quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
 
 window.addEventListener('pagehide', () => {
-  disposePanel?.();
+  disposeView?.();
   module.dispose();
   scene.traverse(child => {
     if (child instanceof Mesh && child.geometry !== sphere) child.geometry.dispose();

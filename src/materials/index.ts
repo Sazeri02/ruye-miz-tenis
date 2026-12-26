@@ -214,3 +214,5 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
   byScene.set(ctx.scene, module);
   return module;
 }
+
+export { courtFinish, courtPalettes, type CourtPalette } from './court';

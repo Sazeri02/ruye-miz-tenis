@@ -259,3 +259,19 @@ it.each([
   expect(explicit.quality).toBe('high');
   explicit.dispose();
 });
+
+it('separates court palettes while reusing the same finish maps and maintaining line contrast', async () => {
+  const { courtFinish } = await import('../../src/materials');
+  const library = createMaterialLibrary();
+  const blue = courtFinish(library);
+  const graphite = courtFinish(library, 'graphite');
+  expect(blue.floor.map).toBe(graphite.floor.map);
+  expect(blue.table.map).toBe(graphite.line.map);
+  expect(blue.table.color.b).toBeGreaterThan(blue.table.color.r);
+  expect(graphite.edge.color.r).toBeGreaterThan(graphite.edge.color.g * 4);
+  for (const palette of [blue, graphite]) {
+    expect(palette.floor.roughness).toBeGreaterThan(0.7);
+    expect(palette.line.color.g).toBeGreaterThan(6 * palette.table.color.g);
+  }
+  library.dispose();
+});
