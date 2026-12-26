@@ -1,0 +1,45 @@
+"""Generated color regions exercise raster analysis. No captures in the checkout."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+from screen import measure
+from test_reference import run_cli
+
+
+def pattern():
+    image = np.zeros((360, 640, 3), dtype=np.uint8)
+    blue = (170, 99, 23)
+    cv2.fillConvexPoly(
+        image, np.int32([[220, 240], [420, 240], [410, 191], [230, 191]]), blue
+    )
+    image[215:217] = 220
+    image[:, 319:322] = 0
+    image[310:350, 20:170] = blue
+    return image
+
+
+class ScreenTest(unittest.TestCase):
+    def test_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "local-only.png"
+            cv2.imwrite(str(file), pattern())
+            text = run_cli("screen.py", file)
+        self.assertNotIn("local-only", text)
+        row = json.loads(text)[0]
+        self.assertEqual(row["status"], "candidate")
+        self.assertAlmostEqual(row["width"], 201 / 640)
+        self.assertEqual(
+            measure(np.zeros((360, 640, 3), dtype=np.uint8))["status"], "missing"
+        )
+        self.assertEqual(
+            measure(pattern().transpose(1, 0, 2))["status"], "other_aspect"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

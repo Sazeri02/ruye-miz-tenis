@@ -1,0 +1,64 @@
+"""Estimate broadside table framing from local cool-court game captures."""
+
+import argparse
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+
+def measure(image):
+    h, w = image.shape[:2]
+    if w / h < 1.35:
+        return {"status": "other_aspect"}
+    hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+    paint = cv2.inRange(hsv, (90, 160, 95), (117, 255, 255))
+    size = max(3, round(w * 0.008)) | 1
+    filled = cv2.morphologyEx(paint, cv2.MORPH_CLOSE, np.ones((size, size), np.uint8))
+    contours, _ = cv2.findContours(filled, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    options = []
+    for c in contours:
+        x, y, width, height = cv2.boundingRect(c)
+        if not (
+            0.10 * w <= width <= 0.7 * w
+            and 0.05 * h <= height <= 0.4 * h
+            and width >= 2 * height
+        ):
+            continue
+        if (
+            abs((x + width / 2) / w - 0.5) > 0.1
+            or abs((y + height / 2) / h - 0.6) > 0.15
+        ):
+            continue
+        if cv2.contourArea(c) < 0.72 * width * height:
+            continue
+        options.append(
+            {
+                "status": "candidate",
+                "width": width / w,
+                "top": y / h,
+                "bottom": (y + height) / h,
+                "center": (x + width / 2) / w,
+            }
+        )
+    if len(options) != 1:
+        return {"status": "ambiguous" if options else "missing"}
+    return options[0]
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("captures", type=Path, nargs="+")
+    args = p.parse_args()
+    results = []
+    for file in args.captures:
+        image = cv2.imdecode(np.fromfile(file, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            raise ValueError("Unreadable capture")
+        results.append(measure(image))
+    print(json.dumps(results, indent=2, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

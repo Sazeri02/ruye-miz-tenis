@@ -247,3 +247,13 @@ with actual skinned meshes. Full silhouettes were larger than the root-based
 estimate by several percentage points. See the comparison report for the
 sample selection and revisions. Next, repeat against merged modules and
 validate the effect of purposeful depth changes on recovery cadence.
+
+## Screen comparison 01 · Read the actual browser image
+
+The requested integrated base cf14115 passes browser entry checks but uses the
+static calibration fallback. In a separate checkout, added pending departmental
+snapshots to that base and built the browser entry with Emscripten 4.0.10.
+The first screen detector found 30.83% blue fill in the staged 960 × 540 view,
+rejected portrait and found no candidate in the fallback. Its generated CLI
+test passed. The inner paint underestimates the projected 31.50% outer edge.
+Next, recover the outer white boundary and exclude attached blue supports.
