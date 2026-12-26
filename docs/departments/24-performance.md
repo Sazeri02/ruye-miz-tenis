@@ -411,3 +411,20 @@ controls and UI. The test alternates keyboard and emulated gamepad, samples
 a dev-server window after each release, then measures retained memory after
 the restart. These timings exclude hardware and display latency. Next verify
 this path against the complete integrated build with all gameplay systems.
+
+## Cycle 22 | Serve release to submitted frame
+
+The prior keyboard probe read data-tick as displayed and stopped at an engine
+event even if a GPU fence blocked that draw. Observe data-presented mutations
+starting before keyup and record the first submission at or beyond the serve.
+Read just the latest local event, without sorting frame history during a trial.
+This measures an upper bound at mutation delivery, excluding GPU and scanout.
+
+Local same-repository preview on architecture 1d85306, engine a7753ba, controls
+37d820c and renderer eb72013, Chromium 156 SwiftShader, 640×360. A 150-sample
+mobile run reduced the buffer to 512×288. P95 submission was 149.7 ms, compared
+with 0.9 ms simulation. At least 1,479 ticks were lost to the catch-up limit.
+With the new probe, PERF_SAMPLES=20 PERF_TARGET=mobile PERF_SERVE=1
+REQUIRE_RALLY=1 node tests/perf/browser.mjs observed the engine accept Space
+at tick 1041 after 2.5 ms. Submission at tick 1060 arrived 21.9 ms later.
+These measurements require unmerged peers. Next compare repeated inputs.

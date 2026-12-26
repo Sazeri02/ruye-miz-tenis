@@ -6,10 +6,8 @@ import assert from 'node:assert/strict';
  */
 export async function measureKeyboardServe(page) {
   const capture = await page.evaluateHandle(async () => {
-    const { readPerformance } = await import('/src/perf/index.ts');
-    const canvas = document.querySelector('#app canvas[data-tick]');
-    const read = () => readPerformance(canvas)?.localServe;
-    const before = read()?.count ?? 0;
+    const { observeServe } = await import('/tests/perf/submission.mjs');
+    const watch = observeServe(document.querySelector('#app canvas[data-tick]'));
     let release;
     let delivery;
     const onRelease = e => {
@@ -20,21 +18,20 @@ export async function measureKeyboardServe(page) {
     window.addEventListener('keyup', onRelease, true);
     return {
       async result() {
-        for (let i = 0; i < 12; i++) {
-          await new Promise(requestAnimationFrame);
-          const event = read();
-          if (event && event.count > before) {
-            return {
-              release, delivery, event, displayedTick: Number(canvas.dataset.tick),
-              queueMs: delivery - release,
-              deliveryToEngineMs: event.timestampMs - delivery,
-              releaseToEngineMs: event.timestampMs - release,
-            };
-          }
-        }
-        return { release, delivery, event: null };
+        const result = await watch.result();
+        if (!result) return { release, delivery, event: null };
+        return {
+          ...result, release, delivery,
+          queueMs: delivery - release,
+          deliveryToEngineMs: result.event.timestampMs - delivery,
+          releaseToEngineMs: result.event.timestampMs - release,
+          releaseToSubmissionMs: result.submittedAt - release,
+        };
       },
-      dispose() { window.removeEventListener('keyup', onRelease, true); },
+      dispose() {
+        window.removeEventListener('keyup', onRelease, true);
+        watch.dispose();
+      },
     };
   });
   try {
@@ -42,8 +39,9 @@ export async function measureKeyboardServe(page) {
     const result = await capture.evaluate(c => c.result());
     console.log('Keyboard serve', result);
     assert.ok(Number.isFinite(result.release), 'Space release did not reach the page');
-    assert.ok(result.event, 'No local serve event within twelve callbacks');
-    assert.ok(result.displayedTick >= result.event.tick);
+    assert.ok(result.event, 'No submitted local serve within twelve callbacks');
+    assert.ok(result.submittedTick >= result.event.tick && result.simulatedTick >= result.submittedTick);
+    assert.ok(result.releaseToSubmissionMs >= result.releaseToEngineMs);
     assert.ok(result.deliveryToEngineMs >= 0, 'Serve event preceded Space release');
     return result;
   } finally {
