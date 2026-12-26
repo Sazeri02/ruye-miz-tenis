@@ -177,14 +177,15 @@ export class PlayerRig {
     if (seek) this.#rest = resting ? 1 : 0
     else this.#rest = Math.max(0, Math.min(1, this.#rest + dt * (resting ? 1 / 0.28 : -1 / 0.235)))
     const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
-    const lean = -0.34 - action.compression * 1.4 + 0.245 * relax
+    this.feet.update(player.position, direction, tick)
+    const { drive, depth, load } = this.feet
+    const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
-      action.shift,
-      0.815 + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055,
+      action.shift + 0.035 * drive,
+      0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
+      0.055 + 0.025 * depth,
     )
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
-    this.feet.update(player.position, direction, tick)
     for (const limb of [this.leftLeg, this.rightLeg]) {
       const offset = this.#target.copy(limb.top.position).applyQuaternion(this.hips.quaternion)
       this.feet.constrain(
@@ -195,7 +196,7 @@ export class PlayerRig {
       )
     }
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
+    this.spine.rotation.set(lean, action.yaw * 0.42, -0.185 * drive, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition

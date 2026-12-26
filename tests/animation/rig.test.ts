@@ -331,3 +331,33 @@ it.each([1, 4, 8, 16])(
     expect(maxAnchorError).toBeLessThan(1e-6)
   },
 )
+
+it('mirrors movement lean, lowers the pelvis and recovers without translating the authoritative root', () => {
+  const { animation, state, frame } = fixture()
+  const a = animation.rigs[0],
+    b = animation.rigs[1]
+  let displacement = 0,
+    minimum = 1,
+    braking = 0
+  for (let tick = 0; tick <= 360; tick++) {
+    const x = 0.65 * (1 - Math.cos(Math.PI * Math.min(1, tick / 180)))
+    for (const side of [0, 1] as const) {
+      const p = state.players[side]
+      p.position.x = side ? -x : x
+      p.paddle.x = p.position.x + (side ? -0.35 : 0.35)
+    }
+    frame(tick)
+    const chest = a.chest.getWorldPosition(new Vector3())
+    const mirrored = b.chest.getWorldPosition(new Vector3())
+    expect(chest.x).toBeCloseTo(-mirrored.x, 6)
+    expect(a.root.position.x).toBe(x)
+    displacement = Math.max(displacement, chest.x - x)
+    minimum = Math.min(minimum, a.hips.position.y)
+    if (tick > 115) braking = Math.min(braking, chest.x - x)
+  }
+  expect(displacement).toBeGreaterThan(0.05)
+  expect(braking).toBeLessThan(-0.025)
+  expect(minimum).toBeLessThan(0.785)
+  expect(a.hips.position.y).toBeGreaterThan(0.81)
+  expect(a.feet.drive).toBeCloseTo(0, 3)
+})

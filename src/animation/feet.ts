@@ -56,6 +56,11 @@ export class Footwork {
   #time = -Infinity
   #vx = 0
   #vz = 0
+  #ax = 0
+  #az = 0
+  drive = 0
+  depth = 0
+  load = 0
   #next = 1
   reset() {
     this.#time = -Infinity
@@ -94,11 +99,26 @@ export class Footwork {
       left.align(root, dir)
       right.align(root, dir)
       this.#vx = this.#vz = 0
+      this.#ax = this.#az = this.drive = this.depth = this.load = 0
       this.#next = 1
     } else if (dt > 0) {
       const mix = 1 - Math.exp(-dt * 44)
+      const vx = this.#vx,
+        vz = this.#vz
       this.#vx += mix * (dx / dt - this.#vx)
       this.#vz += mix * (dz / dt - this.#vz)
+      // Estimate braking from observed momentum. The v1 snapshot does not
+      // carry biomechanics' load fields, so this is a presentation cue.
+      const follow = 1 - Math.exp(-dt * 18)
+      this.#ax += follow * ((this.#vx - vx) / dt - this.#ax)
+      this.#az += follow * ((this.#vz - vz) / dt - this.#az)
+      this.drive = dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax)
+      this.depth = dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az)
+      const effort = Math.min(
+        1,
+        Math.hypot(this.#vx, this.#vz) / 4 + Math.hypot(this.#ax, this.#az) / 38,
+      )
+      this.load += follow * (effort - this.load)
     }
     this.#time = t
     this.#previous.copy(root)
