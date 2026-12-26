@@ -215,6 +215,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     console.info({ trunk, peak, drift, plants })
     expect(state.players[0].position.x).toBeGreaterThan(1)
     expect(trunk).toBeLessThan(40)
+    expect(peak).toBeLessThan(9)
     expect(plants).toBeGreaterThan(300)
     expect(drift).toBeLessThan(1e-5)
     animation.dispose!()

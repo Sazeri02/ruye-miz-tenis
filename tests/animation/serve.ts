@@ -18,13 +18,14 @@ export function serveVariant(id: number, tick: number): InputCommand {
 // The command for step n acts on packet n - 1.
 export function retreat(tick: number): InputCommand {
   const diagonal = tick > 201 && tick <= 302
+  const component = 1 / Math.hypot(1, 1)
   return {
-    moveX: diagonal ? Math.SQRT1_2 : 0,
-    moveZ: diagonal ? Math.SQRT1_2 : tick > 148 && tick <= 364 ? 1 : 0,
+    moveX: diagonal ? component : 0,
+    moveZ: diagonal ? component : tick > 148 && tick <= 364 ? 1 : 0,
     aimX: 0,
     aimZ: 0,
     spin: 0,
-    power: tick === 29 ? 0.2128 : 0,
+    power: tick === 29 ? 0.76 * 0.28 : 0,
     serve: tick === 29,
     swing: false,
   }
