@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import { createServer } from 'vite'
-import { grid } from './gates.mjs'
+import { floors, grid } from './gates.mjs'
 
 export function verify(a,b) {
   const keys=new Set()
@@ -81,5 +81,17 @@ if (process.argv[2] && pathToFileURL(process.argv[1]).href===import.meta.url) {
     } finally {
       await server.close()
     }
+  })
+
+  test('do not cross an impulse or silently discard an invalid free flight',()=>{
+    const after={x:.1,y:1,z:-1,vx:0,vy:1,vz:7,wx:25,wy:0,wz:0}
+    const flight={outcome:'return_miss', net:false, next:{kind:'floor',tick:235},
+      evt:{tick:100,kind:'paddle',side:1,bracket:{after}},
+      crossing:{tick:200,from:[.1,1.41],to:[.1,1.43]}}
+    assert.equal([...floors([flight])][0].split(' ').length,17)
+    assert.deepEqual([...floors([{...flight,next:{kind:'net'}}])],[])
+    for (const bad of [{net:true},{crossing:null},{next:{kind:'floor',tick:190}},
+      {crossing:{...flight.crossing,from:[.1,NaN]}}])
+      assert.throws(()=>[...floors([{...flight,...bad}])])
   })
 }

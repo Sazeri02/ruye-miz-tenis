@@ -787,3 +787,13 @@ returns, including 288/288 at lowest charge and short depth. Three
 Chromium keyboard returns landed. All eight QA matches completed.
 Next, verify the long-return distances against unbroken native flight
 and quantify signed spin on the new joint build.
+
+## Rally diagnosis 09 · Check uninterrupted long-return flight
+
+A linear height crossing alone did not verify contact order. Added
+first-surface export from the command grid with bracket checks.
+All 111 clean floor cases over four builds reproduced in the native
+flight model. Maximum Z refinement was under .067 mm. Main short +X
+median overshoot was 460.5 mm. The revised opponent's remaining miss
+was 6.26 mm long on both engines. Four Node tests passed. Next,
+compare larger scripted QA samples by control pattern.

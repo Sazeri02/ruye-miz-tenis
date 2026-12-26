@@ -121,3 +121,61 @@ charge. Its descending centre crossed y=.780 at about Z=1.376 m,
 Chromium keyboard cases with neutral short, topspin short and held
 backspin deep. Recorded strike → landing ticks were 436 → 532,
 442 → 542 and 399 → 516. Keyboard holds depend on browser scheduling.
+
+### Validate clean long returns
+
+```sh
+g++ -O2 -std=c++17 -I native tools/reference/landing.cpp -o "$PRIVATE/landing"
+node tools/reference/gates.mjs --floor "$PRIVATE/grid.jsonl" | "$PRIVATE/landing" --plane
+```
+
+Replay the actual outgoing state from the end of the receiving tick.
+Only accept a floor event immediately after an isolated receiving blade
+event. Require an unbroken descending bracket and agreement with the
+native first-surface event type, tick and bracket endpoints. Index the
+input by zero-based line number. On all four tested builds the clean
+floor misses crossed the plane within the sidelines and past the end.
+The native sub-tick Z differed from linear interpolation by at most
+.067 mm. The 40 short +X misses on 956c56e had median overshoot
+460.5 mm and the ten neutral +X misses 213.4 mm. Seed 40 with the
+revised opponent overshot by 6.26 mm on both tested engines.
+
+### Matched full matches
+
+Controller columns identify the side-1 built-in opponent and the side-0
+pilot. Rows include all 24 seed and skill pairs. Exclude repeated blade
+points from the last three columns. The counts refer to reaching each
+bounce-qualified hit including service.
+
+| Engine | Opponent | Pilot | Scored | Excluded | Fourth | Fifth | Sixth |
+|---|---|---|---|---|---|---|---|
+|956c56e|956c56e|956c56e|1723|15|1127|1007|745|
+|956c56e|5e761b6|956c56e|1808|2|706|399|156|
+|956c56e|956c56e|5e761b6|1406|4|581|339|125|
+|956c56e|5e761b6|5e761b6|1872|4|871|201|19|
+|956c56e|3ec2936|3ec2936|1766|6|1401|959|797|
+|9ee00e6|3ec2936|3ec2936|1927|11|1544|1129|924|
+
+A separate historical test compiled only native/ai from each revision
+against the same 956c56e native tree. Include that controller's header
+root before the common native headers and link its sources instead of
+the common AI sources. Compare only seeds and skills completed in all
+six builds (956c56e, 792ed10, 27dc945, 1920eb8, 91778d4, 5e761b6).
+Two pairs were omitted from all six. Seed 5 level 1 rejected tick 19230
+under 27dc945 and seed 1 level 0 rejected tick 20574 under 91778d4.
+The speed/height counter policy change from 27dc945 to 1920eb8 raised
+fourth-shot net failures from 80/416 to 296/571 while fifth hits fell
+from 188 to 136. This identifies a regression at the revision level.
+It cannot isolate individual coefficients or compare identical ball
+trajectories once decisions differ.
+
+### Neutral brush
+
+From each build, run `analog.mjs --pressure` then `signs.mjs` as in
+the [service analysis](response.md). On 956c56e the 60 zero-trim
+samples had median +70.47 rad/s of forward-axis-relative topspin.
+With 9ee00e6 and 3ec2936 the median was −.045 rad/s, range −.293
+to −.000007. These tiny negative values count as negative in the
+strict sign check. The separate world X component had magnitude
+below .00004 rad/s. Keep the distinction between numerical sign and
+meaningful underspin. The clip annotations supply no signed axes.
