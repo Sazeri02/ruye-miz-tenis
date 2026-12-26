@@ -1,0 +1,22 @@
+# 13 · Materials
+
+## Using the surfaces
+
+Initialize `createModule(ctx, { quality: 'high', seed: 13 })` from `src/materials` once before building meshes. The module and `materialsFor(ctx.scene)` expose the same `get(surface, tint?)`. For independent previews use `createMaterialLibrary({ quality: 'medium' })`. Dispose the owner at scene teardown. All returned materials and maps are shared within that owner. Clone a material before per-mesh mutations and dispose the clone separately.
+
+```ts
+const library = createModule(ctx, { quality: 'high' })
+const top = new Mesh(new BoxGeometry(TABLE.width, 0.025, TABLE.length), library.get('table'))
+const backhand = library.get('rubber', 0x181719)
+```
+
+- `skin`, `hair`, `eye`, `rubber`, `wood`, `ball`, `table`, `floor`, `textile` and `sweat` use nonmetallic Three.js materials with scene lighting. Supply UVs. Hair and wood grain run along V. The eye assumes a complete SphereGeometry facing local +Z. Use separate meshes for sweat beads.
+- Albedo maps use sRGB. Red height and green roughness share a linear data texture with mipmaps. Procedural fields, palette, patterns and shading choices are original to this module. No downloaded textures, private references, model files or attribution dependencies.
+- Low keeps only the eye texture. Medium adds albedo and roughness. High uses bump mapping and selected physical effects including hair anisotropy and fabric sheen. These are art-directed approximations. No measured skin scattering or optical fluid simulation.
+- Run `npm test -- tests/materials`, `npm run build`, then `npm run dev` and visit `/tests/materials/fixture.html?quality=high` for the three-tier lit WebGL fixture.
+
+## Iteration 1 · baseline 103eb86
+
+The shared baseline had no surface library. Added the ten recipes, scene registration, seeded lazy maps, a WebGL fixture and tests. Seven Vitest checks and the production build passed. Chromium with SwiftShader displayed the root toolchain check (Three r180, 240 Hz). The root did not yet load department modules. In the fixture all ten centre samples differed from the background at each tier, with ten draws and 1 / 17 / 17 uploaded textures. Base-level CPU texture bytes were 16,384 / 278,528 / 1,114,112. No shader errors. This is a functional check, not a hardware performance measurement.
+
+The magnified iris showed stair steps and the droplet appeared milky. Next, refine optical detail in close shots and validate under moving lights.

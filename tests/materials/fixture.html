@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>Material reference under arena lights</title>
+<style>
+  body { margin: 0; background: #141920; color: #ddd; font: 16px system-ui }
+  main { width: min(100%, 1100px); margin: 3vh auto }
+  canvas { width: 100%; display: block }
+  section { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; line-height: 2 }
+  a { color: #b4e9ee; margin-right: 1em }
+</style>
+<main>
+  <nav><a href="?quality=low">Low</a><a href="?quality=medium">Medium</a><a href="?quality=high">High</a></nav>
+  <section id="top"></section>
+  <canvas></canvas>
+  <section id="bottom"></section>
+  <output></output>
+</main>
+<script type="module" src="./fixture.ts"></script>
+</html>

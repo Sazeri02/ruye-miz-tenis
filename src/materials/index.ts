@@ -1,0 +1,150 @@
+import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation } from 'three';
+import { bakeSurface, type Surface } from './procedural';
+
+export type { Surface };
+export type MaterialQuality = 'low' | 'medium' | 'high';
+export interface MaterialOptions {
+  quality?: MaterialQuality;
+  seed?: number;
+}
+
+interface Recipe {
+  color: number;
+  roughness: number;
+  bump: number;
+  repeat: readonly [number, number];
+}
+
+// Repeat counts assume a unit UV island covering the object. Table and floor
+// defaults correspond to 1.525 x 2.74 and 7 x 14 metre playing surfaces.
+const recipes: Record<Surface, Recipe> = {
+  skin:    { color: 0xc68560, roughness: 0.60, bump: 0.19, repeat: [6, 4] },
+  hair:    { color: 0x372720, roughness: 0.52, bump: 0.22, repeat: [5, 1] },
+  eye:     { color: 0xffffff, roughness: 0.18, bump: 0,    repeat: [1, 1] },
+  rubber:  { color: 0xbf1626, roughness: 0.59, bump: 0.06, repeat: [4, 4] },
+  wood:    { color: 0xe0af72, roughness: 0.55, bump: 0.12, repeat: [2, 1] },
+  ball:    { color: 0xf9f7ef, roughness: 0.46, bump: 0.02, repeat: [2, 1] },
+  table:   { color: 0x174e72, roughness: 0.67, bump: 0.03, repeat: [14, 25] },
+  floor:   { color: 0x963b48, roughness: 0.72, bump: 0.09, repeat: [20, 40] },
+  textile: { color: 0x2467af, roughness: 0.91, bump: 0.24, repeat: [20, 16] },
+  sweat:   { color: 0xf4fcff, roughness: 0.09, bump: 0,    repeat: [1, 1] },
+};
+
+export const surfaces = Object.freeze(Object.keys(recipes) as Surface[]);
+
+function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
+  switch (kind) {
+    case 'skin':
+      material.ior = 1.4;
+      material.clearcoat = 0.09;
+      material.clearcoatRoughness = 0.31;
+      break;
+    case 'hair':
+      material.anisotropy = 0.66;
+      material.anisotropyRotation = Math.PI / 2;
+      break;
+    case 'eye':
+      material.ior = 1.376;
+      material.clearcoat = 0.45;
+      material.clearcoatRoughness = 0.08;
+      break;
+    case 'textile':
+      material.sheen = 0.32;
+      material.sheenColor.copy(material.color).lerp(new Color(0xffffff), 0.25);
+      material.sheenRoughness = 0.76;
+      break;
+    case 'sweat':
+      material.ior = 1.333;
+      material.clearcoat = 0.75;
+      material.clearcoatRoughness = 0.045;
+      break;
+  }
+}
+
+/** One library per scene. Returned materials and maps are borrowed and shared until disposal. */
+export function createMaterialLibrary({ quality = 'medium', seed = 13 }: MaterialOptions = {}) {
+  const materials = new Map<string, MeshStandardMaterial>();
+  const textures = new Map<Surface, ReturnType<typeof bakeSurface>>();
+  let disposed = false;
+
+  function get(kind: Surface, tint?: ColorRepresentation): MeshStandardMaterial {
+    if (disposed) throw new Error('Material library disposed');
+    const recipe = recipes[kind];
+    const color = new Color(tint ?? recipe.color);
+    const key = kind + '/' + color.getHexString();
+    const cached = materials.get(key);
+    if (cached) return cached;
+
+    const physical = quality === 'high' && ['hair', 'skin', 'eye', 'textile', 'sweat'].includes(kind);
+    const material = physical ? new MeshPhysicalMaterial() : new MeshStandardMaterial();
+    material.name = key;
+    material.color.copy(color);
+    material.roughness = recipe.roughness;
+    if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material);
+
+    if (kind === 'sweat') {
+      // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
+      material.transparent = true;
+      material.opacity = 0.32;
+      material.depthWrite = false;
+    } else if (quality !== 'low' || kind === 'eye') {
+      let maps = textures.get(kind);
+      if (!maps) {
+        const size = quality === 'high' ? 128 : 64;
+        maps = bakeSurface(kind, size, seed, recipe.repeat);
+        textures.set(kind, maps);
+      }
+      material.map = maps.map;
+      material.roughnessMap = maps.relief;
+      if (quality === 'high') {
+        material.bumpMap = maps.relief;
+        material.bumpScale = recipe.bump;
+      }
+    }
+    materials.set(key, material);
+    return material;
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    for (const material of materials.values()) material.dispose();
+    for (const { map, relief } of textures.values()) {
+      map.dispose();
+      relief?.dispose();
+    }
+    materials.clear();
+    textures.clear();
+  }
+
+  return { get, dispose, quality };
+}
+
+export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
+
+import type { Scene } from 'three';
+import type { StudioContext, StudioModule } from '../contracts';
+
+const byScene = new WeakMap<Scene, MaterialLibrary>();
+
+/** Allows consumers to request materials before the first rendered frame. */
+export function materialsFor(scene: Scene): MaterialLibrary {
+  const library = byScene.get(scene);
+  if (!library) throw new Error('Initialize the materials module before requesting scene materials');
+  return library;
+}
+
+export function createModule(ctx: StudioContext, options: MaterialOptions = {}): StudioModule & MaterialLibrary {
+  if (byScene.has(ctx.scene)) throw new Error('Materials already initialized for this scene');
+  const quality = ctx.renderer.capabilities.maxTextureSize >= 4096 ? 'high' : 'medium';
+  const library = createMaterialLibrary({ quality, ...options });
+  const module = {
+    ...library,
+    dispose() {
+      if (byScene.get(ctx.scene) === module) byScene.delete(ctx.scene);
+      library.dispose();
+    },
+  };
+  byScene.set(ctx.scene, module);
+  return module;
+}
