@@ -27,6 +27,7 @@ export interface CareerModule extends StudioModule {
   readonly active: CareerMatch | null
   readonly status: StorageStatus
   readonly scoringError: string | null
+  readonly hasDraw: boolean
   retryStorage(): StorageStatus
   backup(): string
   recover(encoded: string): void
@@ -127,6 +128,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     get state() { return save?.state ?? null },
     get active() { return active },
     get status() { return status },
+    get hasDraw() { return !!save?.draw },
     get scoringError() { return scoringError },
     retryStorage() {
       ensureMounted()
@@ -171,6 +173,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     },
     beginMatch() {
       ensureMounted()
+      if (save?.draw) throw new Error('Resume your saved draw first')
       const fixture = save && nextMatch(save.state)
       if (!fixture || active) throw new Error('Fixture unavailable')
       scoringError = null
@@ -260,9 +263,13 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     instances.get(ctx.root)?.dispose?.()
     instances.set(ctx.root, module)
     if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) {
-      desk = mountCareerDesk(ctx.root, module, () => {
+      desk = mountCareerDesk(ctx.root, module, prepared => {
         const host = careerHost(ctx.root)
-        return host ? launchCareerMatch(ctx.root, host) : module.beginMatch()
+        if (host) return launchCareerMatch(ctx.root, host, prepared)
+        if (!prepared) return module.beginMatch()
+        prepared.begin()
+        if (!module.active) throw new Error('Fixture interrupted')
+        return module.active
       })
     }
   }

@@ -90,3 +90,17 @@ export async function prepareAppearance<T>(career: CareerModule, observer: Obser
 }
 
 export type PreparedAppearance = Awaited<ReturnType<typeof prepareAppearance>>
+
+interface RegisteredDraw extends DrawAdapter<unknown> {
+  tournamentModule(root: HTMLElement): Observer | undefined
+}
+
+// The application installs this module before career. Reuse its exact observer
+// instance. Neither a stripped-down host nor an exhibition starts a worker.
+const peers = import.meta.glob<RegisteredDraw>('../tournament/index.ts', { eager: true })
+export function drawService(root: HTMLElement, career: CareerModule) {
+  const peer = peers['../tournament/index.ts']
+  const observer = peer?.tournamentModule?.(root)
+  if (!peer?.createWorkerTable || !peer.advanceToPlayer || !peer.Tournament || !observer) return
+  return (signal: AbortSignal) => prepareAppearance(career, observer, peer, signal)
+}

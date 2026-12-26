@@ -201,3 +201,9 @@ The fixture contract existed without a way for the desk to request a shared rese
 The exhibition restart could replay a completed fixture under the wrong seed. The career-specific HUD now accepts pause only, consistent with the tournament host. A compact on-air title retains the event and uses QF or SF where needed. The full round remains on CareerMatch.
 
 Type checking and 44 career tests passed. The installer fixture on the 3D arena measured the 900×600 label width against its actual contents and showed River Open · QF without clipping. Inspected the pause menu with no restart and the 390×844 portrait view after Resume. Both retained Sia Noor and Ines Valo and a single scoreboard. Next, make the registered tournament bracket playable and recoverable directly from the desk.
+
+### Shared launch pass 6
+
+The player desk could not select a seeded bracket or return to it after a win. Added Enter seeded draw and Resume draw, cancellable worker preparation, and a guard against replacing an active bracket with the schedule. The regular schedule remains available before entering, including builds without the tournament module.
+
+44 career tests passed. In the 390×844 Chromium fixture with architecture 6f7fb10, tournament aca13d9, engine a7753ba and AI 32eb579, `node tests/career/seeded.mjs` launched the registered observer from the desk and fed it the results of a second accelerated gameplay WASM instance. Sia defeated Lina Chen 11–8, 11–9, 11–5. Inspected the quarterfinal and the resumed semifinal after reload, which showed Hana Kiri and 88 energy. A separate run on eb70eca lost in five games and advanced the week. Next, test uninterrupted keyboard play through the attached host and handle interrupted resets.
