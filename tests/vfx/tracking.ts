@@ -17,13 +17,15 @@ export function tracking() {
   scene.add(key, new HemisphereLight(0xa2cbff, 0x443333, 1.5), ball);
   const gl = renderer.getContext();
   const row = new Uint8Array(480 * 4);
-  const shots = ['hold', 'track', 'pan', 'lateral', 'cut'] as const;
+  const shots = ['hold', 'track', 'pan', 'lateral', 'cut', 'clip'] as const;
   const stats: Array<{ shot: string; draws: number; width: number }> = [];
   try {
     for (const shot of shots) {
       fx.reset();
       velocity.x = shot === 'hold' ? 0 : 6;
       for (let step = 0; step < 3; step++) {
+        camera.near = shot === 'clip' && step === 2 ? 0.12 : 0.01;
+        camera.updateProjectionMatrix();
         position.x = (step - 2) * velocity.x / 120;
         ball.position.copy(position);
         camera.position.set(shot === 'track' ? position.x : 0, 1, 0.48);
@@ -40,8 +42,8 @@ export function tracking() {
       const width = row.filter((value, i) => i % 4 === 0 && value > 23).length;
       const draws = renderer.info.render.calls;
       stats.push({ shot, draws, width });
-      const blur = (shot === 'lateral' || shot === 'cut') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (draws !== (blur ? 2 : 1) || width < 55 ||
+      const blur = (shot === 'lateral' || shot === 'cut' || shot === 'clip') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if ((shot === 'clip' && width !== stats.find(s => s.shot === 'lateral')?.width) || draws !== (blur ? 2 : 1) || width < 55 ||
         (blur ? width <= stats[0].width : width !== stats[0].width)) throw new Error(JSON.stringify(stats));
     }
     return stats;

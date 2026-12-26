@@ -3,7 +3,7 @@ import type { Motion } from './exposure';
 
 function pose() {
   return {
-    time: -Infinity, view: new Matrix4(), eye: new Vector3(), front: new Vector3(),
+    time: -Infinity, view: new Matrix4(), projection: new Matrix4(), eye: new Vector3(), front: new Vector3(),
     camera: undefined as PerspectiveCamera | undefined,
   };
 }
@@ -28,14 +28,21 @@ export function createCameraMotion() {
     current.camera = camera;
     current.eye.setFromMatrixPosition(camera.matrixWorld);
     current.front.setFromMatrixColumn(camera.matrixWorld, 2);
-    current.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    current.view.copy(camera.matrixWorldInverse);
+    current.projection.copy(camera.projectionMatrix);
     const dt = now - previous.time;
     velocity.copy(ball.velocity);
     if (camera !== previous.camera || dt <= 0 || dt > 0.05 ||
         previous.eye.distanceToSquared(current.eye) >= 0.16 ||
-        previous.front.dot(current.front) <= 0.97 || current.view.equals(previous.view)) return velocity;
-    prior.copy(ball.position).addScaledVector(velocity, -dt)
-      .applyMatrix4(previous.view).unproject(camera);
+        previous.front.dot(current.front) <= 0.97 ||
+        (current.view.equals(previous.view) && current.projection.equals(previous.projection))) return velocity;
+    // Reconstruct only X and Y from the two perspective projections.
+    // Keeping view-space Z in metres avoids a false impulse when near/far change.
+    const from = previous.projection.elements, to = current.projection.elements;
+    prior.copy(ball.position).addScaledVector(velocity, -dt).applyMatrix4(previous.view);
+    prior.x = (prior.x * from[0] + prior.z * (from[8] - to[8])) / to[0];
+    prior.y = (prior.y * from[5] + prior.z * (from[9] - to[9])) / to[5];
+    prior.applyMatrix4(camera.matrixWorld);
     return velocity.copy(ball.position).sub(prior).multiplyScalar(1 / dt);
   }
   return { sample, reset };
