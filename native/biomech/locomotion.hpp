@@ -18,6 +18,8 @@ struct Motion {
   double stepPhase{};      // [0, 1) within one support interval
   double balance{1};      // 0..1 control available to the stroke
   double rightLoad{.5};   // anatomical right, including on the far side
+  double forefootLoad{.56}; // toe-side fraction of vertical support when grounded
+  double forwardShift{};    // shoulder-centre displacement toward net (m)
   double compression{};   // metres below neutral pelvis height
   double stanceWidth{.57}; // target separation of foot centres in metres
   int plantTicks{};        // loaded stance retained through a crossover stop

@@ -223,3 +223,19 @@ the cycle 13 overlay release, 7,200 live samples and 7,200 replay seeks
 passed. Chromium tested 380 sideline ticks down to Z = 0.55 m and X =
 1.0025 m. Next, check whether a short forward step and a braking step
 produce distinguishable forefoot loading.
+
+## Forward balance
+
+### 1 · Short in/out step
+
+At b49c072 the reach extent after 20 ticks differed by only 0.2 mm between
+opposite 55% depth commands. The qualitative short-step and forward-lean
+observation motivates a separate longitudinal transfer model. Estimate
+forefoot loading from signed velocity and acceleration, delay shoulder
+travel and shift the geometric reach origin. At 55 ticks forward extent
+is 0.9901 m versus 0.9212 m on retreat. Forefoot share transitions from
+0.4567 at initial push to 0.8263 under braking. Reverse and mirrored
+samples pass, and neutral recovery is within 0.1 mm by tick 192. Values
+are model responses. GCC, Node WASM, the cycle 13 overlay release, 7,200
+live and replay samples each, and Chromium D/W/A/S passed. Next, check
+the response to rapid direction changes and braking under a short stroke.

@@ -242,6 +242,16 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double bias = supportBias(m, s) + strokeBias(m);
   const double load = std::clamp(.5 + bias - s * .40 * m.acceleration.x / drive, .06, .94);
   if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
+  // A short step toward the table carries the shoulders over the toes.
+  // At braking, pressure moves forward before the torso settles back.
+  if (!m.airborne) {
+    const double forward = -s * m.velocity.z / toward;
+    const double pressure = std::clamp(.56 + .24 * forward + .22 * s * m.acceleration.z / braking,
+                                       .18, .94);
+    m.forefootLoad += (pressure - m.forefootLoad) * Dt / .042;
+    const double shift = .078 * forward + .038 * (m.forefootLoad - .56);
+    m.forwardShift += (std::clamp(shift, -.055, .08) - m.forwardShift) * Dt / .057;
+  }
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
                                     - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
@@ -270,7 +280,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
-  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift, p.z - s * .15};
+  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift,
+                    p.z - s * (.15 + m.forwardShift)};
   const double dx = requested.x - center.x;
   const double dy = requested.y - center.y;
   const double dz = requested.z - center.z;

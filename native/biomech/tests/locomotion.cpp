@@ -227,6 +227,31 @@ void splitFlight() {
   }
 }
 
+void longitudinalLoad() {
+  for (double axis : {-.55, .55}) {
+    Motion a{}, b{};
+    auto near = athlete(2.25), far = athlete(-2.25);
+    double push = 0, plant = 0;
+    for (int i = 1; i <= 192; ++i) {
+      const double z = i <= 55 ? axis : 0.;
+      step(a, near, 0, {0, z});
+      step(b, far, 1, {0, -z});
+      assert(a.forwardShift == b.forwardShift && a.forefootLoad == b.forefootLoad);
+      assert(a.forefootLoad > 0 && a.forefootLoad < 1);
+      if (i == 20) push = a.forefootLoad;
+      if (i == 55) {
+        const auto projected = reach(a, near, 0, {0, 1.1, near.position.z - 1.4});
+        const double extent = near.position.z - projected.closest.z;
+        assert(axis < 0 ? extent > .98 : extent < .94);
+      }
+      if (i == 75) plant = a.forefootLoad;
+    }
+    assert(axis < 0 ? plant - push > .3 : push - plant > .3);
+    assert(std::abs(a.forwardShift) < .0001 && std::abs(a.forefootLoad - .56) < .0001);
+    std::printf("depth axis %.2f, toe load %.4f to %.4f\n", axis, push, plant);
+  }
+}
+
 void plantedStroke() {
   for (bool service : {false, true}) {
     auto right = athlete(), left = athlete(), far = athlete(-2);
@@ -403,6 +428,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  longitudinalLoad();
   plantedStroke();
   retreatAndPlant();
   midStepReplay();
