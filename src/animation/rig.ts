@@ -235,7 +235,7 @@ export class PlayerRig {
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw
-    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * turn)
+    this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive, 'YXZ')

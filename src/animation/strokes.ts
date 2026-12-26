@@ -35,11 +35,12 @@ export class Motion {
   stroke: Stroke = 'forehand'
   impact = -Infinity
   yaw = 0
+  pelvis = 0
   shift = 0
   compression = 0
   elevation = 0
   toss = 0
-  #previous = [0, 0, 0, 0, 0]
+  #previous = [0, 0, 0, 0, 0, 0]
   #transition = -Infinity
   #commandImpact = -Infinity
   #confirmed = false
@@ -90,6 +91,7 @@ export class Motion {
     this.#previous[2] = this.compression
     this.#previous[3] = this.elevation
     this.#previous[4] = this.toss
+    this.#previous[5] = this.pelvis
     this.#blendDuration = impactTick > nowTick && impactTick - nowTick < 0.1 * HZ ? 0.089 : 0.055
     this.stroke = stroke
     this.impact = impactTick
@@ -154,6 +156,13 @@ export class Motion {
     const blend = ease((tick - this.#transition) / (this.#blendDuration * HZ))
     const from = this.#previous
     this.yaw = from[0] * (1 - blend) + (wind * load + unwind * release) * blend
+    // Start the uncoil at the same loaded stance, driving the pelvis
+    // through neutral first. Ease out before the shoulder finishes.
+    const driveEnd = finish * 0.52
+    const drive = ease((t + peak) / (peak + driveEnd))
+    const unload = 1 - ease((t - driveEnd) / (end - driveEnd))
+    const pelvis = wind * preload * (1 - drive) + unwind * drive * unload
+    this.pelvis = from[5] * (1 - blend) + pelvis * blend
     this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
     this.compression = from[2] * (1 - blend) + sink * (load + 0.17 * release) * blend
     this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend

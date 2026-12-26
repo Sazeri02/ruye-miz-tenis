@@ -33,3 +33,29 @@ it.each(Object.keys(strokes) as Stroke[])(
     }
   },
 )
+
+it.each(Object.keys(strokes) as Stroke[])(
+  'starts the %s turn from the hips without leaving a residual twist',
+  (shot) => {
+    const { state, frame, animation } = fixture()
+    const rig = animation.rigs[0]
+    const direction = shot === 'backhand' ? -1 : 1
+    const along = (right: typeof rig.rightArm, left: typeof rig.leftArm) =>
+      direction *
+      (left.top.getWorldPosition(new Vector3()).z - right.top.getWorldPosition(new Vector3()).z)
+    let hips = 0,
+      shoulders = 0
+    animation.cue(0, shot, HZ, 0)
+    for (let i = 0; i <= 2 * HZ; i++) {
+      swing(state.players[0], shot, i)
+      frame(i)
+      if (i < HZ * (1 - strokes[shot][1])) continue
+      if (!hips && along(rig.rightLeg, rig.leftLeg) > 0) hips = i
+      if (!shoulders && along(rig.rightArm, rig.leftArm) > 0) shoulders = i
+    }
+    expect(hips).toBeGreaterThan(0)
+    expect(shoulders - hips).toBeGreaterThanOrEqual(2)
+    expect(shoulders - hips).toBeLessThanOrEqual(9)
+    expect(rig.motion.pelvis).toBe(0)
+  },
+)
