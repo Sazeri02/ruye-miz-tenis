@@ -18,7 +18,8 @@ int main() {
         engine::initialize(state, components, seed);
         match::Report<> report(components.rules);
         int games[2]{}, points[2]{};
-        unsigned rallies = 0;
+        unsigned rallies = 0, served[2]{}, held[2]{}, received[2]{};
+        int server = -1;
         bool between = false;
         while (state.tick < 300000 && state.phase != Phase::match) {
             InputCommand command{};
@@ -35,7 +36,13 @@ int main() {
             }
             for (int i = 0; i < events.count; ++i) {
                 const auto& e = events.items[i];
+                if (e.kind == Kind::serve) server = e.side;
                 if (e.kind == Kind::point) {
+                    REQUIRE(server == 0 || server == 1);
+                    ++served[server];
+                    if (e.side == server) ++held[server];
+                    else ++received[e.side];
+                    server = -1;
                     ++points[e.side];
                     ++rallies;
                 }
@@ -50,6 +57,10 @@ int main() {
                 if (e.kind == Kind::match) REQUIRE(games[e.side] == 3);
             }
             for (int side : {0, 1}) {
+                const auto player = static_cast<match::Player>(side);
+                REQUIRE(report.totals().servicePoints.get(player) == served[side]);
+                REQUIRE(report.totals().serviceWon.get(player) == held[side]);
+                REQUIRE(report.totals().receiveWon.get(player) == received[side]);
                 REQUIRE(state.games[side] == games[side]);
                 REQUIRE(state.score[side] == points[side]);
             }
@@ -62,6 +73,8 @@ int main() {
         REQUIRE(state.phase == Phase::match && (games[0] == 3 || games[1] == 3));
         REQUIRE(report.totals().points.total() == rallies);
         REQUIRE(report.winner() == (games[0] == 3 ? match::Player::A : match::Player::B));
+        std::printf("served=%u/%u held=%u/%u received=%u/%u\n",
+                    served[0], served[1], held[0], held[1], received[0], received[1]);
         std::printf("seed=%u ticks=%u points=%u games=%d-%d\n",
                     seed, state.tick, rallies, games[0], games[1]);
     }

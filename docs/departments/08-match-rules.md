@@ -396,3 +396,11 @@ practice mode and supply targets before players can access it through UI.
    Integration used engine 017e181, AI b0991fd, ball 0dbbb40, paddle
    4bb2915 and biomechanics 6b0e1d7. Next, separate service from receive
    points and check service lets and faults.
+
+2. The server at the award can differ from the one who served.
+   Track service and receive wins from the opening identity. Separate
+   service faults from first warnings, lets and through-net returns.
+   Comparison with independent serve and point events gave 66 service
+   wins and 66 receiving wins across four matches in both builds.
+   This no-swing control saw only player B win. Both suites passed
+   1,327,043 checks. Next, exercise live swings and match-point saves.

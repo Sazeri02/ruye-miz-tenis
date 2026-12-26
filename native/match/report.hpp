@@ -15,10 +15,40 @@ struct Counts {
 };
 
 struct Statistics {
-    Counts points{};
+    Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
+    Counts serviceFaults{}, serviceLets{}, warnings{};
+    Tick lets = 0;
 
     void include(const Replay& r) {
-        if (r.call == Call::Point) points.add(r.winner);
+        const Player server = r.before.server;
+        if (r.call == Call::Warning) {
+            warnings.add(server);
+            return;
+        }
+        if (r.call == Call::Let) {
+            ++lets;
+            if (r.reason == Reason::NetServe) serviceLets.add(server);
+            return;
+        }
+        if (r.call != Call::Point) return;
+        points.add(r.winner);
+        servicePoints.add(server);
+        if (r.winner == server) serviceWon.add(server);
+        else receiveWon.add(r.winner);
+        // A through-net return is not a service fault. Other player
+        // sanctions (e.g. touching the net) are separate rulings.
+        switch (r.reason) {
+        case Reason::ThroughNet:
+            if (r.receiverBounce) break;
+            [[fallthrough]];
+        case Reason::BadPalm: case Reason::TossLow: case Reason::TossDirection:
+        case Reason::TossSpin: case Reason::TossPosition: case Reason::Hidden:
+        case Reason::FreeArm: case Reason::NotFalling: case Reason::Doubtful:
+        case Reason::MissedToss: case Reason::BadServe:
+            serviceFaults.add(server);
+            break;
+        default: break;
+        }
     }
 };
 

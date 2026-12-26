@@ -1041,7 +1041,41 @@ void reportGames() {
     CHECK(gap.record(saved.rules) && gap.record(different.rules));
 }
 
+void serviceReport() {
+    Fixture f;
+    Report<> report(f.rules);
+    auto record = [&] { CHECK(report.record(f.rules)); };
+    CHECK(f.land(true).call == Call::Let);
+    record();
+    auto toss = legal;
+    toss.doubtful = true;
+    CHECK(f.serve(toss).call == Call::Warning);
+    record();
+    CHECK(f.serve(toss).call == Call::Point);
+    record();
+    CHECK(f.serve().accepted());
+    CHECK(f.send(A::ThroughNet).call == Call::Point);
+    record();
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(f.send(A::ThroughNet).call == Call::Point);
+    record();
+    f.point(left);
+    record();
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(f.send(A::Interrupt).call == Call::Let);
+    record();
+    const auto& totals = report.totals();
+    CHECK(totals.servicePoints.a == 2 && totals.servicePoints.b == 2);
+    CHECK(totals.serviceWon.a == 0 && totals.serviceWon.b == 1);
+    CHECK(totals.receiveWon.a == 1 && totals.receiveWon.b == 2);
+    CHECK(totals.serviceFaults.a == 2 && totals.serviceFaults.b == 0);
+    CHECK(totals.serviceLets.a == 1 && totals.warnings.a == 1);
+    CHECK(totals.lets == 2 && report.attempts() == 7);
+}
+
 int main() {
+    serviceReport();
     reportGames();
     practiceTotals();
     targets();
