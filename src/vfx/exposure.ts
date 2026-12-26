@@ -15,11 +15,12 @@ const maxTravel = 0.026;
 export function createExposure() {
   const motion = createCameraMotion();
   const displacement = new Vector3();
+  const response = { value: 1 };
   const centre = new Vector3();
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), travel: { value: displacement }, radius: { value: radius } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), response, travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -75,7 +76,7 @@ export function createExposure() {
         #endif
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
-      uniform float radius;
+      uniform float radius, response;
       varying vec3 viewRay, centre, movement;
       void main() {
         vec3 ray = normalize(viewRay);
@@ -104,7 +105,7 @@ export function createExposure() {
         float farWeight = 0.5 - max(abs(start), abs(end)) / span;
         float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
         vec3 n = normalize(ray * front - centre - movement * t);
-        gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage);
+        gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage * response);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -125,6 +126,9 @@ export function createExposure() {
     displacement.set(v.x, v.y, v.z).multiplyScalar(shutterSeconds * Math.min(1, playbackRate));
     const distance = displacement.length();
     if (distance < 0.003 || !Number.isFinite(distance + mesh.position.lengthSq())) return;
+    // A replay speed ramp can cross the shutter cutoff in a single tick.
+    // Fade over 1.5 mm of travel instead of introducing a hard fringe.
+    response.value = MathUtils.smoothstep(distance, 0.003, 0.0045);
     let travel = Math.min(distance, maxTravel);
     // Avoid submitting an invisible mesh for balls moving towards the lens
     // or covering less than a pixel during the exposure. No frame history,
@@ -145,8 +149,9 @@ export function createExposure() {
       const y = direction.y + centre.y * direction.z / depth;
       const span = Math.hypot(x, y) * travel;
       const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
-      if (pixels < 0.9) return;
+      response.value *= MathUtils.smoothstep(pixels, 0.9, 1.35);
     }
+    if (response.value < 0.005) return;
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }

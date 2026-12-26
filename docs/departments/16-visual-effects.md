@@ -155,3 +155,9 @@ A compact/full alternation on character 72cdf5e moved the indexed beads an avera
 ## Cycle 10 · Single-bead onset
 
 Although the first sweat appeared gradually, each later drop arrived at its full radius. Checked adjacent ticks at 701, 819, 935, 1051 and 1335. The largest one-tick change was 15 levels. Only the newest instance now grows in place. Each tested transition peaked at one level, no samples crossed the three-level threshold and a repeated frame exactly reproduced the radius. Inspected the 6→7 bead frame. Thirteen tests, TypeScript and the court-lighting portrait probe passed in both motion modes. In a separate cycle 9 match trial the app maintained the rally through widths 960, 730, 814, 390 and 960 before the point cut at 1280. Next repeat release and browser validation on the new integrating main.
+
+# Ball readability and impacts · fourth review
+
+## Cycle 1 · Slow-motion onset
+
+With the live match-ball mesh, the overhead lighting module, tournament court and broadcast rig, a 2.399→2.401 m/s step in the contact view changed 43 samples at a peak of 36 red-channel levels. Smoothly fade the shutter over 1.5 mm of travel and 0.45 projected pixels. The step now changes zero samples. At 2.6 m/s the peak is three and at 9.6 m/s it stays at 52. Inspected the 640×360 contact view and checked sideline, wide, approach, contact and follow angles. Fourteen tests and TypeScript passed. Next remove exposure crossing through the tabletop immediately before and after a bounce.

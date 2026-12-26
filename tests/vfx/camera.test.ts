@@ -117,3 +117,18 @@ it('tracks across a slower cadence but drops stale and discontinuous samples', (
   expect(shutter.visible).toBe(false);
   fx.dispose!();
 });
+
+it('brings up shutter coverage continuously at the slow-motion threshold', () => {
+  const camera = new PerspectiveCamera(25, 16 / 9, 0.01, 30);
+  camera.position.set(0, 1, 0.48);
+  const { scene, velocity, fx, render } = fixture(undefined, camera, { height: 360 } as HTMLCanvasElement);
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  const strength = () => mesh.visible ? mesh.material.uniforms.response.value : 0;
+  velocity.x = 9.6;
+  for (const [rate, expected] of [[0.2499, 0], [0.2501, 0], [0.3125, 0.5], [0.375, 1]]) {
+    fx.replay(rate);
+    render(1);
+    expect(strength()).toBeCloseTo(expected, 5);
+  }
+  fx.dispose!();
+});
