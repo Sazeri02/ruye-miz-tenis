@@ -260,3 +260,16 @@ On the cycle 1 candidate the opening case and both window tests passed. The new 
 The simulation harness alone did not verify that the released pose reached the browser. With WASM built, run `npm run dev`, then `node tests/qa/contact.cjs http://127.0.0.1:5173/` with the same browser setup as the other QA checks. The script drives deterministic commands in place of device sampling, seed 2 and synthetic frame timestamps through the real app loop. It preserves all engine outputs and waits for the target presentation, including GPU backpressure. Use the separate controls tests for device coverage.
 
 On the cycle 1 candidate the deep return failed in Chromium twice at displayed tick 581. The bound hand missed the handle by 139.553 mm, 8.204 CSS px in the 640×360 view. The image showed the left athlete reaching down beside the table with the ball beneath it. The numeric metric uses the palm joint and handle anchor, not the visible outline. Next, compare source IK with retargeted palm and confirm the newer animation on exactly the same inputs.
+
+### 4 · Isolate animation and retargeting
+
+Changed module order to match application startup and independently measured source RightHand to grip, source to bound palm and bound palm to grip. At tick 581 on the cycle 1 candidate the source missed by 139.553 mm with less than 0.001 mm of transfer error. This isolates the miss upstream of mesh retargeting. Replacing only animation `f27b800` with `bd9e90e387f202fda99897007704f9b25aed0594` on the original 25-head checkpoint (engine `9d2f01a`, same WASM bytes) fixed the earlier 78.05 mm failure at tick 568 on all three screen sizes.
+
+On main `cf14115` with PRs 30, 29, 28, 27, 26, 24, 22, 21, 18, 15, 12, 8, 5, 4, 2, 1 in order:
+
+```
+7f57b6347c 4bb2915193 f819f45e6c 190e7f9ae3 496c648d28 1dc9a72e24 9667abddcd bd9e90e387
+dba684e631 8894352bac 2d269897eb 6124c9ecb5 881bf30f1a 8bcf6153de 78b2554f12 e7eff58f54
+```
+
+The base candidate passed 396 default tests, native, release and browser pause/restart. With this QA revision all six focused tests passed. The deep return still reached the same low blade at 581 with the ball under the table, before floor contact at 584. The rendered 640×360 view showed the athlete leaning farther forward and the hand at the paddle. All three errors measured below 0.001 mm at tick 581. Next, retain this case when an engine change alters the rally and verify both sides independently.

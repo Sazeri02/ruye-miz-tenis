@@ -50,7 +50,7 @@ verify.each(scenarios)('real release projects players, grips and table · $name'
     const scene = new Scene()
     const camera = new PerspectiveCamera(34, width / height, .04, 120)
     const context = { scene, camera } as StudioContext
-    const parts = await Promise.all(['characters', 'animation', 'broadcast'].map(name =>
+    const parts = await Promise.all(['animation', 'characters', 'broadcast'].map(name =>
       modules['../../src/' + name + '/index.ts']()))
     const active = parts.map(part => part.createModule(context))
     const point = new Vector3()
@@ -59,6 +59,7 @@ verify.each(scenarios)('real release projects players, grips and table · $name'
     let samples = 0, maxGripError = 0, maxScreen = 0, minBallPixels = Infinity
     const misses: Windows[] = [[], []]
     let worst = ''
+    let maxSourceError = 0, maxTransferError = 0
     let projectedBallFrames = 0
     let minTableWidth = Infinity, maxTableWidth = 0
     let minTableY = 1, maxTableY = 0
@@ -87,6 +88,10 @@ verify.each(scenarios)('real release projects players, grips and table · $name'
           const paddle = scene.getObjectByName('Match paddle ' + side)!
           const desired = paddle.localToWorld(point.set(0, -.13, 0))
           const hand = root.getObjectByName('rightHand')!.getWorldPosition(new Vector3())
+          const control = scene.getObjectByName('studio.animation.' + side)!
+            .getObjectByName('RightHand')!.getWorldPosition(new Vector3())
+          maxSourceError = Math.max(maxSourceError, control.distanceTo(desired))
+          maxTransferError = Math.max(maxTransferError, control.distanceTo(hand))
           const error = desired.distanceTo(hand)
           recordMiss(misses[side], state.tick, stride, error)
           if (error > maxGripError) {
@@ -119,12 +124,14 @@ verify.each(scenarios)('real release projects players, grips and table · $name'
       }
       console.log(JSON.stringify({ name: scenario.name, hz: HZ / stride, misses }))
       console.log({ width, height, samples, projectedBallFrames, minBallPixels, maxScreen,
-        maxGripError, worst, minTableWidth, maxTableWidth, minTableY, maxTableY })
+        maxGripError, maxSourceError, maxTransferError, worst, minTableWidth, maxTableWidth, minTableY, maxTableY })
       expect(samples).toBeGreaterThan(10)
       expect(projectedBallFrames).toBeGreaterThan(0)
       expect(minBallPixels).toBeGreaterThan(1)
       expect(maxScreen).toBeLessThan(1)
-      if (maxGripError >= gripLimit) {
+      expect(maxTransferError, 'source to character palm drift').toBeLessThan(gripLimit)
+      expect(Number.isFinite(maxSourceError)).toBe(true)
+      if (maxGripError >= gripLimit || maxSourceError >= gripLimit) {
         failures.push(width + 'px at ' + HZ / stride + ' Hz grip error ' + maxGripError + ' m ' + worst)
       }
     } finally {

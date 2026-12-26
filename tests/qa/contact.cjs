@@ -53,9 +53,12 @@ async function sample(page, tick) {
       return [(1 + v.x) * canvas.clientWidth / 2, (1 - v.y) * canvas.clientHeight / 2];
     };
     const hand = scene.getObjectByName('athlete-0').getObjectByName('rightHand').getWorldPosition(vec.clone());
+    const control = scene.getObjectByName('studio.animation.0').getObjectByName('RightHand')
+      .getWorldPosition(vec.clone());
     const grip = scene.getObjectByName('Match paddle 0').localToWorld(vec.set(0, -.13, 0));
     const [hx, hy] = screen(hand), [gx, gy] = screen(grip);
     return { tick: Number(canvas.dataset.presented), hand: hand.toArray(), grip: grip.toArray(),
+      controlMm: control.distanceTo(grip) * 1000, transferMm: control.distanceTo(hand) * 1000,
       errorMm: hand.distanceTo(grip) * 1000, gapPx: Math.hypot(hx - gx, hy - gy) };
   });
 }
@@ -73,6 +76,8 @@ async function run() {
     console.log(JSON.stringify(result));
     assert.deepEqual(errors, []);
     assert.equal(result.tick, 581);
+    assert.ok(result.transferMm < 20, 'character palm drifts from control joint');
+    assert.ok(result.controlMm < 20, 'control joint misses grip');
     assert.ok(result.errorMm < 20, 'near grip exceeds 20 mm');
   } finally {
     await browser.close();
