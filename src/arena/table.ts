@@ -66,8 +66,8 @@ function makeNet(p: Parts) {
     p.box(
       'fabric',
       0x233246,
-      [s * (sleeve - binding / 2), H + TABLE.netHeight / 2, 0],
-      [binding, TABLE.netHeight, 0.002],
+      [s * (sleeve - binding / 2), H + (TABLE.netHeight - tape + 0.001) / 2, 0],
+      [binding, TABLE.netHeight - tape + 0.001, 0.0018],
     )
     p.solid(
       'round',

@@ -295,3 +295,9 @@ Measured the thread contribution by toggling only that batch in a close → broa
 The post close-up showed an unshaped white rectangular tape. Replaced it with a 23-station swept section. The material now wraps over a rounded crown and tapers down to the two-sided hem, with end caps normal-separated from the length of fabric. The highest point remains at 0.9125 m.
 
 Inspected the new #tape view at roughly 10 cm from the cloth, and the compact entry. Height measures 15 mm and maximum thickness 3.18 mm. Typecheck, 27 tests and all six cuts passed. The broadside adds 80 triangles and remains at 42 calls. The post's dark sleeve protrudes through the crown in the close-up and the surface still reads as plastic. Next, tuck in the sleeve and finish both seam rows.
+
+## Net hardware 06 · Cloth finish
+
+The crown showed a sliver of dark post sleeve and the cloth lacked surface relief at replay distance. Tucked the sleeve under the tape, added two 2.5 mm lockstitch rows and a fine weave, fading the two details independently with screen footprint.
+
+Inspected the stitched #tape close-up and 640×360 graphite game. The tape meets the post cleanly and the stitches disappear at broadcast distance. Typecheck and 27 tests passed with identical pixels on six camera cuts. Graphite broadside submitted 67,676 of 248,418 triangles in 42 draws. Next, validate the integrated scene against the current main cameras and profile spectator geometry.

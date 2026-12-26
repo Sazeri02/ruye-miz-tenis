@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial } from 'three'
 
 // Straight tensioned cable, two cloth returns and a lower folded hem.
 // Profile samples are millimetres relative to the middle of the tape.
@@ -60,4 +60,44 @@ export function binding() {
   geometry.setIndex(idx)
   geometry.computeVertexNormals()
   return geometry
+}
+
+// Two lockstitch rows at replay distance. Suppress the fine weave and then
+// the stitches independently when their repeat is below the pixel footprint.
+export function tapeCloth() {
+  const cloth = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
+  cloth.name = 'arena/binding'
+  cloth.onBeforeCompile = (shader) => {
+    const varying = 'varying vec2 tapeMM;\n'
+    shader.vertexShader =
+      varying +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      tapeMM=1000.0*position.xy*vec2(length(instanceMatrix[0].xyz),1.0);
+    `,
+      )
+    shader.fragmentShader =
+      varying +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec2 footprint=fwidth(tapeMM);
+      float pitch=2.5;
+      float x=abs(fract(tapeMM.x/pitch+0.5)-0.5)*pitch;
+      float y=min(abs(tapeMM.y-3.24),abs(tapeMM.y+4.95));
+      float tooth=length(vec2(max(0.0,x-0.69),y));
+      float aa=clamp(0.5*max(footprint.x,footprint.y),0.025,0.3);
+      float row=1.0-smoothstep(0.21-aa,0.21+aa,tooth);
+      float groove=1.0-smoothstep(0.31-aa,0.31+aa,tooth);
+      float detail=1.0-smoothstep(0.28,0.83,max(footprint.x,footprint.y));
+      float weave=cos(14.28*tapeMM.x)*cos(14.28*tapeMM.y);
+      float threads=1.0-smoothstep(0.09,0.2,max(footprint.x,footprint.y));
+      diffuseColor.rgb*=1.0+detail*(0.43*row-0.31*groove)+threads*0.072*weave;
+    `,
+      )
+  }
+  return cloth
 }
