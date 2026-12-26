@@ -47,6 +47,12 @@ try {
       assert(frames[0].textures > frames[1].textures)
       assert.deepEqual(frames.slice(0, 2), frames.slice(2))
     }
+    if (data.torso) {
+      const [first, clear, last] = JSON.parse(data.torso)
+      assert.deepEqual(first, last)
+      assert(luma(clear) - luma(first) > 4)
+      console.log('torso', data.torso)
+    }
     console.log(width, view, data.stripe || data.wide || data.meter)
     if (process.env.CAPTURE) {
       const suffix = view.replace(/[^a-zA-Z0-9-]/g, '-')
@@ -91,6 +97,7 @@ try {
     const { ball, table } = await sample(960, 'play&render=' + profile)
     assert(luma(ball) > luma(table) + 65)
   }
+  await sample(640, 'torso')
   await sample(960, 'switch')
   await sample(960, 'restore')
   assert.deepEqual(errors, [])

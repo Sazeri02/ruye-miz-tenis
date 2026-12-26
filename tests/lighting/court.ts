@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, HalfFloatType, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
+  Bone, BoxGeometry, Color, Group, HalfFloatType, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
   SphereGeometry, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
@@ -207,4 +207,19 @@ if (mode === 'restore') {
     }
   })
   ext.loseContext()
+}
+if (mode === 'torso') {
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const chest = new Bone()
+  chest.name = 'chest'
+  chest.position.set(0, 1.4, 2)
+  actor.add(chest)
+  scene.add(actor)
+  const values = [0, 1, 0].map(offset => {
+    actor.position.x = offset
+    present()
+    return sample(-0.4125, 0, 2.5)
+  })
+  canvas.dataset.torso = JSON.stringify(values)
 }

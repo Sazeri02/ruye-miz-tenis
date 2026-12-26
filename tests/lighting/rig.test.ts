@@ -74,7 +74,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.getIndex()?.count).toBe(54)
+    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 78 : 54)
     rig.dispose!()
   }
 })
@@ -358,4 +358,29 @@ it('releases only owned GPU resources on loss and removes the listener on teardo
   events.dispatchEvent(new Event('webglcontextlost'))
   expect(releases).toBe(2)
   expect(scene.environment).toBe(borrowed)
+})
+
+it('projects the posed chest away from the overhead key only for an unmapped athlete', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const bone = new Bone()
+  bone.name = 'chest'
+  actor.add(bone)
+  scene.add(actor)
+  bone.position.set(0, 1.4, 2)
+  scene.updateMatrixWorld()
+  const contacts = soleContacts()
+  contacts.sample(scene)
+  const chest = contacts.bodies[1]
+  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.y).toBeCloseTo(2.5)
+  expect(chest.z).toBeCloseTo(1.25)
+  expect(chest.w).toBeCloseTo(0.1)
+  actor.visible = false
+  contacts.sample(scene)
+  expect(chest.length()).toBe(0)
+  actor.visible = true
+  contacts.sample(scene, true)
+  expect(chest.length()).toBe(0)
 })
