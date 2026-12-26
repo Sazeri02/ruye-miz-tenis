@@ -72,9 +72,13 @@ async function boot() {
       else if (name === 'lighting') modules.push(fallbackLights(ctx))
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
-    connectPresentation(monitor, presenter)
+    const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    function present() {
+      applyBudget?.()
+      screen.present()
+    }
     let lost = false
     function resume() {
       cancelAnimationFrame(raf)
@@ -84,7 +88,7 @@ async function boot() {
     function draw(now: number) {
       try {
         const result = loop.advance(now)
-        if (pacer.present(screen.present)) canvas.dataset.presented = String(result.tick)
+        if (pacer.present(present)) canvas.dataset.presented = String(result.tick)
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {

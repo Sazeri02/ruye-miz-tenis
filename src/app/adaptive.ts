@@ -17,9 +17,17 @@ export function connectPresentation(monitor?: Monitor, presenter?: Adjustable) {
   const profile = presenter.stats?.().tier
   const ceiling = profile === 'low' ? 1280 * 720 :
     profile === 'high' ? 2560 * 1440 : 1920 * 1080
+  let pending: PixelBudget | undefined
   monitor.bindPresentation({
     configure({ maxPixels, resolutionScale }) {
-      presenter.configure?.({ maxPixels: Math.min(maxPixels, ceiling), resolutionScale })
+      pending = { maxPixels: Math.min(maxPixels, ceiling), resolutionScale }
     }
   })
+  // setDrawingBufferSize clears the canvas. Never resize during update-only
+  // callbacks, while a prior frame is still in flight.
+  return () => {
+    if (!pending) return
+    presenter.configure?.(pending)
+    pending = undefined
+  }
 }
