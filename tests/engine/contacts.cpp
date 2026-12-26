@@ -85,6 +85,15 @@ int main() {
             state.phase = Phase::rally;
             state.ball = {{0, .84, sign*.024}, {0, 0, -sign*30}, {}};
             state.players[side].paddle = {0, .84, sign*gap*.001};
+            auto candidate = state;
+            ++candidate.tick;
+            engine::PaddleApproach incoming;
+            Events contacts{};
+            assert(engine::contacts(state, candidate, contacts, &incoming));
+            if (gap <= 56) {
+                // Opposite of the direction at the beginning of the tick.
+                assert(sign*incoming.velocity[1].z > 3);
+            }
             assert(engine::tick(state, components, {}, events));
             assert(events.count == (gap == 52 ? 3 : gap == 56 ? 2 : 1));
             assert(events.items[0].kind == Kind::net);
@@ -126,6 +135,28 @@ int main() {
     assert(events.count == 2 && events.items[0].kind == Kind::paddle);
     assert(events.items[1].kind == Kind::point && events.items[1].side == 1);
     assert(rules.lastRally().reason == match::Reason::Obstruction);
+    // Near the sideline a rising ball can pass its apex before an
+    // attempted volley. Report the incoming segment at the blade.
+    for (double upward : {.01, .04}) {
+        engine::initialize(state, components, 1);
+        components = afterBounce;
+        state.tick = 200;
+        state.phase = Phase::rally;
+        state.players[0].position.x = .46;
+        state.players[0].paddle = {.77, 1, 1.34};
+        state.ball = {{.77, 1, 1.22}, {0, upward, 30}, {}};
+        assert(engine::tick(state, components, {}, events));
+        assert(events.count == 2 && events.items[0].kind == Kind::paddle);
+        assert(events.items[1].kind == Kind::point);
+        if (upward == .01) {
+            assert(events.items[1].side == 1);
+            assert(rules.lastRally().reason == match::Reason::Obstruction);
+        } else {
+            assert(events.items[1].side == 0);
+            assert(rules.lastRally().reason == match::Reason::BadServe);
+        }
+    }
+    std::puts("contact: before and after apex credited using velocity at the blade");
     std::puts("contact: out-of-bounds serve and over-table obstruction credited correctly");
 #endif
 #endif

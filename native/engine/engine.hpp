@@ -4,6 +4,7 @@
 #include "engine/clock.hpp"
 #include "engine/history.hpp"
 #include "engine/components.hpp"
+#include <type_traits>
 
 namespace tt::engine {
 
@@ -14,7 +15,13 @@ InputCommand sanitize(InputCommand input) noexcept;
 bool valid(const Snapshot& state) noexcept;
 bool valid_events(const Events&, std::uint32_t tick) noexcept;
 bool rally(const Snapshot&, Snapshot&, Components&, Events&) noexcept;
-bool contacts(const Snapshot& start, Snapshot& end, Events&) noexcept;
+// Transient velocity before each paddle hit, keyed by its event slot.
+// No change to the public event packet or the persistent checkpoint.
+struct PaddleApproach {
+    Vec3 velocity[std::extent_v<decltype(Events::items)>]{};
+};
+bool contacts(const Snapshot& start, Snapshot& end, Events&,
+              PaddleApproach* approach = nullptr) noexcept;
 Quat blend_rotation(Quat a, Quat b, double alpha) noexcept;
 Snapshot interpolate(const Snapshot& previous, const Snapshot& now, double alpha) noexcept;
 

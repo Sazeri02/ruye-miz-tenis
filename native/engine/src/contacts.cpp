@@ -15,7 +15,8 @@ namespace tt::engine {
 // time from that new state. No department receives the same elapsed time twice.
 // Work on the world's private candidate so an exhausted solver can abort it.
 bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot& end,
-              [[maybe_unused]] Events& events) noexcept {
+              [[maybe_unused]] Events& events,
+              [[maybe_unused]] PaddleApproach* approach) noexcept {
 #ifdef TT_ENGINE_PADDLE
     const auto capacity = static_cast<int>(std::size(events.items));
     if (events.count < 0 || events.count > capacity) return false;
@@ -56,6 +57,10 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             continue;
         }
         if (earliest.time < 0 || earliest.time > remaining || events.count == capacity) return false;
+        // Start from the most recent response, even if several impacts
+        // share this tick. Only the selected blade needs an umpire sample.
+        if (approach)
+            approach->velocity[events.count] = ball::flight(end.ball, earliest.time).velocity;
         events.items[events.count++] = paddle::apply(end.ball, earliest, actor, end.tick);
         elapsed += earliest.time;
     }

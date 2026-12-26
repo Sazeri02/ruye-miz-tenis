@@ -300,3 +300,20 @@ The eight QA release grip/view tests passed. Native and WASM matched all
 and reset passed, Space served at 160 and a point followed at 656. Depth
 ordering held for 45 serve and 22 return pairs. Next, preserve pre-impact
 velocity through the rules handoff instead of using the tick's start.
+
+## Cycle 16 — velocity immediately before the strike
+
+At x = 0.77 m and y = 1 m, both 0.01 and 0.04 m/s initial upward
+velocities gave the receiver a point on contact before the serve bounce.
+The slower ball had passed its apex before the blade. Capture the selected
+paddle's incoming velocity from the ball solver using the elapsed time
+since the previous impact. Use this transient value for the existing
+rules adapter's trajectory classification. The v1 wire format is unchanged.
+
+The original regression failed on side attribution. The slower ball now
+yields obstruction, the faster one bad serve. Mirrored net cases also
+validate the sign of the incoming velocity after reversal. On cycle 15
+peers both targets completed 348,938 ticks, 541 points, 48 games. Parity
+was exact across 2,400 frames and eight QA grip/view tests passed.
+Chromium reached 176/448, Space served at 156 and point at 652. Next,
+improve return clearance and measure independent shot timing samples.

@@ -139,7 +139,8 @@ void returns(Components& c, Snapshot& s) {
     }
 }
 
-bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out) {
+bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out,
+           const PaddleApproach& incoming) {
     // The flight adapter ends at the tick boundary. Publish the terminal
     // sample at the floor crossing, without inventing a rebound.
     if (s.ball.position.y < ball::radius && start.ball.position.y > ball::radius) {
@@ -162,7 +163,7 @@ bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out) {
         // contacts just outside the table. Project onto the closest point
         // of the playing surface using the pre-impact velocity.
         const auto p = event.position;
-        const auto v = start.ball.velocity;
+        const auto v = incoming.velocity[i];
         const double approach = (std::clamp(p.x, -ball::halfWidth, ball::halfWidth)-p.x)*v.x
             + (ball::tableY-p.y)*v.y
             + (std::clamp(p.z, -ball::halfLength, ball::halfLength)-p.z)*v.z;
@@ -212,9 +213,10 @@ bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexc
     if (!c.rules.live()) return contacts(start, s, out);
     if (s.tick - c.releaseTick <= 103) service_pose(c, s);
     else returns(c, s);
-    if (!contacts(start, s, out)) return false;
+    PaddleApproach incoming;
+    if (!contacts(start, s, out, &incoming)) return false;
     if (c.toss && !c.toss->sample(s.tick, match::courtBall(c.rules, s.ball, view), true, true)) return false;
-    return judge(start, c, s, out);
+    return judge(start, c, s, out, incoming);
 }
 
 } // namespace tt::engine
