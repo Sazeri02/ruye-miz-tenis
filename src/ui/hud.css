@@ -441,3 +441,53 @@
 .tt-career-summary:has(~ .tt-hud .tt-menu[open]) { visibility: hidden; }
 .tt-rewards bdi { font-weight: 750; overflow-wrap: anywhere; }
 .tt-rewards span { white-space: nowrap; }
+
+/* Keep the entry shortcut discoverable until the first exhibition serve. */
+.tt-launch-label { display: none; }
+@media (min-width: 560px) and (not (any-pointer: coarse)) {
+  .tt-hud .tt-open:has(.tt-launch-label:not([hidden])) {
+    width: auto;
+    grid-template-columns: auto auto;
+    gap: .75em;
+    padding-inline: .9em;
+  }
+  .tt-launch-label {
+    display: block;
+    font-size: .82em;
+    font-weight: 700;
+    letter-spacing: .015em;
+  }
+}
+
+.tt-registration { display: grid; gap: .6em; font-weight: 700; }
+.tt-registration input {
+  min-height: 44px;
+  width: 100%;
+  padding: .5em .7em;
+  background: #0f2035;
+  color: var(--ice);
+  font: 600 max(1em, 16px) system-ui;
+  border-radius: .3em;
+  border: 1px solid #839bb1;
+  user-select: text;
+}
+.tt-registration input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+.tt-registration > span { font-weight: 500; color: #c5d5e7; }
+.tt-registration input[aria-invalid=true] + [role=alert] { color: #ffb59b; }
+/* Keep the field and both choices above an on-screen keyboard. */
+@media (max-width: 519px) and (max-height: 390px) {
+  .tt-menu[data-page=registration] .tt-kicker { display: none; }
+  .tt-menu[data-page=registration] h2 { font-size: 1.45em; }
+  .tt-menu[data-page=registration] .tt-body { margin-block: .6em; }
+  .tt-menu[data-page=registration] .tt-actions { grid-template-columns: 1fr 1fr; }
+  .tt-registration { gap: .45em; }
+  .tt-registration > span { font-size: .88em; }
+}
+
+@media (max-width: 519px) and (max-height: 390px) {
+  .tt-menu[data-page=registration] .tt-profile { grid-column: 1 / -1; }
+}
+@media (max-width: 519px) and (max-height: 312px) {
+  .tt-menu[data-page=registration]:has(.tt-profile) h2 { display: none; }
+  .tt-menu[data-page=registration] .tt-actions { gap: .5em; }
+}
