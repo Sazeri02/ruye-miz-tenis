@@ -10,6 +10,19 @@ inline Player occupant(const Match& rules, double z) {
     return z >= 0 ? rules.score().nearEnd : other(rules.score().nearEnd);
 }
 
+// V1 follows A at +Z. A fixed court view keeps +Z at the original end.
+// A half turn about Y changes the court coordinates but never player IDs.
+enum class View { FixedCourt, FollowA };
+inline Vec3 courtVector(const Match& rules, Vec3 v, View view) {
+    if (view == View::FollowA && rules.score().nearEnd == Player::B)
+        return {-v.x, v.y, -v.z};
+    return v;
+}
+inline BallState courtBall(const Match& rules, BallState b, View view) {
+    return {courtVector(rules, b.position, view), courtVector(rules, b.velocity, view),
+            courtVector(rules, b.spin, view)};
+}
+
 // Publish once after every accepted event. Always updates the snapshot. If the
 // event buffer lacks room, append nothing and return false. Never replay input.
 bool publish(const Match&, const Decision&, Snapshot&, Events&);
@@ -29,6 +42,7 @@ enum class Flight { Unknown, TowardsSurface, AwayFromSurface };
 // Transactional: on error rules, snapshot and event buffer are all unchanged.
 // Kind::serve is the intentional toss, Kind::paddle the subsequent strike.
 TickResult consumeContacts(Match&, Snapshot&, Events&, const Toss* service = nullptr,
-                           Flight preBounce = Flight::Unknown) noexcept;
+                           Flight preBounce = Flight::Unknown,
+                           View view = View::FixedCourt) noexcept;
 
 } // namespace tt::match

@@ -150,3 +150,19 @@ node build/match/test.cjs
    The browser test requires the integrated app, UI selectors, Playwright
    Core and Chromium. Architecture's desktop/mobile entry checks also passed.
    Next, inspect near/far projections across game and deciding-end transitions.
+
+8. With engine cb1ad35 the first game changed from 0–1 to 1–0 at tick 8,985
+   of seed 0. The court rotated while input owners stayed fixed. Engine
+   5343ce6 corrected the typed path. Our optional batch interface now accepts
+   View::FollowA for the player-relative v1 input frame. The default
+   View::FixedCourt preserves absolute observations. Use courtBall for
+   toss tracking when starting in FollowA. Never rotate twice.
+   Both builds passed 1,260,091 checks. The competition.cpp fixture compared
+   every public tick with independently counted award events. Using 5343ce6
+   and the remaining cycle 7 peers, seeds 0–3 completed in 26,580, 26,772,
+   26,722 and 26,618 ticks. All four no-swing contests correctly ended 0–3
+   after 33 points. Native and Wasm traces matched. Release, desktop/mobile
+   entry and keyboard tests passed. An AI return now changed the two keyboard
+   scores to 0–1 and 0–2. Run competition.cpp with C++17 and all native
+   department source units except the contracts bridge. Next, ensure npm
+   test actually executes the rules suite on the seed branch.

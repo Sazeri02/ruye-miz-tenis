@@ -535,7 +535,45 @@ void replayTiming() {
     CHECK(zero.currentRally().serviceStrike.has_value() && zero.currentRally().serviceStrike == 0);
 }
 
+void playerView() {
+    Fixture f({3});
+    for (int i = 0; i < 11; ++i) f.point(right);
+    CHECK(f.send(A::NextGame).changedEnds);
+    CHECK(f.server() == right && f.rules.score().nearEnd == right);
+
+    const tt::BallState launch{{-.2, 1, -1.54}, {.1, 2.2, 0}, {2, 3, 4}};
+    const auto venue = courtBall(f.rules, launch, View::FollowA);
+    CHECK(venue.position.z == 1.54 && venue.position.x == 0.2);
+    CHECK(venue.velocity.x == -.1 && venue.velocity.y == 2.2);
+    CHECK(venue.spin.x == -2 && venue.spin.y == 3 && venue.spin.z == -4);
+    CHECK(courtBall(f.rules, venue, View::FollowA).position.z == launch.position.z);
+    TossTracker tracker(f.rules.score(), 1, venue, {true, true, true, true});
+    Toss observed{};
+    CHECK(tracker.read(observed) && observed.behindEnd);
+
+    for (auto view : {View::FixedCourt, View::FollowA}) {
+        auto candidate = f.rules;
+        tt::Snapshot state{};
+        state.tick = f.tick + 1;
+        tt::Events events{};
+        const auto z = view == View::FollowA ? -0.5 : 0.5;
+        auto add = [&](tt::Kind kind, int side, double depth) {
+            events.items[events.count++] = {state.tick, kind, side, {0, 0.78, depth}, 3};
+        };
+        add(tt::Kind::serve, 1, z);
+        add(tt::Kind::paddle, 1, z);
+        add(tt::Kind::table, 1, z);
+        add(tt::Kind::table, 0, -z);
+        add(tt::Kind::floor, 0, -z);
+        const auto result = consumeContacts(candidate, state, events, &legal, Flight::Unknown, view);
+        CHECK(result.ok() && result.last.winner == right);
+        CHECK(state.games[0] == 0 && state.games[1] == 1 && state.score[1] == 1);
+        CHECK(events.items[5].side == 1 && events.items[2].position.z == z);
+    }
+}
+
 int main() {
+    playerView();
     replayTiming();
     volleys();
     calls();

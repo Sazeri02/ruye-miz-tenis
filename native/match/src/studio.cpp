@@ -38,7 +38,7 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
 }
 
 TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
-                           const Toss* service, Flight preBounce) noexcept {
+                           const Toss* service, Flight preBounce, View view) noexcept {
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)))
         return {Status::BadContact};
     if (events.count == 0) return {Status::Ok};
@@ -55,6 +55,7 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
         // The first decisive contact wins. Further same-tick physics events
         // belong to the dead ball and may never advance the next point.
         if (last.rallyEnded()) continue;
+        const auto position = courtVector(candidate, raw.position, view);
         Event event{raw.tick, Action::Out, static_cast<Player>(raw.side)};
         switch (raw.kind) {
         case Kind::serve:
@@ -72,9 +73,9 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
                 // Leave a radius of uncertainty around the table boundaries.
                 constexpr double radius = 0.02;
                 const double endZ = event.player == candidate.score().nearEnd
-                    ? raw.position.z : -raw.position.z;
-                const bool above = raw.position.y > 0.76 + radius &&
-                    std::abs(raw.position.x) <= 0.7625 - radius &&
+                    ? position.z : -position.z;
+                const bool above = position.y > 0.76 + radius &&
+                    std::abs(position.x) <= 0.7625 - radius &&
                     std::abs(endZ) <= 1.37 - radius;
                 if (endZ > 1.37 + radius) event.action = Action::Out;
                 else if (above || preBounce == Flight::TowardsSurface)
@@ -85,8 +86,8 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
             }
             break;
         case Kind::table:
-            event.action = raw.position.y > 0.76 ? Action::TopBounce : Action::Out;
-            event.player = occupant(candidate, raw.position.z);
+            event.action = position.y > 0.76 ? Action::TopBounce : Action::Out;
+            event.player = occupant(candidate, position.z);
             break;
         case Kind::net: event.action = Action::Net; break;
         case Kind::floor: event.action = Action::Out; break;
