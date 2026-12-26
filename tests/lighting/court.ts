@@ -16,6 +16,10 @@ const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
 camera.position.set(1.2, 3.55, 7.6)
 camera.lookAt(0, 0.73, 0)
 const mode = new URLSearchParams(location.search).get('view')
+if (mode === 'floor') {
+  camera.position.set(0, 0.45, 3.9)
+  camera.lookAt(0, 0.3, 0)
+}
 if (mode === 'ceiling') {
   camera.position.set(0, 1.4, 6)
   camera.lookAt(0, 6, 0)
@@ -77,5 +81,5 @@ const sample = (x: number, y: number, z: number) => {
 }
 canvas.dataset.meter = JSON.stringify(mode === 'meter'
   ? [-0.6, 0, 0.6].flatMap(x => [-1.2, -0.68, 0.68, 1.2].map(z => sample(x, top + 0.01, z)))
-  : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85) })
+  : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85), floor: [0, 0.35, 0.8, 1, 1.3].map(x => sample(x, 0, 0.36)) })
 canvas.dataset.shadow = String(renderer.shadowMap.enabled)

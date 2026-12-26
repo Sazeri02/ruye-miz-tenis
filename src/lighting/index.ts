@@ -17,7 +17,7 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   const rig = new Group()
   rig.name = 'Tournament lighting'
   const releaseCeiling = hangCeiling(rig)
-  const contacts = contactShadows(rig)
+  const contacts = contactShadows(rig, quality === 'low')
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
     output: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
@@ -45,7 +45,8 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   key.shadow.camera.far = 18
   key.shadow.bias = -0.00012
   key.shadow.normalBias = 0.003
-  key.shadow.radius = 2.5 * size / 1024
+  key.shadow.radius = 1.45 * size / 1024
+  key.shadow.intensity = 0.68
   // Compensate the missing diffuse probe contribution on narrow screens.
   const sky = quality === 'low' && !scene.environment
     ? new HemisphereLight(0xeff6ff, 0xa67570, 2.16)

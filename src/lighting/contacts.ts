@@ -3,14 +3,15 @@ import { TABLE, type Snapshot } from '../contracts'
 
 // Each receiver gets one quad. Restrict its geometry to the actual surface so
 // a grazing ball cannot leave a floating halo past the edge of the table.
-export function contactShadows(parent: Group) {
+export function contactShadows(parent: Group, low: boolean) {
   const geometry = new BufferGeometry()
-  const positions = new BufferAttribute(new Float32Array(36), 3)
-  const profile = new BufferAttribute(new Float32Array(36), 3)
+  const positions = new BufferAttribute(new Float32Array(48), 3)
+  const profile = new BufferAttribute(new Float32Array(48), 3)
   geometry.setAttribute('position', positions)
   geometry.setAttribute('profile', profile)
-  geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11])
+  geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15])
   const material = new ShaderMaterial({
+    uniforms: { tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] } },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
@@ -21,8 +22,17 @@ export function contactShadows(parent: Group) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform vec2 tableScale;
       varying vec3 vProfile;
       void main() {
+        // Negative opacity selects the static, broad rectangular table penumbra.
+        if (vProfile.z < 0.) {
+          vec2 distanceOutside = abs(vProfile.xy) * tableScale - tableScale + vec2(.49, .58);
+          float sdf = length(max(distanceOutside, 0.)) + min(max(distanceOutside.x, distanceOutside.y), 0.);
+          float edge = 1. - smoothstep(-.28, .48, sdf);
+          gl_FragColor = vec4(0., 0., 0., -vProfile.z * edge);
+          return;
+        }
         float r2 = dot(vProfile.xy, vProfile.xy);
         float fade = max(0., 1. - r2);
         gl_FragColor = vec4(0., 0., 0., fade * fade * vProfile.z);
@@ -47,6 +57,10 @@ export function contactShadows(parent: Group) {
       profile.setXYZ(index + i, (px - x) / rx, (pz - z) / rz, opacity)
     }
   }
+
+  // Soft occlusion from the entire overhead grid. On desktop the key map
+  // already blocks part of the light. Keep only the ambient component there.
+  quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, low ? -0.29 : -0.125)
 
   return {
     frame(state: Snapshot) {

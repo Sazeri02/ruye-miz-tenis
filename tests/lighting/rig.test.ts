@@ -63,3 +63,16 @@ it('uses a matched diffuse fill only when the mobile tier has no venue probe', (
   expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
   rigs.forEach(rig => rig.dispose!())
 })
+
+it('keeps the soft table footprint in the same contact draw for all tiers', () => {
+  for (const width of [640, 1024, 1440]) {
+    const { scene, ctx } = fixture(width)
+    const rig = createModule(ctx)
+    const contacts = scene.getObjectByName('Contact shadows') as Mesh
+    const { position } = contacts.geometry.attributes
+    expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
+    expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
+    expect(contacts.geometry.getIndex()?.count).toBe(24)
+    rig.dispose!()
+  }
+})
