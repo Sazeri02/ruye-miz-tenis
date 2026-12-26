@@ -315,7 +315,7 @@ void contactBatch() {
     };
     for (int point = 0; point < 11; ++point) {
         ++state.tick;
-        events = {};
+        events = tt::Events{};
         const int server = state.server;
         const int end = rules.score().nearEnd == left ? 0 : 1;
         add(K::serve, server);
@@ -344,8 +344,8 @@ void contactBatch() {
     CHECK(state.phase == tt::Phase::match && state.games[0] == 1);
 
     Match fresh;
-    state = {};
-    events = {};
+    state = tt::Snapshot{};
+    events = tt::Events{};
     add(K::serve, 0);
     add(K::paddle, 0);
     add(K::table, 0, 0.76);

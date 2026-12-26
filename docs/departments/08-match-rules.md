@@ -188,3 +188,10 @@ node build/match/test.cjs
     the same 106,692 total ticks and 132 points as cycle 8. Next, check
     whether interrupted or expired game-clock observations can obscure
     scoring calls during a replay or between games.
+
+11. GitHub Actions job 160522739190 failed in the new npm test on Ubuntu
+    at match_test.cpp line 347. The runner rejected assignment of an empty
+    braced initializer to Snapshot. Use named value initialization for
+    Snapshot and Events. Local dual npm test, native CMake executable and
+    npm run release passed. Verify the replacement remote job before review.
+    Next, continue the clock and interruption checks from cycle 10.
