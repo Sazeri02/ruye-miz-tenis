@@ -26,11 +26,55 @@ PlayerState turn(PlayerState p) {
 int noHit=0,boundary=0,openedLow=0;
 double mirrorPeak=0;
 double distance=0, peak=0;
-void measure(const Snapshot& before, const Snapshot& after) {
+int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
+void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
+    const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1);
+    const auto other=paddle::counter(turn(before.ball),turn(before.players[1]),turn(after.players[1]),0);
+    check(bool(choice)==bool(other));
+    if (!choice) return;
+    ++placed;
+    placedLow+=isLow;
+    check(choice->radians==other->radians);
+    check(norm(turn(choice->landing.centre)-other->landing.centre)<1e-8);
+    const auto top=paddle::spinFrame(choice->strike.outgoing);
+    check(top.has_value());
+    mismatch+=top->top*spin<0;
+    mismatchLow+=isLow && top->top*spin<0;
+    for (int side : {0,1}) {
+        const auto& c=side ? *choice : *other;
+        Snapshot a=before;
+        if (!side) a.ball=turn(a.ball);
+        a.players[side]=c.from;
+        a.players[1-side].paddle={3,2,1};
+        Snapshot b=a;
+        ++b.tick;
+        b.players[side]=c.to;
+        Events events{};
+        check(engine::contacts(a,b,events));
+        check(events.count==1 && events.items[0].kind==Kind::paddle && events.items[0].side==side);
+        auto probe=b.ball;
+        const auto atEnd=flight(c.strike.outgoing,Dt-c.strike.time);
+        check(norm(atEnd.spin-probe.spin)<1e-8);
+        bool landed=false;
+        for (int step=0;step<2*Hz;++step) {
+            const auto result=advance(probe);
+            check(!result.exhausted);
+            if (!result.count) continue;
+            const auto& first=result.contacts[0];
+            check(first.kind==Impact::Table && norm(first.centre-c.landing.centre)<1e-8);
+            landed=true;
+            break;
+        }
+        check(landed);
+    }
+}
+
+void measure(const Snapshot& before, const Snapshot& after, double spin) {
     const auto hit=paddle::sweepFlight(before.ball,flight(before.ball,Dt),
                                       before.players[1],after.players[1]);
     check(hit.hit);
     ++total;
+    preview(before,after,hit.point.y<=netY+radius,spin);
     low+=hit.point.y<=netY+radius;
     const auto incoming=flight(before.ball,hit.time);
     const auto& out=hit.outgoing;
@@ -122,7 +166,7 @@ int main() {
             const auto before=state;
             check(engine::tick(state,components,state.tick==28 ? serve : InputCommand{},events));
             if (events.count==1 && events.items[0].kind==Kind::paddle && events.items[0].side==1) {
-                measure(before,state);
+                measure(before,state,components.stroke[1].command.spin);
                 break;
             }
             if (state.phase==Phase::point) break;
@@ -133,5 +177,7 @@ int main() {
     std::printf("direct %d low direct %d net %d max location error %.3g m\n",direct,lowDirect,blocked,distance);
     std::printf("opening 0.08 rad missing %d initial %d direct low %d mirror %.3g rad/s\n",
                 noHit,boundary,openedLow,mirrorPeak);
+    std::printf("preview feasible %d low %d incorrect signed spin %d low %d\n",
+                placed,placedLow,mismatch,mismatchLow);
     check(total>0 && peak<1e-8);
 }

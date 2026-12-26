@@ -661,3 +661,8 @@ Next, sweep an elevation change about the actual face heading.
 
 A world-axis rotation ignores yaw and face identity. Rotate both endpoint orientations around a horizontal axis transverse to the face. 360 mirrored poses agreed to 1.20e-13 rad/s. A fixed +0.08 rad helped 1 of 24 low contacts. Browser serve 161 led to point 685.
 Next, screen real blade pitches for direct half-table landings.
+
+### Placement cycle 4 · Screen real blade pitches for direct half-table landings
+
+One opening angle could not correct both short and long misses. Try signed elevations with a fresh closing face hit and a 5 cm table inset. 360 feasible poses including all 24 low. 77 still had incorrect spin signs. Browser serve 177 led to point 701.
+Next, select vertical brush using signed spin and physical traction.

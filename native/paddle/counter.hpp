@@ -77,4 +77,48 @@ inline PlayerState reorient(PlayerState pose, Quat rotation) {
     return pose;
 }
 
+// Offline pose study on one predicted stroke tick. A candidate must
+// produce its own closing contact and a direct first table bounce. Reject
+// uncertain starts, earlier surface hits and transfers to the rim or grip.
+struct Counter {
+    PlayerState from{}, to{};
+    Contact strike{};
+    Placement landing{};
+    double radians{};
+};
+
+inline std::optional<Counter> counter(const BallState& start, const PlayerState& from,
+        const PlayerState& to, int actor, double inset=.05, const Equipment& gear={},
+        const ball::Model& model={}) {
+    if ((actor!=0 && actor!=1) || !(inset>=0 && inset<ball::halfLength*.5))
+        return std::nullopt;
+    auto end=start;
+    const auto surfaces=ball::advance(end,model);
+    if (surfaces.exhausted) return std::nullopt;
+    if (surfaces.count) end=ball::flight(start,Dt,model.air);
+    const auto valid=[&](const Contact& h) {
+        return h.hit && h.time>0 && h.normalImpulse>0 && h.faceWeight>=1-1e-9 &&
+               (!surfaces.count || h.time<surfaces.contacts[0].seconds);
+    };
+    const auto ref=sweepFlight(start,end,from,to,Dt,gear);
+    if (!valid(ref)) return std::nullopt;
+    const double direction=actor ? 1. : -1.;
+    // Search both directions in order of increasing angular displacement.
+    for (int i=0;i<=24;++i) {
+        const double angle=(i%2 ? 1 : -1)*((i+1)/2)*.02;
+        const auto q=elevation(ref.normal,angle);
+        if (!q) return std::nullopt;
+        const auto a=reorient(from,*q), b=reorient(to,*q);
+        const auto h=i ? sweepFlight(start,end,a,b,Dt,gear) : ref;
+        if (!valid(h) || h.surface!=ref.surface || h.outgoing.velocity.z*direction<=0)
+            continue;
+        const auto land=placement(h,model);
+        const double depth=land.centre.z*direction;
+        if (land.first==Landing::Table && depth>=inset && depth<=ball::halfLength-inset &&
+            std::abs(land.centre.x)<=ball::halfWidth-inset)
+            return Counter{a,b,h,land,angle};
+    }
+    return std::nullopt;
+}
+
 } // namespace tt::paddle
