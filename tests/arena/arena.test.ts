@@ -346,6 +346,22 @@ describe('tournament venue', () => {
     expect(batch('net-threads').count).toBe(205)
   })
 
+  it('fits the helical tooth roots inside both adjusters and the exposed lower shaft', () => {
+    const { batch, bounds, arena } = mount()
+    const thread = batch('alloy-screw')
+    expect(thread.count).toBe(2)
+    expect(thread.geometry.index?.count).toBe(14 * 10 * 4 * 3)
+    const box = bounds('alloy-screw')
+    expect(box.min.y).toBeGreaterThan(TABLE.height - 0.092 + 0.0065)
+    expect(box.max.y).toBeLessThan(TABLE.height - 0.061)
+    const v = thread.geometry.attributes.position
+    for (let i = 0; i < v.count; i += 4) {
+      expect(Math.hypot(v.getX(i), v.getZ(i))).toBeLessThan(0.004)
+      expect(Math.hypot(v.getX(i + 1), v.getZ(i + 1))).toBeGreaterThan(0.0045)
+    }
+    arena.dispose!()
+  })
+
   it('leaves international floor clearance inside dark boards', () => {
     const { bounds, batch } = mount()
     expect(bounds('floor').max.y).toBeCloseTo(0, 6)

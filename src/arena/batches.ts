@@ -1,3 +1,4 @@
+import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { portrait } from './portrait'
@@ -40,6 +41,7 @@ export type Finish =
 
 type Shape =
   | 'seat'
+  | 'screw'
   | 'portrait'
   | 'gallery'
   | 'jacket'
@@ -58,6 +60,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
     case 'seat':
       return bucketSeat()
+    case 'screw':
+      return screwThread()
     case 'portrait':
       return portrait()
     case 'gallery':

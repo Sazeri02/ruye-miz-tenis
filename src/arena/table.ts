@@ -102,6 +102,7 @@ function makeNet(p: Parts) {
     // and a short sliding bar for the last turn of the lower jaw.
     const axis = s * (W - 0.019)
     const knob = H - 0.092
+    p.solid('screw', 'alloy', silver, [axis, H - 0.0736, 0], [1, 1, 1])
     p.solid('round', 'lacquer', black, [axis, knob, 0], [0.023, 0.013, 0.023])
     for (let tooth = 0; tooth < 10; tooth++) {
       const a = (tooth * Math.PI) / 5

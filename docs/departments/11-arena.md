@@ -277,3 +277,9 @@ Inspected #post before and after, plus the compact entry. Both collars now overl
 In the first underslung #knob shot the entire adjuster was an unfeatured blue cylinder. Modelled ten tangential ribs per thumbwheel, a recessed two-piece boss, a sliding steel bar and two captive ends. Returned the cantilevers and collars to the existing finish batches and retained the measured overhang and attachment tests.
 
 Inspected #knob and the 640×360 browser game. Graphite broadside returned from 44 to 42 colour submissions with 248,338 total triangles and 67,596 visible. All six cut comparisons and 26 tests passed with typecheck. The shaft still reads as an unthreaded rod. Next, model the exposed screw thread without exceeding the geometry limit.
+
+## Net hardware 03 · Thread geometry
+
+The #knob view still had a plain rod running through the lower jaw. Swept two flanks over fourteen turns of a 1.6 mm pitch helix and duplicated crest vertices to preserve the ridge normal. The root radius lies inside the existing shaft. The game does not simulate fastener torque.
+
+Inspected #knob and the compact game. The profile is visible from below, and its complexity is wasted at match distance. Both threads together add 1,120 triangles. Typecheck, 27 tests and all six camera comparisons passed at 249,458 full graphite triangles. Next, omit the thread draw when its pitch projects to less than a pixel, including at smaller viewports.
