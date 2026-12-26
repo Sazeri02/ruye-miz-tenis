@@ -112,7 +112,7 @@ for (let i=0; i<rows.length; ++i) {
     bounded:+bounded,min:+min,max:+max,inside:+inside,slope:+slope})
 }
 
-if (process.argv.includes('--boundary')) {
+if (process.argv.some(arg=>arg==='--boundary' || arg==='--boundary-parity')) {
   const {boundary} = await import('./boundary.mjs')
   boundary(valid)
   process.exit(0)

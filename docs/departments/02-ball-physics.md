@@ -1289,3 +1289,23 @@ Chromium on the preceding identical production physics rendered at
 rally submissions the observed Three.js centre matched the Wasm
 packet exactly, with peak projection difference below 2e-13 px.
 Next, recheck the new integrated main after synchronization.
+
+## Boundary 11 · Full replay parity
+
+The Wasm checks previously covered analytic fixtures only. Run the
+entire calculation on identical launch records and compare all 17
+fields. Sending a 204,445-byte input through a synchronous Node pipe
+stopped early at 3,735 of 5,250 expected rows, while file input passed.
+Batches of 96 records produced complete reports with no field
+differences on all 10,370 staged rows and 10,355 rows on the new
+7e3f7e7 integration. The latter includes the updated paddle and
+movement. There, 64/70 primary and 188/188 held-out genuine short
+balls landed on the target first. All six remaining misses passed
+the end line. The scene matched the ball centre exactly across 31
+submissions. Next, distinguish positive-X long misses from stalls.
+
+```sh
+em++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o build/boundary.cjs
+node native/ball/tests/serves.mjs --boundary-parity
+node native/ball/tests/serves.mjs --boundary-parity --holdout
+```
