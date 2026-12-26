@@ -1,5 +1,4 @@
 #include "engine/engine.hpp"
-#include <algorithm>
 #include <cmath>
 
 #ifdef __EMSCRIPTEN__
@@ -38,13 +37,9 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
         if (side == next.server && next.phase == Phase::ready &&
             (movement.serve || candidate.preparing)) {
             const auto& motion = candidate.motion[side];
-            const double sign = side ? -1 : 1;
             if (!candidate.preparing) {
                 candidate.service = movement;
-                candidate.stance = {
-                    sign*.16 + std::clamp(start.x - sign*.16, -.52, .52),
-                    0, sign*std::clamp(sign*start.z, 1.67, 2.1)
-                };
+                candidate.stance = service_stance(side, start);
                 candidate.preparing = true;
             }
             movement = candidate.service;

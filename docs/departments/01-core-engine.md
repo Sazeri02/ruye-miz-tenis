@@ -450,3 +450,19 @@ tick 61 for edges at 1, 11, 59, 60 or 61. The integrated release passed
 all eight QA checks, parity on 2,400 frames, 651,295 stress ticks and
 10,418 restores. WebGL reached 160/432 and Space initiated serve 177,
 point 703. Next, validate the new pending service checkpoint fields.
+
+## Service cycle 4 — approach state and rollback
+
+The setup checkpoint accepted four corruptions (NaN, an under-table
+target, an unreachable lateral target and a missing service edge).
+Share the stance projection between the motion request and restore
+validation. Reject impossible targets and a pending service outside
+the ready phase before touching live state.
+
+Native and WASM rejected all four, then a restore during a moving
+approach reproduced toss 413 and strike 508. The full matrix of 729
+serves, 144 movement trials, 651,295 stress ticks and 10,418 restores
+passed. QA passed eight release views. The browser input fixture sent
+one Space command after movement and simulated pad use, entered rally
+and observed 5.8 ms from key release to polling in that run. Next,
+profile signed rotation immediately after contact for the controls team.

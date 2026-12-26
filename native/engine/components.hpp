@@ -1,6 +1,7 @@
 #pragma once
 
 #include "contracts/studio.hpp"
+#include <algorithm>
 
 #if __has_include("biomech/locomotion.hpp")
 #include "biomech/locomotion.hpp"
@@ -44,6 +45,15 @@ inline constexpr unsigned Features = 0
     | 16
 #endif
     ;
+
+#ifdef TT_ENGINE_MATCH
+// A setup target for scripted service. Court geometry is unchanged.
+inline Vec3 service_stance(int side, Vec3 position) noexcept {
+    const double sign = side ? -1 : 1;
+    return {sign*.16 + std::clamp(position.x - sign*.16, -.52, .52),
+            0, sign*std::clamp(sign*position.z, 1.67, 2.1)};
+}
+#endif
 
 // All hidden, mutable state for a single world belongs here. It is copied
 // by value on rollback. A Snapshot alone is only the public projection.

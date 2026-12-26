@@ -1,6 +1,8 @@
 #include "engine/engine.hpp"
 #include <cassert>
+#include <cmath>
 #include <cstdio>
+#include <utility>
 
 using namespace tt;
 
@@ -31,6 +33,43 @@ int main() {
         assert(starts == 1);
     }
     std::puts("service: one original edge after each of five let timings");
+
+    engine::Simulation sim;
+    auto input = [](unsigned tick) {
+        return InputCommand{1, 0, .1, 0, .5, 0, false, tick == 151};
+    };
+    auto sink = [](const Snapshot&, const Events&) {};
+    for (int frame = 0; frame < 16; ++frame)
+        assert(sim.frame(50'000'000, input, sink).steps == 12);
+    const auto pending = sim.save();
+    assert(pending.components.preparing);
+    auto reject = [&](auto alter) {
+        auto changed = pending;
+        alter(changed.components);
+        assert(!sim.restore(changed));
+        assert(sim.current().tick == pending.current.tick);
+    };
+    reject([](auto& c) { c.stance.x = NAN; });
+    reject([](auto& c) { c.stance.z = 0; });
+    reject([](auto& c) { c.stance.x = 95; });
+    reject([](auto& c) { c.service.serve = false; });
+    auto finish = [&]() {
+        int toss = 0, hit = 0;
+        auto observe = [&](const Snapshot& state, const Events& events) {
+            for (int i = 0; i < events.count; ++i) {
+                if (events.items[i].kind == Kind::serve) toss = state.tick;
+                if (events.items[i].kind == Kind::paddle && !hit) hit = state.tick;
+            }
+        };
+        for (int frame = 0; frame < 45; ++frame)
+            assert(sim.frame(50'000'000, input, observe).steps == 12);
+        assert(toss > 192 && hit > toss);
+        return std::pair{toss, hit};
+    };
+    const auto first = finish();
+    assert(sim.restore(pending));
+    assert(finish() == first);
+    std::printf("service: setup checkpoint restored toss %d, hit %d\n", first.first, first.second);
 #else
     std::puts("service: requires the movement and match adapters");
 #endif
