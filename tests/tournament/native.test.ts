@@ -95,3 +95,20 @@ test.each(['tick', 'phase', 'games', 'score'])('a stale reset with invalid %s ca
   expect(commands).toBe(0)
   expect(draw.results).toHaveLength(0)
 })
+
+test('a game count cannot advance before the corresponding decision', async () => {
+  const draw = fixture()
+  let tick = 0
+  const run = nativeTable({
+    reset: ready,
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const state = { ...ready(), tick, phase: 'game', games: [1, 0], score: [11, 9] } as Snapshot
+      return { state, events: [] }
+    },
+  }, { maxTicks: 8 })
+  await expect(advanceToPlayer(draw, 'p1', run)).rejects.toThrow('Missing game decision')
+  expect(tick).toBe(1)
+  expect(draw.results).toEqual([])
+})
