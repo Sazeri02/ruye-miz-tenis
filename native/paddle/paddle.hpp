@@ -31,6 +31,7 @@ struct Contact {
 // First closing contact. Ball center travels at constant velocity; paddle
 // follows the shortest rotation arc with a linearly interpolated center.
 // Compare with other collision times before applying the response.
+// Non-finite inputs or degenerate poses yield a miss.
 Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
               double seconds = Dt, const Equipment& equipment = {});
 

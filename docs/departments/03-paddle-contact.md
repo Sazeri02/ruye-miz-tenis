@@ -64,3 +64,13 @@ acceleration bound and continues the search. Against explicit trigonometric
 roots the maximum error was 3.79e-10 s, with zero missed returns and zero
 false events on 512 shortened swings, native and Wasm. Prior suites and
 release passed. Next, exercise gameplay input boundaries and invalid states.
+
+### Cycle 5 · Input stability and energy
+
+Thirteen of 24 malformed queries produced hits with invalid coefficients,
+spin or dimensions. Added finite input and result validation. All 24 now
+return a miss. Across 8,192 stationary-face cases, no friction-cone,
+axial-spin or kinetic-energy violation exceeded the fixture tolerances.
+Maximum outgoing/incoming energy ratio was 1.0, including the lossless profile.
+Native, Wasm, CMake and release checks passed. Next, quantify how much a
+constant-velocity sweep can differ from spin-dependent curved flight.
