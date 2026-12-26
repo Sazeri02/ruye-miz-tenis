@@ -195,3 +195,18 @@ In the scratch release, Chromium D/W/A/S reached 0.5522 m depth,
 stopped at X = 1.0025 m and returned to Z = 1.9481 m. Serving legality
 remains the match system's responsibility. Next, check sideline court
 coverage and stability during actual replay seeks.
+
+### 13 · Sideline replay coverage
+
+The release trace at fb2dac3 spent 2,176 ticks beside the right sideline
+and zero on the left. It never sought prior states. Mirror the second
+pass and use the optional engine replay export to seek every tick in
+reverse blocks of 240, alternating full and half-tick samples. The new
+scratch build combined architecture 48e0af8, core 879b147, ball 3fbc483,
+paddle ee23263, controls 53c170e, AI 89c5e1c and match c8f9f24.
+Across 7,200 live ticks the peak native position error was zero, with
+4,352 sideline samples. All 7,200 seeks were within 1 nm of the native
+reference with no clearance violations. The older build without replay
+still passes live checks. Chromium D/W/A/S tested 372 ticks beside the
+table and returned to Z = 2.0164 m. Next, measure near-corner running
+times and investigate motion latency under changing input direction.
