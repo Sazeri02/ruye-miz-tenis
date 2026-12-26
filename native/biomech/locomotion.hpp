@@ -1,0 +1,38 @@
+#pragma once
+
+#include "contracts/studio.hpp"
+
+namespace tt::biomech {
+
+enum class Gait { ready, split, shuffle, crossover, brake };
+
+// One per athlete. Copy alongside the snapshot for rollback and replay.
+// Position lives in PlayerState. All vectors are in world axes.
+struct Motion {
+  Vec3 velocity{};
+  Vec3 acceleration{};
+  Gait gait{};
+  double balance{1};      // 0..1 control available to the stroke
+  double rightLoad{.5};   // anatomical right, including on the far side
+  double compression{};   // metres below neutral pelvis height
+  int splitTicks{};
+  int strokeTicks{};
+};
+
+// side 0 near (+Z), 1 far (-Z). Call once per fixed tick.
+// On opponent impact pass splitCue for one tick. Never modifies paddle or rotation.
+void step(Motion&, PlayerState&, int side, const InputCommand&, bool splitCue = false) noexcept;
+
+// World-space root target for CPU players / assisted practice. Preserves
+// stroke controls. Recompute each tick until the target is reached.
+InputCommand track(const PlayerState&, int side, Vec3 target, InputCommand = {}) noexcept;
+
+struct Reach {
+  Vec3 closest{};    // closest feasible paddle centre along the requested ray
+  double effort{};   // ellipsoid radius fraction, >1 means unreachable
+  bool reachable{};
+};
+
+Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;
+
+} // namespace tt::biomech

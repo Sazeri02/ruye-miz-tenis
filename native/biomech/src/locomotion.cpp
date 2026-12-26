@@ -1,0 +1,114 @@
+#include "biomech/locomotion.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace tt::biomech {
+namespace {
+constexpr double lateral = 4.2;
+constexpr double toward = 3.15;
+constexpr double retreat = 2.65;
+constexpr double drive = 10.8;
+constexpr double braking = 14.0;
+constexpr double width = 3.0;
+constexpr double endLine = 1.37 + .24;
+constexpr double depth = 5.2;
+constexpr int splitDuration = 36;
+constexpr int strokeDuration = 56;
+
+double sign(int side) { return side == 0 ? 1.0 : -1.0; }
+double square(double x) { return x * x; }
+double norm(double x, double z) { return std::sqrt(square(x) + square(z)); }
+double finite(double x, double fallback = 0) { return std::isfinite(x) ? x : fallback; }
+
+Vec3 bound(Vec3 p, double s) {
+  return {std::clamp(finite(p.x), -width, width), 0,
+          s * std::clamp(finite(p.z, s * 2) * s, endLine, depth)};
+}
+
+// Reserve braking distance for the next change of intent. Each axis gets
+// less than 1/sqrt(2) of total deceleration so diagonal stops remain feasible.
+double approach(double distance) {
+  const double a = .62 * braking;
+  return std::copysign(std::sqrt(square(a * Dt) + 2 * a * std::abs(distance))
+                       - a * Dt, distance);
+}
+
+double constrain(double speed, double pos, double lo, double hi) {
+  return std::clamp(speed, approach(lo - pos), approach(hi - pos));
+}
+} // namespace
+
+InputCommand track(const PlayerState& player, int side, Vec3 target, InputCommand input) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  const Vec3 t = bound(target, s);
+  input.moveX = approach(t.x - p.x) / lateral;
+  input.moveZ = approach(t.z - p.z) / ((t.z - p.z) * s > 0 ? retreat : toward);
+  const double scale = std::max(1., norm(input.moveX, input.moveZ));
+  input.moveX /= scale;
+  input.moveZ /= scale;
+  return input;
+}
+
+void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
+          bool splitCue) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  const double x = std::clamp(finite(input.moveX), -1., 1.);
+  const double z = std::clamp(finite(input.moveZ), -1., 1.);
+  const double scale = std::max(1., norm(x, z));
+  const double vx = lateral * x / scale;
+  const double vz = (s * z > 0 ? retreat : toward) * z / scale;
+  const Vec3 v = m.velocity;
+  const double speed = norm(v.x, v.z);
+
+  if (input.swing || input.serve) m.strokeTicks = strokeDuration;
+  if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
+    m.splitTicks = splitDuration;
+  if (m.strokeTicks) m.splitTicks = 0;
+  const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
+  const double support = m.splitTicks > 12 ? .38 : m.strokeTicks > 22 ? .7 : 1.;
+  const double limit = stopping ? braking : drive * support * (.72 + .28 * m.balance);
+  const double delta = norm(vx - v.x, vz - v.z);
+  const double k = delta > limit * Dt ? limit * Dt / delta : 1.;
+  m.velocity.x = constrain(v.x + (vx - v.x) * k, p.x, -width, width);
+  m.velocity.z = s * constrain(s * (v.z + (vz - v.z) * k), s * p.z, endLine, depth);
+  m.acceleration = {(m.velocity.x - v.x) / Dt, 0, (m.velocity.z - v.z) / Dt};
+  player.position = bound({p.x + m.velocity.x * Dt, 0, p.z + m.velocity.z * Dt}, s);
+
+  const double lateralSpeed = std::abs(m.velocity.x);
+  if (m.splitTicks) m.gait = Gait::split;
+  else if (stopping && speed > .12) m.gait = Gait::brake;
+  else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
+  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
+
+  // The foot opposite the direction of acceleration supplies the push.
+  const double load = std::clamp(.5 - s * .40 * m.acceleration.x / drive, .06, .94);
+  m.rightLoad += (load - m.rightLoad) * Dt / .052;
+  const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
+  const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
+                                    - (m.splitTicks > 12 ? .18 : 0.), .28, 1.);
+  m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
+  const double crouch = .043 * effort + (m.strokeTicks ? .034 : 0.)
+                       + (m.splitTicks ? (m.splitTicks > 22 ? .035 : -.024) : 0.);
+  m.compression += (crouch - m.compression) * Dt / .041;
+  if (m.splitTicks) --m.splitTicks;
+  if (m.strokeTicks) --m.strokeTicks;
+}
+
+Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression, p.z - s * .15};
+  const double dx = requested.x - center.x;
+  const double dy = requested.y - center.y;
+  const double dz = requested.z - center.z;
+  const double radius = .82 + .18 * m.balance;
+  const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
+                                  + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
+  if (!std::isfinite(effort)) return {center, 2., false};
+  const double k = 1 / std::max(1., effort);
+  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k}, effort, effort <= 1};
+}
+} // namespace tt::biomech

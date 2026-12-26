@@ -1,0 +1,85 @@
+#include "biomech/locomotion.hpp"
+
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+#include <limits>
+
+using namespace tt;
+using namespace tt::biomech;
+
+namespace {
+PlayerState athlete(double z = 2.) {
+  return {{0, 0, z}, {.18, 1, 1.7}, {.5, 0, 0, .5}};
+}
+
+void sprint() {
+  Motion m{};
+  PlayerState p = athlete();
+  InputCommand command{};
+  command.moveX = 1;
+  int ticks = 0;
+  while (p.position.x < 1 && ++ticks < Hz) {
+    step(m, p, 0, command);
+    assert(m.acceleration.x <= 10.800001);
+    assert(m.velocity.x <= 4.2);
+    if (ticks == 24) assert(m.gait == Gait::shuffle && m.rightLoad < .3);
+  }
+  assert(ticks > 90 && ticks < 130);
+  assert(m.gait == Gait::crossover);
+  int stop = 0;
+  while (m.velocity.x > 0 && ++stop < Hz) {
+    step(m, p, 0, {});
+    assert(m.acceleration.x >= -14.000001);
+  }
+  assert(stop <= 73 && p.position.x < 1.7);
+  assert(p.paddle.x == .18 && p.rotation.w == .5);
+  std::printf("1m %d ticks, stop %d ticks, total %.6fm\n", ticks, stop, p.position.x);
+  for (int i = 0; i < Hz; ++i) step(m, p, 0, {});
+  assert(m.gait == Gait::ready && m.balance > .999 && std::abs(m.rightLoad - .5) < 1e-6);
+}
+
+void targets() {
+  PlayerState a = athlete(), b = athlete(-2);
+  Motion near{}, far{};
+  for (Vec3 goal : {Vec3{.6, 0, 2.4}, Vec3{-1.8, 0, 1.7}, Vec3{3, 0, 5.2}}) {
+    for (int i = 0; i < 3 * Hz; ++i) {
+      step(near, a, 0, track(a, 0, goal));
+      step(far, b, 1, track(b, 1, {-goal.x, 0, -goal.z}));
+      assert(a.position.x == -b.position.x && a.position.z == -b.position.z);
+      assert(near.rightLoad == far.rightLoad && near.balance == far.balance);
+      assert(a.position.y == 0 && a.position.z >= 1.61 && a.position.z <= 5.2);
+      assert(std::abs(a.position.x) <= 3);
+    }
+    assert(std::abs(a.position.x - goal.x) < 1e-6 && std::abs(a.position.z - goal.z) < 1e-6);
+  }
+}
+
+void cuesAndReach() {
+  PlayerState p = athlete();
+  Motion m{};
+  for (int i = 0; i < 36; ++i) {
+    step(m, p, 0, {}, i == 0);
+    assert(m.gait == Gait::split);
+  }
+  step(m, p, 0, {});
+  assert(m.gait == Gait::ready);
+  InputCommand hit{};
+  hit.swing = true;
+  hit.moveZ = std::numeric_limits<double>::quiet_NaN();
+  step(m, p, 0, hit, true);
+  assert(m.strokeTicks && !m.splitTicks && p.position.z == 2);
+  assert(reach(m, p, 0, {.4, 1, 1.5}).reachable);
+  const auto wide = reach(m, p, 0, {2, 1, 1.5});
+  assert(!wide.reachable && wide.closest.x < 1);
+  assert(std::abs(reach(m, p, 0, wide.closest).effort - 1) < 1e-12);
+  assert(!reach(m, p, 0, {0, 1, 2.7}).reachable);
+}
+} // namespace
+
+int main() {
+  sprint();
+  targets();
+  cuesAndReach();
+}
