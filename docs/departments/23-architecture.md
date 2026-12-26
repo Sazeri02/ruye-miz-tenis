@@ -59,3 +59,35 @@ The tournament observer had no launcher. Discover openTournament after its obser
 ## Cycle 15 · Replay the same opening
 
 At 06268ef every tournament launch silently reused the exhibition seed. Queue the adapter's optional unsigned seed between frames, including zero, and revert to the original seed for the next ordinary restart. Fourteen integration tests passed on 545383c plus these host changes. Chromium observed the actual WASM reset calls at the root. Launch and Resume used seed 3955275239, with identical first 39 packet values. The inspected 640×360 broadcast now gave the opponent opening service for this draw. The opponent won a point and the reload menu correctly offered Resume tournament. The prior result menu still said Singles and allowed an untracked rematch. Next restrict that lifecycle to exhibition play.
+
+## Integration checkpoint · 08:42 UTC review
+
+Reviewed main `0b0176b849e2aee07c485124abc6f017e5689fda`. The ordered pairs below compose cleanly using local Git merge trees. Each head's PR table links at least five distinct non-merge implementation or test revisions. The counts exclude documentation-only commits. The listed Actions workflows completed successfully. Check the exact SHA again before each individual merge.
+
+| Order | Candidate | Tested head | Linked changes | Actions run |
+|---|---|---|---:|---|
+| 1 | #18 | `32eb5798d0fa9857daeb64f770d88d99586963d0` | 22 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923482819) |
+| 2 | #1 | `a7753ba45a8c9a9ccfc66cd25d94dbed78198400` | 18 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51922946598) |
+| 3 | #2 | `29a7d7ba798d736ee5d43ac9016bd6974be192a1` | 25 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923324150) |
+| 4 | #32 | `0aa1013623621aaf78c9c69bf03cf7d7e9f9ee61` | 15 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923480307) |
+| 5 | #4 | `aca13d9698d2a056917a939641bfd27fb6016988` | 32 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923514968) |
+| 6 | #33 | `ee58dff98af52652b7578e210799d771ce7011a9` | 6 | [passed](https://github.com/Sazeri02/ruye-miz-tenis/actions/runs/51923224550) |
+
+### AI and engine
+
+The first two heads produced tree `d6701af33b00105c4b91e9b79efbdab736061496`. #18 mirrors directional noise with court orientation and separates high-ball finishing from routine attack. #1 consumes the AI and native ball, blade, movement and match adapters. Clean npm install, native Clang CMake, Emscripten release, 396 Vitest passes with two optional skips, and the separately enabled QA view case passed. Native and WASM parity covered 2,400 steps with 24 events, three points and zero peak delta. The release replay checked 801 full packets and 4,005 additional samples.
+
+- `bash tests/engine/run.sh` passed all eight native and WebAssembly fixtures. Both ran 16 matches, 541 points in 349,007 ticks and the tick 568 regression.
+- `INTEGRATION=1 ENGINE=1 bash tests/ai/run.sh` passed all 16 native fixtures. Service and rally symmetry both passed 120/120 at each of three levels. Match wins by level were 0, 4 and 6 of 8. Median alternating gaps were 111–112 ticks.
+- `node tests/ai/smoke.mjs`, `node tests/engine/depth.mjs` and `node tests/engine/keyboard.mjs` passed. Depth increased for all 45 paired services, median 0.345 m. Chromium Space served at tick 177, struck at 272 and 465 and reached a point at 703.
+- Service realism remains open. The shorter 318 services landed 0.791 m from the net on average and the deeper 194 at 0.914 m. In a separate production WASM sweep of odd seeds 1–1023 with the receiver stepping away (+Z) and no swing, 512 landed and **none bounced twice on the receiving side**. The placement checks distinguish relative depths only. With neutral movement the stationary paddle intercepted 89 serves before a second receiving-side bounce could be assessed.
+
+### Six-head build
+
+The six exact heads on the stated main produced tree `545383cc0fa49da44ebfe0d9f7695d3cd55434b7`, byte-identical to the full tree tested during this review. `npm ci`, native CMake, `npm run release`, `npm run test:parity`, `node tests/engine/release.mjs`, `npm test` (536 passed, five skipped) and `QA_RELEASE=1 npm test -- tests/qa/view.test.ts` (all four passes) succeeded. The largest reported grip error was below 3e-15 m. Chromium root served at 161, hit at 256 and 449, and awarded a point at 687. `npm run test:entry` submitted 960×540 and 390×844, paused at 608 and reset to 135. Both inspected captures framed the athletes, ball, table and score.
+
+- #2 and #32 passed `node tests/design/strokes.mjs` and `node tests/controls/depth.mjs`. All 45 control pairs were ordered, median 0.392 m depth difference. Design evaluated six stroke configurations.
+- #4 passed `node tests/tournament/wasm-stream.mjs` with three native decisions, 21 checkpoint writes, a mid-game restart and two production worker fixtures matching native results. The menu entry itself is in development on the architecture branch.
+- #33 passed the Vite root contact probe at tick 703 with 0 px projected gap, 4.20e-13 mm or less in world space. The four release cases independently cover the former low-grip regression.
+
+Both the pair and the six-head build passed the same Chromium root landscape, portrait, pause and restart test. The pair paused at 608 and reset to 143. Its separate 1280×720 live grip script exceeded its 180 second software rendering limit during parallel execution after 65 of 181 frames, 128 sampled grips and zero misses. That run did not reach tick 568. It is excluded from the passing results above.
