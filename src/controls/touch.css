@@ -106,3 +106,13 @@
   top: var(--aim-y);
   transform: translate(-50%, -50%);
 }
+.tt-touch button.tt-touch-abort { background: #772039; border-color: white; }
+.tt-touch-abort::after {
+  content: "Cancel";
+  color: white;
+  background: none;
+  left: 50%;
+  top: 50%;
+  width: auto;
+  height: auto;
+}

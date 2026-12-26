@@ -41,6 +41,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let held: HTMLElement | null = null;
   let origin: Stick = neutral();
   let radius = 1;
+  let aborting = false;
   let trim = 0;
   const spinButtons: HTMLButtonElement[] = [];
   const tap = input.tuning.trigger === 'press';
@@ -104,7 +105,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     input.analog('touch', move, aim, trim);
   }
   function resetShot() {
-    held?.classList.remove('tt-touch-held', 'tt-touch-placing');
+    held?.classList.remove('tt-touch-held', 'tt-touch-placing', 'tt-touch-abort');
+    aborting = false;
     held = null;
     pressing = null;
     if (!tap) aim = neutral();
@@ -126,6 +128,10 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       const length = Math.max(1, Math.hypot(x, y));
       move = { x: x / length, y: y / length };
     } else if (!tap && e.pointerId === pressing) {
+      // A deliberate long slide towards the centre aborts on lift.
+      const inward = (origin.x - e.clientX) * (leftHanded ? -1 : 1);
+      aborting = inward > radius * 2.5;
+      held?.classList.toggle('tt-touch-abort', aborting);
       aim = {
         x: travel(e.clientX - origin.x, origin.x, doc.documentElement.clientWidth),
         y: -travel(e.clientY - origin.y, origin.y, doc.documentElement.clientHeight),
@@ -177,6 +183,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.onpointerup = e => {
       if (pressing !== e.pointerId) return;
       position(e);
+      if (aborting) return abort(e);
       input.button('touch', shot, shot, false, e.timeStamp);
       resetShot();
     };

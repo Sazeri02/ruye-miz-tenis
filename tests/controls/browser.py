@@ -70,6 +70,12 @@ with sync_playwright() as pw:
     shot = page.get_by_role("button", name="Smash").bounding_box()
     first = {"x": move["x"] + 6, "y": move["y"] + move["height"] / 2, "id": 1}
     second = {"x": shot["x"] + 27, "y": shot["y"] + 24, "id": 2}
+    touch("Start", [second])
+    touch("Move", [{"x": 75, "y": second["y"], "id": 2}])
+    expect(page.locator(".tt-touch-abort")).to_have_count(1)
+    touch("End", [])
+    wait_for_power(False)
+    expect(out).to_have_text("3 strokes")
     touch("Start", [first])
     expect(page.locator(".tt-touch-move-label")).to_be_hidden()
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX < -0.5")

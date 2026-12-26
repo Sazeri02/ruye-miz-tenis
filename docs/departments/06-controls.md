@@ -10,7 +10,7 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
 | Spin trim | Q / E | LT / RT | Back, Base, Top |
 | Precision | left Shift | left stick click | small drag |
-| Cancel backswing | R | right stick click | pointer cancellation |
+| Cancel backswing | R | right stick click | slide inward until Cancel, then lift |
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
@@ -87,3 +87,7 @@ The previous movement text obscured small deflections. Show cardinal ticks and r
 ### Iteration 14
 
 A held button previously indicated only selection. It now displays a marker for the player's drag inside the button. This indicates raw finger intent, independent of the ball. Verified upper-right Serve drag on the real 568×320 court and lower-right two-finger Smash in the fixture. Both marker coordinates exceeded 80% on the lower-right drag and the marker disappeared on release. All 33 tests, build, 24 layouts and browser checks passed. Next verify touch abort and recovery.
+
+### Iteration 15
+
+A committed thumb could not deliberately abort a backswing. In release mode slide inward beyond 2.5 times aim travel until Cancel appears and lift, or slide back to resume aiming. Inspected the red Cancel state on the 568×320 WebGL court. Chromium confirmed no extra strike on abort, then exactly one subsequent two-finger Smash. 33 tests, build, 24 layouts and browser checks passed. Next verify the integrated main build after review, including touch placement and native depth behavior.
