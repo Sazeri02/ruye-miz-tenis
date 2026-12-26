@@ -845,6 +845,17 @@ void guardRelease() {
     assert(!first.reachable && !first.obstructed);
     assert(std::abs(first.closest.x - p.paddle.x) < .01);
     assert(reach(m, p, side, first.closest).reachable);
+    Vec3 offset = guard;
+    offset.x += .001 * s;
+    for (; m.strokeTicks > 8; --m.strokeTicks) {
+      const auto a = reach(m, p, side, guard).closest;
+      const auto b = reach(m, p, side, offset).closest;
+      assert(std::hypot(a.x - b.x, a.y - b.y, a.z - b.z) < .001001);
+      assert(reach(m, p, side, b).reachable);
+    }
+    p.paddle = guard;
+    m.strokeTicks = 22;
+    assert(reach(m, p, side, offset).reachable);
     m.strokeTicks = 8;
     const auto final = reach(m, p, side, guard);
     assert(final.reachable && std::abs(final.closest.x - guard.x) < 1e-9);

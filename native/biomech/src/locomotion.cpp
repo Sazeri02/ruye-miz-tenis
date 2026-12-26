@@ -556,31 +556,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     return {result, effort, !preparing && !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
   };
-  // The neutral guard is also the wrist-roll cue. After a return
-  // gradually release the extension to slow the wrist turn.
-  bool easing = false;
-  double effort = 0;
-  if (m.strokeTicks > 0 && m.strokeTicks < returnRecovery && !m.service &&
-      std::isfinite(player.paddle.x) && std::isfinite(player.paddle.y) &&
-      std::isfinite(player.paddle.z) &&
-      std::abs(requested.x - p.x - s * .31) < 1e-9 &&
-      std::abs(requested.y - 1.) < 1e-9 &&
-      std::abs(requested.z - p.z + s * .35) < 1e-9) {
-    const double t = std::min(1., (returnRecovery - m.strokeTicks) / 15.);
-    const double release = t * t * (3 - 2 * t);
-    const auto start = player.paddle;
-    effort = project(requested).effort;
-    easing = release < 1. && (std::abs(start.x - requested.x) > 1e-9 ||
-             std::abs(start.y - requested.y) > 1e-9 || std::abs(start.z - requested.z) > 1e-9);
-    requested.x = start.x + release * (requested.x - start.x);
-    requested.y = start.y + release * (requested.y - start.y);
-    requested.z = start.z + release * (requested.z - start.z);
-  }
   Reach output = project(requested);
-  if (easing) {
-    output.effort = effort;
-    output.reachable = false;
-  }
   const Vec3 result = output.closest;
   // The blade follows a speed-limited line toward the new target.
   // Clearance along that line is piecewise linear. Visit its four
@@ -626,6 +602,49 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
       }
       output.closest = along(safe);
       output.bodyLimited = true;
+      output.reachable = false;
+    }
+  }
+  // Limit the initial wrist release for all recovery offsets.
+  // Exact comparison with neutral causes a discontinuous jump
+  // from a tiny grip adjustment. Start at the nearest legal blade
+  // position in case the body has moved since the previous tick.
+  if (!m.service && m.strokeTicks > returnRecovery - 15 && m.strokeTicks < returnRecovery) {
+    const auto origin = project(from);
+    const auto start = origin.closest;
+    const double t = (returnRecovery - m.strokeTicks) / 15.;
+    const double release = t * t * (3 - 2 * t);
+    const double radius = std::max(.003, release * std::sqrt(square(start.x - p.x - s * .31) +
+        square(start.y - 1.) + square(start.z - p.z + s * .35)));
+    const auto goal = output.closest;
+    const double dx = goal.x - start.x, dy = goal.y - start.y, dz = goal.z - start.z;
+    const double distance = std::sqrt(square(dx) + square(dy) + square(dz));
+    if (distance > radius + 1e-9) {
+      auto along = [&](double f) {
+        const Vec3 stop{start.x + f * dx, start.y + f * dy, start.z + f * dz};
+        return origin.reachable ? stop : project(stop).closest;
+      };
+      auto inside = [&](Vec3 v) {
+        if (origin.reachable) return project(v).reachable;
+        return square(v.x - start.x) + square(v.y - start.y) + square(v.z - start.z)
+            <= square(radius + 1e-10);
+      };
+      double hi = radius / distance;
+      output.closest = along(hi);
+      if (!inside(output.closest)) {
+        // Body and table projection can push the wrist beyond
+        // the release radius when a moving start was obstructed.
+        double lo = 0.;
+        output.closest = start;
+        for (int i = 0; i < 16; ++i) {
+          const double mid = (lo + hi) * .5;
+          const Vec3 test = along(mid);
+          if (inside(test)) {
+            lo = mid;
+            output.closest = test;
+          } else hi = mid;
+        }
+      }
       output.reachable = false;
     }
   }
