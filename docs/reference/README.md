@@ -35,3 +35,34 @@ changing by ≥24 levels. Repeated thumbnails indicate identical downsampled arr
 Flashes, wipes, pans and static scenes can confuse these heuristics. Review shot
 boundaries and playing intervals manually. Grayscale values depend on transfer
 function, conversion, exposure and grading. They cannot establish physical illuminance.
+
+## Recover a Three.js broadcast camera
+
+Annotate a stable square-pixel shot in native resolution. Use raster coordinates in
+pixels, origin at upper left, right and down positive. Identify the tabletop's **outer**
+corners in world order near left, near right, far right, far left, then the tape top
+directly over the left and right sidelines. Use visible points only. Save the four
+pairs in `corners`, the two tape pairs in `net`, image width and height in `size`
+and an estimated coordinate error in `pixel_bound`. To practice on synthetic data
+with the virtual environment active and project dependencies installed, run
+
+```sh
+PYTHONPATH=tools/reference python -B -c 'import test_reference as t,json; print(json.dumps(t.camera_fixture()))' > "$PRIVATE/table.json"
+python tools/reference/calibrate.py "$PRIVATE/table.json" > "$PRIVATE/pose.json"
+node tools/reference/check-camera.mjs "$PRIVATE/table.json" "$PRIVATE/pose.json" 3
+```
+
+The fit assumes a centred principal point, square pixels, zero lens distortion,
+and the contract's 1.525 × 2.74 m surface at Y = 0.76 m. It estimates focal length
+and extrinsics from corners only. Tape heights of 0.9125 m are an independent
+check. The last command loads the column-major world transform into a parentless
+Three.js PerspectiveCamera with the reported vertical field of view and original
+aspect. It fails if any of the six projected points misses by more than 3 px
+(configurable). Reject visibly distorted or shifting views. A low corner residual
+alone is weak evidence with seven fitted parameters and eight observations.
+
+The sensitivity interval is the 5th–95th percentile of refits with independent
+uniform perturbations of each corner coordinate at the chosen bound. It excludes
+systematic crop, camera-model and annotation bias and is not a confidence interval.
+Check all four parameter ranges before tuning camera distance or zoom. Never
+intersect the airborne ball with the table plane to infer a 3D trajectory.

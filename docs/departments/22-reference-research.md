@@ -11,3 +11,15 @@ The only flagged cut was the scripted change at frame 25. No input name in JSON.
 These figures are synthetic test evidence. Source decoding is pending private access.
 No footage-derived calibration is claimed. Next, measure table perspective with
 independent control points and bound sensitivity to corner annotation errors.
+
+## 02 · Camera fit and independent reprojection
+
+Baseline 103eb86 supplies right-handed SI coordinates and the net height. The
+offline fit now emits a Three.js world matrix, vertical field of view, tape
+landmarks and perturbation sensitivity. All four Python tests pass. The synthetic
+Three.js round trip passed 0.001 px tolerance, and deliberately moving one tape
+landmark by 8 px failed at 3 px as expected. A 128-trial ±1 px sensitivity run
+gave a vertical field range of 22.85°–24.41° around the fixture's 23.64° value.
+These numbers demonstrate sensitivity only. Initial frontend build passed, while
+the baseline Vitest command found zero tests. Next, distinguish moving ball
+candidates from static lines and explicitly represent gaps.

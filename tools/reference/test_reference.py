@@ -67,5 +67,51 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(sum(int(r["cut_candidate"]) for r in rows), 1)
 
 
+def camera_fixture():
+    # Independent projection using a look-at basis in studio world coordinates.
+    pos = np.array([1.2, 3.5, 7.1])
+    forward = np.array([0., .8, 0.]) - pos
+    forward /= np.linalg.norm(forward)
+    right = np.cross(forward, [0., 1., 0.])
+    right /= np.linalg.norm(right)
+    down = np.cross(forward, right)
+
+    def uv(x, y, z):
+        v = np.asarray([x, y, z]) - pos
+        return [320 + 860*(v@right)/(v@forward), 180 + 860*(v@down)/(v@forward)]
+
+    corners = [uv(x, .76, z) for x,z in [(-.7625,1.37), (.7625,1.37),
+                                         (.7625,-1.37), (-.7625,-1.37)]]
+    return dict(size=[640,360], corners=corners, pixel_bound=1,
+                net=[uv(x,.9125,0) for x in (-.7625,.7625)])
+
+
+class CalibrationTest(unittest.TestCase):
+    def test_independent_projection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "annotation.json"
+            file.write_text(json.dumps(camera_fixture()))
+            out = json.loads(run_cli("calibrate.py", file, "--samples", "32"))
+        np.testing.assert_allclose(out["position_m"], [1.2,3.5,7.1], atol=1e-6)
+        self.assertAlmostEqual(out["vertical_fov_deg"], np.degrees(2*np.arctan(180/860)))
+        self.assertLess(max(out["net_errors_px"]), 1e-5)
+        baked = np.array(out["matrix_world_column_major"]).reshape(4,4).T
+        np.testing.assert_allclose(baked[:3,3], out["position_m"])
+        self.assertAlmostEqual(np.linalg.det(baked[:3,:3]), 1)
+        center = np.linalg.inv(baked) @ [0, .8, 0, 1]
+        self.assertLess(center[2], 0)
+        np.testing.assert_allclose(center[:2], [0,0], atol=1e-6)
+        lo, hi = out["sensitivity"]["xyz_m_vfov_deg_p05_p95"]
+        self.assertLess(lo[-1], out["vertical_fov_deg"])
+        self.assertGreater(hi[-1], out["vertical_fov_deg"])
+
+    def test_bad_corners(self):
+        from calibrate import calibrate
+        data = camera_fixture()
+        data["corners"][1] = data["corners"][2]
+        with self.assertRaises(ValueError):
+            calibrate(data, 32)
+
+
 if __name__ == "__main__":
     unittest.main()
