@@ -1,0 +1,413 @@
+# Performance | department 24
+
+## Reproduction
+
+Use Node 22.18+ and the root toolchain. Run `npm ci`, `npm test`, and
+`npm run release`. Install playwright-core only if absent on the seed branch
+(`npm install --no-save --package-lock=false playwright-core@1.66.1`).
+Use CHROME for a custom Chromium path. From the repository root run
+
+```sh
+node tests/perf/release.mjs
+node tests/perf/browser.mjs
+PERF_ISOLATED=1 REQUIRE_RALLY=1 PERF_SERVE=1 node tests/perf/browser.mjs
+PERF_TARGET=desktop PERF_WIDTH=1920 PERF_HEIGHT=1080 PERF_GATE=1 node tests/perf/browser.mjs
+PERF_TARGET=mobile PERF_WIDTH=390 PERF_HEIGHT=844 PERF_GATE=1 node tests/perf/browser.mjs
+```
+
+The first two commands also work with the original revision-only entry. Subsequent
+examples require an integrated host, with near-side service ready for PERF_SERVE.
+release.mjs tests the bundled route. browser.mjs tests the Vite development entry with release WASM. By default
+it reports performance misses but only fails correctness assertions.
+PERF_GATE requires every measured live-app budget check to pass and fails
+on absent data. The desktop/mobile selector controls test thresholds only.
+Always record the actual device, GL renderer, viewport and sample count.
+A narrow desktop browser is not evidence of mobile hardware performance.
+
+## Proposed acceptance budgets
+
+Target | Hz | Frame interval p95 | JS callback p95 | GPU p95 | Simulation per frame p95 | Draw calls p95 | Triangles p95
+---|---:|---:|---:|---:|---:|---:|---:
+Desktop | 60 | 18.33 ms | 10 ms | 13 ms | 2 ms | 180 | 850,000
+Mobile | 30 | 36.67 ms | 20 ms | 26 ms | 4 ms | 90 | 260,000
+
+CPU elapsed time includes simulation and render submission. GPU execution may overlap CPU.
+The budgets reserve time for browser scheduling, compositing and spikes. They are hypotheses
+until tested on representative physical devices. Neither target changes fixed tick frequency.
+Flag intervals over 1.5 target periods and separately count those over 50 ms.
+
+## Integration
+
+Import createModule from src/perf/index.ts. The default studio module passively observes
+intervals and previous render counters in frame(). CPU time remains unknown in this mode.
+For precise CPU stages use createModule(ctx, { manual: true }) and its profiler
+(default desktop target and capacity
+of 600 values per channel). In each visible animation callback, call begin(),
+recordSimulation(elapsedMs) once around the whole fixed-step batch, then end(renderer.info)
+after all rendering. For multiple passes, let the renderer owner reset counters once
+per frame. Call interrupt() on visibility changes, pauses or aborted frames. No observer,
+animation loop, networking or global state is installed by the profiler. Inspect report()
+outside the hot loop. Samples are bounded independently and percentiles use nearest rank.
+Missing metrics stay null. Renderer memory tracks live object counts, not bytes.
+
+## Cycle 1 | capture control
+
+Base 103eb86. Node 24.22.3 passed npm run build and npm test (3/3 Vitest).
+Run `node tests/perf/browser.mjs` with playwright-core 1.66.1
+available in the parent workspace and CHROMIUM set if outside /usr/bin/chromium.
+
+Linux x86-64 KVM, AMD EPYC 9V74, 5 visible vCPUs, quota 4 cores, 16 GiB cgroup,
+Chromium 156.0.8078.79 headless, ANGLE Vulkan SwiftShader Subzero, Three r180.
+At 640×360, 20 warm-up and 120 measured frames of an isolated table and ball:
+119 intervals, 60.01 fps, p95 interval 17.60 ms, p95 CPU 0.60 ms, zero late
+frames, 2 calls, 364 triangles and 2 geometries. Canvas cleanup assertion passed.
+This checks instrumentation only. The real / entry displayed Three r180 and 240 Hz. Gameplay, physical GPU and WASM were unverified.
+Next step is to measure GPU time asynchronously and exercise sustained overload.
+
+## Cycle 2 | GPU back-pressure
+
+The first capture had no way to distinguish missing GPU instrumentation from
+unsupported hardware. GpuTimer now checks EXT_disjoint_timer_query_webgl2,
+pools six WebGL2 queries, skips occupied/saturated frames and rejects disjoint
+results. Call begin() just before drawing and end() only when it returns true.
+Pass ms => profiler.recordGpu(ms) to the constructor. Call poll() after the
+last render on subsequent frames if outstanding, then dispose(). Recreate on
+context restoration. No synchronous waits for GPU completion.
+
+Base 3dc64f4. Build passed, 6/6 Vitest tests passed. A two-query test with
+delayed availability skipped the third frame, then returned two 1.5 ms values
+and reused its slots. Lost/disjoint samples emitted no values. Chromium /
+plus the same control returned unsupported, gpuMs null, 17.30 ms interval
+p95 and 0.70 ms CPU p95. Physical GPU timings remain unverified.
+Next step is to bound presentation work under load without changing the clock.
+
+## Cycle 3 | quality recommendations
+
+Base 89d310a could flag misses but did not react to sustained overload.
+FrameProfiler.recommendedTier now drops one tier after two consecutive windows
+with over 15% slow intervals (>110% of the target period), then requires
+eight clean windows (at most 2% slow) per upward step. Each window accumulates
+one second of intervals capped at 100 ms each. Interruptions clear the evidence.
+These are recommendations. Only the renderer owner should apply pixelRatioFor
+on tier or viewport changes. Optional background detail can use useDetailedMesh
+with ±15% hysteresis. Preserve simulation, player, ball, table and UI fidelity.
+
+Build passed and 10/10 Vitest tests passed. At 60 Hz a synthetic 20 ms stream
+stepped down after 100 frames and again at 200. Recovery needed 480 clean frames.
+Chromium loaded / and verified nine GL drawing buffers. A 390×844 CSS viewport at
+DPR 3 used 740,610 pixels at balanced vs 2,962,440 native, unchanged by rotation.
+At 3840×2160 DPR 2, high used 3,686,400 vs 33,177,600 native. These are measured
+buffer sizes, not frame-rate claims for those devices.
+Next step is to quantify CPU submission and batching for repeated arena geometry.
+
+## Cycle 4 | static scene submissions
+
+Base a697c8f. A 16×16 repeated box grid exceeded the 180-call desktop budget
+at 256 draws. batchStaticProps groups explicit local transforms sharing a
+geometry and opaque material in XZ cells. Cell bounding spheres permit frustum
+culling. Group disposal releases instance buffers and leaves shared assets to
+their owners. Use only on static, non-mirrored, non-sheared props with identical
+render state, never moving gameplay objects.
+
+Build and 12/12 Vitest cases passed. Chromium / plus alternating 320×320 draws
+(10 warm-up, 40 measured per path) returned 256 vs 4 calls, 3072 triangles
+both ways, CPU submission p95 1.90 vs 0.60 ms. A separate single-frame RGBA
+readback matched byte for byte and was nonblank. The timings are illustrative,
+not a gate on other devices. Next step is deterministic WASM replay timing
+using architecture's pending engine adapter in an isolated compatibility run.
+
+## Cycle 5 | engine replay and live app capture
+
+Base 57633fe lacked a way to read the app's private module or detect a transient
+simulation divergence. readPerformance(canvas) returns a snapshot via a weak
+registry. The browser runner checks the actual / canvas when src/app/engine.ts
+is present, then uses a separate loadEngine() instance. It compares serialized
+states and ordered events on every tick of two seeded replays before timing a
+third replay without serialization. On the baseline the runner explicitly reports
+the missing adapter. Build, 14/14 Vitest cases and browser fixture passed there.
+
+Compatibility run used local copies of architecture b4e87b444d927758266d239725998172e6991000
+and native/engine from 49411e3c1910b3025e2991cf6b4d8d5bb93be6ed. No dependency
+branch was merged. Emscripten 4.0.10 and CMake 3.31.6 built the release.
+The combined build passed 16 tests and test:entry exercised 960×540 and 390×844.
+Chromium 640×360 app capture advanced tick 57 to 296 in 60 callbacks.
+13 draws, 68 intervals including startup, p95 19.40 ms missed 18.33 ms,
+max 141.30 ms. Seed 42 matched 2400 ticks including zero events. 600 four-tick
+batches ran in 9.30 ms total with p95 0.10 ms (timer quantized; median zero).
+The engine revision advanced ticks without the full game systems. This measured
+bridge and snapshot overhead, not final rally cost. Next step is to separate
+startup from steady state and instrument event-loop and memory pressure.
+
+## Cycle 6 | live timing, event loop and retention
+
+Base 0d68933 mixed app startup into the frame window and ran the isolated
+controls alongside the game. The runner now samples 120 intervals following
+30 warm-up callbacks, records supported long tasks and heap changes, then
+unloads the game before controls. The passive module times the first input
+hook through its next frame hook, including the engine and other tick work.
+It excludes frames without ticks and interrupts measurement on GL loss.
+Whole-render callback CPU time still requires manual mode.
+
+Branch build, browser runner and 15/15 tests passed. A local compatibility
+build used architecture 5757bbf, engine c7a117e, ball b97b1de, paddle 8ab9d6e,
+movement 4038959 and opponent 3bd7d2a from their department branches.
+Emscripten build, 19/19 tests, desktop/mobile entry and browser checks passed.
+At 640×360 with SwiftShader, 15 calls, live update batch p95 0.20 ms but
+steady interval p95 38.80 ms (38/120 late) missed desktop budget. Startup-inclusive
+p95 was 46.70 ms. No observed long tasks. JS heap rose 428,200 bytes before GC.
+On a separate page, after warm-up and two out-of-band collections, 200 module
+lifecycles with 1200 samples each retained exactly 600 intervals per instance
+before disposal, 19 browser listeners before/after, stable backing storage
+(1,927,722 bytes) and +696 used heap bytes. This does not prove absence of leaks.
+Replay emitted no events and p95 was below clock resolution. Next step is
+to measure amortized latency over longer sample spans and distinguish idle
+engine coverage from rally coverage.
+
+## Cycle 7 | rally workload and clock resolution
+
+Base 92cec91 could report a successful latency budget when the measured p95
+was zero or only idle ticks had run. The runner now reports null for a zero
+p95 budget result, tracks event kinds and rally ticks, and separately times
+24 complete ten-second input sequences to estimate amortized microseconds
+per tick. Use `REQUIRE_RALLY=1 node tests/perf/browser.mjs` after release to
+require actual serve, paddle contact, table bounce and rally phase coverage.
+
+Branch build, control and 16/16 tests passed. In the cycle 6 compatibility
+workspace layout, architecture f2385f6 and engine 7359e64 with match fe59ce4
+and render 9d1d339 passed WASM build, 21 tests, both entry viewport checks and
+strict rally coverage. The 2400-tick replay matched 1243 rally ticks and 20
+events (4 serves, 4 paddle contacts, 6 table, 3 floor and 3 points).
+Four-tick batch p95 0.10 ms. Longer pass 57,600 ticks in 76.70 ms, mean
+1.33 µs/tick including JS command setup and snapshot decoding. At 640×360
+with renderer module and calibration court, 49 draws, steady interval p95
+53.30 ms and eight observed long tasks. Vite warned about a >500 kB chunk.
+Next step is to identify resource pressure with athlete, arena and lighting modules.
+
+## Cycle 8 | scene load attribution
+
+Base 3dfb8e8 reported counts but could not isolate heavy groups or shared mesh
+memory. readMeshResources(canvas) walks meshes only on explicit request.
+Backing stores include index, attributes, morph targets and instance matrices
+and colors. Shared allocations count once. Estimates include hidden objects
+but exclude textures, driver memory and render targets. Largest roots rank
+single-pass triangles before culling. Actual submissions use renderer counters.
+PERF_WIDTH, PERF_HEIGHT and PERF_SAMPLES (10–600) select the browser run.
+
+Build, 17 tests and branch controls passed. The cycle 7 integration set plus
+animation c2619b3, controls 9ca3274, lighting 365626b, arena fd79896,
+characters 0645b05, materials 13c407e, cloth a4d3e2b, broadcast 8884517
+and VFX 4b1bfa2 passed 22 tests, both entry sizes and strict replay.
+At 640×360, 20 warm-up then 20 intervals on SwiftShader, all intervals were
+late. P95 267.90 ms vs 0.60 ms live update p95, 59 draws, 187,910 triangles,
+21 long tasks. The economy recommendation fired. Of 8,773 instances,
+8,446 belonged to the arena (129,936 pre-cull triangles). The two athletes
+each contributed 25,740 triangles. Mesh data used 2,761,176 bytes across 222
+distinct buffers. Short sample and software renderer limit generalization.
+Next step is to quantify missed simulation time under the host catch-up cap.
+
+## Cycle 9 | simulation progress under render stalls
+
+Base f73809a measured slow rendering without indicating whether simulation
+kept up. tickProgress compares two rAF timestamps and their corresponding
+post-update tick numbers, allowing one fractional carry tick. Invalid time,
+counter regression or implausible extra ticks give null. Visibility changes,
+context loss and explicit pauses invalidate the controlled browser run.
+No simulation settings are changed.
+
+Branch release, native smoke, 20 tests and controls passed. The cycle 8 build
+passed 25 tests. With 30 measured intervals at 640×360, 5149.8 ms of display
+time produced 480 updates (2000 simulated ms). Every batch reached the host's
+16-step cap, with 755–756 fewer ticks than real time. P95 frame interval was
+203.60 ms, live update p95 0.60 ms. The cycle 7 control in a 20-interval
+comparison advanced 156 ticks in 649.9 ms, maximum 12 per batch, zero missing
+ticks. Real hardware and final host behavior remain unverified.
+Next step is to measure a keyboard-triggered serve through the live WASM app.
+
+## Cycle 10 | keyboard release through the live app
+
+Base 1e86d6f exercised synthetic commands only. Use PERF_SERVE=1 with the browser
+runner on a compatible build starting in an unpaused local service turn. It
+presses and releases Space via Playwright, records trusted keyup timestamps in
+the test page, and correlates the release with a new local serve event. The
+module stores only the last serve event tick, count and callback timestamp.
+Timing ends at the event hook, excluding physical device and display latency.
+
+Build, 21 tests and controls passed on branch. In the cycle 8 integration
+build (26 tests passed), the strict keyboard test exposed a failure. Controls
+9ca3274 received the release after 241.8 ms, beyond the 75 ms deadline. No
+serve event in 12 callbacks. The cycle 7 control plus those same controls
+delivered in 33.1 ms (32.2 queue + 0.9 until event). With controls 4b18032
+and its 250 ms serve-specific buffer, the heavy build passed the same test
+in 164.3 ms (163.4 + 0.9) at tick 689. These are individual measurements,
+not evidence that every release survives sustained overload.
+Next step is to verify presentation tier changes against the renderer adapter.
+
+## Cycle 11 | renderer handoff
+
+Base 723333f could recommend a lower tier but had no link to the renderer's
+configuration method. To enable adaptive resolution, the host may call
+`perf.bindPresentation(render, 'balanced')` once after creating both modules.
+The optional ceiling defaults to high on desktop and balanced on mobile.
+Only use when the host delegates maxPixels and resolutionScale. Passing null
+detaches without altering current renderer settings. In manual profiling mode,
+use presentationAdapter(render) explicitly after end(). No shared app change
+is included. Without binding, capture remains passive.
+
+Build and 22 tests passed. Cycle 7 compatibility set with controls 9ca3274
+and render 3ddc47b passed 27 tests and strict replay. An additional deterministic
+overload/recovery sequence through the actual presenter changed its WebGL2
+buffer from 1280×720 to 768×432 and back. Aspect 16/9, exposure 1, one draw
+and twelve triangles remained unchanged. Zero GL errors across the five checks.
+Detachment preserved 1280×720 during further overload. Next step is to refine
+timing resolution and compare isolated versus standard browser contexts.
+
+## Cycle 12 | timer resolution
+
+Base f53aa57 exposed zero medians without showing how many samples collapsed
+to zero. The browser runner now probes the minimum positive clock delta and
+records unresolved batches. PERF_ISOLATED=1 adds COOP same-origin and COEP
+require-corp on the loopback test server only. The game build is unchanged.
+
+Build, 22 tests and isolated controls passed. Cycle 11 compatibility passed
+27 tests and both strict replay runs. Normal Chromium showed a 100 µs minimum
+delta and 560/600 zero-duration batches, p95 100 µs. Isolated Chromium showed
+5 µs minimum and 101/600 unresolved, p95 15 µs. Both matched all 20 events.
+Whole-run mean costs were 1.375 and 1.518 µs/tick respectively. This improves
+measurement resolution only. The GPU extension remained unavailable.
+Next step is to report explicit target verdicts and enforce optional budgets.
+
+## Cycle 13 | optional performance gate
+
+Base 9711f79 could exit successfully despite a missed frame target without a
+combined verdict. The app check now names failed and unresolved budgets and
+excludes unavailable whole-callback and GPU timing. PERF_GATE=1 enforces that
+verdict independently of correctness tests. Unresolved simulation p95 blocks
+a passing verdict.
+
+Build, 24 tests and control run passed. Enforcing the gate on the seed correctly
+failed for missing adapter. Cycle 11 integration passed 29 tests. With 30
+samples and isolated timing, the strict desktop gate intentionally returned
+nonzero at 640×360 for 43.505 ms interval p95 vs 18.333 ms, with other measured
+budgets met. At 390×844, report-only mobile mode identified 73.18 ms interval
+p95 and at least 3 missing ticks on SwiftShader. The current live update and
+draw distributions include startup. Next isolate those samples to the same
+steady window as the frame timings.
+
+## Cycle 14 | aligned diagnostic window
+
+Base 5e974cc mixed startup counters into steady-state budget checks.
+beginCaptureWindow(canvas, target, capacity) now observes only subsequent
+passive frame hooks. Calling its returned function closes and reads the window.
+Loss, visibility interruption or disposal invalidates it. No second profiler
+is created during normal play. The main quality history survives a capture.
+Render counters describe the previous completed submission, so the first
+counter belongs to the frame presented just before the first captured hook.
+
+Build, 25 tests and controls passed. A 400-call startup outlier was excluded
+from the two 4-call samples and remained visible in full history. The cycle
+11 compatibility build passed 30 tests and strict replay. 30 steady intervals
+now correspond to 30 update, draw and triangle samples vs 76 startup-inclusive
+intervals. Steady p95 45.34 ms exceeded budget. Update p95 0.265 ms, 49 calls,
+5444 triangles and 244 ticks over 1016.625 ms met measured targets.
+Next step is to compare a bundled production route to the dev instrumented route.
+
+## Cycle 15 | production entry comparison
+
+Base 270276b measured the dev entry only. release.mjs starts a local Vite
+preview of dist, checks the production WASM response and tick progress, and
+samples the same callback window without importing app internals. Browser
+resource sizes use decoded bytes. The first observed canvas timestamp includes
+automation overhead and is not a first-paint metric.
+
+Release and seed route passed. Cycle 14 compatibility bundle at 640×360
+used 526,827 bytes of JS and 58,579 bytes WASM. In sequential 30-sample
+checks, production p50/p95 were 27.8/47.4 ms vs dev 28.8/48.7 ms. Both
+advanced 232 ticks over about 967 ms. The cycle 10 heavy production bundle
+used 620,538 bytes JS and 58,579 bytes WASM. Its 154.1/236.8 ms p50/p95
+also missed target. A single pair cannot quantify instrumentation overhead,
+but the slow rendering reproduces in the built app.
+Next step is to validate against the merged host and measure graphics workloads
+at production presets on a hardware-backed browser when available.
+
+## Cycle 16 | distinguish callbacks from submitted frames
+
+The new host 48e0af8 can skip rendering behind a WebGL fence while still
+advancing the match. Base 7656a8d counted all callbacks as draws. The passive
+profiler now checks renderer.info.render.frame before crediting a submission.
+intervalMs and callbacksPerSecond measure updates. submittedIntervalMs, fps,
+pacing checks and quality adaptation measure render cadence at the next hook.
+These are submission observations, not physical scanout times. release.mjs
+reports changes in the host's submitted tick marker, which can undercount
+draws above 240 Hz or during pauses.
+
+Build, 26 tests and both branch browser checks passed. A real Three control
+deliberately alternated 20 callbacks and 10 renders, recording 9 render intervals.
+A synthetic 62.5 Hz callback stream with alternate submissions reported
+31.25 fps and triggered a downgrade. A refreshed local compatibility set using
+48e0af8 plus departments 01–19 (engine 9d2f01a, render 345676f, UI 0738c5b)
+passed 34 tests, strict replay and production entry. All 30 measured callbacks
+changed the submitted tick in the latter run. P95 174.7 ms on software GL,
+480 updates in 3483.2 ms. The dev replay matched 18 events across 2400 ticks.
+Next verify integration checks on the latest shared branch when published.
+
+## Cycle 17 | Endurance 1
+
+Initial module-only tests cleaned up listeners but did not exercise the integrated
+menu, repeated inputs or live GL lifetimes. Added a local headless run that
+issues Space, observes the match, pauses with Escape, checks four paused callbacks
+and uses the two-step restart. On the cycle 16 compatibility set, four 120-interval
+rounds produced four serves. After explicit between-round GC, 111 DOM nodes,
+60 listeners, 66 meshes, 2,105,876 mesh bytes and 7 textures remained stable.
+Used JS heap increased 610,708 bytes including warm-up. Do not infer a leak
+from a single run. Next compare gamepad polling and keyboard delivery.
+
+## Cycle 18 | Endurance 2
+
+Added a headless standard-layout pad using the Gamepad API shape and frame-spaced
+button 5 edges. No hardware controller latency is implied. Simulated pad and
+trusted keyboard alternated across six 90-interval rounds on the same build,
+delivering six local serves. Keyboard release-to-event ages 4.1, 11.9, 1.2 ms.
+Synthetic pad ages 157.3, 165.2, 117.4 ms. Last heap delta +8,388 bytes but
+measured p95 submission intervals ranged 139.6–525.1 ms on SwiftShader.
+Next prevent duplicate inputs from concealing misses in aggregate counts.
+
+## Cycle 19 | Endurance 3
+
+Naive delivered counts could mask a duplicate combined with a drop. The runner
+now requires exactly one serve per release, reports failures by device and
+summarizes per-metric ranges and endpoint deltas. Injected duplicate + missed
+input is identified as two invalid rounds. Main cf14115 plus perf 881bf30,
+engine 9d2f01a and native AI 82d7f39 passed release, 181 tests (1 skipped)
+and all four 45-interval input/restart rounds in Chromium. Maximum keyboard
+age was 8 ms vs 50.2 ms for the synthetic pad. Static counts were stable.
+Next validate retention after warm-up on a longer run.
+
+## Cycle 20 | Endurance 4
+
+Warm-up growth obscured the subsequent trend. The report now excludes
+configurable startup rounds from resource comparisons while retaining their
+input checks. Each resource includes a median pairwise slope, with regression
+tests for a transient spike and short series. 2/2 tests passed. In 12 rounds
+at 45 intervals per round using the iteration 3 build, all 12 inputs arrived.
+After three warm-up rounds the following nine retained identical node,
+listener, mesh, texture and backing-store counts. JS heap delta +96,256 bytes,
+median slope +12,831 bytes/round. These are observations after forced GC,
+not proof of a leak. Next check resize and stale inputs across the pause boundary.
+
+## Cycle 21 | Endurance 5
+
+Previous rounds did not exercise rendering during menu resize or attempt
+controller input while paused. Each round now resizes from 640×360 to 390×844
+with the pause dialog open, releases a synthetic serve, restores the viewport,
+checks the frozen tick, confirms restart and verifies the same buffer dimensions
+and no unintended serve. The iteration 3 build passed 4/4 restarts, including
+all intentional keyboard and synthetic-pad releases, with zero duplicate and
+zero leaked serve events. Maximum observed delivery was 3.6 and 39.5 ms
+respectively. A partial checkout reports missing prerequisites explicitly.
+
+Run `PERF_ROUNDS=12 PERF_WARMUP=3 PERF_SAMPLES=45 node tests/perf/endurance.mjs`
+after npm run release on an integrated host with near-side service, match,
+controls and UI. The test alternates keyboard and emulated gamepad, samples
+a dev-server window after each release, then measures retained memory after
+the restart. These timings exclude hardware and display latency. Next verify
+this path against the complete integrated build with all gameplay systems.
