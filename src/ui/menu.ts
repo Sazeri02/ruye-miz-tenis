@@ -301,9 +301,21 @@ export function createMenu(
       event.preventDefault()
       save()
     }
-    screen('Change name', field, [button('Use name', save, 'tt-primary'), button('Cancel', done)])
-    input.focus()
-    input.select()
+    const buttons = [button('Use name', save, 'tt-primary'), button('Cancel', done)]
+    const saved = career?.profile
+    if (saved) {
+      const copy = button('Use career name', () => {
+        input.value = saved.name
+        save()
+      }, 'tt-profile')
+      copy.title = saved.name
+      buttons.push(copy)
+    }
+    screen('Change name', field, buttons, controller && saved ? 2 : 0)
+    if (!controller) {
+      input.focus()
+      input.select()
+    }
   }
 
   function tournament(failure = '') {

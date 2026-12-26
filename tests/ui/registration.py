@@ -25,7 +25,20 @@ with sync_playwright() as api:
         page.locator('.tt-fixture').wait_for()
         return page.locator('.tt-fixture bdi').all_text_contents()
 
-    page.goto(sys.argv[1])
+    def career_slots():
+        return page.evaluate("Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.includes('.career.')))")
+    importing = os.getenv('CAREER_ENTRY') == '1'
+    if importing:
+        page.goto(sys.argv[1].rstrip('/') + '/?career=1')
+        page.get_by_label('Player name').fill('Noor Saleh')
+        click('Start career')
+        stored = career_slots()
+        assert stored
+        snap('profile')
+        page.get_by_role('link', name='Exhibition').click()
+        page.wait_for_url(lambda url: 'career' not in url)
+    else:
+        page.goto(sys.argv[1])
     initial = draw()
     assert initial[0] == 'You'
     snap('intro')
@@ -69,10 +82,15 @@ with sync_playwright() as api:
     assert field.get_attribute('aria-invalid') == 'true'
     assert 'in the draw' in page.locator('.tt-registration [role=alert]').text_content()
     snap('taken')
-    field.fill('  Noor   Saleh  ')
-    page.keyboard.press('ArrowLeft')
-    assert field.evaluate('el => el === document.activeElement')
-    page.keyboard.press('Enter')
+    if importing:
+        copy = page.get_by_role('button', name='Use career name', exact=True)
+        assert copy.get_attribute('title') == 'Noor Saleh'
+        click('Use career name')
+    else:
+        field.fill('  Noor   Saleh  ')
+        page.keyboard.press('ArrowLeft')
+        assert field.evaluate('el => el === document.activeElement')
+        page.keyboard.press('Enter')
     names = ['Noor Saleh', initial[1]]
     assert page.locator('.tt-fixture bdi').all_text_contents() == names
     assert page.locator(':focus').text_content() == 'Change name'
@@ -89,6 +107,9 @@ with sync_playwright() as api:
     click('Resume circuit')
     page.wait_for_selector('canvas[data-paused=false]')
     assert page.locator('.tt-name').all_text_contents() == names
+    if importing:
+        assert career_slots() == stored
+        print('Career slots unchanged', len(stored))
     print('After reload', names)
     assert not errors, errors
     browser.close()
