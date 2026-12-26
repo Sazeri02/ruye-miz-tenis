@@ -316,6 +316,7 @@ try {
       const armed = tournamentModule(root).activeMatchId
       const opponent = career.active.opponent
       stop.abort()
+      if (document.querySelector('canvas').dataset.paused !== 'true') throw Error('Orphaned career court')
       return [!career.active && !tournamentModule(root).activeMatchId, match.id === armed, match.names[0],
         match.names[1] === opponent, current.results.length, window.session.tour.save() === invitation]
     })

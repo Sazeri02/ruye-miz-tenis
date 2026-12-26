@@ -34,3 +34,15 @@ test('a failed career reset releases both modes and permits an immediate clean r
   expect(career.backup()).toBe(saved)
   expect(entry.current.results).toHaveLength(0)
 })
+
+test('cancelling a live career draw pauses the orphaned court only once', async () => {
+  const { root, career, entry, actions } = setup()
+  const changes: boolean[] = []
+  const stop = new AbortController()
+  await launchCareerDraw(root, {
+    ...actions, setPaused(value) { changes.push(value) },
+  }, career, entry, stop.signal)
+  stop.abort()
+  await Promise.resolve()
+  expect(changes).toEqual([false, true])
+})
