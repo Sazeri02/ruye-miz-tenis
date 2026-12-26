@@ -184,3 +184,24 @@ export async function rewind() {
   if (!(before > 0.2 && after > 0.2 && gap < 0.02)) throw new Error(JSON.stringify({ before, gap, after }))
   return { before, gap, after }
 }
+
+// Render the same variant on each side of the old velocity-layer boundary.
+export async function continuity() {
+  const result: Record<string, number> = {}
+  const energy = (x: Float32Array) => x.reduce((s, v) => s + v * v, 0)
+  for (const kind of ['paddle', 'table', 'floor'] as const) {
+    const data = []
+    for (const speed of [8.999, 9.001]) {
+      const ctx = new OfflineAudioContext(2, 4096, 48000)
+      const mix = createMix(ctx, ctx.destination, false, { crowd: 0 })
+      mix.play(contact({ tick: 0, kind, speed, position: { x: 0, y: 1, z: 1 }, side: 0 })!)
+      data.push((await ctx.startRendering()).getChannelData(0))
+      mix.dispose()
+    }
+    const [a, b] = data
+    const delta = b.map((v, i) => v - a[i])
+    result[kind] = Math.sqrt(energy(delta) / energy(a))
+    if (!(result[kind] < 0.01)) throw new Error(JSON.stringify(result))
+  }
+  return result
+}

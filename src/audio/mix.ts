@@ -90,9 +90,26 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     return sound
   }
 
+  // Blend the two cached velocity layers with identical seeds. This keeps
+  // the modal frequencies in phase and avoids extra voices or a quantized
+  // bank of static intermediate layers.
+  function impactLayer(sound: Sound, variant: number) {
+    const { cue, hard, hardness } = sound
+    if (hardness === undefined || (cue !== 'racket' && cue !== 'table' && cue !== 'floor')) {
+      return clip(cue, hard, variant)
+    }
+    if (hardness <= 0 || hardness >= 1) return clip(cue, hardness >= 1, variant)
+    const soft = clip(cue, false, variant).getChannelData(0)
+    const strong = clip(cue, true, variant).getChannelData(0)
+    const result = ctx.createBuffer(1, soft.length, BANK_RATE)
+    const data = result.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = soft[i] + hardness * (strong[i] - soft[i])
+    return result
+  }
+
   function play(sound: Sound) {
     if (disposed) return
-    const { cue, hard, tick, rate, pan, gain } = sound
+    const { cue, tick, rate, pan, gain } = sound
     if (cue === 'applause' && !ready) {
       pending = sound
       expires = ctx.currentTime + 0.45
@@ -108,7 +125,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const stereoPan = ctx.createStereoPanner()
     const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
     const variation = next[cue]++ % 5
-    source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
+    source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
     stereoPan.pan.value = pan

@@ -10,6 +10,7 @@ export interface Sound {
   pan: number
   hard: boolean
   room?: number
+  hardness?: number
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -31,7 +32,10 @@ export function contact(event: StudioEvent): Sound | undefined {
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
   const { pan, level, room } = location(position)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
-  const base = { tick, pan, room, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  // Gradually load the brighter shell response as compression increases.
+  const x = clamp((speed - 2) / 16, 0, 1)
+  const hardness = x * x * (3 - 2 * x)
+  const base = { tick, pan, room, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
