@@ -1,0 +1,52 @@
+import { MeshStandardMaterial, RepeatWrapping, Vector3, type BufferGeometry, type Mesh } from 'three'
+
+/**
+ * Match the procedural knit to physical length on the studio's lofted panels.
+ * Operate on the garment clone only. Never adjust a shared texture transform
+ * or change the UV placement of a painted decal or a third-party garment.
+ */
+export function fitKnit(mesh: Mesh, geometry: BufferGeometry, scale: Vector3) {
+  const { material } = mesh
+  if (!(material instanceof MeshStandardMaterial) || !material.vertexColors) return
+  const map = material.map
+  if (!map || map.name !== 'textile/albedo' || map.wrapT !== RepeatWrapping || map.repeat.y <= 0) return
+  const { uv, position } = geometry.attributes
+  if (!uv || uv.count !== position.count) return
+
+  const a = new Vector3(), b = new Vector3()
+  // One vertical tile covers 21 courses at an authored 2 mm pitch.
+  const pitch = map.repeat.y * 0.042
+  let i = 0
+  while (i < uv.count) {
+    const start = i++
+    if (uv.getX(start) !== 0 || uv.getY(start) !== 0) continue
+    while (i < uv.count && uv.getY(i) === 0 && uv.getX(i) > uv.getX(i-1)) i++
+    const stride = i-start
+    if (stride < 9 || uv.getX(i-1) !== 1) continue
+    const heights = [0]
+    let valid = true
+    while (i + stride <= uv.count && uv.getY(i) > uv.getY(i-1) && uv.getY(i) <= 1) {
+      let distance = 0
+      for (let col = 0; col < stride; col++) {
+        const v = i + col
+        if (uv.getY(v) !== uv.getY(i) || uv.getX(v) !== uv.getX(v-stride)) valid = false
+        if (col === stride-1) continue // The last point repeats the seam.
+        a.fromBufferAttribute(position,v)
+        b.fromBufferAttribute(position,v-stride)
+        distance += a.sub(b).multiply(scale).length()
+      }
+      heights.push(heights[heights.length-1] + distance / (stride-1))
+      i += stride
+    }
+    if (!valid || heights.length < 3 || uv.getY(i-1) !== 1) continue
+    for (let v = start; v < i; v++) {
+      uv.setY(v, heights[Math.floor((v-start)/stride)] / pitch)
+    }
+    // A capped sleeve has one centre UV per wedge above the final row.
+    const top = heights[heights.length-1] / pitch
+    while (i < uv.count && uv.getY(i) > 1) {
+      uv.setY(i, top + uv.getY(i) - 1)
+      i++
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
 import { innerLayer } from './waist'
+import { fitKnit } from './knit'
 import { motion } from './motion'
 import { createFabric, STEP, type Garment } from './fabric'
 
@@ -24,6 +25,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   const scale = mesh.getWorldScale(new Vector3())
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
+  fitKnit(mesh, geometry, scale)
   const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)

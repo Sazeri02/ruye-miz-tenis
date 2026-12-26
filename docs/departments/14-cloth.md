@@ -269,3 +269,19 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     90-second diagnostic limit both screen sizes rendered and pause
     and restart passed at ticks 608 and 135. No repository timeout
     was changed. Next, repeat mobile posed checks at several rates.
+
+## Physical knit spacing
+
+21. The local composite on cloth 491050e and architecture 1d85306
+    passed release and the unmodified desktop/portrait entry check.
+    Startup took 12,443 ms and 3,653 ms with software rendering.
+    On characters 72cdf5e and materials b5eae94, front and rear
+    close-ups revealed enlarged yarn loops at the waist. The mean
+    course pitch across each torso row interval varied from 0.109 to
+    5.601 mm. Fitting V coordinates to mean physical panel distance
+    set those interval averages to 2.000 mm in both mesh densities.
+    This pitch is authored. No thread size can be inferred from the
+    studio sample. At 17° and 164° the waist now has finer detail.
+    Twenty-nine tests and build passed. Sleeve columns still averaged
+    only 1.398 mm compared with 2.625 mm on the torso. Next, align
+    horizontal pitch without introducing a phase jump at the seam.
