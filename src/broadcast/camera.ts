@@ -7,7 +7,7 @@ export type CameraCue =
   | { shot: 'wide' | 'sideline'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
-  | { shot: ReplayShot; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -142,7 +142,7 @@ export class BroadcastRig {
         eye.set(4.4 * side, 1.63, -z * 0.24)
         // Keep a tight, steady composition over the strike itself, then
         // follow the ball away with a two-subject frame on either side.
-        const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime), 0.01, 0.09)
+        const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
         fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
         break

@@ -206,3 +206,17 @@ views at the same replay offsets. Both shoes now clear the bottom in
 follow. The contact field of view changed from 12.15° to 6.55°.
 32 broadcast tests and the composite type check passed. Next, reduce
 zoom variation during the close-up for fast strokes.
+
+## Replay 2 · Zoom stability
+
+A fixed close-up window produced a 7.13° to 33.91° FOV range and
+up to 0.94° change per displayed frame on a synthetic 17.33 m/s
+return at 60 fps. The speed is a stress input from the reference
+department's caption summary, not a measurement of this sequence.
+Scale source duration to approximately 0.46 m of travel on either side
+of the hit, then remap that time to 1.4 s of playback when available.
+Across 5.2, 6.25, 12 and 17.33 m/s straight returns the FOV now spans
+7.13° to 7.29° with peak change around 0.01° per frame. Inspected
+Chromium before, during and after contact and at the follow cut on
+the real WASM serve. 36 broadcast tests and type checks passed.
+Next, interpolate player and blade poses during very slow playback.

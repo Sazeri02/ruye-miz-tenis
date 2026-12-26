@@ -362,3 +362,21 @@ it('uses a tight insert with a readable 40 mm ball at contact', () => {
   const bottom = new Vector3().copy(event.position).add(new Vector3(0, -.02, 0)).project(camera)
   expect((top.y - bottom.y) / 2).toBeGreaterThan(0.065)
 })
+
+it.each([5.2, 6.25, 12, 17.33])('avoids a replay zoom surge at %f m/s', speed => {
+  const plan = planReplay(0, 1, 2, speed)
+  const impact = { x: 0.4, y: 1.02, z: 1.72 }
+  const rig = new BroadcastRig()
+  const angles = []
+  for (let i = -41; i <= 41; ++i) {
+    const edit = plan.at(plan.impactTime + i / 60)
+    expect(edit.shot).toBe('contact')
+    const relativeTime = edit.sourceTime - 1
+    const ball = { ...impact, z: impact.z - Math.abs(relativeTime) * speed }
+    const cue = { shot: edit.shot, ball, impact, relativeTime, halfSpan: plan.halfSpan }
+    const camera = rig.frame(cue, 16/9)
+    angles.push(camera.fov)
+    expect(Math.abs(new Vector3().copy(ball).project(camera).x)).toBeLessThan(0.9)
+  }
+  expect(Math.max(...angles) - Math.min(...angles)).toBeLessThan(0.3)
+})

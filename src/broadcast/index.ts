@@ -14,7 +14,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   const impact = hit.tick / HZ
   if (hit.kind !== 'paddle' || first === undefined || last === undefined || first >= last ||
       impact < first || impact > last) return
-  const plan = planReplay(first, impact, last)
+  const plan = planReplay(first, impact, last, hit.speed)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
   return {
@@ -30,7 +30,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
         z: a.z + (b.z - a.z) * sample.mix,
       }
       const cue: CameraCue = {
-        shot: edit.shot, athletes: sample.before.players, impact: centre, ball, relativeTime: edit.sourceTime - impact,
+        shot: edit.shot, halfSpan: plan.halfSpan, athletes: sample.before.players, impact: centre, ball, relativeTime: edit.sourceTime - impact,
       }
       return { ...sample, cue, done: edit.done, ball }
     },
