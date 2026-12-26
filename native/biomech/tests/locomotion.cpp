@@ -830,6 +830,13 @@ void openingDip() {
       if (age < 6) assert(p.paddle.y - next.closest.y <= .009 * age + 1e-9);
       p.paddle = next.closest;
     }
+    // Outside the wrist roll band, an equally low or lower pickup
+    // should retain its full vertical target from the first tick.
+    p = athlete(2.25 * s);
+    p.paddle = {.31 * s, 1., 1.9 * s};
+    m.strokeTicks = 55;
+    const auto free = reach(m, p, side, {.17 * s, .79, 1.87 * s});
+    assert(free.reachable && std::abs(free.closest.y - .79) < 1e-10);
   }
 }
 

@@ -769,3 +769,11 @@ A grip alignment check alone can miss hand snaps. Add a 108-drive 240 Hz gate to
 Run `node native/biomech/tests/court.mjs return` after building WASM. Require a moving swing, an actual near contact, a retreat, grounded ankles and grip continuity. In 49 samples from the 640×360 game the hand moved out over the end of the table and returned to the right hip. Tick 392 contact, 674 mm retreat, 55 planted pairs, horizontal slip and grip error below 0.01 mm, ankle displacement 1.51 mm including vertical lift. Peak sampled hand and root speeds were 7.91 and 2.88 m/s. No jersey vertex entered the sampled blade volume. Browser sampling varies slightly with scheduling.
 
 Across the engine's 12 seeded matches, clean contacts below 1 m fell from 2,311/3,196 to 2,244/3,186. Higher contacts were 955/971 versus 938/958. Next check whether the opening limit costs low pickups out of wrist-roll range.
+
+### 6 · Retain full pickup height outside the wrist-roll range
+
+The same opening delay applied even where the engine no longer rolls the wrist. Scale the dip budget by extension, with mirrored tests for a 790 mm pickup on the first tick outside the roll band. Peak hand speed in the 108-drive fixture remained 12.22 m/s with 28 hits and peak velocity change 11.41 m/s. The 760-trial set retained 249 commanded contacts without a model clearance shortfall. Native/WASM matched on 2,400 frames, 7,200 movement ticks and 7,200 seeks. All 640 restores and 72 serves passed.
+
+In the first 12 seeded matches, 2,466/3,424 low contacts were clean. In 24 additional seeds, 4,437/6,251 were clean vs 4,824/6,819 on base. Combined rates were 71.35% vs 71.24%. The sample paths differ, so there is no evidence for a material shift in clean-return rate. No sampled deck entries in 174,465 drive and 128,569 mixed live ticks. The independent engine post-point blend still put the handle in the deck in 237 and 246 ticks respectively. Share that result with core.
+
+In the Chromium low-drive view the player moved away from the table with bent knees, took the blade past the leading knee and missed the departing ball. The separate tick-374 return fixture remains the positive contact control. Next inspect hand and root motion as the core changes from point recovery to service positioning.

@@ -517,7 +517,12 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     const int age = strokeDuration - m.strokeTicks;
     bool preparing = false;
     if (!m.service && age >= 1 && age <= 5 && std::isfinite(player.paddle.y)) {
-      const double limitY = std::min(center.y, std::min(1., player.paddle.y) - .009 * age);
+      // Away from the table the core barely turns the wrist. Give
+      // that stroke its full drop rather than delaying a low pickup.
+      const double inside = std::min({s * player.paddle.z, s * result.z,
+                                      s * p.z - front(result.x - p.x, 1.)});
+      const double extension = std::clamp((1.70 - inside) / .30, .01, 1.);
+      const double limitY = std::min(center.y, std::min(1., player.paddle.y) - .009 * age / extension);
       if (result.y < limitY - 1e-10) {
         result.y = limitY;
         preparing = true;
