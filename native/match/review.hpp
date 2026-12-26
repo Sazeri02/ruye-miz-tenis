@@ -1,0 +1,175 @@
+#pragma once
+
+#include "match/match.hpp"
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <optional>
+
+namespace tt::match {
+
+// Reject stale markers, including a contact from the surrounding pre-roll.
+// This checks replay metadata only. The match remains the scoring authority.
+inline bool completed(const Replay& r) {
+    if (!r.id || r.begin > r.end) return false;
+    if (r.call == Call::RetryFeed) {
+        if (r.mode != Mode::RallyPractice || r.reason != Reason::BadFeed || valid(r.winner))
+            return false;
+    } else if (r.call == Call::Point || r.call == Call::Drill) {
+        if (!valid(r.winner)) return false;
+    } else if ((r.call != Call::Let && r.call != Call::Warning) || r.winner != Player::None) {
+        return false;
+    }
+    for (auto marker : {r.serviceStrike, r.serverBounce, r.receiverBounce,
+                        r.lastStrike, r.lastBounce, r.lastNet}) {
+        if (marker && (*marker < r.begin || *marker > r.end)) return false;
+    }
+    if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
+    if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
+    if (r.receiverBounce && (!r.serverBounce || r.receiverBounce < r.serverBounce)) return false;
+    return true;
+}
+
+// The engine owns the seekable frame range. This selector never generates
+// frames or seeks beyond that range. All tick bounds are inclusive.
+struct Clip {
+    Tick first;
+    Tick last;
+    Tick decision;
+    bool missingStart;
+    Tick attempt;
+    std::uint32_t seed;
+    Player winner;
+    Reason reason;
+    Mode mode;
+
+    bool belongsTo(const Replay& r) const {
+        return completed(r) && decision == r.end && contains(decision) &&
+               attempt == r.id && seed == r.seed && winner == r.winner &&
+               reason == r.reason && mode == r.mode;
+    }
+
+    constexpr bool contains(Tick tick) const { return first <= tick && tick <= last; }
+    constexpr bool contains(const std::optional<Tick>& tick) const {
+        return tick.has_value() && contains(*tick);
+    }
+};
+
+inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
+                                Tick lead = 0, Tick tail = 0) {
+    if (!completed(rally) || rally.end < oldest || rally.end > newest)
+        return std::nullopt;
+    const auto start = rally.begin - std::min(lead, rally.begin);
+    const auto end = rally.end + std::min(tail, newest - rally.end);
+    return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest,
+                rally.id, rally.seed, rally.winner, rally.reason, rally.mode};
+}
+
+// Give editors context around a point without re-announcing a neighbouring
+// decision. Pass the immediate neighbours when available. With no previous
+// or next record the history window supplies the corresponding bound.
+inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick newest,
+                                        Tick lead, Tick tail, const Replay* previous,
+                                        const Replay* next) {
+    if (previous) {
+        if (!completed(*previous) || previous->seed != rally.seed ||
+            previous->id + 1 != rally.id || previous->end >= rally.begin)
+            return std::nullopt;
+        oldest = std::max(oldest, previous->end + 1);
+    }
+    if (next) {
+        if (!completed(*next) || next->seed != rally.seed ||
+            next->id != rally.id + 1 || next->begin <= rally.end)
+            return std::nullopt;
+        newest = std::min(newest, next->begin - 1);
+    }
+    return clip(rally, oldest, newest, lead, tail);
+}
+
+// Fit one scoring sequence into an inclusive frame budget. Preserve the
+// decision first, then the approach to the last stroke when retained, then
+// as much aftermath as fits. A missed toss has no artificial stroke marker.
+inline std::optional<Clip> finishClip(const Replay& rally, Clip source,
+                                      Tick frames, Tick approach = tt::Hz / 4) {
+    if (!frames || !source.belongsTo(rally))
+        return std::nullopt;
+    const Tick anchor = rally.lastStrike.value_or(rally.begin);
+    const Tick requested = anchor - std::min(anchor, approach);
+    const Tick earliest = rally.end - std::min(rally.end, frames - 1);
+    source.first = std::max({source.first, requested, earliest});
+    source.last = source.first + std::min(source.last - source.first, frames - 1);
+    source.missingStart = source.first > rally.begin;
+    return source;
+}
+
+struct ContactMarker {
+    Tick tick;
+    Kind kind;
+};
+
+// Choose an observed contact inside a nonempty camera interval. When the
+// blade frame has expired, a net deflection or bounce may still be in range.
+// No marker means the presentation should skip this contact edit.
+inline std::optional<ContactMarker> focus(const Replay& rally, const Clip& cut) {
+    if (cut.first >= cut.last || !cut.belongsTo(rally))
+        return std::nullopt;
+    if (cut.contains(rally.lastStrike)) return ContactMarker{*rally.lastStrike, Kind::paddle};
+    if (cut.contains(rally.lastNet)) return ContactMarker{*rally.lastNet, Kind::net};
+    if (cut.contains(rally.lastBounce)) return ContactMarker{*rally.lastBounce, Kind::table};
+    return std::nullopt;
+}
+
+// Optional broadcast-side index. The authoritative simulation need not copy
+// it every tick. Record completed attempts only, including lets and warnings.
+template<std::size_t Capacity>
+class RecentRallies {
+    static_assert(Capacity > 0, "reserve space for at least one rally");
+    std::array<Replay, Capacity> records_{};
+    std::size_t size_ = 0, next_ = 0;
+    Tick earliest_ = 0;
+public:
+    std::size_t size() const { return size_; }
+    void clear() { size_ = next_ = 0; }
+
+    // Age zero is newest. Returned pointers expire on the next mutation.
+    const Replay* at(std::size_t age) const {
+        if (age >= size_) return nullptr;
+        return &records_[(next_ + Capacity - 1 - age) % Capacity];
+    }
+
+    bool record(const Replay& r) {
+        if (!completed(r)) return false;
+        if (const auto* last = at(0)) {
+            if (last->seed != r.seed || r.id != last->id + 1 || r.begin <= last->end)
+                return false;
+        }
+        // Retain the last evicted decision as a cut boundary even when its
+        // metadata has fallen out of the ring. A cold start mid-match has
+        // no trustworthy lead-in before the first observed service.
+        if (!size_) earliest_ = r.id == 1 ? 0 : r.begin;
+        else if (size_ == Capacity) earliest_ = records_[next_].end + 1;
+        records_[next_] = r;
+        next_ = (next_ + 1) % Capacity;
+        if (size_ < Capacity) ++size_;
+        return true;
+    }
+
+    // Remove decisions made after a restored engine checkpoint. A subsequent
+    // alternative outcome may legitimately reuse the abandoned attempt ID.
+    void rewind(Tick restored) {
+        while (size_ && at(0)->end > restored) {
+            next_ = (next_ + Capacity - 1) % Capacity;
+            --size_;
+        }
+    }
+
+    std::optional<Clip> select(std::size_t age, Tick oldest, Tick newest,
+                               Tick lead = 0, Tick tail = 0) const {
+        const auto* entry = at(age);
+        if (!entry) return std::nullopt;
+        return isolatedClip(*entry, std::max(oldest, earliest_), newest, lead, tail,
+                            at(age + 1), age ? at(age - 1) : nullptr);
+    }
+};
+
+} // namespace tt::match
