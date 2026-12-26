@@ -377,3 +377,7 @@ The shoulder view ignored the ball entirely. In the browser the two-pixel safety
 ## Flight 3 · Receiver visibility
 
 At the return to ready, the portrait point title covered the far face. Reserve the measured score and title in both down-table views and include the two full player bounds for the HUD-enabled shoulder camera. Inspected the native return and held point at 390×844. The title now clears the projected receiver crown by 38.5 pixels at tick 925. No rally misses or blocked ball samples. All 89 tests passed. Next clear the low sideline board at the end of the same shot.
+
+## Flight 4 · Near-board occlusion
+
+The tick-684 ball projected on screen but intersected the foreground barrier. Solved for a shorter fixed throw at the same projected table width. At 9.5 m out and 6 m high the low ray now clears 0.82 m at the board. Inspected the full ball above the near barrier, the peak and the return to service. Department 22's detector measured 31.56% ready width with 52.89–66.89% vertical bounds at 800×450, consistent with the director's broadside estimate. All 90 tests passed. The pull-back still reaches 72.38°/s and the table shrinks to 20.43% at landing. Next ease that move.

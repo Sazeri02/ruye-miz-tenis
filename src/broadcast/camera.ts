@@ -117,8 +117,11 @@ export class BroadcastRig {
       case 'sideline': {
         // The projected near edge covers 31.5% of 16:9. Keep the camera on
         // the same side of the action axis as the replay cameras.
-        eye.set(12 * side * along, 7.2, 12 * side * across)
-        fov = 21.416
+        // A shorter throw at the same apparent table width clears the
+        // near 0.76 m barrier for wide, low returns. Keep a fixed mount.
+        const throwDistance = 9.5
+        eye.set(throwDistance * side * along, 6, throwDistance * side * across)
+        fov = 27.068
         // Pan toward the space opened by a retreat, never after the ball.
         // A dead zone holds the table still through ordinary exchanges.
         let offset = 0
@@ -134,7 +137,7 @@ export class BroadcastRig {
           ? -Math.expm1(-dt / 0.23) : 1
         this.focusZ += (offset - this.focusZ) * take
         this.retreat += (distance - this.retreat) * take
-        const normal = Math.atan2(eye.y - 1.31, 12)
+        const normal = Math.atan2(eye.y - 1.308, throwDistance)
         const tangent = Math.tan(MathUtils.degToRad(fov / 2))
         let tilt = 0
         if (cue.subjects) {
@@ -143,10 +146,10 @@ export class BroadcastRig {
           for (const { position } of cue.subjects) {
             if (side * position.z < 0) continue
             const depth = (side * position.x + 0.46) * along + (side * position.z - 0.22) * across
-            const foot = Math.atan2(eye.y - position.y, 12 - depth)
+            const foot = Math.atan2(eye.y - position.y, throwDistance - depth)
             // Estimate the leftmost shoe at the normal pitch. The margin
             // starts blending before it reaches the edge of the score.
-            const viewZ = (12 - depth) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
+            const viewZ = (throwDistance - depth) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
             const viewX = (side * position.x + 0.46) * across - (side * position.z + 0.22) * along
             const left = 0.5 + viewX / (2 * viewZ * camera.aspect * tangent)
             const reserve = Math.atan((2 * shoeLimit(cue.score, left) - 1) * tangent)
@@ -155,7 +158,7 @@ export class BroadcastRig {
               // A top-mounted board can hide the face on a retreat toward
               // the far sideline. Bound the pitch with the far crown.
               const far = (side * position.x - 0.46) * along + (side * position.z + 0.22) * across
-              const crown = Math.atan2(eye.y - position.y - 1.9, 12 - far)
+              const crown = Math.atan2(eye.y - position.y - 1.9, throwDistance - far)
               const top = Math.min(0.44, cue.score.bottom + 0.012)
               const room = Math.atan((1 - 2 * top) * tangent)
               tilt = Math.min(tilt, crown + room - normal)
@@ -169,7 +172,7 @@ export class BroadcastRig {
           }
         }
         this.extraTilt = tilt
-        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), this.focusZ)
+        aim.set(0, eye.y - throwDistance * Math.tan(normal + tilt), this.focusZ)
         fov += this.retreat * 1.35
         bounds = sideline
         break

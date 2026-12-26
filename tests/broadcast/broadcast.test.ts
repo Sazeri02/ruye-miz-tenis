@@ -954,3 +954,12 @@ it.each(['player', 'wide'] as const)('leaves the receiver below the portrait poi
   expect((1 - head.y) / 2).toBeGreaterThan(0.238)
   expect((1 - toe.y) / 2).toBeLessThan(0.94)
 })
+
+it('clears the near board with the full ball on the final native frame before the floor call', () => {
+  const ball = { x: 3.33, y: 0.032, z: -2.08 }
+  const camera = new BroadcastRig().frame({ shot: 'sideline', subjects: state(0).players, ball }, 16 / 9)
+  const eye = camera.position
+  const fraction = (4.2 - ball.x) / (eye.x - ball.x)
+  const lowRay = ball.y - 0.02 + fraction * (eye.y - ball.y + 0.02)
+  expect(lowRay).toBeGreaterThan(0.82)
+})
