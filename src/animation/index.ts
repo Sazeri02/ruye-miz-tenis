@@ -48,7 +48,14 @@ export function createModule(ctx: StudioContext): AnimationModule {
       if (!serving && !returning) return
       if (returning) committedUntil = state.tick + returnSteps
       rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
-      const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
+      const player = state.players[0]
+      const { position, velocity } = state.ball
+      // At input the resting racket is still on the forehand side. Read
+      // the incoming lane once, without steering the engine’s paddle.
+      const lead = commandToStrike / HZ
+      const incoming = velocity.z > 0.8 && position.z + lead * velocity.z > 0
+      const lane = incoming ? position.x + lead * velocity.x : player.paddle.x
+      const stroke = classify(player, 0, serving ? command : { ...command, serve: false }, lane)
       rigs[0].motion.cue(
         stroke,
         state.tick + (serving ? tossToStrike : commandToStrike),

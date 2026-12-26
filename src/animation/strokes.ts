@@ -23,14 +23,19 @@ function ease(t: number) {
   return x * x * (3 - 2 * x)
 }
 
-export function classify(player: PlayerState, side: Side, command?: InputCommand): Stroke {
+export function classify(
+  player: PlayerState,
+  side: Side,
+  command?: InputCommand,
+  lane = player.paddle.x,
+): Stroke {
   if (command?.serve) return 'serve'
   if (command && command.spin < -0.45) return 'chop'
   if (player.paddle.y > 1.27 && (!command || command.power > 0.65)) return 'smash'
   // Short drive and loop taps also have low power. Preserve the winding
   // motion when spin indicates topspin instead of a passive block.
   if (command && command.power < 0.27 && command.spin < 0.18) return 'block'
-  return (player.paddle.x - player.position.x) * (side ? -1 : 1) < 0 ? 'backhand' : 'forehand'
+  return (lane - player.position.x) * (side ? -1 : 1) < 0 ? 'backhand' : 'forehand'
 }
 
 export class Motion {

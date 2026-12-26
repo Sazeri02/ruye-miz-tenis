@@ -99,3 +99,25 @@ it('ignores a second tap until the native return is free, including the last com
   animation.input!(lateReturn(413), state)
   expect(motion.impact).toBe(18)
 })
+
+it.each([
+  [-0.32, 0, 1, 5, 'backhand'],
+  [0.05, -3, 1, 5, 'backhand'],
+  [-0.1, 4, 1, 5, 'forehand'],
+  [-0.32, 0, -1, 5, 'forehand'],
+  [-0.32, 0, 1, -5, 'forehand'],
+] as const)('reads the incoming lane at x %f vx %f z %f vz %f', (x, vx, z, vz, shot) => {
+  const { state, animation, frame } = fixture()
+  state.ball.position = { x, y: 1, z }
+  state.ball.velocity = { x: vx, y: 0, z: vz }
+  frame(412)
+  const snapshot = structuredClone(state)
+  animation.input!(lateReturn(413), state)
+  expect(state).toEqual(snapshot)
+  expect(animation.rigs[0].motion.stroke).toBe(shot)
+  // A later bounce or deviation must not cause the hips to change sides.
+  state.ball.position.x = -x
+  state.ball.velocity.x = -vx
+  frame(424)
+  expect(animation.rigs[0].motion.stroke).toBe(shot)
+})
