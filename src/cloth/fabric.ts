@@ -67,6 +67,17 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   const { rest, normals, particle, graph, edges } = topology(geometry, scale)
   const spec = fabrics[kind]
   const count = rest.length / 3
+  // Trim can be much thinner than a yarn-scale fold. In particular, two
+  // sides of a turned cuff can have almost opposite normals. Taper the
+  // authored relief by the shortest adjacent rest edge before fitting.
+  const relief = new Float32Array(count).fill(1)
+  for (let e = 0; e < edges.length; e += 5) {
+    const a = edges[e], b = edges[e+1]
+    const length = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    const detail = smooth((length - 0.004) / 0.009)
+    relief[a/3] = Math.min(relief[a/3], detail)
+    relief[b/3] = Math.min(relief[b/3], detail)
+  }
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
@@ -94,7 +105,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const waist = Math.exp(-((t-0.79)**2)/0.027)
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
     if (kind === 'jersey' && t > 0.35 && t < 0.92) {
-      const taper = smooth((t-0.35)*6) * smooth((0.92-t)*9)
+      const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
       // Store diagonal fold shapes once. Opposing lines tighten or relax
       // according to the direction of torso twist in the current pose.
       const slash = Math.sin(16*t + 6*side + 1.1*Math.sin(theta*2))
@@ -102,7 +113,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       crease[j] = taper * 0.007 * (0.5 + 0.5*slash)
       shear[j] = taper * 0.007 * (slash - backslash)
     }
-    const offset = spec.crease * smooth((t-0.08)*4) *
+    const offset = spec.crease * relief[j] * smooth((t-0.08)*4) *
       (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }

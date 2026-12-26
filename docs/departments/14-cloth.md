@@ -200,3 +200,14 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     Twenty department tests and build passed. The preceding c8d7fb2
     composite also passed 27 tests, WASM release and desktop/portrait
     entry checks. Next, repeat fit checks with the latest character rig.
+
+15. A new face orientation audit on characters b2f6355 found 32
+    jersey and 24 shorts triangles facing more than 90° away from
+    their source normals at rest. Local wrinkle depth now fades to
+    zero on the smallest trim edges. Both counts fell to zero. A
+    160-frame stress run still found 2,929 jersey and 3,895 shorts
+    face-frame reversals at full detail. The arm sweep maintained
+    4.29 mm proxy clearance. Front and rear Chromium views on
+    animation 98148d9 showed thinner, even piping at the arm openings.
+    The build and 21 tests passed. Next, constrain differential
+    motion across narrow sewn bands during strokes.
