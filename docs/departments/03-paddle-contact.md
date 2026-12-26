@@ -223,3 +223,15 @@ Across 1,000,001 angular samples, maximum absolute differences from each
 target's sine, cosine and inverse tangent were 2.22e-16. Integrated keyboard
 serve 81 led to three contacts and point 579. Next, check the cost of
 runtime divisions in the polynomial loops.
+
+### Replay cycle 4 · Polynomial cost
+
+After syncing cf14115, the runtime series loops took 0.11914 s median user
+CPU time in seven local runs of the 8,192-case rotated rim test. Moved
+constant divisions to compile time. Median time fell to 0.09342 s with
+the same measured angular error, zero missed strikes and exact replay.
+Merged QA's six serves, 48 lets and 48 points matched native and Wasm.
+The merged desktop/mobile entry passed including pause and reset. With
+engine e7eff58 and opponent 84634f1 added in an isolated build, all
+2,400 frames matched across targets and Space produced a serve at 101,
+three strikes and a point at 598. Next, resolve quaternion sign ties.
