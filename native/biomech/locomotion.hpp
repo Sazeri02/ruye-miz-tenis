@@ -34,6 +34,10 @@ struct Motion {
   double strokeLoad{};     // signed load amplitude latched at commitment
 };
 
+// Use before committing an external checkpoint. Invalid controller state
+// resets to neutral on step without discarding a valid world root.
+bool valid(const Motion&) noexcept;
+
 // Fractions of total ground load. A flight tick has four zeros. These
 // are relative weights for consumers, not forces or bone transforms.
 struct Pressure {

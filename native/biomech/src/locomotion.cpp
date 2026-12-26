@@ -130,10 +130,31 @@ double supportBias(Motion& m, double s) {
 }
 } // namespace
 
+bool valid(const Motion& m) noexcept {
+  auto within = [](double x, double lo, double hi) { return lo <= x && x <= hi; };
+  auto planar = [&](Vec3 v, double limit) {
+    return v.y == 0 && within(v.x, -limit, limit) && within(v.z, -limit, limit);
+  };
+  // Comparisons also reject NaN. The bounds include room for roundoff
+  // and transient reversal, independently of position and match state.
+  return planar(m.velocity, lateral + 1e-6) && planar(m.driveRequest, lateral + 1e-6)
+      && planar(m.acceleration, braking + 1e-6)
+      && m.gait >= Gait::ready && m.gait <= Gait::brake
+      && m.support >= Support::both && m.support <= Support::flight
+      && m.airborne == (m.support == Support::flight) && m.stepPhase >= 0 && m.stepPhase < 1
+      && within(m.balance, 0, 1) && within(m.rightLoad, 0, 1) && within(m.forefootLoad, 0, 1)
+      && within(m.forwardShift, -.056, .081) && within(m.shiftVelocity, -3, 3)
+      && within(m.compression, -.1, .25) && within(m.compressionVelocity, -3, 3)
+      && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01)
+      && within(m.plantTicks, 0, plantDuration) && within(m.splitTicks, 0, splitDuration)
+      && within(m.strokeTicks, 0, strokeDuration + serviceImpact - returnImpact)
+      && within(m.strokeDrive, 0, 1) && within(m.stepIn, 0, 1) && within(m.strokeLoad, -1, 1);
+}
+
 Pressure pressure(const Motion& m) noexcept {
   // Right and forefoot shares describe retained posture even in flight.
   // When supported, use the same toe/heel ratio for each planted foot.
-  if (m.airborne) return {};
+  if (m.airborne || !valid(m)) return {};
   const double left = 1 - m.rightLoad;
   const double heel = 1 - m.forefootLoad;
   return {left * heel, left * m.forefootLoad,
@@ -144,6 +165,10 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
                    InputCommand input) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
+  if (!std::isfinite(target.x) || !std::isfinite(target.z) || !valid(m)) {
+    input.moveX = input.moveZ = 0;
+    return input;
+  }
   Vec3 t = bound(target, s);
   // To switch flanks, retreat behind the end line before cutting across.
   if (s * p.z < endLine && (p.x * t.x < 0 || std::abs(t.x) < sideline)) {
@@ -174,6 +199,7 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
 
 void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
           bool splitCue) noexcept {
+  if (!valid(m)) m = {};
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
   const double x = std::clamp(finite(input.moveX), -1., 1.);
@@ -335,6 +361,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {
   const double s = sign(side);
   const Vec3 p = bound(player.position, s);
+  if (!valid(m)) return {{p.x, 1.1, p.z - s * .15}, 2., false};
   const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift,
                     p.z - s * (.15 + m.forwardShift)};
   const double dx = requested.x - center.x;
@@ -354,7 +381,8 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
 ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,
                      const Vec3* centres, int count) noexcept {
   ReachWindow result{};
-  if (!centres || count <= 0) return result;
+  if (!centres || count <= 0 || !valid(motion)
+      || !std::isfinite(stance.x) || !std::isfinite(stance.z)) return result;
   for (int i = 0; i < count; ++i) {
     if (i > 0) step(motion, player, side, track(motion, player, side, stance));
     if (reach(motion, player, side, centres[i]).reachable) {

@@ -138,6 +138,7 @@ void boundarySteering() {
       input.moveZ = axis();
     }
     step(m, p, 0, input);
+    assert(valid(m));
     const double a = std::hypot(m.acceleration.x, m.acceleration.z);
     peak = std::max(a, peak);
     assert(a <= 14.000001);
@@ -456,6 +457,36 @@ void retreatAndPlant() {
               low * 1000, planted, m.stanceWidth);
 }
 
+void missingData() {
+  Motion m{};
+  PlayerState p = athlete(3.8);
+  p.position.x = -1.75;
+  const double bad = std::numeric_limits<double>::quiet_NaN();
+  const Vec3 missing{bad, 0, bad};
+  for (int t = 0; t < Hz; ++t) step(m, p, 0, track(m, p, 0, missing));
+  assert(p.position.x == -1.75 && p.position.z == 3.8);
+  for (auto field : {&Motion::balance, &Motion::forefootLoad, &Motion::rightLoad,
+                     &Motion::forwardShift, &Motion::shiftVelocity, &Motion::compression,
+                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::lift,
+                     &Motion::stepPhase, &Motion::stepIn, &Motion::strokeLoad, &Motion::strokeDrive}) {
+    m.*field = bad;
+    assert(!valid(m));
+    const auto rejected = reach(m, p, 0, p.position);
+    assert(!rejected.reachable && std::isfinite(rejected.closest.z));
+    assert(forecast(m, p, 0, p.position, &p.position, 1).first < 0);
+    step(m, p, 0, {});
+    assert(valid(m) && p.position.x == -1.75 && p.position.z == 3.8);
+  }
+  m.splitTicks = -1;
+  assert(!valid(m));
+  m = {};
+  m.driveRequest.z = bad;
+  assert(!valid(m));
+  m = {};
+  m.support = Support::flight;
+  assert(!valid(m));
+}
+
 void midStepReplay() {
   PlayerState player = athlete();
   Motion motion{};
@@ -586,6 +617,7 @@ int main() {
   longitudinalLoad();
   plantedStroke();
   retreatAndPlant();
+  missingData();
   midStepReplay();
   forecastTiming();
   reachGrid();

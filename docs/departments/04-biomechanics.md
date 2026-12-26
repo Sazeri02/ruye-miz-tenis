@@ -327,3 +327,18 @@ had run against the previous WASM before compilation finished. Both
 builds completed before the passing rerun. Chromium D/W/A/S, 7,200 live
 and 7,200 seek checks passed. Next, check exact movement and recovery
 against the merged engine once available.
+
+### 8 · Missing targets and damaged movement state
+
+An invalid tracking sample at 710048b moved the player from (−1.75, 3.80)
+almost to (0, 2) after one second. A NaN forefoot share also propagated
+into the reach origin. Stop steering on missing X/Z and expose
+`tt::biomech::valid(motion)` for checkpoint consumers. A damaged state
+resets at the next step, retaining the world root. Invalid queries give
+no reach or support. The engine separately owns checkpoint acceptance.
+The invalid target now gives zero displacement from rest. Thirteen scalar
+corruption cases plus vector, counter and flight-state checks passed.
+Native and WASM fixtures, overlay release and Chromium D/W/A/S passed.
+The integrated 2,400-frame parity test included 23 events and three
+points with zero peak error. Next, quantify any reach discontinuity
+when a moving player crosses the side of the table.
