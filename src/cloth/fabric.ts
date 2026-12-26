@@ -99,10 +99,15 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   // Reuse the original edge lengths when grouping the turned trim.
   // These differ from constraint rest lengths, which include relief.
   const cut = new Float64Array(edges.length / 5)
+  const rim = kind !== 'shorts' && wearer instanceof SkinnedMesh ? new Float32Array(count) : undefined
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
     const length = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
     cut[e/5] = length
+    if (rim && boundary[a/3] && boundary[b/3]) {
+      rim[a/3] = Math.max(rim[a/3], length)
+      rim[b/3] = Math.max(rim[b/3], length)
+    }
     const detail = smooth((length - 0.004) / 0.009)
     relief[a/3] = Math.min(relief[a/3], detail)
     relief[b/3] = Math.min(relief[b/3], detail)
@@ -180,7 +185,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   const clearance = new Float32Array(count).fill(spec.clearance)
-  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance, cache)
+  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance, cache, rim)
   if (inner) fitHem(inner, scale, fit, normals, clearance)
   // Preserve the tailored rest lengths, including sculpted folds.
   for (let e = 0; e < edges.length; e += 5) {

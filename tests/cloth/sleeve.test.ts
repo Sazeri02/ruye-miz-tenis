@@ -102,3 +102,40 @@ it('changes the diagonal tension with axial roll and restores the rest shape on 
   expect(rig.read().right).toBeLessThan(1e-6)
   rig.garment.dispose()
 })
+
+it.each([16,24])('keeps the midpoints of a turned %i-sided cuff outside the arm', segments => {
+  const group = new Bone()
+  const arm = new Bone()
+  arm.name = 'rightUpperArm'
+  group.add(arm)
+  const skeleton = new Skeleton([arm])
+  function tube(name: string, r: number) {
+    const g = new CylinderGeometry(r, r, 0.16, segments, 6, true)
+    const n = g.getAttribute('position').count
+    const weights = new Float32Array(n*4)
+    for (let i = 0; i < n; i++) weights[i*4] = 1
+    g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(weights.length), 4))
+    const mesh = new SkinnedMesh(g)
+    mesh.name = name
+    group.add(mesh)
+    mesh.bind(skeleton)
+    return mesh
+  }
+  tube('skin', 0.06)
+  const sleeve = tube('jersey', 0.05)
+  const garment = bindGarment(sleeve,'jersey')
+  const p = sleeve.geometry.getAttribute('position')
+  let gap = Infinity
+  for (let i = 0; i < 60; i++) {
+    arm.position.x = 0.18*Math.sin(0.23*i)
+    garment.update(1/60)
+    for (let j = 0; j < segments; j++) {
+      const a = 6*(segments+1)+j
+      const d = Math.hypot(p.getX(a)+p.getX(a+1),p.getZ(a)+p.getZ(a+1))/2
+      gap = Math.min(gap, d-0.06)
+    }
+  }
+  expect(gap).toBeGreaterThan(0.0001)
+  garment.dispose()
+})

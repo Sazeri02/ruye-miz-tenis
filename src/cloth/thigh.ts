@@ -45,7 +45,7 @@ export type SectionCache = Map<SkinnedMesh, {
 }>
 
 export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uint32Array,
-  fit: Float32Array, normals: Float32Array, clearance: Float32Array, cache?: SectionCache) {
+  fit: Float32Array, normals: Float32Array, clearance: Float32Array, cache?: SectionCache, rim?: Float32Array) {
   if (!(mesh instanceof SkinnedMesh)) return
   const skin = mesh.parent?.children.find(m => m instanceof SkinnedMesh && m.name === 'skin'
     && m.skeleton === mesh.skeleton && m.bindMatrix.equals(mesh.bindMatrix))
@@ -101,7 +101,14 @@ export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uin
         // the adjacent rows of piping.
         allowance = gap < -0.002 ? 0.0015 : 0.004
       }
-      const push = Math.max(0, allowance - gap)
+      // A straight cuff edge cuts inside an arm section even if both
+      // endpoints clear it. Add the approximate chord sagitta L²/(8R)
+      // to the inward lip only. Keep the existing sliding allowance.
+      // Scale the cut edge by the radial expansion during fitting.
+      const chord = (rim?.[j] ?? 0) * (support + allowance) / Math.max(1e-6, support + gap)
+      const margin = arm && gap < -0.002
+        ? Math.min(0.0016, chord*chord / (8 * Math.min(radius.x,radius.z))) : 0
+      const push = Math.max(0, allowance + margin - gap)
       fit[i] += normal.x*push
       fit[i+2] += normal.z*push
       normal.normalize().toArray(normals,i)

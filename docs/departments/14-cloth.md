@@ -425,3 +425,15 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     vertex clearance to interpolated upper-arm ellipses was 0.78 mm
     and minimum centroid clearance was 1.19 mm across both sleeves.
     Next, test between the cuff vertices on the coarser mesh.
+
+36. Vertex tests missed 3,189 negative edge-midpoint samples on the
+    compact inward cuff lip. Worst inferred clearance was −0.574 mm.
+    Added a rim allowance from the fitted chord length and arm curvature
+    without increasing allowable inward travel. The same 200-frame sweep
+    had no negative midpoint samples in 268,800 compact and 403,200 match
+    checks. Minima rose to 0.414 mm compact and 0.576 mm match. These
+    compare against analytic arm sections, not a general guarantee of
+    skin contact elsewhere. Build and 42 tests passed. Three close
+    replay views plus portrait 25, 60 and 120 Hz checks showed intact
+    turned cuffs and no reversed or collapsed faces. Next, profile
+    per-frame work on both athletes and inspect the off-side sleeve.
