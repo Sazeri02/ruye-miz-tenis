@@ -13,6 +13,7 @@ export const liveSector = [1, 0, .13, .29];
 // Metric screen-space contact occlusion for a perspective camera.
 // Positions lifted from single-sample resolved depth remain in view metres.
 export const contactPass = /* glsl */ `
+  #ifdef USE_CONTACT_DEPTH
   uniform highp sampler2D surfaceDepth;
   uniform mat4 inverseLens;
   uniform float occlusion;
@@ -35,6 +36,7 @@ export const contactPass = /* glsl */ `
   }
 
   float visibility() {
+    if (occlusion <= 0.) return 1.;
     ivec2 size = textureSize(surfaceDepth, 0);
     ivec2 q = ivec2(gl_FragCoord.xy);
     vec3 p = pointAt(q, size);
@@ -58,4 +60,7 @@ export const contactPass = /* glsl */ `
     }
     return 1. - occlusion * min(.65, sum * (2. / 12.));
   }
+  #else
+  float visibility() { return 1.; }
+  #endif
 `;

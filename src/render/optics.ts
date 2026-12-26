@@ -80,7 +80,7 @@ const average = radiance + contactPass + /* glsl */ `
   varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source, vUv);
-    if (occlusion > 0.) current.rgb *= visibility();
+    current.rgb *= visibility();
     gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
@@ -120,7 +120,7 @@ const finish = radiance + contactPass + /* glsl */ `
       }
       gl_FragColor.rgb = filtered;
     }
-    if (occlusion > 0.) gl_FragColor.rgb *= visibility();
+    gl_FragColor.rgb *= visibility();
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -172,6 +172,11 @@ export class Optics {
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
   constructor(readonly samples: number, readonly depth: boolean) {
+    // Do not link a depth sampler or the contact loop on the default path.
+    if (depth) {
+      this.display.defines.USE_CONTACT_DEPTH = 1;
+      this.blend.defines.USE_CONTACT_DEPTH = 1;
+    }
     this.image = new WebGLRenderTarget(1, 1, {
       type: HalfFloatType, samples, resolveDepthBuffer: depth,
       depthTexture: depth ? new DepthTexture(1, 1) : null,
@@ -210,6 +215,7 @@ export class Optics {
   }
 
   private contacts(pass: ShaderMaterial, camera: PerspectiveCamera, strength: number) {
+    if (!this.depth) return;
     pass.uniforms.occlusion!.value = strength;
     pass.uniforms.surfaceDepth!.value = this.image.depthTexture;
     pass.uniforms.inverseLens!.value = camera.projectionMatrixInverse;

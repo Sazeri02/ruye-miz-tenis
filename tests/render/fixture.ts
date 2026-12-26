@@ -1,6 +1,6 @@
 import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
-import { createModule, framingFov, measureCourt, readRenderStats, type RenderTier } from '../../src/render';
+import { createModule, framingFov, measureCourt, readRenderStats, type RenderOptions, type RenderTier } from '../../src/render';
 import { broadside } from './broadside';
 import { makeBall, makeCourt } from './court';
 
@@ -218,4 +218,12 @@ if (query.has('adjustAO')) {
     trace.push(stack.stats().accumulated);
   }
   canvas.dataset.adjust = JSON.stringify(trace);
+}
+
+// Profiling is local to this test path. Reuse the same scene, camera and GL
+// context so setup time and allocation can be excluded from steady-state data.
+export function profileFrame(changes?: RenderOptions) {
+  if (changes) stack.configure(changes);
+  stack.present();
+  return stack.stats();
 }

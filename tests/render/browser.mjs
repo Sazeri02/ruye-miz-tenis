@@ -23,6 +23,12 @@ try {
   await page.addInitScript(() => {
     const mode = new URLSearchParams(location.search).get('fault');
     const api = WebGL2RenderingContext.prototype;
+    const link = api.linkProgram;
+    api.linkProgram = function(program) {
+      link.call(this, program);
+      if (this.getUniformLocation(program, 'surfaceDepth') !== null)
+        this.canvas.dataset.sampler = 'active';
+    };
     if (mode === 'no-hdr') {
       const extension = api.getExtension;
       api.getExtension = function(name) {
@@ -68,6 +74,7 @@ try {
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
     if (params.includes('renderAO')) assert.equal(report.occlusion, report.hdr ? .55 : 0);
+    if (!recover) assert.equal(await canvas.getAttribute('data-sampler'), report.occlusion ? 'active' : null);
     if (params.includes('adjustAO') && report.hdr) {
       assert.deepEqual(JSON.parse(await canvas.getAttribute('data-adjust')), [8, 1, 2, 1, 1]);
     }
