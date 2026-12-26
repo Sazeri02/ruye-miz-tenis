@@ -160,6 +160,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let tour = loaded.status === 'loaded' ? loaded.tour : null
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
+  let pendingSeason: Tour | null = null
   let active: PlayerMatch | null = null
   let hostError: string | null = null
   let matchError: string | null = null
@@ -191,6 +192,22 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       notify()
       throw new Error('Tournament save ' + saveError)
     }
+  }
+
+  function replaceSeason(next: Tour) {
+    const result = slot.replace(next)
+    if (result !== 'saved') {
+      // Keep displaying the completed circuit until the attempted replacement
+      // is confirmed. Ordinary quota failures leave the old final playable.
+      if (slot.awaitingConfirmation || pendingSeason || result === 'conflict') {
+        pendingSeason = next
+        saveError = result
+      }
+      throw new Error('Tournament save ' + result)
+    }
+    pendingSeason = null
+    saveError = null
+    tour = next
   }
 
   function idle() {
@@ -388,8 +405,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     retrySave() {
       live()
       if (!tour || !saveError || pending || active) throw new Error('No pending save')
-      checkpoint()
-      notify()
+      try {
+        if (pendingSeason) replaceSeason(pendingSeason)
+        else checkpoint()
+      } finally { notify() }
     },
     get tour() { return tour },
     get active() { return active },
@@ -421,11 +440,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       launchable()
       if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
       const next = invitation(name, startsAt)
-      return play(() => {
-        const result = slot.replace(next)
-        if (result !== 'saved') throw new Error('Tournament save ' + result)
-        tour = next
-      })
+      return play(() => replaceSeason(next))
     },
     resume,
     async nextEvent() {

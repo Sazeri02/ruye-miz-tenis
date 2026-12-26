@@ -259,7 +259,37 @@ try {
         const session = window.session = openTournament(document.getElementById('app'), window.menuActions, window.tournamentOptions)
         if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
         if (JSON.stringify(session.lastResult) !== JSON.stringify(last)) throw Error('Score lost on reload')
-        if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
+        if (phase === 'complete') {
+          // Browser storage accepted a replacement, then failed the readback.
+          // Keep the previous final until explicit retry confirms the bytes.
+          const read = Storage.prototype.getItem
+          const write = Storage.prototype.setItem
+          let writes = 0
+          let unavailable = false
+          const key = 'rmt.tournament.v1'
+          Storage.prototype.getItem = function (k) {
+            if (k === key && unavailable) throw Error('Readback failed')
+            return read.call(this, k)
+          }
+          Storage.prototype.setItem = function (k, value) {
+            write.call(this, k, value)
+            if (k === key) { writes++; unavailable = true }
+          }
+          try {
+            const failure = await session.newSeason('Mina', Date.UTC(2028, 0, 1)).catch(e => e.message)
+            if (failure !== 'Tournament save unavailable' || session.saveError !== 'unavailable' ||
+                session.tour.save() !== saved || session.active) throw Error('Lost the previous final')
+            unavailable = false
+            session.retrySave()
+            if (writes !== 1 || session.tour.save() !== localStorage.getItem(key)) {
+              throw Error('Replaced the new season twice')
+            }
+            return await session.resume()
+          } finally {
+            Storage.prototype.getItem = read
+            Storage.prototype.setItem = write
+          }
+        }
         // Stage an actual change to a separate slot while the worker is loading.
         const key = 'other-season'
         localStorage.setItem(key, saved)

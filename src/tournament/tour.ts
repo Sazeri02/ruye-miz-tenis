@@ -124,6 +124,7 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
   }
 
   return {
+    get awaitingConfirmation() { return unconfirmed !== undefined },
     read(): TourSlot {
       previous = canonical = unconfirmed = undefined
       let raw: string | null

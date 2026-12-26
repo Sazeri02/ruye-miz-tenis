@@ -456,3 +456,37 @@ test('a failed capability check must not mask Cancel during a new attempt', asyn
   expect(calls).toEqual([])
   session.dispose()
 })
+
+test('an unconfirmed replacement keeps the old final until Retry verifies the exact new edition', async () => {
+  const { root, actions, calls } = setup()
+  const prior = new Tour('p1', field(2), spec.startsAt, 5)
+  for (let i = 0; i < 3; i++) {
+    if (i) prior.nextEvent()
+    prior.current.record({ matchId: prior.current.next[0].id, games: [[11, 5], [11, 4], [11, 3]] })
+  }
+  let raw = prior.save()
+  let failures = 0
+  let writes = 0
+  const session = localSession(root, actions, {
+    storage: {
+      getItem() {
+        if (failures > 0) { failures--; throw Error('Readback denied') }
+        return raw
+      },
+      setItem(_key, data) { raw = data; writes++; failures = 2 },
+    },
+  })
+  await expect(session.newSeason('Nira', spec.startsAt + 1)).rejects.toThrow('unavailable')
+  expect(session.saveError).toBe('unavailable')
+  expect(session.tour!.save()).toBe(prior.save())
+  expect(() => session.retrySave()).toThrow('unavailable')
+  expect(session.tour!.save()).toBe(prior.save())
+  session.retrySave()
+  expect(session.saveError).toBeNull()
+  expect(session.tour!.save()).toBe(raw)
+  expect(session.tour!.events).toHaveLength(1)
+  expect(writes).toBe(1)
+  expect(calls).toEqual([])
+  const request = await session.resume()
+  expect(request!.names[0]).toBe('Nira')
+})
