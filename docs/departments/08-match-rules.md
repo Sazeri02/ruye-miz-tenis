@@ -210,3 +210,20 @@ node build/match/test.cjs
     early return, separation from expedite and the 14,399/14,400 boundary.
     The four integrated contests retained identical results. Next, inspect
     phase and interval semantics with the latest integrated replay build.
+
+## Bounded replay intervals
+
+1. On release packets from architecture 48e0af8, engine 879b147, ball
+   f211bfe, paddle ee23263, biomechanics eafbaf2, AI 89c5e1c, controls
+   29147e0 and UI 7c222e5, reviewing the three most recent points revealed
+   519 expired opening serves with available scoring frames and 135 fully
+   expired points. Added `match/review.hpp`. Pass a completed Replay,
+   history.oldest() and the current tick to clip(). A missing result means
+   the decision cannot be played. A partial result starts at the oldest
+   retained tick. Skip markers for which contains() is false.
+   With the above peers, native and Wasm window.cpp reproduced 1,338
+   complete, 519 partial and 135 expired clips over 680 points. Every
+   available decision produced exactly one point for the expected player.
+   Both standalone suites passed 1,300,588 checks including inclusive and
+   overflow bounds. Next, avoid including the preceding point's call when
+   an editor requests several seconds of pre-roll.

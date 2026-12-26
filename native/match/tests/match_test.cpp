@@ -1,3 +1,4 @@
+#include "match/review.hpp"
 #include "match/umpire.hpp"
 #include "match/toss.hpp"
 #include "match/studio.hpp"
@@ -673,7 +674,44 @@ void timeouts() {
     CHECK(!practice.send(A::RequestTimeout, right).accepted());
 }
 
+void reviewWindow() {
+    Fixture f;
+    CHECK(!clip(f.rules.lastRally(), 0, 0));
+    f.tick = 100;
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(!clip(f.rules.currentRally(), 0, 101));
+    f.tick = 190;
+    CHECK(f.send(A::Strike, left, legal).accepted());
+    CHECK(f.send(A::TopBounce, left).accepted());
+    CHECK(f.send(A::TopBounce, right).accepted());
+    CHECK(f.send(A::Out).winner == left);
+    const auto r = f.rules.lastRally();
+    CHECK(!clip(r, 0, r.end - 1) && !clip(r, r.end + 1, r.end + 2));
+    const auto whole = clip(r, 0, 240, UINT64_MAX, UINT64_MAX);
+    CHECK(whole && !whole->missingStart && whole->first == 0 && whole->last == 240);
+    const auto partial = clip(r, 192, 200);
+    CHECK(partial && partial->missingStart && partial->first == 192 && partial->last == r.end);
+    CHECK(!partial->contains(r.serviceStrike) && partial->contains(r.receiverBounce));
+    CHECK(!partial->contains(std::nullopt));
+    const auto finalTick = clip(r, r.end, r.end);
+    CHECK(finalTick && finalTick->first == r.end && finalTick->last == r.end);
+    CHECK(f.land(true).call == Call::Let);
+    CHECK(clip(f.rules.lastRally(), r.end, f.tick).has_value());
+    for (Tick oldest = 0; oldest <= 210; ++oldest) {
+        for (Tick newest = oldest; newest <= 220; ++newest) {
+            const auto segment = clip(r, oldest, newest, 24, 12);
+            CHECK(bool(segment) == (oldest <= r.end && newest >= r.end));
+            if (segment) {
+                CHECK(segment->contains(r.end));
+                CHECK(segment->first >= oldest && segment->last <= newest);
+                CHECK(segment->missingStart == (r.begin < oldest));
+            }
+        }
+    }
+}
+
 int main() {
+    reviewWindow();
     timeouts();
     singleAward();
     playerView();
