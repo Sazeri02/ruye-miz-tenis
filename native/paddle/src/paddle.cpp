@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "rotation_math.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -35,7 +36,7 @@ inline Vec rotate(Vec v, Vec omega, double t) {
     const double w = norm(omega);
     if (w == 0 || t == 0) return v;
     const Vec axis = omega*(1/w);
-    const double c = std::cos(w*t), s = std::sin(w*t);
+    const auto [s,c] = detail::sinCos(w*t);
     return v*c + cross(axis,v)*s + axis*(dot(axis,v)*(1-c));
 }
 
@@ -53,7 +54,7 @@ inline Vec closest(Vec q, const Blade& b) {
     q.z = std::clamp(q.z,-b.halfDepth,b.halfDepth);
     if (x*x + y*y <= 1) return q;
     const double u = a*a, v = h*h;
-    const double scale = std::hypot(a*q.x,h*q.y);
+    const double scale = detail::norm2(a*q.x,h*q.y);
     // Bounding both denominators by their common min/max yields a much
     // tighter initial bracket than [0, scale]. Newton steps from below
     // converge monotonically for this convex, decreasing constraint.
@@ -229,7 +230,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
         // The extra normal loss fraction is v²/(v² + lossSpeed²).
         // This is a phenomenological option, not a hard-wired rubber fit.
         return std::clamp(r.restitution,0.0,1.0) /
-               (r.lossSpeed>0 ? std::hypot(1.0,vn/r.lossSpeed) : 1.0);
+               (r.lossSpeed>0 ? detail::norm2(1.0,vn/r.lossSpeed) : 1.0);
     };
     const double e = blend(restitution(blade.rim),restitution(rubber));
     const double mu = std::max(0.0,blend(blade.rim.friction,rubber.friction));
@@ -266,7 +267,7 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
     const double acceleration = arc.acceleration(seconds);
     const double deviation = 0.5*acceleration*seconds*seconds;
-    const double bound = std::hypot(std::max(blade.halfWidth,blade.halfHeight),
+    const double bound = detail::norm2(std::max(blade.halfWidth,blade.halfHeight),
                                     blade.halfDepth)+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
           std::isfinite(bound) && finite(blade.front) && finite(blade.back) &&
@@ -338,8 +339,12 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
     const Vec axis = v*a.w-u*b.w+cross(u,v);
     const double sine = norm(axis);
     if (sine<1e-14) return {};
-    const double angle = 2*std::atan2(sine,std::abs(cosine));
-    return axis*((cosine<0 ? -angle : angle)/(sine*dt));
+    const double angle = 2*detail::arcTangent(sine,std::abs(cosine));
+    // At exactly half a turn the shortest arc is ambiguous. Use the
+    // first nonzero component to keep q and -q physically equivalent.
+    const double first = axis.x!=0 ? axis.x : (axis.y!=0 ? axis.y : axis.z);
+    const bool reverse = cosine<0 || (cosine==0 && first<0);
+    return axis*((reverse ? -angle : angle)/(sine*dt));
 }
 
 Contact query(const BallState& ball, const PlayerState& from, const PlayerState& to,

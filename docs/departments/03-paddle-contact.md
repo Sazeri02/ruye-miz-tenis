@@ -184,3 +184,75 @@ The isolated integrated build from cycle 9 passed native and Wasm engine
 tests and the headless Chromium entry again. Space triggered the serve at
 tick 121, paddle events at 216, 427 and 556 and a point at 621. Next,
 exercise the contact path on merged game inputs and check replay consistency.
+
+## Cross-target replay
+
+Starting point 52e92fd includes the first paddle PR plus the shared clock,
+ball, match and renderer. For a playable keyboard path at each stage an isolated
+composition also includes architecture 48e0af8, engine 879b147, ball f211bfe,
+biomechanics eafbaf2, controls 29147e0, opponent 89c5e1c and match c8f9f24.
+The tests compare identical input bits across targets. The wider game's
+simulation and rendering are outside the scope of the bitwise guarantee.
+
+### Replay cycle 1 · Scalar lengths
+
+A seeded corpus with 8,192 moving-paddle queries yielded 5,365 hits in both
+native and Wasm builds, but 1,331 records differed in at least one output
+bit. Replaced platform-specific hypot calls with explicit squared lengths
+and sqrt in the contact path. Differences fell to 1,248. Hit counts stayed
+equal. The shared reference team's synthetic crossing produced one hit at
+1.0524055 ms and no duplicate event on either target. In the integrated
+Chromium keyboard test the serve at 86 led to three contacts and a point
+at 584. Next, isolate the remaining angular velocity discrepancies.
+
+### Replay cycle 2 · Angular speed
+
+The inverse tangent used by the quaternion step differed across targets.
+Folded nonnegative arguments into the first octant, reduced the ratio
+to at most tan(π/8) in magnitude, then evaluated the alternating series
+through degree 45. Only 59 records still differed. The rotated rim suite
+retained zero misses. In the Chromium keyboard test the serve at 77 led
+to three contacts and a point at 575. Next, unify per-sample rotations.
+
+### Replay cycle 3 · Pose interpolation
+
+Reflected shortest-arc rotations to [0,π/4] for bounded sine and cosine
+series. All 8,192 contact records now match byte for byte with
+`bash native/paddle/tests/compare.sh`, including impulse and recoil.
+Across 1,000,001 angular samples, maximum absolute differences from each
+target's sine, cosine and inverse tangent were 2.22e-16. Integrated keyboard
+serve 81 led to three contacts and point 579. Next, check the cost of
+runtime divisions in the polynomial loops.
+
+### Replay cycle 4 · Polynomial cost
+
+After syncing cf14115, the runtime series loops took 0.11914 s median user
+CPU time in seven local runs of the 8,192-case rotated rim test. Moved
+constant divisions to compile time. Median time fell to 0.09342 s with
+the same measured angular error, zero missed strikes and exact replay.
+Merged QA's six serves, 48 lets and 48 points matched native and Wasm.
+The merged desktop/mobile entry passed including pause and reset. With
+engine e7eff58 and opponent 84634f1 added in an isolated build, all
+2,400 frames matched across targets and Space produced a serve at 101,
+three strikes and a point at 598. Next, resolve quaternion sign ties.
+
+### Replay cycle 5 · Half-turn ambiguity
+
+Two equivalent quaternion signs selected opposite paths at exactly 180°.
+Of 180 intentionally extreme pose pairs, 179 gave different results.
+Canonicalized the first nonzero component of the relative rotation axis
+only at this tie. All 180 now agree, and the 8,192 full-field replays
+remain identical. The ball-adapter, contact and merged QA suites passed
+on both platforms. The merged branch's standalone runtime still uses
+a calibration scene without the engine. Both desktop and mobile WebGL
+entry tests passed there. The frontend suite passed 154 tests and skipped one.
+
+In the same engine/opponent composition as cycle 4, 2,400 native and
+Wasm frames agreed with 23 events, three points and zero measured
+difference. Chromium keyboard serve 109 led to contacts at 204, 410 and
+525 and point 606. For a seed-0 serve with power 0.55, a separate Wasm
+sweep over swing ticks 385–405 and five power and five spin inputs saw
+525 near-player contacts and 228 first subsequent events that were far-half
+bounces among table, net and point events. This is a scripted stress case,
+not a player success estimate. Next, exercise replay of curved flight
+and impact ordering after a table bounce.
