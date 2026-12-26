@@ -8,6 +8,8 @@ export type Action = Shot | 'left' | 'right' | 'forward' | 'back' |
 export interface Tuning {
   /** Aim compression towards centre, never automatic ball tracking. */
   margin: number;
+  /** Proportion of available charge range controlled by forward/back aim. */
+  depthPower: number;
   deadZone: number;
   response: number;
   /** Maximum age of a strike while waiting for the next simulation step. */
@@ -20,7 +22,7 @@ export interface Tuning {
 }
 
 export const defaults: Readonly<Tuning> = Object.freeze({
-  margin: 0.12, deadZone: 0.14, response: 1.35,
+  margin: 0.12, depthPower: 0.25, deadZone: 0.14, response: 1.35,
   bufferMs: 75, serveBufferMs: 250, chargeMs: 360, trigger: 'release', tapPower: 0.6,
 });
 
@@ -31,6 +33,7 @@ export function settings(options: Partial<Tuning> = {}): Tuning {
   const t = { ...defaults, ...options };
   return {
     margin: clamp(t.margin, 0, 0.5),
+    depthPower: clamp(t.depthPower, 0, 0.5),
     deadZone: clamp(t.deadZone, 0, 0.6),
     response: clamp(t.response, 0.5, 3),
     bufferMs: clamp(t.bufferMs, 0, 150),
@@ -185,9 +188,13 @@ export class PlayerInput {
     return this.axes;
   }
 
-  private charge(stroke: Stroke, time: number) {
-    if (this.tuning.trigger === 'press') return this.tuning.tapPower;
-    return 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+  private charge(stroke: Stroke, time: number, depth: number) {
+    const base = this.tuning.trigger === 'press' ? this.tuning.tapPower
+      : 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+    // Bias effort toward the selected depth while preserving charge ordering.
+    // Neither contact distance nor opponent position enters this mapping.
+    const trim = depth * this.tuning.depthPower;
+    return base + trim * (trim > 0 ? 1 - base : base);
   }
 
   private deadline(strike: Strike) {
@@ -205,7 +212,7 @@ export class PlayerInput {
       else this.counters.superseded++;
     }
     this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim,
-      time, power: this.charge(stroke, time) };
+      time, power: this.charge(stroke, time, aim.y) };
   }
 
   sample(time: number): Intent {
@@ -222,6 +229,6 @@ export class PlayerInput {
     }
     const { move, aim, trim } = this.controls();
     return { move: { ...move }, aim: { ...aim }, trim, preparing: this.active?.shot ?? null,
-      charge: this.active ? this.charge(this.active, time) : 0, strike };
+      charge: this.active ? this.charge(this.active, time, aim.y) : 0, strike };
   }
 }

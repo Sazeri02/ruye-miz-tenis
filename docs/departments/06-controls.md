@@ -14,6 +14,7 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
+Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
 
 ## Verification
 
@@ -56,3 +57,9 @@ The integration test with `DROP_FRAMES=1` reproduced missing service at 111.4 ms
 At ea9db28 changing a sampled movement vector altered the next tick. Cache unchanged axes internally and return isolated snapshots, including at release. Repeat `python tests/controls/poll.py` against Vite. Across two Chromium runs, median idle computation dropped from 0.447–0.583 to 0.230–0.270 microseconds per synthetic poll. Movement timings overlapped and checksums matched. This excludes OS and display latency.
 
 28 unit tests, build and fixture passed. Updated isolated overlay to architecture cd4afab and engine cb1ad35. 34 tests, release and browser passed with the new paused loop. Space reached serve at tick 132, paddle at 227, CPU return at 438 and CPU point at 661 with no human return. A separate 90-service test found all 45 deep/short pairs produced identical events. The engine consumes aimX but currently ignores aimZ. Next quantify depth control and coordinate any engine-side changes with architecture.
+
+### Iteration 9
+
+With engine 5343ce6 and UI 5a2ee3a, the same signed aimZ inputs still left serve depth unchanged. Added bounded manual effort adjustment alongside aimZ. Neutral aim preserves existing behavior and depthPower 0 opts out. No changes to contact, ball trajectory, authority or timing. Run `node tests/controls/depth.mjs` after an integrated release. Across three lateral aims, three spin settings and five hold lengths, deep placement moved the far-side bounce farther from the net in 45 of 45 paired serves, previously zero. Median separation 0.0473 m. These measurements use seed 0 and the starting stance. Review this coefficient again if native aimZ handling changes.
+
+29 controls tests, 35 isolated composite tests, both builds, Chromium fixture and integrated movement, pause and serve checks passed. Next assess one-handed aiming and cancellation when keys change near release.

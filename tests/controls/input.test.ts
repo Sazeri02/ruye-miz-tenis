@@ -122,3 +122,25 @@ it('isolates sampled vectors from callers and live device objects', () => {
   p.cancel('touch');
   expect(p.sample(4)).toMatchObject({ move: { x: 0 }, aim: { x: 0 } });
 });
+
+it('adjusts effort by depth without changing spin, timing or charge ordering', () => {
+  function stroke(action: Action | null, duration: number, depthPower = 0.25) {
+    const p = new PlayerInput({ depthPower });
+    if (action) press(p, action);
+    const release = press(p, 'loop');
+    const preparing = commandFor(p.sample(duration), rally);
+    release(duration);
+    const command = commandFor(p.sample(duration), rally);
+    expect(command.power).toBe(preparing.power);
+    expect(command).toMatchObject({ spin: 0.82, swing: true });
+    return command.power;
+  }
+  const neutral = stroke(null, 120);
+  expect(stroke('short', 120)).toBeLessThan(neutral);
+  expect(stroke('deep', 120)).toBeGreaterThan(neutral);
+  expect(stroke('deep', 120, 0)).toBe(neutral);
+  for (const action of ['short', 'deep'] as const) {
+    expect(stroke(action, 360)).toBeGreaterThan(stroke(action, 120));
+    expect(stroke(action, 360)).toBeLessThanOrEqual(0.8);
+  }
+});
