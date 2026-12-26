@@ -15,10 +15,12 @@ export const probe = {
         const loop = install({
           ...engine, reset(actual) {
             window.lastReset = actual
+            window.resets = (window.resets ?? 0) + 1
             return engine.reset(actual)
           },
         }, modules, seed)
-        window.finishFixture = () => {
+        window.finishFixture = (until = 'match') => {
+          const card = []
           let decision
           const driver = {
             input(c, s) {
@@ -27,7 +29,8 @@ export const probe = {
               c.power = 0.55
             },
             event(e, s) {
-              if (e.kind === 'match') decision = { side: e.side, games: s.games, points: s.score }
+              if (e.kind === 'game') card.push([...s.score])
+              if (e.kind === until) decision = { side: e.side, games: s.games, points: s.score, card }
             },
           }
           modules.push(driver)

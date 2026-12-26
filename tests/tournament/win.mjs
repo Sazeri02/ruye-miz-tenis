@@ -36,6 +36,21 @@ try {
   const opening = await names()
   assert.deepEqual(opening, ['You', 'Dara Veil'])
   assert.deepEqual((await slot()).events, [[]])
+  // Restart after a real game has been scored. No part of the abandoned
+  // game may appear in the player's card or advance this draw.
+  const abandoned = await page.evaluate(() => ({
+    game: window.finishFixture('game'), seed: window.lastReset, resets: window.resets,
+  }))
+  assert.equal(abandoned.game.card.length, 1)
+  assert.equal(abandoned.game.games[0] + abandoned.game.games[1], 1)
+  await page.keyboard.press('Escape')
+  await button('Restart match').click()
+  await capture('restart')
+  await page.getByRole('dialog', { name: 'Restart match?' }).getByRole('button', { name: 'Restart match' }).click()
+  await page.waitForFunction(n => window.resets === n + 1, abandoned.resets)
+  assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), [0, 0])
+  assert.equal(await page.evaluate(() => window.lastReset), abandoned.seed)
+  assert.deepEqual((await slot()).events, [[]])
   const result = await page.evaluate(async () => {
     const { createModule } = await import('/src/ai/index.ts')
     const { default: init } = await import('/wasm/studio.mjs')
@@ -52,6 +67,7 @@ try {
   assert.equal(record.length, 1)
   // Seed eight is bracket player 1 but always native player 0.
   const localFirst = record[0].games.map(([a, b]) => [b, a])
+  assert.deepEqual(localFirst, result.card)
   assert.deepEqual(localFirst.at(-1), result.points)
   assert.equal(localFirst.filter(([a, b]) => a > b).length, 3)
   await button('Tournament').click()
@@ -67,7 +83,7 @@ try {
   assert.equal((await slot()).events[0].length, 4)
   await capture('semi')
   assert.deepEqual(errors, [])
-  console.log({ opening, result, localFirst, next })
+  console.log({ opening, abandoned, result, localFirst, next })
 } finally {
   await browser?.close()
   await server.close()
