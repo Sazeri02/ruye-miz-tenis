@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
 import { IncompleteTarget, Optics } from './optics';
-import { commonSamples, requestedMinDpr, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
+import { commonSamples, requestedEV, requestedMinDpr, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
@@ -16,7 +16,7 @@ export interface RenderModule extends StudioModule {
   present(stillId?: StillId): void;
   stats(): {
     tier: RenderTier; width: number; height: number; hdr: boolean; samples: number;
-    fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
+    exposure: number; fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
@@ -30,11 +30,12 @@ export function readRenderStats(canvas: HTMLCanvasElement) {
 
 export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
   const { renderer, camera, scene, canvas } = ctx;
-  if (options.tier === undefined || options.minDpr === undefined) {
+  if (options.tier === undefined || options.minDpr === undefined || options.exposureEV === undefined) {
     const search = canvas.ownerDocument.defaultView?.location.search ?? '';
     options = {
       ...options,
       tier: options.tier ?? requestedTier(search),
+      exposureEV: options.exposureEV ?? requestedEV(search),
       minDpr: options.minDpr ?? requestedMinDpr(search),
     };
   }
@@ -51,6 +52,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let disposed = false;
   let fallback: RenderFallback = null;
   let calls = 0, triangles = 0;
+  let exposure = original.exposure;
   function capabilities() {
     const gl = renderer.getContext() as WebGL2RenderingContext;
     const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
@@ -87,7 +89,6 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   if (defaultClear) renderer.setClearColor(0x182236, 1);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = profile.exposure;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.shadowMap.enabled = profile.shadows;
 
@@ -96,10 +97,6 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const previous = profile;
     options = { ...options, ...changes };
     profile = settings(options);
-    // Preserve the lighting rig's calibrated transfer, exposure and filtering
-    // across performance adjustments. EV compensation is multiplicative.
-    if (profile.exposure !== previous.exposure)
-      renderer.toneMappingExposure *= profile.exposure / previous.exposure;
     if (changes.shadows !== undefined || profile.shadows !== previous.shadows)
       renderer.shadowMap.enabled = profile.shadows;
     const { colorSamples, depthSamples, canvasSamples, hasHDR } = device;
@@ -125,6 +122,11 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const reset = info.autoReset;
     if (reset) info.reset();
     const beforeCalls = info.render.calls, beforeTriangles = info.render.triangles;
+    // The venue can set a new baseline after module creation or between shots.
+    // Only compensate for this draw, including the HDR highlight threshold.
+    const baseline = renderer.toneMappingExposure;
+    exposure = baseline * profile.exposure;
+    renderer.toneMappingExposure = exposure;
     info.autoReset = false;
     try {
       if (optics) {
@@ -141,13 +143,14 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       calls = info.render.calls - beforeCalls;
       triangles = info.render.triangles - beforeTriangles;
     } finally {
+      renderer.toneMappingExposure = baseline;
       info.autoReset = reset;
     }
   }
 
   function stats() {
     return {
-      tier: profile.tier, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      tier: profile.tier, exposure, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
@@ -183,7 +186,6 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     optics = undefined;
     if (defaultClear) renderer.setClearColor(original.clear, original.alpha);
     renderer.toneMapping = original.tone;
-    renderer.toneMappingExposure = original.exposure;
     renderer.outputColorSpace = original.space;
     renderer.shadowMap.enabled = original.shadows;
     renderer.shadowMap.type = original.shadowType;

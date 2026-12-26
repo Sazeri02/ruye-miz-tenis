@@ -41,6 +41,7 @@ try {
   for (const [tier, width, height, params] of [
     ['medium', 960, 540, ''], ['medium', 960, 540, 'renderDpr=1.5'], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
+    ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
@@ -61,6 +62,10 @@ try {
     }
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
+    if (params.includes('rig')) {
+      assert.equal(report.active[1], .9);
+      assert.equal(report.exposure, 1.8);
+    }
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);
     const fault = new URLSearchParams(params).get('fault');

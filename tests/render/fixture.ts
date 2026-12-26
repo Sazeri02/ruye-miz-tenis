@@ -52,6 +52,8 @@ const pose: Snapshot = {
   tick: 0, phase: 'ready', score: [0, 0], games: [0, 0], server: 0,
   players: [player(2.08), player(-2.08)], ball: { position: ball.position, velocity: zero, spin: zero },
 };
+// Match host ordering. Venue calibration follows creation of the render module.
+if (query.has('rig')) renderer.toneMappingExposure = .9;
 const calibration = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type];
 stack.configure({ resolutionScale: 1 });
 function draw() {

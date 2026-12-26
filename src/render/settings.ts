@@ -42,6 +42,13 @@ export function requestedMinDpr(search: string) {
   return Number.isFinite(value) && value >= 1 && value <= 2 ? value : undefined;
 }
 
+export function requestedEV(search: string) {
+  const raw = new URLSearchParams(search).get('renderEV')?.trim();
+  if (!raw) return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && Math.abs(value) <= 2 ? value : undefined;
+}
+
 export function settings(options: RenderOptions) {
   const tier = options.tier ?? 'medium';
   const defaults = presets[tier];

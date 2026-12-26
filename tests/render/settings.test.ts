@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonSamples, requestedMinDpr, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
+import { commonSamples, requestedEV, requestedMinDpr, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
 
 describe('broadcast render profile', () => {
   it('applies exposure compensation in stops and clamps invalid values', () => {
@@ -106,4 +106,11 @@ it('rejects malformed overrides without affecting other options', () => {
   expect(requestedMinDpr('?render=medium&renderDpr=1.5')).toBe(1.5);
   for (const value of ['', '-1', '.9', 'Infinity', '2.5', 'wrong'])
     expect(requestedMinDpr('?renderDpr=' + value)).toBeUndefined();
+});
+
+it('limits display exposure overrides to two stops either side of the rig', () => {
+  expect(requestedEV('?renderEV=-1.5')).toBe(-1.5);
+  expect(requestedEV('?renderEV=2')).toBe(2);
+  for (const value of ['', '-2.1', '2.1', 'Infinity', 'wrong'])
+    expect(requestedEV('?renderEV=' + value)).toBeUndefined();
 });
