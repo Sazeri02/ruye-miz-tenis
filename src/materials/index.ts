@@ -1,4 +1,4 @@
-import { applyBeadOptics, applySkinDiffusion } from './optics';
+import { applyBeadOptics, applySkinDiffusion, applyFiberSheen } from './optics';
 import type { StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -61,7 +61,8 @@ function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
       break;
     case 'textile':
       material.sheen = 0.32;
-      material.sheenColor.copy(material.color).lerp(new Color(0xffffff), 0.25);
+      material.sheenColor.set(0xffffff);
+      applyFiberSheen(material);
       material.sheenRoughness = 0.76;
       break;
     case 'sweat':

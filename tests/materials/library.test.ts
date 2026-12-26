@@ -230,3 +230,16 @@ it('retains distinct linear tints even when sRGB bytes round to the same values'
   expect(lib.get('skin', a.clone())).toBe(lib.get('skin', a));
   lib.dispose();
 });
+
+it('tints cloth sheen after texture and vertex paint are applied', async () => {
+  const { ShaderLib } = await import('three');
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const shirt = lib.instantiate('textile', { vertexColors: true });
+  const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+  shirt.onBeforeCompile(shader as Parameters<typeof shirt.onBeforeCompile>[0], {} as StudioContext['renderer']);
+  const source = shader.fragmentShader;
+  expect(source.indexOf('vec3 fiberTint')).toBeGreaterThan(source.indexOf('#include <color_fragment>'));
+  expect(source.indexOf('material.sheenColor *= mix')).toBeLessThan(source.indexOf('#include <lights_fragment_begin>'));
+  shirt.dispose();
+  lib.dispose();
+});

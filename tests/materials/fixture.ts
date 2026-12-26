@@ -37,6 +37,7 @@ if (params.has('prepare')) {
   canvas.dataset.slices = JSON.stringify(costs);
 }
 const sphere = new SphereGeometry(0.93, 96, 64);
+let disposePanel: (() => void) | undefined;
 const view = params.get('view') ?? 'swatches';
 if (['gear', 'play', 'replay'].includes(view)) {
   renderer.shadowMap.enabled = true;
@@ -47,7 +48,7 @@ if (['gear', 'play', 'replay'].includes(view)) {
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
 } else if (view === 'fabric') {
-  fabric(scene, camera, module);
+  disposePanel = fabric(scene, camera, module, params.has('paint'));
 } else surfaces.forEach((surface, i) => {
   const mesh = new Mesh(sphere, materialsFor(scene).get(surface));
   mesh.position.set((i % 5 - 2) * 2.16, i < 5 ? 1.08 : -1.08, 0);
@@ -73,6 +74,7 @@ document.querySelector('output')!.textContent =
   quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
 
 window.addEventListener('pagehide', () => {
+  disposePanel?.();
   module.dispose();
   scene.traverse(child => {
     if (child instanceof Mesh && child.geometry !== sphere) child.geometry.dispose();

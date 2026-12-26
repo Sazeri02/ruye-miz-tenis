@@ -40,3 +40,18 @@ export function applyBeadOptics(material: MeshStandardMaterial) {
     `);
   };
 }
+
+export function applyFiberSheen(material: MeshStandardMaterial) {
+  // Use the final diffuse input, including vertex paint and texture. A small
+  // neutral component models the white light reflected by filament surfaces.
+  material.customProgramCacheKey = () => 'studio.textile.sheen.v1';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', /* glsl */ `
+      #include <lights_physical_fragment>
+      #ifdef USE_SHEEN
+        vec3 fiberTint = clamp(diffuseColor.rgb, vec3(0.0), vec3(1.0));
+        material.sheenColor *= mix(fiberTint, vec3(1.0), 0.065);
+      #endif
+    `);
+  };
+}
