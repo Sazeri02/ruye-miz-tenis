@@ -536,3 +536,20 @@ it.each([[568, 320, 90, 215], [740, 320, 111, 287]])(
       expect(Math.abs(head.x)).toBeLessThan(0.901)
     }
   })
+
+it.each([[640, 540], [1024, 768], [1280, 1024]])('preserves a broadcast axis at %i×%i', (width, height) => {
+  const camera = new PerspectiveCamera()
+  const live = createModule({ camera } as StudioContext)
+  live.resize(width, height)
+  live.frame(state(0))
+  expect(live.shot).toBe('sideline')
+  const left = new Vector3(0.7625, 0.76, 1.37).project(camera)
+  const right = new Vector3(0.7625, 0.76, -1.37).project(camera)
+  expect((right.x - left.x) / 2).toBeGreaterThan(0.35)
+  const ball = new Vector3(-0.16, 1.02, 1.54).project(camera)
+  const shoulder = new Vector3(0, 1.35, 1.92).project(camera)
+  expect(ball.x - shoulder.x).toBeGreaterThan(0.08)
+  live.setView('court')
+  live.frame(state(1))
+  expect(live.shot).toBe('wide')
+})

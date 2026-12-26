@@ -8,7 +8,7 @@ before the first frame and scoring events before the corresponding frame.
 No additional scene, renderer, DOM, controls, clock or simulation is created.
 The returned object also supports `setView('player' | 'court' | 'broadcast')`, `shot`
 and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
-Default broadcast coverage uses the sideline at aspect ≥1.35 and a
+Default broadcast coverage uses the sideline at aspect ≥1.15 and a
 down-table mount on narrower displays. At launch, `?camera=court`
 forces the down-table mount and `?camera=player` follows player 0.
 Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
@@ -266,3 +266,7 @@ A 1060×450 diagonal move tilted the table even with about 100 pixels between th
 ## Live framing 5 · Headroom on short displays
 
 At 740×320 with large text and A+S held, the left athlete's face vanished behind the score at tick 188. Constrain the pitch using the far edge of a 1.9 m subject and ease the camera back from either direction. On both 740×320 and 568×320 at tick 188 the head started at about row 132, below the score ending at 102. All 49 tests passed, including 202 simulated retreat and recovery poses. Repeated a separate static sideline sweep of 2,400 body corners per score rectangle at seven sizes. Upper-score intersections fell from 227 and 434 to zero, with zero across the five lower-score layouts. Those were synthetic sideline projections, not measurements of the players' exact contours. Next check down-table coverage on tablets and return from a resize.
+
+## Tablet framing 1 · Landscape composition
+
+The automatic 640×540 down-table view hid part of the near athlete under a large score during an A+S retreat. The ball was difficult to distinguish from the hand at rest, although the ray checks were clear. Use the existing broadcast mount at aspect 1.15 and above. Inspected the new 640×540 large-type ready pose and tick 141 through the same keyboard movement. Both athletes, the toss hand and shoes remained visible. The projected table exceeded 35% frame width across three tablet layouts. 52 tests passed. Next protect the explicit down-table view independently.
