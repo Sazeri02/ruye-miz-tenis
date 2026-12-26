@@ -200,3 +200,12 @@ practice cards only. At session setup, `restoreProgress(text)` replaces these
 records as one operation and enters a fresh match. On invalid data it returns
 false and leaves the current session unchanged. Neither live rallies, partial
 blocks, scores nor external player identifiers are included. The host owns storage.
+
+## Displaying coaching prompts
+
+Call `session.coaching()` for a displayable cue. A null result means hide the
+prompt. Use `read()` for menus and detailed statistics. Only opt-in practice
+guidance provides target geometry during the rally. Only show the serve
+suggestion when the local player is ready to serve. A review waits until the
+rally ends, even if the tenth attempt resolved earlier. Quiet mode hides every
+prompt and still records the practice result.

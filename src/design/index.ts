@@ -1,11 +1,17 @@
-import type { Snapshot, StudioContext, StudioEvent, StudioModule } from '../contracts'
+import type { Phase, Side, Snapshot, StudioContext, StudioEvent, StudioModule } from '../contracts'
 import { opponentTuning, resolveSettings } from './balance'
 import { createMatchReview } from './match'
 import { createProgression } from './progression'
-import { createPractice, drills, type Drill } from './practice'
+import { createPractice, drills, type Drill, type Target } from './practice'
 
 export * from './balance'
 export * from './practice'
+
+export interface CoachingPrompt {
+  kind: 'review' | 'instruction'
+  text: string
+  target: Target | null
+}
 
 /** One session per arena. UI can access the same session by its root element. */
 const sessions = new WeakMap<HTMLElement, DesignModule>()
@@ -21,9 +27,13 @@ export function createModule(ctx: StudioContext) {
   let practice: ReturnType<typeof createPractice> | undefined
   let activeDrill: Drill | undefined
   let lastTick = -1
+  let phase: Phase = 'ready'
+  let server: Side | undefined
 
   function restart() {
     lastTick = -1
+    phase = 'ready'
+    server = undefined
     review = null
     match = createMatchReview()
     practice = activeDrill && createPractice(
@@ -49,14 +59,35 @@ export function createModule(ctx: StudioContext) {
       // A menu restart renders the reset frame before any new serve is emitted.
       if (state.tick < lastTick) restart()
       lastTick = state.tick
+      phase = state.phase
+      server = state.server
     },
-    event(event: StudioEvent, _state?: Snapshot) {
+    event(event: StudioEvent, state?: Snapshot) {
       if (event.tick < lastTick || (event.kind === 'serve' && match.finished())) restart()
       lastTick = event.tick
+      if (state) {
+        phase = state.phase
+        server = state.server
+      } else if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
+        phase = event.kind
+      } else if (event.kind === 'serve' || event.kind === 'paddle') phase = 'rally'
       if (!practice) return match.observe(event)
       if (!practice.observe(event)) return
       const block = practice.read()
       if (block.complete) review = progression.record(settings.difficulty, block)
+    },
+    /** Consumer-facing cue. The raw read() view is for menus and telemetry. */
+    coaching(): CoachingPrompt | null {
+      if (!practice || settings.guidance === 'off') return null
+      if (phase === 'rally' && (review || settings.guidance !== 'practice')) return null
+      if (review) return { kind: 'review', text: review.cue, target: null }
+      const block = practice.read()
+      const setup = phase === 'ready' && server === 0 && settings.guidance === 'practice'
+      return {
+        kind: 'instruction',
+        text: setup && block.openingCue ? block.openingCue : block.cue,
+        target: settings.guidance === 'practice' ? block.target : null,
+      }
     },
     read() {
       return {

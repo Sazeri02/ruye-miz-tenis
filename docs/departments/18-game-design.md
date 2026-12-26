@@ -178,3 +178,14 @@ streaks missing the required prior pair. All 1,320 classifications now agree
 with the event model. Nine skill cards round-trip across three difficulties.
 48 tests, production build and the 20-return WASM transfer passed. Next, check
 whether menu guidance can be read independently of the active rally.
+
+## 17 · Separate live cues from menus
+
+At 463c16f a UI consumer had to infer when it was safe to show the data from
+read(). Added a phase-aware coaching() selector. All 52 tests and both builds
+passed. Chromium measured nine combinations of ready, rally and point across
+three guidance modes in the integrated app. Only live practice returned target
+geometry. Between-points guidance suppressed the rally cue. Quiet mode returned
+zero cues. These are API checks. The menu still needs a practice selector from
+the UI host. Next, evaluate practice pressure and input consistency under more
+than one return pattern.
