@@ -349,3 +349,14 @@ passed 34 tests, strict replay and production entry. All 30 measured callbacks
 changed the submitted tick in the latter run. P95 174.7 ms on software GL,
 480 updates in 3483.2 ms. The dev replay matched 18 events across 2400 ticks.
 Next verify integration checks on the latest shared branch when published.
+
+## Cycle 17 | Endurance 1
+
+Initial module-only tests cleaned up listeners but did not exercise the integrated
+menu, repeated inputs or live GL lifetimes. Added a local headless run that
+issues Space, observes the match, pauses with Escape, checks four paused callbacks
+and uses the two-step restart. On the cycle 16 compatibility set, four 120-interval
+rounds produced four serves. After explicit between-round GC, 111 DOM nodes,
+60 listeners, 66 meshes, 2,105,876 mesh bytes and 7 textures remained stable.
+Used JS heap increased 610,708 bytes including warm-up. Do not infer a leak
+from a single run. Next compare gamepad polling and keyboard delivery.
