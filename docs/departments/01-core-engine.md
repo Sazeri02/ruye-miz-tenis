@@ -658,3 +658,15 @@ Q generated +20.70 rad/s and a 0.157 m receiving bounce. E generated
 table bounce and a point (832 and 800). These are live measurements,
 not fixed timing assertions. Next, rerun the release matrix after
 integration and profile difficulty against the merged gameplay peers.
+
+## Analog cycle 1 — Estimate neutral contact brush speed from toss descent
+
+These trials used release builds on e78884f during the service review.
+Each step changes only the stroke or its tests. The engine supplies
+poses, and the blade and ball solvers own the contact response.
+The trim test samples five hold durations, three lateral directions,
+three depths and 21 pressure settings through the standard pad reader
+and WASM bridge. Hardware was emulated.
+
+Partial trigger inputs had the wrong spin sign in 312/900 deliveries. Project vertical descent onto the blade before blending each brush direction.
+866/900 signed, 823/945 landed. Recover the loss of control on neutral shots.

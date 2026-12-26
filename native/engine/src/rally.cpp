@@ -105,7 +105,12 @@ void service_pose(const Components& c, Snapshot& s) {
     const double cross = std::max(0., -offset*c.service.aimX);
     const double soft = 2.2 + 1.2*cut*(1-cut) - .30*top + .2*cut*cross;
     const double speed = drive + touch*(soft - drive);
-    const double brush = c.service.spin - 2*cut;
+    const double face = -.14 + .08*cut;
+    const double pitch0 = face + touch*(.06 - .19*cut - .01*top - face);
+    // Relative velocity along the up-axis vanishes at this brush speed.
+    const double vertical = 2.2 - 9.81 * 95*Dt;
+    const double natural = vertical + speed*(2*pitch0*std::sqrt(1-pitch0*pitch0))/(1-2*pitch0*pitch0);
+    const double brush = natural + cut*(-3-natural) + top*(1-natural);
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
@@ -116,8 +121,7 @@ void service_pose(const Components& c, Snapshot& s) {
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
-    const double face = -.14 + .08*cut;
-    const double pitch = (face + touch*(.06 - .19*cut - .01*top - face))*u;
+    const double pitch = pitch0*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
     const double yaw = (.09*c.service.aimX - .08*offset)*u;
