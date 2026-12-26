@@ -67,7 +67,7 @@ export async function mount(root, high = false) {
   if (!camera.view?.enabled) throw Error('Missing live optical offset')
   return shot => {
     const elapsed = { reaction: -1, approach: 0, contact: clip.impactTime,
-      follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
+      departure: clip.impactTime + 0.66, follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
     const state = director.selectFrame(held, { clip, elapsed, heldTick: held.tick })
     for (const layer of layers) layer.frame?.(state, 1 / 60, 0)
     director.frame(state)
@@ -84,7 +84,7 @@ export async function mount(root, high = false) {
     })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }

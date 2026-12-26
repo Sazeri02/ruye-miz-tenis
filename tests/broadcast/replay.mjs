@@ -40,10 +40,16 @@ try {
   }, !!process.env.HIGH)
   assert(Number.isFinite(tick), 'Root failed to present an engine tick')
   let contact
-  for (const shot of ['reaction', 'approach', 'contact', 'follow', 'contact', 'sideline']) {
+  let atImpact
+  for (const shot of ['reaction', 'approach', 'contact', 'departure', 'follow', 'contact', 'sideline']) {
     const result = await page.evaluate(shot => window.scrub(shot), shot)
     console.log(result)
-    assert.equal(result.shot, portrait && shot === 'sideline' ? 'wide' : shot)
+    const expected = portrait && shot === 'sideline' ? 'wide' : shot
+    assert.equal(result.shot, shot === 'departure' ? 'contact' : expected)
+    if (shot === 'departure') {
+      assert(Math.abs(result.ndc[0]) < 0.9 && Math.abs(result.ndc[1]) < 0.84)
+      if (portrait) assert(Math.abs(result.fov - atImpact) < 1.6)
+    }
     assert.equal(result.last, result.point - 1, 'Point replay lost the end of the rally')
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
@@ -60,6 +66,7 @@ try {
       assert(Math.max(Math.abs(x), Math.abs(y)) < 0.2 && Math.abs(z) < 1)
       if (contact) assert.deepEqual(result.ndc, contact, 'Camera moved on rewind')
       contact = result.ndc
+      atImpact = result.fov
     }
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + shot + '.png' })
   }

@@ -421,3 +421,7 @@ The 116.8° phone lens compressed the far player to a 64 px vertical marker and 
 ## Phone review 4 · Insert composition
 
 The phone score overlaid the near athlete’s face. The overhead insert now prioritizes the ball, blade and playing surface. Browser inspection at impact 399 shows the ball around (202,366) above the blade with the face out of the score area, unchanged on rewind. The hand and blade still intersect the table in this native pose. Camera work cannot correct that geometry. 100 tests passed. There is still an optical surge from about 12.3° to 16.4° in the 60 Hz contact sweep. Check how much field is allocated to the moving ball.
+
+## Phone review 5 · Ball versus blade
+
+The moving ball carried the same 140 mm envelope as the striking hand. Interpolate to 45 mm around the ball on a phone and reduce the contact pan. This retains the blade allowance at impact. At 60 Hz, the native high insert’s field varied 12.3–13.8° instead of 12.3–16.4°, peak optical rate 9.6 instead of 13.8°/s. On the routine replay the range changed from 10.9–15.1° to 10.9–12.2°. Chromium at 390×844 now also samples 0.66 s past impact. The outgoing ball is clear on both replays and rewinding restores the contact projection. 100 tests passed. Next inspect intermediate display shapes, where blending toward the inside corner can shorten the camera throw.
