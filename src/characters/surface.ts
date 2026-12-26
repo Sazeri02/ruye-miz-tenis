@@ -223,7 +223,7 @@ export class Surface {
       axis = new Vector3().crossVectors(x, t)
       return { x, z: axis }
     })
-    this.grid(n, points.length - 1, (u, v) => {
+    const { ids } = this.grid(n, points.length - 1, (u, v) => {
       const i = Math.round(v * (points.length - 1)),
         { x, z } = frames[i]!
       const a = 2 * Math.PI * u,
@@ -237,6 +237,29 @@ export class Surface {
         tint,
       ]
     })
+    // Sample the actual swept triangles for small surface details such as
+    // nails. Follow the diagonal used by grid, including its welded seam.
+    return (row: number, turn: number, offset: number): Point => {
+      const around = MathUtils.euclideanModulo(turn * n, n)
+      const i = Math.floor(row),
+        j = Math.floor(around)
+      const u = around - j,
+        v = row - i
+      const sample = (r: number, c: number) =>
+        new Vector3().fromArray(this.positions, 3 * ids[r * n + (c % n)])
+      const p = sample(i, j + 1)
+        .multiplyScalar(u)
+        .addScaledVector(sample(i + 1, j), v)
+      if (u + v <= 1) p.addScaledVector(sample(i, j), 1 - u - v)
+      else
+        p.copy(sample(i, j + 1))
+          .multiplyScalar(1 - v)
+          .addScaledVector(sample(i + 1, j), 1 - u)
+          .addScaledVector(sample(i + 1, j + 1), u + v - 1)
+      const center = points[i].clone().lerp(points[i + 1], v)
+      const radial = p.clone().sub(center).normalize()
+      return p.addScaledVector(radial, offset).toArray()
+    }
   }
 
   geometry() {

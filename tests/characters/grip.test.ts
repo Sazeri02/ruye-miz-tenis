@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Triangle, Vector3 } from 'three'
 import { it, expect } from 'vitest'
 import { createAthlete, type Athlete } from '../../src/characters'
 
@@ -99,5 +99,52 @@ it('wraps three graduated fingers around the handle without burying fingertips',
     expect.soft(spread).toBeLessThan(previous - 0.6)
     previous = spread
   }
+  player.dispose()
+})
+
+it('fits three curved nail plates within a millimetre of the finger skin', () => {
+  const player = createAthlete(1)
+  const parts = patches(player)
+  const nails = parts.filter((g) => g.every((v) => v.x > 0 && v.y < 30))
+  expect(nails).toHaveLength(3)
+  const skin = player.meshes.skin.geometry
+  const p = skin.attributes.position
+  const ids = skin.index!.array
+  const local = (i: number) =>
+    new Vector3()
+      .fromBufferAttribute(p, i)
+      .sub(new Vector3(-0.305, 0.887, 0.02))
+      .multiplyScalar(1000)
+  const triangles: Triangle[] = []
+  for (let i = 0; i < ids.length; i += 3) {
+    if (
+      skin.attributes.skinIndex.getX(ids[i]) !==
+      player.skeleton.bones.indexOf(player.bones.rightHand)
+    )
+      continue
+    const a = local(ids[i])
+    if (a.x < 5 || a.x > 38 || Math.abs(a.y) > 38 || Math.abs(a.z) > 34)
+      continue
+    const tri = new Triangle(a, local(ids[i + 1]), local(ids[i + 2]))
+    if (nails.some((n) => n.some((v) => v.distanceToSquared(a) < 1e-8)))
+      continue
+    triangles.push(tri)
+  }
+  let min = Infinity,
+    max = 0
+  const target = new Vector3()
+  for (const v of nails.flat()) {
+    let nearest = Infinity
+    for (const t of triangles)
+      nearest = Math.min(
+        nearest,
+        v.distanceTo(t.closestPointToPoint(v, target)),
+      )
+    min = Math.min(min, nearest)
+    max = Math.max(max, nearest)
+  }
+  console.info('nails', nails.flat().length, min, max)
+  expect(min).toBeGreaterThan(0.05)
+  expect(max).toBeLessThan(1)
   player.dispose()
 })

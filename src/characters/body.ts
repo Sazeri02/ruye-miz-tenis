@@ -544,7 +544,7 @@ function gripHand(surface: Surface, k: Kit) {
       0.013, 0.0114, 0.0106, 0.0096, 0.0102, 0.0094, 0.0091, 0.008, 0.0057,
       0.0004,
     ]
-    surface.cord(
+    const digit = surface.cord(
       path,
       finger.map((r) => r * scale),
       joint,
@@ -552,12 +552,19 @@ function gripHand(surface: Surface, k: Kit) {
       10,
     )
     surface.closeTop(10)
-    surface.oval(
-      point(26.5, y - 2.4, -6 + shortening),
-      [0.0055 * scale, 0.006 * scale, 0.0055 * scale],
-      joint,
-      tip,
-      8,
+    const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.42)
+    const edge = nail.clone().lerp(new Color(0xf8dfc9), 0.38)
+    surface.grid(
+      6,
+      6,
+      (u, v) => {
+        const arc = 2 * u - 1
+        const row = 6.03 + 1.87 * v
+        const width = 0.094 * Math.sqrt(1 - (2 * v - 1) ** 6)
+        const rise = 0.00018 + 0.00037 * (1 - arc * arc) * Math.sin(Math.PI * v)
+        return [digit(row, width * arc, rise), joint, v > 0.86 ? edge : nail]
+      },
+      false,
     )
   }
   surface.cord(

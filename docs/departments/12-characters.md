@@ -442,3 +442,10 @@ requires multiples of four for both tick numbers.
    offsets are +0.45, +0.56 and −0.18 mm respectively. Chromium views at
    44 and centre 508 show graduated knuckles. The old nail ovals still
    appear as small round spots. Next, form thin curved nail plates.
+3. Raised oval nail markers broke the outline of the fingers. Added
+   a sampler for the exact triangles of swept surfaces and formed
+   thin nail plates with tapered ends and a lighter free edge. All
+   111 nail vertices measured 0.15–0.55 mm from the right-hand digit
+   mesh. Inspected the three exposed plates in Chromium at 115° and
+   73° on service and return. The thumb still has a rounded marker
+   and a visible root seam. Next, fit the thumb against the paddle.
