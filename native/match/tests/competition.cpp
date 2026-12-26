@@ -33,6 +33,17 @@ int main() {
                 ? match::Observation::Recorded : match::Observation::Unchanged;
             REQUIRE(report.poll(components.rules) == expected);
             REQUIRE(report.poll(components.rules) == match::Observation::Unchanged);
+            if (expected == match::Observation::Recorded) {
+                const auto& r = components.rules.lastRally();
+                const auto call = match::archivedCue(r);
+                REQUIRE(call);
+                std::printf("call %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
+                            seed, state.tick, r.after.game, r.bestOf, unsigned(r.after.server),
+                            unsigned(call->first), call->firstPoints, call->secondPoints,
+                            unsigned(call->signalServer), unsigned(call->gamePoint),
+                            unsigned(call->matchPoint), unsigned(call->levelAtDeuce),
+                            unsigned(call->raiseHand), unsigned(r.gameWon), unsigned(r.matchWon));
+            }
             if (between && state.phase == Phase::ready) {
                 points[0] = points[1] = 0;
                 between = false;

@@ -9,7 +9,9 @@ import init from '../../../dist/wasm/studio.mjs'
 const rows = (await text(process.stdin)).split(/\r?\n/)
 const expected = rows.filter(s => s.startsWith('card '))
 const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).split(' ').map(Number))
+const calls = rows.filter(s => s.startsWith('call ')).map(s => s.slice(5).split(' ').map(Number))
 assert.equal(expected.length, 16)
+assert(calls.length >= decisions.length)
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom'
@@ -22,6 +24,7 @@ try {
   const wasm = await init()
   let games = 0, points = 0
   const contactDifferences = []
+  let announced = 0, signals = 0, lets = 0, extended = 0, matchPoints = 0
   for (const [seed, row] of expected.entries()) {
     const [id, tick, shots, pa, pb, sa, sb, wa, wb, a, b, ...scores] = row.slice(5).split(' ').map(Number)
     assert.equal(id, seed)
@@ -29,7 +32,7 @@ try {
     const capture = captureScorecard()
     const best = [0, 0]
     let streak = 0, last, result
-    let striker, court, bounces, strikes
+    let striker, court, bounces, strikes, lastServer
     const initial = wasm._tt_reset(seed)
     let frame = decode(wasm.HEAPF64, initial)
     while (frame.state.phase !== 'match' && frame.state.tick < tick) {
@@ -44,7 +47,7 @@ try {
         // an obstruction or a dead ball. Wait for both service bounces
         // and the correct landing for every further strike.
         if (event.kind === 'serve') {
-          striker = court = event.side
+          lastServer = striker = court = event.side
           bounces = strikes = 0
         }
         if (event.kind === 'table' && event.side === court && event.position.y > .76) {
@@ -55,6 +58,32 @@ try {
             (!strikes || bounces === strikes + 1)) {
           ++strikes
           striker = 1 - striker
+        }
+        if (event.kind === 'point' || event.kind === 'let') {
+          const [source, time, game, format, next, first, a, b, signal, gamePoint,
+            matchPoint, tied, hand, over, final] = calls[announced++]
+          const { score, games, server, phase } = frame.state
+          assert.equal(source, seed)
+          assert.equal(time, event.tick)
+          assert.equal(game, games[0] + games[1] + 1 - over)
+          assert.equal(next, server)
+          assert.equal(hand, +(event.kind === 'let'))
+          assert.equal(over, +(phase === 'game' || phase === 'match'))
+          assert.equal(final, +(phase === 'match'))
+          assert.equal(first, over ? event.side : server)
+          assert.deepEqual([a, b], [score[first], score[1 - first]])
+          assert.equal(signal, !over && next !== lastServer ? next : 2)
+          const high = Math.max(...score)
+          const leader = score[0] === high ? 0 : 1
+          const deuce = !over && high >= 10 && score[0] === score[1]
+          const chance = !over && high >= 10 && !deuce
+          assert.equal(tied, +deuce)
+          assert.equal(gamePoint, chance ? leader : 2)
+          assert.equal(matchPoint, chance && games[leader] * 2 + 1 === format ? leader : 2)
+          signals += +(signal !== 2)
+          lets += hand
+          extended += tied
+          matchPoints += +(matchPoint !== 2)
         }
         if (event.kind === 'point') {
           assert.deepEqual(decisions[points], [seed, event.tick, strikes])
@@ -86,7 +115,8 @@ try {
     }
   }
   assert.equal(points, decisions.length)
-  const summary = { matches: expected.length, games, points, ui: !!ui, contactDifferences }
+  assert.equal(announced, calls.length)
+  const summary = { announced, signals, lets, extended, matchPoints, matches: expected.length, games, points, ui: !!ui, contactDifferences }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
 } finally {
   await server.close()
