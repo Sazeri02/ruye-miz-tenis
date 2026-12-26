@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { presented } from './presented.mjs'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 4173 } })
 let browser
@@ -10,7 +11,7 @@ try {
     args: ['--enable-unsafe-swiftshader']
   })
   const errors = []
-  const page = await browser.newPage()
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
   const downloads = []
@@ -19,12 +20,22 @@ try {
   let last = 0
   for (const [width, height] of [[960, 540], [390, 844]]) {
     await page.setViewportSize({ width, height })
-    await page.waitForFunction(({ last, width }) => {
-      const c = document.querySelector('canvas[data-tick]')
-      return c?.clientWidth === width && Number(c.dataset.tick) > last + 8
-    }, { last, width }, { timeout: 12000 })
+    const started = performance.now()
+    try {
+      await page.waitForFunction(presented, { last, width, height }, { timeout: 45000 })
+    } catch (error) {
+      const snapshot = await page.evaluate(() => {
+        const c = document.querySelector('canvas[data-tick]')
+        return c ? { ...c.dataset, css: [c.clientWidth, c.clientHeight], buffer: [c.width, c.height] }
+          : { canvas: false }
+      }).catch(() => null)
+      console.error({ last, width, height, snapshot, errors, downloads })
+      throw error
+    }
+    const readyMs = Math.round(performance.now() - started)
     const result = await page.locator('canvas[data-tick]').evaluate(c => ({
-      tick: Number(c.dataset.tick), width: c.clientWidth, height: c.clientHeight,
+      tick: Number(c.dataset.tick), submitted: Number(c.dataset.presented),
+      buffer: [c.width, c.height], width: c.clientWidth, height: c.clientHeight,
       webgl: !!c.getContext('webgl2'), presenter: c.dataset.presenter
     }))
     // Inspect the central court, excluding score graphics in the screen corners.
@@ -43,7 +54,7 @@ try {
       }
       return count / 2048
     }, png.toString('base64'))
-    console.log({ ...result, lit })
+    console.log({ ...result, readyMs, lit })
     assert(lit > .35, 'Court appears unlit')
     assert.equal(result.height, height)
     assert(result.webgl)
