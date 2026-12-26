@@ -11,10 +11,17 @@ with sync_playwright() as api:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(sys.argv[1])
     page.wait_for_selector('canvas[data-tick]')
-    page.keyboard.down('Space')
-    page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
-    page.keyboard.up('Space')
-    page.wait_for_function('Array.from(document.querySelectorAll(".tt-points")).some(el => Number(el.textContent) > 0)')
+    # Repeat a genuine serve after a let. Never manufacture a point or a match state.
+    for attempt in range(5):
+        page.keyboard.down('Space')
+        page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
+        page.keyboard.up('Space')
+        page.wait_for_function('document.querySelector(".tt-cue").textContent !== "Release"')
+        page.wait_for_function("""document.querySelector(".tt-cue").textContent === "Serve · Space" ||
+            Array.from(document.querySelectorAll(".tt-points")).some(el => Number(el.textContent) > 0)""")
+        if page.locator('.tt-points').all_text_contents() != ['0', '0']:
+            break
+    assert page.locator('.tt-points').all_text_contents() != ['0', '0']
     page.keyboard.press('Escape')
     page.get_by_role('button',name='Resume',exact=True).wait_for()
     for width,height in [(640,360),(568,320),(740,450),(1024,540),(320,568)]:
@@ -33,5 +40,15 @@ with sync_playwright() as api:
         assert inset >= 6 and target >= 44, metrics
     page.keyboard.press('ArrowUp')
     assert page.locator(':focus').text_content() == 'Tournament'
+    page.set_viewport_size(dict(width=568,height=320))
+    for direction, target in [
+        ('ArrowUp', 'Restart match'), ('ArrowLeft', 'Display settings'),
+        ('ArrowDown', 'Match stats'), ('ArrowRight', 'Tournament'),
+        ('Tab', 'Resume'), ('Shift+Tab', 'Tournament'),
+    ]:
+        page.keyboard.press(direction)
+        assert page.locator(':focus').text_content() == target
+    if os.getenv('CAPTURE'):
+        page.screenshot(path=os.environ['CAPTURE'] + 'direction.png')
     assert not errors, errors
     browser.close()

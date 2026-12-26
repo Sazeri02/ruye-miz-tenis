@@ -2,7 +2,7 @@ import { fixturePreview } from './fixture'
 import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
-import { navigation } from './navigation'
+import { navigation, neighbor, type Direction } from './navigation'
 import { element, label } from './board'
 import type { Pair, Score } from './score'
 
@@ -378,10 +378,13 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     home()
   }
 
-  function move(step: number) {
+  function move(direction: Direction, linear = false) {
     const items = Array.from(list.querySelectorAll('button'))
     const i = items.findIndex(item => item === document.activeElement)
-    items[(i + step + items.length) % items.length].focus()
+    const paired = !linear && page === 'match' && items.length >= 5 &&
+      items[0].offsetTop === items[1].offsetTop
+    if (i < 0) items[0]?.focus()
+    else items[neighbor(i, items.length, direction, paired)].focus()
   }
 
   let controller = false
@@ -401,7 +404,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     if (key === 'back') back()
     if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
         list.contains(document.activeElement)) document.activeElement.click()
-    if (key === 'next' || key === 'previous') move(key === 'next' ? 1 : -1)
+    if (key !== 'select' && key !== 'back') move(key)
   }
 
   function key(event: KeyboardEvent) {
@@ -412,12 +415,15 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       return
     }
     if (!dialog.open) return
-    let step = 0
-    if (event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey)) step = -1
-    if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey)) step = 1
-    if (step) {
+    let direction: Direction | undefined
+    if (event.key === 'ArrowUp') direction = 'previous'
+    if (event.key === 'ArrowDown') direction = 'next'
+    if (event.key === 'ArrowLeft') direction = 'left'
+    if (event.key === 'ArrowRight') direction = 'right'
+    if (event.key === 'Tab') direction = event.shiftKey ? 'previous' : 'next'
+    if (direction) {
       event.preventDefault()
-      move(step)
+      move(direction, event.key === 'Tab')
     }
   }
 
