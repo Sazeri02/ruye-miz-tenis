@@ -18,37 +18,53 @@ try {
   await page.waitForSelector('canvas[data-tick]')
   const report = await page.evaluate(async () => {
     const { loadEngine } = await import('/src/app/engine.ts')
-    const { Tournament, createModule } = await import('/src/tournament/index.ts')
-    const { fixture, spec } = await import('/tests/tournament/fixture.ts')
+    const { createLoop } = await import('/src/app/loop.ts')
+    const { Tour, createModule, beginAppearance } = await import('/src/tournament/index.ts')
+    const { field, spec } = await import('/tests/tournament/fixture.ts')
     const engine = await loadEngine()
-    const module = createModule({})
-    const draw = fixture(2, { ...spec, bestOf: 5 })
-    let state = engine.reset(0)
+    const ctx = {}
+    const module = createModule(ctx)
+    let tour = new Tour('p2', field(2), spec.startsAt, 5)
+    const results = []
     let decisions = 0
-    module.bind(draw, draw.next[0].id, 0, () => decisions++, 'court')
-    // Real physics, AI and rules. Near-end input serves when ready and never swings.
-    for (let i = 0; i < 250000 && state.phase !== 'match'; i++) {
-      const packet = engine.step({
-        moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.55, spin: 0,
-        swing: false, serve: state.phase === 'ready' && state.server === 0,
+    for (let seed = 0; seed < 3; seed++) {
+      if (seed) tour.nextEvent()
+      let loop, terminal
+      const controls = {
+        input(command, state) {
+          command.power = 0.55
+          command.serve = state.phase === 'ready' && state.server === 0
+        },
+        event(event, state) {
+          if (event.kind === 'match') terminal = { tick: state.tick, winner: event.side }
+        },
+      }
+      const fixture = await beginAppearance(ctx, tour, request => {
+        if (request.bestOf !== 5) throw Error('Unsupported native match length')
+        loop = createLoop(engine, [controls, module], seed)
+      }, () => decisions++)
+      // Drive 240 Hz through the real app loop. The local input serves but never swings.
+      for (let frame = 0; frame < 21000 && !terminal; frame++) {
+        const step = loop.advance(frame * 50)
+        if (step.dropped !== 0) throw Error('Dropped simulation steps')
+      }
+      if (!terminal || module.error) throw Error(module.error || 'Engine stalled')
+      tour = Tour.load(tour.save())
+      results.push({
+        tick: terminal.tick, games: tour.current.matches[0].games,
+        actual: tour.current.champion?.id, expected: fixture.ids[terminal.winner],
       })
-      if (packet.state.tick !== state.tick + 1) throw Error('Engine stalled')
-      state = packet.state
-      for (const event of packet.events) module.event(event, state)
     }
-    const loaded = Tournament.load(draw.save())
-    return {
-      tick: state.tick, phase: state.phase, games: loaded.matches[0].games,
-      champion: loaded.champion?.id, decisions, error: module.error,
-    }
+    return { results, decisions, complete: tour.complete }
   })
-  console.log(report)
+  console.log(JSON.stringify(report))
   assert.deepEqual(errors, [])
-  assert.equal(report.phase, 'match')
-  assert.equal(report.error, null)
-  assert.equal(report.decisions, 1)
-  assert.ok(report.games.length >= 3 && report.games.length <= 5)
-  assert.ok(report.champion)
+  assert.equal(report.complete, true)
+  assert.equal(report.decisions, 3)
+  for (const match of report.results) {
+    assert.ok(match.games.length >= 3 && match.games.length <= 5)
+    assert.equal(match.actual, match.expected)
+  }
 } finally {
   await browser?.close()
   await server.close()

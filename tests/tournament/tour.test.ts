@@ -93,3 +93,19 @@ test('128-player calendars keep every table in the daily window with time for re
     expect(bookings.size).toBe(127)
   }
 })
+
+test('a fixed-length native host can complete a circuit without changing the default format', () => {
+  let fixed = new Tour('p1', field(2), spec.startsAt, 5)
+  expect(fixed.schedule.map(e => e.bestOf)).toEqual([5, 5, 5])
+  for (let i = 0; i < 3; i++) {
+    if (i) fixed.nextEvent()
+    fixed.current.record(result(fixed.current.next[0], 5))
+    fixed = Tour.load(fixed.save())
+    expect(fixed.fixedBestOf).toBe(5)
+  }
+  expect(fixed.complete).toBe(true)
+  const invalid = JSON.parse(fixed.save())
+  invalid.fixedBestOf = 4
+  expect(() => Tour.load(JSON.stringify(invalid))).toThrow('length')
+  expect(() => new Tour('p1', field(2), 8_000_000_000_000_000)).toThrow('start time')
+})

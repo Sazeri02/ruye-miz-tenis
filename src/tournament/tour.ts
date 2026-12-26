@@ -1,27 +1,32 @@
 import { circuit, Tournament } from './tournament'
 import type { Entrant, EventSpec, Result } from './tournament'
+import { validateEvent } from './draw'
 
 /** Original three-stop calendar. Each edition opens one week after the previous one. */
-export function calendar(startsAt: number): readonly EventSpec[] {
-  return circuit.map((stop, index) => ({
-    ...stop, startsAt: startsAt + index * 7 * 86_400_000,
+export function calendar(startsAt: number, fixedBestOf?: EventSpec['bestOf']): readonly EventSpec[] {
+  return circuit.map((stop, index) => validateEvent({
+    ...stop, bestOf: fixedBestOf === undefined ? stop.bestOf : fixedBestOf,
+    startsAt: startsAt + index * 7 * 86_400_000,
     id: stop.id + '-' + startsAt, slotMinutes: 45, restMinutes: 30, dailyMinutes: 600,
   }))
 }
 
 export class Tour {
   readonly playerId: string
+  readonly fixedBestOf?: EventSpec['bestOf']
   readonly schedule: readonly EventSpec[]
   #events: Tournament[]
 
-  constructor(playerId: string, field: readonly Entrant[], startsAt: number) {
-    const first = new Tournament(calendar(startsAt)[0], field)
+  constructor(playerId: string, field: readonly Entrant[], startsAt: number,
+              fixedBestOf?: EventSpec['bestOf']) {
+    this.fixedBestOf = fixedBestOf
+    this.schedule = Object.freeze(calendar(startsAt, fixedBestOf))
+    const first = new Tournament(this.schedule[0], field)
     if (!first.seeds.some(p => p.id === playerId)) throw new Error('Player outside field')
     if (first.seeds.some(p => p.points > Number.MAX_SAFE_INTEGER - 2_000_000)) {
       throw new RangeError('Insufficient ranking headroom')
     }
     this.playerId = playerId
-    this.schedule = Object.freeze(calendar(startsAt).map(spec => Object.freeze(spec)))
     this.#events = [first]
     Object.freeze(this)
   }
@@ -43,7 +48,7 @@ export class Tour {
   save(): string {
     const first = this.#events[0]
     return JSON.stringify({
-      version: 1, playerId: this.playerId, startsAt: first.event.startsAt,
+      version: 1, playerId: this.playerId, startsAt: first.event.startsAt, fixedBestOf: this.fixedBestOf,
       field: first.seeds.map(({ id, name, points }) => ({ id, name, points })),
       events: this.#events.map(event => event.results),
     })
@@ -56,7 +61,7 @@ export class Tour {
         !raw.events.length || raw.events.length > circuit.length) {
       throw new Error('Invalid circuit save')
     }
-    const tour = new Tour(raw.playerId, raw.field, raw.startsAt)
+    const tour = new Tour(raw.playerId, raw.field, raw.startsAt, raw.fixedBestOf)
     for (const [index, results] of raw.events.entries()) {
       if (!Array.isArray(results) || results.length >= tour.current.seeds.length) {
         throw new Error('Invalid event transcript')

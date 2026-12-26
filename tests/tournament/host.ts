@@ -22,7 +22,7 @@ export async function runCheckpoint(storage: Storage) {
   if (step.kind === 'play') {
     const fixture = await beginAppearance(ctx, tour, match => {
       if (match.ids[0] !== 'p8') throw Error('Wrong player assigned')
-    }, persist, 'competitor')
+    }, persist)
     const target = (fixture.bestOf + 1) / 2
     for (let win = 1; win <= target; win++) {
       const state = {

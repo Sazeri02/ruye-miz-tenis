@@ -14,7 +14,7 @@ export function tournamentModule(ctx: StudioContext) {
   return registered.get(ctx)
 }
 
-/** match::publish uses competitor IDs. The v1 engine projects them onto physical court ends. */
+/** The engine publishes stable competitor IDs. Select court only for a physical-end feed. */
 export type ScoreOrder = 'competitor' | 'court'
 
 export interface PlayerMatch {
@@ -32,7 +32,7 @@ export async function beginAppearance(
   tour: Tour,
   reset: (match: PlayerMatch, signal: AbortSignal) => void | Promise<void>,
   onRecorded?: () => void,
-  order: ScoreOrder = 'court',
+  order: ScoreOrder = 'competitor',
 ): Promise<PlayerMatch> {
   const module = tournamentModule(ctx)
   if (!module) throw new Error('Tournament module not registered')
