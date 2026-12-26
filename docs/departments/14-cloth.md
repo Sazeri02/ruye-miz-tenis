@@ -405,3 +405,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     showed subtle folds and unchanged collar clearance, but 10 of 483,360
     triangle comparisons reversed. This intermediate version fails the
     orientation gate. Next, identify the affected blend and constrain it.
+
+34. The two reversed faces shared the heavily blended shoulder rows
+    of the free arm. Tapered secondary folds by arm weight and supplied
+    a chest reference when a sleeve is entirely arm-weighted. Zero
+    reversals or collapses in 483,360 posed face comparisons, minimum
+    area ratio 0.355. The front, rear and oblique browser views kept
+    the cuff and shoulder seam continuous. Forward-lift peak remained
+    4.71 mm. Build and 39 tests passed. A pure 0.7 rad upper-arm roll
+    still showed no settled diagonal gathering. Next, respond to torsion.

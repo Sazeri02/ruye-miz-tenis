@@ -4,7 +4,7 @@ import { bindGarment } from '../../src/cloth'
 
 // Three material regions on a continuous grid, each with independent
 // weights, to detect any leakage between the arm and trunk drivers.
-function pose() {
+function pose(influence = 0.92) {
   const geometry = new CylinderGeometry(0.18, 0.18, 0.5, 32, 24, true)
   const position = geometry.getAttribute('position')
   const bones = ['hips','chest','leftUpperArm','rightUpperArm'].map(name => {
@@ -21,7 +21,7 @@ function pose() {
     const side = x > 0.08 ? 2 : x < -0.08 ? 3 : 0
     region.push(side)
     ids.push(1, side, 0, 0)
-    weights.push(0.15, 0.85, 0, 0)
+    weights.push(1-influence, influence, 0, 0)
   }
   geometry.setAttribute('skinIndex', new Uint16BufferAttribute(ids, 4))
   geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
@@ -68,4 +68,18 @@ it('compresses only the lifted arm and cancels root heading and translation', ()
   expect(rig.read().left).toBeGreaterThan(0.002)
   expect(rig.read().right).toBeLessThan(1e-6)
   rig.garment.dispose()
+})
+
+it('leaves the blended shoulder cap to the authored skin and eases into the free panel', () => {
+  const peaks = [0.35, 0.65, 0.75, 0.85, 1].map(weight => {
+    const rig = pose(weight)
+    rig.right.rotation.x = -1
+    const peak = rig.read().right
+    rig.garment.dispose()
+    return peak
+  })
+  expect(peaks.slice(0, 2)).toEqual([0, 0])
+  expect(peaks[2]).toBeGreaterThan(0)
+  expect(peaks[2]).toBeLessThan(peaks[3])
+  expect(peaks[3]).toBeLessThan(peaks[4])
 })

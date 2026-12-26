@@ -157,7 +157,8 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
     if (sleeve?.panel[j]) {
       const u = sleeve.lengthwise(j)
-      const taper = relief[j] * smooth((u-0.18)*5) * smooth((0.9-u)*5)
+      const free = smooth((sleeve.influence[j]-0.65) / 0.25)
+      const taper = relief[j] * free * smooth((u-0.18)*5) * smooth((0.9-u)*5)
       const oblique = Math.sin(15*u + 2.7*normals[i+2] + 1.6*normals[i]*sleeve.panel[j])
       crease[j] = taper * 0.003 * (0.5 + 0.5*oblique)**2
     } else if (kind === 'jersey' && t > 0.35 && t < 0.92) {

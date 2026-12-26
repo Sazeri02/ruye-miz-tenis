@@ -80,13 +80,16 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
   // Relative chest inclination and twist cancel translations and heading.
   // These are finite even when a paused athlete holds a bent stance.
   const bend = new Vector3()
-  function joint(name: string) {
+  function joint(name: string, reference = false) {
     if (!(mesh instanceof SkinnedMesh)) return
     const index = mesh.skeleton.bones.findIndex(b => b.name.toLowerCase() === name)
+    // A panel can be entirely weighted to the arms. Its chest frame
+    // still supplies the reference for relative shoulder movement.
+    if (reference && index >= 0 && !trackers.has(index)) trackers.set(index, tracker(mesh,index))
     return trackers.get(index)?.pose
   }
-  const hips = joint('hips'), chest = joint('chest')
   const left = joint('leftupperarm'), right = joint('rightupperarm')
+  const hips = joint('hips'), chest = joint('chest', !!(left || right))
   const arms = { left: new Vector3(), right: new Vector3() }
   const relative = new Matrix4()
   const chestInverse = new Matrix4()
