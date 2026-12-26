@@ -414,3 +414,12 @@ tests pass. Table width measured 31.52–27.02% and the earlier triangle
 was absent. Entry and parity passed. The first J return landed on the
 hitter's side at 505 after a physical hit at 442. Next, separate service
 quality, opponent contact and legal return placement.
+
+## Service study 02 · Separate reception from placement
+
+A point result alone did not explain whether the receiver reached the
+ball. Added 360 WASM serve trials and two tests of the input grid and
+outcome classifier. All 360 reached the receiving paddle, 188 landed,
+120 hit the receiver's half, 50 reached the floor first and two touched a
+blade before landing. Of 72 short trials only seven landed. Next, inspect
+signed spin at blade exit, both table bounces and reception.

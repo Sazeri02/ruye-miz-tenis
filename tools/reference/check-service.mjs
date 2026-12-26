@@ -1,0 +1,28 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { classify, commands } from './service.mjs'
+
+const event = (kind, side) => ({ kind, side })
+const service = [event('serve', 0), event('paddle', 0), event('table', 0), event('table', 1)]
+const received = [...service, event('paddle', 1)]
+
+test('grid represents neutral, short, deep, and both side placements', () => {
+  const grid = Array.from(commands())
+  assert.equal(new Set(grid.map(c => JSON.stringify(c))).size, 45)
+  assert.ok(grid.every(c => c.power >= 0 && c.power <= 1))
+  const neutral = grid.filter(c => !c.hold && !c.spin)
+  assert.equal(neutral.length, 5)
+  assert.equal(neutral.find(c => c.aimZ === 0).power, .28 * .76)
+  assert.ok(neutral.find(c => c.aimZ > 0).power < .28 * .76)
+})
+
+test('table contact after a net touch can be playable', () => {
+  const clipped = [...received, event('net', 1)]
+  assert.equal(classify([...clipped, event('table', 0)]), 'landed')
+  assert.equal(classify([...clipped, event('table', 1)]), 'own_half')
+  assert.equal(classify([...clipped, event('floor', 1)]), 'return_miss')
+  assert.equal(classify([...clipped, event('paddle', 0)]), 'blade_before_landing')
+  assert.equal(classify([...service, event('table', 1)]), 'no_reception')
+  assert.equal(classify([...service, event('let', 0)]), 'let')
+  assert.equal(classify([...service.slice(0, 3), event('net', 0)]), 'serve_miss')
+})
