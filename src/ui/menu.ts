@@ -154,6 +154,9 @@ export function createMenu(
           ? 'The current score will be lost. Return to your career to play this fixture again.'
           : 'Return to your career to review your results and prepare for the next fixture.'
         const note = element('p', '', message)
+        const backup = button('Download backup', () => {
+          if (!career.download()) label(note, 'The backup could not be created. Keep this tab open and retry the save.')
+        })
         const save = button('Return to career', () => {
           const status = career.resume()
           if (status === 'saved') return
@@ -161,6 +164,7 @@ export function createMenu(
           label(note, status === 'conflict'
             ? 'Your career changed in another tab. This tab is still open. No saved results were replaced.'
             : 'Could not save. Keep this tab open, allow site storage or free up space and retry.')
+          if (!backup.isConnected) list.append(backup)
           label(save, 'Retry save')
           save.focus()
         }, pending ? '' : 'tt-primary')

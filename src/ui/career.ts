@@ -11,7 +11,7 @@ interface Fixture {
 }
 
 interface Career {
-  careerFor(root: HTMLElement): { active: Fixture | null; retryStorage(): string } | undefined
+  careerFor(root: HTMLElement): { active: Fixture | null; retryStorage(): string; backup(): string } | undefined
 }
 
 /** Observe department 21's mounted career. It owns selection, results and persistence. */
@@ -66,6 +66,20 @@ export function careerFeed(
         view.location.reload()
         return 'saved'
       } catch { return 'unavailable' }
+    },
+    download() {
+      const doc = root.ownerDocument
+      const view = doc.defaultView
+      if (!view) return false
+      try {
+        const link = doc.createElement('a')
+        const blob = new Blob([career.backup()], { type: 'application/json' })
+        link.href = URL.createObjectURL(blob)
+        link.download = 'ruye-miz-tenis-career.json'
+        link.click()
+        view.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+        return true
+      } catch { return false }
     },
     get active() { return !!id },
     dispose() {

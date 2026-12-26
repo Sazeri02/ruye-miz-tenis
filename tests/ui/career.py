@@ -1,4 +1,5 @@
 """Use the real career desk on a disposable browser context."""
+import json
 import os
 import sys
 from playwright.sync_api import sync_playwright
@@ -76,7 +77,32 @@ with sync_playwright() as api:
     assert canvas.get_attribute('data-tick') == tick
     assert canvas.get_attribute('data-paused') == 'true'
     snap('blocked')
+    with page.expect_download() as event:
+        click('Download backup')
+    download = event.value
+    assert download.suggested_filename == 'ruye-miz-tenis-career.json'
+    payload = json.loads(json.loads(download.path().read_text())['data'])
+    assert payload['player']['name'] == names[0]
+    assert len(payload['actions']) == 2
+    assert page.locator('.tt-menu').evaluate('e => e.clientHeight >= e.scrollHeight && e.clientWidth >= e.scrollWidth')
+    assert canvas.get_attribute('data-tick') == tick
+    print('Recovered player and drills', payload['player']['name'], payload['actions'])
     page.evaluate('restoreReads()')
+    # A separate writer changed both slots. Never replace those entries during recovery.
+    page.evaluate('''() => {
+      const initial = Object.entries(localStorage).filter(([k]) => k.includes('.career.'))
+      if (!initial.length) throw Error('No career storage')
+      initial.forEach(([k]) => localStorage.setItem(k, 'different'))
+      window.restoreSlots = () => {
+        if (!initial.every(([k]) => localStorage.getItem(k) === 'different')) throw Error('Conflicting save replaced')
+        initial.forEach(([k,v]) => localStorage.setItem(k,v))
+      }
+    }''')
+    click('Retry save')
+    assert 'another tab' in page.locator('.tt-menu [role=alert]').text_content()
+    assert page.locator('.tt-menu button').count() == 3
+    snap('conflict')
+    page.evaluate('restoreSlots()')
     page.keyboard.press('Enter')
     page.get_by_role('button', name='Play match', exact=True).wait_for()
     assert page.locator('.tt-career .rivals h2').all_text_contents() == names
