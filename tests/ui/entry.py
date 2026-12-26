@@ -60,11 +60,18 @@ with sync_playwright() as api:
     page.keyboard.press('Escape')
     page.get_by_role('button', name='Match stats').tap()
     stats = page.locator('.tt-breakdown tbody tr').first
-    assert stats.locator('td').first.text_content() == page.locator('.tt-points').first.text_content()
+    assert stats.locator('td').all_text_contents() == page.locator('.tt-points').all_text_contents()
     if os.getenv('CAPTURE'):
         page.screenshot(path=os.environ['CAPTURE'] + 'stats.png')
     page.keyboard.press('Escape')
     assert page.locator(':focus').text_content() == 'Match stats'
+    restart.click()
+    page.evaluate('resetTicks.length = 0')
+    restart.click()
+    page.wait_for_function('resetTicks.includes(0)')
+    page.keyboard.press('Escape')
+    assert page.locator('.tt-points').all_text_contents() == ['0','0']
+    assert not page.get_by_role('button', name='Match stats').count()
     assert not errors, errors
     print('Move pad clearance', round(gap,1), 'paused tick', start, 'restart tick 0')
     browser.close()

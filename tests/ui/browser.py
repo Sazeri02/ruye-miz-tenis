@@ -169,5 +169,27 @@ with sync_playwright() as api:
         assert dialog.evaluate('el=>el.scrollWidth===el.clientWidth && el.scrollHeight===el.clientHeight')
         page.locator('.tt-actions button').last.click()
     assert page.locator('.tt-games-report h3').text_content() == 'Games 1–3 of 7'
+    press('Escape')
+    press('Escape')
+    # The final drive can share a render frame with match completion.
+    page.evaluate('''() => {
+        const buttons = Array.from({length:16}, () => ({pressed:false}))
+        navigator.getGamepads = () => [{id:'Final',index:0,connected:true,mapping:'standard',axes:[],buttons}]
+        fixture.paint()
+        buttons[0].pressed = true
+        Object.assign(fixture.state,{phase:'match',games:[4,3]})
+        fixture.paint()
+        fixture.paint()
+    }''')
+    assert page.locator(':focus').text_content() == 'Match stats'
+    assert 'restart' not in page.evaluate('fixture.calls')
+    page.evaluate('''() => {
+        const button = navigator.getGamepads()[0].buttons[0]
+        button.pressed = false
+        fixture.paint()
+        button.pressed = true
+        fixture.paint()
+    }''')
+    assert page.locator('h2').text_content() == 'Match stats'
     assert not errors, errors
     browser.close()

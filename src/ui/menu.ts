@@ -66,10 +66,10 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     buttons[focus].focus()
   }
 
-  function addReview(buttons: HTMLButtonElement[]) {
+  function addReview(buttons: HTMLButtonElement[], primary = false) {
     if (!stats.hasPoints) return
     statsIndex = buttons.length
-    buttons.push(button('Match stats', () => review()))
+    buttons.push(button('Match stats', () => review(), primary ? 'tt-primary' : ''))
   }
 
   function review(offset = 0) {
@@ -139,12 +139,13 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     page = 'match'
     if (result !== undefined) {
       label(kicker, 'Match complete  /  Singles')
-      const buttons = [button('View court', close)]
-      if (actions.restart) buttons.unshift(button('Play again', () => {
+      const buttons: HTMLButtonElement[] = []
+      addReview(buttons, true)
+      if (actions.restart) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
-      }, 'tt-primary'))
-      addReview(buttons)
+      }, stats.hasPoints ? '' : 'tt-primary'))
+      buttons.push(button('View court', close))
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
@@ -278,14 +279,15 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   let controller = false
   const navigate = navigation()
-  function poll() {
+  function poll(transition: boolean) {
     let pad: Gamepad | null | undefined
     try {
       pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
     } catch { /* Gamepad access can be unavailable in embedded players. */ }
     controller = !!pad
     const key = navigate(pad)
-    if (!key) return
+    // Consume the final swing edge without activating a newly mounted result.
+    if (!key || transition) return
     dialog.classList.add('tt-pad')
     if (key === 'toggle') return toggle()
     if (!dialog.open) return
@@ -325,7 +327,8 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
       }
-      if (result !== score.winner) {
+      const transition = result !== score.winner
+      if (transition) {
         result = score.winner
         if (dialog.open) close()
         const final = result !== undefined
@@ -335,7 +338,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         mount.title = text + ' (Esc)'
         if (final) toggle()
       }
-      poll()
+      poll(transition)
     },
     dispose() {
       window.removeEventListener('keydown', key)
