@@ -295,3 +295,14 @@ benchmark before a later stroke can replace the first review. Verified with
 Software WebGL timed out clicking Restart after the point was measured.
 Changed the menu check to keyboard navigation with explicit focus checks.
 Next, verify that path and measure advice on complete native matches.
+
+## Difficulty calibration 1 · Replace guessed differences with native outcomes
+
+Keyboard restart and both WASM replays passed at 1280×720 and 390×844
+on 29a7d7b. The earlier synthetic probability tests did not exercise an
+opponent. Added a second C++ player in an isolated fixture, checked all
+three profiles and replayed the contact streams through the session.
+Across 72 native matches, 49,045 events included 5,272 official points.
+All totals agreed. There were 10 changes across 48 unequal matches, zero
+reversed and zero across 24 equal matches. Next, test whether repeated
+complete matches can reveal persistent imbalances without mid-match changes.

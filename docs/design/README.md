@@ -280,3 +280,27 @@ All other unscored contacts had Z from 1.351 to 1.355 m, within the end-line
 uncertainty region. `--openings` labels those three as pending. The benchmark
 stops on the first resolved attempt to avoid assigning a later contact review
 to an earlier landing.
+
+## Difficulty in native play
+
+Use the optional fixture after all six native departments are integrated.
+It selects the engine's opponent profile directly before the match. This lets
+us test all nine matchups even when the browser only exposes the default.
+The near player uses a second native opponent with a separate seed. Both
+players act on the same pre-movement snapshot. No trajectory is injected.
+
+```sh
+mkdir -p build/design
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/{engine,ball,paddle,biomech,ai,match}/src/*.cpp tests/design/series.cpp -o build/design/series
+build/design/series > build/design/events
+node tests/design/series.mjs build/design/events
+```
+
+Read each row as near skill followed by far skill. Eight seeds per matchup
+alternate the starting server. Check latency, aim error and attack targets
+against the native profiles. Verify every point count through the public
+session and disallow changes mid-match. At engine e7eff58 and AI b671ec5
+the initial advisor suggested 10 changes in 48 unequal matchups, all in
+the expected direction. No changes in 24 equal matchups. These are seeded
+automated matches. A low signal rate can reflect similar playing strength,
+particularly the club player winning 310 of 619 points against advanced.
