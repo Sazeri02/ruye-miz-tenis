@@ -159,8 +159,18 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     async checkHost(signal?: AbortSignal) {
       idle()
       signal?.throwIfAborted()
-      await worker?.check(signal)
-      live()
+      if (!worker) return
+      const operation = pending = new AbortController()
+      const gate = signal ? AbortSignal.any([signal, operation.signal]) : operation.signal
+      notify()
+      try {
+        await worker.check(gate)
+        gate.throwIfAborted()
+        live()
+      } finally {
+        if (pending === operation) pending = null
+        notify()
+      }
     },
     get saveError() { return saveError },
     retrySave() {

@@ -163,14 +163,19 @@ try {
     const worker = new Worker(new URL('assets/' + file, document.baseURI), { type: 'module' })
     const wasmUrl = new URL('wasm/studio.mjs', document.baseURI).href
     const scores = []
+    async function request(payload) {
+      const reply = await new Promise((resolve, reject) => {
+        worker.onmessage = e => resolve(e.data)
+        worker.onerror = e => reject(Error(e.message))
+        worker.postMessage({ ...payload, wasmUrl })
+      })
+      if (reply.error) throw Error(reply.error)
+      return reply
+    }
     try {
+      if (!(await request({ check: true })).ready) throw Error('Production worker failed its startup check')
       for (const { match, event } of jobs) {
-        const reply = await new Promise((resolve, reject) => {
-          worker.onmessage = e => resolve(e.data)
-          worker.onerror = e => reject(Error(e.message))
-          worker.postMessage({ match, event, wasmUrl })
-        })
-        if (reply.error) throw Error(reply.error)
+        const reply = await request({ match, event })
         scores.push(reply.games)
       }
     } finally {
@@ -180,7 +185,7 @@ try {
   }, { jobs, file: bundles[0] })
   assert.deepEqual(scores, jobs.map(job => job.games))
   assert.deepEqual(errors, [])
-  console.log('Bundled worker matched', scores.length, 'native fixtures')
+  console.log('Bundled worker passed startup and matched', scores.length, 'native fixtures')
 } finally {
   await browser?.close()
   await production?.close()

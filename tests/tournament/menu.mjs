@@ -68,6 +68,14 @@ try {
     const { openTournament } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
     const session = window.session = openTournament(root, window.menuActions)
+    const first = session.checkHost()
+    if (session.phase !== 'preparing') throw Error('Unavailable host gate')
+    const duplicate = session.start('Too early').catch(e => e.message)
+    session.leave()
+    const cancellation = await first.then(() => null, e => e.name)
+    if (cancellation !== 'AbortError' || await duplicate !== 'Match already active') {
+      throw Error('Host check did not isolate its state')
+    }
     let problem = null
     try { await session.checkHost() } catch (e) { problem = e.message }
     return { problem, phase: session.phase, paused: document.querySelector('canvas').dataset.paused }
