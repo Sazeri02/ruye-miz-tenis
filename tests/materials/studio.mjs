@@ -44,6 +44,7 @@ try {
   const views = process.argv.slice(2);
   for (const view of views.length ? views : [
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
+    'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
   ]) await inspect(view);
 } finally {
   await browser?.close();

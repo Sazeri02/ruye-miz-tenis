@@ -259,7 +259,7 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           break;
         }
         case 'table':
-          value = 250 + 6 * grain + 3 * patch;
+          value = 253 + 3 * grain + patch;
           rough = 0.92 + 0.08 * grain + 0.05 * patch;
           break;
       }

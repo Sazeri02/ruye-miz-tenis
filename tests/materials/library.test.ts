@@ -436,3 +436,21 @@ it.each(['medium', 'high'] as const)('keeps the %s rubber centre smoother than i
   expect(mean(edge) - mean(centre)).toBeGreaterThan(0.08);
   lib.dispose();
 });
+
+it.each(['medium', 'high'] as const)('preserves arena paint and matte %s finish', async quality => {
+  const { tableCoating } = await import('../../src/materials');
+  const lib = createMaterialLibrary({ quality });
+  const coating = tableCoating(lib);
+  expect(coating).not.toHaveProperty('color');
+  expect(coating).not.toHaveProperty('onBeforeCompile');
+  const { data } = (coating.roughnessMap as DataTexture).image;
+  let min = 1, sum = 0;
+  for (let i = 1; i < data.length; i += 2) {
+    const roughness = coating.roughness * data[i] / 255;
+    sum += roughness;
+    min = Math.min(min, roughness);
+  }
+  expect(min).toBeGreaterThan(0.70);
+  expect(2 * sum / data.length).toBeGreaterThan(0.75);
+  lib.dispose();
+});

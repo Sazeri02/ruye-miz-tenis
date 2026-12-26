@@ -1,9 +1,9 @@
-import { Mesh, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { loadEngine } from '../../src/app/engine';
 import { matchBall } from '../../src/app/matchBall';
 import { paddles } from '../../src/app/paddles';
 import { createModule as createRender } from '../../src/render';
-import { createModule as createLibrary, paddleFinish } from '../../src/materials';
+import { createModule as createLibrary, paddleFinish, tableCoating } from '../../src/materials';
 import { createModule as createArena } from '../../src/arena';
 import { createModule as createLighting } from '../../src/lighting';
 import { createModule as createAnimation } from '../../src/animation';
@@ -47,6 +47,19 @@ if (params.has('equipment')) {
     });
   }
 }
+if (params.has('paint')) {
+  const panel = scene.getObjectByName('table-fields');
+  if (!(panel instanceof Mesh) || !(panel.material instanceof MeshStandardMaterial)) {
+    throw new Error('Arena table fields unavailable');
+  }
+  const ink = panel.material;
+  const prior = {
+    map: ink.map, bumpMap: ink.bumpMap, bumpScale: ink.bumpScale,
+    roughnessMap: ink.roughnessMap, roughness: ink.roughness,
+  };
+  Object.assign(ink, tableCoating(library));
+  restore.push(() => { Object.assign(ink, prior); });
+}
 const modules: StudioModule[] = [render, library, ball, arena, lighting, animation, characters, cloth, rackets];
 for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
 let state = engine.reset(0);
@@ -63,7 +76,7 @@ const side = params.get('side') === '1' ? 1 : 0;
 const player = state.players[side];
 const shot = params.get('shot');
 if (shot === 'reaction') rig.frame({ shot, player: player.position, elapsed: 2.5 }, aspect);
-else if (shot === 'contact') rig.frame({
+else if (shot === 'contact' || shot === 'follow' || shot === 'approach') rig.frame({
   shot, impact: player.paddle, ball: state.ball.position, relativeTime: 0,
 }, aspect);
 else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
