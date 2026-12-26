@@ -1,6 +1,7 @@
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
+import { observeScore } from './score'
 import { adjacentPoses, replayPose } from './pose'
 
 export { replayPose }
@@ -42,6 +43,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
  */
 export const createModule = ((ctx: StudioContext) => {
   const rig = new BroadcastRig(1, ctx.camera)
+  const overlay = observeScore(ctx)
   const search = ctx.canvas?.ownerDocument?.defaultView?.location.search
   const requested = new URLSearchParams(search).get('camera')
   let view: View = requested === 'player' || requested === 'court' ? requested : 'broadcast'
@@ -59,6 +61,7 @@ export const createModule = ((ctx: StudioContext) => {
     wide.shot = view === 'broadcast' && aspect >= 1.35 ? 'sideline' : 'wide'
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
+    wide.score = overlay.rect
     wide.subjects = state.players
     lastTick = state.tick
     // A routine point has a 1 s break in the current native match loop.
@@ -81,7 +84,9 @@ export const createModule = ((ctx: StudioContext) => {
     get shot() { return shot },
     setView(value: View) { view = value },
     setInsets(value?: Insets) { safe = value },
+    dispose: overlay.dispose,
     resize(width: number, height: number) {
+      overlay.connect()
       if (width > 0 && height > 0) aspect = width / height
     },
     event(event: StudioEvent) {

@@ -471,3 +471,17 @@ it.each([1, -1] as const)('separates the posts without moving the centre of play
   expect(Math.abs(front.x - back.x) * 320).toBeGreaterThan(4.8)
   expect(Math.abs(front.x + back.x) * 160).toBeLessThan(0.25)
 })
+
+it('protects the left shoe during a retreat with larger broadcast graphics', () => {
+  const live = state(0)
+  const rig = new BroadcastRig()
+  const score = { top: 318 / 440, bottom: 0.96, right: 281 / 740 }
+  for (let i = 0; i <= 60; ++i) {
+    const foot = live.players[0].position
+    foot.x = i / 24
+    foot.z = 1.92 + i / 40
+    const camera = rig.frame({ shot: 'sideline', subjects: live.players, score, dt: 1 / 60 }, 740 / 440)
+    const shoe = new Vector3(foot.x + 0.46, 0, foot.z - 0.22).project(camera)
+    expect((1 - shoe.y) / 2).toBeLessThan(score.top - 0.0179)
+  }
+})

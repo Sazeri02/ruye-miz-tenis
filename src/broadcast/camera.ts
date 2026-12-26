@@ -1,10 +1,11 @@
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
+import type { ScoreRect } from './score'
 import type { ReplayShot } from './replay'
 
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
-  | { shot: 'wide' | 'sideline'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
+  | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
   | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
@@ -80,7 +81,9 @@ export class BroadcastRig {
         eye.set(12 * side * along, 7.2, 12 * side * across)
         fov = 21.416
         const normal = Math.atan2(eye.y - 1.31, 12)
-        const reserve = Math.atan(0.54 * Math.tan(MathUtils.degToRad(fov / 2)))
+        const limit = cue.score && cue.score.top > 0.5
+          ? MathUtils.clamp(cue.score.top - 0.018, 0.6, 0.77) : 0.77
+        const reserve = Math.atan((2 * limit - 1) * Math.tan(MathUtils.degToRad(fov / 2)))
         let tilt = 0
         if (cue.subjects) {
           // The scoreboard sits below the left end. Protect the shoe closest

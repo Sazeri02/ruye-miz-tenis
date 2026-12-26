@@ -250,3 +250,7 @@ The combined build rendered 165,006 triangles on approach at tick 1, 164,322 at 
 ## Live framing 1 · Net visibility
 
 In the 640×360 composite the exact broadside view projected both posts onto the same column, leaving open table between them. At 3.5° yaw the near edge sloped 6.1 pixels. A 2.25° fixed offset and 21.416° vertical lens separate the posts by about 5 pixels while limiting edge slope to 3.95 pixels. The table now covers 31.50% width with centreline edges at 52.92% and 66.97% height. The angle is authored for readability. These proportions use the director's observed ranges, with no claim of matching the original lens. Inspected the ready pose and the ball over the net at tick 188 in Chromium. Both players and the net read clearly. All 43 tests passed including both camera ends. Next check the enlarged scoreboard during retreat.
+
+## Live framing 2 · Accessible score panel
+
+On a 740×440 desktop view with large text, the score panel began at row 318. It covered the left shoe both at rest and on diagonal retreat. Observe the existing board and canvas using ResizeObserver, read rectangles only on layout changes, and increase foot clearance for a taller bottom panel. A 61-pose retreat stayed at least 1.79% above the panel. Chromium showed the shoe bottom at roughly rows 305 and 302 at ticks 31 and 172. All 44 tests and type checks passed. At tick zero the UI board was initially hidden and the first frame used the default clearance. Next address that first-frame jump, then constrain tilt near the arena edge.
