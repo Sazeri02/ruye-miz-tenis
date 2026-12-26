@@ -163,6 +163,30 @@ switch (location.hash) {
     camera.position.set(0, 3.05, 5.1)
     camera.lookAt(0, 0.836, 0)
     break
+  case '#thread': {
+    const screws = scene.getObjectByName('alloy-screw')!
+    const draw = (visible: boolean) => {
+      screws.visible = visible
+      renderer.render(scene, camera)
+      return { ...renderer.info.render }
+    }
+    const delta = () => {
+      const absent = draw(false),
+        present = draw(true)
+      return [present.calls - absent.calls, present.triangles - absent.triangles]
+    }
+    const near = () => {
+      camera.fov = 34
+      camera.updateProjectionMatrix()
+      camera.position.set(0.945, 0.652, -0.171)
+      camera.lookAt(0.771, 0.725, 0)
+      return delta()
+    }
+    const first = near()
+    broadside(camera)
+    canvas.dataset.thread = JSON.stringify([first, delta(), near()])
+    break
+  }
   case '#post':
     camera.position.set(1.024, 0.806, 0.428)
     camera.lookAt(0.825, 0.793, 0)

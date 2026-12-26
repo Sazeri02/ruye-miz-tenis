@@ -283,3 +283,9 @@ Inspected #knob and the 640×360 browser game. Graphite broadside returned from 
 The #knob view still had a plain rod running through the lower jaw. Swept two flanks over fourteen turns of a 1.6 mm pitch helix and duplicated crest vertices to preserve the ridge normal. The root radius lies inside the existing shaft. The game does not simulate fastener torque.
 
 Inspected #knob and the compact game. The profile is visible from below, and its complexity is wasted at match distance. Both threads together add 1,120 triangles. Typecheck, 27 tests and all six camera comparisons passed at 249,458 full graphite triangles. Next, omit the thread draw when its pitch projects to less than a pixel, including at smaller viewports.
+
+## Net hardware 04 · Camera-dependent fasteners
+
+The new threads cost a submission even when the pitch was far below a pixel. Before each draw, project a single turn in the current camera and viewport. Omit the two helices when neither is resolved at one pixel. Leave the smooth cores present and restore the instance count after each pass.
+
+Measured the thread contribution by toggling only that batch in a close → broadcast → close WebGL sequence. It was one draw and 1,120 triangles, then zero of each, then one and 1,120. Inspected the returned close-up and compact game. Graphite broadside returned to 42 submissions. Typecheck, 27 tests and all six visibility comparisons passed. Next, model the binding rolled over its top cable and check the upper surface against the collision height.

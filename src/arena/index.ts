@@ -1,3 +1,4 @@
+import { filterThread } from './screw'
 import { bindHead, bindSignal } from './official'
 import { venueFor, type ArenaOptions } from './venue'
 export type { ArenaOptions } from './venue'
@@ -29,6 +30,7 @@ export function createModule(
   )
   const { head, arms: signals } = makeProduction(parts)
   const root = parts.build()
+  filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
   const signal = bindSignal(root, signals)
   const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
