@@ -130,15 +130,41 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
       burst(out, random, 0, 0.002, 0.12, 0.38);
       break;
     case 'applause': {
-      out.set(audience(seed + 12, duration.applause, false));
-      for (let k = 0; k < 290; k++) {
-        const t = (1 + random()) * 1.11;
-        burst(out, random, t, 0.009, 0.34 + random() * 0.17, 0.19);
-        mode(out, 1000 + random() * 550, 0.008, 0.18, t);
+      // Separate spectators settle into different clap intervals. A minority
+      // of close claps sit over a darker, more distant non-verbal wash.
+      const crowd = audience(seed + 12, duration.applause, false);
+      let body = 0;
+      let upper = 0;
+      let lower = 0;
+      for (let i = 0; i < out.length; i++) {
+        body += 0.19 * (crowd[i]! - body);
+        // A slow swell in the lower speech band behind the clapping.
+        const t = i / BANK_RATE;
+        upper += 0.24 * (body - upper);
+        lower += 0.073 * (upper - lower);
+        out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
       }
+      for (let person = 0; person < 17; person++) {
+        const step = 0.235 + 0.068 * random();
+        const level = person < 3 ? 0.82 : 0.31 + 0.13 * random();
+        const palm = 965 + 470 * random();
+        const end = 1.69 + 0.50 * random();
+        for (let t = 0.19 + 0.17 * random(); t < end; t += step + 0.032 * random()) {
+          const volume = level * (0.9 + 0.15 * random());
+          burst(out, random, t, 0.0056, volume, 0.09);
+          burst(out, random, t + 0.0031, 0.0072, 0.64 * volume, 0.11);
+          mode(out, palm * (1 + random() * 0.065), 0.006, 0.6 * volume, t);
+          mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
+        }
+      }
+      // Distance rolls off the top end and softens the individual transients.
+      let near = 0;
+      let far = 0;
       for (let i = 0; i < out.length; i++) {
         const t = i / BANK_RATE;
-        out[i] = out[i]! * Math.min(1, t / 0.21) * Math.exp(-Math.max(0, t - 0.47) * 1.8);
+        near += 0.65 * (out[i]! - near);
+        far += 0.51 * (near - far);
+        out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
       }
     }
   }

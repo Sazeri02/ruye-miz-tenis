@@ -92,3 +92,17 @@ it('retains a bright speed-dependent attack across all impact variants', () => {
     }
   }
 })
+
+it('delays reaction buildup, rolls off hiss and returns towards quiet', () => {
+  for (const seed of [3659, 3923, 7891, 8155]) {
+    const x = synthesize('applause', seed)
+    const energy = (a: Float32Array) => a.reduce((sum, v) => sum + v * v, 0)
+    const onset = energy(x.subarray(0, 2400))
+    const body = energy(x.subarray(9600, 12000))
+    const tail = energy(x.subarray(48000, 50400))
+    expect(body).toBeGreaterThan(onset * 5)
+    expect(body).toBeGreaterThan(tail * 10)
+    const changes = x.reduce((s, v, i) => s + (v - (x[i - 1] ?? 0)) ** 2, 0)
+    expect(changes / energy(x)).toBeLessThan(0.35)
+  }
+})

@@ -44,3 +44,10 @@ was available to validate against during these tests.
    mix for listening. Audience RMS in that exchange was −22.59 dBFS (2.05–2.50 s),
    louder than the hardest blade's first 50 ms at −26.35 dBFS. Next rebalance
    applause and replace its continuous hiss with more distinct clap groups.
+4. The audience sounded like broadband spray. Replaced 290 uniformly
+   scattered bursts with 17 staggered spectator patterns per channel, shaped
+   the wash and rolled off the distant palm transients. Seed 3659 energy above
+   4 kHz fell from 38.0% to 4.0%. The Chromium rally measured −29.51 dBFS for
+   the same applause window, 3.16 dB below the blade. Audition confirmed a
+   softer swell and individually audible claps. Build, 13 tests, worker and
+   44.1/48 kHz browser probes passed. Next verify pre-unlock mute behavior.

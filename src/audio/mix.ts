@@ -109,7 +109,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const variation = next[cue]++ % 5
     source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
-    fader.gain.value = gain
+    fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
     stereoPan.pan.value = pan
     source.connect(fader).connect(stereoPan).connect(channel)
     const release = () => {
