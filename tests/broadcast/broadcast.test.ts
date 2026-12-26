@@ -204,3 +204,27 @@ it('cancels a pending cut if play restarts before the hold ends', () => {
   live.frame(state(2 * HZ))
   expect(live.shot).toBe('wide')
 })
+
+it('frames the serving lane without an angle change on release', () => {
+  const camera = new PerspectiveCamera()
+  const module = createModule({ camera } as StudioContext)
+  module.resize(960, 540)
+  const ready = state(0, 'ready')
+  ready.players[0].position.z = 1.92
+  ready.players[1].position.z = -1.92
+  ready.ball.position = { x: -0.16, y: 1.02, z: 1.54 }
+  module.frame(ready)
+  const eye = camera.matrixWorld.clone()
+  const lens = camera.projectionMatrix.clone()
+  const a = new Vector3(-0.7625, 0.76, 1.37).project(camera)
+  const b = new Vector3(0.7625, 0.76, 1.37).project(camera)
+  expect((b.x - a.x) / 2).toBeGreaterThan(0.16)
+  const crown = new Vector3(0, 1.82, 1.86).project(camera)
+  const net = new Vector3(0, 0.9125, 0).project(camera)
+  expect(net.y - crown.y).toBeGreaterThan(0.035)
+  for (const tick of [1, 24, 48, 96]) {
+    module.frame({ ...ready, tick, phase: 'rally' })
+    expect(camera.matrixWorld.equals(eye)).toBe(true)
+    expect(camera.projectionMatrix.equals(lens)).toBe(true)
+  }
+})

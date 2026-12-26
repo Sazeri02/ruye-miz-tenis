@@ -92,3 +92,24 @@ edge moved from about row 94 initially to 71 on cut and 61 after push.
 17 tests and the production frontend build passed. Tests verify more
 than 7% subject growth and cancellation for restarts during the hold.
 Next, verify the camera on the integrated scene when available.
+
+## Iteration 7 · Integrated serve visibility
+
+A disposable app composite with architecture 5757bbf, engine 7359e64,
+animation c2619b3, characters 1d1e3e7, arena e93c622 and the current
+render, lighting, materials, controls, physics, match, AI and UI modules
+showed a hidden ball at rest. Ray tests from the master to offsets
+x = −20/0/+20 mm and y = 0/60/180 mm around the near serve position
+cleared the skinned athlete on only 3 of 9 lines. These samples check
+a static pose, not an inferred trajectory. Changed the tracked mount
+to (−1.75, 6.45, 6.18) m and tightened its normal action volume. All
+nine lines cleared. A 24°/s zoom return limit controls extreme retreats.
+
+Chromium at the composite entry showed the ball before, during and
+after a keyboard-triggered serve under stepped animation frames.
+Emscripten 4.0.10 release and the normal browser entry test passed
+at 960×540 (tick 192, 100% lit centre) and 390×844 (tick 464, 99.36%).
+Inspected the rendered views. Native playback speed, paddle visibility
+and a complete match are not established. The branch in isolation passed
+18 tests and its production build. Next, expose the optional player
+camera at the browser entry and inspect it on the integrated court.

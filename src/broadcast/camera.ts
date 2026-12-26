@@ -33,7 +33,7 @@ const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
 const contactZone = box(0.14, -0.14, 0.14, 0.14)
 const body = box(0.46, 0, 2, 0.22)
 const strikeZone = box(0.56, 0.86, 1.9, 0.2)
-const compact = box(1.12, 0, 2.05, 2.55)
+const compact = box(1.08, 0, 2.02, 2.27)
 const table = box(0.92, 0.76, 1.55, 1.37)
 
 /** Reuses one unparented camera. No timers, input handlers or simulation writes. */
@@ -66,10 +66,13 @@ export class BroadcastRig {
     if (cue.shot !== 'player') this.following = false
     switch (cue.shot) {
       case 'wide':
-        eye.set(1.05 * side, 6.35, 9.4 * side)
+        // With live poses we can stay closer and see the toss above the
+        // near shoulder. Keep a long safety master for untracked coverage.
+        if (cue.subjects) eye.set(-1.75 * side, 6.45, 6.18 * side)
+        else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
         fov = 24
-        bounds = cue.subjects && camera.aspect < 1 ? compact : court
+        bounds = cue.subjects ? compact : court
         break
       case 'player': {
         // Mount to the hitting shoulder with a soft horizon. The player's
@@ -168,7 +171,10 @@ export class BroadcastRig {
       }
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         const excess = Math.max(0, this.previousTangent - tangent)
-        tangent += excess * Math.exp(-cue.dt / 0.65)
+        // Limit even the steepest return to 24 vertical degrees/second.
+        const released = tangent + excess * Math.exp(-cue.dt / 0.65)
+        const floor = Math.max(0, Math.atan(this.previousTangent) - MathUtils.degToRad(12 * cue.dt))
+        tangent = Math.max(released, Math.tan(floor))
       }
       this.previousAspect = camera.aspect
       this.previousTangent = tangent
