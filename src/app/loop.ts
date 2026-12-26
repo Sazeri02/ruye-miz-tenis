@@ -26,7 +26,9 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
       }
       restartSeed = nextSeed
     },
-    advance(ms: number) {
+    advance(ms: number, idle?: readonly StudioModule[]) {
+      // Even a paused restart requires a complete scene update.
+      const frames = paused && restartSeed === undefined && idle ? idle : modules
       if (restartSeed !== undefined) {
         state = engine.reset(restartSeed)
         last = undefined
@@ -51,7 +53,7 @@ export function createLoop(engine: Engine, modules: StudioModule[], seed: number
         state = next.state
         for (const e of next.events) for (const m of modules) m.event?.(e, state)
       }
-      for (const m of modules) m.frame?.(state, Math.min(elapsed / 1e6, 16 / HZ), fraction / 1e6)
+      for (const m of frames) m.frame?.(state, Math.min(elapsed / 1e6, 16 / HZ), fraction / 1e6)
       return { tick: state.tick, dropped: due - steps }
     }
   }

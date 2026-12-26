@@ -37,6 +37,7 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  const sceneOnly = new Set<StudioModule>()
   let career: Career | undefined
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
@@ -93,6 +94,9 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (['arena', 'render', 'lighting', 'animation', 'characters', 'cloth', 'broadcast', 'vfx'].includes(name)) {
+          sceneOnly.add(module)
+        }
         if (name === 'career') career = module
         if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
@@ -103,6 +107,9 @@ async function boot() {
     }
     const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
+    // Keep career, UI, audio and controller servicing live at rest. Do not
+    // rerun the pose solve and cloth deformation for an unchanged still.
+    const idle = modules.filter(module => !sceneOnly.has(module))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
     const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
     function present() {
@@ -122,7 +129,7 @@ async function boot() {
         const hold = paused && settled && !screen.invalidated
         const ready = !hold && pacer.ready()
         if (ready) screen.resize()
-        const result = loop.advance(now)
+        const result = loop.advance(now, hold ? idle : undefined)
         if (ready && pacer.present(present)) {
           // A controller can open a menu inside advance(). Submit the first
           // zero-delta frame before holding a still. High quality needs a
