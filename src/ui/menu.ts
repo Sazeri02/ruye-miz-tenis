@@ -425,11 +425,18 @@ export function createMenu(
       ['Read the score', 'Games appear first, then points. At deuce, service changes every point. Win by two.',
         ['Menu', 'Esc', 'Start'], ['Select', 'Enter', 'A'], ['Back', 'Esc', 'B']],
     ] as const
-    const gestures = [
-      ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
-        ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
-      ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
-        ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
+    type Gesture = readonly [tip: string, ...bindings: (readonly [term: string, action: string])[]]
+    const gestures: readonly Gesture[] = [
+      tap
+        ? ['Tap Place to set a target, then tap Serve. Tap the center of Place to aim straight.',
+            ['Aim', 'Tap Place'], ['Serve', 'Tap Serve']]
+        : ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
+            ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
+      tap
+        ? ['Slide on Move to get into position. Set your target with Place, then tap a shot after the bounce.',
+            ['Move', 'Slide on Move'], ['Drive or loop', 'Tap once']]
+        : ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
+            ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
       ['Select spin before your shot. Choose Base to return to the standard spin for that shot.',
         ['Backspin', 'Tap Back'], ['Topspin', 'Tap Top']],
       ['Read games first, then points. The bright ball marks the server. At deuce, win by two.',
@@ -593,6 +600,7 @@ export function createMenu(
   dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
   window.addEventListener('keydown', key)
   return {
+    tap,
     get controller() { return controller },
     update(score: Score, firstServe = false) {
       for (let i = 0; i < 2; ++i) {

@@ -134,7 +134,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       board.update(score)
       menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints)
       const canServe = state.phase === 'ready' && state.server === 0
-      const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
+      const serve = charging ? 'Release' : coarse.matches ? (menu.tap ? 'Tap Serve' : 'Your serve') :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
       board.prompt(canServe ? serve : '')
 

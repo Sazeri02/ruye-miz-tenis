@@ -9,7 +9,7 @@ with sync_playwright() as api:
     tap = os.getenv('TAP', '1') == '1'
     left = os.getenv('LEFT') == '1'
     width, height = map(int, os.getenv('SIZE', '640x360').split('x'))
-    page = browser.new_page(viewport=dict(width=width,height=height), has_touch=touch, device_scale_factor=.75)
+    page = browser.new_page(viewport=dict(width=width,height=height), has_touch=touch, device_scale_factor=float(os.getenv('DPR', '.75')))
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(120000)
@@ -40,6 +40,10 @@ with sync_playwright() as api:
             click('Next')
         snap('step'+str(index))
         print('Guide', index, dialog.inner_text(), dialog.evaluate('el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]'))
+        if tap and touch:
+            text = dialog.locator('.tt-guide').inner_text()
+            assert 'Place' in text and 'Hold' not in text
+            assert ('Tap Serve' if index == 0 else 'Tap once') in text
         if tap and not touch:
             text = dialog.locator('.tt-guide').inner_text()
             assert 'release' not in text and 'Hold' not in text
@@ -47,6 +51,12 @@ with sync_playwright() as api:
     page.keyboard.press('Escape')
     click('Resume')
     if touch:
+        if tap:
+            assert cue.text_content() == 'Tap Serve'
+            place = page.get_by_role('button', name='Tap to set placement')
+            place.tap(position=dict(x=30,y=22))
+            page.locator('.tt-touch-place.tt-touch-target').wait_for()
+            snap('target')
         page.locator('.tt-touch-shots button').filter(has_text='Serve').tap()
     else:
         page.keyboard.down('Space')
