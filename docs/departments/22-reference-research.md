@@ -32,3 +32,15 @@ filter for selected shots. Five CLI and geometry tests pass. On the artificial
 centroid error. The first frame and cut were excluded. Both hidden frames were
 blank. At frame 12 a white marking split the ball into two competing components.
 Next, test a narrowly constrained repair and challenge it with a second moving dot.
+
+## 04 · Stripe crossing and distractors
+
+The two frame-12 fragments measured 2 × 5 px each across a static 3 px stripe.
+Added a separately labelled split observation only when a bright stripe extends
+past both fragments in current and previous frames. Seven tests pass. Eligible
+recovery rose from 25/26 to 26/26 on the lossless fixture, with two blanks still
+preserved. Rejected distinct dot pairs at 8, 12 and 25 px separation and an
+interrupted horizontal stripe. A separate FFmpeg H.264 CRF 27 transcode kept
+26/26 locations below 0.28 px error, but its timestamp at frame 15 shifted
+from 0.62 to 0.64 s. Use originals for timing. Next, propagate timing and landmark
+uncertainty to stroke intervals and projected joint estimates.

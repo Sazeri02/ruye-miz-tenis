@@ -86,3 +86,9 @@ coordinates. Causes include low contrast, occlusion, stationary ball, overlap,
 motion blur, cuts and competing highlights. Keep gaps through scoring and label
 occlusion only if confirmed by review. This detector cannot recover depth, spin
 or contact timing independently.
+
+A `split` state marks two small fragments aligned across a stationary bright
+horizontal or vertical stripe. The tracker reports their midpoint with count 2,
+their joint bounding dimensions and summed changed area. Review these manually.
+The repair requires a continuous stripe in both frames and comparable fragment
+sizes. It deliberately leaves diagonal, edge-clipped and unresolved cases open.

@@ -37,7 +37,7 @@ def fixture(path):
 
 
 def run_cli(script, *args):
-    return subprocess.check_output([sys.executable, str(Path(__file__).with_name(script)),
+    return subprocess.check_output([sys.executable, "-B", str(Path(__file__).with_name(script)),
                                     *args], text=True)
 
 
@@ -72,15 +72,40 @@ class ReferenceTest(unittest.TestCase):
             run_cli("track.py", self.path, "0", "29", "--diameter", "6"))))
         self.assertEqual(len(rows), 30)
         for i, state in [(0,"initial"), (9,"missing"), (10,"missing"),
-                         (12,"ambiguous"), (25,"cut")]:
+                         (25,"cut")]:
             self.assertEqual(rows[i]["state"], state)
             self.assertEqual((rows[i]["u"], rows[i]["v"]), ("",""))
-        measured = [r for r in rows if r["state"] == "candidate"]
-        self.assertEqual(len(measured), 25)
+        measured = [r for r in rows if r["state"] in ("candidate","split")]
+        self.assertEqual(len(measured), 26)
+        self.assertEqual(rows[12]["state"], "split")
+        self.assertEqual(rows[12]["count"], "2")
         for r in measured:
             self.assertAlmostEqual(float(r["u"]), 202+9*int(r["frame"]))
             self.assertAlmostEqual(float(r["v"]), 190)
         self.assertEqual(float(rows[15]["elapsed_s"]), .62)
+
+
+    def test_reject_competing_balls(self):
+        from track import candidates, repair_split
+        for offset in (8,12,25):
+            old = np.full((40,80), 40, np.uint8)
+            new = old.copy()
+            for x in [30,30+offset]:
+                cv2.circle(new, (x,20), 3, 230, -1)
+            pair = candidates(new, old, 6)
+            self.assertEqual(len(pair), 2)
+            self.assertIsNone(repair_split(new, old, pair, 6))
+
+    def test_horizontal_marking(self):
+        from track import candidates, repair_split
+        old = np.full((40,80), 40, np.uint8)
+        old[19:22, :] = 245
+        new = old.copy()
+        cv2.circle(new, (30,20), 3, 230, -1)
+        pair = candidates(new, old, 6)
+        np.testing.assert_allclose(repair_split(new, old, pair, 6)[:2], [30,20])
+        old[19:22, 25] = 40
+        self.assertIsNone(repair_split(new, old, pair, 6))
 
 
 def camera_fixture():
