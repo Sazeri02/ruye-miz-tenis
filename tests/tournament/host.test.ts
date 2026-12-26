@@ -51,3 +51,19 @@ test('a cancelled asynchronous reset cannot consume old scores or clear a new bi
   expect(tour.current.results).toHaveLength(0)
   module.dispose?.()
 })
+
+test('menu and career hooks can reach the registered observer from their shared root', async () => {
+  const root = {} as HTMLElement
+  const ctx = { root } as StudioContext
+  const tour = new Tour('p2', field(2), spec.startsAt, 5)
+  const observer = createModule(ctx)
+  expect(tournamentModule(root)).toBe(observer)
+  const request = await beginAppearance(root, tour, () => {})
+  expect(observer.activeMatchId).toBe(request.id)
+  observer.dispose?.()
+  expect(tournamentModule(root)).toBeUndefined()
+  expect(() => observer.bind(tour.current, request.id)).toThrow('disposed')
+  const replacement = createModule(ctx)
+  observer.dispose?.()
+  expect(tournamentModule(root)).toBe(replacement)
+})

@@ -7,11 +7,16 @@ import { interruptible } from './operation'
 
 const preparing = new WeakSet<AbortSignal>()
 
-const registered = new WeakMap<StudioContext, TournamentModule>()
+type Host = StudioContext | HTMLElement
+const registered = new WeakMap<Host, TournamentModule>()
+
+function hostKey(ctx: Host): Host {
+  return 'root' in ctx && ctx.root ? ctx.root : ctx
+}
 
 /** Resolve the instance already receiving events from the architecture loop. */
-export function tournamentModule(ctx: StudioContext) {
-  return registered.get(ctx)
+export function tournamentModule(ctx: Host) {
+  return registered.get(hostKey(ctx))
 }
 
 /** The engine publishes stable competitor IDs. Select court only for a physical-end feed. */
@@ -30,7 +35,7 @@ export interface PlayerMatch {
 
 /** Bind the active player in native side order, then request a fresh native reset. */
 export async function beginAppearance(
-  ctx: StudioContext,
+  ctx: Host,
   tour: Tour,
   reset: (match: PlayerMatch, signal: AbortSignal) => void | Promise<void>,
   onRecorded?: () => void,
@@ -66,12 +71,16 @@ export interface TournamentModule extends StudioModule {
   /** Bind before reset. nearIndex is stable native player 0's position in the draw. */
   bind(draw: Tournament, matchId: string, nearIndex?: Side, onRecorded?: () => void, order?: ScoreOrder): AbortSignal
   readonly error: string | null
+  /** A committed result survives a failed host callback. Never replay it to retry persistence. */
+  readonly notificationError: string | null
+  readonly activeMatchId: string | null
   cancel(): void
 }
 
 /** Capture the configured native score order and commit results in bracket order. */
 export function createModule(ctx: StudioContext): TournamentModule {
-  const existing = registered.get(ctx)
+  const key = hostKey(ctx)
+  const existing = registered.get(key)
   if (existing) return existing
   let active: {
     controller: AbortController
@@ -85,6 +94,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     onRecorded?: () => void
   } | null = null
   let error: string | null = null
+  let notificationError: string | null = null
 
   function cancel() {
     const current = active
@@ -94,9 +104,13 @@ export function createModule(ctx: StudioContext): TournamentModule {
 
   const module: TournamentModule = {
     get error() { return error },
+    get activeMatchId() { return active?.matchId ?? null },
+    get notificationError() { return notificationError },
     bind(draw, matchId, nearIndex = 0, onRecorded, order = 'competitor') {
+      if (registered.get(key) !== module) throw new Error('Tournament module disposed')
       if (active || !draw.next.some(m => m.id === matchId)) throw new Error('Match unavailable')
       error = null
+      notificationError = null
       const controller = new AbortController()
       active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, onRecorded }
       return controller.signal
@@ -147,14 +161,18 @@ export function createModule(ctx: StudioContext): TournamentModule {
         return
       }
       cancel()
-      onRecorded?.()
+      try {
+        onRecorded?.()
+      } catch (cause) {
+        notificationError = cause instanceof Error ? cause.message : 'Result callback failed'
+      }
     },
     cancel,
     dispose() {
+      if (registered.get(key) === module) registered.delete(key)
       cancel()
-      if (registered.get(ctx) === module) registered.delete(ctx)
     },
   }
-  registered.set(ctx, module)
+  registered.set(key, module)
   return module
 }

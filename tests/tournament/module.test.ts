@@ -99,3 +99,20 @@ test('a tick-zero restart discards an interrupted attempt without unbinding the 
   expect(draw.matches[0].games).toEqual([[11, 9], [14, 12]])
   expect(decisions).toBe(1)
 })
+
+test('a failed host write cannot crash the render loop or replay an accepted result', () => {
+  const { draw, module, emit } = liveMatch()
+  const id = draw.next[0].id
+  module.bind(draw, id, 0, () => { throw Error('Quota exceeded') })
+  expect(module.activeMatchId).toBe(id)
+  emit('game', first)
+  emit('game', last)
+  expect(() => emit('match', last)).not.toThrow()
+  expect(module.activeMatchId).toBeNull()
+  expect(module.error).toBeNull()
+  expect(module.notificationError).toBe('Quota exceeded')
+  expect(draw.champion?.id).toBe('p1')
+  emit('match', last)
+  expect(draw.results).toHaveLength(1)
+  expect(() => module.bind(draw, id)).toThrow('unavailable')
+})
