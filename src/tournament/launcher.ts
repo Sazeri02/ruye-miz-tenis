@@ -5,7 +5,7 @@ import { Tour, tourSlot, type TourStorage } from './tour'
 
 /** The two existing menu callbacks are required to launch a fresh match. */
 export interface TournamentActions {
-  restart(): void
+  restart(engineSeed?: number): void
   setPaused(value: boolean): void
 }
 
@@ -32,7 +32,7 @@ function launch(
       if (!operation?.aborted && onInterrupted) queueMicrotask(onInterrupted)
     }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
-    actions.restart()
+    actions.restart(match.engineSeed)
     binding.throwIfAborted()
     actions.setPaused(false)
     if (binding.aborted) {

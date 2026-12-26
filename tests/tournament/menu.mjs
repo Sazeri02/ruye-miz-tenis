@@ -16,11 +16,23 @@ const probe = {
     if (id === '\0test-loop') return `
       import { createLoop as install } from '/src/app/loop.ts'
       export function createLoop(engine, modules, seed) {
-        const loop = install(engine, modules, seed)
+        // The merged v1 host accepts a no-argument restart. Exercise a possible
+        // seed-aware reset in this test only, passing through the real loop.
+        const loop = install(window.variation ? {
+          ...engine, reset(defaultSeed) {
+            const requested = window.nextFixtureSeed
+            window.nextFixtureSeed = undefined
+            return engine.reset(requested ?? defaultSeed)
+          },
+        } : engine, modules, seed)
         window.finishFixture = () => {
           let decision
           const driver = {
-            input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
+            input(c, s) {
+              if (window.localOpponent) return Object.assign(c, window.localOpponent.command(s))
+              c.serve = s.phase === 'ready' && s.server === 0
+              c.power = 0.55
+            },
             event(e, s) {
               if (e.kind === 'match') decision = { side: e.side, games: s.games, points: s.score }
             },
@@ -43,7 +55,13 @@ const probe = {
     if (id === '\0test-menu') return `
       import { createModule as install } from '/src/ui/index.ts'
       export function createModule(ctx, options) {
-        window.menuActions = options.actions
+        window.menuActions = window.variation ? {
+          ...options.actions,
+          restart(seed) {
+            window.nextFixtureSeed = seed
+            options.actions.restart()
+          },
+        } : options.actions
         return install(ctx, options)
       }
     `
@@ -59,6 +77,8 @@ try {
   })
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
   const errors = []
+  const variation = process.argv.includes('--variation')
+  await page.addInitScript(enabled => { window.variation = enabled }, variation)
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.menuActions && Number(document.querySelector('canvas')?.dataset.tick) > 100)
@@ -82,7 +102,7 @@ try {
   })
   assert.equal(capability.phase, 'empty')
   assert.equal(capability.paused, 'true')
-  if (process.argv.includes('--native')) assert.equal(capability.problem, null)
+  if (process.argv.includes('--native') || variation) assert.equal(capability.problem, null)
   if (process.argv.includes('--partial')) assert.match(capability.problem, /Missing engine|Incomplete native/)
   console.log('Native capability', capability.problem ?? 'ready')
   const opening = await page.evaluate(async () => {
@@ -124,17 +144,28 @@ try {
   })
   assert.equal(resumed.id, opening.id)
   assert.deepEqual(resumed.names, ['Hana', 'Dara Veil'])
-  if (process.argv.includes('--native')) {
-    // Drive the actual host loop in 50 ms slices with serve-only local input.
+  if (process.argv.includes('--native') || variation) {
+    // Drive the actual host loop in 50 ms slices with serve-only or native AI input.
     // Every game and match comes from the same WASM instance as the visible HUD.
+    const scoresSeen = new Set()
     for (let stop = 1; stop <= 3; stop++) {
       const result = await page.evaluate(async () => {
         const { tournamentModule } = await import('/src/tournament/index.ts')
         const observer = tournamentModule(document.getElementById('app'))
         const session = window.session
         const winners = []
+        const played = []
+        let local
+        if (window.variation) {
+          const { createModule } = await import('/src/ai/index.ts')
+          const { default: init } = await import('/wasm/studio.mjs')
+          const wasm = await init()
+          const ai = createModule({})
+          local = () => { ai.bind(wasm, 87321, 'elite', 0); window.localOpponent = ai }
+        }
         while (session.active) {
           const fixture = session.active
+          local?.()
           const decision = window.finishFixture()
           if (!decision || observer.error || observer.notificationError) throw Error('No clean decision')
           const winner = fixture.ids[decision.side]
@@ -149,6 +180,7 @@ try {
             throw Error('Incorrect score identity')
           }
           winners.push(winner)
+          played.push(result.scores)
           // Cancel on the first saved rival result. Start the retry before the
           // cancelled task has unwound, then check both outcomes independently.
           if (session.tour.events.length === 1 && winners.length === 1) {
@@ -171,11 +203,12 @@ try {
           }
         }
         return {
-          winners, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
+          winners, played, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
           count: session.tour.events.reduce((sum, event) => sum + event.results.length, 0),
         }
       })
       assert.ok(result.winners.length > 0)
+      result.played.forEach(games => scoresSeen.add(JSON.stringify(games)))
       assert.equal(result.phase, stop === 3 ? 'complete' : 'results')
       assert.equal(result.count, stop * 7)
       await page.reload()
@@ -192,6 +225,10 @@ try {
       if (stop === 1) assert.match(next.eventTitle, /Cinder Arch Masters/)
       if (stop === 3) assert.equal(next.names[0], 'Mina')
       console.log('Native winners, saved results and next match', result.winners, result.count, next.id)
+    }
+    if (variation) {
+      console.log('Distinct game transcripts', scoresSeen.size)
+      assert.ok(scoresSeen.size >= 2)
     }
   }
   const conflict = await page.evaluate(async () => {

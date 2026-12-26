@@ -2,6 +2,7 @@ import type { Side, StudioContext, StudioModule } from '../contracts'
 import type { GameScore, Tournament } from './tournament'
 import { gameWinner, validateScore } from './draw'
 import type { Tour } from './tour'
+import { fixtureSeed } from './native'
 import { playerStep } from './player'
 import { interruptible } from './operation'
 
@@ -23,6 +24,8 @@ export function tournamentModule(ctx: Host) {
 export type ScoreOrder = 'competitor' | 'court'
 
 export interface PlayerMatch {
+  /** Same unsigned engine seed on every retry, independent of the player seed in the draw. */
+  readonly engineSeed: number
   readonly id: string
   readonly eventTitle: string
   readonly round: string
@@ -48,6 +51,7 @@ export async function beginAppearance(
   const { match, nearIndex, opponent } = step.appearance
   const player = match.players[nearIndex]!
   const request: PlayerMatch = {
+    engineSeed: fixtureSeed(match.id),
     id: match.id, round: match.round, table: match.table!, startsAt: match.start!,
     eventTitle: tour.current.event.name + ' · ' + match.round,
     names: [player.name, opponent.name], ids: [player.id, opponent.id],

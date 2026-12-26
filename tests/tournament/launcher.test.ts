@@ -220,3 +220,22 @@ test('immediate retry after cancelling a background job does not race the old op
   expect(session.tour!.current.results).toHaveLength(2)
   expect(calls).toBe(3)
 })
+
+test('native reset seed depends on the fixture and survives abandonment and reload', async () => {
+  const storage = memory()
+  const { root, actions } = setup()
+  const resets: number[] = []
+  const host = { ...actions, restart(engineSeed?: number) { resets.push(engineSeed!) } }
+  const initial = openTournament(root, host, { storage })
+  const first = await initial.start('Hana', spec.startsAt)
+  initial.dispose()
+  const second = openTournament(root, host, { storage })
+  const retry = await second.resume()
+  second.dispose()
+  const third = openTournament(root, host, { storage, key: 'other' })
+  const next = await third.start('Hana', spec.startsAt + 1)
+  expect(resets).toEqual([first!.engineSeed, retry!.engineSeed, next!.engineSeed])
+  expect(resets[0]).toBe(resets[1])
+  expect(resets[0]).not.toBe(resets[2])
+  expect(resets.every(s => (s >>> 0) === s)).toBe(true)
+})

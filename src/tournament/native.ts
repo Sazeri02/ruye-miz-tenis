@@ -29,7 +29,7 @@ function yieldToBrowser(): Promise<void> {
 }
 
 // Stable fixture identity gives the same reset after a cancelled or interrupted job.
-function seedFor(id: string) {
+export function fixtureSeed(id: string) {
   let seed = 0
   for (const char of id) seed = (Math.imul(31, seed) + char.charCodeAt(0)) >>> 0
   return seed
@@ -48,7 +48,7 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
     const task = signal ?? true
     active = task
     try {
-      let state = host.reset(seedFor(match.id), event.bestOf)
+      let state = host.reset(fixtureSeed(match.id), event.bestOf)
       const games: GameScore[] = []
       const wins: [number, number] = [0, 0]
       let slice = performance.now()
