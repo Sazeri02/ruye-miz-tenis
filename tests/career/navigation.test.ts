@@ -36,3 +36,15 @@ test('one direction per stick deflection despite near-threshold jitter', () => {
   read(pad())
   expect(read(pad([15]))).toBe('next')
 })
+
+test('back acts once, cannot trigger a launch chord and survives a reconnect', () => {
+  const read = careerController()
+  read(pad())
+  expect(read(pad([1]))).toBe('back')
+  expect(read(pad([1]))).toBeUndefined()
+  expect(read(pad([1, 0]))).toBeUndefined()
+  read(pad())
+  expect(read(pad([1, 0]))).toBe('back')
+  read(null)
+  expect(read(pad([1]))).toBeUndefined()
+})

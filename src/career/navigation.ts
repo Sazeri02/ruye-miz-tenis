@@ -1,4 +1,4 @@
-export type Direction = 'next' | 'previous' | 'select'
+export type Direction = 'next' | 'previous' | 'select' | 'back'
 type Pad = Pick<Gamepad, 'id' | 'index' | 'connected' | 'mapping' | 'buttons' | 'axes'>
 
 /** Accept distinct presses only. A held face button must not spend two sessions
@@ -22,9 +22,13 @@ export function careerController() {
     if (down(12) || down(14) || x < backwards || y < backwards) mask |= 1
     if (down(13) || down(15) || x > forwards || y > forwards) mask |= 2
     if (down(0)) mask |= 4
+    if (down(1)) mask |= 8
     const edge = key === prior ? mask & ~held : 0
     prior = key
     held = mask
+    // Back wins a simultaneous press. Holding B while reaching for A
+    // must not launch the fixture exposed after closing the bracket.
+    if (mask & 8) return edge & 8 ? 'back' : undefined
     if ((mask & 3) === 3) return
     if (edge & 1) return 'previous'
     if (edge & 2) return 'next'
@@ -32,13 +36,17 @@ export function careerController() {
   }
 }
 
-export function bindNavigation(desk: HTMLDialogElement, summary: HTMLElement) {
+export function bindNavigation(desk: HTMLDialogElement, summary: HTMLElement, back: () => void) {
   const read = careerController()
   const doc = desk.ownerDocument
   const container = () => desk.open ? desk : summary.hidden ? null : summary
   function navigate(direction: Direction) {
     const active = container()
     if (!active) return
+    if (direction === 'back') {
+      if (active === desk) back()
+      return
+    }
     const controls = Array.from(active.querySelectorAll<HTMLElement>('button:enabled,input,a[href],.bracket-match[tabindex="0"]')).filter(el => !el.closest('[hidden]'))
     const index = controls.findIndex(el => el === doc.activeElement)
     if (direction === 'select') {

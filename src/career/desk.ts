@@ -256,6 +256,11 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   let drawError = false
   let exploring = false
 
+  function backToFixture() {
+    exploring = false
+    render()
+    section.querySelector<HTMLButtonElement>('.draw-details')?.focus()
+  }
   function returnToSchedule() {
     selection.forget()
     discardDraw()
@@ -342,11 +347,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
         return
       }
       if (appearance && exploring) {
-        section.append(bracket(appearance, () => {
-          exploring = false
-          render()
-          section.querySelector<HTMLButtonElement>('.draw-details')?.focus()
-        }))
+        section.append(bracket(appearance, backToFixture))
         return
       }
       const rivals = node('div', '', 'rivals')
@@ -422,14 +423,17 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   root.append(desk, summary)
   root.addEventListener('careerchange', afterMatch)
   render()
-  desk.oncancel = e => {
-    e.preventDefault()
+  function back() {
+    if (page !== 'Play') return
+    if (exploring) return backToFixture()
+    if (operation && !appearance) return returnToSchedule()
     if (!planning) return
     planning = false
     render()
     section.querySelector<HTMLElement>('button.plan')?.focus()
   }
-  const frame = bindNavigation(desk, summary)
+  desk.oncancel = e => { e.preventDefault(); back() }
+  const frame = bindNavigation(desk, summary, back)
   desk.showModal()
   if (prepareDraw && selection.shouldResume(career.state)) void requestDraw()
   else navActive()
