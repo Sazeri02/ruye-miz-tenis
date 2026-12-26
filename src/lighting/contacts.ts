@@ -200,7 +200,16 @@ export function contactShadows(parent: Group) {
       const baseRadius = TABLE.ballRadius * 1.45
       const radius = baseRadius + gap * spreadX
       const above = MathUtils.smoothstep(y, TABLE.height, TABLE.height + TABLE.ballRadius)
-      quad(0, x, z, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
+      // Project the lower tangent of the ball so the footprint meets the
+      // bounce point exactly at zero clearance. At greater heights the two
+      // banks combine into a power-weighted centre. A mapped key already
+      // contributes to this shift and only needs the remaining fill.
+      const rise = Math.min(gap, 1.5)
+      const scale = rise / (height - TABLE.height - rise)
+      const sourceX = railX * (2 * material.uniforms.keyShare.value - 1)
+      const tx = x + (x - sourceX) * scale
+      const tz = z + z * scale
+      quad(0, tx, tz, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
       const outside = Math.max(Math.abs(x) - TABLE.width / 2, Math.abs(z) - TABLE.length / 2)
       const exposed = 1 - above * (1 - MathUtils.smoothstep(outside, -radius, radius))
       const floorGap = Math.max(0, y - TABLE.ballRadius)

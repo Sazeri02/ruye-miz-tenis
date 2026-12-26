@@ -630,3 +630,22 @@ it('samples both hands after posing and drops buried, out-of-bounds or hidden co
   sample()
   expect(right.w).toBe(0)
 })
+
+it('returns the bank-projected shadow to the exact point of bounce', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position } = contacts.geometry.attributes
+  const ball = { position: { x: -0.4, y: 0, z: 1 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  for (const gap of [0.16, 0.12, 0.08, 0.04, 0, 0.08]) {
+    ball.position.y = TABLE.height + TABLE.ballRadius + gap
+    rig.frame!({ players, ball } as Snapshot, 0, 0)
+    const x = (position.getX(0) + position.getX(2)) / 2
+    const z = (position.getZ(0) + position.getZ(2)) / 2
+    const ratio = gap / (7 - TABLE.height - gap)
+    expect(x).toBeCloseTo(-0.4 - 0.895 * ratio, 5)
+    expect(z).toBeCloseTo(1 + ratio, 5)
+  }
+  rig.dispose!()
+})
