@@ -528,3 +528,23 @@ both movement builds passed. All five inspected views showed comparable
 turn and release poses. The unchanged court sample recorded 95 grounded
 pairs below 0.01 mm slip and 26 raised-ankle samples. Next, check whether
 a fresh depth push starts from the foot already carrying the load.
+
+### 5 · Preserve the loaded foot across depth reversals
+
+Of 1,728 reversals at different run lengths and release intervals,
+624 started the next push on a foot carrying under 45% load. Prefer the
+loaded foot on a depth restart if the previous load differs from neutral
+by more than five percentage points. The minimum first-tick share rose
+from 40.16% to 45.45%, with no starts below 45%. Lateral push selection
+remained unchanged. An exploratory five-million-tick mixed-input run
+found no acceleration beyond 14 m/s², court incursion or airborne
+steering in 161,387 airborne ticks.
+
+The combined game passed native and WASM tests, 640 restores, 7,200 live
+samples and replay seeks and 2,400 parity frames with zero difference.
+Five inspected browser views showed the low approach and recovery.
+The skinned player maintained grip and planted-anchor drift under 0.01 mm
+across 152 samples and 95 unchanged anchor pairs. Simultaneous raised
+ankles persisted for 26 samples. This needs a presentation-side check.
+Next, exercise recovery immediately after a rally stroke and compare grip
+and foot anchors across the point transition.

@@ -108,6 +108,33 @@ void aroundTable() {
   }
 }
 
+void depthPush() {
+  int starts = 0;
+  double lowest = 1;
+  for (double axis : {-1., 1.}) {
+    for (int t = 12; t <= 155; ++t) {
+      for (int pause : {0, 4, 8, 12, 18, 24}) {
+        Motion m{};
+        auto p = athlete(3);
+        p.position.x = 1.5;
+        for (int i = 1; i <= t + pause + 90; ++i) {
+          const double z = i <= t ? axis : i > t + pause ? -axis : 0;
+          const auto before = m.support;
+          step(m, p, 0, {0, z});
+          if (i <= t + pause || before != Support::both || m.support == Support::both ||
+              axis * m.velocity.z >= 0) continue;
+          const double load = m.support == Support::left ? 1 - m.rightLoad : m.rightLoad;
+          lowest = std::min(lowest, load);
+          ++starts;
+          break;
+        }
+      }
+    }
+  }
+  assert(starts == 1728 && lowest >= .45);
+  std::printf("depth turn pushes %d, minimum initial share %.4f\n", starts, lowest);
+}
+
 void depthRelease() {
   double terminal = 0, over = 0;
   int ticks = 0;
@@ -820,6 +847,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  depthPush();
   depthRelease();
   depthTurn();
   reversalBudget();

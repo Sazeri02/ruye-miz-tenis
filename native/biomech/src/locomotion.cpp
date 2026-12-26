@@ -137,8 +137,14 @@ double supportBias(Motion& m, double s) {
   const bool settling = speed + .03 * along < .15;
   if (m.support == Support::both && settling) return 0;
   if (m.support == Support::both || m.support == Support::flight) {
-    const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
-    m.support = s * push > 0 ? Support::left : Support::right;
+    // At the end of a depth reversal, push from the foot already
+    // carrying the load. Keep the opposite-foot rule for lateral cuts.
+    if (std::abs(m.velocity.x) <= .1 && std::abs(m.rightLoad - .5) > .05) {
+      m.support = m.rightLoad > .5 ? Support::right : Support::left;
+    } else {
+      const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
+      m.support = s * push > 0 ? Support::left : Support::right;
+    }
   }
   const bool crossing = m.gait == Gait::crossover;
   const double cadence = crossing ? 4.8 + .42 * speed : 2.4 + 1.05 * speed;
