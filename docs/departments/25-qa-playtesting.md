@@ -303,3 +303,9 @@ Based on main `a079f7da8239a6372edbc35d48cd09ad9341546b`. The 574 tracked file c
 The point and grip probes ended before a complete match. Added `node tests/qa/series.mjs` to reconstruct game and match winners, two-point service turns, deuce service, first server rotation and the final event order from point decisions. It compares the scoreboard on every tick and keeps sending nonzero commands for one second after the result to catch terminal drift.
 
 The release passed eight fixed-cadence trials over 278,096 ticks, 341 points, 24 games and 16 game breaks. The far player won all eight. No deuce occurred. The next check needs meaningful variation through the actual control mapping and both sides winning.
+
+### 2 · Exercise control mapping and actual deuce
+
+Cycle 1 at `92db26f` missed deuce and near-side winners. Replaced its scheduled swings with deterministic controller intent through PlayerInput and commandFor. Movement follows ball position, the return decision latches once per approach, and production code handles shot power and eligibility. This exercises simulated controller input at the mapping boundary, without a physical gamepad.
+
+Two runs of the eight-seed release produced identical reports over 327,608 ticks, 427 points, 27 games, 1,004 contacts, three deuce ties and six near-side wins. Seed 5 played all five games. The longest gap between decisions was 1,570 ticks. The next check needs to distinguish a single-tick early restart from a normal break.

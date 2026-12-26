@@ -1,5 +1,6 @@
 // Observe only the public WASM ABI. Reconstruct the expected scoreboard
 // independently from point events, service rotation and game boundaries.
+import { driver } from './intent.mjs'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 const { default: init } = await import(pathToFileURL('dist/wasm/studio.mjs'))
@@ -35,16 +36,19 @@ function expectedServer(points, first) {
   return (first + (n < 20 ? Math.floor(n / 2) : n - 20)) % 2
 }
 
-function command(s, seed) {
-  const t = s.tick
-  const dir = ((t / 120 | 0) + seed) % 3 - 1
-  const move = (seed % 4 === 0 ? .4 : 0) * dir
-  return [move, 0, .25 * dir, -.5, .4 + .05 * (seed % 10), .3 * dir,
-    +(s.phase === 1 && (t + seed) % (60 + seed % 13) === 0),
-    +(s.phase === 0 && s.server === 0)]
+const { PlayerInput } = await import(pathToFileURL('src/controls/input.ts'))
+const { commandFor } = await import(pathToFileURL('src/controls/commands.ts'))
+
+function command(s, sample) {
+  const d = s.physical
+  const c = sample({ tick: s.tick, phase: ['ready', 'rally', 'point', 'game', 'match'][s.phase],
+    server: s.server, ball: { position: {x: d[0], z: d[2]}, velocity: {x: d[3], z: d[5]} },
+    players: [{position: {x: d[9]}}] })
+  return [c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve]
 }
 
 function match(seed) {
+  const sample = driver(seed, PlayerInput, commandFor)
   let state = read(wasm._tt_reset(seed))
   assert.equal(state.server, seed % 2)
   assert.deepEqual(state.points, [0, 0])
@@ -54,9 +58,11 @@ function match(seed) {
   assert.equal(state.phase, 0)
   let points = [0, 0], games = [0, 0], first = state.server
   let between = false, rally = false, lastDecision = 0
+  let gameDeuce = 0
+  const completed = []
   for (let t = 1; t <= 160000; ++t) {
     const msg = 'seed ' + seed + ', tick ' + t
-    state = read(wasm._tt_step(...command(state, seed)))
+    state = read(wasm._tt_step(...command(state, sample)))
     assert.equal(state.tick, t, msg)
     assert.ok(t - lastDecision < hz * 20, 'no decision for 20s: ' + msg)
     totals.ticks++
@@ -84,9 +90,13 @@ function match(seed) {
         if (kind === 6) { totals.lets++; continue }
         totals.points++
         points[side]++
-        if (points[0] === points[1] && points[0] >= 10) totals.deuce++
+        if (points[0] === points[1] && points[0] >= 10) {
+          totals.deuce++
+          gameDeuce++
+        }
         won = points[side] >= 11 && points[side] - points[1 - side] >= 2
         if (won) {
+          completed.push([...points])
           games[side]++
           totals.games++
           outcomes.push([7, side])
@@ -106,6 +116,7 @@ function match(seed) {
     if (finished) {
       assert.equal(state.phase, 4, msg)
       totals.matches++
+      console.log(JSON.stringify({ seed, games, tick: t, deuce: gameDeuce, completed }))
       for (let j = 1; j <= hz; ++j) {
         const after = read(wasm._tt_step(1, 1, 1, 1, 1, 1, 1, 1))
         assert.deepEqual(after, { ...state, tick: t + j, events: [] }, 'terminal drift: ' + msg)
