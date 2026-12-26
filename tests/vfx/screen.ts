@@ -32,16 +32,21 @@ export function screen(width = 960, height = 540) {
     const still = sample(0);
     const moving = sample(20);
     const blocked = sample(20, true);
+    camera.position.z = 0.45;
+    const closeStill = sample(0);
+    const closeMoving = sample(20);
+    const padding = closeMoving.width - closeStill.width;
+    camera.position.z = 1;
     const dip = (() => { fx.replay(0, 0.5); return sample(0); })();
     const gain = moving.width / still.width;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (still.width < 5 || still.calls !== 1 || moving.calls !== (reduced ? 1 : 2)
-      || (reduced ? gain !== 1 || dip.width !== still.width : gain < 1.4 || gain > 1.75 || dip.width !== 0)
+      || (reduced ? gain !== 1 || dip.width !== still.width : gain < 1.10 || gain > 1.23 || padding > height * 0.018 + 2 || padding < 4 || dip.width !== 0)
       || moving.red.some((value, i) => still.red[i] === 255 && value !== 255)
       || blocked.red.some((value, i) => still.red[i] === 0 && value !== 64) || gl.getError() !== gl.NO_ERROR) {
       throw new Error(JSON.stringify({ gain, calls: moving.calls, blocked: [...new Set(blocked.red.filter((_,i)=>still.red[i]===0))], dip: dip.width }));
     }
-    return { reduced, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
+    return { reduced, padding, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
   } finally {
     fx.dispose!();
     ball.geometry.dispose();

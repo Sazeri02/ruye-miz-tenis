@@ -23,3 +23,7 @@ Next, verify shallow-angle depth intersections and distant shots, then tighten o
 ## Cycle 2 · Depth at thin occluders
 
 Inspected the cycle 1 build d93c7cc in Chromium at 0.45 m, oblique, behind a 1 mm occluder and at the end of the court. Two crescents leaked through a surface 19 mm in front of the ball centre. The 960×540 row test recorded red up to 119 on an expected 64 background outside the physical silhouette. Replaced the bounding-mesh depth with the sphere front at the midpoint of the visible shutter interval. The same centre row now stays exactly 64 outside the ball for both viewports. The close view retains only the physical front cap. Four tests and build passed. Next address the prominent constant-colour blur wings in the close shot.
+
+## Cycle 3 · Camera-scale shutter
+
+The cycle 2 macro shot showed broad wings extending beyond the lit ball. Changed the rectangular shutter to a triangular exposure and limited its projected span to 1.8% of viewport height, including oblique motion. This replaces the cycle 1 width target for close-ups. At 1 m the new 1.10–1.23 width ratio passed in both viewports (48→58 and 76→90). The 0.45 m insert added 8 and 12 total pixels, respectively. Reduced motion added zero. Reviewed both inserts, the oblique angle and a distant end view in WebGL2. Four tests and build passed. The underside still shows a faint pale edge under asymmetric light. Next make shutter colour respond to scene illumination.

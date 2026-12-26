@@ -23,6 +23,13 @@ export function createExposure() {
       void main() {
         centre = modelViewMatrix[3].xyz;
         movement = mat3(viewMatrix) * travel;
+        // Limit the projected shutter to 1.8% of frame height even in a
+        // telephoto insert. Derivative of perspective division at the centre
+        // accounts for off-axis travel towards or away from the lens.
+        float depth = max(0.001, -centre.z);
+        vec2 transverse = movement.xy + centre.xy * (movement.z / depth);
+        float projected = length(transverse) * projectionMatrix[1][1] * 0.5 / depth;
+        movement *= min(1., 0.018 / max(0.00001, projected));
         vec3 axis = normalize(movement);
         vec3 offset = position * (radius * 1.16);
         offset += axis * dot(position, axis) * length(movement) * 0.65;
@@ -55,7 +62,12 @@ export function createExposure() {
                     - sqrt(max(0., radius * radius - dot(offset, offset)));
         vec4 clip = projectionMatrix * vec4(ray * front, 1.);
         gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
-        gl_FragColor = vec4(0.86, 0.84, 0.79, 0.64 * interval / span);
+        // Integrate a triangular shutter. The centre of the exposure carries
+        // more weight and the translucent edge fades gently to zero.
+        float nearWeight = 0.5 - min(abs(start), abs(end)) / span;
+        float farWeight = 0.5 - max(abs(start), abs(end)) / span;
+        float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
+        gl_FragColor = vec4(0.86, 0.84, 0.79, 0.56 * coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
