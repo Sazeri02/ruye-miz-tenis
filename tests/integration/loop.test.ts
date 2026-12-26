@@ -53,7 +53,7 @@ test('menu remains responsive without ticks and rematch resets between frames', 
     reset: () => { calls = 0; return decode(packet()).state },
     step() {
       const p = packet()
-      p[2] = ++calls
+      p[2] = p[39] = ++calls
       return decode(p)
     }
   }, [{ frame: s => { if (s.tick === 8) loop.restart() } },

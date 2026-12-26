@@ -27,16 +27,18 @@ export function decode(data: Float64Array, byteOffset = 0) {
   if (read() !== 1 || read() !== HZ) throw Error('Incompatible engine version or timestep')
   const state: Snapshot = {
     tick: integer(2 ** 32), phase: phases[integer(phases.length)], server: integer(2) as 0 | 1,
-    score: [read(), read()], games: [read(), read()],
+    score: [integer(2 ** 31), integer(2 ** 31)], games: [integer(2 ** 31), integer(2 ** 31)],
     ball: { position: vec(), velocity: vec(), spin: vec() }, players: [player(), player()]
   }
   const count = integer(17)
   const events: StudioEvent[] = []
   for (let n = 0; n < count; ++n) {
-    events.push({
+    const event = {
       tick: integer(2 ** 32), kind: kinds[integer(kinds.length)], side: integer(2) as 0 | 1,
       position: vec(), speed: read()
-    })
+    }
+    if (event.tick !== state.tick || event.speed < 0) throw Error('Invalid engine event')
+    events.push(event)
   }
   return { state, events }
 }
