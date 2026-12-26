@@ -601,3 +601,16 @@ it.each([[568, 320, 13, 102, 44], [640, 540, 414, 518, 83], [390, 844, 34, 137, 
     const edge = (x: number) => new Vector3(x, 0.76, 1.37).project(camera).x * w / 2
     expect(edge(0.7625) - edge(-0.7625)).toBeGreaterThan(minimum)
   })
+
+it('restores the shared lens when a different director takes over for replay', () => {
+  const camera = new PerspectiveCamera()
+  const live = new BroadcastRig(1, camera)
+  const replay = new BroadcastRig(1, camera)
+  const score = { top: 0.77, bottom: 0.95, right: 0.39 }
+  live.frame({ shot: 'wide', score, subjects: state(0).players }, 16 / 9)
+  expect(camera.view?.enabled).toBe(true)
+  const cue = { shot: 'contact' as const, impact: event.position, ball: event.position, relativeTime: 0 }
+  replay.frame(cue, 16 / 9)
+  expect(camera.view?.enabled).toBe(false)
+  expect(new Vector3().copy(event.position).project(camera).y).toBeCloseTo(0, 10)
+})

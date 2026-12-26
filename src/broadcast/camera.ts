@@ -24,6 +24,9 @@ const yaw = MathUtils.degToRad(-2.25)
 const along = Math.cos(yaw)
 const across = Math.sin(yaw)
 
+// The app can hand one camera to separate live and replay directors.
+const shifted = new WeakSet<PerspectiveCamera>()
+
 const margins: Insets = { top: 0.08, bottom: 0.06, left: 0.05, right: 0.05 }
 
 function box(x: number, low: number, high: number, z: number) {
@@ -51,7 +54,6 @@ export class BroadcastRig {
 
   private shoulder = new Vector3()
   private following = false
-  private shifted = false
   private crop = false
   private up = 0
   private down = 0
@@ -79,8 +81,8 @@ export class BroadcastRig {
     this.up = this.down = 0
     const score = cue.shot === 'wide' ? cue.score : undefined
     this.crop = !!score
-    const top = score && score.bottom < 0.5 ? MathUtils.clamp(score.bottom + 0.018, safe.top, 0.4) : safe.top
-    const bottom = score && score.top > 0.5 ? MathUtils.clamp(1 - score.top + 0.018, safe.bottom, 0.4) : safe.bottom
+    const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
+    const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
     const eye = camera.position
     const aim = this.target
     const side = this.end
@@ -271,10 +273,9 @@ export class BroadcastRig {
       this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
     if (rise) {
       camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
-      this.shifted = true
-    } else if (this.shifted) {
+      shifted.add(camera)
+    } else if (shifted.delete(camera)) {
       camera.clearViewOffset()
-      this.shifted = false
     } else camera.updateProjectionMatrix()
     return camera
   }

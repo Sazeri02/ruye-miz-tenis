@@ -282,3 +282,7 @@ With the large top panel at 568×320 the far shoulder grazed its right edge at r
 ## Tablet framing 4 · Recover shot scale
 
 The upper and lower clearance correction applied a fixed lens shift. That wasted the space on the other side of the court during retreat. Use the projected high and low angles to fit the actual span, and shift only as far as necessary after zoom damping. With a 1.6 m displacement along both horizontal axes, near-edge width increased from 35.15 to 44.81 pixels at 568×320, 65.54 to 83.81 at 640×540 and 115.98 to 130.44 at 390×844. Chromium showed clear bodies above and below the score on both landscape retreats at tick 141. All 59 tests passed. Next verify that the optical shift cannot leak when a separate replay director takes over the same camera.
+
+## Tablet framing 5 · Shared lens handoff
+
+A new two-director regression failed because the replay inherited the optical shift from the live rig. Track shifts on the camera with weak ownership. Clear only a broadcast-owned shift on the first unshifted shot. The Chromium fixture now actively primes the lens before the replay rather than starting from a pristine camera. Inspected approach, contact and follow through the native composite. The impact returned to NDC (0.04113, −0.02714) before and after the rewind with no residual shift. All 60 tests and the branch build passed. Next verify rotations and abrupt screen-size changes at the app entry point.

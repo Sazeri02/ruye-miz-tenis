@@ -41,11 +41,20 @@ export async function mount(root) {
     if (create) layers.push(create(ctx))
   }
   layers.push(matchBall(ctx), paddles(ctx))
+  // Prime the actual shared camera with a live court offset. A separate
+  // replay director must reclaim the unshifted projection on its first cut.
+  const live = new BroadcastRig(1, camera)
+  live.frame({
+    shot: 'wide', score: { top: 0.77, bottom: 0.95, right: 0.39 },
+    subjects: clip.frame(0).state.players,
+  }, camera.aspect)
+  if (!camera.view?.enabled) throw Error('Missing live optical offset')
   return shot => {
     const elapsed = { approach: 0, contact: clip.impactTime, follow: clip.duration }[shot]
     const sample = clip.frame(elapsed)
     for (const layer of layers) layer.frame?.(sample.state, 1 / 60, sample.mix)
     rig.frame(sample.cue, camera.aspect)
+    if (camera.view?.enabled) throw Error('Live optical offset leaked into replay')
     renderer.render(scene, camera)
     const ball = new Vector3().copy(sample.ball).project(camera)
     return {
