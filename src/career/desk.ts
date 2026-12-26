@@ -1,6 +1,7 @@
 import type { CareerModule } from './index'
 import { calendar, createCareer, matchAttributes, nextMatch, prepare, rankingPoints, trainingCost } from './progression'
 import type { Attributes, Award, Career, Hand, Practice, Style } from './progression'
+import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
@@ -52,7 +53,9 @@ function schedule(state: Career) {
 
 function record(state: Career) {
   const record = node('div')
-  record.append(node('h2', state.player.name), node('p', state.wins + ' wins   ·   ' + state.losses + ' losses   ·   ' + state.titles + ' titles'),
+  const count = (n: number, single: string, plural = single + 's') => n + ' ' + (n === 1 ? single : plural)
+  const totals = [count(state.wins, 'win'), count(state.losses, 'loss', 'losses'), count(state.titles, 'title')]
+  record.append(node('h2', state.player.name), node('p', totals.join('   ·   ')),
     node('p', rankingPoints(state) + ' points   ·   Best rank ' + state.bestRank),
     ratings(state.attributes), node('p', 'Achievements', 'caption'))
   if (state.achievements.length) {
@@ -183,9 +186,10 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     const name = node('input')
     name.autofocus = true
     name.required = true
+    name.placeholder = 'Alex'
     name.autocomplete = 'off'
     name.maxLength = 28
-    label.append(name)
+    label.append(name, node('small', 'Press A to use Alex', 'pad-hint'))
     const skills = node('div', '', 'skills')
     const refresh = () => {
       const c = createCareer({ name: 'New player', style, hand })
@@ -297,11 +301,15 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   root.addEventListener('careerchange', afterMatch)
   render()
   desk.oncancel = e => e.preventDefault()
-  desk.addEventListener('keydown', e => e.stopPropagation())
+  const frame = bindNavigation(desk, summary)
   desk.showModal()
-  return () => {
-    root.removeEventListener('careerchange', afterMatch)
-    summary.remove()
-    desk.remove()
+  navActive()
+  return {
+    frame,
+    dispose() {
+      root.removeEventListener('careerchange', afterMatch)
+      summary.remove()
+      desk.remove()
+    }
   }
 }

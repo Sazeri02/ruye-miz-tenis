@@ -121,3 +121,15 @@ The production bundle passed `node tests/career/desk.mjs`. Chromium rejected an 
 At cc8e05d a match could be launched, but a player returning to the court after the result had no career continuation action. Added an end-of-match summary with player-first scores, rank movement, awarded points and an explicit Continue career button. The host still owns the result dialog. Choose View court to see the career summary. The button rechecks local storage before loading a fresh court. For failed saves the player can export or retry first.
 
 With the gameplay overlay, `node tests/career/continue.mjs` used the visible profile and practice controls and ran a second native game loop to 26,328 ticks. The page displayed a 0–3 quarterfinal loss, 10 event points and rank 100 → 99. Continue reopened week two with all three 0–11 scorelines recorded. Inspected the result and updated record over the rendered arena at 980×620. The host scoreboard kept its initial 0–0 because the accelerated test used a separate engine. Type checking and the production overlay build passed. Next, exercise the full host via keyboard and add gamepad navigation to career setup. The record also needs singular nouns after the first match.
+
+### Entry pass 6
+
+At 643a41b gamepads could play the match but could not create a player or choose training. Added edge-triggered navigation with standard controller A, D-pad and left stick, keyboard arrows, a visible focus treatment and an optional preset name. Text editing still owns the horizontal arrows. A separate host modal suspends career controller polling. Fixed the Record page's singular nouns.
+
+The production build passed 156 tests with one skip. A held confirmation produced one action across 200 repeated polls and none on reconnect. At 390×844 the Chromium controller test visibly focused Power, spent exactly two sessions, reached the match preview at 58 power and 100 energy, and activated Play match. This used a synthetic browser controller. The real 3D arena overlay also passed player setup and launch inspection.
+
+The production gameplay overlay at 643a41b completed a full match through Space keypresses only, without a second engine. The shared result dialog declared Player 2 the winner, 0–3. View court showed the same result with three 0–11 games and rank 99. Continue career reopened the record with Ines Valo. The host still labels players generically and provides its reset action only to the UI module. To start another career fixture select View court then Continue career, which reloads the page. Play again starts a separate exhibition.
+
+#### Reproduction
+
+After `npm run release`, run `node tests/career/desk.mjs` and `node tests/career/controller.mjs`. With the gameplay engine present, run `node tests/career/live.mjs` for the full host or `node tests/career/continue.mjs` and `node tests/career/wasm.mjs` for accelerated scoring. Set CHROME to the Chromium executable. Only the optional capture flag writes images locally. Next, check the opt-in experience against further merged modules and make training and rank forecasts available during planning.

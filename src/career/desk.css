@@ -83,3 +83,7 @@
 .tt-career-summary small { font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:#c3f75a }
 .tt-career-summary strong { color:#fff;font-size:21px }
 .tt-career-summary button { font:inherit;font-weight:700;background:#c3f75a;color:#14230b;border:0;border-radius:5px;padding:13px;cursor:pointer;margin-top:6px }
+.tt-career .pad-hint { display:none;margin-top:6px }
+.tt-career.has-controller input:focus:placeholder-shown + .pad-hint { display:block }
+.tt-career.has-controller :is(button,input,a):focus,
+.tt-career-summary button:focus { outline:2px solid white;outline-offset:2px }
