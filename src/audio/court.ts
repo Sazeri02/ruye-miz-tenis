@@ -79,11 +79,16 @@ export class Court {
     const sound = contact(e)
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
+      this.feet[1 - e.side].split(e.tick)
       this.lastHit = e.tick
       this.rally++
     }
     if (e.kind === 'let') this.rally = 0
     return sound
+  }
+
+  stroke(tick: number) {
+    this.feet[0].stroke(tick)
   }
 
   step(state: Snapshot, play: (sound: Sound) => void) {

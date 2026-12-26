@@ -45,3 +45,17 @@ Eleven were already at the pan limit. Mean absolute change was 0.1575 on
 the −1 to +1 scale. This is a support estimate, not a tracked sole position.
 The combined build, 26 tests and four-shoe keyboard exchange passed.
 Next test split steps following opponent contacts.
+
+## 4 · Split-step silence
+
+A native rerun with split cues each second exposed 53 estimates against
+48 support transitions. Only 42 fell within ±12 ticks. The engine starts
+a receiver split on the tick following a paddle event. Suppress alternating
+footfalls during a 36-tick split for slow receivers, unless a known swing
+intervenes. The same trace now gives 48 of 48 on the expected ticks. The
+51 unsplit transfers were unchanged. The combined build and 27 tests passed.
+One Chromium key release was delivered 85 ms late, outside the controls
+fixture's 75 ms buffer, and did not trigger a serve.
+An isolated 384 × 216 rerun delivered release in 33 ms and confirmed four
+shoe sources and a complete scored serve. Next cover the two-foot landing
+omitted by the alternating support estimator.

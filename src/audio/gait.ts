@@ -13,12 +13,37 @@ export class Gait {
   private crossing = false
   private supportX = 0
 
+  private cue = -Infinity
+  private splitUntil = -Infinity
+  private strokeUntil = -Infinity
+
+  split(tick: number) {
+    this.cue = tick
+  }
+
+  stroke(tick: number) {
+    this.strokeUntil = tick + 56
+    if (this.splitUntil - tick > 26) this.splitUntil = -Infinity
+  }
+
   observe(tick: number, p: Vec3, rally: boolean) {
     const dt = (tick - this.tick) / HZ
     if (dt === 0) return
     const tracking = this.tick >= 0 && dt > 0 && dt <= 0.15 && rally
     const vx = tracking ? (p.x - this.x) / dt : 0
     const vz = tracking ? (p.z - this.z) / dt : 0
+    if (tick < this.tick || !rally) {
+      this.cue = this.splitUntil = this.strokeUntil = -Infinity
+    }
+    // Native motion receives the split cue one tick after the opponent hit.
+    // Slow receivers have a 36-tick support reset unless a swing interrupts.
+    if (tick > this.cue && this.cue !== -Infinity) {
+      if (tracking && Math.hypot(this.vx, this.vz) < 1.2 &&
+          this.cue >= this.splitUntil && this.cue >= this.strokeUntil) {
+        this.splitUntil = this.cue + 36
+      }
+      this.cue = -Infinity
+    }
     this.tick = tick
     this.x = p.x
     this.z = p.z
@@ -26,6 +51,12 @@ export class Gait {
     const braking = (vx - this.vx) * this.vx + (vz - this.vz) * this.vz < -1e-7
     this.vx = vx
     this.vz = vz
+    if (tick <= this.splitUntil) {
+      this.phase = 0
+      this.crossing = false
+      this.supportX = 0
+      return
+    }
     if (!Number.isFinite(speed) || speed < 0.15 || speed > 10) {
       this.phase = 0
       this.crossing = false

@@ -56,3 +56,16 @@ it('alternates estimated support across the root in either direction', () => {
     expect(offsets).toEqual([0.285 * sign, -0.285 * sign, 0.285 * sign])
   }
 })
+
+it('suppresses split-step shuffles on a slow receiver unless a swing intervenes', () => {
+  function firstLanding(swing: boolean) {
+    const gait = new Gait()
+    gait.split(0)
+    if (swing) gait.stroke(0)
+    for (let tick = 0; tick < 150; tick++) {
+      if (gait.observe(tick, { x: tick / 300, y: 0, z: 2 }, true)) return tick
+    }
+  }
+  expect(firstLanding(false)).toBe(111)
+  expect(firstLanding(true)).toBe(75)
+})
