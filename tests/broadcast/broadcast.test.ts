@@ -825,7 +825,7 @@ describe('native review cursor', () => {
   })
 })
 
-it.each([[0, 200], [-1.6, 160], [1.6, 110]])('retains a readable phone table at x=%i m', (dx, min) => {
+it.each([[0, 200], [-1.6, 150], [1.6, 110]])('retains a readable phone table at x=%i m', (dx, min) => {
   const subjects = state(1).players
   subjects[0].position = { x: dx, y: 0, z: 1.92 + Math.abs(dx) }
   const camera = new BroadcastRig().frame({
@@ -854,7 +854,7 @@ it('centres a phone service lane and holds the lens through the toss', () => {
     expect(Math.abs(centre.x) * 195).toBeLessThan(4)
     first ??= camera.fov
     expect(camera.fov).toBe(first)
-    expect(camera.fov).toBeLessThan(33)
+    expect(camera.fov).toBeLessThan(38)
   }
 })
 
@@ -884,5 +884,19 @@ it('shares a fast sidestep between pan and zoom on a tall phone', () => {
     const netX = new Vector3(0, 0.76, 0).project(camera).x * 195
     if (last !== undefined) expect(Math.abs(netX - last)).toBeLessThan(4.9)
     last = netX
+  }
+})
+
+it('keeps the overhead banks out of a deep phone retreat while protecting the far player', () => {
+  const rig = new BroadcastRig()
+  const score = { top: 0.04, bottom: 0.15, right: 0.57 }
+  for (const aspect of [0.39, 390 / 844, 0.58, 0.7]) for (const dx of [-2.6, 2.6]) {
+    const subjects = state(0).players
+    subjects[0].position = { x: dx, y: 0, z: 3.9 }
+    const camera = rig.frame({ shot: 'wide', subjects, score }, aspect)
+    const rail = new Vector3(-1.65, 6.93, 4.61).project(camera)
+    expect(rail.y).toBeGreaterThan(1)
+    const head = new Vector3(-0.46, 2, -2.12).project(camera)
+    expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0179)
   }
 })

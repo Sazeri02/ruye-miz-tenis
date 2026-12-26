@@ -357,3 +357,7 @@ At the beginning of the native D+S retreat the net accelerated sharply sideways 
 ## Portrait 5 · Field of view
 
 On the full diagonal retreat the near edge fell to 78.02 pixels and the lens opened at 62.14°/s. Tested a longer throw at the same pitch in portrait. The 390×844 near edge now spans 206.10 pixels at rest and at least 86.11 in the measured run. The native peak fell to 45.20°/s. Inspected the opening and full retreat in Chromium and strengthened the scale assertions. All 82 tests passed. This intermediate mount reveals lighting hardware at the top during the deepest retreat. A ray check also found the waiting hand on the sightline at tick zero. Next lower or offset the camera to clear both.
+
+## Portrait 6 · Hardware clearance
+
+The longer mount admitted the 7 m lighting housing during a deep diagonal retreat. Lowered the mount and limited the upper edge against the nearest bank while retaining the far player's headroom. In a sweep of 60 camera cases the actual instanced lighting geometry passed from 21 views with passing frustum tests to zero. The body no longer intercepted the ready-state centre ray. The blade still crossed that ray at 94–106. Chromium at 0, 94 and 235 showed a clear truss-free foreground. The near edge reached 209.05 pixels at rest. All 83 tests passed. The longest step leaves too much foreground, so next check whether an under-bank camera can avoid that lift.

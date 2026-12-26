@@ -179,8 +179,8 @@ export class BroadcastRig {
           // Reduce lateral offset as the display narrows. Otherwise the
           // diagonal depth of the court consumes most of a phone's width.
           const offset = MathUtils.lerp(1.1, 1.75, MathUtils.smoothstep(camera.aspect, 0.48, 1))
-          const distance = MathUtils.lerp(1.36, 1, expansion)
-          eye.set(-offset * side * distance, 0.77 + 5.68 * distance, (0.15 + 6.03 * distance) * side)
+          eye.set(-offset * side, MathUtils.lerp(7.5, 6.45, expansion),
+            MathUtils.lerp(7.1, 6.18, expansion) * side)
         }
         else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
@@ -349,6 +349,13 @@ export class BroadcastRig {
     // unshifted camera whenever both subject bounds already fit.
     let rise = this.crop ? MathUtils.clamp(0,
       this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
+    if (this.lateral && eye.y > 6.9) {
+      // The nearest end of the 7 m lighting bank can enter the frame on
+      // deep recoveries. Reserve the top of the picture for the far court.
+      this.scratch.set(-2 * side, 6.9, 5 * side).applyMatrix4(camera.matrixWorldInverse)
+      const rail = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
+      rise = Math.max(rise, Math.min(rail + 0.01, 0.5 - top - this.up / (2 * tangent)))
+    }
     if (cue.shot === 'reaction' && cue.head && cue.titleBottom) {
       // A portrait point banner can run across the subject's hairline.
       // Move the lens centre down only as far as the crown requires.
