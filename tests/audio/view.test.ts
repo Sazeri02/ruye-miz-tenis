@@ -45,3 +45,18 @@ it('uses bounded panning and preserves a copied lens through later camera change
   expect(view.pan({ ...point, z: 50 }, 0)).toBe(0.82)
   expect(view.pan({ ...point, x: -50 }, 0.2)).toBe(0.2)
 })
+
+it('keeps both shoe sources with their athletes when the camera crosses the court', () => {
+  const court = new Court()
+  const camera = lens(12, -0.47)
+  court.listen(camera)
+  const collected: number[] = []
+  for (let tick = 0; tick < 90; tick++) {
+    const players = [2, -2].map(z => ({ position: { x: tick / 240, y: 0, z } }))
+    const state = { tick, phase: 'rally', players } as Snapshot
+    court.step(state, sound => { if (sound.cue === 'shoe') collected.push(sound.pan) })
+  }
+  expect(collected).toHaveLength(2)
+  expect(collected[0]).toBeLessThan(-0.2)
+  expect(collected[1]).toBeGreaterThan(0.2)
+})

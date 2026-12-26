@@ -19,3 +19,15 @@ energy of −4.73 dB on the near service and +4.47 dB on the return, compared
 with −1.90 and −0.77 dB in the prior run. All 39 audio tests and build
 passed. One floor start was logged 2 ms late across a clock update. Next
 check shoe placement against the actual root positions.
+
+## 2 · Shoe position
+
+The same sideline sweep found eight opposite and four centred shoe
+events out of twelve. Map the estimated support point at floor height
+through the copied lens. The browser game now placed the three shoe
+sources at +0.419, −0.430 and −0.419. All twelve sideline signs matched
+the projected foot. The 40 checks and production build passed. The
+audition showed distinct blade peaks with right/left differences of
+−4.98 and +4.59 dB. From this trial on the composite uses 0b0176b as
+the updated studio base. Next correct the fixed near-end attenuation
+that still favours one player in broadside shots.

@@ -193,7 +193,9 @@ export class Court {
       const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
       if (!landing) continue
       const { speed, loaded } = landing
-      const { level, pan, room } = location({ x: p.x + landing.lateral, y: 0, z: p.z })
+      const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
+      const { level, pan: localPan, room } = location(foot)
+      const pan = this.view.pan(foot, localPan)
       play({ cue: 'shoe', tick, room, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
     }
