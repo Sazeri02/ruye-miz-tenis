@@ -97,6 +97,11 @@ try {
           throw Error('Wrong result')
         }
         outcomes.push({ week, round, near: binding.nearIndex, opponent: record.opponent, games: record.games, ticks, requested: match.skill })
+        const report = api.seasonReport(career.state, 1)
+        if (report.wins + report.losses !== outcomes.length ||
+            report.gamesWon + report.gamesLost !== outcomes.reduce((n, m) => n + m.games[0] + m.games[1], 0)) {
+          throw Error('Wrong match or game count in season report')
+        }
         const table = api.rankingHistory(career.state)
         if (table.length !== week - Number(!record.points)) throw Error('Unexpected number of ranking awards')
         if (record.points) {
@@ -107,6 +112,10 @@ try {
         }
         if (!record.won) break
       }
+    }
+    const closed = api.seasonReport(career.state, 1)
+    if (!closed.complete || closed.finishes.length !== standings.length || api.seasonReport(career.state).points) {
+      throw Error('Season points leaked into the next year')
     }
     const replay = api.importCareer(career.backup())
     if (JSON.stringify(replay.state) !== JSON.stringify(career.state)) throw Error('Season replay diverged')

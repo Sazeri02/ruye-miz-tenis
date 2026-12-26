@@ -251,3 +251,11 @@ Calendar previously showed future outcomes only. Rank history now lists each cou
 The 10-point quarterfinal exit still showed a rank drop without its cause. Each counting row now opens the deciding result, the game card when available, and the calculation from previous total through expired and earned points to the new total. Event buttons work with directional controls and expose their expansion state. Only one event opens at a time.
 
 Type checking and 51 career tests passed. The Chromium keyboard test in the 3D calibration scene used ArrowDown and Enter to open the 1–3 loss to Jun Kato. Inspected the desktop and phone renderings of 960 points minus 80 expiring plus 10 earned for 890. The next row showed 760 plus 200 for 960, with the first expansion closed. Both viewports passed the width check. Closing the last detail and reloading retained the history. Next, distinguish the current season's earned total from rolling points and recover completed seasons.
+
+The full arena rerun of pass 3 on a079f7d passed as well. Both 1060×760 and 360×640 screenshots retained the focused event and readable score calculation.
+
+### Standings pass 4
+
+A season's earned points and the points still counting toward rank diverge at rollover. Added seasonReport, sharing the tally used when archiving the final event. Match and game totals include the current appearance as soon as it is recorded. Only completed events add to the season score.
+
+52 tests passed. A second-season semifinal exit earned 20 season points while 900 counted for rank. The prior 960-point season remained intact. The native browser fixture compared each of its 24 results with the running season report, including all 78 games, then checked that the season closed and the new total was zero. Next, make the archive available from Record.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   advance, calendar, exportCareer, importCareer, nextMatch,
-  rankingForecast, rankingHistory, rankingPoints, startCareer
+  rankingForecast, rankingHistory, rankingPoints, seasonReport, startCareer
 } from '../../src/career'
 
 function player() {
@@ -44,4 +44,29 @@ describe('ranking history', () => {
       if (i % 8 === 7) expect(rankingHistory(importCareer(exportCareer(save)).state)).toEqual(rows)
     }
   })
+})
+
+it('separates points earned this season from points still being defended', () => {
+  let save = player()
+  expect(() => seasonReport(save.state, 0)).toThrow('Unknown season')
+  expect(() => seasonReport(save.state, 1.5)).toThrow('Unknown season')
+  expect(() => seasonReport(save.state, 2)).toThrow('Unknown season')
+  for (let i = 0; i < 8; i++) {
+    save = advance(advance(save, 'rest'), 'rest')
+    for (let j = 0; j < 3; j++) {
+      save = advance(save, { id: nextMatch(save.state)!.id, games: [3, 1] })
+    }
+  }
+  const archive = seasonReport(save.state, 1)
+  expect(archive).toMatchObject({ wins: 24, losses: 0, titles: 8, gamesWon: 72, gamesLost: 24,
+    points: 960, complete: true, openingRank: 100, rank: 1 })
+  expect(seasonReport(save.state)).toMatchObject({ wins: 0, points: 0, openingRank: 1, complete: false })
+  save = advance(advance(save, 'rest'), 'rest')
+  save = advance(save, { id: nextMatch(save.state)!.id, games: [3, 2] })
+  expect(seasonReport(save.state)).toMatchObject({ wins: 1, gamesWon: 3, gamesLost: 2, points: 0, finishes: [] })
+  save = advance(save, { id: nextMatch(save.state)!.id, games: [0, 3] })
+  expect(seasonReport(save.state)).toMatchObject({ wins: 1, losses: 1, titles: 0, gamesWon: 3, gamesLost: 5,
+    points: 20, openingRank: 1, complete: false })
+  expect(rankingPoints(save.state)).toBe(900)
+  expect(seasonReport(save.state, 1)).toEqual(archive)
 })
