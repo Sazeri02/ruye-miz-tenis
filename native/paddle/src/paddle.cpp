@@ -434,22 +434,32 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         if (sample.gap+0.5*sample.rate*start<=1e-12) {
             // Even at zero normal speed we may lift off and return.
             // Lower-bound the distance to the initial supporting plane by
-            // gap + rate*t + a*t² + b*t³. For fixed normal this is exact.
+            // gap + rate*t + a*t² + b*t³ - c*t⁴. For fixed normal this is exact.
             // For rotation use the Taylor remainder of R(-wt) * offset(t).
             const Vec w = blade.omega;
             double a = dot(sample.normal,arc.quadratic);
             double b = dot(sample.normal,arc.cubic);
+            double c = 0;
             if (norm(cross(sample.normal,w))!=0) {
-                a += dot(sample.normal,cross(w,cross(w,offset)*.5-speed));
-                const double jerk = 6*norm(arc.cubic)+omega*(3*acceleration+
-                                    omega*(3*speedBound+omega*distance));
-                b = -jerk/6;
+                const Vec d = cross(w,offset);
+                a += dot(sample.normal,cross(w,d*.5-speed));
+                b += dot(sample.normal,cross(w,cross(w,speed*.5-d*(1./6))-arc.quadratic));
+                c = omega*(24*norm(arc.cubic)+omega*(6*acceleration+
+                           omega*(4*speedBound+omega*distance)))/24;
             }
-            if (!(a>0 && b<0)) return {};
-            // Test separation where the quadratic/cubic sum is greatest.
-            start = -2*a/(3*b);
-            if (!(start<seconds && sample.gap+start*(sample.rate+start*a/3)>1e-12))
-                return {};
+            if (!(a>0)) return {};
+            if (c>0) {
+                // Slow swings may have negligible third derivative. Keep
+                // the signed term and evaluate halfway to the positive
+                // root of a + b*t - c*t², avoiding cancellation.
+                const double root = std::sqrt(b*b+4*a*c);
+                start = b>0 ? (root+b)/(4*c) : a/(root-b);
+            } else {
+                if (b>=0) return {};
+                start = -2*a/(3*b);
+            }
+            if (!(start<seconds && sample.gap+start*(sample.rate+
+                  start*(a+start*(b-c*start)))>1e-12)) return {};
         }
     }
     if (path.search(start,seconds,32,sample))

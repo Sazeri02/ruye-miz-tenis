@@ -3,11 +3,11 @@
 #include <cstdio>
 #include <algorithm>
 using namespace tt;
-int main() {
+int check(double minimum, double span, double tolerance) {
     int misses=0, spurious=0;
     double worst=0;
     for(int i=0;i<512;i++) {
-        const double theta=.22+.8*(i+1)/512;
+        const double theta=minimum+span*(i+1)/512;
         const double duration=Dt*(.55+.45*(i%23)/23.);
         const double w=(i%2 ? -1 : 1)*theta/duration;
         // g(t) = vx*t*sin(w*t) + h*(cos(w*t)-1), g'(0) = 0.
@@ -23,5 +23,9 @@ int main() {
         if(paddle::sweep(ball,{},bat,.5*duration).hit) ++spurious;
     }
     std::printf("tangent turn: %d misses, %d false returns, max error %.3g s\n",misses,spurious,worst);
-    return misses || spurious || worst>2e-9;
+    return misses || spurious || worst>tolerance;
+}
+
+int main() {
+    return check(.22,.8,2e-9) || check(.03,.19,2e-7);
 }

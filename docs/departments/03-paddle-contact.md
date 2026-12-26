@@ -524,3 +524,13 @@ known re-entries. Used the second derivative of signed distance in
 the blade frame with a bound on its third derivative. All 512 contacts
 and 512 shortened controls classified correctly on both targets. Worst
 time error was 6e-11 s. Serve 161 led to point 685. Next, shorten the arc.
+
+### Return cycle 4 · Small rotations
+
+Reducing the angle at return to 0.03–0.22 rad exposed 168 misses in
+512 cases. The absolute third derivative bound lost the cancellation
+in shallow swings. Kept the signed cubic coefficient, bounded the
+fourth-order remainder and found a safe separating interval. All tests
+in the group now classify correctly on both targets. Worst time
+error was still 124 ns. Serve 161 led to point 685. Next, refine that
+timing after confirming the crossing.
