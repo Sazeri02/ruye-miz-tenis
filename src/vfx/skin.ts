@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, DynamicDrawUsage, Frustum, Sphere, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
-  type Scene, type SkinnedMesh,
+  type BufferAttribute, type InterleavedBufferAttribute, type Scene, type SkinnedMesh,
 } from 'three';
 import { skinFilm } from './film';
 import type { EffectsFrame } from './layer';
@@ -13,16 +13,19 @@ function hasClearcoat(skin: SkinnedMesh) {
   return skin.material instanceof MeshPhysicalMaterial && skin.material.clearcoat > 0;
 }
 
+function revision(attribute: BufferAttribute | InterleavedBufferAttribute) {
+  return 'data' in attribute ? attribute.data.version : attribute.version;
+}
+
 // In the character rig's head bind space, select only forward-facing forehead
 // triangles. Use surface points on actual triangles so the drops cannot hover
 // above a faceted model. Unknown rigs and missing skin resolve to no effect.
-function sampleSkin(skin: SkinnedMesh, side: number, joint: number, hasCoat: boolean) {
+function scanSkin(skin: SkinnedMesh, side: number, joint: number, bind: Matrix4) {
   const index = skin.geometry.index;
   const position = skin.geometry.getAttribute('position');
   const weights = skin.geometry.getAttribute('skinWeight');
   const joints = skin.geometry.getAttribute('skinIndex');
   if (joint < 0 || !index || !skin.geometry.getAttribute('normal') || !position || !weights || !joints) return;
-  const bind = new Matrix4().multiplyMatrices(skin.skeleton.boneInverses[joint], skin.bindMatrix);
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
   const normal = new Vector3(), up = new Vector3(0, 0, 1);
   const pose = new Object3D();
@@ -78,7 +81,29 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number, hasCoat: boo
   }
   const samples = sites.flatMap(site => site.transform ?? []);
   if (!samples.length) return;
-  const count = Math.min(12, samples.length);
+  const attributes = [index, position, weights, joints];
+  const versions = attributes.map(revision);
+  const valid = (g: SkinnedMesh['geometry'], transform: Matrix4) =>
+    g.index === index && g.attributes.position === position && g.attributes.skinWeight === weights &&
+    g.attributes.skinIndex === joints && !!g.attributes.normal && bind.equals(transform) &&
+    attributes.every((attr, i) => revision(attr) === versions[i]);
+  return { valid, samples: samples.slice(0, 12), masks };
+}
+
+function sampleSkin(skin: SkinnedMesh, side: number, joint: number, hasCoat: boolean,
+                    cache: WeakMap<SkinnedMesh['geometry'], ReturnType<typeof scanSkin>>) {
+  // Only retain CPU sites for this athlete. GPU geometry and materials are
+  // still disposed on reset, cooling and media preference changes.
+  const bind = new Matrix4().multiplyMatrices(skin.skeleton.boneInverses[joint], skin.bindMatrix);
+  const source = skin.geometry;
+  let scanned = cache.get(source);
+  if (!scanned?.valid(source, bind)) {
+    scanned = scanSkin(skin, side, joint, bind);
+    if (!scanned) return;
+    cache.set(source, scanned);
+  }
+  const { samples, masks } = scanned;
+  const count = samples.length;
   // Water reflects incident light while the athlete's own skin supplies
   // the diffuse response. Never paint a second skin tone over the face.
   const beads = new InstancedMesh(new IcosahedronGeometry(1, 1),
@@ -165,6 +190,7 @@ export function athleteDetail(scene: Scene, side: number) {
   const head = skin?.skeleton?.bones[joint];
   let geometry: SkinnedMesh['geometry'] | undefined;
   let coated = false;
+  const cache = new WeakMap<SkinnedMesh['geometry'], ReturnType<typeof scanSkin>>();
   let binding: ReturnType<typeof sampleSkin>;
   let time = -Infinity, expires = -Infinity, load = 0, pending = 0;
   // Accumulate effort immediately, then reveal it gradually on the surface.
@@ -218,7 +244,7 @@ export function athleteDetail(scene: Scene, side: number) {
       if (geometry !== skin.geometry) {
         geometry = skin.geometry;
         coated = hasCoat;
-        binding = sampleSkin(skin, side, joint, coated);
+        binding = sampleSkin(skin, side, joint, coated, cache);
       }
       binding?.update(pixelsPerMetre, level(frame.time));
     },

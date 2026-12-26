@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import {
   Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Mesh, MeshPhysicalMaterial, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
   SkinnedMesh, Uint16BufferAttribute,
@@ -167,7 +167,9 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   render(1107);
   expect(head.children).toHaveLength(0);
   camera.position.z = 0.5;
+  const readIndex = vi.spyOn(compact.index!, 'getX');
   render(1108);
+  expect(readIndex).not.toHaveBeenCalled();
   expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
   expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
   // Cooling frees the overlay. Residual effort still counts on the next
@@ -177,6 +179,18 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: 33601 }, state);
   render(33841);
   expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
+  // The mesh may be edited in place while compact mode has no overlays.
+  // Rebinding must notice attribute versions as well as geometry identity.
+  fx.resize!(390, 844, 1);
+  render(33842);
+  compact.translate(0, 0, -0.002);
+  fx.resize!(1280, 720, 1);
+  render(33843);
+  expect(readIndex).toHaveBeenCalled();
+  readIndex.mockRestore();
+  const rebound = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  rebound.getMatrixAt(0, shifted);
+  expect(shifted.elements[14]).toBeCloseTo(0.076, 6);
   coated.dispose();
   compact.dispose();
   fx.dispose!();

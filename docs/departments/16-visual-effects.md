@@ -223,3 +223,7 @@ In the native game the first point cut to the winner at tick 608 and resumed the
 ## Cycle 7 · Coated skin preparation
 
 Even with zero extra draws, both smaller reaction shots still allocated a bead mesh. Move coat detection ahead of binding, including in-place finish changes. A 12-run probe under high-quality lighting now reports no attachment at 540p or 720p. The previous first-update medians of 4.2 and 0.9 ms fell below timer resolution. All four captures matched byte for byte. Twenty tests and TypeScript passed. Repeated resets still rescan the high-resolution rig at 900p and 1080p, with measured medians of 3.6 and 3.8 ms in this run. Next determine whether stable head-local coordinates can be reused safely.
+
+## Cycle 8 · Re-entering a close-up
+
+A reset discarded the CPU projection even if the same geometry and pose returned. Weakly cache the twelve immutable sample matrices and vertex classification for each athlete, validating bind matrix, attribute identity and revision before reuse. GPU meshes still release. In a 24-preparation run, the first 900p shot read 40,581 indices. The following eleven and all twelve 1080p shots read zero indices. Repeated 1080p medians measured 0.2 ms. The 900p medians varied between 0.5 and 3.8 ms, so the tests check actual reads. All four captures matched. Twenty tests and TypeScript passed, including a zero-read rebind and a forced rescan after a 2 mm geometry edit. Next run the complete match, recovery and court suite on the combined work.
