@@ -145,3 +145,21 @@ central aim, interpolated bottom clearance over the tape spanned 0.161–
 comparison with real serving technique. The architecture Chromium entry
 check passed at 960 × 540 and 390 × 844 with WebGL2. Next, verify whether
 time and position uncertainty can distinguish candidate trajectories.
+
+## Cycle 7 · endpoint consistency
+
+Reintegrating from the start of a tick up to its first reported impact
+missed 10,818 of 16,552 isolated hits in a native sweep. Worst velocity
+discontinuity was 45.99 m/s. The root can finish marginally outside the
+surface. Accept up to 1 pm of residual gap on closing endpoints, below
+the 1 nm separation used after contact. The sweep then missed zero
+and worst disagreement was 8.09e-10 m/s.
+
+The fixed regression checks 1,024 table and tape shots just before, at and
+after the reported timestamp. GCC and Wasm passed, each measuring a worst
+velocity difference of 2.894e-11 m/s. The cycle 6 integrated build retained
+its 1,201 matched packets, 605 clean scripted serves and identical test-serve
+contact ticks. Chromium WebGL2 again passed desktop and mobile entry checks.
+Linear interpolation at the rally fixture's impact missed by 5.245 mm.
+Next, sample candidate trajectories at observation timestamps and avoid
+fitting interpolated points across discontinuities.

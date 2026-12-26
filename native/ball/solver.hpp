@@ -82,8 +82,13 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     State at = start;
     if (gap(start) > 0) {
         double hi = dt;
-        if (gap(end) > 0) {
-            if (dot(delta(end),end.velocity) <= 0) return {};
+        // The root may be reported a fraction of a picometre outside
+        // the surface. Reintegrating precisely to that time must include
+        // the same impact when splitting the tick at an engine boundary.
+        const double endRate = dot(delta(end),end.velocity);
+        constexpr double endpointTolerance = 2*radius*1e-12;
+        if (gap(end) > (endRate < 0 ? endpointTolerance : 0)) {
+            if (endRate <= 0) return {};
             // An outward-moving ball cannot return through its initial
             // separating plane if even maximal deceleration is insufficient.
             const auto d0 = delta(start);
@@ -112,7 +117,7 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
             if (length > radius) lo = t;
             else hi = t;
             const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
-            t = (i<10 && trial > lo && trial < hi) ? trial : (lo+hi)*0.5;
+            t = (i<10 && trial > lo && trial <= hi) ? trial : (lo+hi)*0.5;
             at = flight(start,t,air);
         }
     }

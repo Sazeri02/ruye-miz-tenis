@@ -140,6 +140,37 @@ void transaction() {
     assert(!step(s,stream) && !stream.count);
 }
 
+void splitAtImpact() {
+    double worst = 0;
+    unsigned count = 0;
+    for (int i=0; i<1024; ++i) {
+        const double gap = 0.0001+0.035*i/1024;
+        State initial{{0,tableY+radius+gap,0.6},{2,-12,-8},{160,-80,25}};
+        if (i%2) {
+            initial.position = {0,netY+0.012,radius+gap};
+            initial.velocity = {2,-1,-18};
+        }
+        auto full = initial;
+        const auto r = advance(full);
+        assert(r.count == 1 && !r.exhausted);
+        const auto& hit = r.contacts[0];
+        auto prefix = initial;
+        const auto before = advance(prefix,{},hit.seconds-1e-8);
+        assert(!before.count);
+        prefix = initial;
+        const auto at = advance(prefix,{},hit.seconds);
+        assert(at.count == 1 && at.contacts[0].kind == hit.kind);
+        assert(norm(prefix.position-hit.centre)<1e-10);
+        worst = std::max(worst,norm(prefix.velocity-hit.outgoing));
+        const auto after = advance(prefix,{},tt::Dt-hit.seconds);
+        assert(!after.count && !after.exhausted);
+        assert(norm(prefix.position-full.position)<1e-9);
+        ++count;
+    }
+    std::printf("Impact prefix checks %u, worst velocity difference %.4g m/s\n",count,worst);
+    assert(worst < 1e-7);
+}
+
 void sustainedPressure() {
     // Reproductions from an oblique, spinning net/table corner sweep.
     const State seeds[] = {
@@ -216,6 +247,7 @@ int main() {
     plasticBall();
     transaction();
     highSpeedTiming();
+    splitAtImpact();
     sustainedPressure();
     settle();
     const auto a = rally(), b = rally();
