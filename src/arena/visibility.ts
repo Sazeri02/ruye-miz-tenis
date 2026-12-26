@@ -10,6 +10,19 @@ import {
   Matrix4,
 } from 'three'
 
+// Pose writers register the instances they can move before the first
+// render. Static chairs, clothes, structures and inactive arms need only
+// the margin for float32 matrix precision.
+const motion = new WeakMap<InstancedMesh, Float32Array>()
+export function allowMotion(mesh: InstancedMesh, index: number, clearance = 0.24) {
+  let margins = motion.get(mesh)
+  if (!margins) {
+    margins = new Float32Array(mesh.count)
+    motion.set(mesh, margins)
+  }
+  margins[index] = Math.max(margins[index]!, clearance)
+}
+
 function bank(source: InstancedMesh) {
   // Animation writes to stable indices in source. Only the visible prefix
   // of the corresponding render buffer is drawn. The two share geometry
@@ -22,15 +35,15 @@ function bank(source: InstancedMesh) {
     DynamicDrawUsage,
   )
   draw.boundingSphere = source.boundingSphere!.clone()
-  const signal = new Set<number>(source.userData.signalIndices)
-  draw.boundingSphere.radius += signal.size ? 1.1 : 0.24
+  const margins = motion.get(source)
+  draw.boundingSphere.radius += margins ? Math.max(...margins) : 0.0001
   source.geometry.computeBoundingSphere()
   const matrix = new Matrix4()
   const bounds = Array.from({ length: source.count }, (_, i) => {
     source.getMatrixAt(i, matrix)
     const sphere = source.geometry.boundingSphere!.clone().applyMatrix4(matrix)
     // Extra clearance for elbow arcs, neck pivots and hair.
-    sphere.radius += signal.has(i) ? 1.1 : 0.24
+    sphere.radius += margins?.[i] || 0.0001
     return sphere
   })
   // Neighbours in the generation order usually sit together. A coarse

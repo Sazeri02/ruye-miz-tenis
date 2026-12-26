@@ -1,3 +1,4 @@
+import { allowMotion } from './visibility'
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot } from '../contracts'
 
@@ -9,6 +10,11 @@ export function bindAudience(root: Group, locks: Map<number, number>, scalps: nu
   const hair = root.getObjectByName('fabric-hair') as InstancedMesh
   const extras = root.getObjectByName('fabric-oval') as InstancedMesh
   const layers = [heads, hair, extras]
+  for (let i = 0; i < heads.count; i++) {
+    allowMotion(heads, i)
+    allowMotion(hair, scalps[i]!)
+  }
+  for (const i of locks.values()) allowMotion(extras, i)
   const rest = layers.map((mesh) => {
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     return mesh.instanceMatrix.array.slice()

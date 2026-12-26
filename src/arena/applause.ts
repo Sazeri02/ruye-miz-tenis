@@ -1,3 +1,4 @@
+import { allowMotion } from './visibility'
 import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 
@@ -13,6 +14,8 @@ export function bindApplause(root: Group, actors: Arm[], compact = false) {
   const hinges = actors.map(({ forearm, palm, actor, side, sign }) => {
     const arm = new Matrix4(),
       hand = new Matrix4()
+    allowMotion(sleeves, forearm)
+    if (palm !== undefined) allowMotion(hands, palm)
     sleeves.getMatrixAt(forearm, arm)
     if (palm !== undefined) hands.getMatrixAt(palm, hand)
     // In the gallery the hand is part of the sleeve geometry.

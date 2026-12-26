@@ -38,6 +38,10 @@ switch (location.hash) {
   case '#stripe':
     canvas.dataset.stripe = JSON.stringify(stripeCoverage(scene, camera, renderer))
     break
+  case '#galleryCuts':
+    renderer.setSize(640, 360, false)
+    canvas.dataset.galleryCuts = JSON.stringify(compareCuts(scene, camera, renderer, arena, true))
+    break
   case '#cuts':
     canvas.dataset.cuts = JSON.stringify(compareCuts(scene, camera, renderer, arena))
     break

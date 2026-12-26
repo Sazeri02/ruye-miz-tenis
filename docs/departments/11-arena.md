@@ -349,3 +349,9 @@ Inspected #galleryClap against #gallery at the same camera, plus a live keyboard
 The moving camera tested every instance in each large seating and audience batch. Bound consecutive groups of eight in their original order. If a group is outside the frustum, skip its inner loop. The existing exact sphere test handles all surviving instances, including mixed rows and corners.
 
 The first broadside update went from 8,334 individual sphere checks to 5,404 including whole groups. A static repeat adds none. Inspected compact entry and six graphite reference cuts, each matching the uncropped render within one channel level. Typecheck and 33 tests passed. For three browser runs of 18×200 moving updates, the median of each run’s middle batch means was 88.5 → 88 µs desktop and 56 → 53 µs compact. This is noisy and excludes rendering. The measurable win was fewer tests. Next, remove the 24 cm animation allowance from static parts.
+
+## Arena visibility 02 · Static margins
+
+The same 24 cm safety radius covered chairs, glazing and concrete as well as articulated spectators. The pose writers now register their own moving indices. Fixed instances retain a 0.1 mm float precision margin. Officials keep their previous larger signal allowance. Added six new compact camera comparisons with an active applause shot and separate desktop and compact broadside budgets.
+
+Inspected compact entry and the 640×360 gallery cut fixture. Unchanged graphite unculled work, with broadside falling from 65,612 to 60,275 triangles and end view from 52,254 to 47,318. The compact broadside used 39,470 triangles in 40 calls. Typecheck, 33 tests and twelve full-to-visible comparisons passed within the existing one-level tolerance. Next, derive safe group motion bounds from the actual elbow and neck rotations.

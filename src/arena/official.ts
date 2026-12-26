@@ -1,3 +1,4 @@
+import { allowMotion } from './visibility'
 import { Quaternion, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 import { COURT } from './court'
@@ -10,6 +11,7 @@ export function bindHead(root: Group, pieces: Joint[]) {
   const joints = pieces.map(([name, index]) => {
     const mesh = root.getObjectByName(name) as InstancedMesh
     const rest = new Matrix4()
+    allowMotion(mesh, index)
     mesh.getMatrixAt(index, rest)
     return { mesh, rest, index }
   })
@@ -53,8 +55,11 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
   const hands = root.getObjectByName('fabric-oval') as InstancedMesh
   // The point gesture travels farther than the spectator applause arc.
   // Only these instances need space for an overhead reach in tight cuts.
-  limbs.userData.signalIndices = arms.flatMap((a) => [a.upper, a.lower])
-  hands.userData.signalIndices = arms.flatMap((a) => a.fingers)
+  for (const { upper, lower, fingers } of arms) {
+    allowMotion(limbs, upper, 1.1)
+    allowMotion(limbs, lower, 1.1)
+    for (const finger of fingers) allowMotion(hands, finger, 1.1)
+  }
   const rest = (mesh: InstancedMesh, index: number) => {
     const matrix = new Matrix4()
     mesh.getMatrixAt(index, matrix)
