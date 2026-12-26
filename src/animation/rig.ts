@@ -58,6 +58,7 @@ export class PlayerRig {
   #nextService = Infinity
   #released = -Infinity
   readonly #releasePoint = new Vector3()
+  readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
   readonly #wrist = new Vector3()
   readonly #openPalm = new Quaternion()
@@ -103,7 +104,11 @@ export class PlayerRig {
       0.38 * wide * wide * (3 - 2 * wide),
       0.33 * forward * forward * (3 - 2 * forward),
     )
-    const bend = Math.max(0, Math.min(0.34 + allowance, shoulder.angleTo(reach) - allowable))
+    // Close to the pelvis the shortest arc can flip as a low handle
+    // crosses the spine axis. Unload through the knees and scapula there.
+    const radius = Math.max(0, Math.min(1, (b - 0.115) / 0.24))
+    const hinge = radius * radius * (3 - 2 * radius)
+    const bend = Math.max(0, Math.min((0.34 + allowance) * hinge, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)
@@ -232,11 +237,14 @@ export class PlayerRig {
       0.055 + 0.025 * depth,
     )
     this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
-    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    // A positive load puts weight on the racket leg. In the rig's -Z
+    // forward frame this brings the +X shoulder back with negative yaw.
+    const turn = -action.yaw
+    this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, action.yaw * 0.42, -0.185 * drive, 'YXZ')
-    this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
@@ -309,6 +317,14 @@ export class PlayerRig {
     // Leave space for the fingers between the off shoulder and the
     // temple when the torso leans over a very wide backhand.
     const open = clear * lateral * lateral
+    // Let the free hand lead the load, then draw its elbow in as the
+    // racket advances. Reduce the arc on deep reaches and during toss.
+    const guide =
+      (0.12 * action.yaw + 0.056 * action.pelvis) * (1 - open) * (1 - counter) * (1 - action.toss)
+    // When a wide return wraps behind the lead leg, draw the free
+    // elbow back and open the forearm away from the blade's path.
+    const behind = Math.max(0, Math.min(1, (this.gripTarget.z + 0.51) / 0.39))
+    const wrap = open * behind * behind * (3 - 2 * behind)
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
@@ -320,8 +336,13 @@ export class PlayerRig {
         0.14 * open -
         0.145 * counter -
         0.65 * drop,
-      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
+      -0.41 - guide - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
+    // A shorter crossing ball passes near the inside of the elbow.
+    const pocket = behind * clear * (1 - open)
+    target.x -= 0.085 * wrap
+    target.y += 0.085 * wrap
+    target.z += 0.44 * wrap + 0.15 * pocket
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
     const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
@@ -360,7 +381,14 @@ export class PlayerRig {
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
-    this.#pole.set(-0.86, -1, 0.62)
+    // Bound the guide arm's travel in the moving player's frame.
+    // Directly follow an authoritative toss or a seek without lag.
+    const offset = this.#shoulder.subVectors(target, this.#balanceTarget)
+    const stride = 10 * Math.max(0, dt)
+    if (!seek && !weight && offset.lengthSq() > stride * stride)
+      target.copy(this.#balanceTarget).add(offset.setLength(stride))
+    this.#balanceTarget.copy(target)
+    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)

@@ -26,12 +26,26 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       drift = 0,
       samples = 0,
       closest = Infinity,
+      armGap = Infinity,
+      fingerGap = Infinity,
       at = ''
     const point = new Vector3(),
       target = new Vector3(),
       aim = new Vector3(),
       offset = new Vector3(),
       wrist = new Quaternion()
+    // Bound the 75 × 79 mm elliptical half-axes with a round disk.
+    // Sample the forearm and open fingers in blade-local space.
+    const sample = new Vector3()
+    function clearance(start: Vector3, end: Vector3) {
+      let nearest = Infinity
+      for (let i = 0; i <= 32; i++) {
+        sample.lerpVectors(start, end, i / 32)
+        const edge = Math.max(0, Math.hypot(sample.x, sample.y) - 0.079)
+        nearest = Math.min(nearest, Math.hypot(edge, Math.max(0, Math.abs(sample.z) - 0.006)))
+      }
+      return nearest
+    }
     for (let seed = 0; seed < 80; seed++) {
       const animation = createModule({ scene: new Scene() } as StudioContext)
       let { state } = packet(wasm._tt_reset(seed))
@@ -56,7 +70,18 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
             0,
             Math.min(1, fingers.dot(offset.subVectors(head, palm)) / fingers.lengthSq()),
           )
-          closest = Math.min(closest, palm.addScaledVector(fingers, f).distanceTo(head))
+          closest = Math.min(closest, offset.copy(palm).addScaledVector(fingers, f).distanceTo(head))
+          const player = state.players[rig.side]
+          const blade = offset.copy(player.paddle)
+          const inverse = wrist.copy(player.rotation).invert()
+          palm.sub(blade).applyQuaternion(inverse)
+          fingers.applyQuaternion(inverse).add(palm)
+          const elbow = rig.leftArm.middle.getWorldPosition(target).sub(blade).applyQuaternion(inverse)
+          // Distant limbs cannot enter the 40 mm exclusion zone.
+          if (palm.lengthSq() < 0.5 ** 2) {
+            armGap = Math.min(armGap, clearance(palm, elbow))
+            fingerGap = Math.min(fingerGap, clearance(palm, fingers))
+          }
           const gap = rig.rightArm.end.getWorldPosition(point).distanceTo(rig.gripTarget)
           if (gap > worst) at = 'seed ' + seed + ' tick ' + tick + ' side ' + rig.side
           worst = Math.max(worst, gap)
@@ -72,7 +97,9 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
       }
       animation.dispose!()
     }
-    console.log({ travel, samples, worst, at, drift, closest })
+    console.log({ travel, samples, worst, at, drift, closest, armGap, fingerGap })
+    expect(armGap).toBeGreaterThan(0.04)
+    expect(fingerGap).toBeGreaterThan(0.03)
     expect(closest).toBeGreaterThan(0.145)
     expect(samples).toBeGreaterThan(1000)
     expect(worst, at).toBeLessThan(0.02)

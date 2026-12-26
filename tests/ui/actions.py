@@ -1,4 +1,4 @@
-"""Check six native pause actions after scoring in the integrated game."""
+"""Check all pause actions after scoring in the integrated game."""
 import os
 import sys
 from playwright.sync_api import sync_playwright
@@ -24,6 +24,7 @@ with sync_playwright() as api:
     assert page.locator('.tt-points').all_text_contents() != ['0', '0']
     page.keyboard.press('Escape')
     page.get_by_role('button',name='Resume',exact=True).wait_for()
+    with_career = bool(page.get_by_role('button', name='Career', exact=True).count())
     for width,height in [(640,360),(568,320),(740,450),(1024,540),(320,568)]:
         page.set_viewport_size(dict(width=width,height=height))
         metrics = page.locator('dialog').evaluate("""d => {
@@ -36,16 +37,20 @@ with sync_playwright() as api:
         if os.getenv('CAPTURE') and width in (568, 640, 320):
             page.screenshot(path=os.environ['CAPTURE'] + str(width) + '.png')
         count, horizontal, vertical, inset, target = metrics
-        assert count == 6 and horizontal == 0 and vertical == 0, metrics
+        assert count == (7 if with_career else 6) and horizontal == 0 and vertical == 0, metrics
         assert inset >= 6 and target >= 44, metrics
-    page.keyboard.press('ArrowUp')
+    page.keyboard.press('Shift+Tab')
     assert page.locator(':focus').text_content() == 'Tournament'
     page.set_viewport_size(dict(width=568,height=320))
-    for direction, target in [
+    route = [('ArrowUp', 'Match stats'), ('ArrowRight', 'Career')] if with_career else []
+    route.extend([
         ('ArrowUp', 'Restart match'), ('ArrowLeft', 'Display settings'),
-        ('ArrowDown', 'Match stats'), ('ArrowRight', 'Tournament'),
-        ('Tab', 'Resume'), ('Shift+Tab', 'Tournament'),
-    ]:
+        ('ArrowDown', 'Match stats'), ('ArrowRight', 'Career' if with_career else 'Tournament'),
+    ])
+    if with_career:
+        route.append(('ArrowDown', 'Tournament'))
+    route.extend([('Tab', 'Resume'), ('Shift+Tab', 'Tournament')])
+    for direction, target in route:
         page.keyboard.press(direction)
         assert page.locator(':focus').text_content() == target
     if os.getenv('CAPTURE'):

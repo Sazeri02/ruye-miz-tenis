@@ -1,16 +1,24 @@
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
 import type { Kit } from './body'
-import type { Point, Ring, Surface } from './surface'
+import { mix, type Point, type Ring, type Surface } from './surface'
+
+// The lowest hairs and the skin beneath them must turn together.
+function neckWeight(y: number, angle: number) {
+  const chin = Math.max(0, Math.cos(angle)) ** 4
+  return y < 1.495
+    ? mix('chest', 'neck', y, 1.448, 1.495)
+    : mix('neck', 'head', y, 1.495, 1.596 - 0.036 * chin)
+}
 
 /** Original anatomical cross sections. Chin to crown, in metres. */
 export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   const rings: Ring[] = [
-    [1.531, 0.016, 0.018, 0, 0.067],
-    [1.539, 0.036, 0.044, 0, 0.048],
-    [1.55, 0.049, 0.062, 0, 0.033],
-    [1.566, 0.058, 0.074, 0, 0.023],
-    [1.58, 0.063, 0.08, 0, 0.016],
-    [1.59, 0.067, 0.083, 0, 0.012],
+    [1.531, 0.055, 0.071, 0, 0.014],
+    [1.539, 0.056, 0.0775, 0, 0.0145],
+    [1.55, 0.057, 0.081, 0, 0.014],
+    [1.566, 0.059, 0.0855, 0, 0.0115],
+    [1.58, 0.063, 0.087, 0, 0.009],
+    [1.59, 0.067, 0.087, 0, 0.008],
     [1.602, 0.07, 0.087, 0, 0.008],
     [1.617, 0.074, 0.091, 0, 0.005],
     [1.63, 0.077, 0.092, 0, 0.002],
@@ -36,7 +44,18 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     Math.exp(-((delta / width) ** 2))
   // Concentrate samples on the nose, mouth and eyes. Extra loops share the
   // underlying cranial profile with the scalp and do not add material groups.
-  const face: Ring[] = []
+  // One connected surface from the collar to the skull. Keep the same
+  // angular sampling around the posterior neck through head turns.
+  const face: Ring[] = [
+    [1.412, 0.087, 0.071],
+    [1.46, 0.072, 0.064],
+    [1.476, 0.065, 0.059],
+    [1.486, 0.061, 0.057],
+    [1.495, 0.059, 0.056],
+    [1.509, 0.056, 0.058, 0, 0.003],
+    [1.521, 0.055, 0.06, 0, 0.005],
+    [1.528, 0.055, 0.065, 0, 0.009],
+  ]
   for (const [i, ring] of rings.entries()) {
     face.push(ring)
     if (i < 2 || i > 11) continue
@@ -60,19 +79,31 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     const [y, w, d, , z = 0] = face[Math.round(v * (face.length - 1))]
     const phi = (u - 0.5) * Math.PI * 2
     const a = phi - 0.64 * Math.sin(phi)
+    // Paired sternocleidomastoid ridges sweep from the clavicles to
+    // behind each ear. Keep them continuous around the sides in profile.
+    const path = MathUtils.smoothstep(y, 1.433, 1.602)
+    const muscle =
+      0.0035 *
+      gauss(Math.abs(a) - (0.19 + 1.46 * path), 0.21) *
+      gauss(y - 1.51, 0.056)
     const x =
-      w *
+      (w + muscle) *
       Math.sin(a) *
       (1 +
         (wide ? 0.068 : -0.005) * gauss(y - 1.566, 0.032) +
         (wide ? 0.024 : 0.015) * gauss(y - 1.617, 0.018) -
         0.016 * gauss(y - 1.59, 0.016))
     const ax = Math.abs(x)
-    let depth = z + d * Math.cos(a)
+    let depth = z + (d + muscle) * Math.cos(a)
     let color = tone
     if (Math.cos(a) > 0) {
       const spot = (cx: number, cy: number, rx: number, ry: number) =>
         gauss(ax - cx, rx) * gauss(y - cy, ry)
+      depth +=
+        0.0035 * spot(0, 1.49, 0.012, 0.011) -
+        0.002 * spot(0.014, 1.487, 0.008, 0.018)
+      // Under the chin the jaw narrows more sharply than the nape.
+      depth -= 0.025 * Math.sin(a) ** 2 * gauss(y - 1.538, 0.021) * Math.cos(a)
       depth += 0.007 * spot(0.042, 1.618, 0.027, 0.023)
       depth -= 0.008 * spot(0.032, 1.644, 0.022, 0.01)
       depth += 0.005 * spot(0.031, 1.663, 0.023, 0.009)
@@ -101,7 +132,10 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     }
     if (x >= 0 && Math.cos(a) > 0)
       outline[Math.round(v * (face.length - 1))].push([x, y, depth])
-    return [[x, y, depth], 'head', color]
+    const chin = Math.max(0, Math.cos(a)) ** 4
+    const bone = neckWeight(y, a)
+    const height = y - 0.006 * chin * gauss(y - 1.535, 0.013)
+    return [[x, height, depth], bone, color]
   })
   // Fit small features to the sampled skin, even when detail changes.
   // Interpolate in the nasal and labial regions of the symmetric front.
@@ -122,21 +156,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     return z0 + ((z1 - z0) * (y - a)) / (b - a)
   }
   for (const s of [-1, 1]) {
-    skin.oval([s * 0.074, 1.623, 0], [0.014, 0.032, 0.019], 'head', k.tone)
-    skin.oval([s * 0.084, 1.625, 0.005], [0.0045, 0.018, 0.009], 'head', ear)
-    skin.cord(
-      [
-        [s * 0.085, 1.608, 0.004],
-        [s * 0.087, 1.623, -0.006],
-        [s * 0.085, 1.638, -0.009],
-        [s * 0.082, 1.649, 0.001],
-        [s * 0.084, 1.64, 0.01],
-        [s * 0.087, 1.627, 0.013],
-      ],
-      [0.001, 0.003, 0.004, 0.004, 0.003, 0.001],
-      'head',
-      k.tone,
-    )
+    pinna(skin, s, tone, ear, compact)
     // Inset nostril with a raised alar rim, shaded from the aperture out.
     skin.grid(10, 4, (u, v) => {
       const a = u * 2 * Math.PI
@@ -324,22 +344,85 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   hairstyle(hair, k, rings)
 }
 
+/** Ear shell in radial sections from concha to helix and back into
+ * the temporal bone. The forward tilt moves the lobe ahead of the rim. */
+function pinna(
+  skin: Surface,
+  s: number,
+  tone: Color,
+  ear: Color,
+  compact: boolean,
+) {
+  const profile = [
+    [0, 0.0795],
+    [0.26, 0.0805],
+    [0.4, 0.082],
+    [0.55, 0.0846],
+    [0.64, 0.083],
+    [0.74, 0.0815],
+    [0.81, 0.084],
+    [0.9, 0.0862],
+    [0.985, 0.082],
+    [1, 0.078],
+    [0.78, 0.068],
+  ]
+  const hollow = ear.clone().multiplyScalar(0.52)
+  const rim = tone.clone().multiplyScalar(1.08)
+  skin.grid(compact ? 14 : 20, profile.length - 1, (u, v) => {
+    const row = Math.round(v * (profile.length - 1))
+    const [r, x] = profile[row]
+    const a = u * 2 * Math.PI
+    const up = r * Math.cos(a),
+      front = -s * r * Math.sin(a)
+    const lobe = Math.max(0, -up) ** 3
+    const y = 1.623 + 0.031 * up - 0.002 * front
+    const z =
+      0.001 + 0.018 * front * (1 + 0.28 * up) - 0.006 * up + 0.002 * lobe
+    const across = x - 0.002 * front - 0.003 * lobe + 0.001 * up
+    const shade =
+      row === 0 ? hollow : row < 3 || row === 5 ? ear : row === 7 ? rim : tone
+    return [[s * across, y, z], 'head', shade.clone().lerp(tone, lobe)]
+  })
+  // Short fork of the antihelix and a small tragus in front of the bowl.
+  skin.cord(
+    [
+      [s * 0.081, 1.61, 0.001],
+      [s * 0.085, 1.62, -0.006],
+      [s * 0.085, 1.63, -0.006],
+      [s * 0.0835, 1.636, -0.003],
+      [s * 0.08, 1.637, 0.002],
+    ],
+    [0.00032, 0.0015, 0.0018, 0.0015, 0.00028],
+    'head',
+    tone,
+    6,
+  )
+  skin.oval([s * 0.081, 1.619, 0.011], [0.0034, 0.0054, 0.004], 'head', tone, 7)
+}
+
 /** Sample the same skull sections as skin, then add a tapered layer of hair.
  * An independently fitted ellipsoid can intersect at the occiput or temples. */
 function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
   const swept = k.shirt !== 0x116094
   const shade = new Color(k.hair).multiplyScalar(0.72)
   const shine = new Color(k.hair).multiplyScalar(1.8)
+  const stubble = new Color(k.hair).lerp(new Color(k.tone), 0.28)
   function strand(a: number, v: number): Point {
     const front = Math.cos(a),
       side = Math.sin(a)
     const fade = Math.abs(side) ** 8
-    const base =
+    const line =
       1.657 +
       (front > 0 ? 0.043 : 0.083) * front -
       0.022 * fade +
       0.004 * Math.sin(4 * a) +
-      0.0018 * Math.sin(21 * a)
+      0.0018 * Math.sin(21 * a) +
+      Math.max(front, 0) ** 3 *
+        (swept ? -0.011 * Math.sin(2 * a + 0.47) : 0.006 * Math.sin(3 * a)) +
+      0.004 * Math.max(-front, 0) ** 2
+    // Follow the upper rim so the hairline clears the hollow of the ear.
+    const earLine = 1.656 - 0.024 * ((front + 0.085) / 0.22) ** 2
+    const base = Math.max(line, earLine)
     const level = base + (1.766 - base) * v
     const index = rings.findIndex(([y]) => y >= level - 1e-7)
     const [y0, w0, d0, , z0 = 0] = rings[index - 1]
@@ -353,8 +436,14 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const comb = Math.cos(
       a * (hair.detail < 20 ? 13 : 23) - (swept ? 8 : -6) * v,
     )
-    const margin = (v === 0 ? -0.004 : lift + comb * 0.0014) * (1 - v ** 10)
     const tilt = (swept ? 0.021 : -0.008) * v * v
+    // Retain coverage on the trailing side of the part as the crown shifts.
+    const support = Math.max(0, -tilt * side - 0.01 * v * v * front)
+    const taper = MathUtils.smoothstep(v, 0, 0.18 - 0.098 * Math.max(0, front))
+    const margin =
+      (-0.0016 * (1 - taper) +
+        (lift + support * 0.56 + comb * 0.00064) * taper) *
+      (1 - v ** 10)
     return [
       side * (w0 + (w1 - w0) * t + margin) + tilt,
       level + loft * v ** 2,
@@ -365,40 +454,53 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     ]
   }
   const count = hair.detail * (hair.detail < 20 ? 2 : 3)
-  hair.grid(count, hair.detail < 20 ? 14 : 23, (u, v) => {
+  hair.grid(count, hair.detail < 20 ? 14 : 21, (u, v) => {
     const a = 2 * Math.PI * u
+    const p = strand(a, v)
     return [
-      strand(a, v),
-      'head',
-      v < 0.1
-        ? shade
+      p,
+      neckWeight(p[1], a),
+      v < 0.16
+        ? stubble.clone().lerp(shade, MathUtils.smoothstep(v, 0, 0.16))
         : Math.sin((hair.detail < 20 ? 13 : 31) * a - v * 7) > 0.7
           ? shine
           : k.hair,
     ]
   })
   hair.closeTop(count)
-  if (hair.detail < 20) return
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2
-    const path: Point[] = []
-    const radii: number[] = []
+  // Bow each lock over the crown and tuck both edges beneath the scalp.
+  // Vary its starting line, arc length and taper so the parting does not
+  // read as parallel round cords in replay.
+  const compact = hair.detail < 20
+  const locks = compact ? 32 : 77
+  for (let i = 0; i < locks; i++) {
+    const jitter = Math.sin(i * 71.39 + 1.7)
+    const azimuth = ((i + 0.26 * jitter) * 2 * Math.PI) / locks
     const bias = 0.5 + 0.5 * Math.sin(i * 43)
-    for (let j = 0; j <= 9; j++) {
-      const v = 0.018 + j * (0.103 + 0.004 * bias)
-      const angle =
-        a + (swept ? 0.51 : -0.22) * v + 0.019 * Math.sin(i * 45 + 7 * v)
-      path.push(strand(angle, v))
-      radii.push(
-        0.00012 + (0.002 + bias * 0.0025) * Math.sin((j / 9) * Math.PI) ** 0.6,
-      )
-    }
-    hair.cord(
-      path,
-      radii,
-      'head',
-      bias > 0.75 ? shine : bias < 0.3 ? shade : k.hair,
-      5,
-    )
+    const length = (compact ? 0.56 : 0.66) + 0.26 * bias
+    const root = 0.025 + 0.049 * (0.5 + 0.5 * Math.cos(i * 29))
+    const sweep = (swept ? 0.51 : -0.26) * (0.82 + 0.16 * jitter)
+    const pigment = new Color(k.hair).multiplyScalar(0.68 + 1.04 * bias)
+    hair.lock(compact ? 2 : 4, compact ? 6 : 9, (u, t) => {
+      const v = root + length * t
+      const ridge = Math.sin(t * Math.PI) ** 0.52
+      const width =
+        (0.24 + 0.76 * ridge) * (0.7 + 0.22 * bias) * ((Math.PI * 2) / locks)
+      const a =
+        azimuth +
+        sweep * v +
+        0.032 * Math.sin(i * 45 + 6 * v) +
+        (u - 0.5) * width
+      const p = strand(a, v)
+      const bump =
+        (0.0017 + 0.0018 * bias) * Math.sin(u * Math.PI) * ridge - 0.00072
+      p[0] += bump * Math.sin(a) * (1 - v * v)
+      p[1] += bump * v * v
+      p[2] += bump * Math.cos(a) * (1 - v * v)
+      const shade = pigment
+        .clone()
+        .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
+      return [p, neckWeight(p[1], a), shade]
+    })
   }
 }

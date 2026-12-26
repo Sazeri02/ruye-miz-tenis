@@ -97,3 +97,36 @@ it('preserves grounded cadence when acceleration disproves a requested flight', 
   }
   expect(contacts(true)).toEqual(contacts(false))
 })
+
+it('does not alternate onto the opposite foot when both are about to settle', () => {
+  function trial(brake: boolean) {
+    const gait = new Gait()
+    let x = 0
+    const ticks = []
+    for (let i = 0; i <= 84; i++) {
+      x += (i < 73 || !brake ? 0.8 : Math.max(0, 0.8 - 0.09 * (i - 72))) / HZ
+      if (gait.observe(i, { x, y: 0, z: 2 }, true)) ticks.push(i)
+    }
+    return ticks
+  }
+  expect(trial(false)).toEqual([75])
+  expect(trial(true)).toEqual([])
+})
+
+it('blends adhesion through the crossover threshold and retains hard braking', () => {
+  const grip = (speed: number, braking = false) => {
+    const gait = new Gait()
+    let x = 0
+    for (let tick = 0; tick < HZ; tick++) {
+      if (braking && tick >= 45) speed = Math.max(0, speed - 14 / HZ)
+      x += speed / HZ
+      const hit = gait.observe(tick, { x, y: 0, z: 2 }, true)
+      if (hit) return hit.slip
+    }
+    throw Error('No landing')
+  }
+  expect(grip(1)).toBe(0)
+  expect(grip(3.7)).toBe(1)
+  expect(grip(2.76) - grip(2.74)).toBeLessThan(0.03)
+  expect(grip(2.5, true)).toBeGreaterThan(grip(2.5))
+})

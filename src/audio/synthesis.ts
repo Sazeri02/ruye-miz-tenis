@@ -185,7 +185,18 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
       break;
     }
     case 'net':
-      mode(out, 178 + random() * 18, 0.024, 0.29);
+      // The bound top edge carries a taut snap and a short shell tick.
+      // Match the low panel mode to the mesh layer for intermediate hits.
+      if (hard) {
+        mode(out, 178 + random() * 18, 0.012, 0.13);
+        mode(out, 745 + random() * 60, 0.0081, 0.28);
+        mode(out, 1630 + random() * 70, 0.0055, 0.24, 0.00022);
+        mode(out, 3220 + random() * 80, 0.0029, 0.41);
+        burst(out, random, 0, 0.0026, 0.81, 0.25);
+        burst(out, random, 0.0036, 0.0046, 0.27, 0.17);
+        break;
+      }
+      mode(out, 178 + random() * 18, 0.0145, 0.29);
       mode(out, 566, 0.008, 0.22);
       for (let i = 0; i < 6; i++) {
         burst(out, random, i * (0.006 + random() * 0.002), 0.003, 0.52 / (1 + i), 0.16);
@@ -260,7 +271,7 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
 }
 
 export function clipKey(cue: Cue, hard: boolean, variation: number) {
-  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe'
+  const layers = cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe' || cue === 'net'
   return cue + (layers && hard ? '+' : '') + variation
 }
 
@@ -275,4 +286,22 @@ export function renderBank() {
     }
   }
   return bank
+}
+
+// The two net layers share a panel mode but have different spectra and
+// envelope durations. Match the energy of the actual sum to its mesh seed.
+// Leave depth and striking force to the event fader. Its maximum gain is
+// below 0.5, allowing a short-term peak above unity inside the voice.
+export function blendNet(mesh: Float32Array, tape: Float32Array, amount: number, out: Float32Array) {
+  let reference = 0
+  let energy = 0
+  for (let i = 0; i < out.length; i++) {
+    const v = mesh[i] + amount * (tape[i] - mesh[i])
+    out[i] = v
+    reference += mesh[i] ** 2
+    energy += v * v
+  }
+  if (energy === 0) return
+  const scale = Math.min(2.1, Math.sqrt(reference / energy))
+  for (let i = 0; i < out.length; i++) out[i] *= scale
 }

@@ -3,7 +3,7 @@ import { HZ, type Snapshot } from '../contracts'
 
 // Keep a bind pose so seeking, pausing and restarting a match never accumulate
 // drift. The supported compact path has no close-up heads and skips these writes.
-export function bindAudience(root: Group, locks: Map<number, number>) {
+export function bindAudience(root: Group, locks: Map<number, number>, scalps: number[]) {
   const heads = root.getObjectByName('crowd-heads') as InstancedMesh | undefined
   if (!heads) return
   const hair = root.getObjectByName('fabric-hair') as InstancedMesh
@@ -40,7 +40,7 @@ export function bindAudience(root: Group, locks: Map<number, number>) {
       rotation.setPosition(x - offset.x, y - offset.y, z - offset.z)
       const lock = locks.get(i)
       for (let layer = 0; layer < (lock === undefined ? 2 : 3); layer++) {
-        const index = layer === 2 ? lock! : i
+        const index = layer === 2 ? lock! : layer === 1 ? scalps[i]! : i
         pose.fromArray(rest[layer]!, 16 * index)
         layers[layer]!.setMatrixAt(index, pose.premultiply(rotation))
       }

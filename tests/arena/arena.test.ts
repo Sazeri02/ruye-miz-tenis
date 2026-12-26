@@ -1,8 +1,9 @@
+import { applyInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
 import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
-import { type MeshStandardMaterial, type DataTexture } from 'three'
+import { MeshStandardMaterial, type DataTexture } from 'three'
 import { createModule, type ArenaOptions } from '../../src/arena'
 import { TABLE, type StudioEvent, type Snapshot, type StudioContext } from '../../src/contracts'
 
@@ -127,6 +128,11 @@ describe('tournament venue', () => {
     const { arena, batch } = mount()
     for (const name of ['crowd-heads', 'gallery-heads', 'face-head']) {
       const geometry = batch(name).geometry
+      if (name === 'crowd-heads') {
+        expect(geometry.index!.count / 3).toBeLessThanOrEqual(172)
+        const used = new Set(geometry.index!.array)
+        expect(used.size).toBe(geometry.attributes.position.count)
+      }
       const normal = geometry.getAttribute('normal')
       expect(normal.count).toBe(geometry.getAttribute('color').count)
       for (let i = 0; i < normal.count; i++) {
@@ -314,10 +320,54 @@ describe('tournament venue', () => {
       expect(bounds(name).max.y).toBeCloseTo(TABLE.height + TABLE.netHeight, 6)
       expect(bounds(name).getCenter(new Vector3()).z).toBeCloseTo(0, 6)
     }
+    const tape = bounds('net-tape')
+    expect(tape.getSize(new Vector3()).y).toBeCloseTo(0.015, 6)
+    expect(tape.getSize(new Vector3()).z).toBeCloseTo(0.00318, 6)
     const posts = bounds('net-posts')
     expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
     expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)
+    // The arms and collars share instanced batches with other fittings.
+    function members(name: string, width: number) {
+      const group = batch(name)
+      group.geometry.computeBoundingBox()
+      const box = new Box3()
+      const m = new Matrix4()
+      let n = 0
+      for (let i = 0; i < group.count; i++) {
+        group.getMatrixAt(i, m)
+        if (Math.abs(new Vector3().setFromMatrixScale(m).x - width) < 1e-5) {
+          n++
+          box.union(group.geometry.boundingBox!.clone().applyMatrix4(m))
+        }
+      }
+      expect(n).toBe(2)
+      return box
+    }
+    expect(batch('net-posts').count).toBe(6)
+    const collar = members('net-posts', 0.027),
+      arm = members('lacquer-block', 0.1775)
+    expect(collar.max.y - arm.min.y).toBeCloseTo(0.001, 6)
+    for (const box of [arm, collar]) {
+      expect(box.max.x).toBeCloseTo(posts.max.x, 6)
+      expect(box.min.x).toBeCloseTo(posts.min.x, 6)
+    }
     expect(batch('net-threads').count).toBe(205)
+  })
+
+  it('fits the helical tooth roots inside both adjusters and the exposed lower shaft', () => {
+    const { batch, bounds, arena } = mount()
+    const thread = batch('alloy-screw')
+    expect(thread.count).toBe(2)
+    expect(thread.geometry.index?.count).toBe(14 * 10 * 4 * 3)
+    const box = bounds('alloy-screw')
+    expect(box.min.y).toBeGreaterThan(TABLE.height - 0.092 + 0.0065)
+    expect(box.max.y).toBeLessThan(TABLE.height - 0.061)
+    const v = thread.geometry.attributes.position
+    for (let i = 0; i < v.count; i += 4) {
+      expect(Math.hypot(v.getX(i), v.getZ(i))).toBeLessThan(0.004)
+      expect(Math.hypot(v.getX(i + 1), v.getZ(i + 1))).toBeGreaterThan(0.0045)
+    }
+    arena.dispose!()
   })
 
   it('leaves international floor clearance inside dark boards', () => {
@@ -387,6 +437,88 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('closes both ends of the bent legs with a smooth knee and a flat sole', () => {
+    const { batch, arena } = mount()
+    const mesh = batch('fabric-leg')
+    const index = mesh.geometry.index!
+    const edges = new Map<string, number>()
+    expect(index.count / 3).toBeLessThanOrEqual(46)
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = index.getX(i + j),
+          b = index.getX(i + ((j + 1) % 3))
+        const key = Math.min(a, b) + '/' + Math.max(a, b)
+        edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
+      }
+    }
+    expect([...edges.values()].every((n) => n === 0)).toBe(true)
+    const p = mesh.geometry.attributes.position,
+      n = mesh.geometry.attributes.normal
+    for (let i = 0; i < 5; i++) expect(p.getY(i)).toBeCloseTo(0.003, 5)
+    expect(n.getY(15)).toBeGreaterThan(0.3)
+    expect(n.getZ(15)).toBeGreaterThan(0.3)
+    arena.dispose!()
+  })
+
+  it('closes the hand and elbow on both compact spectator forearms', () => {
+    const { batch, arena } = mount(640)
+    const arms = batch('fabric-forearm')
+    expect(arms.count).toBe(2 * batch('gallery-heads').count)
+    expect(arms.geometry.index!.count / 3).toBeLessThanOrEqual(18)
+    const n = arms.geometry.attributes.normal
+    expect(n.getY(0)).toBeLessThan(0)
+    expect(n.getY(9)).toBeGreaterThan(0.95)
+    arena.dispose!()
+  })
+  it('seats all compact elbows at their own rotated sleeve centre', () => {
+    const { batch, arena } = mount(640)
+    const jackets = batch('wardrobe-jacket'),
+      arms = batch('fabric-forearm')
+    const joint = new Vector3(),
+      m = new Matrix4(),
+      elbow = new Vector3()
+    const pos = jackets.geometry.attributes.position
+    let maxGap = 0
+    for (let i = 0; i < arms.count; i++) {
+      jackets.getMatrixAt(Math.floor(i / 2), m)
+      joint.set(0, 0, 0)
+      for (let j = 0; j < 3; j++) joint.add(new Vector3().fromBufferAttribute(pos, 18 + 6 * (i % 2) + j))
+      joint.multiplyScalar(1 / 3).applyMatrix4(m)
+      arms.getMatrixAt(i, m)
+      elbow.set(0, -0.5, 0).applyMatrix4(m)
+      maxGap = Math.max(maxGap, joint.distanceTo(elbow))
+    }
+    expect(maxGap).toBeLessThan(0.00001)
+    arena.dispose!()
+  })
+  it('keeps compact necks below the shirt opening and the brow under the scalp', () => {
+    const { batch, arena } = mount(640)
+    const heads = batch('gallery-heads'),
+      jackets = batch('wardrobe-jacket'),
+      caps = batch('fabric-hair')
+    const m = new Matrix4(),
+      relative = new Matrix4(),
+      pos = new Vector3()
+    const skull = heads.geometry.attributes.position
+    let gap = -Infinity,
+      overlap = Infinity
+    for (let i = 0; i < heads.count; i++) {
+      heads.getMatrixAt(i, m)
+      jackets.getMatrixAt(i, relative)
+      relative.invert().multiply(m)
+      for (let j = 0; j < 4; j++) {
+        pos.fromBufferAttribute(skull, j).applyMatrix4(relative)
+        gap = Math.max(gap, pos.y - 0.45)
+      }
+      caps.getMatrixAt(i, relative)
+      relative.invert().multiply(m)
+      pos.fromBufferAttribute(skull, 16).applyMatrix4(relative)
+      overlap = Math.min(overlap, pos.y)
+    }
+    expect(gap).toBeLessThan(0)
+    expect(overlap).toBeGreaterThan(0)
+    arena.dispose!()
+  })
   it('preserves occupancy and cuts the triangle count on small screens', () => {
     const desktop = mount(),
       phone = mount(400)
@@ -436,15 +568,95 @@ describe('tournament venue', () => {
     expect(lit()).toEqual([0, 6, 0, 6])
   })
 
+  it('keeps the single matte side print contained and clear of the table', () => {
+    expect(sideMark.width * sideMark.height).toBeLessThan(2.5)
+    expect(sideMark.x - sideMark.height / 2).toBeGreaterThan(TABLE.width / 2)
+    const mat = new MeshStandardMaterial()
+    const { width, height, data } = applyInk(mat, 8.55, 15.55).image
+    const at = (u: number, v: number) =>
+      data[Math.floor(width * (u / 1.84 + 0.5)) + width * Math.floor(height * (v / 0.69 + 0.5))]
+    expect(at(-0.753, 0)).toBe(138)
+    for (const sign of [-1, 1]) {
+      expect(at(0.89 * sign, 0)).toBe(255)
+      expect(at(0, 0.28 * sign)).toBe(255)
+    }
+    mat.dispose()
+  })
+  it('keeps ink coverage local, monochrome and disposable', () => {
+    const mat = new MeshStandardMaterial()
+    const ink = applyInk(mat, 8.55, 15.55)
+    const { width, height, data } = ink.image
+    expect(data.byteLength).toBe(24576)
+    for (let y = 0; y < height; y++) {
+      expect(data[y * width]).toBe(255)
+      expect(data[(y + 1) * width - 1]).toBe(255)
+    }
+    const release = vi.spyOn(ink, 'dispose')
+    mat.dispose()
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('wears the two footwork zones symmetrically and keeps a matte response', () => {
+    const { arena, batch } = mount()
+    const mat = batch('floor').material as MeshStandardMaterial
+    const map = mat.map as DataTexture
+    const { width, height, data } = map.image
+    const at = (x: number, z: number) =>
+      data[
+        1 + 2 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))
+      ]
+    expect(data.byteLength).toBe(1024 * 1024)
+    expect(mat.transparent).toBe(false)
+    let duplicates = 0
+    for (let i = 1; i < 150 * width * 2; i += 2) if (data[i] === data[i + 128 * width * 2]) duplicates++
+    expect(duplicates).toBeLessThan(150 * width * 0.04)
+    for (const side of [-1, 1]) {
+      expect(at(0, side * 2.25)).toBeLessThan(at(0, side * 4) - 40)
+      expect(at(2.5, side * 2.25)).toBeGreaterThan(110)
+    }
+    let lo = 255,
+      hi = 0
+    for (let i = 1; i < data.length; i += 2) {
+      lo = Math.min(lo, data[i])
+      hi = Math.max(hi, data[i])
+    }
+    expect(mat.roughness + (lo / 255 - 0.6) * 0.166).toBeGreaterThan(0.55)
+    expect(mat.roughness + (hi / 255 - 0.6) * 0.166).toBeLessThan(0.67)
+    arena.dispose!()
+  })
+
   it('grounds the feet and releases the procedural map on teardown', () => {
     const { arena, batch } = mount()
     const mat = batch('floor').material as MeshStandardMaterial
     const map = mat.map as DataTexture
     const { width, height, data } = map.image
     const at = (x: number, z: number) =>
-      data[4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
+      data[2 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
     for (const x of [-0.522, 0.522]) for (const z of [-0.745, 0.745]) expect(at(x, z)).toBeLessThan(80)
     expect(at(2, 3)).toBeGreaterThan(210)
+    // Screen-side desk and player towel stations must remain asymmetric.
+    for (const s of [-1, 1]) {
+      expect(at(-3.514, s * 0.431)).toBeLessThan(110)
+      expect(at(3.643, s * 1.069)).toBeLessThan(135)
+      expect(at(-3.643, s * 1.069)).toBeGreaterThan(180)
+    }
+    expect(at(-3.5, 0)).toBeLessThan(at(3.5, 0) - 45)
+    // Average a length away from the table and the boundary.
+    const column = (x: number) => {
+      let sum = 0
+      for (let i = 0; i < 80; i++) sum += at(x, 4 + i * 0.02)
+      return sum / 80
+    }
+    for (const x of [-2.52, -0.84, 0.84, 2.52]) {
+      expect(column(x)).toBeLessThan(Math.min(column(x - 0.055), column(x + 0.055)) - 10)
+    }
+    expect(column(0)).toBeGreaterThan(238)
+    // Quantising highlights must never wrap to black at the weld shoulders.
+    let minimum = 255
+    for (let i = 0; i < width; i++)
+      for (let j = Math.floor(height * 0.7); j < Math.floor(height * 0.85); j++)
+        minimum = Math.min(minimum, data[2 * (j * width + i)]!)
+    expect(minimum).toBeGreaterThan(120)
     const release = vi.spyOn(map, 'dispose')
     arena.dispose!()
     expect(release).toHaveBeenCalledTimes(1)
@@ -454,7 +666,8 @@ describe('tournament venue', () => {
     const { arena, batch } = mount()
     const heads = batch('crowd-heads').instanceMatrix
     const hair = batch('fabric-hair').instanceMatrix
-    const rear = hair.array.slice(-16)
+    const rest = hair.array.slice()
+    expect(hair.count).toBe(heads.count + batch('gallery-heads').count)
     const set = (tick: number, z: number) =>
       arena.frame!(
         { tick, phase: 'rally', score: [0, 0], ball: { position: { x: 0.06, y: 1, z } } } as Snapshot,
@@ -470,7 +683,47 @@ describe('tournament venue', () => {
     expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
     set(100, 1.5)
     expect(heads.array.every((v, i) => v === first[i])).toBe(true)
-    expect(hair.array.slice(-16)).not.toEqual(rear)
+    let moved = 0
+    for (let i = 0; i < hair.count; i++) {
+      if (hair.array[i * 16 + 12] !== rest[i * 16 + 12] || hair.array[i * 16 + 14] !== rest[i * 16 + 14])
+        moved++
+    }
+    expect(moved).toBe(heads.count)
+    expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
+  })
+
+  it('rotates joined gallery hands at fixed elbows and cancels them on rewind', () => {
+    const { arena, batch } = mount(640)
+    const arms = batch('fabric-forearm')
+    const state = { score: [0, 1], tick: 324, phase: 'point' } as Snapshot
+    const frame = (tick: number) => arena.frame!({ ...state, tick }, 1 / 60, 0)
+    const rest = arms.instanceMatrix.array.slice()
+    arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+    frame(324)
+    const pose = arms.instanceMatrix.array.slice(),
+      version = arms.instanceMatrix.version
+    frame(325)
+    expect(arms.instanceMatrix.version).toBe(version)
+    const m = new Matrix4(),
+      a = new Vector3(),
+      b = new Vector3()
+    let drift = 0,
+      moving = 0
+    for (let i = 0; i < arms.count; i++) {
+      arms.getMatrixAt(i, m)
+      a.set(0, -0.5, 0).applyMatrix4(m)
+      b.set(0, -0.5, 0).applyMatrix4(m.fromArray(rest, i * 16))
+      drift = Math.max(drift, a.distanceTo(b))
+      if (Math.abs(rest[i * 16 + 13]! - pose[i * 16 + 13]!) > 0.0001) moving++
+    }
+    expect(drift).toBeLessThan(0.00001)
+    expect(moving).toBeGreaterThan(250)
+    frame(110)
+    expect(arms.instanceMatrix.array.every((n, i) => n === rest[i])).toBe(true)
+    arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+    frame(324)
+    expect(arms.instanceMatrix.array.every((n, i) => n === pose[i])).toBe(true)
+    arena.dispose!()
   })
 
   it('rotates applause at fixed elbows and returns to rest on the next rally', () => {

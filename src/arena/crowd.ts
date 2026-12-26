@@ -1,7 +1,7 @@
 import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BufferGeometry, Color, Float32BufferAttribute, Euler, Vector3 } from 'three'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 import { forEachSeat } from './stands'
@@ -40,8 +40,8 @@ export function head() {
       [-0.137, 0.451, 0.46, 0.058],
       [-0.022, 0.49, 0.456, 0.029],
       [0.044, 0.491, 0.468, 0.023],
-      [0.139, 0.492, 0.499, 0.011],
-      [0.365, 0.371, 0.377, -0.008],
+      [0.139, 0.442, 0.464, 0.011],
+      [0.35, 0.321, 0.341, -0.008],
     ],
     12,
   )
@@ -80,19 +80,37 @@ export function head() {
     position.setXYZ(i, rx * Math.sin(a), position.getY(i), z + relief)
     colors.set([tone, row === 2 && u <= 1 ? tone * 0.849 : tone, tone], i * 3)
   }
-  mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  return faceDetails(mesh, false)
+  // The eye, nostril and lip stations need full resolution only at the
+  // front of the face. Collapse the corresponding rows behind the ears
+  // and discard the degenerate triangles before generating normals.
+  const compact = new BufferGeometry()
+  const xyz: number[] = [],
+    rgb: number[] = [],
+    triangles: number[] = []
+  const remap: number[] = []
+  for (let i = 0; i < position.count; i++) {
+    const row = Math.floor(i / 12),
+      column = i % 12
+    if (column >= 4 && column <= 8 && (row === 2 || row === 4 || row === 5)) {
+      remap.push(remap[i - 12]!)
+    } else {
+      remap.push(xyz.length / 3)
+      xyz.push(position.getX(i), position.getY(i), position.getZ(i))
+      rgb.push(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!)
+    }
+  }
+  const index = mesh.index!
+  for (let i = 0; i < index.count; i += 3) {
+    const a = remap[index.getX(i)]!,
+      b = remap[index.getX(i + 1)]!,
+      c = remap[index.getX(i + 2)]!
+    if (a !== b && b !== c && a !== c) triangles.push(a, b, c)
+  }
+  compact.setIndex(triangles)
+  compact.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  compact.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+  return faceDetails(compact)
 }
-// At match distance, spend the same 20 triangles as the original
-// icosahedron on two rings at the cheek and brow. Include a tapered chin,
-// a forehead and a neck-facing lower pole. Smooth normals remove facets.
-export function galleryHead() {
-  return faceDetails(
-    roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.51, 0.5, 0], [0.5, -0.02]),
-    true,
-  )
-}
-
 // Both pivots stay at ±0.5. The domes extend a little past them so the
 // elbow remains joined even at the maximum applause angle.
 export function roundedLimb() {
@@ -126,12 +144,41 @@ function roundedProfile(
   return geometry
 }
 
+// Two enclosed ends avoid a hollow tube at the elbow or the hand.
+// The palm broadens after the narrow wrist and turns towards the lap.
+export function galleryArm() {
+  const xyz: number[] = [],
+    indices: number[] = [0, 2, 1]
+  for (const [y, r, z] of [
+    [-0.56, 0.58, 0],
+    [0.23, 0.37, 0],
+    [0.44, 0.46, 0.06],
+  ] as const) {
+    const first = xyz.length / 3
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3,
+        j = first + i,
+        k = first + ((i + 1) % 3)
+      xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
+      if (first > 0) indices.push(j - 3, k - 3, j, k - 3, k, j)
+      if (first === 6) indices.push(j, k, 9)
+    }
+  }
+  xyz.push(0, 0.61, 0.135)
+  const arm = new BufferGeometry()
+  arm.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  arm.setIndex(indices)
+  arm.computeVertexNormals()
+  return arm
+}
+// Match the forearm joint to the exact centre of the jacket cuff.
+const cuff = (s: number): Point => [s * 0.425, -0.026, 0.197]
 export function galleryJacket() {
   const mesh = profile(
     [
-      [-0.5, 0.42, 0.48, 0.07],
-      [0.32, 0.5, 0.46, 0],
-      [0.476, 0.244, 0.277, 0],
+      [-0.5, 0.369, 0.402, 0.04],
+      [0.32, 0.418, 0.423, 0],
+      [0.476, 0.166, 0.237, 0],
     ],
     6,
   )
@@ -141,23 +188,65 @@ export function galleryJacket() {
     if (i >= 6 && i < 12) pos.setY(i, 0.36 - 0.19 * Math.abs(pos.getX(i)))
     if (i >= 12) pos.setY(i, 0.49 - 0.14 * Math.abs(pos.getX(i)))
   }
+  // Keep both short sleeves in the garment batch. The inside point of
+  // the shoulder triangle sits inside the torso.
+  const xyz = Array.from(pos.array),
+    indices = Array.from(mesh.index!.array)
+  for (const sign of [-1, 1]) {
+    const [x, y, z] = cuff(sign)
+    const first = xyz.length / 3
+    for (const [cx, cy, cz, rx, rz] of [
+      [x, y, z, 0.183, 0.234],
+      [0.302 * sign, 0.302, 0.017, 0.211, 0.279],
+    ] as const) {
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * Math.PI) / 3 + (sign * Math.PI) / 6
+        xyz.push(cx + rx * Math.sin(a), cy - 0.023 * sign * Math.sin(a), cz + rz * Math.cos(a))
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = first + i,
+        b = first + ((i + 1) % 3)
+      indices.push(a, b, a + 3, b, b + 3, a + 3)
+    }
+    indices.push(first, first + 2, first + 1, first + 3, first + 4, first + 5)
+  }
+  mesh.setIndex(indices)
+  mesh.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  mesh.deleteAttribute('normal')
   mesh.computeVertexNormals()
   return mesh
 }
 
+// Sweep from the court surface towards the hip. Turning the section at
+// the knee avoids folding a vertical cylinder back across itself.
 export function trouserLeg() {
-  return profile(
-    [
-      [0.004, 0.056, 0.107, 0.365],
-      [0.09, 0.056, 0.125, 0.365],
-      [0.099, 0.052, 0.06, 0.312],
-      [0.411, 0.068, 0.074, 0.319],
-      [0.428, 0.08, 0.224, 0.166],
-      [0.526, 0.075, 0.231, 0.156],
-      [0.551, 0.061, 0.191, 0.125],
-    ],
-    5,
-  )
+  const rings = [
+    // Height, depth, horizontal radius, vertical and depth components of the forward radius.
+    [0.003, 0.366, 0.061, 0, 0.137],
+    [0.084, 0.349, 0.061, -0.033, 0.123],
+    [0.126, 0.316, 0.055, 0, 0.065],
+    [0.466, 0.316, 0.077, 0.065, 0.086],
+    [0.489, 0.015, 0.092, 0.068, 0],
+  ] as const
+  const xyz: number[] = [],
+    faces: number[] = []
+  for (const [height, z, rx, ry, rz] of rings) {
+    const first = xyz.length / 3
+    for (let i = 0; i < 5; i++) {
+      const angle = Math.PI * 0.4 * i
+      xyz.push(rx * Math.sin(angle), height + ry * Math.cos(angle), z + rz * Math.cos(angle))
+      const j = first + i,
+        k = first + ((i + 1) % 5)
+      if (first) faces.push(j - 5, k - 5, j, k - 5, k, j)
+    }
+  }
+  for (let j = 1; j < 4; j++) faces.push(0, j + 1, j, 20, 20 + j, 21 + j)
+  const leg = new BufferGeometry()
+  leg.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  leg.setIndex(faces)
+  leg.computeVertexNormals()
+  return leg
 }
 export function shirt() {
   return profile([
@@ -168,13 +257,34 @@ export function shirt() {
     [0.5, 0.15, 0.24, 0],
   ])
 }
+// The lower contour descends from the brow to the nape. The asymmetric
+// parting has its own station above the brow and rejoins the crown.
 export function hair() {
-  return profile([
-    [-0.39, 0.35, 0.238, -0.24],
-    [0.07, 0.51, 0.53, 0],
-    [0.41, 0.42, 0.45, 0.02],
-    [0.535, 0.01, 0.01, 0],
-  ])
+  const xyz: number[] = [],
+    indices: number[] = []
+  const contour = [
+    [0.351, 0.019, 0.401],
+    [0.521, -0.169, -0.015],
+    [0.268, -0.376, -0.42],
+    [-0.268, -0.376, -0.42],
+    [-0.521, -0.169, -0.015],
+    [-0.351, 0.032, 0.401],
+  ] as const
+  for (const [x, y, z] of contour) xyz.push(x, y, z)
+  for (const [x, y, z] of contour) xyz.push(x * 0.902, 0.335 + 0.24 * y + 0.033 * x, z * 1.037 - 0.012)
+  xyz.push(0.063, 0.448, -0.021, -0.046, 0.003, 0.506)
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6
+    if (i === 5) indices.push(5, 13, 11, 13, 6, 11, 13, 0, 6)
+    else indices.push(i, j, i + 6, j, j + 6, i + 6)
+    indices.push(i + 6, j + 6, 12)
+  }
+  for (let i = 0; i < 5; i++) indices.push(13, i + 1, i)
+  const cut = new BufferGeometry()
+  cut.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  cut.setIndex(indices)
+  cut.computeVertexNormals()
+  return cut
 }
 
 const skin = [0x734b39, 0x915c45, 0xbc8261, 0xb17856, 0xd89a74, 0xcf997c, 0xa67256]
@@ -187,8 +297,10 @@ const clothes = [
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
-  const arms: Arm[] = []
+  const arms: Arm[] = [],
+    gallery: Arm[] = []
   const locks = new Map<number, number>()
+  const scalps: number[] = []
   let seed = 911
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -237,19 +349,15 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       const sweep = 0.196 * part
       // At broadcast size rear faces occupy only a few pixels. Use a
       // continuous shoulder profile, bent lower-body mesh and overlapping
-      // closed head volumes there. Preserve the deterministic seating map.
+      // head and neck volumes there. Preserve the deterministic seating map.
       if (!detailed) {
-        p.solid(
-          'jacket',
-          'wardrobe',
-          tee,
-          [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228],
-          [width + 0.094, height + 0.086, 0.31],
-          [lean, yaw * 0.34, 0],
-        )
-        p.solid(
+        const centre: Point = [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228]
+        const size: Point = [width + 0.094, height + 0.086, 0.31]
+        const rotation: Point = [lean, yaw * 0.34, 0]
+        p.solid('jacket', 'wardrobe', tee, centre, size, rotation)
+        const actor = p.solid(
           'gallery',
-          'face',
+          'complexion',
           face,
           [chinX, crest - 0.018, chinZ + 0.014],
           [0.182 + 0.014 * Math.cos(x * 5), 0.257, 0.211],
@@ -257,23 +365,33 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           'gallery-heads',
         )
         p.solid(
-          'oval',
+          'hair',
           'fabric',
           cut,
-          [chinX - 0.012 * Math.sin(yaw), crest + 0.048 + fringe * 0.37, chinZ - 0.013 * Math.cos(yaw)],
-          [0.21 + 0.01 * part, crown, 0.238],
-          [tilt - 0.31, yaw, sweep],
+          [chinX, crest + 0.026 + fringe * 0.4, chinZ + 0.014],
+          [0.198 + 0.008 * part, crown, 0.227],
+          [tilt - 0.054, yaw, sweep * 0.7],
         )
         for (const s of [-1, 1]) {
-          p.span(
+          const angle = Math.cos(2 * x + side + row)
+          const forearm = p.span(
             'fabric',
-            together ? tee : face,
-            [x + s * width * 0.443, shoulder - 0.274, z + 0.049 + lean * 0.19],
-            [x + s * 0.033, together ? shoulder - 0.165 : y + 0.57, z + 0.21],
-            0.077,
-            0.084,
-            'wire',
+            face,
+            new Vector3(...cuff(s))
+              .multiply(new Vector3(...size))
+              .applyEuler(new Euler(...rotation))
+              .add(new Vector3(...centre))
+              .toArray(),
+            [
+              x + s * (together ? 0.027 : 0.097 + 0.047 * angle),
+              together ? shoulder - 0.167 + 0.038 * angle : y + 0.58,
+              z + 0.235 + 0.028 * angle,
+            ],
+            0.105,
+            0.102,
+            'forearm',
           )
+          if (together) gallery.push({ actor, forearm, sign: s, side })
         }
         p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])
         return
@@ -295,13 +413,15 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         [tilt, yaw, 0],
         'crowd-heads',
       )
-      p.solid(
-        'hair',
-        'fabric',
-        cut,
-        [chinX - 0.008 * part, crest + 0.032 + 0.42 * fringe, chinZ - 0.008],
-        [0.192 + 0.008 * Math.sin(x * z * 4.71), crown, 0.228],
-        [tilt - 0.173 + 5 * fringe, yaw + 0.48 * sweep, sweep],
+      scalps.push(
+        p.solid(
+          'hair',
+          'fabric',
+          cut,
+          [chinX - 0.002 * part, crest + 0.032 + 0.34 * fringe, chinZ - 0.003],
+          [0.192 + 0.005 * Math.sin(x * z * 4.71), crown, 0.228],
+          [tilt - 0.068 + 4 * fringe, yaw + 0.48 * sweep, sweep],
+        ),
       )
       p.solid(
         'limb',
@@ -364,5 +484,5 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       }
     })
   })
-  return { locks, arms }
+  return { locks, arms, scalps, gallery }
 }

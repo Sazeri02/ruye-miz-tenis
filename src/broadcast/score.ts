@@ -24,7 +24,9 @@ export function observeScore({ root, canvas }: StudioContext) {
   let rect: ScoreRect | undefined
   let titleBottom = 0
   let observer: ResizeObserver | undefined
+  let readLayout: (() => void) | undefined
   function connect() {
+    readLayout = undefined
     observer?.disconnect()
     rect = undefined
     titleBottom = 0
@@ -49,6 +51,7 @@ export function observeScore({ root, canvas }: StudioContext) {
         right: (panel.right - viewport.left) / viewport.width,
       }
     }
+    readLayout = measure
     observer = new ResizeObserver(measure)
     observer.observe(board)
     if (title) observer.observe(title)
@@ -57,9 +60,12 @@ export function observeScore({ root, canvas }: StudioContext) {
   }
   return {
     connect,
+    // UI events run before the upcoming frame, but the ResizeObserver
+    // callback can land after the camera has already been set for it.
+    refresh() { readLayout?.() },
     get rect() { return rect },
     get titleBottom() { return titleBottom },
-    dispose() { observer?.disconnect() },
+    dispose() { observer?.disconnect(); readLayout = undefined },
   }
 }
 
