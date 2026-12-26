@@ -80,3 +80,15 @@ WebGL contact, lead-in, follow and portrait views. 15 tests and type checks
 passed, including shuffled seeks through a 14 m/s synthetic return on
 three aspect ratios. Next, improve winner framing and prevent cuts on
 short stoppages.
+
+## Iteration 6 · Winner composition
+
+The initial winner view centred the body with excessive headroom and
+the distance-compensated FOV concealed the push-in. Offset the target
+toward play, protect the crown and change the crop over 2.5 seconds.
+Chromium WebGL checks of both ends, portrait and the completed push
+showed an inward-looking composition. At 640×360 the far proxy's top
+edge moved from about row 94 initially to 71 on cut and 61 after push.
+17 tests and the production frontend build passed. Tests verify more
+than 7% subject growth and cancellation for restarts during the hold.
+Next, verify the camera on the integrated scene when available.

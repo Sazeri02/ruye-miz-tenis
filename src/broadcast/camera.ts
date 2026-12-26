@@ -90,9 +90,14 @@ export class BroadcastRig {
       }
       case 'reaction': {
         const push = MathUtils.smoothstep(cue.elapsed, 0, 2.5)
-        eye.set(side * (4.7 - push * 0.34), 1.48, 0)
-        aim.set(cue.player.x, cue.player.y + 1.44, cue.player.z)
-        fov = MathUtils.radToDeg(2 * Math.atan(0.78 / eye.distanceTo(aim)))
+        const facing = cue.player.z < 0 ? 1 : -1
+        const lead = 0.19 * Math.min(camera.aspect, 1)
+        eye.set(side * (4.7 - push * 0.34), 1.55, facing * 0.88)
+        aim.set(cue.player.x, cue.player.y + 1.435, cue.player.z + facing * lead)
+        // Tighten the crop independently of subject distance. The earlier
+        // distance correction cancelled the optical effect of dollying in.
+        const halfHeight = 0.62 - 0.055 * push
+        fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
         break
       }
       case 'approach':
@@ -127,6 +132,12 @@ export class BroadcastRig {
       }
     } else {
       tangent /= Math.min(camera.aspect, 1)
+    }
+    if (cue.shot === 'reaction') {
+      for (const sign of [-1, 1]) {
+        this.scratch.set(cue.player.x, cue.player.y + 1.88, cue.player.z + sign * 0.14)
+        tangent = Math.max(tangent, this.fit(this.scratch, safe))
+      }
     }
     if ('impact' in cue) {
       if (cue.shot === 'contact') {

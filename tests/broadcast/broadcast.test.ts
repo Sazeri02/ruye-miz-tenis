@@ -27,7 +27,10 @@ describe('studio entry', () => {
     expect(camera.matrixWorld.equals(initial)).toBe(true)
     live.frame(state(HZ + 132, 'point'))
     expect(live.shot).toBe('reaction')
-    expect(new Vector3(0, 1.44, -1.9).project(camera).lengthSq()).toBeLessThan(1)
+    const winner = new Vector3(0, 1.44, -1.9).project(camera)
+    expect(winner.x).toBeGreaterThan(0.1)
+    expect(winner.x).toBeLessThan(0.25)
+    expect(Math.abs(winner.y)).toBeLessThan(0.05)
     live.frame(state(2 * HZ, 'ready'))
     expect(camera.matrixWorld.equals(initial)).toBe(true)
     live.setView('player')
@@ -175,4 +178,29 @@ it('keeps the ball and impact in a scrub-stable contact shot during fast returns
       }
     }
   }
+})
+
+it('provides inward look room and grows the winner in frame while preserving headroom', () => {
+  const rig = new BroadcastRig()
+  for (const z of [-2, 2]) {
+    const player = { x: 0, y: 0, z }
+    const heights = [0, 2.5].map(elapsed => {
+      const camera = rig.frame({ shot: 'reaction', player, elapsed }, 16 / 9)
+      const crown = new Vector3(0, 1.88, z).project(camera)
+      const waist = new Vector3(0, 1, z).project(camera)
+      expect(crown.y).toBeLessThan(0.84)
+      expect(crown.x * Math.sign(z)).toBeLessThan(-0.1)
+      return crown.y - waist.y
+    })
+    expect(heights[1] / heights[0]).toBeGreaterThan(1.07)
+  }
+})
+
+it('cancels a pending cut if play restarts before the hold ends', () => {
+  const live = createModule({ camera: new PerspectiveCamera() } as StudioContext)
+  live.event(event)
+  live.frame(state(HZ + 110, 'point'))
+  live.frame(state(HZ + 115, 'ready'))
+  live.frame(state(2 * HZ))
+  expect(live.shot).toBe('wide')
 })
