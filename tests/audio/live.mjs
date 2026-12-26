@@ -57,6 +57,10 @@ try {
           this.attachment = options.processorOptions.attachment
         }
         preAttachment = 0
+        empty = 0
+        rewound = 0
+        lastEmpty = 0
+        lastRewind = 0
         firstFrame = -1
         frames = 0
         peak = 0
@@ -74,9 +78,17 @@ try {
             this.preAttachment++
             return true
           }
-          if (input.length === 0) return true
+          if (input.length === 0) {
+            this.empty++
+            this.lastEmpty = currentFrame / sampleRate
+            return true
+          }
           if (this.firstFrame < 0) this.firstFrame = currentFrame
           const [l, r] = input
+          if (this.previous >= 0 && currentFrame < this.previous) {
+            this.rewound++
+            this.lastRewind = this.previous / sampleRate
+          }
           if (this.previous >= 0 && currentFrame > this.previous) {
             this.missed += currentFrame - this.previous
             this.lastGap = currentFrame / sampleRate
@@ -94,6 +106,7 @@ try {
             this.port.postMessage({
               time: this.previous / sampleRate, peak: this.peak,
               left: Math.sqrt(this.left / this.count), right: Math.sqrt(this.right / this.count),
+              empty: this.empty, rewound: this.rewound, lastRewind: this.lastRewind, lastEmpty: this.lastEmpty,
               attachedAt: this.attachment / sampleRate, firstAt: this.firstFrame / sampleRate,
               preAttachment: this.preAttachment, frames: this.frames, missed: this.missed, lastGap: this.lastGap
             })
@@ -122,7 +135,7 @@ try {
           Object.assign(stats, data, {
             roomAge: Math.max(0, data.time - roomStarted),
             roomStarted, fullRoom, fullAge: Math.max(0, data.time - fullRoom),
-            gapInRoom: data.lastGap > roomStarted
+            gapInRoom: Math.max(data.lastGap, data.lastRewind, data.lastEmpty) > roomStarted
           })
         }
         connect.call(this, meter)
@@ -200,8 +213,8 @@ try {
     assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
     assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
-  assert.equal(await page.evaluate(() => window.meters[0].gapInRoom), false,
-    'Audio processing clock skipped samples')
+  const final = await page.evaluate(() => window.meters[0])
+  assert.equal(final.gapInRoom, false, 'Discontinuity during venue playback ' + JSON.stringify(final))
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

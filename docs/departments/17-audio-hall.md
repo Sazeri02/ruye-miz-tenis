@@ -130,3 +130,16 @@ level matched the room-only output at −47.74 dBFS. A separate normal
 production service test reported a one-quantum gap of 128 samples at
 8.205 s after startup. Next add diagnostics for missing input blocks
 and timestamp regressions, keeping the strict gap check.
+
+## 12 · Clock diagnostics
+
+Count empty inputs and backward timestamps and include these in the
+continuous room check. Export the full diagnostic object on failure.
+A diagnostic rerun had 8.88 s of room coverage without a gap. The
+stricter production service run measured 0.280 peak, one pre-attachment
+block, 4672 observed blocks, zero empty inputs, zero rewinds and zero
+missed samples through 12.33 s of room playback. The isolated gap in
+cycle 11 could not be reproduced. These measurements do not establish
+hardware output latency or prove glitch-free operation under all loads.
+Next verify this revision on the latest integrated game and measure
+how early reflections respond to the angle of the camera.
