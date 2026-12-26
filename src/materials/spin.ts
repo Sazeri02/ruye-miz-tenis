@@ -30,7 +30,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => 'studio.ball.print.v2';
+    material.customProgramCacheKey = () => 'studio.ball.print.v3';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -62,12 +62,18 @@ export function createBallPrint() {
                 vec2 sweep = vec2((d.z * travel.x - d.x * travel.z) / (2.0 * PI * r2),
                                   travel.y / (PI * sqrt(r2)));
                 vec2 stepUV = sweep / 9.0;
-                // Increase the mip footprint between taps to avoid duplicate
-                // edges at high angular speed.
-                float mipScale = max(1.0, span / 12.0);
+                // On a 2:1 equirectangular map measure the blur footprint in
+                // texels. Let hardware integrate between adjacent taps along
+                // the sweep while retaining detail across it.
+                vec2 aspect = vec2(2.0, 1.0);
+                vec2 along = stepUV * aspect;
+                float pitch = max(length(dx * aspect), length(dy * aspect));
+                vec2 across = normalize(vec2(-along.y, along.x));
+                vec2 tapX = length(along) > pitch ? stepUV : dx;
+                vec2 tapY = length(along) > pitch ? across * pitch / aspect : dy;
                 vec4 sum = vec4(0.0);
                 for (int i = -4; i <= 4; i++) {
-                  sum += textureGrad(map, printedUV + stepUV * float(i), dx * mipScale, dy * mipScale);
+                  sum += textureGrad(map, printedUV + stepUV * float(i), tapX, tapY);
                 }
                 float weight = smoothstep(1.0, 3.0, span) * smoothstep(0.74, 0.81, d.z);
                 ink = mix(ink, sum / 9.0, weight);

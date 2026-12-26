@@ -130,3 +130,9 @@ The release and 17 WebGL checks passed on cf14115 + the athlete changes. Entry p
 Three rotations over 50 ms (377 rad/s) had an identical endpoint image to zero spin. The new high-tier shader integrates stamp travel over a 1/1500 s exposure, limited to 0.64 rad and applied when the stamp is large enough. This is a virtual shutter choice for this material. The other surfaces and the host camera are untouched. On the actual match mesh the darkest maximum RGB component in the central crop increased from 28 to 135 for that speed. The ink remained visible as horizontal streaks. At 754 rad/s faint vertical repetitions remained. Next, suppress these and check for lost detail perpendicular to motion.
 
 Vitest passed 161 with one skip. All 19 WebGL views passed, including the new static-versus-three-turn check. Release and desktop/portrait entry passed at ticks 160/380 with pause and restart. One draw and two textures for the match macro.
+
+## Match ball 3 · repeated edges
+
+At 754 rad/s, a 50 × 28 region of the printed numerals showed a visible sequence of vertical stripes. Measured mean absolute green deviation from the average at ±5 pixels horizontally. Adjusting the filter footprint to the 2:1 map aspect and direction of rotation lowered this from 1.055 to 0.435. The perpendicular peak-to-trough range increased from 46.8 to 49.6 levels. At half that speed the same horizontal deviation grew slightly from 2.04 to 2.21, where the ink itself has substantial structure. No extra shader taps.
+
+Twenty browser views passed with the new high-speed ripple limit of 0.8. Vitest passed 161 tests with one skipped. The frontend build against the existing WASM and game entry passed at ticks 172/424, including pause and restart. Next, improve the magnified resting stamp's blurry contours.

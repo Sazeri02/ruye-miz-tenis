@@ -58,7 +58,13 @@ try {
           if (value < 105) { count++; sum += x; }
           if (x >= 510 && x < 590) minimum = Math.min(value, minimum);
         }
-        return { count, centre: count ? sum / count : null, minimum };
+        // Repeated vertical edges from undersampled rapid horizontal
+        // rotation are visible as a ripple at half the sample spacing.
+        let ripple = 0;
+        for (let y = 230; y < 258; y++) for (let x = 525; x < 575; x++) {
+          ripple += Math.abs(rgb(x, y)[1] - (rgb(x - 5, y)[1] + rgb(x + 5, y)[1]) / 2);
+        }
+        return { count, centre: count ? sum / count : null, minimum, ripple: ripple / (28 * 50) };
       }
       if (view === 'court') {
         return { floor: rgb(160, 365), table: rgb(385, 306), shadow: rgb(450, 390) };
@@ -110,6 +116,8 @@ try {
   const rapid = await inspect('view=match&spin=' + 6 * Math.PI);
   assert.ok(still.minimum < 60 && rapid.minimum > 100, 'Fast spin aliases to a static stamp');
   assert.ok(rapid.minimum < 185, 'Rotating stamp disappeared');
+  const extreme = await inspect('view=match&spin=' + 12 * Math.PI);
+  assert.ok(extreme.ripple < 0.8 && extreme.minimum < 185, 'Repeated edges in fast rotation');
   const left = await inspect('view=match&spin=-0.5');
   const right = await inspect('view=match&spin=0.5');
   assert.ok(left.count > 100 && right.count > 100);
