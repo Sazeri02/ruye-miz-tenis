@@ -4,7 +4,9 @@ import { createServer } from 'vite';
 import { createTestPad } from './pad.mjs';
 import assert from 'node:assert/strict';
 
-const rounds = Number(process.env.PERF_ROUNDS ?? 4);
+const rounds = Number(process.env.PERF_ROUNDS ?? 8);
+const warmup = Number(process.env.PERF_WARMUP ?? Math.min(2, rounds - 2));
+assert.ok(Number.isSafeInteger(warmup) && warmup >= 0 && warmup <= rounds - 2);
 const samples = Number(process.env.PERF_SAMPLES ?? 120);
 assert.ok(Number.isSafeInteger(rounds) && rounds >= 2 && rounds <= 50);
 assert.ok(Number.isSafeInteger(samples) && samples >= 30 && samples <= 600);
@@ -84,7 +86,7 @@ try {
     history.push(row);
     console.log(JSON.stringify(row));
   }
-  const report = summarize(history);
+  const report = summarize(history, warmup);
   console.log(JSON.stringify(report));
   for (const [device, result] of Object.entries(report.inputs)) {
     assert.equal(result.misses, 0, device + ' missed a release');

@@ -381,3 +381,15 @@ engine 9d2f01a and native AI 82d7f39 passed release, 181 tests (1 skipped)
 and all four 45-interval input/restart rounds in Chromium. Maximum keyboard
 age was 8 ms vs 50.2 ms for the synthetic pad. Static counts were stable.
 Next validate retention after warm-up on a longer run.
+
+## Cycle 20 | Endurance 4
+
+Warm-up growth obscured the subsequent trend. The report now excludes
+configurable startup rounds from resource comparisons while retaining their
+input checks. Each resource includes a median pairwise slope, with regression
+tests for a transient spike and short series. 2/2 tests passed. In 12 rounds
+at 45 intervals per round using the iteration 3 build, all 12 inputs arrived.
+After three warm-up rounds the following nine retained identical node,
+listener, mesh, texture and backing-store counts. JS heap delta +96,256 bytes,
+median slope +12,831 bytes/round. These are observations after forced GC,
+not proof of a leak. Next check resize and stale inputs across the pause boundary.
