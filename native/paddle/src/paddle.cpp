@@ -425,10 +425,22 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         // For rotation or curved flight, move to the peak of the supporting plane's lower
         // bound g(0) + g'(0)t - A t²/2. The gap has to be positive here
         // before we search for another closing contact.
-        if (sample.rate<=0 || path.accelerationBound<=0) return {};
+        if (sample.rate<0 || path.accelerationBound<=0) return {};
         start = sample.rate/path.accelerationBound;
-        if (start>=seconds || sample.gap+0.5*sample.rate*start<=1e-12)
-            return {};
+        if (start>=seconds) return {};
+        if (sample.gap+0.5*sample.rate*start<=1e-12) {
+            // A cubic may lift off from rest and return. With the initial
+            // support normal fixed, the distance to its moving plane is
+            // g0 + rate*t + a*t² + b*t³. Until the quadratic/cubic terms
+            // cancel, this plane separates the sphere from the entire part.
+            if (norm(cross(sample.normal,blade.omega))!=0) return {};
+            const double a = dot(sample.normal,arc.quadratic);
+            const double b = dot(sample.normal,arc.cubic);
+            if (!(a>0 && b<0)) return {};
+            start = -2*a/(3*b);
+            if (!(start<seconds && sample.gap+start*(sample.rate+start*a/3)>1e-12))
+                return {};
+        }
     }
     if (path.search(start,seconds,32,sample))
         return resolve(path,sample);

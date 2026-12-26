@@ -490,3 +490,21 @@ counts changed from 66 to 234, 351 to 231 and 259 to 44 respectively as
 serve power rose. The aggregate fell from 676 to 509. The single-serve
 improvement did not generalize. No change was made to the engine or
 the default rubber coefficients. Next, test shallow tangent re-entry.
+
+## Tangent returns
+
+Tests for a ball initially touching the surface, with its relative normal
+velocity at or near zero. Every cycle used the same isolated integrated
+game as counter cycle 5, retaining the counter fixes. In each build
+8,192 contact replays matched exactly
+and 2,400 native and Wasm game frames agreed with 24 events and three
+points. Chromium keyboard results below use Space to start a point.
+
+### Return cycle 1 · Initial rest
+
+All 512 curved strokes that began at rest on the front or back face or
+the end band and then separated and returned were missed. For a fixed
+support normal, check for separation where the quadratic and cubic
+terms peak. Native and Wasm now catch all returns within 5.4e-11 s
+without introducing any event on 512 clear controls. Serve 161 led
+to point 685. Next, test tangential motion in tilted frames.
