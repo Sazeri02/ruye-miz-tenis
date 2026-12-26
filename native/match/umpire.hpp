@@ -27,7 +27,7 @@ struct Pressure {
 inline Pressure pressure(const Score& s, unsigned bestOf) {
     const auto a = s.points.a, b = s.points.b;
     if ((a < 10 && b < 10) || a == b) return {};
-    if ((a >= 11 && a - 2 >= b) || (b >= 11 && b - 2 >= a)) return {};
+    if (valid(gameWinner(s.points))) return {};
     const auto leader = a > b ? Player::A : Player::B;
     return {leader, s.games.get(leader) == bestOf / 2 ? leader : Player::None};
 }
@@ -73,6 +73,20 @@ inline std::optional<Cue> archivedCue(const Replay& r) {
         if (!valid(r.winner) || (r.matchWon && !r.gameWon)) return std::nullopt;
     } else if ((r.call != Call::Let && r.call != Call::Warning) ||
                r.winner != Player::None || r.gameWon || r.matchWon) return std::nullopt;
+    const auto& before = r.before;
+    const auto& after = r.after;
+    if (before.games.total() + 1 != before.game || valid(gameWinner(before.points)) ||
+        before.games.a > r.bestOf / 2 || before.games.b > r.bestOf / 2) return std::nullopt;
+    for (Player side : {Player::A, Player::B}) {
+        const auto scored = r.winner == side;
+        if (std::uint64_t{before.points.get(side)} + scored != after.points.get(side) ||
+            std::uint64_t{before.games.get(side)} + (scored && r.gameWon) != after.games.get(side))
+            return std::nullopt;
+    }
+    const bool rotates = r.call == Call::Point && !r.gameWon && rotatesService(after);
+    if (gameWinner(after.points) != (r.gameWon ? r.winner : Player::None) ||
+        r.matchWon != (after.games.get(r.winner) > r.bestOf / 2) ||
+        after.server != (rotates ? other(before.server) : before.server)) return std::nullopt;
     const Decision decision{r.call, r.reason, r.winner, r.gameWon, r.matchWon, r.changedEnds,
                             r.reason == Reason::Expedite};
     return detail::announce(r.after, decision, r.before.server, r.bestOf);

@@ -1430,7 +1430,39 @@ void archivedPressure() {
     }
 }
 
+void corruptCall() {
+    Fixture f({1});
+    for (unsigned i = 0; i < 10; ++i) f.point(left);
+    CHECK(f.land(true).call == Call::Let);
+    auto replay = f.rules.lastRally();
+    CHECK(archivedCue(replay)->raiseHand);
+    ++replay.after.points.b;
+    CHECK(!archivedCue(replay));
+    replay = f.rules.lastRally();
+    replay.after.server = other(f.server());
+    CHECK(!archivedCue(replay));
+    CHECK(f.point(left).matchWon);
+    const auto final = f.rules.lastRally();
+    CHECK(archivedCue(final)->first == left);
+    for (int n = 0; n < 9; ++n) {
+        auto bad = final;
+        switch (n) {
+        case 0: ++bad.after.games.a; break;
+        case 1: ++bad.after.points.a; break;
+        case 2: ++bad.before.points.b; break;
+        case 3: bad.matchWon = false; break;
+        case 4: bad.winner = right; break;
+        case 5: bad.before.game = bad.after.game = 2; break;
+        case 6: ++bad.before.games.b; break;
+        case 7: bad.after.server = other(bad.after.server); break;
+        case 8: bad.before.points.b = bad.after.points.b = 10; break;
+        }
+        CHECK(!archivedCue(bad));
+    }
+}
+
 int main() {
+    corruptCall();
     archivedPressure();
     firstReturns();
     deuceReviews();

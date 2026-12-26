@@ -126,6 +126,18 @@ struct Score {
     bool deuce() const { return points.a >= 10 && points.b >= 10; }
     bool levelAtDeuce() const { return deuce() && points.a == points.b; }
 };
+inline Player gameWinner(Pair points) {
+    const auto high = points.a > points.b ? Player::A : Player::B;
+    const auto won = points.get(high);
+    return won >= 11 && won - points.get(other(high)) >= 2 ? high : Player::None;
+}
+
+// Evaluate after a point, before the next rally. Game end is handled
+// separately because the next game's opener depends on the draw.
+inline bool rotatesService(const Score& s) {
+    return s.expedite || s.deuce() || s.points.total() % 2 == 0;
+}
+
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     Mode mode = Mode::Singles;
@@ -244,7 +256,7 @@ private:
         score_.points.add(winner);
         const auto won = score_.points.get(winner);
         const auto lost = score_.points.get(other(winner));
-        if (won >= 11 && won - 2 >= lost) {
+        if (gameWinner(score_.points) == winner) {
             score_.games.add(winner);
             result.gameWon = true;
             result.matchWon = score_.games.get(winner) > config_.bestOf / 2;
@@ -255,7 +267,7 @@ private:
             score_.nearEnd = other(score_.nearEnd);
             result.changedEnds = true;
         }
-        if (score_.expedite || score_.deuce() || score_.points.total() % 2 == 0)
+        if (rotatesService(score_))
             score_.server = other(score_.server);
     }
     Decision start(const Event& e) {
