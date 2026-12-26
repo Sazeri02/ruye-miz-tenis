@@ -1,10 +1,10 @@
 // Optional integration check. Pipe the window.cpp TT_MATCH_EXPORT_CUTS
 // output to this program in an app tree containing the broadcast module.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { text } from 'node:stream/consumers'
 import { createServer } from 'vite'
 
-const lines = readFileSync(0, 'utf8').split('\n').filter(line => line.startsWith('cut '))
+const lines = (await text(process.stdin)).split('\n').filter(line => line.startsWith('cut '))
 assert(lines.length > 0)
 const vite = await createServer({
   server: { middlewareMode: true }, appType: 'custom',
