@@ -140,3 +140,17 @@
 .tt-career .history .expires { color:#ffb171 }
 .tt-career .history td.steady { color:#99b2cb }
 .tt-career .history th:first-child { width:48% }
+.tt-career .history button.event-toggle {
+  padding:4px 3px 4px 0;min-height:46px;gap:2px;border:0;background:none;
+  font-weight:500;text-align:left;scroll-margin-block:10px;
+}
+.tt-career .history button.event-toggle::after { color:#a6bdd8 }
+.tt-career .history button.event-toggle:is(:hover,[aria-expanded=true]) {color:#c3f75a}
+.tt-career .history button.event-toggle:focus { outline-offset:0 }
+.tt-career .history tbody th:first-child { padding-block:3px }
+.tt-career .history .breakdown td:last-child {
+  padding:12px;text-align:left;white-space:normal;background:#13273e;color:#c4d6ea;
+  font-size:14px;font-weight:500;
+}
+.tt-career .history .breakdown strong { font-size:16px }
+.tt-career .history .breakdown p { margin:5px 0 0 }
