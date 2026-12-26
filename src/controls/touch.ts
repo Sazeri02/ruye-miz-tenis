@@ -1,5 +1,5 @@
 import styles from './touch.css?inline';
-import type { PlayerInput, Shot, Stick } from './input';
+import { shapeAim, type PlayerInput, type Shot, type Stick } from './input';
 
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
 export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
@@ -40,18 +40,41 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let moving: number | null = null;
   let pressing: number | null = null;
   let held: HTMLElement | null = null;
+  let activationKey: string | null = null;
   let origin: Stick = neutral();
   let radius = 1;
   let aborting = false;
   let trim = 0;
   const spinButtons: HTMLButtonElement[] = [];
   const tap = input.tuning.trigger === 'press';
-  const aimPad = doc.createElement('div');
+  const aimPad = doc.createElement('button');
+  let renderedAim: Stick | undefined;
   if (tap) {
     aimPad.className = 'tt-touch-place';
     aimPad.textContent = 'Place';
-    aimPad.setAttribute('role', 'img');
+    aimPad.type = 'button';
+    aimPad.onclick = e => {
+      if (e.detail || !input.accepts(e.timeStamp)) return;
+      aim = neutral();
+      sync();
+    };
     aimPad.setAttribute('aria-label', 'Tap to set placement');
+    aimPad.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight Home');
+    aimPad.onkeydown = e => {
+      if (!input.accepts(e.timeStamp) || e.defaultPrevented || e.isComposing ||
+          e.altKey || e.ctrlKey || e.metaKey) return;
+      const step = (v: number, d: number) => Math.max(-1, Math.min(1, v + d / 3));
+      switch (e.key) {
+        case 'ArrowLeft': aim = { ...aim, x: step(aim.x, -1) }; break;
+        case 'ArrowRight': aim = { ...aim, x: step(aim.x, 1) }; break;
+        case 'ArrowUp': aim = { ...aim, y: step(aim.y, 1) }; break;
+        case 'ArrowDown': aim = { ...aim, y: step(aim.y, -1) }; break;
+        case 'Home': aim = neutral(); break;
+        default: return;
+      }
+      e.preventDefault();
+      sync();
+    };
     aimPad.onpointerdown = e => {
       if (e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
@@ -102,9 +125,19 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       held.style.setProperty('--aim-x', 50 + 36 * aim.x + '%');
       held.style.setProperty('--aim-y', 50 - 33 * aim.y + '%');
     }
-    if (tap) {
-      const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
-      aimPad.style.backgroundImage = 'radial-gradient(circle at ' + x + '% ' + y + '%, #6ae0d4 5px, transparent 6px)';
+    if (tap && renderedAim !== aim) {
+      renderedAim = aim;
+      // Display this surface's selected target after dead zone, response
+      // curve and margin. Keep the neutral label clear of the marker.
+      const shaped = shapeAim(aim.x, aim.y, input.tuning);
+      const scale = 1 - input.tuning.margin;
+      const x = shaped.x * scale, y = shaped.y * scale;
+      aimPad.classList.toggle('tt-touch-target', !!(x || y));
+      aimPad.style.setProperty('--aim-x', 50 + x * 40 + '%');
+      aimPad.style.setProperty('--aim-y', 50 - y * 38 + '%');
+      const width = x < -0.1 ? 'Left' : x > 0.1 ? 'Right' : 'Centre';
+      const depth = y < -0.1 ? 'short' : y > 0.1 ? 'deep' : 'middle distance';
+      aimPad.setAttribute('aria-description', width + ', ' + depth);
     }
     spinButtons.forEach((button, i) => {
       const selected = trim === i - 1;
@@ -117,6 +150,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     held?.classList.remove('tt-touch-held', 'tt-touch-placing', 'tt-touch-abort');
     aborting = false;
     held = null;
+    activationKey = null;
     pressing = null;
     if (!tap) aim = neutral();
     sync();
@@ -129,6 +163,20 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     move = neutral();
     resetShot();
   }
+  // Rotation moves the shot grid under captured pointers. Reject the old
+  // gesture without discarding the selected spin or tap-mode placement.
+  const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
+  let horizontal = landscape.matches;
+  function checkLayout() {
+    if (horizontal === landscape.matches) return;
+    horizontal = landscape.matches;
+    if (pressing === null && moving === null) return;
+    input.cancel('touch');
+    moving = null;
+    move = neutral();
+    resetShot();
+  }
+  landscape.addEventListener('change', checkLayout);
   function position(e: PointerEvent) {
     if (e.pointerId === moving) {
       const rect = movePad.getBoundingClientRect();
@@ -158,6 +206,9 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
     }
   }
+  // A queued media query change may arrive after the next pointer event.
+  panel.addEventListener('pointerdown', checkLayout, true);
+  panel.addEventListener('pointerup', checkLayout, true);
   panel.onpointercancel = panel.onlostpointercapture = abort;
   panel.onpointermove = position;
   panel.oncontextmenu = e => e.preventDefault();
@@ -176,8 +227,31 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = labels[shot];
+    button.onkeydown = e => {
+      // A focused HTML button synthesizes another click on every Enter repeat.
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.repeat) e.preventDefault();
+      if (tap || e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      if (held || !input.accepts(e.timeStamp)) return;
+      held = button;
+      activationKey = e.key;
+      button.classList.add('tt-touch-held');
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
+    };
+    button.onkeyup = e => {
+      if (held !== button || activationKey !== e.key) return;
+      e.preventDefault();
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
+      resetShot();
+    };
+    button.onblur = () => {
+      if (held !== button || !activationKey) return;
+      input.cancel('touch');
+      resetShot();
+    };
     button.onpointerdown = e => {
-      if (pressing !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
+      if (held || e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
@@ -198,12 +272,19 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     };
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
-      if (e.detail || pressing !== null) return;
+      if (e.detail || held) return;
       input.button('touch', shot, shot, true, e.timeStamp, clock.now());
       input.button('touch', shot, shot, false, e.timeStamp, clock.now());
     };
     shots.append(button);
   }
   sync();
-  return { cancel, dispose() { cancel(); panel.remove(); } };
+  return {
+    cancel,
+    dispose() {
+      landscape.removeEventListener('change', checkLayout);
+      cancel();
+      panel.remove();
+    },
+  };
 }

@@ -166,3 +166,59 @@ it.each(['press', 'release'] as const)('gives Cancel the final say within a %s s
     expect(p.sample(25).strike?.shot).toBe('serve');
   }
 });
+
+it('uses the mapped pressure threshold for secondary pad handoff and hysteresis', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  const pressure = (value: number, time: number) => {
+    const second = sample([], [], 1);
+    second.buttons[5].value = value;
+    pad.poll([sample([]), second], time);
+    return p.sample(time);
+  };
+  expect(pressure(0, 0).preparing).toBeNull();
+  expect(pressure(0.58, 2).preparing).toBeNull();
+  expect(pressure(0.8, 5).preparing).toBe('serve');
+  expect(pressure(0.42, 10).preparing).toBe('serve');
+  expect(pressure(0.38, 180).strike?.shot).toBe('serve');
+  expect(pressure(0, 200).strike).toBeNull();
+});
+
+it('treats a pressure button held at connection as occupied before stick handoff', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  const second = sample([], [], 1);
+  second.buttons[5].value = 0.85;
+  pad.poll([sample([]), second], 0);
+  second.axes = [1, 0];
+  pad.poll([sample([]), second], 3);
+  expect(p.sample(3).preparing).toBeNull();
+  pad.poll([sample([]), sample([], [], 1)], 25);
+  expect(p.sample(25).strike).toBeNull();
+});
+
+it('discards a held stroke if an identical replacement reuses its slot before the next poll', () => {
+  const player = new PlayerInput();
+  const pad = gamepadReader(player);
+  pad.poll([sample([])], 0);
+  player.button('keyboard', 'W', 'forward', true, 2);
+  pad.poll([sample([5])], 3);
+  pad.disconnect(0);
+  pad.poll([sample([])], 5);
+  expect(player.sample(6)).toMatchObject({ move: { y: 1 }, preparing: null, strike: null });
+  pad.poll([sample([5])], 7);
+  pad.poll([sample([])], 10);
+  expect(player.sample(10).strike?.shot).toBe('serve');
+});
+
+it('unplugging an unused pad preserves the player and forgets the disconnected slot', () => {
+  const player = new PlayerInput();
+  const pad = gamepadReader(player);
+  pad.poll([sample([]), sample([], [], 1)], 1);
+  pad.poll([sample([2]), sample([], [], 1)], 2);
+  pad.disconnect(1);
+  pad.poll([sample([]), sample([5], [], 1)], 3);
+  expect(player.sample(3).strike?.shot).toBe('loop');
+  pad.poll([sample([]), sample([], [], 1)], 4);
+  expect(player.sample(4).strike).toBeNull();
+});

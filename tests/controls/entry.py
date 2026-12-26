@@ -11,11 +11,19 @@ export default async function() {
   const engine = await create()
   const step = engine._tt_step
   window.calls = []
+  window.impacts = []
   engine._tt_step = (...args) => {
     if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
+    if (window.padRelease && !window.padDelay) window.padDelay = performance.now() - padRelease
+    const issued = window.issues?.at(-1)
+    if (issued && !issued.stepTime) issued.stepTime = performance.now()
     const ptr = step(...args)
     const heap = engine.HEAPF64
     const i = ptr / 8
+    for (let n=0; n<heap[i+38]; n++) {
+      const e = i+39+7*n
+      if (heap[e+1] === 0 && heap[e+2] === 0) impacts.push(heap[i+15])
+    }
     calls.push({args, tick: heap[i+2], phase: heap[i+3], x: heap[i+18]})
     return ptr
   }
@@ -40,6 +48,7 @@ with sync_playwright() as pw:
           const schedule = window.requestAnimationFrame.bind(window)
           window.requestAnimationFrame = callback => schedule(function deliver(t) {
             if (window.lift && t - lift < 100) return schedule(deliver)
+            if (window.padRelease && t - padRelease < 450) return schedule(deliver)
             callback(t)
           })
         """)
@@ -131,6 +140,19 @@ with sync_playwright() as pw:
     if getenv("CONTROLS_PAD"):
         p.reload()
         p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("pad.buttons[5]={pressed:true,value:1}")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] > 0")
+        # Replace the pressed device with an identical one before the next poll.
+        p.evaluate("""() => {
+          const event = new Event('gamepaddisconnected')
+          Object.defineProperty(event, 'gamepad', {value:{...pad, connected:false}})
+          window.dispatchEvent(event)
+          window.pad = {...pad, buttons:[], axes:[0,0,0,0]}
+        }""")
+        advance()
+        assert p.evaluate("calls.every(c=>!c.args[7]) && calls.at(-1).args[4] === 0")
+        print("Reused controller slot cleared a held serve.")
         p.evaluate("pad.index = 1")
         advance()
         p.evaluate("""() => {
@@ -139,8 +161,12 @@ with sync_playwright() as pw:
           pad.buttons[6] = {pressed: true, value: 1}
         }""")
         advance()
-        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
+        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]; window.padRelease=pad.timestamp=performance.now()")
         advance()
+        if getenv("DROP_FRAMES"):
+            delay = p.evaluate("padDelay")
+            assert delay >= 450, delay
+            print("Gamepad sample age (ms)", delay)
         pad_serves = p.evaluate("calls.filter(c => c.args[7])")
         assert len(pad_serves) == 1 and pad_serves[0]["phase"] == 1
         shot = pad_serves[0]["args"]
@@ -165,4 +191,142 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
         assert not errors, errors
         print("Newer keyboard release served once before the older controller released.")
+    if getenv("CONTROLS_TAP"):
+        p.goto(f"http://127.0.0.1:{port}/?controlMode=tap&controlHand=left")
+        p.wait_for_function("window.calls?.length > 8")
+        place = p.get_by_label("Tap to set placement")
+        assert place.is_visible()
+        assert p.get_by_role("button", name="Serve").bounding_box()["x"] < 140
+        place.tap(position={"x": 5, "y": 5})
+        p.keyboard.down("Space")
+        advance()
+        attempts = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(attempts) == 1 and attempts[0]["phase"] == 1
+        cmd = attempts[0]["args"]
+        assert cmd[2] < -0.7 and cmd[3] < -0.7 and cmd[5] == 0, cmd
+        p.keyboard.up("Space")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        assert not errors, errors
+        print("Sequential touch placement, keyboard tap mode and left-handed layout passed.", cmd)
+        # Supply a synthetic controller sequence indexed by completed Wasm
+        # calls. Releasing an already-used modifier must not prime the Drive.
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("""() => {
+          const start = calls.length
+          Object.defineProperty(pad, 'buttons', {get(){
+            const n = calls.length-start
+            const ids = n<3?[5,7]:n<5?[]:n<10?[0]:[]
+            return Array.from({length:16},(_,i)=>({pressed:ids.includes(i),value:+ids.includes(i)}))
+          }})
+          Object.defineProperty(pad, 'axes', {get(){
+            return [0,0,calls.length-start < 3?1:0,0]
+          }})
+        }""")
+        advance()
+        serve = p.evaluate("calls.filter(c => c.args[7])")
+        drive = p.evaluate("calls.filter(c => c.args[6])")
+        assert len(serve) == len(drive) == 1
+        assert serve[0]["args"][2] == 0.88 and serve[0]["args"][5] == 1
+        assert drive[0]["args"][2] == 0 and drive[0]["args"][5] == 0.26
+        assert not errors, errors
+        print("Releasing a used trigger and aim left the next Drive neutral.")
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        # Model successive readings from a spring-loaded aiming stick. No
+        # movement or shot edges are generated by the controls themselves.
+        p.evaluate("""() => {
+          const start = calls.length
+          Object.defineProperty(pad, 'buttons', {get(){
+            const n = calls.length - start
+            return n >= 9 && n < 12 ? {5:{pressed:true,value:1}} : []
+          }})
+          Object.defineProperty(pad, 'axes', {get(){
+            const x = [1, 1, 1, 0.8, 0.6, 0.4, 0.2][calls.length - start] ?? 0
+            return [0, 0, x, 0]
+          }})
+        }""")
+        advance()
+        flick = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(flick) == 1 and flick[0]["args"][2] == 0.88, flick
+        print("Sequential stick selection retained the target through spring return.")
+        p.goto(f"http://127.0.0.1:{port}/?controlHand=left")
+        p.wait_for_function("window.calls?.length > 8")
+        p.get_by_role("button", name="Serve").focus()
+        p.keyboard.down("Enter")
+        p.wait_for_function("calls.at(-1).args[4] >= 0.759")
+        assert p.evaluate("calls.every(c => !c.args[7])")
+        p.keyboard.up("Enter")
+        advance()
+        focused = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(focused) == 1 and focused[0]["args"][4] == 0.76
+        assert not errors, errors
+        print("Focused Enter held full power and served only on release.")
+    if getenv("CONTROLS_SPIN"):
+        # Matched full holds stay pressed until the physical service is complete.
+        # A tap sequence then asks for the same spin without holding the modifier.
+        for query in ["", "?controlMode=tap"]:
+            rotations = []
+            for key, sign in (("q", -1), ("e", 1)):
+                # A fresh page is required even if only the query changed.
+                p.goto(f"http://127.0.0.1:{port}/{query}")
+                p.wait_for_function("window.calls?.length > 8")
+                if query:
+                    p.keyboard.press(key)
+                else:
+                    p.keyboard.down(key)
+                p.keyboard.down("Space")
+                if not query:
+                    p.wait_for_function("calls.at(-1).args[4] >= 0.759")
+                    assert p.evaluate("calls.every(c => !c.args[7])")
+                p.keyboard.up("Space")
+                p.wait_for_function("window.impacts?.length")
+                if not query:
+                    p.keyboard.up(key)
+                serves = p.evaluate("calls.filter(c => c.args[7])")
+                assert len(serves) == 1 and serves[0]["args"][5] == sign, serves
+                rotations.append(p.evaluate("impacts[0]"))
+            print("Tap" if query else "Held", "service spin.x for -1 / +1", rotations, flush=True)
+            assert rotations[0] > rotations[1]
+            if getenv("CONTROLS_REQUIRE_REVERSAL"):
+                assert rotations[0] > 0 > rotations[1], rotations
+        assert not errors, errors
+    if getenv("CONTROLS_RALLY"):
+        # Observe the same production buttons as an assistive activation.
+        # Schedule in a frame callback so the slow software renderer does not
+        # turn a command-mapping check into a host scheduling benchmark.
+        p.add_init_script("""
+          window.issues = []
+          function checkFrame() {
+            if (issues.length >= 6) return
+            requestAnimationFrame(checkFrame)
+            if (!window.calls?.length || !document.querySelector('.tt-touch-shots')) return
+            const state = calls.at(-1)
+            const age = state.tick - (issues[0]?.tick ?? 0)
+            if (!issues.length && state.tick < 50) return
+            if (issues.length && age < issues.length * 54 + 60) return
+            const label = ['Serve', 'Drive', 'Loop', 'Push', 'Block', 'Smash'][issues.length]
+            const button = Array.from(document.querySelectorAll('.tt-touch-shots button'))
+              .find(b => b.textContent === label)
+            button.focus()
+            issues.push({label, tick:state.tick, t:performance.now()})
+            button.click()
+          }
+          requestAnimationFrame(checkFrame)
+        """)
+        p.goto(f"http://127.0.0.1:{port}/?controlMode=tap&controlHand=left")
+        p.wait_for_function("issues.length === 6 && calls.at(-1).tick > issues.at(-1).tick + 16",
+                            timeout=90000)
+        commands = p.evaluate("calls.filter(c => c.args[6] || c.args[7])")
+        issues = p.evaluate("issues")
+        delays = [round(e["stepTime"] - e["t"], 2) for e in issues]
+        print("Frame-aligned activations to step (ms)", delays, "commands", len(commands))
+        assert len(commands) == 6, commands
+        profiles = [(0.456, 0), (0.51, 0.26), (0.48, 0.82), (0.312, -0.72), (0.252, -0.04), (0.6, 0.08)]
+        for i, (c, issued, (power, spin)) in enumerate(zip(commands, issues, profiles)):
+            assert c["tick"] == issued["tick"] + 1
+            assert c["args"][6:] == ([0, 1] if i == 0 else [1, 0])
+            assert abs(c["args"][4] - power) < 1e-9 and c["args"][5] == spin
+        assert not errors, errors
     browser.close()
