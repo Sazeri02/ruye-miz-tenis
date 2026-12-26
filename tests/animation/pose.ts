@@ -17,7 +17,7 @@ import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
 import { attempt } from './sweep'
-import { serveVariant } from './serve'
+import { retreat, serveVariant } from './serve'
 import { lateReturn } from './late'
 
 // Optional replay of a real release from the architecture WASM entry.
@@ -199,6 +199,7 @@ function draw() {
       }
       if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
       if (query.has('serve')) Object.assign(command, serveVariant(Number(query.get('serve')), i))
+      if (query.has('retreat')) Object.assign(command, retreat(i))
       if (query.has('late')) Object.assign(command, lateReturn(i, query.has('repeat')))
       animation.input!(command, state)
       const packet = engine.step(command)

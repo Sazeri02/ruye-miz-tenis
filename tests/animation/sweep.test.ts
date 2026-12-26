@@ -4,7 +4,7 @@ import { Quaternion, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
-import { serveVariant } from './serve'
+import { retreat, serveVariant } from './serve'
 
 interface Engine {
   HEAPF64: Float64Array
@@ -168,5 +168,55 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     expect(maxGrip).toBeLessThan(1e-5)
     expect(maxSpeed).toBeLessThan(2)
     expect(minGap).toBeGreaterThan(0.16)
+  },
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'braces for the diagonal retreat without a sudden head or chest jerk',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const animation = createModule({ scene: new Scene() } as StudioContext)
+    const rig = animation.rigs[0]
+    let { state } = packet(wasm._tt_reset(0))
+    animation.frame!(state, 0, 0)
+    const nodes = [rig.chest, rig.head, rig.leftLeg.end, rig.rightLeg.end].map((joint) => ({
+      joint, point: joint.getWorldPosition(new Vector3()), speed: new Vector3(),
+    }))
+    const next = new Vector3(), velocity = new Vector3()
+    let trunk = 0, drift = 0, peak = 0, plants = 0
+    for (let tick = 1; tick <= 500; tick++) {
+      const c = retreat(tick)
+      animation.input!(c, state)
+      const step = packet(wasm._tt_step(c.moveX, c.moveZ, 0, 0, c.power, 0, 0, +c.serve))
+      state = step.state
+      for (const e of step.events) animation.event!(e, state)
+      animation.frame!(state, 1 / HZ, 0)
+      for (const [i, node] of nodes.entries()) {
+        node.joint.getWorldPosition(next)
+        velocity.subVectors(next, node.point).multiplyScalar(HZ)
+        if (tick > 145) {
+          if (i < 2) trunk = Math.max(trunk, velocity.distanceTo(node.speed) * HZ)
+          else {
+            peak = Math.max(peak, velocity.length())
+            if (next.y <= 0.083001 && node.point.y <= 0.083001) {
+              plants++
+              drift = Math.max(drift, next.distanceTo(node.point))
+            }
+          }
+        }
+        node.point.copy(next)
+        node.speed.copy(velocity)
+      }
+    }
+    console.info({ trunk, peak, drift, plants })
+    expect(state.players[0].position.x).toBeGreaterThan(1)
+    expect(trunk).toBeLessThan(40)
+    expect(plants).toBeGreaterThan(300)
+    expect(drift).toBeLessThan(1e-5)
+    animation.dispose!()
   },
 )

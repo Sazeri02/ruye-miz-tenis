@@ -177,8 +177,12 @@ export class Footwork {
       const follow = 1 - Math.exp(-dt * 18)
       this.#ax += follow * ((this.#vx - vx) / dt - this.#ax)
       this.#az += follow * ((this.#vz - vz) / dt - this.#az)
-      this.drive = dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax)
-      this.depth = dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az)
+      // A new lateral command during retreat changes acceleration on
+      // a single tick. Let the trunk respond over the next few frames
+      // while the root and planted shoes stay on the observed path.
+      const brace = 1 - Math.exp(-dt * 32)
+      this.drive += brace * (dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax) - this.drive)
+      this.depth += brace * (dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az) - this.depth)
       const effort = Math.min(
         1,
         Math.hypot(this.#vx, this.#vz) / 4 + Math.hypot(this.#ax, this.#az) / 38,
