@@ -64,7 +64,7 @@ void Opponent::clearPoint() {
     load = 0;
     shot = Stroke::none;
     sampled = committed = served = false;
-    laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
+    plannedDepth = laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
 }
 
 float Opponent::noise() {
@@ -250,6 +250,14 @@ InputCommand Opponent::step(const Snapshot& state) {
         const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
         auto hit = visible && !committed && !recovery
             ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        // A short service may already be falling steeply by the usual
+        // contact depth. Advance the target towards the estimated apex
+        // and re-evaluate the flight before stepping inside the baseline.
+        if (flight.receiving() && hit.playable && hit.rise < -.20f) {
+            const float advance = std::min(.21f, -hit.rise * hit.speed / 9.81f);
+            const auto earlier = flight.predict(state.tick * Dt, 1.56f - advance);
+            if (earlier.playable) hit = earlier;
+        }
         // When an incoming angle forces a crossover, a deeper strike
         // can buy time. Only choose a second reachable point on the same
         // observed flight. Short and falling shots keep their first target.
@@ -278,6 +286,7 @@ InputCommand Opponent::step(const Snapshot& state) {
             // Nearest fixed tick instead of always rounding the stroke late.
             if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
+                plannedDepth = hit.ball.z;
                 plan(hit, gap, seen.rivalX, pressure);
                 load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
                                                  .09 * std::abs(output.spin)));

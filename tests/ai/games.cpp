@@ -91,7 +91,11 @@ static Counts game(unsigned seed, Skill a, Skill b) {
             auto p = s.ball.position;
             if (p.y < .05 || std::abs(p.z) > 3) { apply(Action::Out); break; }
             if (!remaining || --remaining) continue;
-            if (rules.phase() != match::Phase::Playable || std::abs(std::abs(p.z)-1.56) > .10 ||
+            // Keep the same timing tolerance around the chosen strike
+            // depth. A real moving blade can meet the ball before its
+            // pose target. This fixture tests stance reach and timing.
+            const double depth = bots[next].contactDepth();
+            if (rules.phase() != match::Phase::Playable || std::abs(std::abs(p.z)-depth) > .10 ||
                 !biomech::reach(legs[next],s.players[next],next,p).reachable) continue;
             apply(Action::Strike,occupant(next));
             ++count.contacts;

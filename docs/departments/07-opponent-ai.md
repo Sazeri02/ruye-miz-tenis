@@ -418,3 +418,23 @@ rally contacts at the median. This checks the order for those seeds and
 that opponent only. Chromium Space produced a strike at 424 and return at
 507. A disjoint run on seeds 97–192 gave 22/41/58 wins of 96 over
 22,645 points. Next check updated engine peers and replay continuity.
+
+## Service reception and follow-up exchanges
+
+The initial integrated comparison uses presentation f8c7684, engine a7753ba
+and AI 32eb579. Each service depth covers 32 seeds, three horizontal lanes,
+three spin trims and five charge levels. Success requires a real first return
+landing on the opponent's half. “Short” denotes the keyboard depth setting.
+The physical possibility of a second bounce is a separate question.
+
+### 1. Earlier service interception
+
+All 1,440 short serves reached the racket, yet only 70 returns landed.
+Neither untrimmed nor positive trim produced any successful replies. In a
+release browser trace ArrowDown and Space produced a strike at tick 523
+and a bounce on the receiver's own half at 574. Recognize a service from
+the opposite-half bounce and take falling balls nearer the estimated apex.
+The controlled rally fixture now checks the chosen strike plane with the
+existing 10 cm and movement constraints. The grid returned 579 short,
+1,417 neutral and 751 deep. The untrimmed browser case still hit the net.
+Next, measure how opening the face changes those falling returns.
