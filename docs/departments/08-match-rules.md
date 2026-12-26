@@ -448,3 +448,14 @@ practice mode and supply targets before players can access it through UI.
    npm run release
    node native/match/tests/report.mjs < build/match/competition.txt
    ```
+
+6. A false return from record() conflated ordinary frame polls with
+   gaps. poll() now distinguishes unchanged observations, new decisions,
+   incompatible sessions, earlier attempts, gaps and conflicting scores.
+   It cannot identify all divergent branches with identical decision keys.
+   Restore both objects on seeks. The fixture double-polled every one of
+   984,368 ticks in both builds, with 1,116 scored points retained.
+   Independent replay forks left counters unchanged on rejection.
+   Native and Wasm passed 2,171,967 checks and all 58 release game lines
+   still matched. Next, compare the native report with the UI statistics
+   consumer on the same point stream.

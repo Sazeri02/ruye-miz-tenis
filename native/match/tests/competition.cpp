@@ -29,9 +29,10 @@ int main() {
             command.power = 0.55;
             Events events{};
             REQUIRE(engine::tick(state, components, command, events));
-            if (components.rules.lastRally().end == state.tick)
-                REQUIRE(report.record(components.rules));
-            REQUIRE(!report.record(components.rules));
+            const auto expected = components.rules.lastRally().end == state.tick
+                ? match::Observation::Recorded : match::Observation::Unchanged;
+            REQUIRE(report.poll(components.rules) == expected);
+            REQUIRE(report.poll(components.rules) == match::Observation::Unchanged);
             if (between && state.phase == Phase::ready) {
                 points[0] = points[1] = 0;
                 between = false;

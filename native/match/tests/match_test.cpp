@@ -1059,8 +1059,19 @@ void reportGames() {
     different.point(left);
     const auto saved = different;
     different.point(right);
-    CHECK(!gap.record(different.rules) && !gap.attempts());
+    CHECK(gap.poll(different.rules) == Observation::Gap && !gap.attempts());
     CHECK(gap.record(saved.rules) && gap.record(different.rules));
+    CHECK(gap.poll(different.rules) == Observation::Unchanged);
+    CHECK(gap.poll(saved.rules) == Observation::Rewind);
+    CHECK(gap.poll(f.rules) == Observation::Incompatible);
+    auto fork = saved;
+    fork.point(left);
+    CHECK(gap.poll(fork.rules) == Observation::Conflict);
+    fork.point(right);
+    CHECK(gap.poll(fork.rules) == Observation::Conflict);
+    CHECK(gap.attempts() == 2 && gap.totals().points.b == 1);
+    different.point(right);
+    CHECK(gap.poll(different.rules) == Observation::Recorded);
 }
 
 void serviceReport() {

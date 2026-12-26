@@ -91,6 +91,8 @@ struct Statistics {
     }
 };
 
+enum class Observation { Recorded, Unchanged, Gap, Rewind, Conflict, Incompatible };
+
 // Optional observer. Keep beside the simulation checkpoint. It never infers
 // a score from raw contacts and never mutates the authoritative Match.
 template<std::size_t Capacity = 7>
@@ -99,7 +101,9 @@ class Report {
     std::array<Statistics, Capacity> lines_{};
     Statistics total_{};
     Pair games_{};
-    Tick last_ = 0, end_ = 0;
+    Tick last_ = 0, begin_ = 0, end_ = 0;
+    Player lastAward_ = Player::None;
+    Reason lastReason_ = Reason::None;
     std::size_t count_ = 0;
     Player winner_ = Player::None;
 public:
@@ -119,18 +123,30 @@ public:
 
     // Call after a committed decision. Reject discontinuities rather than
     // generating a plausible but incomplete report from a late snapshot.
-    bool record(const Match& rules) {
+    // Unchanged identifies the same ruling on the current timeline.
+    // Always restore this observer with the world on a seek. Matching
+    // award metadata cannot identify every possible replay branch.
+    Observation poll(const Match& rules) {
         const auto& c = rules.config();
         const auto& r = rules.lastRally();
         const auto& before = r.before;
-        if (!supported() || valid(winner_) || c.mode != config_.mode || c.seed != config_.seed ||
+        if (!supported() || c.mode != config_.mode || c.seed != config_.seed ||
             c.nearEnd != config_.nearEnd || c.firstServer != config_.firstServer ||
-            c.bestOf != config_.bestOf || !r.id || r.id != last_ + 1 ||
-            (last_ && r.begin <= end_) || before.games.a != games_.a || before.games.b != games_.b ||
+            c.bestOf != config_.bestOf) return Observation::Incompatible;
+        if (r.id < last_) return Observation::Rewind;
+        if (r.id == last_) {
+            if (r.begin != begin_ || r.end != end_ || r.winner != lastAward_ || r.reason != lastReason_)
+                return Observation::Conflict;
+            return Observation::Unchanged;
+        }
+        if (r.id != last_ + 1) return Observation::Gap;
+        if (valid(winner_) || (last_ && r.begin <= end_) ||
+            before.games.a != games_.a || before.games.b != games_.b ||
             before.game != games_.total() + 1 || before.game > Capacity)
-            return false;
+            return Observation::Conflict;
         auto& line = lines_[before.game - 1];
-        if (line.points.a != before.points.a || line.points.b != before.points.b) return false;
+        if (line.points.a != before.points.a || line.points.b != before.points.b)
+            return Observation::Conflict;
         const auto stakes = pressure(before, c.bestOf);
         line.include(r, stakes);
         total_.include(r, stakes);
@@ -138,8 +154,15 @@ public:
         games_ = r.after.games;
         if (r.matchWon) winner_ = r.winner;
         last_ = r.id;
+        begin_ = r.begin;
         end_ = r.end;
-        return true;
+        lastAward_ = r.winner;
+        lastReason_ = r.reason;
+        return Observation::Recorded;
+    }
+
+    bool record(const Match& rules) {
+        return poll(rules) == Observation::Recorded;
     }
 };
 
