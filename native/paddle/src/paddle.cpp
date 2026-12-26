@@ -432,14 +432,21 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         start = std::max(0.0,sample.rate)/path.accelerationBound;
         if (start>=seconds) return {};
         if (sample.gap+0.5*sample.rate*start<=1e-12) {
-            // A cubic may lift off from rest and return. With the initial
-            // support normal fixed, the distance to its moving plane is
-            // g0 + rate*t + a*t² + b*t³. Test for separation when
-            // a*t² + b*t³ peaks, before the closing branch.
-            if (norm(cross(sample.normal,blade.omega))!=0) return {};
-            const double a = dot(sample.normal,arc.quadratic);
-            const double b = dot(sample.normal,arc.cubic);
+            // Even at zero normal speed we may lift off and return.
+            // Lower-bound the distance to the initial supporting plane by
+            // gap + rate*t + a*t² + b*t³. For fixed normal this is exact.
+            // For rotation use the Taylor remainder of R(-wt) * offset(t).
+            const Vec w = blade.omega;
+            double a = dot(sample.normal,arc.quadratic);
+            double b = dot(sample.normal,arc.cubic);
+            if (norm(cross(sample.normal,w))!=0) {
+                a += dot(sample.normal,cross(w,cross(w,offset)*.5-speed));
+                const double jerk = 6*norm(arc.cubic)+omega*(3*acceleration+
+                                    omega*(3*speedBound+omega*distance));
+                b = -jerk/6;
+            }
             if (!(a>0 && b<0)) return {};
+            // Test separation where the quadratic/cubic sum is greatest.
             start = -2*a/(3*b);
             if (!(start<seconds && sample.gap+start*(sample.rate+start*a/3)>1e-12))
                 return {};

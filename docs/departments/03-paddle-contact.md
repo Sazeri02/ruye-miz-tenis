@@ -516,3 +516,11 @@ rounding and skipped the later return. Preserve the initial closing
 threshold but allow a lift-off search for those cases too. Zero misses
 or false events in the native and Wasm tests, maximum time error
 2.34e-11 s. Serve 161 led to point 685. Next, change orientation in flight.
+
+### Return cycle 3 · Rotation
+
+A rotating face moving tangentially at the start missed 512 of 512
+known re-entries. Used the second derivative of signed distance in
+the blade frame with a bound on its third derivative. All 512 contacts
+and 512 shortened controls classified correctly on both targets. Worst
+time error was 6e-11 s. Serve 161 led to point 685. Next, shorten the arc.
