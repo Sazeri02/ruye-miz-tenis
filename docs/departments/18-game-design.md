@@ -416,3 +416,13 @@ matches, 72 native matches and compact Chromium at both sizes passed.
 478 integrated tests passed. The separate optional AUDIO_NATIVE=1 test
 failed on a footstep tick mismatch in tests/audio/native.test.ts.
 Next, recalibrate practice reachability against the new CPU and contacts.
+
+## Practice calibration 1 · Measure the receive against new opponents
+
+The tap-serve sweep had one recurring opening. Added a separate receiver
+benchmark through the controls and WASM using 16 odd seeds, five strokes,
+three lateral aims, three depths and nine timing offsets. All 6,480
+attempts resolved. Touch hit 556 times. Freeze the best fixed command per
+target before evaluating 80 further seeds. Depth hit 50, touch 42, precision
+39, left 20 and right 42. Both corners selected the same control. Next,
+test whether a fixed command can earn switch mastery on varied feeds.

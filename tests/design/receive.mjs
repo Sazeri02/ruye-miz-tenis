@@ -1,0 +1,92 @@
+// Integrated first-return calibration. The final seeds never participate in selection.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import init from '../../public/wasm/studio.mjs'
+
+const server = await createServer({
+  optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false }, appType: 'custom',
+})
+try {
+  const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
+  const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
+  const { createModule, practiceTarget, insideTarget } = await server.ssrLoadModule('/src/design/index.ts')
+  const { createReturnObserver } = await server.ssrLoadModule('/src/design/return.ts')
+  const { keyboardLayout, PlayerInput, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const game = await init()
+  const session = createModule({ root: {} })
+  const rally = { phase: 'rally', server: 1 }
+  const idle = commandFor(new PlayerInput().sample(0), rally)
+  const zones = {
+    depth: practiceTarget('depth', 0, 'right'),
+    touch: practiceTarget('touch', 0, 'right'),
+    precision: practiceTarget('touch', 0, 'right', 'confirm'),
+    left: practiceTarget('switch', 0, 'left'),
+    right: practiceTarget('switch', 0, 'right'),
+  }
+
+  function receive(seed, { key, aim, depth, offset }) {
+    const player = new PlayerInput()
+    const observer = createReturnObserver()
+    session.configure({}, 'touch')
+    game._tt_reset(seed)
+    let bounce = null, due = Infinity
+    const hold = Math.round(0.06 * HZ)
+    for (let tick = 1; tick <= 900; tick++) {
+      const time = tick * 1000 / HZ
+      if (tick === due - hold) {
+        for (const code of [key, aim, depth]) {
+          if (code) player.button('keyboard', code, keyboardLayout[code], true, time)
+        }
+      }
+      if (tick === due) player.button('keyboard', key, keyboardLayout[key], false, time)
+      const c = tick >= due - hold ? commandFor(player.sample(time), rally) : idle
+      const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
+      const { state, events } = decode(game.HEAPF64, ptr)
+      for (const event of events) {
+        session.event(event, state)
+        if (event.kind === 'table' && event.position.z > 0 && !bounce) {
+          bounce = event.position
+          due = tick + offset
+        }
+        const result = observer.observe(event, state)
+        if (!result) continue
+        const hits = Object.fromEntries(Object.entries(zones).map(([name, zone]) => [
+          name, result.kind === 'landed' && insideTarget(zone, result.x, result.z),
+        ]))
+        const score = session.read().practice.results[0]
+        assert.equal(score === 'target', hits.touch)
+        return { bounce, score, hits }
+      }
+      if (state.phase === 'point') break
+    }
+    return null
+  }
+
+  const options = []
+  for (const key of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
+    for (const aim of ['ArrowLeft', null, 'ArrowRight']) {
+      for (const depth of ['ArrowDown', null, 'ArrowUp']) {
+        for (let offset = 15; offset <= 55; offset += 5) options.push({ key, aim, depth, offset })
+      }
+    }
+  }
+  const training = options.map(option => ({
+    option, results: Array.from({ length: 16 }, (_, i) => receive(i * 2 + 1, option)),
+  }))
+  const outcomes = { miss: 0, fault: 0, outside: 0, target: 0, pending: 0 }
+  for (const { results } of training) for (const result of results) outcomes[result?.score ?? 'pending']++
+  console.info(outcomes)
+  const comparison = []
+  for (const goal of Object.keys(zones)) {
+    const count = results => results.filter(r => r?.hits[goal]).length
+    const best = training.reduce((a, b) => count(a.results) >= count(b.results) ? a : b)
+    const heldOut = Array.from({ length: 80 }, (_, i) => receive(i * 2 + 33, best.option))
+    comparison.push({ goal, ...best.option, calibration16: count(best.results), heldOut80: count(heldOut),
+      pending: heldOut.filter(r => !r).length })
+  }
+  console.table(comparison)
+  session.dispose()
+} finally {
+  await server.close()
+}
