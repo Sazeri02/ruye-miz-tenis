@@ -99,11 +99,12 @@ function launch(
     operation?.addEventListener('abort', cancel, { once: true })
     binding.addEventListener('abort', () => {
       operation?.removeEventListener('abort', cancel)
-      // On settlement the observer calls onRecorded synchronously after aborting.
-      // Wait for it to distinguish a result from an interrupted stream.
+      // Errors must clear the session before the UI builds this frame's
+      // result menu. For a normal abort, let onRecorded settle first.
       if (!operation?.aborted && onInterrupted) {
         const reason = observer?.error ?? null
-        queueMicrotask(() => onInterrupted(reason))
+        if (reason) onInterrupted(reason)
+        else queueMicrotask(() => onInterrupted(null))
       }
     }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')

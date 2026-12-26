@@ -137,6 +137,13 @@ export function createModule(ctx: StudioContext): TournamentModule {
       active.wins = [0, 0]
       active.tick = -1
     },
+    frame(state) {
+      // The loop dispatches every event before the frame. A posted terminal
+      // game is insufficient evidence of the native match decision.
+      if (state.phase !== 'match' || !active || active.tick < 0 || preparing.has(active.controller.signal)) return
+      error = 'Missing match decision'
+      cancel()
+    },
     event(event, state) {
       if (!active || (event.kind !== 'game' && event.kind !== 'match')) return
       if (preparing.has(active.controller.signal)) return
