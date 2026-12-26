@@ -519,3 +519,30 @@ The combination of engine e78884f and AI 5e761b6 on a079f7d provided
 motivates trying a deeper block after repeated own-side bounces.
 No raw shot or power is changed. The sample does not justify prescribing
 the same release instant for all feeds.
+
+## Difficulty after a one-sided opening
+
+Run `node tests/design/service.mjs --pressure` for 16 full WASM matches
+per delivery choice. Read the opponent's reply and block from a stationary
+position. Count points by server independently of the review. The separate
+`tests/design/pressure.test.ts` fixture controls receive success while one
+player always loses their service point on the third ball.
+
+When both concentrated opening patterns occur, subtract both sets of
+winning points together before testing for a wider advantage. The points
+come from different servers. For a third-ball weakness alone, a short
+match can leave fewer than 20 other points. Allow a suggestion if the
+opposite service role has at least 16 points with a margin above 2.576
+times the square root of the count. A lower option uses the player's
+deficit on receive. A higher option counts only service wins after a
+legal reply and third ball against all points served. Both require the
+current and pooled point samples to support the step. Neither can change
+the opponent automatically.
+
+Show `match.difficultyReview.cue` alongside the optional level suggestion.
+The review is null without a suggestion. Its basis is `points` for the
+pooled match sample, `receive` for all points received this match or
+`rallyOnServe` for wins after a legal third ball out of all points served
+this match. The optional `focus` keeps a specific correction available
+when a level suggestion replaces standalone third-ball advice. Counts
+refer to the stated sample and can exceed the recent 32-point window.

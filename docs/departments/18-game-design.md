@@ -824,3 +824,7 @@ The previous rule only recognized short samples in one direction. Check both rol
 ## Difficulty 5 · Paired opening bias
 
 A 33–5 result made of 16 unanswered serves and 17 failed third balls triggered a change for either winner. Each pattern was incorrectly supporting the other. Exclude the two disjoint groups of opening wins together. Both cases now retain practice advice and no level suggestion. The 148 design tests and the unchanged native rematch table passed. Next check the user-facing reasons for a change after a concentrated loss.
+
+## Difficulty 6 · Explain the recommendation
+
+A lower suggestion removed all access to the third-ball correction. Provide a review with its own basis, wins, count, concise reason and optional practice focus. A pooled example shows 54/80 over two matches and a receiving case shows 2/18 while preserving the recovery cue. Two new tests failed before the change. All 57 match tests and type checking now pass. Next verify the counts inside an actual on-page WASM match.

@@ -514,6 +514,9 @@ test.each([0, 6, 12, 14, 15, 18])('opponent collapse requires productive serving
   }
   send('match', 0)
   expect(read().suggestedDifficulty).toBe(count >= 15 ? 'elite' : null)
+  if (count >= 15) {
+    expect(read().difficultyReview).toMatchObject({ basis: 'rallyOnServe', wins: count, played: 18 })
+  }
 })
 
 test.each([0, 1] as const)('two opening weaknesses cannot confirm each other for side %d', winner => {
@@ -544,4 +547,32 @@ test.each([0, 1] as const)('two opening weaknesses cannot confirm each other for
   expect(read().fullMatch).toEqual({ played: 38, wins: winner === 0 ? 33 : 5 })
   expect(read().suggestedDifficulty).toBeNull()
   expect(read().serviceAdvice?.unreturnedWins).toBe(16)
+})
+
+test('keep the full receiving sample and a useful correction next to a lower option', () => {
+  const result = serviceCollapse(18, 2)
+  expect(result.difficultyReview).toMatchObject({ basis: 'receive', wins: 2, played: 18 })
+  expect(result.difficultyReview?.cue).toContain('2 of 18')
+  expect(result.difficultyReview?.focus).toContain('Recover')
+  expect(result.thirdBallAdvice).toBeNull()
+  expect(serviceCollapse(18, 8).difficultyReview).toBeNull()
+})
+
+test('explain a pooled step with its own sample without changing the active level', () => {
+  const { send, api, read } = match()
+  for (let game = 0; game < 2; game++) {
+    send('serve', 0)
+    for (let j = 0; j < 40; j++) send('point', j < 27 ? 0 : 1)
+    expect(read().difficultyReview).toBeNull()
+    send('match', 0)
+  }
+  expect(read().difficultyReview).toMatchObject({ basis: 'points', wins: 54, played: 80, focus: null })
+  expect(read().difficultyReview?.cue).toContain('2 matches')
+  expect(read().suggestedDifficulty).toBe('elite')
+  expect(api.read().settings.difficulty).toBe('advanced')
+  const report = read().difficultyReview!
+  report.wins = 0
+  expect(read().difficultyReview!.wins).toBe(54)
+  send('serve', 0)
+  expect(read().difficultyReview).toBeNull()
 })
