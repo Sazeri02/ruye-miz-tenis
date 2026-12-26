@@ -11,7 +11,12 @@ function observer(modules, camera) {
   modules.push({
     event(e) {
       const x = position.copy(e.position).project(camera).x
-      window.soundTrace.events.push({ kind: e.kind, tick: e.tick, side: e.side, x })
+      const back = camera.matrixWorldInverse.elements
+      const radius = Math.hypot(back[2], back[10])
+      const mic = [4 * back[2] / radius, 4 * back[10] / radius]
+      window.soundTrace.events.push({
+        kind: e.kind, tick: e.tick, side: e.side, x, position: { ...e.position }, mic,
+      })
     },
   })
 }
@@ -78,14 +83,25 @@ try {
   assert.deepEqual(audible.map(s => [s.tick, s.cue]), physical.map(e => [e.tick, contacts[e.kind]]))
   assert.deepEqual(starts.filter(s => s.cue === 'applause').map(s => s.tick),
     events.filter(e => e.kind === 'point').map(e => e.tick))
-  let largestError = 0
+  let largestError = 0, pathError = 0
   for (let i = 0; i < physical.length; i++) {
     const projected = Math.min(0.82, Math.max(-0.82, physical[i].x))
     largestError = Math.max(largestError, Math.abs(projected - audible[i].pan))
+    // Reconstruct the shortest image distance independently from the
+    // current lens and engine contact. A stale view can pan correctly
+    // near centre while still using the wrong seating delay.
+    const { position: p, mic: [mx, mz] } = physical[i]
+    const distance = (x, z) => Math.hypot(mx - x, 1 - p.y, mz - z)
+    const shortest = Math.min(...[-1, 1].flatMap(sign => [
+      distance(sign * 12.7 - p.x, p.z), distance(p.x, sign * 19.7 - p.z),
+    ]))
+    const expected = (shortest - distance(p.x, p.z)) / 343
+    pathError = Math.max(pathError, Math.abs(expected - audible[i].returns[0].seconds))
   }
+  assert(pathError < 1 / 48000, 'First seating path off by more than a sample')
   assert(largestError < 0.001, 'Live pan disagrees with the current lens')
   assert(starts.every(s => s.gain > 0 && s.gain <= 1 && Number.isFinite(s.rate)))
-  console.log({ route, contacts: physical.length, largestError,
+  console.log({ route, contacts: physical.length, largestError, pathError,
     bladeTicks: physical.filter(e => e.kind === 'paddle').map(e => e.tick),
     netContacts: audible.filter(s => s.cue === 'net').map(s => [s.tick, s.hardness, s.gain]),
     shoes: starts.filter(s => s.cue === 'shoe').length,

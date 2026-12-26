@@ -36,8 +36,8 @@ using a C++17 compiler and the locomotion module.
 For detailed changes see the [movement](17-audio-movement.md),
 [contact](17-audio-contacts.md), [venue](17-audio-arena.md),
 [production](17-audio-live.md), [camera](17-audio-camera.md),
-[net](17-audio-net.md), [foot support](17-audio-support.md) and
-[hall](17-audio-hall.md) reports.
+[net](17-audio-net.md), [foot support](17-audio-support.md),
+[hall](17-audio-hall.md) and [stands](17-audio-stands.md) reports.
 
 ## Iterations
 

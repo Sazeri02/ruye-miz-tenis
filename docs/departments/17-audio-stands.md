@@ -67,3 +67,18 @@ quarterfinal the two decoded blade attacks measured −4.96 and
 largest decoded peak was 0.275. This run used software graphics,
 so it checks cue ordering and direction, not real-time rally tempo.
 Next verify actual engine events and sample timing together.
+
+## 6 · Integrated timing
+
+The power sweeps could not spot a stale camera at a centred strike.
+The keyboard observer now computes the shortest path separately
+from each live lens and the WASM contact point. On the net exchange
+all 10 contacts, five shoe sounds and one response played. The maximum
+first-path error was zero to floating point precision and the maximum
+pan difference was 5.56e−17. Run `node tests/audio/stream.mjs net`
+after building the playable engine. The separate Chromium fixture
+`node tests/audio/stands.mjs` rendered nine A/B cases at 44.1, 48
+and 96 kHz. The largest onset error was 0.675 samples. The isolated
+sideline returns reversed direction as expected, with balance near
+−2.02 and +2.29 dB. Next address the crackle and wide stereo jumps
+heard in the audience response during the quarterfinal.
