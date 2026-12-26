@@ -170,15 +170,19 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     }
     rendered.needsUpdate = shading.needsUpdate = true
   }
+  let previousStep = STEP
   function reset(bend?: Vector3) {
+    previousStep = STEP
     previous.set(fit)
     x.set(fit)
     publish(bend)
   }
   reset()
 
-  function step(accelerations: Float32Array, passes: number) {
-    const decay = Math.exp(-spec.damping * STEP)
+  function step(accelerations: Float32Array, passes: number, dt: number) {
+    // Verlet stores displacement. Convert it back to speed across LOD changes.
+    const decay = Math.exp(-spec.damping * dt) * dt / previousStep
+    previousStep = dt
     for (let j = 0; j < count; j++) {
       const i = j*3
       const w = weight[j]
@@ -188,7 +192,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
         const acceleration = accelerations[k]
         const current = x[k]
         const force = spec.stiffness * (fit[k] - current) - w * Math.max(-48, Math.min(48, acceleration))
-        x[k] = current + (current - previous[k]) * decay + STEP * STEP * force
+        x[k] = current + (current - previous[k]) * decay + dt * dt * force
         previous[k] = current
       }
     }

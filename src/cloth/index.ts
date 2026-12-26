@@ -1,11 +1,18 @@
-import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3 } from 'three'
+import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
 import { innerLayer } from './waist'
 import { motion } from './motion'
 import { createFabric, STEP, type Garment } from './fabric'
 
 export type { Garment }
-export type Quality = 'full' | 'reduced'
+export type Quality = 'full' | 'reduced' | 'distant'
+
+/** Approximate garment span in CSS pixels with dead bands at both cuts. */
+export function clothQuality(pixels: number, current: Quality): Quality {
+  if (pixels < (current === 'distant' ? 125 : 100)) return 'distant'
+  if (pixels < (current === 'full' ? 195 : 225)) return 'reduced'
+  return 'full'
+}
 
 /**
  * Bind one Y-up garment after its rig has been positioned. Use independent
@@ -25,16 +32,24 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   geometry.computeBoundingSphere()
   const pad = fabric.travel / Math.min(scale.x, scale.y, scale.z)
   geometry.boundingSphere!.radius += pad
-  if (geometry.boundingBox) {
-    geometry.computeBoundingBox()
-    geometry.boundingBox.expandByScalar(pad)
-  }
   mesh.geometry = geometry
   const drive = motion(mesh, fabric.rest, fabric.particle)
   if (drive.bend.lengthSq()) fabric.publish(drive.bend)
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
   const average = new Float32Array(fabric.rest.length)
+  geometry.computeBoundingBox()
+  const span = geometry.boundingBox!.getSize(new Vector3()).y * scale.y
+  const center = geometry.boundingBox!.getCenter(new Vector3())
+  geometry.boundingBox!.expandByScalar(pad)
+  let lod: Quality = 'full'
+  let stepSize = STEP
+  function select(camera: PerspectiveCamera, height: number) {
+    position.copy(center).applyMatrix4(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    const pixels = span * height * camera.projectionMatrix.elements[5] / (2*Math.max(0.01, -position.z))
+    lod = clothQuality(pixels, lod)
+    return lod
+  }
   let interval = 0
   let remainder = 0
   let disposed = false
@@ -70,19 +85,24 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     // Integrate the acceleration over each solver interval. A 240 Hz
     // display can otherwise lose half the impulses before a 120 Hz tick.
     const passes = quality === 'full' ? 2 : 1
+    const nextStep = quality === 'distant' ? 2*STEP : STEP
+    if (nextStep !== stepSize) {
+      remainder *= nextStep / stepSize
+      stepSize = nextStep
+    }
     let available = Math.min(dt, 4*STEP - remainder)
     let steps = 0
     while (available > 1e-10) {
-      const slice = Math.min(STEP - remainder, available)
-      if (slice >= STEP - 1e-10 && remainder === 0) {
-        fabric.step(drive.accelerations, passes)
+      const slice = Math.min(stepSize - remainder, available)
+      if (slice >= stepSize - 1e-10 && remainder === 0) {
+        fabric.step(drive.accelerations, passes, stepSize)
         steps++
       } else {
-        const ratio = slice / STEP
+        const ratio = slice / stepSize
         for (let i = 0; i < average.length; i++) average[i] += ratio * drive.accelerations[i]
         remainder += slice
-        if (remainder >= STEP - 1e-10) {
-          fabric.step(average, passes)
+        if (remainder >= stepSize - 1e-10) {
+          fabric.step(average, passes, stepSize)
           average.fill(0)
           remainder = 0
           steps++
@@ -100,13 +120,14 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     fabric.dispose()
     geometry.dispose()
   }
-  return { update, reset, dispose, particles: fabric.count }
+  return { update, select, reset, dispose, particles: fabric.count }
 }
 
 /** Mark a render mesh via userData.cloth, or call bindGarment directly. */
 export function createModule(ctx: StudioContext): StudioModule {
   const active = new Map<Mesh, ReturnType<typeof bindGarment>>()
-  let quality: Quality = 'full'
+  let mobile = false
+  let height = 0
   let rescan = 0
   function discover() {
     ctx.scene.traverse(object => {
@@ -131,9 +152,15 @@ export function createModule(ctx: StudioContext): StudioModule {
         discover()
         rescan = 0.5
       }
-      for (const fabric of active.values()) fabric.update(dt, quality)
+      for (const fabric of active.values()) {
+        const quality = ctx.camera && height ? fabric.select(ctx.camera, height) : 'full'
+        fabric.update(dt, mobile && quality === 'full' ? 'reduced' : quality)
+      }
     },
-    resize(width) { quality = width < 768 ? 'reduced' : 'full' },
+    resize(width, cssHeight) {
+      mobile = width < 768
+      height = cssHeight
+    },
     dispose() {
       for (const fabric of active.values()) fabric.dispose()
       active.clear()

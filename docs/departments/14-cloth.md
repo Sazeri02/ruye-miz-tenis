@@ -77,8 +77,9 @@ without tags. The waistband proxy requires a common parent, skeleton and
 bind matrix, with the hip centre on the local Y axis. This is a bind-space
 approximation. It cannot guarantee clearance during arbitrary blends or
 leg crossings. Dispose cloth before the character resources. Simulation
-uses a 120 Hz timestep capped at four steps per render and one projection
-pass below 768 CSS pixels, two otherwise. The CPU figures above are fixture
+uses a 120 Hz timestep for close and medium garments, 60 Hz for distant
+garments. Work is capped at 1/30 s per render. Only close-ups on screens
+at least 768 CSS pixels wide use two projection passes. The CPU figures above are fixture
 observations, not portable frame budgets. No external assets were used.
 
 6. At 240 Hz, a velocity change on the first display frame of a cloth step
@@ -101,3 +102,15 @@ observations, not portable frame budgets. No external assets were used.
    characters 2dd204b and animation c2619b3 showed subtle oblique gathering
    at contact, a still-smooth rear panel and continuous trim. For the pair,
    1.7 ms median and 4.6 ms p95 CPU. Next, reduce the work for distant kits.
+
+8. The pair cost up to 4.6 ms p95 on e66f558. Added camera-distance tiers
+   by projected garment span, hysteresis and velocity conversion on timestep
+   changes. Under the fixed court lens the instrumented pair measured 1.4 ms
+   median and 3.9 ms p95 in Chromium. The stress case at 144 Hz kept frame
+   jumps under 5 mm while switching tiers. Build and eleven tests passed.
+   A separate composite of studio runtime sources including architecture
+   cd4afab, engine cb1ad35, animation a5204f8 and characters 5da6e9e built
+   the full WebAssembly engine. The app entry showed both athletes in
+   intact kits at 960 × 540 (tick 176) and 390 × 844 (tick 448). This
+   does not measure physical mobile performance. Next, address retarget
+   latency and rapid sequences with forward lean and lateral recovery.

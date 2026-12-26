@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CylinderGeometry, Mesh, Vector3 } from 'three'
-import { bindGarment } from '../../src/cloth'
+import { bindGarment, clothQuality } from '../../src/cloth'
 import { rally } from './fixture'
 
 const positions = (mesh: Mesh) => mesh.geometry.getAttribute('position')
@@ -117,4 +117,28 @@ it('retains motion impulses arriving between 120 Hz solver steps', () => {
   const dxA = positions(a.shirt).getX(hem)
   const dxB = positions(b.shirt).getX(hem)
   expect(dxA).toBeCloseTo(dxB, 6)
+})
+
+it('keeps detail stable near camera thresholds and limits travel through cuts', () => {
+  expect(clothQuality(110, 'distant')).toBe('distant')
+  expect(clothQuality(110, 'reduced')).toBe('reduced')
+  expect(clothQuality(210, 'reduced')).toBe('reduced')
+  expect(clothQuality(210, 'full')).toBe('full')
+  const mesh = new Mesh(new CylinderGeometry(0.16, 0.14, 0.5, 24, 12, true))
+  const kit = bindGarment(mesh, 'jersey')
+  const fit = positions(mesh).array.slice()
+  let jump = 0, peak = 0
+  const last = new Vector3()
+  for (let i = 0; i < 480; i++) {
+    mesh.position.x = 0.12*Math.sin(i*7/144)
+    kit.update(1/144, i%81 < 40 ? 'full' : 'distant')
+    const now = displacement(mesh, fit, 300)
+    peak = Math.max(peak, now.length())
+    jump = Math.max(jump, now.distanceTo(last))
+    last.copy(now)
+  }
+  expect(peak).toBeGreaterThan(0.003)
+  expect(peak).toBeLessThan(0.03301)
+  expect(jump).toBeLessThan(0.005)
+  kit.dispose()
 })
