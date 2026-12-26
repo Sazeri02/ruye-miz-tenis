@@ -199,7 +199,12 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       return [
         s * (0.032 + t * 0.014),
         1.644 + t * 0.00045 + h * opening,
-        0.0866 - 0.0062 * t - 0.0045 * t * t - 34 * h * h * opening,
+        0.0853 -
+          0.0062 * t -
+          0.0045 * t * t -
+          34 * h * h * opening -
+          0.0026 * MathUtils.smoothstep(t, 0.35, 1) +
+          0.00125 * MathUtils.smoothstep(-t, 0.4, 1),
       ]
     }
     const upper: Point[] = [],
