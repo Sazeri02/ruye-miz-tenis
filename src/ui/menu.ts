@@ -17,7 +17,7 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics) {
+export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string> = names) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -75,28 +75,36 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function review(offset = 0) {
     page = 'stats'
     const report = stats.read()
-    label(kicker, 'Match report')
+    const points = report.players[0].won + report.players[1].won
+    label(kicker, points + (points === 1 ? ' point recorded' : ' points recorded'))
     const content = element('div', 'tt-report')
     const table = element('table', 'tt-summary tt-breakdown')
     table.setAttribute('aria-label', 'Observed points and paddle contacts')
-    const row = table.createTHead().insertRow()
-    for (const name of ['Player', 'Won', 'Serve', 'km/h']) {
-      const th = element('th', '', name)
-      th.scope = 'col'
-      row.append(th)
-    }
-    const body = table.createTBody()
-    report.players.forEach((p, i) => {
-      const row = body.insertRow()
+    const top = table.createTHead().insertRow()
+    for (const [index, name] of ['Recorded', ...shortNames].entries()) {
       const th = element('th')
+      th.scope = 'col'
+      th.append(element('bdi', '', name))
+      if (index) th.setAttribute('aria-label', names[index - 1])
+      top.append(th)
+    }
+    const rows = table.createTBody()
+    type Player = typeof report.players[number]
+    function metric(name: string, format: (player: Player) => string) {
+      const row = rows.insertRow()
+      const th = element('th', '', name)
       th.scope = 'row'
-      th.append(element('bdi', '', names[i]))
       row.append(th)
-      row.insertCell().textContent = String(p.won)
-      row.insertCell().textContent = p.services ? p.serviceWins + '/' + p.services : '—'
-      row.insertCell().textContent = p.fastest ? String(Math.round(p.fastest * 3.6)) : '—'
-    })
-    content.append(table, element('p', 'tt-legend', 'Points won, points won on serve and fastest shot.'))
+      for (const p of report.players) {
+        const cell = row.insertCell()
+        cell.textContent = format(p)
+        if (cell.textContent === '—') cell.setAttribute('aria-label', 'No sample')
+      }
+    }
+    metric('Points won', p => String(p.won))
+    metric('Won on serve', p => p.services ? p.serviceWins + '/' + p.services : '—')
+    metric('Fastest shot', p => p.fastest ? Math.round(p.fastest * 3.6) + ' km/h' : '—')
+    content.append(table)
     if (report.longest) content.append(element('p', 'tt-longest',
       'Longest rally · ' + report.longest + (report.longest === 1 ? ' shot' : ' shots')))
     const pageSize = 3

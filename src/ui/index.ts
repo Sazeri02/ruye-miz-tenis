@@ -33,7 +33,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   hud.append(element('style', '', css), eventBug, board.board, flash)
   ctx.root.append(hud)
   const stats = new MatchStatistics()
-  const menu = createMenu(hud, names, options.actions ?? {}, stats)
+  const menu = createMenu(hud, names, options.actions ?? {}, stats, options.shortNames)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false

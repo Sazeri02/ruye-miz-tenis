@@ -305,9 +305,13 @@
   .tt-heading { padding-block: .32em; }
 }
 .tt-gesture { grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); }
-.tt-menu .tt-legend { font-size: .83em; margin-top: .65em; color: #c6d5e3; }
 .tt-menu .tt-longest { margin-top: .6em; color: var(--signal); font-weight: 700; }
-.tt-breakdown thead th:not(:first-child) { width: 3.5em; }
+.tt-breakdown thead th:not(:first-child) { width: 34%; font-size: .84em; font-weight: 700; }
+.tt-breakdown thead th:nth-child(2) { color: #83d4ff; }
+.tt-breakdown thead th:last-child { color: #ffad91; }
+.tt-breakdown tbody th { color: #c6d5e3; font-size: .9em; font-weight: 500; }
+.tt-summary.tt-breakdown tbody td:last-child, .tt-breakdown tbody td { font-size: .94em; font-weight: 650; color: var(--ice); }
+.tt-contrast .tt-breakdown th { color: var(--ice); }
 .tt-games-report { margin-bottom: .4em; }
 .tt-games-report h3 { margin: 0 0 .4em; font-size: .94em; }
 .tt-result-row {

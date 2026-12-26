@@ -154,6 +154,11 @@ with sync_playwright() as api:
     assert page.locator('.tt-result-row strong').all_text_contents() == ['12–10','11–7']
     assert page.locator('.tt-result-row bdi').all_text_contents() == ['سمیرا رضایی','Alexandria Nakashimura']
     assert page.locator('.tt-longest').text_content().endswith('4 shots')
+    assert page.locator('.tt-kicker').text_content() == '1 point recorded'
+    assert page.locator('.tt-breakdown tbody td').all_text_contents() == [
+        '0','1','0/1','—','40 km/h','50 km/h']
+    assert page.locator('.tt-breakdown tbody th').all_text_contents() == [
+        'Points won','Won on serve','Fastest shot']
     press('Escape')
     press('Escape')
     page.evaluate('for(let i=0; i<5; i++) fixture.game([11,i])')
