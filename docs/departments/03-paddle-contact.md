@@ -508,3 +508,11 @@ support normal, check for separation where the quadratic and cubic
 terms peak. Native and Wasm now catch all returns within 5.4e-11 s
 without introducing any event on 512 clear controls. Serve 161 led
 to point 685. Next, test tangential motion in tilted frames.
+
+### Return cycle 2 · Tilted brushes
+
+Of 2,048 posed brushes, 689 had a vanishingly small negative rate from
+rounding and skipped the later return. Preserve the initial closing
+threshold but allow a lift-off search for those cases too. Zero misses
+or false events in the native and Wasm tests, maximum time error
+2.34e-11 s. Serve 161 led to point 685. Next, change orientation in flight.

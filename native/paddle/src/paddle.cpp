@@ -425,14 +425,17 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         // For rotation or curved flight, move to the peak of the supporting plane's lower
         // bound g(0) + g'(0)t - A t²/2. The gap has to be positive here
         // before we search for another closing contact.
-        if (sample.rate<0 || path.accelerationBound<=0) return {};
-        start = sample.rate/path.accelerationBound;
+        if (path.accelerationBound<=0) return {};
+        // Rates in [-1e-8,0] already failed the closing test. In a
+        // posed frame a purely tangential brush can fall just below zero
+        // by roundoff. Keep testing for a subsequent separated interval.
+        start = std::max(0.0,sample.rate)/path.accelerationBound;
         if (start>=seconds) return {};
         if (sample.gap+0.5*sample.rate*start<=1e-12) {
             // A cubic may lift off from rest and return. With the initial
             // support normal fixed, the distance to its moving plane is
-            // g0 + rate*t + a*t² + b*t³. Until the quadratic/cubic terms
-            // cancel, this plane separates the sphere from the entire part.
+            // g0 + rate*t + a*t² + b*t³. Test for separation when
+            // a*t² + b*t³ peaks, before the closing branch.
             if (norm(cross(sample.normal,blade.omega))!=0) return {};
             const double a = dot(sample.normal,arc.quadratic);
             const double b = dot(sample.normal,arc.cubic);
