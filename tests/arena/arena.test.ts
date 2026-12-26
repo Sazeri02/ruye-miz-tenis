@@ -102,6 +102,18 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('keeps both facial meshes lit with unit normals after relief is added', () => {
+    const { arena, batch } = mount()
+    for (const name of ['crowd-heads', 'gallery-heads']) {
+      const geometry = batch(name).geometry
+      const normal = geometry.getAttribute('normal')
+      expect(normal.count).toBe(geometry.getAttribute('color').count)
+      for (let i = 0; i < normal.count; i++) {
+        expect(new Vector3().fromBufferAttribute(normal, i).length()).toBeCloseTo(1, 5)
+      }
+    }
+    arena.dispose!()
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

@@ -230,6 +230,11 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       const long = random() < 0.27
       const together = random() < 0.34
       const crest = shoulder + 0.142
+      // Derive the cut from the seat, keeping the occupancy seed unchanged.
+      const part = Math.sin(x * 12.28 + row * 4.85 + side * 2.39)
+      const crown = long ? 0.234 : 0.181 + 0.042 * Math.abs(part)
+      const fringe = 0.017 * Math.cos(x * 8.63 + row * 3.792)
+      const sweep = 0.196 * part
       // At broadcast size rear faces occupy only a few pixels. Use a
       // continuous shoulder profile, bent lower-body mesh and overlapping
       // closed head volumes there. Preserve the deterministic seating map.
@@ -255,9 +260,9 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           'oval',
           'fabric',
           cut,
-          [chinX - 0.025 * Math.sin(yaw), crest + 0.048, chinZ - 0.035 * Math.cos(yaw)],
-          [0.209 + 0.01 * Math.sin(z * 3), long ? 0.26 : 0.186, 0.224],
-          [tilt - 0.31, yaw, 0],
+          [chinX - 0.012 * Math.sin(yaw), crest + 0.048 + fringe * 0.37, chinZ - 0.013 * Math.cos(yaw)],
+          [0.21 + 0.01 * part, crown, 0.238],
+          [tilt - 0.31, yaw, sweep],
         )
         for (const s of [-1, 1]) {
           p.span(
@@ -294,13 +299,9 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         'hair',
         'fabric',
         cut,
-        [chinX, crest + 0.032, chinZ - 0.012],
-        [
-          0.192 + 0.008 * Math.sin(x * z * 4.71),
-          long ? 0.236 : 0.201 + 0.022 * Math.cos(headIndex * 4.3),
-          0.228,
-        ],
-        [tilt - 0.224, yaw, 0.079 * Math.sin(headIndex)],
+        [chinX - 0.008 * part, crest + 0.032 + 0.42 * fringe, chinZ - 0.008],
+        [0.192 + 0.008 * Math.sin(x * z * 4.71), crown, 0.228],
+        [tilt - 0.173 + 5 * fringe, yaw + 0.48 * sweep, sweep],
       )
       p.solid(
         'limb',

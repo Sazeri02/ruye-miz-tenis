@@ -97,3 +97,9 @@ Typecheck and 16 tests passed. Total broadside geometry fell from 249,262 to 239
 The previous close check showed featureless rear faces. Integrated shallow geometry for eyes, brows and lips on the front models and smaller eyes and lips on the compact models. Each vertex samples local skin depth at build time, so the existing neck poses and culling apply to all facial geometry. Inspected #rest and the combined compact view. These remain stylized foreground close-ups. At close range, some eyebrows look darker or less symmetric than intended.
 
 Typecheck and 16 tests passed. #cuts matched across all five views, with 63,962 visible of 247,280 triangles on broadside and 38 calls. The close #rest view now uses 30,646 triangles. Next, soften the eyes and address repeated hairlines.
+
+## Graphite 07 · Lighting normals and hairlines
+
+The close view revealed overly dark facial bands. A new test exposed a 96-normal buffer for 121 vertices. Reallocated normals for the full profile before applying broad skin normals to shallow relief. Added deterministic variations in crown size, sweep and hairline. The suite now checks unit normals and complete colour coverage for both head meshes.
+
+17 tests and typecheck passed. Inspected close and compact views and ran both palettes across five #cuts shots each with zero channel differences beyond one level. Graphite broadside submitted 63,962 triangles and blue 63,974. A hash-only fixture navigation had reused a previous pose, so repeated cycle 05 from its saved tree and cycle 07 with distinct query strings per view. The 1280 × 720 #rest versus #clap frames differed by more than eight levels on 11,776 and 11,714 pixels respectively. In the compact blue game, a dotted band remains just inside each end of the table. Next, isolate the cause in the combined renderer.

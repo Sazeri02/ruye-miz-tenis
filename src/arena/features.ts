@@ -40,25 +40,38 @@ export function faceDetails(mesh: BufferGeometry, compact: boolean) {
     return base.push(x, y, surface(x, y) + lift) / 3 - 1
   }
   function ridge(cx: number, cy: number, w: number, h: number, angle: number, tone: number, red = 1) {
-    const l = vertex(cx - w, cy - angle, 0.009, tone, red)
-    const b = vertex(cx, cy - h, 0.011, tone, red)
-    const r = vertex(cx + w, cy + angle, 0.009, tone, red)
-    const t = vertex(cx, cy + h, 0.011, tone, red)
+    const l = vertex(cx - w, cy - angle, 0.013, tone, red)
+    const b = vertex(cx, cy - h, 0.015, tone, red)
+    const r = vertex(cx + w, cy + angle, 0.013, tone, red)
+    const t = vertex(cx, cy + h, 0.015, tone, red)
     if (compact) {
       indices.push(l, b, r, r, t, l)
     } else {
-      const p = vertex(cx, cy, 0.024, tone * 0.14, red)
+      const p = vertex(cx, cy, 0.021, tone * 0.29, red)
       indices.push(l, b, p, b, r, p, r, t, p, t, l, p)
     }
   }
   for (const sign of [-1, 1]) {
-    ridge(sign * 0.19, -0.026, 0.08, 0.026, sign * 0.004, compact ? 0.16 : 0.3)
-    if (!compact) ridge(sign * 0.195, 0.042, 0.102, 0.021, sign * 0.009, 0.11)
+    ridge(sign * 0.19, -0.026, 0.083, 0.024, sign * 0.002, compact ? 0.45 : 0.78)
+    if (!compact) ridge(sign * 0.195, 0.045, 0.095, 0.017, sign * 0.003, 0.32)
   }
   ridge(0, -0.269, 0.115, 0.016, 0, 0.28, 1.45)
   mesh.setIndex(indices)
   mesh.setAttribute('position', new Float32BufferAttribute(base, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(paint, 3))
+  // Reallocate normals at the new vertex count, including the relief.
+  mesh.deleteAttribute('normal')
   mesh.computeVertexNormals()
+  // Thin relief must inherit the broad skin normal, otherwise its own
+  // triangle normals cast a black wedge in the sidelight.
+  const normals = mesh.getAttribute('normal')
+  for (let i = position.count; i < base.length / 3; i++) {
+    const x = base[i * 3]!,
+      y = base[i * 3 + 1]!
+    const dx = 1.25 * x,
+      dy = 0.8 * y
+    const norm = 1 / Math.hypot(dx, dy, 1)
+    normals.setXYZ(i, dx * norm, dy * norm, norm)
+  }
   return mesh
 }
