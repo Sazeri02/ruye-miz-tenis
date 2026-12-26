@@ -48,7 +48,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   const voices = new Map<AudioBufferSourceNode, () => void>()
   // Independent round robins keep alternating racket/table patterns from
   // locking to one timbre per player. UI clicks never change a court voice.
-  const next: Record<Cue, number> = { racket: 0, table: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
+  const next: Record<Cue, number> = { racket: 0, table: 0, floor: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
   let disposed = false
 
   let worker: Worker | undefined
@@ -85,7 +85,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   } else install(renderSpace(ctx.sampleRate))
 
   function clip(cue: Cue, hard: boolean, variant: number) {
-    const key = cue + (hard && (cue === 'racket' || cue === 'table') ? '+' : '') + variant
+    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor') ? '+' : '') + variant
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232

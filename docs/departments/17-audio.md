@@ -77,3 +77,13 @@ BufferSource connected to a running AudioContext.
    the site loaded the module automatically, and no browser errors occurred.
    The aggregate bundle produced a Vite chunk-size warning. Next evaluate
    microphone balance on floor rebounds and rapid rally transitions.
+7. Reusing a slowed board for floor impacts retained 9.67% of energy
+   after 20 ms on seed 3659. A dedicated short mat compression with shell
+   resonance retains 0.42%, vs 3.25% for a normal board. Verified 16
+   standalone and 21 composite tests and both builds. One simultaneous
+   load test recorded only the bed, with no decoded serve verified in
+   that run. Isolated keyboard rerun showed 110 ms blade, two 160 ms
+   board sources, 90 ms floor and reaction at the same simulation tick,
+   with no browser errors. The audition fixture now groups same-time events
+   under one offline suspension and checks the crowd is audible. Next
+   separate direct and reflected level falloff across the table.

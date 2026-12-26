@@ -32,7 +32,7 @@ export function contact(event: StudioEvent): Sound | undefined {
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
     case 'table': return { ...base, cue: 'table', gain: gain * 0.76 }
-    case 'floor': return { ...base, cue: 'table', gain: gain * 0.42, rate: 0.69, hard: false }
+    case 'floor': return { ...base, cue: 'floor', gain: gain * 0.5 }
     case 'net': return { ...base, cue: 'net', gain: gain * 0.48 }
     case 'let': return { ...base, cue: 'ui', gain: 0.14, pan: 0, rate: 0.86 }
   }

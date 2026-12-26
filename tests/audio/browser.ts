@@ -82,16 +82,24 @@ export async function rally() {
     [1.11, 'racket', 0.72, 0.42],
     [1.22, 'net', 0.29, -0.11],
     [1.39, 'table', 0.28, 0.26],
+    [1.65, 'floor', 0.24, 0.15],
     [1.65, 'applause', 0.4, 0],
     [4.4, 'ui', 0.14, 0],
   ] as const
-  for (const [time, cue, gain, pan] of cues) {
-    void ctx.suspend(time).then(() => {
-      mix.play({ cue, gain, pan, tick: Math.round(time * 240), rate: 1, hard: gain > 0.4 })
+  // OfflineAudioContext permits a single suspension per audio quantum.
+  const scheduled = Array.from(new Set(cues.map(cue => cue[0])), time =>
+    ctx.suspend(time).then(() => {
+      for (const [at, cue, gain, pan] of cues) {
+        if (at === time) {
+          mix.play({ cue, gain, pan, tick: Math.round(time * 240), rate: 1, hard: gain > 0.4 })
+        }
+      }
       return ctx.resume()
-    })
+    }))
+  const [result] = await Promise.all([ctx.startRendering(), ...scheduled])
+  if (!result.getChannelData(0).subarray(96000, 120000).some(v => Math.abs(v) > 0.06)) {
+    throw new Error('Missing point response after floor')
   }
-  const result = await ctx.startRendering()
   mix.dispose()
   return result
 }

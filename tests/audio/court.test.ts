@@ -27,7 +27,7 @@ describe('court cues', () => {
     expect(trigger('paddle', 20)).toBeUndefined()
     expect(trigger('table', 31)?.cue).toBe('table')
     expect(trigger('net', 39)?.cue).toBe('net')
-    expect(trigger('floor', 48)?.rate).toBeLessThan(0.8)
+    expect(trigger('floor', 48)?.cue).toBe('floor')
     expect(trigger('let', 60)?.cue).toBe('ui')
     expect(trigger('point', 100)?.cue).toBe('applause')
     expect(trigger('game', 100)).toBeUndefined()
@@ -58,7 +58,7 @@ describe('court cues', () => {
 })
 
 describe('original synthesis bank', () => {
-  for (const cue of ['racket', 'table', 'net', 'shoe', 'ui', 'applause'] as Cue[]) {
+  for (const cue of ['racket', 'table', 'floor', 'net', 'shoe', 'ui', 'applause'] as Cue[]) {
     it(cue + ' has a reproducible finite envelope and silent endpoints', () => {
       const x = synthesize(cue, 1337)
       expect(x.every(Number.isFinite)).toBe(true)
@@ -120,5 +120,18 @@ it('keeps the V1 toss silent until physical service contact', () => {
     if (s) result.push([s.tick, s.cue])
   }
   expect(result).toEqual([[96, 'racket'], [125, 'table'], [248, 'table'],
-    [408, 'table'], [408, 'applause']])
+    [408, 'floor'], [408, 'applause']])
+})
+
+it('separates the damped floor from the more resonant tabletop', () => {
+  for (let i = 0; i < 5; i++) {
+    for (const hard of [false, true]) {
+      const tail = (cue: Cue) => {
+        const data = synthesize(cue, 3659 + i * 4232, hard)
+        const energy = (x: Float32Array) => x.reduce((s, v) => s + v * v, 0)
+        return energy(data.subarray(BANK_RATE * 0.02)) / energy(data)
+      }
+      expect(tail('floor')).toBeLessThan(tail('table') / 4)
+    }
+  }
 })
