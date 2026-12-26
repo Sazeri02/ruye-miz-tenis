@@ -1,11 +1,12 @@
 // Feed the native competition.cpp output on stdin. This test uses the
 // actual release Wasm and the same decoder and career capture as the app.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { text } from 'node:stream/consumers'
 import { createServer } from 'vite'
 import init from '../../../dist/wasm/studio.mjs'
 
-const rows = readFileSync(0, 'utf8').split(/\r?\n/)
+const rows = (await text(process.stdin)).split(/\r?\n/)
 const expected = rows.filter(s => s.startsWith('card '))
 const decisions = rows.filter(s => s.startsWith('shots ')).map(s => s.slice(6).split(' ').map(Number))
 assert.equal(expected.length, 16)

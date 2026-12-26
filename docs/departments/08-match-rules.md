@@ -642,3 +642,12 @@ practice mode and supply targets before players can access it through UI.
    counted an extra shot. This remains visible in the test log as a
    separate consumer diagnostic. Next, run the same automatic comparisons
    across verified replay clips and broadcast timing.
+
+5. The first automated broadcast pass failed with EAGAIN while
+   reading thousands of cut records via a child-process pipe. Both
+   consumers now await complete streams. The release decoder and camera
+   command passed together in 14.87 seconds. Camera verification
+   accepted 3,153 actual markers over 3,369 highlights, with zero
+   adjacent awards carried into the clips and 156 expired attempts.
+   Next, prevent missing game modules from yielding a misleading
+   success under explicit release verification.

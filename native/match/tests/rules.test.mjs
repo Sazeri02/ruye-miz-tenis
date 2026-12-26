@@ -105,3 +105,16 @@ test.skipIf(process.env.QA_RELEASE !== '1' || !available(app))(
     expect(summary.points).toBe(trace.match(/^shots /gm).length)
     console.info('Match verification', summary)
   }, 160000)
+
+test.skipIf(process.env.QA_RELEASE !== '1' || !available([...live, 'src/broadcast/replay.ts']))(
+  'broadcast contact cuts preserve verified decisions in the live replay window', () => {
+    const trace = runSuite(compiler, false, 'window', ['-DTT_MATCH_EXPORT_CUTS', ...liveSources()])
+    const output = execFileSync(process.execPath, ['native/match/tests/camera.mjs'], {
+      cwd: root, input: trace, encoding: 'utf8', timeout: 60000
+    })
+    const anchors = Number(trace.match(/(\d+) verified camera anchors/)[1])
+    expect(anchors).toBeGreaterThan(0)
+    expect(output.trim()).toBe(anchors + ' verified replay contact edits')
+    expect(trace).toMatch(/prior awards within pre-roll: \d+ before, 0 after/)
+    console.info(trace.slice(trace.lastIndexOf('cut ')).split('\n').slice(1).join('\n').trim())
+  }, 150000)
