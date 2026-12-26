@@ -293,7 +293,12 @@ export class PlayerRig {
     const acrossBody = Math.max(0, Math.min(1, (lane + 0.16) / 0.47))
     const short = Math.max(0, Math.min(1, (0.6 - depthGap) / 0.55))
     const space = acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
-    const cross = action.stroke === 'serve' ? 0 : space
+    // A cut can arrive directly under the navel. Sit back and
+    // unweight the racket leg before the wrist reaches the waistband.
+    const centre = Math.max(0, Math.min(1, (0.29 - Math.abs(lane)) / 0.23))
+    const deep = Math.max(0, Math.min(1, (0.46 - depthGap) / 0.38))
+    const tuck = action.stroke === 'chop' ? centre * centre * (3 - 2 * centre) * deep * deep * (3 - 2 * deep) : 0
+    const cross = action.stroke === 'serve' ? 0 : Math.max(space, tuck)
     // The blade can cross the waistband in a few simulation ticks.
     // Turn the shoulders promptly, but load the hips over a longer step.
     const rate = cross > this.#crossLoad ? 8 : 6
@@ -305,9 +310,9 @@ export class PlayerRig {
     const lean =
       0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
-      action.shift + 0.035 * drive,
+      action.shift + 0.035 * drive - 0.12 * tuck,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * support,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * support + 0.09 * tuck,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
