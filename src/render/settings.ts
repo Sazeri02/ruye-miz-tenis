@@ -6,6 +6,8 @@ export interface RenderOptions {
   exposureEV?: number;
   resolutionScale?: number;
   maxPixels?: number;
+  /** Budget for module-owned offscreen attachments. Excludes canvas and scene. */
+  targetMiB?: number;
   shadows?: boolean;
   /** Request multisampling for the HDR path. Direct rendering uses canvas MSAA. */
   samples?: 0 | 2 | 4;
@@ -14,7 +16,7 @@ export interface RenderOptions {
 }
 
 const presets = {
-  low:    { dpr: 1,   pixels: 1280 * 720,  shadows: false, samples: 0, glare: 0 },
+  low:    { dpr: 1.25, pixels: 1280 * 720,  shadows: false, samples: 0, glare: 0 },
   medium: { dpr: 1.5, pixels: 1920 * 1080, shadows: true,  samples: 0, glare: 0 },
   high:   { dpr: 2,   pixels: 2560 * 1440, shadows: true,  samples: 4, glare: .045 },
 } as const;
@@ -29,6 +31,7 @@ export function settings(options: RenderOptions) {
   return {
     tier, maxDpr: defaults.dpr,
     maxPixels: Math.floor(bounded(options.maxPixels, defaults.pixels, 1, 3840 * 2160)),
+    targetBytes: bounded(options.targetMiB, 128, 8, 512) * 1024 * 1024,
     scale: bounded(options.resolutionScale, 1, .25, 1),
     exposure: 2 ** bounded(options.exposureEV, 0, -6, 6),
     shadows: options.shadows ?? defaults.shadows,
@@ -37,14 +40,35 @@ export function settings(options: RenderOptions) {
   };
 }
 
-export function viewport(width: number, height: number, dpr: number, limit: number, profile: ReturnType<typeof settings>) {
+/** Intersect formats. A driver supporting 4x does not necessarily support 2x. */
+export function commonSamples(requested: number, colors: ArrayLike<number>, depth: ArrayLike<number>) {
+  const available = Array.from(depth);
+  return Math.max(0, ...Array.from(colors).filter(n => n <= requested && available.includes(n)));
+}
+
+/** RGBA16F + depth24 (padded to 32), including resolve attachments.
+ * Round quarter-resolution buffers up by budgeting one extra row/column per tile.
+ */
+export function targetBytes(width: number, height: number, samples: number, glare: boolean) {
+  return width * height * 12 * (1 + samples) +
+    (glare ? Math.ceil(width / 4) * Math.ceil(height / 4) * 16 : 0);
+}
+
+export function viewport(width: number, height: number, dpr: number, limit: number, profile: ReturnType<typeof settings>, hdrSamples?: number) {
   const w = bounded(width, 1, 1, 1e6);
   const h = bounded(height, 1, 1, 1e6);
-  const ratio = Math.min(
+  let ratio = Math.min(
     bounded(dpr, 1, .25, profile.maxDpr),
     Math.sqrt(profile.maxPixels / (w * h)),
     limit / Math.max(w, h),
-  ) * profile.scale;
+  );
+  if (hdrSamples !== undefined) {
+    // Include partial tiles on either edge before estimating the isotropic scale.
+    const slack = profile.glare > 0 ? 3 * (w + h) * ratio + 9 : 0;
+    ratio = Math.min(ratio, Math.sqrt(Math.max(1, profile.targetBytes - slack) /
+      (w * h * targetBytes(4, 4, hdrSamples, profile.glare > 0) / 16)));
+  }
+  ratio *= profile.scale;
   return {
     width: w, height: h, aspect: w / h, ratio,
     bufferWidth: Math.max(1, Math.floor(w * ratio)),

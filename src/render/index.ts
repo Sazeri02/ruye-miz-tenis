@@ -1,7 +1,7 @@
-import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
+import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
 import type { StudioContext, StudioModule } from '../contracts';
 import { Optics } from './optics';
-import { settings, viewport, type RenderOptions } from './settings';
+import { commonSamples, settings, targetBytes, viewport, type RenderOptions } from './settings';
 
 export { framingFov } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
@@ -13,7 +13,7 @@ export interface RenderModule extends StudioModule {
   present(): void;
   stats(): {
     width: number; height: number; hdr: boolean; samples: number;
-    calls: number; triangles: number;
+    targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
@@ -21,6 +21,7 @@ export interface RenderModule extends StudioModule {
 export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
   const { renderer, camera, scene, canvas } = ctx;
   const original = {
+    clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(),
     tone: renderer.toneMapping, exposure: renderer.toneMappingExposure,
     space: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
     shadowType: renderer.shadowMap.type, aspect: camera.aspect,
@@ -34,25 +35,31 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
   const hasHDR = renderer.extensions.has('EXT_color_buffer_float');
-  const supported: number[] = hasHDR
-    ? Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) ?? [])
-    : [];
+  const sampleCounts = (format: number): ArrayLike<number> =>
+    hasHDR ? gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [] : [];
+  const colorSamples = sampleCounts(gl.RGBA16F);
+  const depthSamples = sampleCounts(gl.DEPTH_COMPONENT24);
   const canvasSamples = gl.getParameter(gl.SAMPLES) as number;
 
   function resize(width: number, height: number, pixelRatio: number) {
     if (disposed) return;
     size = [width, height, pixelRatio];
-    const v = viewport(width, height, pixelRatio, limit, profile);
+    const v = viewport(width, height, pixelRatio, limit, profile, optics?.samples);
     if (camera.aspect !== v.aspect) {
       camera.aspect = v.aspect;
       camera.updateProjectionMatrix();
     }
     if (canvas.width !== v.bufferWidth || canvas.height !== v.bufferHeight ||
         renderer.getPixelRatio() !== v.ratio) {
-      renderer.setDrawingBufferSize(v.width, v.height, v.ratio);
+      // setDrawingBufferSize floors the scaled dimensions. Never submit a zero-sized target.
+      if (v.width * v.ratio < 1 || v.height * v.ratio < 1)
+        renderer.setDrawingBufferSize(v.bufferWidth, v.bufferHeight, 1);
+      else renderer.setDrawingBufferSize(v.width, v.height, v.ratio);
     }
   }
 
+  const defaultClear = original.alpha === 1 && original.clear.getHex() === 0;
+  if (defaultClear) renderer.setClearColor(0x182236, 1);
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = profile.exposure;
@@ -70,8 +77,9 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       renderer.toneMappingExposure *= profile.exposure / previous.exposure;
     if (changes.shadows !== undefined || profile.shadows !== previous.shadows)
       renderer.shadowMap.enabled = profile.shadows;
-    const samples = Math.max(0, ...supported.filter(n => n <= profile.samples));
-    const needsHDR = hasHDR && (profile.glare > 0 || samples > 0);
+    const samples = commonSamples(profile.samples, colorSamples, depthSamples);
+    const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
+    const needsHDR = hasHDR && !preserveCanvasAA && (profile.glare > 0 || samples > 0);
     if (!needsHDR || optics?.samples !== samples) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples) : undefined;
@@ -100,6 +108,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     return {
       width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? canvasSamples, calls, triangles,
+      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0) : 0,
     };
   }
 
@@ -108,6 +117,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     disposed = true;
     optics?.dispose();
     optics = undefined;
+    if (defaultClear) renderer.setClearColor(original.clear, original.alpha);
     renderer.toneMapping = original.tone;
     renderer.toneMappingExposure = original.exposure;
     renderer.outputColorSpace = original.space;

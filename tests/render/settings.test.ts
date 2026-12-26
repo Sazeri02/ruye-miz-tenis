@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settings, viewport } from '../../src/render/settings';
+import { commonSamples, settings, targetBytes, viewport } from '../../src/render/settings';
 
 describe('broadcast render profile', () => {
   it('applies exposure compensation in stops and clamps invalid values', () => {
@@ -16,7 +16,7 @@ describe('broadcast render profile', () => {
   it('saves bandwidth on high density mobile and supports runtime scaling', () => {
     const mobile = settings({ tier: 'low', resolutionScale: .75 });
     expect(mobile).toMatchObject({ glare: 0, samples: 0, shadows: false });
-    expect(viewport(390, 844, 3, 8192, mobile)).toMatchObject({ bufferWidth: 292, bufferHeight: 633 });
+    expect(viewport(390, 844, 3, 8192, mobile)).toMatchObject({ bufferWidth: 365, bufferHeight: 791 });
   });
   it('survives a hidden or malformed surface', () => {
     expect(viewport(0, NaN, Infinity, 8192, settings({}))).toMatchObject({
@@ -47,4 +47,24 @@ describe('static lens framing', () => {
     expect(() => framingFov(new PerspectiveCamera(), [new Vector3(0, 0, 1)])).toThrow();
     expect(() => framingFov(new PerspectiveCamera(), [], .5)).toThrow();
   });
+});
+
+describe('offscreen attachments', () => {
+  it('requires the requested MSAA count to work for both half float and depth', () => {
+    expect(commonSamples(4, [4, 2], [2])).toBe(2);
+    expect(commonSamples(2, [4], [4])).toBe(0);
+    expect(commonSamples(4, [], [4])).toBe(0);
+  });
+  it.each([[2560,1440], [1920,1080], [1291,777], [834,1194]])('stays within 128 MiB at %ix%i', (w,h) => {
+    const p = settings({ tier: 'high' });
+    const v = viewport(w, h, 2, 8192, p, 4);
+    expect(targetBytes(v.bufferWidth, v.bufferHeight, 4, true)).toBeLessThanOrEqual(p.targetBytes);
+    expect(v.bufferWidth * v.bufferHeight).toBeGreaterThan(2_000_000);
+  });
+});
+
+it('scales proportionately even when the attachment budget is binding', () => {
+  const capped = (resolutionScale: number) =>
+    viewport(3840, 2160, 2, 8192, settings({ tier: 'high', resolutionScale }), 4);
+  expect(capped(.75).ratio).toBeCloseTo(.75 * capped(1).ratio);
 });
