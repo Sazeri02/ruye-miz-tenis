@@ -164,3 +164,31 @@ Recheck the native sweep if physics or controls change.
 When the event clock rewinds, discard in-flight reviews and the active block
 but keep completed progression. A serve after a completed match starts a new
 sample even on a continuous clock. Use `configure` explicitly at menu transitions.
+
+## Contact review and keyboard calibration
+
+For depth and switch practice, `lastOpportunity` evaluates the latest resolved
+return. Use it between points. It needs a far and near paddle contact in order.
+The measured interval is an upper bound on available preparation. The suggested
+action assumes aim at the requested zone centre. Neither the actual aim nor the
+player's recovery can be inferred from the v1 event alone. Give no such advice
+for touch, a missed ball or a serve with no observed paddle contact.
+
+After an integrated release run `node tests/design/strokes.mjs`. This evaluates
+controls commands through the WASM bridge on a fixed opening with a tap serve.
+Offset each trigger by 65–155 ticks after the opponent hit at three-tick
+increments. Test four hold durations and three lateral aims. These are synthetic
+keyboard states with no footwork. Recheck after movement or strike tuning.
+
+| Stroke | Landed out of 372 | Deep central targets |
+| --- | ---: | ---: |
+| Block | 53 | 15 |
+| Drive | 53 | 32 |
+| Loop | 1 | 0 |
+| Loop with reduced spin | 44 | 26 |
+| Push | 54 | 21 |
+| Smash | 49 | 26 |
+
+On this particular opening, reducing loop spin with the existing backspin trim
+restored a usable return. Investigate across more incoming heights before
+changing any default. Controls and engine own the stroke bindings and response.

@@ -136,3 +136,14 @@ The new Python browser fixture passed on both cycle 11 viewports. It registered
 the Space serve, then two independent one-point resets. An isolated WASM swing
 at tick 399 contacted at 425 and landed on target at 530. No old miss carried
 over. Next, verify whether each keyboard stroke has a usable timing window.
+
+## 13 · Tie tactical review to real contact evidence
+
+At f3fcff8 the opportunity calculator still required a caller to supply all
+measurements. Four new tests failed. Connect it to observed paddle pairs and
+requested target geometry, omitting advice when either contact is missing.
+43 tests, build, native replay and both integrated browser sizes passed.
+The new controls-to-WASM fixture completed all 2,232 attempts on the cycle 11
+peers. For this low opening, loop landings improved from 1/372 to 44/372 with
+the existing spin trim. This is a tuning lead, not a global controls change.
+Next, validate fresh-session behaviour against the newer pause and restart hooks.

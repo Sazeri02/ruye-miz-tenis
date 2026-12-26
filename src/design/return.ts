@@ -1,4 +1,4 @@
-import { TABLE, type StudioEvent } from '../contracts'
+import { HZ, TABLE, type StudioEvent } from '../contracts'
 
 export const shortZoneM = 0.48
 
@@ -7,19 +7,24 @@ export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
   let feedDepthM = 0
+  let incomingTick: number | null = null
+  let contact: { exchangeMs: number, heightM: number } | null = null
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    return { ...outcome, feedDepthM }
+    const result = { ...outcome, feedDepthM, contact }
+    incomingTick = null
+    contact = null
+    return result
   }
 
   function observe(event: StudioEvent) {
     switch (event.kind) {
       case 'let':
-        stage = 'waiting'
-        return
       case 'serve':
-        stage = event.side === 1 ? 'incoming' : 'waiting'
+        incomingTick = null
+        contact = null
+        stage = event.kind === 'serve' && event.side === 1 ? 'incoming' : 'waiting'
         return
       case 'table': {
         // Event.side is the actor. The bounce position determines the receiving half.
@@ -44,8 +49,19 @@ export function createReturnObserver() {
         return
       }
       case 'paddle':
-        if (event.side === 1 && stage === 'waiting') stage = 'incoming'
-        if (event.side === 0 && stage === 'received') stage = 'struck'
+        if (event.side === 1 && (stage === 'waiting' || stage === 'incoming')) {
+          incomingTick = event.tick
+          stage = 'incoming'
+        }
+        if (event.side === 0 && stage === 'received') {
+          stage = 'struck'
+          if (incomingTick !== null && event.tick > incomingTick && Number.isFinite(event.position.y)) {
+            contact = {
+              exchangeMs: (event.tick - incomingTick) / HZ * 1000,
+              heightM: event.position.y - TABLE.height - TABLE.netHeight,
+            }
+          }
+        }
         return
       case 'floor':
       case 'point':

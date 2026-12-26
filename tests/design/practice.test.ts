@@ -280,3 +280,31 @@ test('a practice reset loses no earned mastery and cannot finish an abandoned re
   expect(read().results).toEqual([])
   expect(api.read().progress[0].mastered).toBe(true)
 })
+
+test.each([
+  [0.81, 99, 'contain'],
+  [0.95, 120, 'drive'],
+  [1.14, 125, 'finish'],
+] as const)('use contact geometry and opponent timing for post-return review at %d m', (y, gap, expected) => {
+  const { api, read } = session()
+  const position = { x: 0, y, z: 1 }
+  api.event({ tick: 300, side: 1, speed: 2, kind: 'serve', position })
+  api.event({ tick: 400, side: 1, speed: 6, kind: 'paddle', position })
+  api.event({ tick: 465, side: 1, speed: 6, kind: 'table', position })
+  api.event({ tick: 400 + gap, side: 0, speed: 6, kind: 'paddle', position })
+  expect(read().lastOpportunity).toBeNull()
+  api.event({ tick: 630, side: 0, speed: 6, kind: 'table', position: { ...position, z: -1 } })
+  const last = read().lastOpportunity!
+  expect(last.recommended).toBe(expected)
+  expect(last.exchangeMs).toBeCloseTo(gap / 240 * 1000)
+  expect(last.heightM).toBeCloseTo(y - TABLE.height - TABLE.netHeight)
+})
+
+test('a toss without observed paddle contact does not fabricate timing', () => {
+  const { send, read } = session()
+  send('serve', 1)
+  send('table', 1, 1)
+  send('paddle')
+  send('table', 0, -1)
+  expect(read().lastOpportunity).toBeNull()
+})

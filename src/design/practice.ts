@@ -1,7 +1,7 @@
 import { createPlacementReview } from './placement'
 import { createReturnObserver, shortZoneM } from './return'
 import { TABLE, type StudioEvent } from '../contracts'
-import type { DesignSettings } from './balance'
+import { reviewOpportunity, type DesignSettings, type Tactic } from './balance'
 
 export const drills = ['depth', 'touch', 'switch'] as const
 export type Drill = (typeof drills)[number]
@@ -42,6 +42,9 @@ export function insideTarget(target: Target, x: number, z: number) {
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
 export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
   const results: Result[] = []
+  let lastOpportunity: {
+    exchangeMs: number, heightM: number, targetMarginM: number, recommended: Tactic
+  } | null = null
   const observer = createReturnObserver()
   const placement = createPlacementReview()
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
@@ -51,14 +54,26 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     if (results.length >= blockSize) return
     const outcome = observer.observe(event)
     if (!outcome) return
+    const zone = target()
+    lastOpportunity = null
+    // Touch has a prescribed soft stroke. For the other drills compare options
+    // using the time between strokes and the centre of the requested zone.
+    if (outcome.contact && drill !== 'touch') {
+      const x = (zone.minX + zone.maxX) / 2
+      const depth = -(zone.minZ + zone.maxZ) / 2
+      const marginM = Math.min(side - Math.abs(x), depth, end - depth)
+      const { exchangeMs, heightM } = outcome.contact
+      const { recommended } = reviewOpportunity({ setupMs: exchangeMs, heightM, marginM })
+      lastOpportunity = { exchangeMs, heightM, targetMarginM: marginM, recommended }
+    }
     const result = outcome.kind === 'landed'
-      ? insideTarget(target(), outcome.x, outcome.z) ? 'target' : 'outside'
+      ? insideTarget(zone, outcome.x, outcome.z) ? 'target' : 'outside'
       : outcome.kind
     if (outcome.kind === 'landed' && result === 'outside') {
-      placement.outside(target(), outcome.x, outcome.z)
+      placement.outside(zone, outcome.x, outcome.z)
     }
     if (result === 'target' && drill === 'switch') {
-      corners[target().minX > 0 ? 'right' : 'left']++
+      corners[zone.minX > 0 ? 'right' : 'left']++
       if (results.at(-1) === 'target') corners.changes++
     }
     results.push(result)
@@ -82,6 +97,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue,
+      lastOpportunity: lastOpportunity && { ...lastOpportunity },
     }
   }
   return { observe, read }
