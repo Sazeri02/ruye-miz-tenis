@@ -166,3 +166,12 @@ and reached own side or floor at 407 and 575 respectively. Both groups
 of seven events matched exactly. The nearest buffered samples remained
 +10° and −6° at those release times. These offsets were applied only
 in the diagnostic solver, never in the displayed game.
+
+## Same-tick receiving decisions
+
+The commitment tick can contain one receiving-side service bounce.
+Keep that impulse in both control paths. Other events on that tick
+remain unsupported. With main a079f7d plus engine d3eb84f, trial 198
+starts the swing on the second bounce at 279 and hits at 296. This is
+a useful regression because the observer sees delayed samples and did
+not decide using the bounce which the same tick subsequently resolved.

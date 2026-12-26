@@ -547,3 +547,12 @@ runs gave seven events each with zero position error. All five altered
 inputs per route were rejected. The 116-tick deep release confirmed
 the same −6° sample as the fixed-clock grid. Next, retest the two user
 routes when the candidate engine or opponent changes.
+
+## Response test 08 · Preserve a simultaneous service bounce
+
+On a079f7d with engine d3eb84f the probe rejected trial 198 when the
+decision and service bounce shared tick 279. Accepted one far-side
+table event and kept all other guards. All 360 controls passed for
+main, that engine alone and the engine plus opponent 5e761b6. On main
+all 1,525 orientation variants and both browser routes also reproduced.
+Next, diagnose an ambiguous altered contact in candidate trial 98.

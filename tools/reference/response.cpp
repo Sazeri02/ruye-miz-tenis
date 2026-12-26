@@ -60,6 +60,13 @@ Events step(World& w, InputCommand command = {}) {
     return events;
 }
 
+// A deep serve may bounce on the same tick as the receiver's decision.
+// A single far-side table impulse still lets the two control paths agree.
+bool supported(const Events& events) {
+    return !events.count || (events.count == 1 && events.items[0].kind == Kind::table &&
+                             events.items[0].side == 1);
+}
+
 // Pause just before the opponent's first commitment. Preserve its decision
 // state as well as footwork, time of commitment and aim.
 World prepare(const Trial& t) {
@@ -69,7 +76,7 @@ World prepare(const Trial& t) {
         auto probe = w;
         const auto emitted = step(probe, w.state.tick + 1 == t.release ? t.serve : InputCommand{});
         if (probe.components.command[1].swing) {
-            if (emitted.count || probe.state.phase != Phase::rally ||
+            if (!supported(emitted) || probe.state.phase != Phase::rally ||
                 probe.state.tick <= probe.components.releaseTick + 103 ||
                 w.components.stroke[1].age || w.components.toss)
                 throw std::runtime_error("Unsupported swing boundary");
@@ -111,8 +118,7 @@ void commit(World& w, double power = -1, double spin = -2,
         p.paddle.z += p.position.z - origin.z;
     }
     if (!engine::rally(before, s, c, events) || !engine::valid(s) ||
-        (events.count && (events.count != 1 || events.items[0].kind != Kind::table ||
-                          events.items[0].side != 1)))
+        !supported(events))
         throw std::runtime_error("Rejected commitment");
 }
 
@@ -192,9 +198,7 @@ void earlier(const Trial& t, const World& original, bool grid) {
         auto w = variant;
         while (w.state.tick + 1 < tick) {
             const auto events = step(w);
-            for (int i = 0; i < events.count; ++i)
-                if (events.items[i].kind != Kind::table || events.items[i].side != 1)
-                    throw std::runtime_error("Intervening event");
+            if (!supported(events)) throw std::runtime_error("Intervening event");
         }
         // Cancel the physical swing at its old time. The virtual opponent
         // keeps its original decision clock and its movement instructions.
