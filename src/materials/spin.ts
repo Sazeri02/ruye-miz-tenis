@@ -8,6 +8,7 @@ export function createBallPrint() {
   const inverse = new Quaternion();
   const turn = new Quaternion();
   const axis = new Vector3();
+  const sweep = new Vector3();
   let tick = -1;
 
   function sample(state: Snapshot) {
@@ -21,13 +22,17 @@ export function createBallPrint() {
     }
     tick = state.tick;
     axis.copy(state.ball.spin);
+    // A short virtual sports shutter. Constrain the angular approximation to
+    // less than a third of a radian either side of the sample centre.
+    sweep.copy(axis).applyQuaternion(inverse).multiplyScalar(1 / 1500).clampLength(0, 0.64);
   }
 
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => 'studio.ball.print.v1';
+    material.customProgramCacheKey = () => 'studio.ball.print.v2';
     material.onBeforeCompile = shader => {
+      shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
       shader.vertexShader = 'uniform vec4 studioInverse;\nvarying vec3 printDir;\n' + shader.vertexShader
         .replace('#include <begin_vertex>', /* glsl */ `
@@ -35,7 +40,7 @@ export function createBallPrint() {
           vec3 q = studioInverse.xyz;
           printDir = normal + 2.0 * cross(q, cross(q, normal) + studioInverse.w * normal);
         `);
-      shader.fragmentShader = 'varying vec3 printDir;\n' + shader.fragmentShader
+      shader.fragmentShader = 'uniform vec3 studioSweep;\nvarying vec3 printDir;\n' + shader.fragmentShader
         .replace('#include <map_fragment>', /* glsl */ `
           vec3 d = normalize(printDir);
           float u = atan(d.z, -d.x) / (2.0 * PI);
@@ -44,7 +49,31 @@ export function createBallPrint() {
           dx.x -= floor(dx.x + 0.5);
           dy.x -= floor(dy.x + 0.5);
           #ifdef USE_MAP
-            diffuseColor *= textureGrad(map, printedUV, dx, dy);
+            vec4 ink = textureGrad(map, printedUV, dx, dy);
+            #ifdef USE_BUMPMAP
+              // In the macro shot the stamp can cross dozens of pixels within
+              // one exposure. Integrate its travel in linear light. Avoid the
+              // extra taps for distant balls or away from the printed cap.
+              vec3 travel = cross(studioSweep, d);
+              float footprint = max(length(dFdx(d)), length(dFdy(d)));
+              float span = length(travel) / max(footprint, 1e-6);
+              if (d.z > 0.74 && span > 1.0) {
+                float r2 = dot(d.xz, d.xz);
+                vec2 sweep = vec2((d.z * travel.x - d.x * travel.z) / (2.0 * PI * r2),
+                                  travel.y / (PI * sqrt(r2)));
+                vec2 stepUV = sweep / 9.0;
+                // Increase the mip footprint between taps to avoid duplicate
+                // edges at high angular speed.
+                float mipScale = max(1.0, span / 12.0);
+                vec4 sum = vec4(0.0);
+                for (int i = -4; i <= 4; i++) {
+                  sum += textureGrad(map, printedUV + stepUV * float(i), dx * mipScale, dy * mipScale);
+                }
+                float weight = smoothstep(1.0, 3.0, span) * smoothstep(0.74, 0.81, d.z);
+                ink = mix(ink, sum / 9.0, weight);
+              }
+            #endif
+            diffuseColor *= ink;
           #endif
         `)
         .replace('#include <roughnessmap_fragment>', /* glsl */ `

@@ -52,11 +52,13 @@ try {
       if (view === 'translation') return JSON.parse(canvas.dataset.translation);
       if (view === 'replay' || view === 'match') {
         // Within the white ball, the dark printed pixels should follow its rotation.
-        let sum = 0, count = 0;
+        let sum = 0, count = 0, minimum = 255;
         for (let y = 160; y < 280; y++) for (let x = view === 'match' ? 410 : 470; x < (view === 'match' ? 690 : 720); x++) {
-          if (Math.max(...rgb(x, y)) < 105) { count++; sum += x; }
+          const value = Math.max(...rgb(x, y));
+          if (value < 105) { count++; sum += x; }
+          if (x >= 510 && x < 590) minimum = Math.min(value, minimum);
         }
-        return { count, centre: sum / count };
+        return { count, centre: count ? sum / count : null, minimum };
       }
       if (view === 'court') {
         return { floor: rgb(160, 365), table: rgb(385, 306), shadow: rgb(450, 390) };
@@ -103,6 +105,11 @@ try {
     assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');
     assert.ok(motion.texture > 0.4, 'Relief disappeared');
   }
+  const still = await inspect('view=match&spin=0');
+  // Three complete turns in 50 ms end at the same angular position.
+  const rapid = await inspect('view=match&spin=' + 6 * Math.PI);
+  assert.ok(still.minimum < 60 && rapid.minimum > 100, 'Fast spin aliases to a static stamp');
+  assert.ok(rapid.minimum < 185, 'Rotating stamp disappeared');
   const left = await inspect('view=match&spin=-0.5');
   const right = await inspect('view=match&spin=0.5');
   assert.ok(left.count > 100 && right.count > 100);

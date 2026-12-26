@@ -124,3 +124,9 @@ The jersey follow-up found less than 0.0013 mean change in green on the same che
 Added inverse quaternion sampling to the studio's default mapped ball. Pre-step hooks read each spin snapshot without changing commands, positions or gameplay. The studio's own loop and mesh in the macro fixture now place the ink centre at x=458.59 and x=641.44 for opposite half-radian turns. A reset or backward seek returns to identity. The standalone library and independently instantiated balls retain artist-driven transforms.
 
 The release and 17 WebGL checks passed on cf14115 + the athlete changes. Entry passed at ticks 176/408 with pause and restart. Vitest passed 161 with one skip. A disposable integration of 01–21 and 24 with architecture 0cf9e4e, engine 2e8ec55, characters ea60df3 and broadcast c7b7544 passed 45 tests and release. A Space serve showed the ball crossing to the receiver and returning in the broadside view. Spin detail is too small to judge in that wide shot. Next, address aliasing of high spin in magnified replays.
+
+## Match ball 2 · high-spin aliasing
+
+Three rotations over 50 ms (377 rad/s) had an identical endpoint image to zero spin. The new high-tier shader integrates stamp travel over a 1/1500 s exposure, limited to 0.64 rad and applied when the stamp is large enough. This is a virtual shutter choice for this material. The other surfaces and the host camera are untouched. On the actual match mesh the darkest maximum RGB component in the central crop increased from 28 to 135 for that speed. The ink remained visible as horizontal streaks. At 754 rad/s faint vertical repetitions remained. Next, suppress these and check for lost detail perpendicular to motion.
+
+Vitest passed 161 with one skip. All 19 WebGL views passed, including the new static-versus-three-turn check. Release and desktop/portrait entry passed at ticks 160/380 with pause and restart. One draw and two textures for the match macro.
