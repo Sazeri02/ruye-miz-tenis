@@ -759,3 +759,12 @@ are required by the waist fit. The probe runs on the test page only.
     views show an intact neck and sleeves but the landscape view
     cuts off the waistband. All 71 tests and the build passed.
     Next, center the inspection camera on the actual moving belt.
+
+65. Follow the midpoint between the two posed belt rings when
+    inspecting the waistband. Frame 9 now shows the whole overlap.
+    The back and profile reveal a sharp join between the seat and leg
+    panels below the tested band. The hand partly masks the belt in
+    portrait. Four browser measurements matched cycle 64 exactly,
+    all 71 tests and build passed. Frame 9 at 15 Hz reached tick 141,
+    three short of elapsed time. Next, distinguish dropped ticks from
+    actual garment lag in the browser.

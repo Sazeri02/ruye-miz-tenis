@@ -113,6 +113,12 @@ function draw() {
   const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)
+  if (belt && step) {
+    const { origin } = belt
+    const distance = 0.84 / Math.min(1, camera.aspect*1.2)
+    camera.position.set(origin.x + distance*Math.sin(angle), origin.y+0.05, origin.z-distance*Math.cos(angle))
+    camera.lookAt(origin)
+  }
   if (neck && step) {
     const { origin } = neck
     const distance = 0.57 / Math.min(1, camera.aspect*1.4)

@@ -66,5 +66,5 @@ export function waistband(jersey: SkinnedMesh, shorts: SkinnedMesh) {
       probe(midpoint.lerpVectors(upper[i],bottom[i+1],0.5), middle)
     }
   }
-  return { sample, report: () => ({ top, middle, lower }) }
+  return { origin: ray.origin, sample, report: () => ({ top, middle, lower }) }
 }
