@@ -236,22 +236,31 @@ export class PlayerRig {
     // the abdomen. Keep the racket elbow in front of the ribcage.
     const service = (tick - this.#released - 95) / HZ
     const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.06 - service) / 0.16))
-    const room = fold * fold * (3 - 2 * fold)
+    // When a moving forehand closes against the shirt, draw the
+    // racket elbow around the front of the ribs. Taper the adjustment
+    // for a lateral reach and share the service clearance pose.
+    const moving = Math.min(1, load / 0.58)
+    const depthGap = direction * (player.position.z - player.paddle.z)
+    const close = Math.max(0, Math.min(1, (0.36 - depthGap) / 0.25))
+    const narrow = Math.max(0, Math.min(1, (0.4 - Math.abs(player.paddle.x - player.position.x)) / 0.23))
+    const effort = moving * moving * (3 - 2 * moving)
+    const inside =
+      effort * action.forward * close * close * (3 - 2 * close) * narrow * narrow * (3 - 2 * narrow)
+    const room = Math.max(fold * fold * (3 - 2 * fold), inside)
     // Preserve the hip hinge during a retreat. In the observed wide
     // exchanges a planted, low stance precedes the next return.
     // Hold the forward hinge through the end of the drive so the
     // retracting blade does not pull the chest back in a single frame.
     // During a running return, root travel already supplies the reach.
     // Adding the standing preload can put a short grip behind the ribs.
-    const moving = Math.min(1, load / 0.58)
-    const preload = action.forward * (1 - moving * moving * (3 - 2 * moving))
+    const preload = action.forward * (1 - effort)
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = 0.124 * preload * uncoil * uncoil * (3 - 2 * uncoil)
     const lean = 0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room - 0.107 * preload,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.107 * preload,
     )
     this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.032 * preload
     // A positive load puts weight on the racket leg. In the rig's -Z
