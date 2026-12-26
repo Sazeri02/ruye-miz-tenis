@@ -1,3 +1,4 @@
+import type { Arm } from './applause'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
@@ -94,6 +95,7 @@ const clothes = [
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean) {
+  const arms: Arm[] = []
   const locks = new Map<number, number>()
   let seed = 911
   function random() {
@@ -216,12 +218,22 @@ export function makeCrowd(p: Parts, compact: boolean) {
           ),
         )
       for (const s of [-1, 1]) {
-        const elbow: Point = [x + s * width * 0.6, shoulder - 0.3, z + lean * 0.34]
-        const wrist: Point = [
-          x + s * (together ? 0.037 : 0.127),
-          together ? shoulder - 0.169 : y + 0.58,
-          z + 0.267,
+        const shift = Math.sin(headIndex * 5.11)
+        const folded = !together && headIndex % 4 === 1
+        const elbow: Point = [
+          x + s * width * 0.566,
+          shoulder - 0.302 + shift * 0.027,
+          z + lean * 0.34 + 0.026,
         ]
+        const wrist: Point = together
+          ? [x + s * 0.033, shoulder - 0.163 + shift * 0.056, z + 0.251]
+          : folded
+            ? [x - s * 0.109, shoulder - 0.213 + s * 0.047, z + 0.19]
+            : [
+                x + s * (0.109 + shift * 0.058),
+                y + 0.558 + 0.035 * Math.cos(headIndex + s),
+                z + 0.261 + shift * 0.038,
+              ]
         p.span(
           'fabric',
           tee,
@@ -231,11 +243,21 @@ export function makeCrowd(p: Parts, compact: boolean) {
           0.143,
           'limb',
         )
-        p.span('fabric', together ? tee : face, elbow, wrist, 0.084, 0.081, 'limb')
-        p.solid('oval', 'fabric', face, wrist, [0.08, 0.081, 0.134])
+        p.solid('oval', 'fabric', tee, elbow, [0.117, 0.115, 0.129])
+        const forearm = p.span(
+          'fabric',
+          together || folded ? tee : face,
+          elbow,
+          wrist,
+          0.084,
+          0.081,
+          'limb',
+        )
+        const palm = p.solid('oval', 'fabric', face, wrist, [0.078, 0.081, 0.134])
+        if (together) arms.push({ forearm, palm, actor: headIndex, side, sign: s })
         p.solid('leg', 'fabric', pants, [x + s * 0.113, y, z], [1, 1, 1], [0, s * 0.067, 0])
       }
     })
   })
-  return locks
+  return { locks, arms }
 }

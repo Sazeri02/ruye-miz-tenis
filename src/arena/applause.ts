@@ -1,0 +1,67 @@
+import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
+import { HZ, type Snapshot, type StudioEvent } from '../contracts'
+
+export type Arm = { forearm: number; palm: number; actor: number; side: number; sign: number }
+
+// Precompute an elbow pivot and outward hinge direction per arm. Rotating the
+// hand and sleeve as one rigid unit keeps wrist and elbow lengths unchanged.
+export function bindApplause(root: Group, actors: Arm[]) {
+  if (!actors.length) return
+  const sleeves = root.getObjectByName('fabric-limb') as InstancedMesh
+  const hands = root.getObjectByName('fabric-oval') as InstancedMesh
+  sleeves.instanceMatrix.setUsage(DynamicDrawUsage)
+  const hinges = actors.map(({ forearm, palm, actor, side, sign }) => {
+    const arm = new Matrix4(),
+      hand = new Matrix4()
+    sleeves.getMatrixAt(forearm, arm)
+    hands.getMatrixAt(palm, hand)
+    const tip = new Vector3().setFromMatrixPosition(hand)
+    const elbow = new Vector3().setFromMatrixPosition(arm).multiplyScalar(2).sub(tip)
+    const outward = new Vector3(sign, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), (side * Math.PI) / 2)
+    const axis = tip.sub(elbow).cross(outward).normalize()
+    const delay = 0.14 + 0.046 * (actor % 9)
+    const rate = 2.02 + 0.078 * (actor % 13)
+    const count = 3 + (actor % 4)
+    return { arm, hand, elbow, axis, forearm, palm, delay, rate, count }
+  })
+  const rotation = new Matrix4(),
+    pose = new Matrix4(),
+    offset = new Vector3()
+  let triggered = -Infinity,
+    previous = -1,
+    active = false
+  function event({ kind, tick }: StudioEvent) {
+    if (kind === 'point' || kind === 'game' || kind === 'match') {
+      triggered = tick
+      previous = -1
+    }
+  }
+  function frame({ tick, phase }: Snapshot) {
+    if (!Number.isFinite(tick)) return
+    if (phase === 'rally' || tick < triggered) triggered = -Infinity
+    const step = Math.floor(tick / (HZ / 24))
+    const t = step / 24 - triggered / HZ
+    const animate = t >= 0 && t < 3.6
+    if (!animate && !active) return
+    if (step === previous && active === animate) return
+    previous = step
+    active = animate
+    for (const { arm, hand, axis, elbow, forearm, palm, delay, rate, count } of hinges) {
+      const cycle = (t - delay) * rate
+      if (!animate || cycle <= 0 || cycle >= count) {
+        sleeves.setMatrixAt(forearm, arm)
+        hands.setMatrixAt(palm, hand)
+        continue
+      }
+      const angle = 0.194 * (1 - Math.cos(2 * Math.PI * cycle))
+      rotation.makeRotationAxis(axis, angle)
+      offset.copy(elbow).applyMatrix4(rotation).negate().add(elbow)
+      rotation.setPosition(offset)
+      sleeves.setMatrixAt(forearm, pose.multiplyMatrices(rotation, arm))
+      hands.setMatrixAt(palm, pose.multiplyMatrices(rotation, hand))
+    }
+    sleeves.instanceMatrix.needsUpdate = true
+    hands.instanceMatrix.needsUpdate = true
+  }
+  return { frame, event }
+}

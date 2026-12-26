@@ -166,7 +166,7 @@ export class Parts {
     const delta = b.clone().sub(a)
     const length = delta.length()
     const orientation = new Quaternion().setFromUnitVectors(up, delta.normalize())
-    this.solid(
+    return this.solid(
       shape,
       finish,
       tint,

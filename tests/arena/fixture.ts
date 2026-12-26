@@ -24,6 +24,22 @@ light.shadow.normalBias = 0.002
 scene.add(light, new HemisphereLight(0xdde7ff, 0xffc4be, 1.2))
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#clap':
+  case '#rest': {
+    camera.position.set(3.3, 1.9, 0.05)
+    camera.lookAt(7, 1.6, 0.09)
+    if (location.hash === '#clap')
+      arena.event?.(
+        { kind: 'point', tick: 120 } as import('../../src/contracts').StudioEvent,
+        {} as import('../../src/contracts').Snapshot,
+      )
+    arena.frame?.(
+      { score: [6, 3], tick: 324, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+    break
+  }
   case '#left':
   case '#right': {
     camera.position.set(3.3, 1.9, 0.05)

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
 import { createModule } from '../../src/arena'
-import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
+import { TABLE, type StudioEvent, type Snapshot, type StudioContext } from '../../src/contracts'
 
 function mount(clientWidth = 1280) {
   const scene = new Scene()
@@ -169,6 +169,43 @@ describe('tournament venue', () => {
     set(100, 1.5)
     expect(heads.array.every((v, i) => v === first[i])).toBe(true)
     expect(hair.array.slice(-16)).toEqual(rear)
+  })
+
+  it('rotates applause at fixed elbows and returns to rest on the next rally', () => {
+    const { arena, batch } = mount()
+    const mesh = batch('fabric-limb')
+    const state = { score: [4, 3], tick: 324, phase: 'point' } as Snapshot
+    const rest = mesh.instanceMatrix.array.slice()
+    arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+    arena.frame!(state, 1 / 60, 0)
+    let moved = 0
+    const hinge = new Vector3(0, -0.5, 0)
+    for (let i = 0; i < mesh.count; i++) {
+      const a = new Matrix4().fromArray(rest, i * 16)
+      const b = new Matrix4()
+      mesh.getMatrixAt(i, b)
+      if (a.equals(b)) continue
+      moved++
+      expect(hinge.clone().applyMatrix4(a).distanceTo(hinge.clone().applyMatrix4(b))).toBeLessThan(
+        0.00001,
+      )
+    }
+    expect(moved).toBeGreaterThan(80)
+    arena.frame!(
+      {
+        ...state,
+        tick: 340,
+        phase: 'rally',
+        ball: {
+          position: { x: 0, y: 1, z: 0 },
+          velocity: { x: 0, y: 0, z: 0 },
+          spin: { x: 0, y: 0, z: 0 },
+        },
+      },
+      1 / 60,
+      0,
+    )
+    expect(mesh.instanceMatrix.array.every((v, i) => v === rest[i])).toBe(true)
   })
 
   it('releases shared resources once, preserving the host scene', () => {
