@@ -27,6 +27,7 @@ interface CompletedBlock {
   passed: boolean
   needsSwitch: boolean
   needsRedirect: boolean
+  corners: { redirected: number } | null
   placement: Placement | null
   timing: TimingComparison | null
   receiveSplits: ReceiveSplit[] | null
@@ -60,7 +61,9 @@ export function createProgression() {
     const previous = card(level, drill)
     const key = level + '/' + drill
     if (challenge(level, drill) === 'build') {
-      recent.set(key, [...(recent.get(key) ?? []).slice(-2), hits])
+      // Repeating a straight block cannot raise a redirection goal.
+      const demonstrated = block.corners?.redirected === 0 ? 0 : hits
+      recent.set(key, [...(recent.get(key) ?? []).slice(-2), demonstrated])
     }
     const consecutivePasses = passed ? previous.consecutivePasses + 1 : 0
     const mastered = previous.mastered || consecutivePasses >= 2

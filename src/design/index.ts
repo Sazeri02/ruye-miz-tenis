@@ -98,8 +98,10 @@ export function createModule(ctx: StudioContext) {
     },
     read() {
       const block = practice?.read()
-      const milestone = block && milestoneGoal !== null
-        ? { goal: milestoneGoal, reached: block.hits >= milestoneGoal } : null
+      const redirectDue = block?.corners?.redirected === 0
+      const milestone = block && milestoneGoal !== null ? {
+        goal: milestoneGoal, redirectDue, reached: block.hits >= milestoneGoal && !redirectDue,
+      } : null
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         match: !practice && settings.guidance !== 'off' ? match.read(settings.difficulty) : null,

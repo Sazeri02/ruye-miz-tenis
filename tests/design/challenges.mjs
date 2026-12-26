@@ -21,7 +21,7 @@ try {
     for (const drill of drills) {
       const game = createModule({ root: {} })
       const row = rows[cohort + '/' + drill] ??= {
-        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0, offered: 0, reached: 0,
+        blocks: 0, hits: 0, passes: 0, records: 0, repeats: 0, mastered: 0, offered: 0, reached: 0, straight: 0,
       }
       game.configure({ difficulty }, drill)
       let blocks = 0
@@ -46,6 +46,7 @@ try {
         if (practice.milestone) {
           row.offered++
           row.reached += +practice.milestone.reached
+          if (practice.milestone.reached && practice.corners?.redirected === 0) row.straight++
           assert.ok(practice.milestone.goal < practice.goal)
         }
         row.hits += hits
@@ -59,6 +60,7 @@ try {
     }
   }
   console.table(rows)
+  for (const row of Object.values(rows)) assert.equal(row.straight, 0)
 } finally {
   await server.close()
 }

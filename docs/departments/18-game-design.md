@@ -630,3 +630,14 @@ a failed restore changes nothing. Confirmation scores never affect a
 wider target. All 111 tests passed. Later-seed milestone reach rose to
 119/291 depth, 97/298 touch and 102/299 switch. Full pass counts held.
 Next, check whether incidental straight blocks earn switch milestones.
+
+## Practice milestones 4 · Demonstrate direction
+
+Thirteen of 200 switch milestones came entirely from straight replies.
+Require at least one measured redirection for a switch milestone too.
+Preserve the raw score and personal best but stop straight-only blocks
+from raising the next goal. A ten-hit straight block and a redirected
+first target both passed their new checks. Over 600 switch blocks, 205
+milestones were reached and none lacked a redirection. The one full
+pass remained intact. All 111 tests passed. Next, make this progress
+readable between points while respecting coaching visibility.
