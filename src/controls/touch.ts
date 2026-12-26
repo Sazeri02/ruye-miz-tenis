@@ -240,6 +240,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       const disabled = !allowed(shot);
       button.setAttribute('aria-disabled', String(disabled));
       button.tabIndex = disabled ? -1 : 0;
+      // A retired shot must not keep consuming WASD during the next phase.
+      if (disabled && doc.activeElement === button) button.blur();
     }
   }
   for (const shot of Object.keys(labels) as Shot[]) {

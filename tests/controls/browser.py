@@ -12,13 +12,13 @@ with sync_playwright() as pw:
     page.goto(f"http://127.0.0.1:{port}/tests/controls/fixture.html")
     out = page.locator("output")
     page.get_by_text("Loop", exact=True).wait_for()
-    def available(*choices):
+    def expect_available_shots(*choices):
         panel = page.locator(".tt-touch-shots button")
         expect(panel).to_have_count(6)
         expect(page.locator('.tt-touch-shots [aria-disabled="false"]')).to_have_text(list(choices))
         assert panel.evaluate_all("""buttons => buttons.every(b =>
           b.tabIndex === (b.getAttribute('aria-disabled') === 'true' ? -1 : 0))""")
-    available("Block", "Push", "Loop", "Drive", "Smash")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
     def wait_for_power(active):
         page.wait_for_function("active => (JSON.parse(document.querySelector('pre').textContent).power > 0) === active",
                                arg=active)
@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     wait_for_power(True)
     page.locator("select").select_option("ready")
     wait_for_power(False)
-    available("Serve")
+    expect_available_shots("Serve")
     page.locator("select").blur()
     disabled = page.get_by_role("button", name="Drive").bounding_box()
     page.touchscreen.tap(disabled["x"] + 15, disabled["y"] + 15)
@@ -265,6 +265,14 @@ with sync_playwright() as pw:
     page.keyboard.up("Enter")
     expect(out).to_have_text("2 strokes")
     service.evaluate("el => el.click()")
+    expect(out).to_have_text("3 strokes")
+    service.focus()
+    page.evaluate("document.querySelector('select').value = 'rally'")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
+    expect(service).not_to_be_focused()
+    page.keyboard.down("d")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 1")
+    page.keyboard.up("d")
     expect(out).to_have_text("3 strokes")
     page.goto(fixture + "?never")
     page.wait_for_function("document.querySelector('pre').textContent.length > 0")

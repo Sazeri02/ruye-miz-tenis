@@ -281,7 +281,14 @@ with sync_playwright() as pw:
         focused = p.evaluate("calls.filter(c => c.args[7])")
         assert len(focused) == 1 and focused[0]["args"][4] == 0.76
         assert not errors, errors
-        print("Focused Enter held full power and served only on release.")
+        verify_toss(focused[0])
+        p.evaluate("window.start=calls.length")
+        p.keyboard.down("d")
+        advance()
+        p.keyboard.up("d")
+        assert p.evaluate("calls.slice(start).some(c => c.phase === 1 && c.args[0] === 1)")
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        print("Focused Enter served only on release, then D reached the rally.")
     if getenv("CONTROLS_SPIN"):
         # Matched full holds stay pressed until the physical service is complete.
         # A tap sequence then asks for the same spin without holding the modifier.
