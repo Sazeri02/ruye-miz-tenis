@@ -73,13 +73,14 @@ const radiance = /* glsl */ `
     return vec4(total / max(count, 1.), c.a);
   }`;
 
-const average = radiance + /* glsl */ `
+const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D history;
   uniform float weight;
   varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source, vUv);
+    if (occlusion > 0.) current.rgb *= visibility();
     gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
@@ -208,7 +209,14 @@ export class Optics {
     this.validated.set(target, { width: target.width, height: target.height });
   }
 
-  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean) {
+  private contacts(pass: ShaderMaterial, camera: PerspectiveCamera, strength: number) {
+    pass.uniforms.occlusion!.value = strength;
+    pass.uniforms.surfaceDepth!.value = this.image.depthTexture;
+    pass.uniforms.inverseLens!.value = camera.projectionMatrixInverse;
+    pass.uniforms.focalLengthPx!.value = camera.projectionMatrix.elements[5] * this.image.height * .5;
+  }
+
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean, occlusion: number) {
     const { width, height } = this.image;
     if (stillId === undefined) {
       if (this.history || this.sequence.count) this.releaseHistory();
@@ -248,6 +256,9 @@ export class Optics {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
+      // The resolved depth and inverse projection belong to this subpixel
+      // sample. The final display has neither the same lens nor matching depth.
+      this.contacts(this.blend, camera, occlusion);
       const count = this.sequence.count;
       // On a cut sample the new image twice, never stale or uninitialized history.
       this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
@@ -264,7 +275,7 @@ export class Optics {
     this.image.setSize(width, height);
     try {
       const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
-      const source = this.capture(renderer, scene, camera, stillId, fits);
+      const source = this.capture(renderer, scene, camera, stillId, fits, occlusion);
       if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
@@ -280,10 +291,7 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
-      this.display.uniforms.occlusion!.value = this.accumulated ? 0 : occlusion;
-      this.display.uniforms.surfaceDepth!.value = this.image.depthTexture;
-      this.display.uniforms.inverseLens!.value = camera.projectionMatrixInverse;
-      this.display.uniforms.focalLengthPx!.value = camera.projectionMatrix.elements[5] * height * .5;
+      this.contacts(this.display, camera, this.accumulated ? 0 : occlusion);
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
       this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;

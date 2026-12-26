@@ -203,3 +203,13 @@ if (query.has('relight') && calibrationKey) {
   for (let i = 1; i < 8; ++i) sample();
   canvas.dataset.relight = JSON.stringify(trace);
 }
+
+if (query.has('adjustAO')) {
+  const trace: number[] = [];
+  for (const occlusion of [.55, .65, .65, 0, .55]) {
+    stack.configure({ occlusion });
+    stack.present('calibration');
+    trace.push(stack.stats().accumulated);
+  }
+  canvas.dataset.adjust = JSON.stringify(trace);
+}

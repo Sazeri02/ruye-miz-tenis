@@ -19,13 +19,15 @@ try {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
   const origin = server.resolvedUrls.local[0];
+  const still = Boolean(process.env.STILL);
   const shots = [];
   for (const strength of [0, .55]) {
-    await page.goto(origin + 'tests/render/?studio&shot=broadside&render=high&renderAO=' + strength);
+    await page.goto(origin + 'tests/render/?studio&shot=broadside&render=high&renderAO=' + strength + (still ? '&still' : ''));
     const canvas = page.locator('canvas[data-report]');
     const report = JSON.parse(await canvas.getAttribute('data-report'));
     assert.equal(report.error, 0);
     assert.equal(report.occlusion, strength);
+    assert.equal(report.accumulated, still ? 8 : 0);
     const png = await page.screenshot(process.env.CAPTURE ? { path: process.env.CAPTURE + strength + '.png' } : {});
     shots.push({ report, pixels: png.toString('base64') });
   }

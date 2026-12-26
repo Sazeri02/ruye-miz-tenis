@@ -115,6 +115,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, depth) : undefined;
     }
+    if (profile.occlusion !== previous.occlusion) optics?.releaseHistory();
     if (profile.glare === 0 && previous.glare > 0) optics?.releaseGlare();
     if (size) resize(...size);
   }

@@ -44,6 +44,7 @@ try {
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
     ['high', 640, 360, 'shot=end&still&relight'],
+    ['high', 640, 360, 'still&renderAO=.55&adjustAO'],
     ['high', 640, 360, 'renderAO=.55'], ['medium', 640, 360, 'renderAO=.55'],
     ['high', 640, 360, 'signed'], ['high', 640, 360, 'signed&still'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
@@ -67,6 +68,9 @@ try {
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
     if (params.includes('renderAO')) assert.equal(report.occlusion, report.hdr ? .55 : 0);
+    if (params.includes('adjustAO') && report.hdr) {
+      assert.deepEqual(JSON.parse(await canvas.getAttribute('data-adjust')), [8, 1, 2, 1, 1]);
+    }
     if (params.includes('rig')) {
       assert.equal(report.active[1], .9);
       assert.equal(report.exposure, 1.8);
