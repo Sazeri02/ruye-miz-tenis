@@ -163,3 +163,9 @@ Inspected #console and confirmed correct orientation at 10–8 from the opposite
 The umpire faced straight ahead throughout a point signal. The desk also held a serving side through the game interval. The same eased gesture now turns the head toward the winning side, and game and match breaks both blank the lamps on both displays.
 
 Inspected both point angles, a game break at 6–11 and the 640×360 browser entry. At peak, each head matrix matched the corresponding server pose, and after release both matched each other. All 22 tests and five culling cuts passed. On the prior pass a keyboard serve in the combined browser game moved HUD and desk to 0–1, raised the correct arm and reset for service. The close view still shows extended fingers during the signal. Next, check the officiating convention and refine hand shape.
+
+## Courtside 08 · Point signal geometry
+
+The previous arm stopped short of horizontal with straight fingers. ITTF 2026 article 3.4.1.2.1 describes a closed hand, upright forearm and level upper arm. Added a thumb to each hand, curled fingers at the knuckles once clear of the desk and derived lift from each bind pose. Verified both poses visually in Chromium. The new peak position assertions pass to six decimal places and the joint and microphone checks still pass over 241 ticks per side.
+
+Typecheck, 22 tests and five visibility comparisons passed. The graphite broadside now submits 65,974 triangles in 42 draws. On the combined game entry the table spanned about 403 of 1,280 pixels at rows 381–483 of 720, close to the supplied framing. Next, examine aisle and seat repetition in the live wide view and reduce hidden geometry before adding venue detail.

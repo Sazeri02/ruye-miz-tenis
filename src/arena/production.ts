@@ -107,6 +107,16 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
           [0.021, 0.022, 0.066],
         ),
       )
+    fingers.push(
+      p.solid(
+        'oval',
+        'fabric',
+        skin,
+        [s * 0.087, 1.104, 0.515],
+        [0.027, 0.031, 0.056],
+        [0.42, s * 0.25, 0],
+      ),
+    )
     arms.push({ upper, lower, fingers })
   }
   p.box('alloy', steel, [0, 0.449, 0.521], [0.463, 0.036, 0.214])

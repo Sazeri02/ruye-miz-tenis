@@ -62,7 +62,11 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
     const shoulder = new Vector3(0, -0.5, 0).applyMatrix4(a)
     const elbow = new Vector3(0, 0.5, 0).applyMatrix4(a)
     const forearm = new Vector3(0, 0.5, 0).applyMatrix4(b).sub(elbow).normalize()
-    const finish = new Vector3(0.055, 0.219, side === 0 ? 0.058 : -0.058).normalize()
+    // A horizontal upper arm and a vertical forearm at full extension.
+    const finish = new Vector3(0, 1, 0)
+    const lift = Math.atan2(shoulder.y - elbow.y, Math.abs(elbow.z - shoulder.z)) * (side === 0 ? -1 : 1)
+    const palm = new Vector3().setFromMatrixPosition(rest(hands, fingers[0]!))
+    const knuckle = palm.add(new Vector3(0.02, -0.011, 0))
     return {
       a,
       b,
@@ -72,10 +76,14 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
       elbow,
       forearm,
       finish,
+      lift,
+      knuckle,
       digits: fingers.map((index) => ({ index, matrix: rest(hands, index) })),
     }
   })
-  const turn = new Matrix4(),
+  const curl = new Matrix4(),
+    folded = new Matrix4(),
+    turn = new Matrix4(),
     pose = new Matrix4(),
     pivot = new Vector3(),
     end = new Vector3()
@@ -91,7 +99,7 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
   }
   function move(side: number, w: number) {
     const arm = bind[side]!
-    turn.makeRotationX((side === 0 ? -1 : 1) * w * 0.96)
+    turn.makeRotationX(w * arm.lift)
     pivot.copy(arm.shoulder).applyMatrix4(turn)
     turn.setPosition(pivot.subVectors(arm.shoulder, pivot))
     limbs.setMatrixAt(arm.upper, w ? pose.multiplyMatrices(turn, arm.a) : arm.a)
@@ -102,8 +110,15 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
     pivot.copy(arm.elbow).applyMatrix4(turn)
     turn.setPosition(pivot.subVectors(end, pivot))
     limbs.setMatrixAt(arm.lower, w ? pose.multiplyMatrices(turn, arm.b) : arm.b)
-    for (const { index, matrix } of arm.digits)
-      hands.setMatrixAt(index, w ? pose.multiplyMatrices(turn, matrix) : matrix)
+    // Curl the four fingers toward the palm after the hand leaves the desk.
+    curl.makeRotationZ(-1.9 * ease((w - 0.4) / 0.6))
+    pivot.copy(arm.knuckle).applyMatrix4(curl)
+    curl.setPosition(pivot.subVectors(arm.knuckle, pivot))
+    folded.multiplyMatrices(turn, curl)
+    for (const digit of arm.digits) {
+      const transform = digit === arm.digits[0] || digit === arm.digits[5] ? turn : folded
+      hands.setMatrixAt(digit.index, w ? pose.multiplyMatrices(transform, digit.matrix) : digit.matrix)
+    }
     limbs.instanceMatrix.needsUpdate = hands.instanceMatrix.needsUpdate = true
   }
   return {

@@ -251,6 +251,9 @@ describe('tournament venue', () => {
           Math.abs(initialLength - elbow.distanceTo(wrist)),
         )
         if (tick === 120) {
+          expect(elbow.y).toBeCloseTo(shoulder.y, 6)
+          expect(wrist.x).toBeCloseTo(elbow.x, 6)
+          expect(wrist.z).toBeCloseTo(elbow.z, 6)
           expect(wrist.y).toBeGreaterThan(1.5)
           expect((side === 0 ? 1 : -1) * wrist.z).toBeGreaterThan(0.4)
         }
