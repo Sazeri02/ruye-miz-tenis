@@ -753,3 +753,8 @@ All 115,200 thin and standard paths completed. Verify the surface normal on rim 
 
 The observed normal came from a longer sweep than the committed segment. Read events and support normals from the same accepted prefix.
 Seven historical paths completed. The stricter root check exposed 30 thin net failures. Re-sweep positive flight prefixes.
+
+## Pressure cycle 6 — Continue free flight when a shortened prefix ends before the contact root
+
+A shorter flight could end just before a predicted root. Advance by the actual free-flight duration and retry from the resulting state.
+All 115,200 paths resolved with at most nine events. Check rejection with occupied packet slots.

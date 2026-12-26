@@ -81,7 +81,14 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             // can have a slightly different root on the tape or rim.
             // Obtain both the event and its support from that same root.
             const auto segment = ball::advance(end.ball, {}, prefix);
-            if (segment.exhausted || !segment.count) return false;
+            if (segment.exhausted) return false;
+            // A shorter sweep may finish just before the predicted
+            // root. Charge its real flight time, then sweep again.
+            // No impact or support was observed in that interval.
+            if (!segment.count) {
+                elapsed += prefix;
+                continue;
+            }
             for (unsigned i = 0; i < segment.count; ++i) {
                 const auto& c = segment.contacts[i];
                 const auto kind = c.kind == ball::Impact::Table ? Kind::table : Kind::net;
