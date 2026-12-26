@@ -1,3 +1,4 @@
+import { channelLetters } from './lettering'
 import { digit, handSkin } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
@@ -46,6 +47,8 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'MIZ'
+  | 'RUYE'
   | 'digit'
   | 'seat'
   | 'tape'
@@ -67,6 +70,9 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'MIZ':
+    case 'RUYE':
+      return channelLetters(shape)
     case 'digit':
       return digit()
     case 'seat':

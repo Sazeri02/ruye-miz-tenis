@@ -154,7 +154,8 @@ export class ArenaLOD extends LOD {
       for (const child of [...this.children]) {
         if (
           !(child instanceof InstancedMesh) ||
-          child.count < 128 ||
+          // A whole outlined word costs more than a dozen primitive bars.
+          (child.count < 128 && !child.name.startsWith('board-')) ||
           child.castShadow ||
           child.name === 'net-threads'
         )

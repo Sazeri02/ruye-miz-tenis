@@ -95,6 +95,11 @@ export function nameplate(
   h: number,
   trim = false,
 ) {
+  if (!trim && (text === 'MIZ' || text === 'RUYE')) {
+    const widthScale = text === 'MIZ' ? 1.23 : 1.07
+    p.solid(text, 'diode', 0x9dbacb, [x, y, z], [h * widthScale, h, 0.016], undefined, 'board-' + text)
+    return
+  }
   const step = 1.05
   for (let i = 0; i < text.length; i++) {
     const start = x + h * ((i - text.length / 2) * step + 0.17)
