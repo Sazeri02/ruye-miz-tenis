@@ -403,3 +403,23 @@ The two kit designs are original. The director measured athlete height at about 
    `?trace=508&scenario=centre&side=1&elbow=left&angle=80&cloth&materials`.
    A tight bend still looks rounded. Next, check every simulation tick
    and the cuff boundary.
+6. Four-tick sampling and a static inspection frame could miss short
+   folds. Added one-tick sampling and a moving inspection view driven
+   by the release simulation. The fixture presents every sample in the
+   requested interval before advancing, including on a slow GPU. It is
+   for visual inspection and does not measure simulation speed.
+   Chromium presented all 14 consecutive 240 Hz samples at ticks
+   500–513, tracking the elbow with cloth, and all ten 60 Hz samples at
+   ticks 424–460 of the wide return in the full-body view. The 240 Hz
+   crossing audit found zero failures among 23,072 arm samples across
+   four inputs and both detail levels. This checks the specified
+   elbow region, not arbitrary contact against other body parts.
+   Next, address the discontinuity at the base of the grip thumb.
+
+After a release build, run
+`CHARACTER_HZ=240 QA_RELEASE=1 npx vitest run tests/characters/rally.test.ts`.
+Start the dev server and open
+`/tests/characters/?side=1&angle=80&elbow=left&from=500&trace=513&hz=240&scenario=centre&materials&cloth`.
+Remove `elbow` for a full-body view or use `grip` for the paddle.
+Omit `from` to inspect only the final pose. The default 60 Hz replay
+requires multiples of four for both tick numbers.

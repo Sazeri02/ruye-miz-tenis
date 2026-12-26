@@ -10,6 +10,7 @@ import { elbowCrossings } from './flexion'
 // Use the same four service inputs as the camera and grip checks. Scan
 // at presentation frequency including recovery after points.
 import { cases } from './cases'
+const stride = process.env.CHARACTER_HZ === '240' ? 1 : 4
 it.runIf(process.env.QA_RELEASE === '1').each(cases)(
   'skin stays separated during $name replay',
   ({ name, seed, x, z, power, delay }) => {
@@ -67,8 +68,8 @@ it.runIf(process.env.QA_RELEASE === '1').each(cases)(
               )
           }
           for (const e of events) for (const m of modules) m.event?.(e, state)
-          if (state.tick % 4) continue
-          for (const m of modules) m.frame?.(state, 4 / HZ, 0)
+          if (state.tick % stride) continue
+          for (const m of modules) m.frame?.(state, stride / HZ, 0)
           scene.updateMatrixWorld(true)
           for (const [index, check] of checks.entries()) {
             const n = check()
@@ -81,12 +82,12 @@ it.runIf(process.env.QA_RELEASE === '1').each(cases)(
           }
         }
         console.info('arm audit', name, width, { samples, peak, fail, worst })
-        expect(samples).toBe(724)
+        expect(samples).toBe(4 * (720 / stride + 1))
         expect.soft(fail, name + ' ' + width + ' ' + worst).toBe(0)
       } finally {
         for (const m of modules) m.dispose?.()
       }
     }
   },
-  30000,
+  60000,
 )

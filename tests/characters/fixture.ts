@@ -93,20 +93,6 @@ if (trace === null && query.has('rig')) {
   for (const plugin of Object.values(plugins))
     modules.push(plugin.createModule(context))
 }
-if (trace !== null)
-  Object.assign(
-    state,
-    await replay(
-      context,
-      module,
-      Number(trace),
-      query.has('cloth'),
-      query.get('scenario') ?? 'opening',
-    ),
-  )
-else for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
-scene.updateMatrixWorld(true)
-canvas.dataset.rig = String(!!module.athletes[0].root.follow)
 const key = new DirectionalLight(0xfff4ea, 2.35)
 key.position.set(2, 4, 3)
 key.castShadow = true
@@ -162,59 +148,112 @@ const radius = elbow
               ? 0.5
               : 0.84
             : 4.1
-if (match) {
-  camera.position.set(0.55, 3.1, 6.8)
-  controls.target.set(0, 1, 0)
-} else {
-  module.athletes[1 - side].root.visible = false
-  const otherPaddle = scene.getObjectByName('Match paddle ' + (1 - side))
-  if (otherPaddle) otherPaddle.visible = false
-  if (elbow)
-    athlete.bones[
-      elbow === 'right' ? 'rightLowerArm' : 'leftLowerArm'
-    ].getWorldPosition(controls.target)
-  else if (collar)
-    athlete.bones.neck.getWorldPosition(controls.target).y -= 0.025
-  else if (palm) controls.target.copy(state.ball.position)
-  else if (free)
-    athlete.bones.leftHand.localToWorld(controls.target.set(0, -0.07, 0))
-  else if (foot) athlete.bones.leftFoot.getWorldPosition(controls.target)
-  else if (grip)
-    athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05
-  else if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
-  else controls.target.copy(athlete.root.position).y = 0.87
-  if (trace !== null && !grip && !free && !palm && !foot && !face && !collar) {
-    athlete.bones.hips.getWorldPosition(controls.target)
-    const head = athlete.bones.head.getWorldPosition(controls.target.clone())
-    controls.target.lerp(head, 0.27)
-    controls.target.y = (head.y + 0.235) * 0.5
+function trackSubject() {
+  if (match) {
+    camera.position.set(0.55, 3.1, 6.8)
+    controls.target.set(0, 1, 0)
+  } else {
+    module.athletes[1 - side].root.visible = false
+    const otherPaddle = scene.getObjectByName('Match paddle ' + (1 - side))
+    if (otherPaddle) otherPaddle.visible = false
+    if (elbow)
+      athlete.bones[
+        elbow === 'right' ? 'rightLowerArm' : 'leftLowerArm'
+      ].getWorldPosition(controls.target)
+    else if (collar)
+      athlete.bones.neck.getWorldPosition(controls.target).y -= 0.025
+    else if (palm) controls.target.copy(state.ball.position)
+    else if (free)
+      athlete.bones.leftHand.localToWorld(controls.target.set(0, -0.07, 0))
+    else if (foot) athlete.bones.leftFoot.getWorldPosition(controls.target)
+    else if (grip)
+      athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05
+    else if (face)
+      athlete.bones.head.getWorldPosition(controls.target).y += 0.065
+    else controls.target.copy(athlete.root.position).y = 0.87
+    if (
+      trace !== null &&
+      !grip &&
+      !free &&
+      !palm &&
+      !foot &&
+      !face &&
+      !collar
+    ) {
+      athlete.bones.hips.getWorldPosition(controls.target)
+      const head = athlete.bones.head.getWorldPosition(controls.target.clone())
+      controls.target.lerp(head, 0.27)
+      controls.target.y = (head.y + 0.235) * 0.5
+    }
+    camera.position.copy(controls.target)
+    const framing =
+      trace !== null && !grip && !collar && innerWidth < innerHeight
+        ? radius * 1.7
+        : radius
+    camera.position.x += framing * Math.sin(angle)
+    camera.position.z += framing * Math.cos(angle)
+    camera.position.y += palm
+      ? 0.04
+      : foot
+        ? 0.32
+        : face || grip || collar
+          ? 0
+          : 0.14
   }
-  camera.position.copy(controls.target)
-  const framing =
-    trace !== null && !grip && !collar && innerWidth < innerHeight
-      ? radius * 1.7
-      : radius
-  camera.position.x += framing * Math.sin(angle)
-  camera.position.z += framing * Math.cos(angle)
-  camera.position.y += palm
-    ? 0.04
-    : foot
-      ? 0.32
-      : face || grip || collar
-        ? 0
-        : 0.14
+  controls.update()
 }
 function render() {
   renderer.render(scene, camera)
-  canvas.dataset.stats = JSON.stringify(renderer.info.render)
+  if (trace === null || canvas.dataset.complete)
+    canvas.dataset.stats = JSON.stringify(renderer.info.render)
 }
 function resize() {
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
   renderer.setSize(innerWidth, innerHeight)
+}
+resize()
+if (trace !== null) {
+  const start = query.has('from') ? Number(query.get('from')) : Number(trace)
+  const stride = query.get('hz') === '240' ? 1 : 4
+  if (
+    !Number.isInteger(start) ||
+    start < 0 ||
+    start > Number(trace) ||
+    start % stride
+  )
+    throw Error('Invalid start tick for the selected frame rate')
+  // Advance on presented frames instead of dropping phases on slow GPUs.
+  // This fixture plays for inspection and does not drive the match clock.
+  const draw = async (snapshot: Snapshot) => {
+    if (snapshot.tick < start) return
+    Object.assign(state, snapshot)
+    trackSubject()
+    render()
+    canvas.dataset.sample = String(snapshot.tick)
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  }
+  await replay(
+    context,
+    module,
+    Number(trace),
+    query.has('cloth'),
+    query.get('scenario') ?? 'opening',
+    stride,
+    draw,
+  )
+} else {
+  for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
+  scene.updateMatrixWorld(true)
+  trackSubject()
   render()
 }
-controls.update()
+canvas.dataset.rig = String(!!athlete.root.follow)
+canvas.dataset.complete = 'true'
+canvas.dataset.stats = JSON.stringify(renderer.info.render)
 controls.addEventListener('change', render)
-window.addEventListener('resize', resize)
-resize()
+window.addEventListener('resize', () => {
+  resize()
+  trackSubject()
+  render()
+})

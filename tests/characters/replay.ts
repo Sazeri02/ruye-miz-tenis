@@ -48,7 +48,7 @@ interface Engine {
   step(input: InputCommand): { state: Snapshot; events: StudioEvent[] }
 }
 
-/** Reproduce the seed-zero QA service in the browser with the real WASM,
+/** Reproduce a QA service in the browser with the real WASM,
  * animation and match paddles. Fail if any required department is absent. */
 export async function replay(
   ctx: StudioContext,
@@ -56,6 +56,8 @@ export async function replay(
   tick: number,
   cloth = false,
   scenario = 'opening',
+  stride: 1 | 4 = 4,
+  draw?: (snapshot: Snapshot) => Promise<void>,
 ) {
   const bridge = import.meta.glob<{ loadEngine: () => Promise<Engine> }>(
     '../../src/app/engine.ts',
@@ -66,8 +68,8 @@ export async function replay(
   const rigs = import.meta.glob<{ createModule: CreateModule }>(
     '../../src/animation/index.ts',
   )
-  if (!Number.isInteger(tick) || tick < 0 || tick > 720 || tick % 4)
-    throw new Error('Choose a multiple of four from 0 to 720')
+  if (!Number.isInteger(tick) || tick < 0 || tick > 720 || tick % stride)
+    throw new Error('Invalid stop tick for the selected frame rate')
   const engine = await (await bridge['../../src/app/engine.ts']()).loadEngine()
   const animation = (await rigs['../../src/animation/index.ts']()).createModule(
     ctx,
@@ -107,9 +109,10 @@ export async function replay(
       for (const event of packet.events)
         for (const part of active) part.event?.(event, state)
     }
-    if (i % 4) continue
-    for (const part of active) part.frame?.(state, 4 / HZ, 0)
+    if (i % stride) continue
+    for (const part of active) part.frame?.(state, stride / HZ, 0)
     ctx.scene.updateMatrixWorld(true)
+    if (draw) await draw(state)
     if (state.phase !== 'rally') continue
     for (const [side, athlete] of characters.athletes.entries()) {
       const { max } = measureGrip(athlete, handles[side])
