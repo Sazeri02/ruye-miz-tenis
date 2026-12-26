@@ -314,3 +314,7 @@ Inspected the winner at ordinary, half and full activity, the second athlete and
 ## Portrait 6 · compact response
 
 Low and medium tiers kept fixed tones throughout a rally. Move local warmth and brow retention into the vertex stage using the same activity and reset signal. The full-activity winner cheek red minus green rose from 70.64 to 78.54 levels on medium and matched on low. Dry medium matched the old sample. The high-tier full-activity frame stayed byte-identical. Inspected both the actual mobile touch entry (390×844, ticks 112 to 256, zero browser errors) and the winner close-up. All 51 material tests passed. Next verify the complete release and native scoring camera on the publication head.
+
+## Combed portraits 1 · tangent compatibility
+
+Checked the exact #71 material tree with the character, animation and lighting from 956c56e. A native service still reached the real winner close-up, now on the other athlete. The new rig supplies combed tangents. Its dry and saturated crown samples were identical at all 26,000 pixels (x340–599, y56–155). Restore activity and strand breakup on this path while leaving the skinned tangent frame intact. In the same region the red mean changed from 49.19 dry to 44.94 saturated. Peak green went from 67 to 70. The dry mean stayed within 0.05 of the new rig default. Inspected both winner samples, the second profile and the game at 800×450 (640×360 buffer, ticks 112 to 256), with no browser errors. Type checking and 52 material tests passed. Next align the fine lines with the two opposing hair sweeps.

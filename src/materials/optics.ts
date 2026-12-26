@@ -182,20 +182,22 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
   };
 }
 
-// The UV-free athlete groom has no vertex tangents. Transport the bind-pose
+// Preserve combed vertex tangents. On older meshes transport the bind-pose
 // growth axis by the same bone matrix as the normal, then project onto each
 // lock in view space. Fade anisotropy near the crown's singular direction.
-export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }) {
+export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }, groomed = false) {
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v5';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v1' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
+      #ifndef USE_TANGENT
       vec3 growth = vec3(0.0, 1.0, 0.0);
       #ifdef USE_SKINNING
         growth = mat3(skinMatrix) * growth;
       #endif
       hairAxis = normalMatrix * growth;
+      #endif
       hairBind = position;
     `);
     shader.uniforms.studioMoisture = moisture;
@@ -242,7 +244,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>
-        #ifdef USE_ANISOTROPY
+        #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           vec3 axis = hairAxis * inversesqrt(max(dot(hairAxis, hairAxis), 1e-8));
           vec3 along = axis - normal * dot(axis, normal);
           float projected = dot(along, along);
@@ -256,7 +258,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `)
       .replace('#include <lights_physical_fragment>', /* glsl */ `
         #include <lights_physical_fragment>
-        #ifdef USE_ANISOTROPY
+        #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           material.anisotropy *= smoothstep(0.0, 0.16, projected);
           material.alphaT = mix(pow2(material.roughness), 1.0, pow2(material.anisotropy));
         #endif

@@ -171,11 +171,10 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       applyPaintedEye(material, quality === 'high');
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
-      if (groomed) material.anisotropyRotation = 0;
-      else if (vertexColors) {
+      if (groomed || vertexColors) {
         material.anisotropyRotation = 0;
-        material.anisotropy = 0.74;
-        applyHairFlow(material, moisture);
+        if (!groomed) material.anisotropy = 0.74;
+        if (vertexColors) applyHairFlow(material, moisture, groomed);
       } else material.anisotropy = 0;
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
