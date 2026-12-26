@@ -1,3 +1,4 @@
+import { fabric } from './fabric';
 import { equipment } from './equipment';
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh,
@@ -34,6 +35,8 @@ if (['gear', 'play', 'replay'].includes(view)) {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
+} else if (view === 'fabric') {
+  fabric(scene, camera, module);
 } else surfaces.forEach((surface, i) => {
   const mesh = new Mesh(sphere, materialsFor(scene).get(surface));
   mesh.position.set((i % 5 - 2) * 2.16, i < 5 ? 1.08 : -1.08, 0);

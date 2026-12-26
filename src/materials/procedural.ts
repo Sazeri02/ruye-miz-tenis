@@ -126,10 +126,18 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
           break;
         }
         case 'textile': {
-          const warp = Math.cos(tau * 12 * u), weft = Math.cos(tau * 12 * v);
-          height = 0.35 * warp * weft + 0.14 * grain;
-          value = 231 + 44 * height;
-          rough = 0.92 - 0.15 * height;
+          // Jersey knit: paired angled yarn legs meet in a shallow V. The
+          // exposed yarn crown is smoother and lighter than the interlock.
+          const column = 16 * u + 0.09 * patch;
+          const offset = column - Math.round(column);
+          const row = 21 * v - 0.82 * Math.abs(offset) + 0.06 * patch;
+          const crown = 0.5 + 0.5 * Math.cos(tau * row);
+          const rib = Math.pow(Math.sin(tau * column), 2);
+          const loop = Math.sqrt(rib) * (0.35 + 0.65 * crown);
+          const interlock = (1 - rib) * (1 - crown);
+          height = 0.56 * loop - 0.23 * interlock - 0.16 + 0.14 * grain;
+          value = 230 + 54 * height + 11 * patch;
+          rough = 0.96 - 0.16 * loop + 0.035 * grain;
           break;
         }
         case 'rubber':

@@ -142,3 +142,17 @@ it.each(['medium', 'high'] as const)('bounds the %s ball print to a small front 
   expect(lib.get('ball').map!.repeat.x).toBe(1);
   lib.dispose();
 });
+
+it('gives exposed yarn crowns a lower roughness than recessed interlocks', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const { data } = (lib.get('textile').roughnessMap as DataTexture).image;
+  let high = 0, low = 0, highCount = 0, lowCount = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] > 180) { high += data[i + 1]; highCount++; }
+    if (data[i] < 80) { low += data[i + 1]; lowCount++; }
+  }
+  expect(highCount).toBeGreaterThan(1000);
+  expect(lowCount).toBeGreaterThan(1000);
+  expect(high / highCount).toBeLessThan(low / lowCount - 15);
+  lib.dispose();
+});

@@ -36,3 +36,7 @@ On 6efb397 the wood resembled equally spaced bands and stock box UVs placed side
 ## Iteration 5 · rotating ball
 
 On dc0b75d the near-uniform ball provided no obvious indication of rotation. A small original stroke-based 40+ size mark and subtle seam now follow the spherical UVs on medium/high. Low remains unmarked. The WebGL `?view=replay` and `?view=replay&spin=0.75` views show the mark moving from centre toward the right edge without a duplicate on the reverse. In `?view=play` the ball remains a bright silhouette. The test limits dark coverage to 0.1–0.5% of the equirectangular map. Twelve tests, build, root smoke check and 30/30 WebGL samples passed. Base texture totals are 32,768 / 622,592 / 2,490,368 bytes. Next, assess the cost of those larger maps and the textile's disappearing weave.
+
+## Iteration 6 · folded jersey
+
+On 9bfee0b the magnified textile read as a square checkerboard. Replaced crossed waves with offset yarn legs, shaded recesses and smoother loop crowns. A new `?view=fabric` fixture reveals aligned knit columns under front and grazing lights, with broad folds still legible. It uses one draw and two textures. The test checks for at least 15 byte levels of separation in average roughness between crowns and recesses. Thirteen tests, build, root smoke check and 30/30 WebGL samples passed. Next, profile texture generation and reduce memory traffic without losing close-up detail.
