@@ -199,3 +199,7 @@ In the keyboard-served WASM trial the live buffer fell from 640×360 to 512×288
 ## Cycle 1 · Dry athlete setup
 
 The first desktop frame eagerly scanned both match rigs and created four hidden skin meshes with 996 source triangles. Across 16 fresh VFX mounts this step measured a 5.2 ms median in Chromium. Gate binding on the exertion envelope and free inactive geometry at reset. Zero hidden meshes now exist before exertion and after reset. The first-update median fell below timer precision. Five browser captures covering dry, active, angled, rear and reset frames matched byte for byte. The active athlete still uses two draws without clearcoat. Twenty tests and TypeScript passed. Next check the first qualifying stroke while the subject is still distant.
+
+## Cycle 2 · First qualifying rally
+
+Cycle 1 still bound a skin in the distant master shot once the player had made two hard strokes. At 12 m, a 16-run test with three strikes measured a median 5.3 ms on first update. Project the actual head joint before scanning geometry. A 280 px/m preparation threshold leads the 360 px/m film onset. The median fell to 0.1 ms, dormant meshes went from two to zero and all five Chromium frames including the cut to oblique close-up matched byte for byte. Twenty tests and TypeScript passed. Next examine the cost of preparing an inactive athlete outside the frame during a close cut.

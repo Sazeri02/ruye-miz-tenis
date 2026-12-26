@@ -31,11 +31,14 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   fx.resize!(1280, 720, 1);
   render(0);
   expect(head.children).toHaveLength(0);
+  camera.position.z = 12;
   for (let tick = 1; tick <= 2; tick++) {
     fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
     render(tick);
-    if (tick === 1) expect(head.children).toHaveLength(0);
+    expect(head.children).toHaveLength(0);
   }
+  camera.position.z = 0.5;
+  render(2);
   const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const sites: Vector3[] = [];
   for (let i = 0; i < detail.count; i++) {

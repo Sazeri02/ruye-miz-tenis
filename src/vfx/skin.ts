@@ -8,8 +8,7 @@ import type { EffectsFrame } from './layer';
 // In the character rig's head bind space, select only forward-facing forehead
 // triangles. Use surface points on actual triangles so the drops cannot hover
 // above a faceted model. Unknown rigs and missing skin resolve to no effect.
-function sampleSkin(skin: SkinnedMesh, side: number) {
-  const joint = skin.skeleton.bones.findIndex(b => b.name === 'head');
+function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
   const index = skin.geometry.index;
   const position = skin.geometry.getAttribute('position');
   const weights = skin.geometry.getAttribute('skinWeight');
@@ -95,24 +94,13 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   head.add(beads);
   if (film) head.add(film);
   beads.visible = false;
-  const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
   function hide() {
     beads.visible = false;
     if (film) film.visible = false;
   }
-  function update(frame: EffectsFrame, load: number) {
+  function update(pixelsPerMetre: number, load: number) {
     hide();
-    const { camera, height } = frame;
-    if (!camera || !height || frame.lowPower || frame.reducedMotion || load < 0.16 || !skin.visible) return;
-    head.getWorldPosition(centre);
-    // Behind a turning athlete both layers are hidden by the skull. Restrict
-    // culling to a narrow rear cone so sideline angles still see the temple.
-    forward.setFromMatrixColumn(head.matrixWorld, 2).normalize();
-    viewer.setFromMatrixPosition(camera.matrixWorld).sub(centre).normalize();
-    if (forward.dot(viewer) < -0.88) return;
-    centre.applyMatrix4(camera.matrixWorldInverse);
-    if (centre.z >= 0) return;
-    const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
+    if (load < 0.16) return;
     if (pixelsPerMetre <= 360) return;
     const onset = MathUtils.smoothstep(load, 0.16, 0.28);
     if (film) {
@@ -151,6 +139,9 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
 
 export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
+  const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
+  const joint = skin?.skeleton?.bones.findIndex(b => b.name === 'head') ?? -1;
+  const head = skin?.skeleton?.bones[joint];
   let geometry: SkinnedMesh['geometry'] | undefined;
   let binding: ReturnType<typeof sampleSkin>;
   let time = -Infinity, load = 0, pending = 0;
@@ -174,19 +165,29 @@ export function athleteDetail(scene: Scene, side: number) {
       time = now;
     },
     update(frame: EffectsFrame) {
-      // Resize and media preferences are only known on the first frame.
-      // Avoid scanning a whole rig for a layer that will never be visible.
       // Even the maximum effort of one stroke is below the visible
       // threshold. Wait for a qualifying rally before scanning either rig.
-      if (frame.lowPower || frame.reducedMotion || load < 0.16) return unbind();
-      // The character module swaps compact and full skin buffers in place.
-      // Keep exertion, but never reuse sample sites from a different surface.
-      if (skin?.isSkinnedMesh && geometry !== skin.geometry) {
-        binding?.dispose();
+      if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion || load < 0.16) return unbind();
+      if (geometry !== skin.geometry) unbind();
+      const { camera, height } = frame;
+      if (!camera || !height || !skin.visible) return binding?.hide();
+      head.getWorldPosition(centre);
+      // Behind a turning athlete both layers are hidden by the skull. Restrict
+      // culling to a narrow rear cone so sideline angles still see the temple.
+      forward.setFromMatrixColumn(head.matrixWorld, 2).normalize();
+      viewer.setFromMatrixPosition(camera.matrixWorld).sub(centre).normalize();
+      if (forward.dot(viewer) < -0.88) return binding?.hide();
+      centre.applyMatrix4(camera.matrixWorldInverse);
+      if (centre.z >= 0) return binding?.hide();
+      const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
+      // Prepare a little before the 360 px/m film fade on a dolly. In the
+      // master shot the skin can stay unbound for the entire rally.
+      if (pixelsPerMetre < 280) return binding?.hide();
+      if (geometry !== skin.geometry) {
         geometry = skin.geometry;
-        binding = sampleSkin(skin, side);
+        binding = sampleSkin(skin, side, joint);
       }
-      binding?.update(frame, level(frame.time));
+      binding?.update(pixelsPerMetre, level(frame.time));
     },
     reset() {
       unbind();
