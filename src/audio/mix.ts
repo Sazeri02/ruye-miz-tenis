@@ -36,6 +36,13 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   const bed = ctx.createBufferSource()
   bed.loop = true
+  // Very slow drift in the diffuse wash prevents a fixed 3.83 s echo
+  // pattern over a long rally. This signal only drives a control input.
+  const drift = ctx.createOscillator()
+  drift.frequency.value = 0.119
+  const depth = ctx.createGain()
+  depth.gain.value = 0.014
+  drift.connect(depth).connect(bed.playbackRate)
   const bedGain = ctx.createGain()
   bedGain.gain.value = 0
   bed.connect(bedGain).connect(channels.crowd)
@@ -65,6 +72,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
     bedGain.gain.setValueAtTime(0, ctx.currentTime)
     bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
+    drift.start()
     bed.start()
     ready = true
     if (pending && ctx.currentTime < expires) play(pending)
@@ -225,9 +233,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     disposed = true
     worker?.terminate()
     cancelFallback?.()
-    if (ready) bed.stop()
+    if (ready) {
+      bed.stop()
+      drift.stop()
+    }
     stopVoices()
-    for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    for (const node of [drift, depth, bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
 

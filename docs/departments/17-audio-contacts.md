@@ -87,7 +87,7 @@ and reduce scratch allocations on the fallback path.
 Generating applause allocated a second stereo pair per reaction. Filtering
 the initial noise directly in its output array took Float32 allocations
 for the 48 kHz venue from 12 arrays / 2,856,000 bytes to 8 / 1,953,600.
-All 1,929,600 bytes of the eight 44.1 kHz reference channels matched
+All 1,929,600 bytes of the eight 48 kHz reference channels matched
 the earlier output. All 31 audio tests and the integrated build passed.
 The keyboard exchange was audible from the user entry point, with two
 distinct blade transients and a softer floor hit, no browser errors and

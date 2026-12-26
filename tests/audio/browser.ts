@@ -205,3 +205,30 @@ export async function continuity() {
   }
   return result
 }
+
+// Check the mixed output at the original bed period, including resampling.
+// The audience should retain its level without repeating the exact wash.
+export async function audienceDrift(rate = 48000) {
+  const ctx = new OfflineAudioContext(2, 18 * rate, rate)
+  const mix = createMix(ctx)
+  try {
+    const data = (await ctx.startRendering()).getChannelData(0)
+    const correlations = [1, 2, 3, 4].map(n => {
+      const lag = Math.round(3.83 * rate * n)
+      let xy = 0, xx = 0, yy = 0
+      for (let i = rate; i < data.length - lag; i++) {
+        xy += data[i] * data[i + lag]
+        xx += data[i] ** 2
+        yy += data[i + lag] ** 2
+      }
+      return xy / Math.sqrt(xx * yy)
+    })
+    const rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / data.length)
+    if (!correlations.every(r => Math.abs(r) < 0.1) || !(rms > 0.002 && rms < 0.008)) {
+      throw new Error(JSON.stringify({ correlations, rms }))
+    }
+    return { correlations, rms }
+  } finally {
+    mix.dispose()
+  }
+}
