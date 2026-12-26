@@ -890,7 +890,32 @@ void clipIdentity() {
     CHECK(recent.size() == 1 && recent.at(0)->winner == left);
 }
 
+void measuredPlacements() {
+    for (auto z : {-1.014, 1.014}) {
+        auto p = placementAt({z > 0 ? -0.267 : 0.267, 0.78, z});
+        CHECK(p && p->rightMm == 267 && p->depthMm == 1014);
+    }
+    auto rim = placementAt({0.771, 0.775, -1.37});
+    CHECK(rim && rim->rightMm == 763 && rim->depthMm == 1370);
+    CHECK(!placementAt({0.8, 0.78, 0.2}) && !placementAt({0, 0.76, -1.1}));
+    CHECK(!placementAt({NAN, 0.78, -0.2}));
+    Fixture f({3, left, left, Mode::RallyPractice});
+    CHECK(f.send(A::Feed, left).accepted());
+    CHECK(!f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{-764, 0}}).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{400, 720}}).accepted());
+    CHECK(f.send(A::Strike, right).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, left, {}, 0, Placement{-320, 431}}).accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{0, 1000}}).accepted());
+    CHECK(f.send(A::Out).call == Call::Drill);
+    auto& r = f.rules.lastRally();
+    CHECK(r.openingPlacement && r.openingPlacement->rightMm == 400);
+    CHECK(r.firstReturnPlacement && r.firstReturnPlacement->depthMm == 431);
+    CHECK(r.returns == 2);
+}
+
 int main() {
+    measuredPlacements();
     clipIdentity();
     contactsInClip();
     finishingSequence();

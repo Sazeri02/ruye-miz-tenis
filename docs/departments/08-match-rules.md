@@ -319,3 +319,14 @@ node build/match/test.cjs
    g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/feeds.cpp native/match/src/studio.cpp native/ball/src/ball.cpp -o build/match/feeds
    build/match/feeds
    ```
+
+2. Drill outcomes did not retain where the ball landed. Added compact
+   optional millimetre coordinates for the opening service/feed and first
+   proper return. The raw adapter records both. Typed callers can pass
+   placementAt(centre) to TopBounce. Always use fixed court coordinates
+   after any camera transformation. Positive rightMm is the striker's
+   right, depthMm is distance from the net. Project rim contacts onto
+   the playing surface. Both builds reported 0.49839 mm maximum per-axis
+   error across the 152 legal feeds with zero false wins. The standalone
+   suite passed 1,326,221 checks. Next, evaluate a called target without
+   crediting an unmeasured landing or a replayed serve.

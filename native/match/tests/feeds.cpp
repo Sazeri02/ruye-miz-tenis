@@ -1,12 +1,15 @@
 #include "ball/ball.hpp"
 #include "match/studio.hpp"
 #include <cstdio>
+#include <cmath>
+#include <algorithm>
 #include <initializer_list>
 #include "match/review.hpp"
 
 using namespace tt::match;
 
 int main() {
+    double maxError = 0;
     unsigned failed = 0, invalidWins = 0, received = 0;
     for (auto feeder : {Player::A, Player::B}) {
         const int sign = feeder == Player::A ? 1 : -1;
@@ -18,6 +21,7 @@ int main() {
                     state.ball = {{0, 1.15, sign * 1.53}, {k * 1.5, i * .55, -sign * (4.5 + .5*j)}, {}};
                     if (!rules.apply({0, Action::Feed, feeder}).accepted()) return 1;
                     bool good = false;
+                    tt::Vec3 landing{};
                     for (int step = 0; step < 480 && rules.live(); ++step) {
                         tt::Events events{};
                         ++state.tick;
@@ -28,7 +32,10 @@ int main() {
                         for (int e = 0; e < events.count; ++e) {
                             const auto& touch = events.items[e];
                             if (touch.kind != tt::Kind::table) continue;
-                            if (touch.position.y > .76 && sign * touch.position.z < 0) good = true;
+                            if (!good && touch.position.y > .76 && sign * touch.position.z < 0) {
+                                good = true;
+                                landing = touch.position;
+                            }
                             break;
                         }
                         if (!consumeContacts(rules, state, events).ok()) return 3;
@@ -38,6 +45,11 @@ int main() {
                     if (!completed(rally) || rally.mode != Mode::RallyPractice) return 7;
                     if (good) {
                         if (rally.winner != feeder || rally.reason != Reason::NoReturn) return 5;
+                        if (!rally.openingPlacement || rally.firstReturnPlacement) return 9;
+                        const auto contact = *rally.openingPlacement;
+                        const auto dx = contact.rightMm - std::clamp(sign * landing.x, -.7625, .7625) * 1000;
+                        const auto dz = contact.depthMm - std::min(std::abs(landing.z), 1.37) * 1000;
+                        maxError = std::max({maxError, std::abs(dx), std::abs(dz)});
                         ++received;
                     } else {
                         if (rally.call != Call::RetryFeed || rally.reason != Reason::BadFeed ||
@@ -51,5 +63,6 @@ int main() {
     }
     std::printf("%u valid feeds, %u missed feeds, %u invalid trainee wins\n",
                 received, failed, invalidWins);
-    return invalidWins || !failed || !received ? 6 : 0;
+    std::printf("max placement error %.5f mm per axis\n", maxError);
+    return maxError > 0.500001 || invalidWins || !failed || !received ? 6 : 0;
 }

@@ -1,8 +1,20 @@
 #include "match/studio.hpp"
 #include <iterator>
 #include <cmath>
+#include <algorithm>
 
 namespace tt::match {
+
+std::optional<Placement> placementAt(Vec3 centre) noexcept {
+    if (!std::isfinite(centre.x) || !std::isfinite(centre.y) || !std::isfinite(centre.z) ||
+        centre.y <= 0.76 || std::abs(centre.x) > 0.782501 || std::abs(centre.z) > 1.390001)
+        return std::nullopt;
+    const double right = centre.z >= 0 ? -centre.x : centre.x;
+    return Placement{
+        static_cast<std::int16_t>(std::round(std::clamp(right, -0.7625, 0.7625) * 1000)),
+        static_cast<std::int16_t>(std::round(std::min(std::abs(centre.z), 1.37) * 1000))
+    };
+}
 
 bool publish(const Match& rules, const Decision& result, Snapshot& state, Events& events) {
     if (!result.accepted()) return false;
@@ -98,6 +110,10 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
         case Kind::table:
             event.action = position.y > 0.76 ? Action::TopBounce : Action::Out;
             event.player = occupant(candidate, position.z);
+            if (event.action == Action::TopBounce) {
+                event.placement = placementAt(position);
+                if (!event.placement) return {Status::BadContact};
+            }
             break;
         case Kind::net: event.action = Action::Net; break;
         case Kind::floor: event.action = Action::Out; break;

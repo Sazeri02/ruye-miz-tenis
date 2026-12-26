@@ -23,6 +23,10 @@ inline BallState courtBall(const Match& rules, BallState b, View view) {
             courtVector(rules, b.spin, view)};
 }
 
+// Supply the measured ball centre at a top/rim impact, after transforming
+// into fixed court coordinates. Project an overhanging rim hit to the edge.
+std::optional<Placement> placementAt(Vec3 centre) noexcept;
+
 // Publish once after every accepted event. Always updates the snapshot. If the
 // event buffer lacks room, append nothing and return false. Never replay input.
 bool publish(const Match&, const Decision&, Snapshot&, Events&);

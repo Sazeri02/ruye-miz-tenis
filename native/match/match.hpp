@@ -59,12 +59,23 @@ enum class Action : std::uint8_t {
     ReceiverUnready, Interrupt, NextGame, Feed, GameClock, RequestExpedite,
     RequestTimeout, Resume, IntervalTick
 };
+// Millimetres on the destination half, as seen by the striker. Positive
+// rightMm is the striker's right. depthMm starts at the net. The half-width
+// of 762.5 mm rounds to 763 mm at the edge.
+struct Placement {
+    std::int16_t rightMm = 0, depthMm = 0;
+    constexpr bool valid() const {
+        return rightMm >= -763 && rightMm <= 763 && depthMm >= 0 && depthMm <= 1370;
+    }
+};
+
 struct Event {
     Tick tick;
     Action action;
     Player player = Player::None; // actor, or occupant of the court on a bounce
     Toss toss{};                  // required on the service strike
     Tick activeTicks = 0;         // cumulative play time this game for GameClock
+    std::optional<Placement> placement = std::nullopt; // on a top bounce
 };
 
 enum class Reason : std::uint8_t {
@@ -92,6 +103,7 @@ struct Replay {
     // distinct from zero so a missed toss cannot create a replay marker.
     std::optional<Tick> serviceStrike, serverBounce, receiverBounce, lastStrike;
     std::optional<Tick> lastBounce, lastNet;
+    std::optional<Placement> openingPlacement, firstReturnPlacement;
     Toss strokeToss{};
     bool gameWon = false, matchWon = false, changedEnds = false;
     Score before{}, after{};
@@ -266,7 +278,7 @@ private:
         return finish(tick, reason, hitter_);
     }
     Decision bounce(const Event& e) {
-        if (!valid(e.player)) return {};
+        if (!valid(e.player) || (e.placement && !e.placement->valid())) return {};
         current_.lastBounce = e.tick;
         switch (phase_) {
         case Phase::Tossing: return finish(e.tick, Reason::MissedToss, other(score_.server));
@@ -279,6 +291,7 @@ private:
             if (e.player != hitter_) return finish(e.tick, Reason::BadServe, hitter_);
             current_.receiverBounce = e.tick;
             if (current_.nets) return finish(e.tick, Reason::NetServe);
+            current_.openingPlacement = e.placement;
             if (config_.mode == Mode::ServePractice)
                 return finish(e.tick, Reason::ServeLanded, score_.server);
             phase_ = Phase::Playable;
@@ -286,7 +299,8 @@ private:
         case Phase::ReturnFlight:
             if (e.player != hitter_) return miss(e.tick, Reason::BadReturn);
             // Feed isn't a player's return. Only a legal landing completes one.
-            if (current_.strokes != 0) ++current_.returns;
+            if (current_.strokes == 0) current_.openingPlacement = e.placement;
+            else if (++current_.returns == 1) current_.firstReturnPlacement = e.placement;
             if (hitter_ == score_.server && ++current_.receiverReturns == 13 && score_.expedite)
                 return finish(e.tick, Reason::ReturnLimit, other(score_.server));
             phase_ = Phase::Playable;
