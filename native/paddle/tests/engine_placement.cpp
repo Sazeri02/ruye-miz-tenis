@@ -197,8 +197,6 @@ void measure(const Snapshot& before, const Snapshot& after, double spin) {
     check(err<1e-7 && std::abs(adjusted.normalImpulse-mirrored.normalImpulse)<1e-10);
     const auto preview=paddle::placement(adjusted);
     openedLow+=hit.point.y<=netY+radius && preview.first==paddle::Landing::Table && preview.centre.z>0;
-
-
 }
 // The known receive tick alone cannot rule out a hit during the approach.
 // Exercise a complete translated path and an approach with a premature hit.
@@ -217,6 +215,22 @@ void forecast() {
         }
         const auto plan=paddle::planCounter(start,path,actor,{},8.5);
         check(plan && plan->contactTick==18);
+        for (int tick : {1,10,17,25}) {
+            auto broken=path;
+            broken[tick].rotation={0,0,0,0};
+            check(!paddle::planCounter(start,broken,actor,{},8.5));
+            broken[tick].rotation={0,0,0,NAN};
+            check(!paddle::planCounter(start,broken,actor,{},8.5));
+            broken[tick].rotation=path[tick].rotation;
+            broken[tick].paddle.z=INFINITY;
+            check(!paddle::planCounter(start,broken,actor,{},8.5));
+        }
+        auto invalid=start;
+        invalid.velocity.y=NAN;
+        check(!paddle::planCounter(invalid,path,actor,{},8.5));
+        check(!paddle::counter(invalid,path[17],path[18],actor));
+        check(!paddle::planCounter(start,path,actor,{.05,0,NAN},8.5));
+
         check(!paddle::planCounter(start,path,actor,{},2));
         check(!paddle::planCounter(start,path,actor,{},NAN));
         check(!paddle::planCounter(start,path,actor,{.05,1e5},8.5));

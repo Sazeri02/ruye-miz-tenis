@@ -25,6 +25,19 @@ inline std::optional<SpinFrame> spinFrame(const BallState& state) {
     return SpinFrame{w.x*z-w.z*x, w.y, w.x*x+w.z*z};
 }
 
+namespace detail {
+inline bool usable(const PlayerState& pose) {
+    const auto q=pose.rotation;
+    const double length=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
+    return std::isfinite(length) && length>1e-20 && std::isfinite(ball::norm(pose.paddle));
+}
+
+inline bool usable(const BallState& state) {
+    return std::isfinite(ball::norm(state.position)) && std::isfinite(ball::norm(state.velocity))
+        && std::isfinite(ball::norm(state.spin));
+}
+} // namespace detail
+
 // Advisory first-flight result. Other players and further blade contacts
 // are deliberately excluded.
 enum class Landing { Unknown, Net, Table, BelowTable };
@@ -35,7 +48,8 @@ struct Placement {
 };
 
 inline Placement placement(const Contact& strike, const ball::Model& model = {}) {
-    if (!strike.hit || !(strike.time>=0 && strike.time<=Dt)) return {};
+    if (!strike.hit || !(strike.time>=0 && strike.time<=Dt) ||
+        !detail::usable(strike.outgoing)) return {};
     auto state=strike.outgoing;
     double elapsed=0;
     // Start on the same phase as the game. A full tick at contact would
@@ -153,6 +167,8 @@ inline bool promising(BallState b, double direction, const ball::Air& air) {
 inline std::optional<Counter> counter(const BallState& start, const PlayerState& from,
         const PlayerState& to, int actor, CounterGoal goal={}, const Equipment& gear={},
         const ball::Model& model={}) {
+    if (!detail::usable(start) || !detail::usable(from) || !detail::usable(to))
+        return std::nullopt;
     const double inset=goal.inset;
     if (!std::isfinite(goal.signedTop) || !(goal.tolerance>=0 && goal.tolerance<=.24))
         return std::nullopt;
@@ -246,6 +262,11 @@ inline std::optional<CounterPlan> planCounter(BallState state,
         double maxSpeed, const Equipment& gear={}, const ball::Model& model={}) {
     static_assert(N>=26 && N<=Hz+1, "Supply the complete stroke at simulation frequency");
     if (!(maxSpeed>0 && std::isfinite(maxSpeed))) return std::nullopt;
+    if (!detail::usable(state)) return std::nullopt;
+    // A bad frame makes the nominal sweep look like a miss. That could
+    // let a later contact through despite an unknown earlier collision.
+    for (const auto& pose:path)
+        if (!detail::usable(pose)) return std::nullopt;
     const auto initial=state;
     for (int i=1;i+12<int(N);++i) {
         auto end=state;

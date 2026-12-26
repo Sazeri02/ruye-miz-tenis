@@ -701,3 +701,8 @@ Next, separate brush preparation from the initial reach.
 
 One deep forecast required 8.647 m/s on the sixth tick. Delay the vertical brush independently from wrist opening. Staged game landed 360 of 360 at an unchanged 8.5 m/s cap. Three plans still fell back under the speed constraint. Browser serve 161 led to point 685.
 Next, reject invalid forecast inputs before collision prediction.
+
+### Placement cycle 12 · Reject invalid forecast inputs before collision prediction
+
+12 of 16 corrupt early or late rotations escaped validation. Check every forecast pose and the initial ball before predicting. All 16 degenerate or NaN quaternions rejected plus eight non-finite centres. Browser serve 161 led to point 687.
+Next, compare per-shot decisions and physical outcomes across native and WASM.
