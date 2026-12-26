@@ -575,3 +575,12 @@ succeeded. Both candidate keyboard routes reproduced exactly (seven
 and eight events). Current main control placements and the two browser
 replays also passed. Next, test which delayed visual cues distinguish
 the short falling delivery without reading the server's input.
+
+## Analog test 01 · Cover intermediate controls
+
+The digital grid omitted intermediate spin, diagonal aim and short
+holds. Passed 300 new inputs through the actual pad reader and WASM
+on four separate seeds. Main a079f7d landed 61/1,200 and the staged
+616ac6f plus 5e761b6 landed 1,185/1,200. A second candidate run matched
+byte for byte. Next, check how charge time changes actual submission
+and whether the failures persist at realistic release ticks.

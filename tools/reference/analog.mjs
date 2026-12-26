@@ -1,0 +1,72 @@
+// Stationary synthetic standard-pad inputs through the app's real control mapper.
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createServer } from 'vite'
+import { run } from './service.mjs'
+
+export function pad(x, y, trim, held) {
+  assert.ok([x, y, trim].every(Number.isFinite) && Math.abs(trim) <= 1 && Math.hypot(x, y) <= 1 + 1e-12)
+  const buttons = Array.from({length: 17}, () => ({pressed: false, value: 0}))
+  buttons[5] = {pressed: held, value: +held}
+  buttons[trim > 0 ? 7 : 6].value = Math.abs(trim)
+  return { index: 0, id: 'reference', mapping: 'standard', connected: true,
+    axes: [0, 0, x, y], buttons }
+}
+
+export async function mapper() {
+  const server = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: {noDiscovery: true, include: []},
+    server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+  try {
+    const { PlayerInput } = await server.ssrLoadModule('/src/controls/input.ts')
+    const { gamepadReader } = await server.ssrLoadModule('/src/controls/devices.ts')
+    const { commandFor, allowedShots } = await server.ssrLoadModule('/src/controls/commands.ts')
+    return ({ x, y, trim, hold }) => {
+      assert.ok(Number.isFinite(hold) && hold > 0)
+      const input = new PlayerInput({serveBufferMs: 400})
+      const reader = gamepadReader(input)
+      const ready = {phase: 'ready', server: 0}
+      function sample(raw, time) {
+        input.restrictShots(allowedShots(ready))
+        reader.poll([raw], time)
+        return commandFor(input.sample(time), ready)
+      }
+      assert.ok(!sample(pad(0, 0, 0, false), 20).serve)
+      assert.ok(!sample(pad(x, y, trim, true), 120).serve)
+      const command = sample(pad(x, y, trim, false), 120 + hold)
+      assert.ok(command.serve && !command.swing && !command.moveX && !command.moveZ)
+      assert.ok(!sample(pad(0, 0, 0, false), 140 + hold).serve)
+      const {aimX, aimZ, power, spin} = command
+      return {aimX, aimZ, power, spin}
+    }
+  } finally {
+    await server.close()
+  }
+}
+
+// Right stick angles are expressed from down (short), positive to the right.
+export function* inputs() {
+  for (const angle of [-45, -22.5, 0, 22.5, 45]) {
+    const a = angle * Math.PI / 180
+    for (const radius of [.8, .9, 1]) {
+      for (const trim of [-1, -.55, 0, .55, 1]) {
+        for (const hold of [20, 80, 140, 260]) {
+          yield {angle, radius, x: radius * Math.sin(a), y: radius * Math.cos(a), trim, hold}
+        }
+      }
+    }
+  }
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const map = await mapper()
+  const { default: init } = await import(pathToFileURL(resolve('dist/wasm/studio.mjs')).href)
+  const wasm = await init()
+  for (const raw of inputs()) {
+    const command = map(raw)
+    for (const seed of [16, 18, 20, 22]) {
+      const point = run(wasm, seed, command)
+      console.log(JSON.stringify({raw, ...point}))
+    }
+  }
+}
