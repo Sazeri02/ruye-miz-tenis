@@ -1198,3 +1198,18 @@ it('frames the whole player shuffle before each replay cut even after a rewind',
   }
   expect(byShot.size).toBe(2)
 })
+
+it('looks back toward the net for a deep portrait landing at either end', () => {
+  for (const z of [-4.48, 4.48]) {
+    const finish = { x: -0.66, y: 0.03, z }
+    const camera = new BroadcastRig().frame({
+      shot: 'follow', ball: finish, finish, impact: event.position, relativeTime: 1,
+      athletes: state(0).players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(Math.sign(z) * camera.position.z).toBeGreaterThan(6)
+    expect(camera.position.y).toBeGreaterThan(5)
+    const floor = new Vector3().copy(finish).project(camera)
+    expect(Math.abs(floor.x)).toBeLessThan(0.9)
+    expect(floor.y).toBeGreaterThan(-0.88)
+  }
+})

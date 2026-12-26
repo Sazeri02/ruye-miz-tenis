@@ -65,26 +65,27 @@ export async function mount(root, high = false) {
     subjects: clip.frame(0).state.players,
   }, camera.aspect)
   if (!camera.view?.enabled) throw Error('Missing live optical offset')
-  return shot => {
-    const elapsed = { reaction: -1, approach: 0, contact: clip.impactTime,
+  return (shot, draw = true) => {
+    const elapsed = typeof shot === 'number' ? shot : { reaction: -1, approach: 0, contact: clip.impactTime,
       departure: clip.impactTime + 0.66, follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
     const state = director.selectFrame(held, { clip, elapsed, heldTick: held.tick })
     for (const layer of layers) layer.frame?.(state, 1 / 60, 0)
     director.frame(state)
     hud.frame(held, shot === 'approach' ? 1.4 : 0, 0)
     if (shot === 'contact' && camera.view?.enabled) throw Error('Live optical offset leaked into replay')
-    renderer.render(scene, camera)
+    if (draw) renderer.render(scene, camera)
+    else scene.updateMatrixWorld(true)
     const direction = new Vector3().copy(state.ball.position).sub(camera.position)
     const ray = new Raycaster(camera.position, direction.clone().normalize(), 0, direction.length() - 0.02)
     const hiddenBy = [0, 1].filter(i => {
       const actor = scene.getObjectByName('athlete-' + i)
-      if (!actor) return false
+      if (!actor) throw Error('Expected both integrated athletes')
       actor.traverse(node => { if (node.isSkinnedMesh) node.computeBoundingSphere() })
       return ray.intersectObject(actor, true).length > 0
     })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      duration: clip.duration, shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }

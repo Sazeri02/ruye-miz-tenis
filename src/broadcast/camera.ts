@@ -315,10 +315,15 @@ export class BroadcastRig {
         if (portrait && finish) {
           // The portrait follow has to fit the landing as well as the
           // two ends. Look down the return and leave space on its side.
-          const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
-          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), Math.atan2(6.95 * behind, 0.65), portrait)
+          // For a deep finish just behind a player, the opposite end
+          // looks straight through that player. Look back up the court
+          // from a higher camera behind the landing instead.
+          const deep = Math.abs(finish.z) > 3.7 && Math.abs(finish.x) < 1.35
+          const direction = Math.sign(finish.z) || -Math.sign(cue.impact.z) || -side
+          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65)
+          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), endAngle, portrait)
           const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
-          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, 3.85, portrait), radius * Math.sin(angle))
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85, portrait), radius * Math.sin(angle))
           aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
         }
         fov = 27

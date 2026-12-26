@@ -453,3 +453,7 @@ The new 2.746 m lob overlapped the compact score for 93 native ticks on the actu
 ## Review stability 1 · Player motion
 
 On the current native high replay the 390×844 approach contracted from 59.0° to 54.9°, peaking at 38.3°/s as the receiver shuffled. The wide 740×440 follow also changed by 3.2°. Visit the pinned source packets once per angle, including both interpolation endpoints, and keep a separate swept position box per player. At 60 Hz the sampled high approaches and follows at widths 390, 630 and 740 showed zero lens variation to 0.1°. Chromium on the phone showed the ball clear above the table in the opening and at the far end on landing. 107 tests passed. Next inspect hidden contact and trajectory moments between the isolated browser samples.
+
+## Review stability 2 · Receiver obstruction
+
+SCAN=1 in the replay fixture now checks the actual animated meshes between rendered cuts using camera rays at 30 Hz. The high phone follow lost five of 64 samples to the receiver at ticks 850–871. Inspected the occluded frames. Select a high camera behind the landing when the known finish is deep and close to the centre line. Chromium at 390×844 and 630×844 showed the white ball in the foreground well below both players. The new ray counts were 0/64 for each follow. 108 tests passed. This ray check covers players only, not blade or table occlusion. Two approach samples remain obstructed on each mobile size.

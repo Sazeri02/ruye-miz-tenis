@@ -70,6 +70,33 @@ try {
     }
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + shot + '.png' })
   }
+  if (process.env.SCAN) {
+    // Test visibility on the actual animated player meshes between the
+    // rendered stills. No rasterization cost in the intermediate samples.
+    const sweep = await page.evaluate(() => {
+      const samples = []
+      const { duration } = window.scrub(0, false)
+      for (let frame = 0; frame / 30 < duration; ++frame) {
+        const at = frame / 30
+        const { shot, fov, hiddenBy, ndc, tick } = window.scrub(at, false)
+        samples.push({ shot, fov, hiddenBy, ndc, at, tick })
+      }
+      return samples
+    })
+    for (const shot of ['approach', 'contact', 'follow']) {
+      const frames = sweep.filter(frame => frame.shot === shot)
+      const blocked = frames.filter(frame => frame.hiddenBy.length)
+      const fields = frames.map(frame => frame.fov)
+      console.log('Sweep', shot, frames.length, Math.max(...fields) - Math.min(...fields),
+        'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
+      assert(frames.every(f => Math.abs(f.ndc[0]) < 0.901 && Math.abs(f.ndc[1]) < 0.881))
+      if (process.env.HIGH && shot === 'follow') assert.equal(blocked.length, 0, 'Receiver hides high landing')
+      if (blocked.length && process.env.CAPTURE) {
+        await page.evaluate(at => window.scrub(at), blocked[blocked.length >> 1].at)
+        await page.screenshot({ path: process.env.CAPTURE + shot + '-blocked.png' })
+      }
+    }
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
