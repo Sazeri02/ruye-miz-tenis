@@ -87,7 +87,9 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
   const color = new Uint8Array(width * size * 4);
-  const relief = kind === 'eye' ? null : new Uint8Array(width * size * 2);
+  const slopes = kind === 'skin' && size >= 128;
+  const channels = slopes ? 4 : 2;
+  const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
@@ -180,11 +182,28 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
       color[i + 1] = byte(value);
       color[i + 2] = byte(value - warmth);
       // Three samples red for height and green for perceptual roughness.
-      relief[i / 2] = byte(255 * (height + 0.5));
-      relief[i / 2 + 1] = byte(255 * rough);
+      const offset = (y * width + x) * channels;
+      relief[offset] = byte(255 * (height + 0.5));
+      relief[offset + 1] = byte(255 * rough);
+    }
+  }
+  if (slopes && relief) {
+    // Store wrapped central height differences in BA. Unlike a derivative
+    // across screen quads, the same skin point keeps the same normal in motion.
+    for (let y = 0; y < size; y++) {
+      if (y % 16 === 0) yield;
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        const left = 4 * (y * width + (x + width - 1) % width);
+        const right = 4 * (y * width + (x + 1) % width);
+        const down = 4 * (((y + size - 1) % size) * width + x);
+        const up = 4 * (((y + 1) % size) * width + x);
+        relief[i + 2] = byte(127.5 + (relief[right] - relief[left]) * 0.5);
+        relief[i + 3] = byte(127.5 + (relief[up] - relief[down]) * 0.5);
+      }
     }
   }
   const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
   map.colorSpace = SRGBColorSpace;
-  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, RGFormat) };
+  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, slopes ? RGBAFormat : RGFormat) };
 }

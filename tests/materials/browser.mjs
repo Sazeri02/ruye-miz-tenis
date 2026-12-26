@@ -29,6 +29,7 @@ try {
         return Array.from(data.subarray(p, p + 3));
       };
       const view = new URLSearchParams(location.search).get('view');
+      if (view === 'translation') return JSON.parse(canvas.dataset.translation);
       if (view === 'replay') {
         // Within the white ball, the dark printed pixels should follow its rotation.
         let sum = 0, count = 0;
@@ -66,6 +67,11 @@ try {
       assert.deepEqual(history, [[17, 0, 0], [17, 0, 0], [1, 0, 0]]);
       assert.deepEqual(prepared.centres, result.centres);
     }
+  }
+  for (const key of ['front', 'side']) {
+    const motion = await inspect('view=translation&key=' + key);
+    assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');
+    assert.ok(motion.texture > 0.4, 'Relief disappeared');
   }
   const initial = await inspect('view=replay');
   const rotated = await inspect('view=replay&spin=0.75');

@@ -1,3 +1,4 @@
+import { translationTest } from './translation';
 import { court } from './court';
 import { fabric } from './fabric';
 import { equipment } from './equipment';
@@ -79,6 +80,8 @@ if (view === 'court') {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
+} else if (view === 'translation') {
+  disposeView = translationTest(scene, camera, renderer, module);
 } else if (view === 'portrait') {
   const shape = new SphereGeometry(0.092, 96, 64);
   shape.deleteAttribute('uv');

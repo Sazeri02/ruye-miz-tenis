@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, RGFormat, Scene, SRGBColorSpace } from 'three';
+import { DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, RGFormat, RGBAFormat, Scene, SRGBColorSpace } from 'three';
 import type { StudioContext } from '../../src/contracts';
 import { createMaterialLibrary, createModule, materialsFor, surfaces } from '../../src/materials';
 
@@ -16,7 +16,9 @@ describe('surface library', () => {
       if (material.map) expect(material.map.colorSpace).toBe(SRGBColorSpace);
       if (material.roughnessMap) {
         expect(material.roughnessMap.colorSpace).toBe(NoColorSpace);
-        expect(material.roughnessMap.format).toBe(RGFormat);
+        expect(material.roughnessMap.format).toBe(
+          quality === 'high' && surface === 'skin' ? RGBAFormat : RGFormat,
+        );
       }
       if (material.bumpMap) {
         expect(quality).toBe('high');
@@ -30,7 +32,7 @@ describe('surface library', () => {
       }
     }
     const bytes = [...maps].reduce((n, map) => n + map.image.data.byteLength, 0);
-    expect(bytes).toBe({ low: 32768, medium: 499712, high: 1998848 }[quality]);
+    expect(bytes).toBe({ low: 32768, medium: 499712, high: 2031616 }[quality]);
     expect(library.get('hair') instanceof MeshPhysicalMaterial).toBe(quality === 'high');
     library.dispose();
   });
@@ -361,4 +363,16 @@ it('projects relief in bind space only on UV-free high skin', async () => {
   expect(fallback.bumpMap).toBeNull();
   fallback.dispose();
   medium.dispose();
+});
+
+it('encodes wrapped pore slopes without introducing a texture border', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const { data, width, height } = (lib.get('skin').bumpMap as DataTexture).image;
+  for (const y of [0, 1, height - 1]) for (const x of [0, 1, width - 1]) {
+    const sample = (i: number, j: number) => data[4 * (((j + height) % height) * width + (i + width) % width)];
+    const offset = 4 * (y * width + x);
+    expect(data[offset + 2]).toBe(Math.round(127.5 + (sample(x + 1, y) - sample(x - 1, y)) / 2));
+    expect(data[offset + 3]).toBe(Math.round(127.5 + (sample(x, y + 1) - sample(x, y - 1)) / 2));
+  }
+  lib.dispose();
 });

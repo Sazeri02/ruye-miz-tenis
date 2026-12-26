@@ -65,7 +65,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v1';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v2';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -78,15 +78,22 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     shader.fragmentShader = varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
-        vec2 relief = texture2D(bumpMap, skinBindPosition.zy).rg * axisWeight.x
-                    + texture2D(bumpMap, skinBindPosition.xz).rg * axisWeight.y
-                    + texture2D(bumpMap, skinBindPosition.xy).rg * axisWeight.z;
+        vec4 side = texture2D(bumpMap, skinBindPosition.zy);
+        vec4 top = texture2D(bumpMap, skinBindPosition.xz);
+        vec4 front = texture2D(bumpMap, skinBindPosition.xy);
+        vec2 relief = side.rg * axisWeight.x + top.rg * axisWeight.y + front.rg * axisWeight.z;
+        vec3 slope = vec3(0.0, side.a - 0.5, side.b - 0.5) * axisWeight.x
+                   + vec3(top.b - 0.5, 0.0, top.a - 0.5) * axisWeight.y
+                   + vec3(front.b - 0.5, front.a - 0.5, 0.0) * axisWeight.z;
         float roughnessFactor = roughness * relief.g;
         float poreHeight = relief.r - 0.5;
         diffuseColor.rgb *= 1.0 + 0.14 * poreHeight;
       `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
-        vec2 gradient = vec2(dFdx(poreHeight), dFdy(poreHeight));
+        vec3 screenX = dFdx(skinBindPosition);
+        vec3 screenY = dFdy(skinBindPosition);
+        vec2 gradient = vec2(dot(slope, screenX), dot(slope, screenY))
+                      / max(vec2(length(screenX), length(screenY)), vec2(1e-7));
         normal = perturbNormalArb(-vViewPosition, normal, bumpScale * gradient, faceDirection);
       `);
   };
