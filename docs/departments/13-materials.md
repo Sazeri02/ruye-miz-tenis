@@ -226,3 +226,9 @@ Type checking and 40 material tests passed. The 800×450 entry advanced 112 → 
 The second haircut sweeps across the default radial direction. Measure bending along and across the projected fibres, suppress conflicting strands, and calculate the angular derivative explicitly across the rear seam. A first browser pass caught a GLSL name collision. After correcting it, type checking, 40 tests, the 800×450 browser entry at ticks 112 → 256 and three reaction views passed.
 
 Using the first iteration's local red gradient as the normal to the locks, measured the mean absolute gradient of the added pattern along the locks. In x420–559, y85–169 of the red athlete's detail view it fell from 0.854 to 0.460 levels/pixel over 7,696 samples with base gradient magnitude above 1.2. The blue fringe's across-lock measure held at 1.18 → 1.16. The swept hair had fewer diagonal marks. Hair still appeared completely dry under full film. Next couple dampness to the existing contact response.
+
+## Reactions 4 · activity response
+
+The old hair finish stayed dry when skin accumulated a film through sustained exchanges. At high quality, share the existing moisture uniform with the UV-free painted groom. Square its response for a slow onset and reduce diffuse reflectance and roughness with dampness. Under full film, blue-player fringe mean red fell 22.71 → 20.36 and peak red rose 67 → 78. The dry detail frame stayed byte identical. The wet red locks dropped 32.60 → 26.62. The blue crown had 310 pixels more than 15 levels brighter, forming a broad patch. Next vary retention by lock and constrain that peak.
+
+41 material tests passed including uniform and version checks for both surfaces. Type check and the 800×450 game entry passed at ticks 112 → 256. Inspected both wet detail views and a team reaction.

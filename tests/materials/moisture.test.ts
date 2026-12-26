@@ -32,22 +32,22 @@ describe('skin film', () => {
     expect(at(8)).toBeCloseTo(at(2), 10);
   });
 
-  it('updates shared uniforms through the studio hooks without a program change', () => {
+  it.each(['skin', 'hair'] as const)('updates %s uniforms through the studio hooks without a program change', kind => {
     const module = createModule({
       scene: new Scene(), renderer: { capabilities: { maxTextureSize: 8192 } },
     } as StudioContext);
-    const skin = module.instantiate('skin', { uv: false, vertexColors: true });
+    const finish = module.instantiate(kind, { uv: false, vertexColors: true });
     const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, { value: number }> };
-    skin.onBeforeCompile(shader as Parameters<typeof skin.onBeforeCompile>[0], {} as StudioContext['renderer']);
-    const version = skin.version;
+    finish.onBeforeCompile(shader as Parameters<typeof finish.onBeforeCompile>[0], {} as StudioContext['renderer']);
+    const version = finish.version;
     module.event!(contact(4), {} as Snapshot);
     module.frame!({ tick: 4 } as Snapshot, 0, 0);
     expect(shader.uniforms.studioMoisture.value).toBeGreaterThan(0);
     module.setMoisture(10);
     expect(shader.uniforms.studioMoisture.value).toBe(1);
     expect(() => module.setMoisture(NaN)).toThrow(RangeError);
-    expect(skin.version).toBe(version);
-    skin.dispose();
+    expect(finish.version).toBe(version);
+    finish.dispose();
     module.dispose();
   });
 });

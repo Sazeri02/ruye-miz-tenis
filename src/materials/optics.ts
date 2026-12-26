@@ -154,9 +154,9 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
 // The UV-free athlete groom has no vertex tangents. Transport the bind-pose
 // growth axis by the same bone matrix as the normal, then project onto each
 // lock in view space. Fade anisotropy near the crown's singular direction.
-export function applyHairFlow(material: MeshStandardMaterial) {
+export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }) {
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v3';
+  material.customProgramCacheKey = () => 'studio.hair.flow.v4';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -167,7 +167,8 @@ export function applyHairFlow(material: MeshStandardMaterial) {
       hairAxis = normalMatrix * growth;
       hairBind = position;
     `);
-    shader.fragmentShader = varying + shader.fragmentShader
+    shader.uniforms.studioMoisture = moisture;
+    shader.fragmentShader = 'uniform float studioMoisture;\n' + varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         #include <roughnessmap_fragment>
         // Follow the radial fall of the athlete groom in bind space.
@@ -193,8 +194,11 @@ export function applyHairFlow(material: MeshStandardMaterial) {
           fade *= 1.0 - smoothstep(0.03, 0.48, crosswise) * smoothstep(0.0008, 0.005, bend);
         #endif
         float fiber = sin(angle * 173.0 + warp) * fade;
-        roughnessFactor *= 1.0 - 0.11 * fiber;
-        diffuseColor.rgb *= 1.0 + 0.145 * fiber;
+        // Wet locks absorb more light and their smoother boundaries
+        // concentrate the specular reflection into narrower bands.
+        float damp = studioMoisture * studioMoisture;
+        roughnessFactor *= (1.0 - 0.11 * fiber) * (1.0 - 0.22 * damp);
+        diffuseColor.rgb *= (1.0 + 0.145 * fiber) * (1.0 - 0.29 * damp);
       `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>

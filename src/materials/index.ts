@@ -163,7 +163,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       else if (vertexColors) {
         material.anisotropyRotation = 0;
         material.anisotropy = 0.74;
-        applyHairFlow(material);
+        applyHairFlow(material, moisture);
       } else material.anisotropy = 0;
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
