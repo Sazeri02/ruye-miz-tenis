@@ -153,3 +153,31 @@ it.each([-1, 1])(
     expect(roll).toBeGreaterThan(0.04)
   },
 )
+
+it('absorbs a command interrupting receiver compression without hopping or snapping upright', () => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  let last = 0,
+    peak = 0
+  for (let i = 0; i <= 50; i++) {
+    if (i === 5) {
+      state.tick = i
+      animation.event!(
+        { tick: i, kind: 'paddle', position: state.ball.position, speed: 8, side: 1 },
+        state,
+      )
+    }
+    if (i === 14)
+      animation.input!(
+        { moveX: 0, moveZ: 0, power: 0.8, spin: 0.1, aimX: 0, aimZ: -0.1, swing: true, serve: false },
+        state,
+      )
+    frame(i)
+    if (i) peak = Math.max(peak, Math.abs(rig.hips.position.y - last))
+    if (i === 13) expect(rig.feet.splitLoad).toBeGreaterThan(0.02)
+    expect(rig.feet.splitLift).toBe(0)
+    last = rig.hips.position.y
+  }
+  expect(peak).toBeLessThan(0.006)
+  expect(rig.feet.splitLoad).toBe(0)
+})

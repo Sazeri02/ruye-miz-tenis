@@ -121,7 +121,25 @@ function draw() {
   const f = Number(tick.value)
   const action = stroke.value as Stroke
   for (const player of animation.rigs) player.reset()
-  if (pole) {
+  if (query.has('interrupt')) {
+    ball.visible = false
+    stroke.disabled = travel.disabled = true
+    for (let i = 0; i <= f; i++) {
+      if (i === 5) {
+        state.tick = i
+        animation.event!(
+          { tick: i, kind: 'paddle', position: state.ball.position, speed: 8, side: 1 },
+          state,
+        )
+      }
+      if (i === 14)
+        animation.input!(
+          { moveX: 0, moveZ: 0, power: 0.8, spin: 0.1, aimX: 0, aimZ: -0.1, swing: true, serve: false },
+          state,
+        )
+      frame(i)
+    }
+  } else if (pole) {
     ball.visible = false
     stroke.disabled = travel.disabled = true
     const p = state.players[0]

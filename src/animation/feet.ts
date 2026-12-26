@@ -94,6 +94,8 @@ export class Footwork {
   #next = 1
   #split = -Infinity
   #plantedUntil = -Infinity
+  #cancelled = -Infinity
+  #cancelLoad = 0
   splitLift = 0
   splitLoad = 0
 
@@ -113,10 +115,19 @@ export class Footwork {
 
   plant(tick: number, duration: number) {
     this.#plantedUntil = tick + duration
-    if (tick - this.#split <= 10) this.#split = -Infinity
+    this.#cancelSplit(tick)
+  }
+
+  #cancelSplit(tick: number) {
+    if (tick < this.#split || tick > this.#split + 10) return
+    // An early return command can interrupt the compression before
+    // takeoff. Decay from the last load instead of snapping upright.
+    this.#cancelLoad = this.splitLoad
+    this.#cancelled = tick
+    this.#split = -Infinity
   }
   reset() {
-    this.#time = this.#split = this.#plantedUntil = -Infinity
+    this.#time = this.#split = this.#plantedUntil = this.#cancelled = -Infinity
     this.splitLift = this.splitLoad = 0
   }
 
@@ -183,7 +194,11 @@ export class Footwork {
     const flight = Math.max(0, Math.min(16, age - 10)) / HZ
     this.splitLift = 0.5 * 9.81 * flight * (16 / HZ - flight)
     const compress = Math.max(0, Math.min(1, age / 10, (36 - age) / 10))
-    this.splitLoad = 0.023 * compress * (2 - compress)
+    const recovery = Math.max(0, Math.min(1, 1 - (tick - this.#cancelled) / 16))
+    this.splitLoad = Math.max(
+      0.023 * compress * (2 - compress),
+      this.#cancelLoad * recovery * recovery * (3 - 2 * recovery),
+    )
     if (age > 10 && age < 26) return
     const threshold = speed > 0.15 ? 0.048 : 0.078
     const release = Math.max(0.145, 0.2 - speed * 0.013)
@@ -201,7 +216,7 @@ export class Footwork {
       if (Math.max(lTurn, rTurn) > 0.055) foot = lTurn > rTurn ? left : right
     }
     if (foot) {
-      if (age <= 10) this.#split = -Infinity
+      this.#cancelSplit(tick)
       const instantaneous = dt > 0 ? Math.hypot(dx, dz) / dt : 0
       foot.step(root, dir, t, this.#vx, this.#vz, Math.max(speed, instantaneous))
       this.#next = -foot.sign
