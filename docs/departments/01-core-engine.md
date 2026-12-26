@@ -574,3 +574,20 @@ over the table in the short traces was 0.839 m. Native and WASM agreed
 on 2,400 frames and 26 events with zero error. Space served at 161 and
 the point ended at 688. A separate 945-case movement sweep found
 132 short-service faults, 128 after backing away. Check the stance.
+
+## Service cycle 11 — mobile server and wide cuts
+
+128 of 132 faults in a 945-service movement matrix followed sustained
+movement away from the table. Bring the rear stance up to the end line
+before a short touch. Keep the footwork in biomechanics and apply the
+same bound to saved stances. This recovered 939/945. The six remaining
+failures were diagonal full cuts. Retain a little more forward speed
+proportional to the lateral distance of a cross-court cut.
+
+The release now landed all 945, with 945 CPU contacts and 667 clean
+replies. Neutral movement remained 144/144, mixed placements 729/729.
+Both targets passed 70/70 unopposed short and 0/70 deep double bounces.
+All 45 controls spin pairs reversed. Zero parity error over 2,400
+frames. No grip misses in the unchanged QA test or three extra short
+traces across the same three widths. Space served at 161, point 686.
+Next, inspect the real keyboard short request through the live bridge.

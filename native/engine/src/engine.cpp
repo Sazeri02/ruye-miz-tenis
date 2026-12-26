@@ -163,7 +163,7 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
     const auto& s = cp.current;
     if (!finite(c.stance)) return false;
     if (c.preparing) {
-        const auto target = service_stance(s.server, c.stance);
+        const auto target = service_stance(s.server, c.stance, c.service);
         if (s.phase != Phase::ready || !c.service.serve ||
             std::abs(c.stance.x - target.x) > 1e-12 ||
             c.stance.y != target.y || c.stance.z != target.z) return false;

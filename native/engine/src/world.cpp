@@ -39,7 +39,7 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
             const auto& motion = candidate.motion[side];
             if (!candidate.preparing) {
                 candidate.service = movement;
-                candidate.stance = service_stance(side, start);
+                candidate.stance = service_stance(side, start, candidate.service);
                 candidate.preparing = true;
             }
             movement = candidate.service;

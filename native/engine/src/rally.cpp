@@ -100,7 +100,11 @@ void service_pose(const Components& c, Snapshot& s) {
                        * std::clamp((.40 - c.service.power)/.23, 0., 1.);
     const double drive = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
     const double top = std::max(0., c.service.spin);
-    const double speed = drive + touch*(2.2 + 1.2*cut*(1-cut) - .30*top - drive);
+    const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
+    // Compensate for the longer path of a cross-court short cut.
+    const double cross = std::max(0., -offset*c.service.aimX);
+    const double soft = 2.2 + 1.2*cut*(1-cut) - .30*top + .2*cut*cross;
+    const double speed = drive + touch*(soft - drive);
     const double brush = c.service.spin - 2*cut;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
@@ -116,7 +120,6 @@ void service_pose(const Components& c, Snapshot& s) {
     const double pitch = (face + touch*(.06 - .19*cut - .01*top - face))*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
-    const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
     const double yaw = (.09*c.service.aimX - .08*offset)*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};

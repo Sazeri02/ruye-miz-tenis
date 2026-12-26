@@ -48,10 +48,13 @@ inline constexpr unsigned Features = 0
 
 #ifdef TT_ENGINE_MATCH
 // A setup target for scripted service. Court geometry is unchanged.
-inline Vec3 service_stance(int side, Vec3 position) noexcept {
+inline Vec3 service_stance(int side, Vec3 position, const InputCommand& serve) noexcept {
     const double sign = side ? -1 : 1;
+    // For a touch serve, step up to the end line before releasing.
+    // The 25 mm setup tolerance still leaves a regulation release.
+    const bool touch = sign*serve.aimZ > .54 && serve.power < .40;
     return {sign*.16 + std::clamp(position.x - sign*.16, -.52, .52),
-            0, sign*std::clamp(sign*position.z, 1.67, 2.1)};
+            0, sign*std::clamp(sign*position.z, 1.67, touch ? 1.92 : 2.1)};
 }
 #endif
 
