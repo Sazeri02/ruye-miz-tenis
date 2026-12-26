@@ -197,7 +197,8 @@ void returns(Components& c, Snapshot& s) {
             // of this correction. A rising ball needs no extra lift.
             const double drive = std::clamp((shot.spin + .10)/.50, 0., 1.);
             const double fall = std::max(0., -stroke.rise);
-            pitch += drive*std::min(.075, .053*fall)
+            const double closing = std::clamp(stroke.rise*.022, 0., .035);
+            pitch += drive*(std::min(.075, .053*fall) - closing)
                    + push*std::clamp(.048*(fall - 1.26), 0., .055);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};

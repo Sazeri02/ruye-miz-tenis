@@ -613,3 +613,15 @@ The release and native probe counted 522/576 and 503/576, including
 922/945 clean replies, parity was exact for 2,400 frames and all eight
 joint QA tests passed. Chromium Space reached a point at 688. Next,
 reduce long replies on rising drives.
+
+## Service cycle 13 — rising drives
+
+Deep feeds still accounted for 49 and 69 faults out of 216. Apply a
+small closing rotation along the committed upward velocity, bounded
+at 0.035 quaternion units. Both native and release sweeps now report
+216/216 on deep feeds and 571/576, 572/576 across all three depths.
+All 45 opposite spin pairs, the 945 moving deliveries and the eight
+QA view cases passed. Native and WASM had zero delta over 2,400
+frames, 29 events, two points. Space served at 177, point 698.
+Next, check a strong cut over the table. The newer opponent chooses
+that command for a short touch more often than main.
