@@ -64,30 +64,35 @@ export function servicePatterns(points: readonly { won: boolean, service?: Servi
 
 /** Track a concentrated opening pattern separately from recent rally stats. */
 export function createOpeningReview() {
-  const sides = [
-    { close: 0, unreturnedWins: 0 },
-    { close: 0, unreturnedWins: 0 },
-  ]
+  function bucket() { return { played: 0, unreturnedWins: 0 } }
+  function side() { return { close: bucket(), beyond: bucket() } }
+  const sides = [side(), side()]
   function record(sample: Service, winner: Side) {
-    if (sample.band !== 'close') return
-    const row = sides[sample.server]
-    row.close++
+    const row = sides[sample.server][sample.band]
+    row.played++
     if (winner === sample.server && !sample.returned) row.unreturnedWins++
   }
 
   function read(winner: Side, played: number, nearWins: number) {
-    const { close, unreturnedWins } = sides[winner]
+    const row = sides[winner]
+    const band = (['close', 'beyond'] as const).find(name =>
+      row[name].unreturnedWins >= 8 && row[name].unreturnedWins >= row[name].played * 0.8)
+    if (!band) return null
+    const { unreturnedWins } = row[band]
     const wins = winner === 0 ? nearWins : played - nearWins
-    if (unreturnedWins < 8 || unreturnedWins < close * 0.8) return null
     // A small lead on the remaining points is weak evidence of a broader
     // advantage. Use the score test against a 50% share on that subset.
     const remaining = played - unreturnedWins
     const lead = 2 * (wins - unreturnedWins) - remaining
     if (remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)) return null
-    const cue = winner === 0
-      ? 'Your close serves often went unanswered. Try serving deeper and playing the next ball.'
-      : 'Work on close serves. Step in to receive, then recover before the next stroke.'
-    return { server: winner, close, unreturnedWins, cue }
+    const cue = band === 'close'
+      ? winner === 0
+        ? 'Your close serves often went unanswered. Try serving deeper and playing the next ball.'
+        : 'Work on close serves. Step in to receive, then recover before the next stroke.'
+      : winner === 0
+        ? 'Your longer serves often went unanswered. Vary the depth and play the next ball.'
+        : 'On longer serves, make room for a compact return and recover to the middle.'
+    return { server: winner, band, close: row.close.played, unreturnedWins, cue }
   }
   return { record, read }
 }

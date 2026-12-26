@@ -533,3 +533,13 @@ and release each chord in order on one monotonic clock. The complete
 farther, with median displacement 31.37 cm. All 465 rightward tap openings
 lacked a playable feed. Next, investigate the 176 unreturned deep backspin
 deliveries in 192 observed openings.
+
+## Service and stroke validation 2 · Longer delivery
+
+On main a079f7d the CPU contacted all 416 close bounces but legally
+returned none. An additional deep backspin probe with ArrowUp, Q and
+a Space tap won 86/86 service points over seeds 0–3. The review had
+suggested elite on all four. Now check the two landing bands separately
+and tailor the instruction to the winning band. Both directions of the
+longer-serve regression passed. 95 design tests passed. No promotion
+in any of those four matches. Next, test alternating delivery lengths.

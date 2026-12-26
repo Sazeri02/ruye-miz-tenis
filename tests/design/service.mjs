@@ -124,9 +124,9 @@ try {
     const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
     assert.ok(block.swing)
     const matches = []
-    for (const depth of ['ArrowDown', null]) {
+    for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ']]) {
       for (const seed of [0, 1, 2, 3]) {
-        const serve = keyboard([depth], 0)
+        const serve = keyboard([depth, trim], 0)
         let state = decode(game.HEAPF64, game._tt_reset(seed)).state
         coach.configure({})
         let served = 0, serviceWins = 0, localServe = false
@@ -165,8 +165,8 @@ try {
         assert.ok(m.complete)
         assert.deepEqual(m.fullMatch, { played: points, wins })
         if (m.serviceAdvice) assert.equal(m.suggestedDifficulty, null)
-        matches.push({ seed, depth: depth ?? 'neutral', points, wins, served, serviceWins,
-          games: state.games.join('–'), closeWins: m.serviceAdvice?.unreturnedWins ?? 0,
+        matches.push({ seed, trim: trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
+          games: state.games.join('–'), cause: m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }

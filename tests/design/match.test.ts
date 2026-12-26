@@ -286,7 +286,9 @@ test.each([0, 1] as const)('trace service bounces and the legal first reply from
   })
 })
 
-test.each([0, 1] as const)('a close-serve advantage alone cannot move difficulty for server %d', server => {
+test.each([
+  [0, 'close', 0.56], [1, 'close', 0.56], [0, 'beyond', 1.03], [1, 'beyond', 1.03],
+] as const)('server %d cannot move difficulty with %s serves alone', (server, band, depth) => {
   const { send, read } = match()
   const sign = server ? -1 : 1
   const other = server ? 0 : 1
@@ -294,7 +296,7 @@ test.each([0, 1] as const)('a close-serve advantage alone cannot move difficulty
     send('serve', server)
     send('paddle', server)
     send('table', server, sign)
-    send('table', other, -sign * 0.56)
+    send('table', other, -sign * depth)
     send('paddle', other)
     send('net', other)
     send('point', server)
@@ -305,7 +307,7 @@ test.each([0, 1] as const)('a close-serve advantage alone cannot move difficulty
   send('match', server)
   expect(read().fullMatch).toEqual({ played: 40, wins: server === 0 ? 30 : 10 })
   expect(read().suggestedDifficulty).toBeNull()
-  expect(read().serviceAdvice).toMatchObject({ server, unreturnedWins: 20 })
+  expect(read().serviceAdvice).toMatchObject({ server, band, unreturnedWins: 20 })
 })
 
 test('strong results away from the serve still support moving up', () => {
