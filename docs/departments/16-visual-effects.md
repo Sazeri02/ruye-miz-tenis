@@ -303,3 +303,7 @@ In 640×360 Chromium captures with the production court, camera, match ball and 
 ## Cycle 2 · Approach shot
 
 In the approach shot the high path attenuated the averaged four-tap edge again. The 4.3 px ball had only 16 levels of edge variation at 9.6 m/s against 53 direct. Release the linear compression gradually as the footprint starts using filtered coverage. The same browser view now measured 43, peak 10 against 11. At 6 m/s the signed total was 36 against 34. Inspected the angled view, sideline and end-on. The latter remained inactive at 6 m/s. The sideline high sum rose from 60 to 62 against direct 37. Next bound excess on that nearly horizontal path.
+
+## Cycle 3 · Broadside spread
+
+At the reference 640×360 resolution the filtered high sideline activated twelve samples above one level against five direct. Reduce the gain smoothly below a four-pixel silhouette for broad projected travel. The sideline sum at 9.6 m/s fell from 62 to 40 against 37 direct, with eight affected pixels. At 6 and 16 m/s, high measured 24 and 33 against 23 and 37. The centre stayed unchanged for all three. In the end-on view peak change was three levels at 9.6 m/s and just one at 16 m/s. Inspected the same sideline and end-on captures. Next check adaptive resolution.

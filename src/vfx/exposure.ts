@@ -142,6 +142,10 @@ export function createExposure() {
           float weight = sqrt(sqrt(alpha));
           // The optical footprint taps have already averaged small silhouettes.
           alpha *= mix(weight, 1., smoothstep(0.0035, 0.013, footprint));
+          // Below four pixels the presenter distributes a broad sweep over
+          // neighbouring samples. Preserve faint, nearly axial movement.
+          float distant = smoothstep(0.010, 0.015, footprint);
+          alpha *= 1. - 0.28 * distant * smoothstep(0.009, 0.018, span);
         }
         gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
