@@ -1,13 +1,20 @@
+import { circuit } from './circuit'
 import { MatchStatistics } from './statistics'
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { createBoard, element, label } from './board'
-import { stakes, type Pair, type Score } from './score'
+import type { Pair, Score } from './score'
 import css from './hud.css?inline'
 
+// A host can delegate tournament setup to this module with one shared actions object.
+export const handlesTournament = true
+
 export interface UIOptions {
+  /** Host engine readiness. Set false to suppress tournament launch on calibration builds. */
+  competition?: boolean
   /** Public event description, e.g. the tournament round. */
   eventTitle?: string
+  round?: string
   actions?: MatchActions
   names?: Pair<string>
   /** Explicit broadcast labels. Full names remain in the menu and live region. */
@@ -17,15 +24,27 @@ export interface UIOptions {
 }
 
 export function createModule(ctx: StudioContext, options: UIOptions = {}): StudioModule {
-  const names = options.names ?? ['Player 1', 'Player 2']
+  const original = options.names ?? ['Player 1', 'Player 2']
+  const names: [string, string] = [...original]
+  const labels: [string, string] = [...(options.shortNames ?? names)]
   const hud = element('div', 'tt-hud')
-  const board = createBoard(names, options.shortNames)
+  const board = createBoard(names, labels)
   const eventBug = element('div', 'tt-event')
   const mark = element('span', 'tt-mark', 'RMT')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')
   const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
+  // Some hosts send the tournament's combined event and round as a single title.
+  const round = options.round ?? options.eventTitle?.match(/ · ([^·]+)$/u)?.[1]?.trim()
+  if (round && options.eventTitle) {
+    eventBug.classList.add('tt-circuit')
+    eventBug.title = options.eventTitle
+    eventBug.setAttribute('aria-label', options.eventTitle)
+    label(eventTitle, round)
+  }
   eventBug.append(mark, eventTitle)
-  if (options.bestOf) eventBug.append(element('span', 'tt-format', 'Best of ' + options.bestOf))
+  const format = element('span', 'tt-format', options.bestOf ? 'Best of ' + options.bestOf : '')
+  format.hidden = !options.bestOf
+  eventBug.append(format)
   const flash = element('div', 'tt-flash')
   flash.setAttribute('role', 'status')
   flash.hidden = true
@@ -33,7 +52,40 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   hud.append(element('style', '', css), eventBug, board.board, flash)
   ctx.root.append(hud)
   const stats = new MatchStatistics()
-  const menu = createMenu(hud, names, options.actions ?? {}, stats, options.shortNames)
+  const actions = options.actions ?? {}
+  // Transitional hosts with installMatchMenu own their own session and append a launch
+  // action. Do not open a second slot. An explicit capability flag opts into this UI.
+  const hostAdapter = import.meta.glob('../app/tournamentHost.ts')
+  const enabled = options.competition ?? !Object.keys(hostAdapter).length
+  const careerDesk = !!ctx.root.querySelector('dialog.tt-career')
+  const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, match => {
+    if (!match) {
+      names.splice(0, 2, ...original)
+      labels.splice(0, 2, ...(options.shortNames ?? original))
+      board.rename()
+      score.bestOf = options.bestOf
+      score.target = options.target
+      eventBug.removeAttribute('title')
+      eventBug.removeAttribute('aria-label')
+      eventBug.classList.remove('tt-circuit')
+      label(eventTitle, options.eventTitle?.trim() || 'Singles')
+      label(format, options.bestOf ? 'Best of ' + options.bestOf : '')
+      format.hidden = !options.bestOf
+      return
+    }
+    names.splice(0, 2, ...match.names)
+    labels.splice(0, 2, ...match.names)
+    board.rename()
+    score.bestOf = match.bestOf
+    score.target = 11
+    eventBug.title = match.eventTitle
+    eventBug.setAttribute('aria-label', match.eventTitle + ', best of ' + match.bestOf)
+    eventBug.classList.add('tt-circuit')
+    label(eventTitle, match.round)
+    label(format, 'Best of ' + match.bestOf)
+    format.hidden = false
+  })
+  const menu = createMenu(hud, names, actions, stats, labels, season, options.eventTitle?.trim())
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
@@ -75,7 +127,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.winner = winner
       board.update(score)
       menu.update(score)
-      const canServe = state.phase === 'ready' && state.server === 0 && !stakes(score)
+      const canServe = state.phase === 'ready' && state.server === 0
       const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
       board.prompt(canServe ? serve : '')
@@ -92,6 +144,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       }
     },
     dispose() {
+      season?.dispose()
       menu.dispose()
       hud.remove()
     },
