@@ -436,3 +436,17 @@ starts, all eight joint QA checks and 2,400-frame parity still passed.
 Both targets ran 651,295 stress ticks and 10,418 restore checks. The
 browser reached ticks 160/432. Space served at 177 with point at 702.
 Next, preserve a one-tick service input during the ready hold after a let.
+
+## Service cycle 3 — retain serve input during let recovery
+
+After a let the v1 phase is ready while the rules hold remains active.
+A single serve press on tick 11 of a 60-tick hold formerly started zero
+tosses. Latch the edge immediately, permit preparation and let the
+existing hold finish before triggering the toss. A second serve press
+cannot overwrite the first request's aim, spin or power.
+
+Native and WASM each accepted the original request exactly once on
+tick 61 for edges at 1, 11, 59, 60 or 61. The integrated release passed
+all eight QA checks, parity on 2,400 frames, 651,295 stress ticks and
+10,418 restores. WebGL reached 160/432 and Space initiated serve 177,
+point 703. Next, validate the new pending service checkpoint fields.

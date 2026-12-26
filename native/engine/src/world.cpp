@@ -35,7 +35,7 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
 #ifdef TT_ENGINE_MATCH
         // Plant during the scripted service action. Biomechanics still
         // controls deceleration, balance and any residual movement.
-        if (side == next.server && next.phase == Phase::ready && !candidate.pauseTicks &&
+        if (side == next.server && next.phase == Phase::ready &&
             (movement.serve || candidate.preparing)) {
             const auto& motion = candidate.motion[side];
             const double sign = side ? -1 : 1;
@@ -49,7 +49,9 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
             }
             movement = candidate.service;
             const auto target = candidate.stance;
-            if (std::hypot(start.x-target.x, start.z-target.z) > .025 ||
+            // A let briefly holds Ready. Latch now but trigger only
+            // after the hold so a one-tick input cannot disappear.
+            if (candidate.pauseTicks || std::hypot(start.x-target.x, start.z-target.z) > .025 ||
                 std::hypot(motion.velocity.x, motion.velocity.z) > .05 || motion.airborne) {
                 movement.serve = false;
                 movement = biomech::track(motion, player, side, target, movement);
