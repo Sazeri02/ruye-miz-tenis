@@ -158,6 +158,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let disposed = false
   let pending: AbortController | null = null
   const worker = options.otherTable ? null : createWorkerTable()
+  let verified = !worker
   const resolve = options.otherTable ?? worker!.run
   function notify() {
     if (!disposed) root.dispatchEvent(new Event('tournamentchange'))
@@ -208,10 +209,34 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
     if (unsupported()) throw new Error('This host requires best of five')
-    checkpoint() // Confirm another tab has not progressed before starting a match.
+    if (tour.current.champion) return null
+    return play()
+  }
+
+  async function verify(gate: AbortSignal) {
+    try {
+      await worker!.check(gate)
+      gate.throwIfAborted()
+      live()
+      verified = true
+      hostError = null
+    } catch (error) {
+      verified = false
+      if (!gate.aborted) hostError = error instanceof Error ? error.message : 'Host unavailable'
+      throw error
+    }
+  }
+
+  async function play(transition?: () => void) {
     const operation = reserve()
     notify()
     try {
+      if (!verified) await verify(operation.signal)
+      operation.signal.throwIfAborted()
+      live()
+      transition?.()
+      if (!tour) throw new Error('No tournament in progress')
+      checkpoint() // Recheck storage after worker initialization.
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
         signal: operation.signal,
         onRecorded() { checkpoint(); notify() },
@@ -287,13 +312,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       const gate = signal ? AbortSignal.any([signal, operation.signal]) : operation.signal
       notify()
       try {
-        await worker.check(gate)
-        gate.throwIfAborted()
-        live()
-        hostError = null
-      } catch (error) {
-        if (!gate.aborted) hostError = error instanceof Error ? error.message : 'Host unavailable'
-        throw error
+        await verify(gate)
       } finally {
         release(operation)
         notify()
@@ -340,28 +359,27 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     async start(name: string, startsAt = Date.now()) {
       launchable()
       if (tour || loaded.status !== 'empty') throw new Error('Tournament slot occupied or unreadable')
-      tour = invitation(name, startsAt)
-      checkpoint()
-      return resume()
+      const next = invitation(name, startsAt)
+      return play(() => { tour = next })
     },
     /** Explicitly replace a finished season. Keep the old tour if the write fails. */
     async newSeason(name: string, startsAt = Date.now()) {
       launchable()
       if (!tour?.complete || saveError) throw new Error('Finish the current circuit first')
       const next = invitation(name, startsAt)
-      const result = slot.replace(next)
-      if (result !== 'saved') throw new Error('Tournament save ' + result)
-      tour = next
-      return resume()
+      return play(() => {
+        const result = slot.replace(next)
+        if (result !== 'saved') throw new Error('Tournament save ' + result)
+        tour = next
+      })
     },
     resume,
     async nextEvent() {
       launchable()
       if (!tour || saveError) throw new Error('No settled event')
       if (unsupported()) throw new Error('This host requires best of five')
-      tour.nextEvent()
-      checkpoint()
-      return resume()
+      const current = tour
+      return play(() => { current.nextEvent() })
     },
     leave,
     dispose,

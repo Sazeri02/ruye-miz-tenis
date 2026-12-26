@@ -104,6 +104,13 @@ try {
       if (!session.hostError || session.phase !== 'blocked' || !rejection.includes('Check tournament host') ||
           session.tour || localStorage.getItem('rmt.tournament.v1')) throw Error('Failed probe still launched')
       session.dispose()
+      const cold = openTournament(root, window.menuActions)
+      const missed = await cold.start('Cold').catch(e => e.message)
+      if (!cold.hostError || !missed || cold.tour || localStorage.getItem('rmt.tournament.v1')) {
+        throw Error('Unchecked launch on incomplete host')
+      }
+      cold.dispose()
+      sessionStorage.setItem('calibration', 'true')
       // Test a separate callback-only session on the calibration shell.
       window.session = openTournament(root, window.menuActions, { otherTable() { throw Error('No rival jobs') } })
     }
@@ -147,7 +154,7 @@ try {
     actions.setPaused(true)
     const cancelled = openTournament(root, {
       ...actions, restart() { actions.restart(); cancelled.leave() },
-    })
+    }, sessionStorage.getItem('calibration') ? { otherTable() { throw Error('Calibration') } } : {})
     try { await cancelled.resume() } catch (e) {
       return [e.name, cancelled.phase, tournamentModule(root).activeMatchId, document.querySelector('canvas').dataset.paused]
     } finally { cancelled.dispose() }
@@ -155,7 +162,8 @@ try {
   assert.deepEqual(cancelled, ['AbortError', 'ready', null, 'true'])
   const resumed = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')
-    window.session = openTournament(document.getElementById('app'), window.menuActions)
+    const options = sessionStorage.getItem('calibration') ? { otherTable() { throw Error('Calibration') } } : {}
+    window.session = openTournament(document.getElementById('app'), window.menuActions, options)
     return window.session.resume()
   })
   assert.equal(resumed.id, opening.id)
@@ -264,7 +272,9 @@ try {
     const { openTournament } = await import('/src/tournament/index.ts')
     window.session.leave()
     const key = 'test.other-tab'
-    const stale = openTournament(document.getElementById('app'), window.menuActions, { key })
+    const stale = openTournament(document.getElementById('app'), window.menuActions, {
+      key, otherTable() { throw Error('Unexpected rival job') },
+    })
     localStorage.setItem(key, window.session.tour.save())
     const previous = localStorage.getItem(key)
     try { await stale.start('Late tab') } catch { /* checked below */ }
@@ -305,9 +315,9 @@ try {
   assert.deepEqual(rejected, ['unsupported', 'This host requires best of five', true])
   if (process.argv.includes('--career')) await verifyCareer(page, process.argv.includes('--native') || variation)
   const teardown = await page.evaluate(async () => {
-    const { tournamentModule } = await import('/src/tournament/index.ts')
+    const { tournamentModule, openTournament } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
-    const check = window.session.checkHost()
+    const check = openTournament(root, window.menuActions).checkHost()
     tournamentModule(root).dispose()
     return check.then(() => 'unexpected startup', error => error.name)
   })

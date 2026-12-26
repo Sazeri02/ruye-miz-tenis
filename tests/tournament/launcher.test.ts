@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest'
 import type { StudioContext } from '../../src/contracts'
-import { createModule, launchTournament, Tour, openTournament } from '../../src/tournament'
+import { createModule, launchTournament, Tour, openTournament, type SessionOptions, type TournamentActions } from '../../src/tournament'
 import { field, spec } from './fixture'
+
+// Unit tests inject a resolver so that only native integration cases require Worker.
+function localSession(root: HTMLElement, actions: TournamentActions, options: SessionOptions = {}) {
+  return openTournament(root, actions, {
+    otherTable() { throw Error('No rival result configured') }, ...options,
+  })
+}
 
 function setup() {
   const root = new EventTarget() as HTMLElement
@@ -47,7 +54,7 @@ function memory() {
 test('an abandoned invitation resumes exactly the same players and event', async () => {
   const storage = memory()
   const home = setup()
-  const session = openTournament(home.root, home.actions, { storage })
+  const session = localSession(home.root, home.actions, { storage })
   const match = await session.start('Hana', spec.startsAt)
   expect(match!.names).toEqual(['Hana', 'Dara Veil'])
   expect(match!.ids).toEqual(['local', 'guest-1'])
@@ -58,7 +65,7 @@ test('an abandoned invitation resumes exactly the same players and event', async
   session.dispose()
   await expect(session.resume()).rejects.toThrow('detached')
   const next = setup()
-  const reload = openTournament(next.root, next.actions, { storage })
+  const reload = localSession(next.root, next.actions, { storage })
   expect(next.calls).toHaveLength(0)
   await expect(reload.start('Wrong')).rejects.toThrow('occupied')
   expect(await reload.resume()).toEqual(match)
@@ -68,7 +75,7 @@ test('elimination settles the event, exposes standings and advances only on requ
   const { root, actions, observer } = setup()
   const storage = memory()
   const phases: string[] = []
-  const session = openTournament(root, actions, { storage,
+  const session = localSession(root, actions, { storage,
     otherTable: () => [[11, 5], [11, 4], [11, 2]],
   })
   root.addEventListener('tournamentchange', () => phases.push(session.phase))
@@ -97,10 +104,10 @@ test('elimination settles the event, exposes standings and advances only on requ
 
 test('storage access failure and invalid saves leave the menu usable and block writes', async () => {
   const { root, actions, calls } = setup()
-  const denied = openTournament(root, actions)
+  const denied = localSession(root, actions)
   expect(denied.phase).toBe('blocked')
   expect(denied.saveError).toBe('unavailable')
-  const invalid = openTournament(root, actions, {
+  const invalid = localSession(root, actions, {
     storage: { getItem: () => 'broken', setItem() { throw Error('unexpected write') } },
   })
   expect(invalid.saveError).toBe('invalid')
@@ -112,7 +119,7 @@ test('quota failure preserves the committed game and blocks all play until a dur
   const { root, actions, observer, calls } = setup()
   const storage = memory()
   const save = storage.setItem
-  const session = openTournament(root, actions, { storage, otherTable: () => [[11, 2], [11, 4], [12, 10]] })
+  const session = localSession(root, actions, { storage, otherTable: () => [[11, 2], [11, 4], [12, 10]] })
   await session.start('Hana', spec.startsAt)
   storage.setItem = () => { throw new Error('QuotaExceededError') }
   for (let game = 1; game <= 3; game++) {
@@ -129,7 +136,7 @@ test('quota failure preserves the committed game and blocks all play until a dur
   session.retrySave()
   expect(session.saveError).toBeNull()
   const home = setup()
-  const reload = openTournament(home.root, home.actions, { storage })
+  const reload = localSession(home.root, home.actions, { storage })
   expect(reload.tour!.current.results).toEqual(session.tour!.current.results)
   await session.resume()
   expect(session.phase).toBe('results')
@@ -139,7 +146,7 @@ test('quota failure preserves the committed game and blocks all play until a dur
 
 test('cancellation inside the host restart never resumes or leaves a scoring binding', async () => {
   const { root, actions, calls, observer } = setup()
-  const session = openTournament(root, {
+  const session = localSession(root, {
     ...actions, restart() { actions.restart(); session.leave() },
   }, { storage: memory() })
   await expect(session.start('Hana', spec.startsAt)).rejects.toMatchObject({ name: 'AbortError' })
@@ -152,8 +159,8 @@ test('cancellation inside the host restart never resumes or leaves a scoring bin
 test('a competing mode cannot write a new slot or lose an identically named binding', async () => {
   const { root, actions, calls, observer } = setup()
   const storage = memory()
-  const session = openTournament(root, actions, { storage })
-  const other = openTournament(root, actions, { storage: memory() })
+  const session = localSession(root, actions, { storage })
+  const other = localSession(root, actions, { storage: memory() })
   const match = await session.start('Hana', spec.startsAt)
   await expect(other.start('New')).rejects.toThrow('active')
   expect(other.phase).toBe('empty')
@@ -176,7 +183,7 @@ test('a new season requires a complete circuit and a successful replacement writ
   const tour = new Tour('p1', field(2), spec.startsAt, 5)
   const key = 'complete-test'
   storage.setItem(key, tour.save())
-  const active = openTournament(root, actions, { storage, key })
+  const active = localSession(root, actions, { storage, key })
   await expect(active.newSeason('Nira')).rejects.toThrow('Finish')
   active.dispose()
   for (let i = 0; i < 3; i++) {
@@ -184,7 +191,7 @@ test('a new season requires a complete circuit and a successful replacement writ
     tour.current.record({ matchId: tour.current.next[0].id, games: [[11, 5], [11, 4], [11, 3]] })
   }
   storage.setItem(key, tour.save())
-  const session = openTournament(root, actions, { storage, key })
+  const session = localSession(root, actions, { storage, key })
   const save = storage.setItem
   storage.setItem = () => { throw Error('quota') }
   await expect(session.newSeason('Nira')).rejects.toThrow('unavailable')
@@ -205,7 +212,7 @@ test('immediate retry after cancelling a background job does not race the old op
   const key = 'in-flight'
   storage.setItem(key, tour.save())
   let calls = 0
-  const session = openTournament(root, actions, {
+  const session = localSession(root, actions, {
     storage, key, otherTable: async () => {
       if (++calls === 1) return new Promise(() => {})
       return [[11, 5], [11, 2], [11, 4]]
@@ -226,13 +233,13 @@ test('native reset seed depends on the fixture and survives abandonment and relo
   const { root, actions } = setup()
   const resets: number[] = []
   const host = { ...actions, restart(engineSeed?: number) { resets.push(engineSeed!) } }
-  const initial = openTournament(root, host, { storage })
+  const initial = localSession(root, host, { storage })
   const first = await initial.start('Hana', spec.startsAt)
   initial.dispose()
-  const second = openTournament(root, host, { storage })
+  const second = localSession(root, host, { storage })
   const retry = await second.resume()
   second.dispose()
-  const third = openTournament(root, host, { storage, key: 'other' })
+  const third = localSession(root, host, { storage, key: 'other' })
   const next = await third.start('Hana', spec.startsAt + 1)
   expect(resets).toEqual([first!.engineSeed, retry!.engineSeed, next!.engineSeed])
   expect(resets[0]).toBe(resets[1])
@@ -243,8 +250,8 @@ test('native reset seed depends on the fixture and survives abandonment and relo
 test('two menus cannot claim the same court while the first is still preparing', async () => {
   const { root, actions, calls } = setup()
   const storage = memory()
-  const first = openTournament(root, actions, { storage, key: 'one' })
-  const second = openTournament(root, actions, { storage, key: 'two' })
+  const first = localSession(root, actions, { storage, key: 'one' })
+  const second = localSession(root, actions, { storage, key: 'two' })
   const start = first.start('Hana', spec.startsAt)
   const duplicate = second.start('Another', spec.startsAt)
   await expect(duplicate).rejects.toThrow('already active')
@@ -263,7 +270,7 @@ test('disposing the registered observer aborts a table job before any stale resu
   const initial = new Tour('p1', field(3), spec.startsAt, 5).save()
   storage.setItem(key, initial)
   let finish!: () => void
-  const session = openTournament(root, actions, {
+  const session = localSession(root, actions, {
     storage, key,
     otherTable: () => new Promise(resolve => {
       finish = () => resolve([[11, 4], [11, 6], [11, 7]])
@@ -283,7 +290,7 @@ test('disposing the registered observer aborts a table job before any stale resu
 test('a rejected scoring stream pauses the orphaned court and offers the same fixture', async () => {
   const { root, observer, actions, calls } = setup()
   const storage = memory()
-  const session = openTournament(root, actions, { storage })
+  const session = localSession(root, actions, { storage })
   const fixture = await session.start('Hana', spec.startsAt)
   const saved = session.tour!.save()
   // A game awarded at the wrong simulation tick must never settle the bracket.
@@ -303,7 +310,7 @@ test('an initially inaccessible slot can recover safely without reinstalling the
   const storage = memory()
   const read = storage.getItem
   storage.getItem = () => { throw Error('Permission denied') }
-  const session = openTournament(root, actions, { storage, key: 'read' })
+  const session = localSession(root, actions, { storage, key: 'read' })
   expect(session.saveError).toBe('unavailable')
   const prior = new Tour('p8', field(8), spec.startsAt, 5)
   storage.setItem('read', prior.save())
@@ -320,7 +327,7 @@ test('an initially inaccessible slot can recover safely without reinstalling the
 test('retrying a read cannot discard an unsaved match or replace another tab', async () => {
   const { root, actions } = setup()
   const storage = memory()
-  const session = openTournament(root, actions, { storage, key: 'write' })
+  const session = localSession(root, actions, { storage, key: 'write' })
   const prior = new Tour('p8', field(8), spec.startsAt, 5)
   storage.setItem('write', prior.save())
   await expect(session.start('Late')).rejects.toThrow('conflict')
@@ -336,7 +343,7 @@ test('an unsupported match format never runs rival tables or rewrites a saved br
   const original = new Tour('p1', field(6), spec.startsAt, 3).save()
   storage.setItem('foreign', original)
   let jobs = 0
-  const session = openTournament(root, actions, {
+  const session = localSession(root, actions, {
     storage, key: 'foreign', otherTable: () => {
       jobs++
       return [[11, 8], [12, 10]]
@@ -366,5 +373,16 @@ test('a failed host check blocks launch and preserves the empty slot', async () 
   await expect(session.checkHost()).rejects.toThrow()
   await expect(session.start('Rin')).rejects.toThrow('Check tournament host')
   expect(storage.getItem('probe')).toBeNull()
+  expect(calls).toEqual([])
+})
+
+test('cold startup checks native capability before creating a slot', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage, key: 'cold' })
+  await expect(session.start('Rin')).rejects.toThrow()
+  expect(session.hostError).toBeTruthy()
+  expect(storage.getItem('cold')).toBeNull()
+  expect(session.tour).toBeNull()
   expect(calls).toEqual([])
 })
