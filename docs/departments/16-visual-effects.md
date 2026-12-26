@@ -239,3 +239,7 @@ A 3000 → 2800 → 2500 → 3000 tick review reset the live point. Crowd weight
 ## Cycle 2 · Earlier strokes
 
 The first review step preserved live detail but showed eleven beads even after a single stroke at tick 360. Store the last 32 analytic effort envelopes per athlete. The first stroke now matches the dry image exactly, tick 1420 shows five beads and returning to tick 3000 restores all twelve. Inspected both earlier views. Twenty-one tests and TypeScript passed, including repeated growth after scrubbing. Next check individual replay contact ticks.
+
+## Cycle 3 · Contact memory
+
+With paddle, table, net and floor events recorded, only the final floor contact suppressed shutter exposure during review. The three preceding contact frames each changed eleven red samples in the controlled approach view. Remember 64 distinct impact ticks, including events between presented frames. After the change all four contact frames matched the sharp image and both adjacent paddle frames still changed eleven samples. Inspected the approach view. Twenty-two tests and TypeScript passed. Next exercise sub-tick playback rates and the actual broadcast review selector.

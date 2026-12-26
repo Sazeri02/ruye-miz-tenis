@@ -25,13 +25,24 @@ export function createModule(ctx: StudioContext): VisualEffects {
   const athletes = [athleteDetail(ctx.scene, 0), athleteDetail(ctx.scene, 1)];
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   const frame: EffectsFrame = { time: 0 };
+  // Remember individual simulation ticks, not rendered frames. A single
+  // live update can dispatch several contacts before a review starts.
+  const contactTicks = new Float64Array(64).fill(-Infinity);
+  let contactCursor = 0;
   let lastContact = -Infinity;
   let lastTick = -Infinity;
   let disposed = false;
   ctx.scene.add(effects.root);
 
+  function clearContacts() {
+    contactTicks.fill(-Infinity);
+    contactCursor = 0;
+    lastContact = -Infinity;
+  }
+
   function reset() {
-    lastContact = lastTick = -Infinity;
+    clearContacts();
+    lastTick = -Infinity;
     frame.playbackRate = frame.dip = undefined;
     effects.reset();
     for (const athlete of athletes) athlete.reset();
@@ -41,7 +52,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
     if (tick < lastTick) {
       // Replay controls describe the incoming shot. Only the previous
       // timeline's simulation-derived effects should disappear on a seek.
-      lastContact = -Infinity;
+      clearContacts();
       effects.reset();
       for (const athlete of athletes) athlete.reset();
     }
@@ -63,7 +74,11 @@ export function createModule(ctx: StudioContext): VisualEffects {
           effects.point(event.tick * DT, event.kind === 'point' ? 0.65 : 1);
           break;
         default:
-          lastContact = event.tick;
+          if (lastContact !== event.tick) {
+            contactTicks[contactCursor] = event.tick;
+            contactCursor = (contactCursor + 1) % contactTicks.length;
+            lastContact = event.tick;
+          }
           if (event.kind === 'paddle') athletes[event.side].strike(event.tick * DT, event.speed);
       }
     },
@@ -78,7 +93,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;
       // The shutter must not project the post-contact vector into a paddle or table.
-      frame.ball = state.phase === 'rally' && (reviewing ? state.tick !== lastContact : state.tick > lastContact) ? state.ball : undefined;
+      frame.ball = state.phase === 'rally' && (reviewing ? !contactTicks.includes(state.tick) : state.tick > lastContact) ? state.ball : undefined;
       effects.update(frame);
       for (const athlete of athletes) athlete.update(frame);
     },

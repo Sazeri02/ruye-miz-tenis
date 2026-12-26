@@ -168,3 +168,26 @@ it('returns from an explicit backward replay without clearing the held point', (
   expect(fx.crowd).toBe(0);
   fx.dispose!();
 });
+
+it('keeps individual recorded contact ticks sharp when scrubbing', () => {
+  const { scene, fx, state, position, render } = fixture();
+  const shell = scene.getObjectByName('vfx.ballExposure')!;
+  for (const [kind, tick] of [['paddle', 120], ['table', 240], ['net', 360], ['floor', 480]] as const) {
+    fx.event!({ kind, tick, side: 0, position, speed: 12 }, state);
+  }
+  render(500);
+  fx.replay(0.8);
+  for (const tick of [480, 120, 360, 240]) {
+    render(tick - 1);
+    expect(shell.visible).toBe(true);
+    render(tick);
+    expect(shell.visible).toBe(false);
+    render(tick + 1);
+    expect(shell.visible).toBe(true);
+  }
+  fx.reset();
+  fx.replay(0.8);
+  render(120);
+  expect(shell.visible).toBe(true);
+  fx.dispose!();
+});
