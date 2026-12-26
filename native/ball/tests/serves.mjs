@@ -51,6 +51,13 @@ function serve(x, z, power, spin, seed=holdout ? 2 : 0) {
         shot.depth = -p[e+5]
         shot.after = [...p.slice(index+9,index+18)]
       }
+      // A second blade contact interrupts free flight. A later table or
+      // net centre cannot be tested against the first outgoing arc.
+      if (kind===0 && shot.returned && !shot.first) {
+        shot.first = 'blade'
+        shot.interruption = {tick:t,side}
+        if (shot.returned===t) delete shot.reply
+      }
       if (kind===0 && side && !shot.returned) {
         shot.returned = t
         shot.hitY = p[e+4]
@@ -202,7 +209,7 @@ function report(name, shots) {
   }
   const reconstructed = shots.filter(s=>s.launchState)
   return { name, shots: shots.length, received: count('receive'), carry,
-    blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','other'].map(k=>
+    blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','blade','other'].map(k=>
       [k,shots.filter(s=>s.returned && (s.first || 'other')===k).length])),
     reconstructed:reconstructed.length,
     receding:reconstructed.filter(s=>s.surfaceVz<0).length,
@@ -266,7 +273,7 @@ if (process.argv.includes('--decisions')) {
 
 // A fixed comparison selected on the seed-0 low sample, never optimized
 // here. Count losses among baseline successes as well as recovered cases.
-const forward = measurable.filter(s=>s.launchState && s.launchState[5]>0)
+const forward = measurable.filter(s=>s.first!=='blade' && s.launchState && s.launchState[5]>0)
 if (forward.length) {
   const paired = execFileSync('build/ball-strike',['--pair'], {
     input:forward.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
@@ -308,7 +315,7 @@ if (forward.length) {
 }
 
 // Keep misses in the denominator. A sampled set may be disconnected.
-const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
+const chosen = measurable.filter(s=>s.first!=='blade' && s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
 if (chosen.length) {
   const angles = execFileSync('build/ball-carry',['--angles'], {
     input:chosen.map(s=>s.launchState.join(' ')).join('\n'),encoding:'utf8'
@@ -382,6 +389,7 @@ if (chosen.length) {
 // Report the actual reply before any change. For a changed contact,
 // withhold poses that fail conservative grip or blade clearance.
 function margins(group, name) {
+  group = group.filter(s=>s.first!=='blade')
   if (!group.length) return
   const data = execFileSync('build/ball-strike',['--margin'], {
     input:group.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'

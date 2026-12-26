@@ -21,6 +21,10 @@ export function audit(grid) {
     serverSpinRadS:quantiles(grid.map(s=>s.serveSpin)),
     receiverSamples:grid.filter(s=>s.reply).length,
     receiverSpinRadS:quantiles(grid.filter(s=>s.reply).map(s=>Math.hypot(...s.reply.slice(6)))) })
+  const interrupted = grid.filter(s=>s.interruption)
+  if (interrupted.length) console.log({interrupted:interrupted.length,
+    receiverAgain:interrupted.filter(s=>s.interruption.side===1).length,
+    gapTicks:quantiles(interrupted.map(s=>s.interruption.tick-s.returned))})
   const key = (s,x)=>[s.seed,x,s.z,s.power,s.spin].join(',')
   const commands = new Map(grid.map(s=>[key(s,s.x),s]))
   assert.equal(commands.size,grid.length)

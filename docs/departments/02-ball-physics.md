@@ -1367,3 +1367,9 @@ Extending to all 60 speed and spin combinations uncovered up to 33.49 μm positi
 ## Return 13 · End of slip
 
 Even with equal travel along both axes, a sliding impulse distributed across the entire step overstated travel by up to 1.344 μm in the zero-density transition sweep. On a flat table away from joint support, limit a low-drift sliding interval to the estimated time to roll for a thin shell. Keep the separate changing-slip refinement for appreciable drift. The signed 256-condition test at three partitions now stays within 4.72e-16 m of analytic displacement in native and Wasm. All 2,400 integrated frames agreed exactly. Next verify the game-level commands remain unchanged and separate engine and opponent effects.
+
+## Return 14 · Isolated integrations
+
+The first-surface check failed in a staged engine-only build. Seed 0, X=0, Z=−1, power .8, spin −⅓ produced far-side paddle contacts at ticks 276 and 282 before table and net at tick 403. The second contact invalidates the predicted free flight from tick 276. Tag that intervening blade separately and exclude it from uninterrupted margin estimates. Both the paired and decision audits then passed.
+
+With the same ball code, main's game logic gave 13 / 26 / 4 positive-floor versus negative-target pairs on primary / holdout / outer, matching untouched main reports. Engine 9ee00e6 alone gave 10 / 19 / 1. AI 3ec2936 alone and both revisions combined each gave 0 / 0 / 0. These are staged public inputs, not recommendations to adjust physical constants. Next isolate the previously reported long-match rejected ticks separately from this return discrepancy.
