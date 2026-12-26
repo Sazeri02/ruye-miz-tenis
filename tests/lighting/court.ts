@@ -304,19 +304,22 @@ if (mode === 'deck') {
   canvas.dataset.deck = JSON.stringify(cast.map((edge, i) =>
     edge.map((v, j) => Math.round((1 - v / clear[i][j]) * 100))))
 }
-if (mode === 'travel') {
-  camera.position.set(1.1, 1.4, 1)
-  camera.lookAt(-0.4, 0.87, 1)
+if (mode === 'travel' || mode === 'skip') {
+  const floor = mode === 'skip'
+  const contactX = floor ? 1.2 : -0.4
+  const surface = floor ? 0 : top
+  camera.position.set(contactX + 1.5, surface + 0.64, 1)
+  camera.lookAt(contactX, surface + 0.11, 1)
   camera.fov = 16
   camera.updateProjectionMatrix()
   const contacts = scene.getObjectByName('Contact shadows')!
   const rows = Array.from({ length: 281 }, (_, i) => i - 140)
   const read = () => {
     present()
-    return rows.map(mm => sample(-0.4, top, 1 + mm / 1000)[1])
+    return rows.map(mm => sample(contactX, surface, 1 + mm / 1000)[1])
   }
   const data = [0, 0.04, 0.08, 0.12, 0.16].map(lift => {
-    ball.position.set(-0.4, top + TABLE.ballRadius + lift, 1)
+    ball.position.set(contactX, surface + TABLE.ballRadius + lift, 1)
     Object.assign(state.ball.position, ball.position)
     lighting.frame?.(state, 0, 0)
     contacts.visible = false

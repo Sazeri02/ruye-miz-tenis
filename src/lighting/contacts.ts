@@ -209,12 +209,18 @@ export function contactShadows(parent: Group) {
       const sourceX = railX * (2 * material.uniforms.keyShare.value - 1)
       const tx = x + (x - sourceX) * scale
       const tz = z + z * scale
-      quad(0, tx, tz, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
-      const outside = Math.max(Math.abs(x) - TABLE.width / 2, Math.abs(z) - TABLE.length / 2)
-      const exposed = 1 - above * (1 - MathUtils.smoothstep(outside, -radius, radius))
+      const along = baseRadius + gap * spreadZ
+      quad(0, tx, tz, radius, along, above * strength(gap), true)
+      // Blend through the edge in projected space. Corners can reveal a
+      // floor patch on both axes and the long axis clears the deck later.
+      const overlapX = 1 - MathUtils.smoothstep(Math.abs(tx) - TABLE.width / 2, -radius, radius)
+      const overlapZ = 1 - MathUtils.smoothstep(Math.abs(tz) - TABLE.length / 2, -along, along)
+      const exposed = 1 - above * overlapX * overlapZ
       const floorGap = Math.max(0, y - TABLE.ballRadius)
-      quad(16, x, z, baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ,
-        exposed * strength(floorGap))
+      const floorRise = Math.min(floorGap, 1.5 + TABLE.height)
+      const floorScale = floorRise / (height - floorRise)
+      quad(16, x + (x - sourceX) * floorScale, z + z * floorScale,
+        baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ, exposed * strength(floorGap))
       // Body-scale ambient occlusion is independent of individual foot poses.
       for (let i = 0; i < 2; i++) {
         const root = state.players[i].position

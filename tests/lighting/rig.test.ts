@@ -649,3 +649,25 @@ it('returns the bank-projected shadow to the exact point of bounce', () => {
   }
   rig.dispose!()
 })
+
+it('continues the bank projection onto the floor and softens the handoff at corners', () => {
+  const { scene, ctx } = fixture(640)
+  const rig = createModule(ctx)
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const { position, profile } = contacts.geometry.attributes
+  const ball = { position: { x: 1.2, y: TABLE.ballRadius + 0.16, z: 1 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { players, ball } as Snapshot
+  rig.frame!(state, 0, 0)
+  expect((position.getZ(16) + position.getZ(18)) / 2).toBeCloseTo(7 / (7 - 0.16), 6)
+  ball.position = { x: 0, y: TABLE.height + TABLE.ballRadius, z: TABLE.length / 2 }
+  rig.frame!(state, 0, 0)
+  const edge = profile.getZ(16)
+  ball.position.x = TABLE.width / 2
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(16)).toBeCloseTo(1.5 * edge, 6)
+  ball.position.x += 0.1
+  rig.frame!(state, 0, 0)
+  expect(profile.getZ(16)).toBeCloseTo(2 * edge, 6)
+  rig.dispose!()
+})
