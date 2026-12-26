@@ -1,0 +1,420 @@
+# 07 · Tactical opponent
+
+Use one `tt::ai::Opponent(seed, skill, side)` from `ai/opponent.hpp` per match player.
+Call `step(snapshot)` once per fixed tick before physics and send the returned
+`tt::InputCommand` to that side’s ordinary input handler. Reset on new matches,
+preserve the object across points and copy it with rollback state. Difficulty
+is a latency, perception, placement, movement and tactic preset. It never
+changes ball physics. Only world positions, clock, phase, server and score
+are observed. The forecasting frame uses +Z towards the receiver and Y above
+the surface. The output uses world axes.
+
+For hosts dispatching both input streams in TypeScript, bind the studio WASM
+instance to `createModule(ctx).bind(wasm, seed, 'advanced', 1)` and call that
+module’s `command(snapshot)`. This optional bridge supports one browser CPU per
+WASM instance. Use a single dispatcher to avoid issuing duplicate commands.
+The v1 frontend input hook is reserved for the human player. Engine d27f091
+steps its own CPU in the far-side command slot and rotates the court for
+changes of ends, so no extra dispatcher or changeEnds call is needed there.
+Its shared stroke action uses a fixed contact target for either player's swing.
+The AI cannot inspect that target or future ball state. Its stroke action consumes
+power, spin and both aim axes. For a return, aimX is a blade control.
+Call returnLane() for the tactical lateral target in world metres.
+
+## Reproduction
+
+```sh
+npm ci
+bash tests/ai/run.sh
+# Activate Emscripten 4.0.10 before running the release checks.
+WASM=1 bash tests/ai/run.sh
+# After the engine, biomechanics, paddle, ball and match modules land
+INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh
+node tests/ai/entry.mjs
+# Optional extended skill-order test on a complete native build
+build/ai/matches --league
+```
+
+The launcher compares native and WASM summaries. For separate peer snapshots
+set `DEPS` to their native directory. Build a combined release before running
+`entry.mjs` so the production bridge includes those departments.
+
+### Cycle 1 · Observation and command path
+
+The seed had no CPU. Added a delayed position history, flight estimator,
+seeded planning, bounded movement, serve and swing edges, and a WASM input
+adapter. On contracts 103eb86 with Emscripten 4.0.10 the release and actual
+TS/WASM smoke passed. GCC exercised 1,200 synthetic feeds over three skills
+and two sides. Every legal feed produced one swing and all 600 wide feeds
+produced zero. Replacing unobservable velocity and spin left all commands
+identical. These are command tests. Ball contact and the app match path
+remain unverified until engine integration. Tuning values are provisional.
+Next measure swing timing against varied independent trajectories.
+
+### Cycle 2 · Bounce timing
+
+The fitted speed ratio used a segment containing the impact. Over 500
+sub-tick rebound placements the mean absolute error in the normalized kick
+cue was 0.13355. Using clean intervals before and after the sampled minimum
+reduced it below 0.001. Rounding the swing to the nearest tick also improved
+timing. In `tests/ai/timing.cpp`, 665 valid independent 1.2 kHz trajectories
+per level yielded 338 / 445 / 519 swings within 20 ms of the nominal 78 ms
+lead for club / advanced / elite, up from 329 / 443 / 517. Mean absolute
+errors were 24.60 / 17.43 / 12.86 ms. The release and adapter smoke passed.
+This test estimates an apparent kick after visible bounces only. Fast balls
+often require commitment before the delayed observation of a bounce.
+Next test reach, recovery and short balls against moving roots.
+
+### Cycle 3 · Braking against an acceleration-limited root
+
+Linked the optional `tests/ai/footwork.cpp` against biomechanics 9ba2b8a in
+a separate test directory. From 108 side, skill and offset combinations the
+initial controller overshot laterally by up to 378 mm. Only 96/108 settled to
+50 mm and 0.15 m/s within a second. Replaced the proportional drive with
+a braking-distance speed target and a linear final approach. Now all 108
+settle, measured lateral overshoot rounds to 0 mm and mean final error is
+15 mm. Release, adapter and trajectory regressions passed. Compile with
+`native/biomech/src/locomotion.cpp` alongside the AI sources after integration.
+Next exercise repeated point tactics, especially predictable serves and
+return locations.
+
+### Cycle 4 · Service mix
+
+Across 1,200 ready phases against two offset receivers, every serve began at
+tick 179. Half went towards the open half of the court and 276 repeated the
+same depth and lane. Added delayed receiver observation, seeded preparation
+timing, pressure-sensitive depth, related spin variation and zone memory.
+The same test now covers 52 start times, 900 serves into space, 664 short
+choices and 116 consecutive repetitions. Exactly one trigger per phase.
+Run `tests/ai/service.cpp` like the rallies fixture. Release and real WASM
+adapter smoke passed. Next evaluate repeatable games with delayed strokes.
+
+### Cycle 5 · Change of ends and scoring
+
+A game test found that leaving difficulty on a physical court end caused the
+initial elite player to lose 20/20 games when ends changed at five. On a rules
+change of ends, call `changeEnds()` on each CPU, then swap the player-to-side
+mapping. This mirrors learned placement and service lanes, discards pending
+observations and retains the skill and random stream with each player.
+
+The optional `tests/ai/games.cpp` fixture combines ball eaf9ae3, biomechanics
+9ba2b8a and match f63d457. It synthesizes the serve through its first bounce
+and outgoing racket velocity, accepts reachable contacts 19 ticks after
+input within 100 mm of a nominal contact depth, and processes physical ball
+and rules events thereafter. A 145 mm gate produced excessively long rallies
+including a timeout with equal opponents, so a narrower gate was used for
+both sides of the comparison. This is a command and scoring regression,
+not a simulation of blade collisions or a competitive balance estimate.
+
+The elite player now wins 20/20 in each starting position. Two advanced
+players split their series 13–7. Over the 60 games, 815 points produced
+4,759 swing attempts and 3,944 timed reaches. No wrong-player or duplicate
+attempts were seen. All 60 deterministic reruns agreed on point and swing
+counts, reaches, winners, longest rally and ticks.
+
+`bash tests/ai/run.sh` runs the standalone tests. Set `WASM=1` to compare
+native and Emscripten output, build the release and exercise the TS adapter.
+Set `INTEGRATION=1` after the three peer departments land or point `DEPS` at
+a separate native directory containing their modules. No peer source is
+committed here. Next measure the actual engine’s stroke/ball interaction
+when the ready and swing actions are connected.
+
+A separate scratch release combined the same peers with architecture ac62bfc,
+engine c7a117e and paddle eb23042. Chromium's entry test passed at 960×540
+and 390×844 with ticks 163 and 389. Feature mask 15 included the CPU.
+In the production bridge, the far root moved from −1.920 m to −1.948 m in
+240 ticks. Phase remained ready, as this engine revision lacks serve execution.
+All six native and WASM fixture summaries matched and the TS smoke verified
+a serve from each end and one rally swing.
+
+### Cycle 6 · Adjacent tournament seeds and real service flight
+
+The first service across 256 adjacent odd seeds used only two release ticks.
+Mixed the initial seed before the first xorshift draw. Now 47 distinct ticks
+appear, with 256/256 clean receiver bounces in the production physics probe.
+The paired human-serve sweep issued 256 CPU swings. Engine 7359e64 had no
+active return pose and recorded zero return contacts. The original games
+fixture still passed with its pinned peers. A newer ball model (c132d71)
+reduced fixture reaches to 624/1,847 and broke the integration threshold.
+Next recalibrate the bounce forecast using observable speed and approach.
+
+Production probe peers were architecture f2385f6, engine 7359e64, ball
+c132d71, biomechanics 1d54c76, paddle 8ac7375 and match fe59ce4. Chromium
+entry passed at desktop and mobile sizes (ticks 151 and 354). Use
+`ENGINE=1` with the full peer source directory for `tests/ai/engine.cpp`.
+Use `node tests/ai/entry.mjs` after an integrated release to replay the
+service sweep via the production WASM packet interface.
+
+### Cycle 7 · Observable grip and a physical return
+
+A constant 8% bounce loss missed the steeper service and higher table friction
+in c132d71. Infer a sliding-loss prior from service angle and update it from
+clean pre/post-bounce speeds observed on either side. In the 60-game fixture
+the new peers went from 624/1,847 timed reaches to 3,995/4,799. First-feed
+timing stayed unchanged. A probe against the old eaf9ae3 solver revealed
+a separate failure with two advanced players, reaching 1,922 exchanges
+without a point. Next test effort and precision over long rallies.
+
+With engine cb1ad35 providing a return pose, 256/256 human-side service
+variations now received a physical CPU paddle contact and a return bounce on
+the human side. The Emscripten command and engine suites matched native.
+In the combined browser release with controls 1dee5b0, Space served at
+tick 133, followed by strikes at 228 and 439, a CPU return landing at 517
+and a point at 632. Other peer versions match cycle 6. Future checks should
+include a broader service and spin sweep.
+
+### Cycle 8 · Sustained effort
+
+The advanced mirror regression on eaf9ae3 exceeded 1,922 exchanges. A
+bounded effort estimate now accumulates movement and stroke demand, decays
+between efforts and broadens existing timing and placement error during a
+long exchange. It resets at each point. No forced miss is introduced.
+On 60 games each with the old and new physics, maximum exchanges dropped
+to 31 and 20 respectively. Current peers yielded 810 points and 3,508
+timed reaches. A browser Space serve at tick 119 produced a CPU strike at
+425, return bounce at 503 and a point at 618. All seven fixture summaries
+agreed across native and WASM. Next compare actual CPU-vs-CPU stroke cadence
+and skill separation through the latest production engine.
+
+### Cycle 9 · Full matches and counter timing
+
+The new `matches.cpp` test passes one CPU through the human command slot
+against the production advanced CPU. The engine handles every serve,
+physical contact and point. In the first 24 best-of-five matches, the
+elite preset won only 1/8 and put 450 returns on the table in 793 swings.
+Fast pushes often went long. The controller now pushes only a slow short
+ball, absorbs quicker approaches with a block and steps into counters by
+up to about 52 mm. Adjusted drive pace, spin and depth selection.
+
+With engine 5343ce6 and match de30e69 plus the other cycle 7 peers, the
+24 matches completed 84 games and 1,468 points. Club / advanced / elite won
+0 / 5 / 6 of 8 each. Elite landed 472 returns in 727 swings. Held-out
+seeds 101–108 also gave elite 6 wins. These are small seeded comparisons.
+Median alternating stroke gaps excluding service reception were 112 / 112 /
+111 ticks (0.46–0.47 s), consistent with a supplied 25 fps, 80-frame
+observation of apparent 0.4–0.7 s gaps. That short sample has occlusions and
+40 ms sampling and does not establish a population range or exact impact
+times. A compact step-in was informed by observed close-table recovery.
+The integrated keyboard check served at tick 96, saw a CPU paddle hit at
+402, the legal return bounce at 479 and a point at 594. Next inspect weak
+club service reception and out-of-range command inputs.
+
+### Cycle 10 · Service dip
+
+A 256-serve production sweep found the club player contacting 239 serves
+beyond 1.70 m. In one trace the predicted time to contact fell from 163 ms
+to 4 ms immediately after the delayed bounce observation. The service was
+accelerating after the bounce while the pre-bounce estimate assumed a slowdown.
+Use the difference between two separated slopes over ten delayed samples to
+detect downward curvature above gravity and drag. Blend the expected speed
+retention towards a bounded faster kick. No hidden angular velocity is used.
+
+With cycle 9 peers, the same club sweep went from 0 to 232 returns landing
+on the far half. Mean contact-depth error fell from 220 to 49 mm. Advanced
+and elite landed 236 and 247, with 28 and 16 mm error. No level had contacts
+past 1.70 m. In 24 physical matches spanning 99 games and 1,950 points,
+club, advanced and elite won 1, 4 and 5 out of 8 respectively. Median
+post-reception stroke spacing was 111 ticks for each level. Chromium Space
+served at tick 105, the CPU struck at 411 and its return landed at 488.
+The point finished at 602. Next verify behavior around lost observations
+and nonfinite positions at the optional browser adapter.
+
+### Cycle 11 · Missing input samples
+
+Two skipped ready ticks led to three service edges in one ready phase.
+A nonfinite player root poisoned the next 109 movement commands in the
+optional adapter. Keep the service latch through missed ready ticks, discard
+discontinuous rally history, and neutralize invalid root input. Reject
+invalid ball positions only after the observation delay. Skip forecasting
+while committed, but continue recording observations for the next rally turn.
+
+Native and Emscripten dropout tests now saw one service edge, 109/109
+recovered movement ticks and one return on a feed with two hidden samples.
+The release and TS/WASM smoke passed, including real skipped deliveries and
+recovery. Next validate longer interruptions and missing direction reversals
+against the engine replay path.
+
+### Cycle 12 · Interrupted flights
+
+Clearing the entire observation history after one missing tick lost swings
+on 168 of 990 interrupted flights. Index delayed samples by absolute tick,
+reject mismatched timestamps and use the last clean history for gaps up to
+three ticks. Disable curvature measurement across uneven sample intervals.
+All 990 feeds now produced one swing with no duplicates across native and
+WASM. The standalone release and TS adapter checks passed.
+
+In a separate combined release of cycle 11 (82d7f39), all ten fixture
+summaries agreed across native and WASM. Chromium desktop/mobile advanced
+to 172/424 ticks and keyboard Space served at 88, produced a CPU return
+at 394, its bounce at 471 and a point at 586. Peer versions were
+architecture 48e0af8, engine 9d2f01a, ball 3fbc483, paddle ee23263,
+biomechanics b0eceb1, match c8f9f24 and controls c3059a5. Cycle 12 native
+matched those production scores, 0/7/5 wins out of eight each over 101
+games and 1,887 points. Next compare skill separation on a larger sample
+with paired seeds. Eight matches cannot establish a general ranking.
+
+### Cycle 13 · Compact counter stance
+
+The expanded cycle 12 production series (96 seeds per level) completed 288
+matches and 22,130 points with the current cycle 12 peers. Club / advanced /
+elite won 16 / 57 / 73 against advanced. Median match-level post-reception
+spacing was 111 ticks at every level. The complete integrated native and
+WASM summaries agreed on all ten fixtures. Chromium Space served at 73,
+CPU struck at 379 and its return landed at 456.
+
+Used the three consecutive phase midpoints from [reference research](../reference/calibration.md)
+as one 163 / 101 / 115 tick challenge. Every path, placement and root in this
+fixture is synthetic. The baseline overstepped on compact counters. Just
+200/600 advanced and 200/600 elite contacts had the biomechanics balance
+estimate at or above 0.75. Kept the feet closer to centre when the ball
+fits the ready grip’s asymmetric transfer range (200 mm across the body,
+360 mm to the racket side). Both levels retained 600/600 reaches within
+eight ticks of the synthetic arrival, with 418 and 500 meeting the balance
+threshold. Club went from 397 to 407. Actual browser Space produced a CPU
+contact at tick 383 and a return landing at 460. Next add a measured response
+to wide shots that need a crossover and retreat.
+
+### Cycle 14 · Wide-ball retreat
+
+On 480 wide feeds per level the previous controller never moved the root
+back beyond 2.02 m at impact. Tested candidate intercepts up to 120, 200
+and 280 mm deeper. The largest reduced advanced reaches to 427 from 456.
+Use the 120 mm option only for wide, sufficiently high shots with estimated
+timing uncertainty under 105 mm of travel. The normal intercept remains
+available when the deeper target is too low or late.
+
+On cycle 12 peers, advanced / elite now retreated at 359 / 360 contacts
+with 167 / 180 crossover sequences, retaining 456 / 480 feasible reaches
+respectively. Club retained 405 and prioritized the earlier contact.
+These are modeled root and reach metrics. The physical CPU sweep again
+returned 256/256 human serves. In Chromium the service at 97 was met at
+403 and landed at 480. Next train the receiving stance on repeated patterns.
+
+### Cycle 15 · Anticipating patterns
+
+A simple average followed the most recent ball into the wrong lane on all
+80 alternating returns per level. Added exponentially weighted switching
+and repetition evidence, mirrored on a change of ends. A middle ball
+reduces confidence. The estimated lane affects the initial stance only.
+Movement and reaction limits are unchanged. In a deliberately predictable
+sequence after ten warmups, each skill now leaned correctly on all 80
+alternating and 80 repeated feeds. Alternating-lane mean forecast error
+fell from 602/647/709 mm to 36/9/5 mm at club/advanced/elite. All 13 native
+fixtures passed with cycle 12 peers. Chromium Space served at 93, CPU hit
+at 399, return landed at 476 and point ended at 590. Next compare actual
+service landing locations with the intended lanes and depths.
+
+### Cycle 16 · Lateral service placement
+
+An offset grip and late aim choice put 57 of 512 seeded services in the
+wrong half of the receiver’s court. Select a lane after 64 ready ticks
+using the delayed receiver sample, then move into a stance via ordinary
+input. Only release the stored serve command at the scheduled tick. The
+same 512 serves now landed on the intended side. Mean absolute lateral
+error from the normalized aim target fell from 224 mm to 49 mm. Left and
+right mean landings were −373 mm and +372 mm. The 14 native fixtures passed,
+and the browser produced a CPU strike at 463 and return landing at 540.
+Short and deep service averages still differed by just 31 mm. Next
+separate landing depths while retaining playable service reception.
+
+### Cycle 17 · Service depth
+
+The current blade model uses spin and power to resolve the serve. Widened
+the power interval and corrected for brushing. On the cycle 12 peer set
+the two mean landing depths changed from 822/853 mm to 790/913 mm from the
+net, clearing a 100 mm separation gate. All 512 landed in the intended half.
+These are relative categories. The shorter group is still deeper than
+the requested target. Club/advanced/elite reception landed 199/242/250
+of 256. A wider trial interval cost too much reception accuracy at the
+first two levels. All 14 native checks passed and Chromium registered a
+CPU strike at 390 and landing at 467 after a Space serve at 84. Next
+check larger match samples and pressure-dependent return placement.
+
+Cycle 17 follow-up with the same peers. All 14 native and WebAssembly
+fixture summaries matched. Release and both browser viewport probes passed.
+In 288 production matches with seeds 1–96 per skill, near-side club,
+advanced and elite won 13/63/69 of 96 against advanced (21,261 points).
+Near-side advanced exceeded 50%, so this is not a claim of balanced play.
+
+### Cycle 18 · Joint power and depth control
+
+Rebuilt with same-repository peers 1d85306 (architecture), d27f091
+(engine), 01b92ed (ball), 4bb2915 (paddle), 710048b (locomotion),
+7da7e61 (match) and 4590d3b (controls). The engine now drives the
+blade with both aimZ and power. Deep serves landed at 1.083 m on
+average and only 156/169/169 of 256 receptions landed by skill.
+Accounted for both contributions and added drive-range checks. Service
+means returned to .790/.913 m, and 199/244/252 receptions landed.
+All 512 services landed on the intended half. The 24 physical matches
+finished with median rally gaps of 107/108/107 ticks. Chromium Space
+at 80 led to CPU contact at 383 and landing at 463. The new locomotion
+balance model separately reduced the club cadence score to 321/600,
+below the existing 380 gate. Next restore compact stroke balance.
+
+### Cycle 19 · Compact counter balance
+
+The added weight-transfer cost in the cycle 18 locomotion model put only
+321/381/499 of 600 contacts per skill above .75 balance. Reduced the
+need to move the entire stance on the grip side, fading the adjustment
+from 580 to 780 mm off centre. Increasing across-body reach as well hurt
+service reception, so the original cross-body limit remains. The same
+tests now gave 392/434/500 balanced contacts and 430/600/600 timed reaches.
+Wide feeds retained 401/451/480 reachable strokes of 480. All 108 recovery
+runs settled, 24 physical matches finished and Chromium showed a strike
+at 385 and landing at 465. In a separate 20-match probe, 741 of 793
+near-player serve receptions landed, but only 46.2% of those landed in
+the intended half. Next account for lateral contact offset in return aim.
+
+### Cycle 20 · Cross-court return placement
+
+On the cycle 18 peers, using a normalized target coordinate as the blade
+control ignored the predicted X offset at contact. A linear fit over 1,359
+landed returns in 20 simulated matches suggested roughly 640 mm of travel
+per full yaw command. Compensate for the offset, cap the request, then
+apply the player's motor error. The new angles fixture excludes requested
+targets within 100 mm of the centre. Among 197 directed receptions per
+skill, correct-side landings increased from 55/86/115 to 122/154/168.
+Mean error on landed directed shots fell from 541/561/578 mm to
+378/436/468 mm. Many wide targets still exceed the available yaw. Total
+receptions landed decreased from 199/244/252 to 195/242/249 per 256.
+The 24 production matches had a median 109 ticks between alternating
+rally contacts for each level. Chromium showed CPU contact at 376 and
+landing at 455. Next assess why later counter strokes go long or hit net.
+
+### Cycle 21 · Low, fast counter strokes
+
+Cycle 20 completed all 15 native and WASM checks on the cycle 18 peer
+set, plus desktop and mobile WebGL, pause and restart. Only 70 of 178
+fourth-shot attempts landed at advanced in the production fixture.
+A broad reduction in hitting power helped some third shots and stalled
+the following exchange. Instead absorb pace on incoming drives above
+5.7 m/s and below 200 mm over the table. Vary power and spin with
+the predicted height. Fourth-shot returns landed on 106 of 166 attempts.
+
+Also tested engine 5026727 and locomotion 6b0e1d7, keeping other peers
+fixed. Advanced fourth-shot returns improved from 42/133 to 53/129 in
+that separate set. All 24 matches finished. The skill order in this small
+sample was inverted (6/3/1 wins of 8), so a larger sample is needed.
+Chromium Space at 127 produced CPU contact at 427 and landing at 506.
+Next investigate court rotation and skill balance on this newer engine.
+
+### Cycle 22 · Separate tactical risk from skill and mirror the court
+
+With the newer cycle 21 peers (5026727 and 6b0e1d7), the previous head
+passed 15 native/WASM comparisons but showed an inversion in a longer
+physical series. Club/advanced/elite won 66/46/26 of 96 matches each
+against advanced. The pilot occupied the near-side input. Alternating
+the initial server and changing one skill parameter at a time implicated
+excess routine attack risk. A separate test rotated a service and rally
+180° with the same seed. None of the 360 pairs matched, because random
+lane, elbow, read and aim offsets stayed fixed in world coordinates.
+
+Rotate offsets with the player, keep a shared risk budget on contested
+returns and leave high-ball finishing and service tactics skill-dependent.
+All 360 mirrored service and rally pairs now match command for command.
+The new extended matches test played 1,165 games and 22,205 points.
+Wins were 24/46/62 of 96, with 111/112/112 ticks between alternating
+rally contacts at the median. This checks the order for those seeds and
+that opponent only. Chromium Space produced a strike at 424 and return at
+507. A disjoint run on seeds 97–192 gave 22/41/58 wins of 96 over
+22,645 points. Next check updated engine peers and replay continuity.

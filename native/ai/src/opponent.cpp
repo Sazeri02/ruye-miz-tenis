@@ -1,0 +1,299 @@
+#include "ai/opponent.hpp"
+
+namespace tt::ai {
+namespace {
+float axis(float x) { return std::clamp(x, -1.f, 1.f); }
+float approach(float delta, float speed) {
+    // Reserve braking distance for a diagonal stop and leave room for
+    // delayed input slew. Linear approach near zero prevents foot chatter.
+    float distance = std::max(0.f, std::abs(delta) - .012f);
+    float velocity = std::min(13.f * distance, std::sqrt(15.f * distance));
+    return std::copysign(velocity / speed, delta);
+}
+}
+
+void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
+    ability = profile(skill);
+    side = player == 0 ? 0 : 1;
+    // Adjacent tournament seeds otherwise start xorshift with almost
+    // identical high bits, synchronising the first service across matches.
+    rng = seed + 0x9e3779b9u;
+    rng = (rng ^ (rng >> 16)) * 0x7feb352du;
+    rng = (rng ^ (rng >> 15)) * 0x846ca68bu;
+    rng ^= rng >> 16;
+    if (!rng) rng = 0x91e10da5u;
+    active = false;
+    learnedX = lastSide = repetition = spread = 0;
+    lastZone = 0;
+    phase = Phase::match;
+    clearPoint();
+}
+
+void Opponent::changeEnds() {
+    side = 1 - side;
+    learnedX = -learnedX;
+    lastSide = -lastSide;
+    if (lastZone) lastZone = lastZone % 2 ? lastZone + 1 : lastZone - 1;
+    active = false;
+    clearPoint();
+}
+
+void Opponent::observePlacement(float x) {
+    const float rate = ability.learning;
+    const float lane = std::abs(x) < .18f ? 0.f : std::copysign(1.f, x);
+    learnedX += rate * (x - learnedX);
+    spread += rate * (std::abs(x) - spread);
+    // A repeated lane contributes +1, a switch -1, and a body ball
+    // weakens the sequence. Retain only the exponentially weighted tendency.
+    repetition += rate * (lastSide * lane - repetition);
+    lastSide = lane;
+}
+
+float Opponent::placementBias() const {
+    // Prefer the overall centroid until a repeat or switch pattern persists.
+    const float evidence = std::clamp((std::abs(repetition) - .38f)*2.f, 0.f, 1.f);
+    const float prediction = std::copysign(spread, repetition * lastSide);
+    return learnedX + (prediction - learnedX) * evidence * std::abs(lastSide);
+}
+
+void Opponent::clearPoint() {
+    samples = readyTicks = recovery = 0;
+    flight = {};
+    output = {};
+    servicePlan = {};
+    load = 0;
+    shot = Stroke::none;
+    sampled = committed = served = false;
+    laneX = targetX = targetZ = error = jitter = targetError = choice = 0;
+}
+
+float Opponent::noise() {
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return static_cast<float>(rng >> 8) * (1.f / 8388608.f) - 1.f;
+}
+
+void Opponent::move(float dx, float dz) {
+    // Approach the stance with a dead zone, bounded diagonal speed and input slew.
+    dx = approach(dx, 4.2f);
+    dz = approach(dz, (side ? -dz : dz) > 0 ? 2.65f : 3.15f);
+    const float scale = ability.agility / std::max(ability.agility, std::sqrt(dx*dx + dz*dz));
+    const double limit = .045 * ability.agility;
+    output.moveX += std::clamp(dx * scale - output.moveX, -limit, limit);
+    output.moveZ += std::clamp(dz * scale - output.moveZ, -limit, limit);
+    auto length = std::sqrt(output.moveX*output.moveX + output.moveZ*output.moveZ);
+    if (length > 1) {
+        output.moveX /= length;
+        output.moveZ /= length;
+    }
+}
+
+void Opponent::prepareServe(float rivalX, bool pressure) {
+    // Mix placement into space with occasional balls towards the body.
+    // The service clock and target depend on the seed, never wall time.
+    // Draw errors in the player's frame so rotating the court mirrors
+    // the whole command stream, including random target offsets.
+    const float direction = side ? 1.f : -1.f;
+    float draw = noise();
+    bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
+    float lane = open ? -std::copysign(.72f, rivalX) :
+                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(.55f, draw);
+    bool shortServe = noise() < (pressure ? .51f : .23f);
+    int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
+    if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
+    lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
+    servicePlan.aimX = axis(lane + direction * noise() * ability.aimError);
+    servicePlan.aimZ = direction * ((shortServe ? .20f : .68f) + noise() * .06f);
+    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
+    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    // The shared service pose now contributes 0.38 m/s per unit of
+    // depth and 0.55 m/s per unit of power. Budget the two together
+    // before correcting for the effect of brushing the ball.
+    servicePlan.power += .14 * servicePlan.spin - (.38 / .55) * std::abs(servicePlan.aimZ);
+    servicePlan.power = std::clamp(servicePlan.power, 0., 1.);
+    servicePlan.serve = true;
+}
+
+void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
+    // Routine exchanges have the same risk budget at every level.
+    // Stronger players convert attackable high balls more often without
+    // forcing low loops into the net through excess aggression.
+    const float attack = .61f - (pressure ? .13f : 0.f);
+    const float finish = ability.attack - (pressure ? .13f : 0.f);
+    const float draw = .5f + .5f * choice;
+    bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
+    if (hit.speed >= 5.7f && hit.ball.y < .20f) {
+        // Borrow pace from the drive. For a low, fast ball take speed
+        // off the blade and brush more, with less room below the ball.
+        const float room = std::clamp((hit.ball.y - .10f) * 16.f, 0.f, 1.f);
+        shot = Stroke::block;
+        output.power = .08f + .08f * room;
+        output.spin = .25f - .10f * room;
+    } else if (hit.speed < 4.7f && shortBall) {
+        shot = Stroke::push;
+        output.power = .27;
+        output.spin = -.18;
+    } else if (shortBall || gap > .45f || hit.speed > 6.f || (draw > attack && hit.speed > 5.f)) {
+        shot = Stroke::block;
+        output.power = .42;
+        output.spin = .25;
+    } else if (hit.ball.y > .33f && draw < finish) {
+        shot = Stroke::smash;
+        output.power = .90;
+        output.spin = .26;
+    } else {
+        shot = Stroke::loop;
+        output.power = .73 + .08f * attack;
+        output.spin = .73f - .06 * attack + .06f * choice;
+    }
+    // Vary a wide angle into open space with a jam at the playing elbow.
+    const float direction = side ? 1.f : -1.f;
+    const float line = std::abs(rivalX) > .12f ? -rivalX :
+                       std::abs(hit.ball.x) > .001f ? -hit.ball.x : direction;
+    const float wide = std::copysign(.57f + .26f * attack, line);
+    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : wide;
+    laneX = .76f * axis(lane);
+    // The blade turns about the contact point. From observed return
+    // landings, a unit of yaw control gives about .64 m of lateral
+    // travel. A diagonal return must also cancel the contact offset.
+    const float yaw = axis((laneX - 1.05f * hit.ball.x) / .64f);
+    output.aimX = axis(yaw + targetError);
+    // Give a braking bounce more depth margin and keep short-ball touches short.
+    const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
+    output.aimZ = direction * depth;
+}
+
+InputCommand Opponent::step(const Snapshot& state) {
+    if (active && state.tick == lastTick) return output;
+    // Keep short delivery gaps on the original observation clock.
+    // Longer discontinuities require fresh samples before rally decisions.
+    const auto elapsed = active && phase == state.phase ? state.tick - lastTick : 1u;
+    const bool lostTrack = elapsed > 4u && phase != Phase::ready;
+    if (!active || state.phase != phase || lostTrack) clearPoint();
+    active = true;
+    lastTick = state.tick;
+    phase = state.phase;
+    output.serve = output.swing = false;
+    if (phase != Phase::ready && phase != Phase::rally) return output;
+
+    const auto& root = state.players[side].position;
+    float sign = side ? -1.f : 1.f;
+    const float x = static_cast<float>(root.x), z = static_cast<float>(root.z);
+    if (!std::isfinite(x) || !std::isfinite(z)) {
+        output = {};
+        return output;
+    }
+    float rivalX = float(state.players[1-side].position.x);
+    if (!std::isfinite(rivalX)) rivalX = 0.f;
+    float desiredX = .42f * placementBias();
+    float desiredZ = sign * 1.96f;
+    const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
+                          std::abs(state.score[0] - state.score[1]) <= 2;
+    if (phase == Phase::ready) {
+        // Centre the offset service grip before choosing a lane. Only
+        // ordinary footwork can move the ball before release.
+        if (state.server == side) desiredX = sign * .16f;
+        if (state.server == side && !served) {
+            if (!readyTicks) serveAt = 188 + int(24 * noise()) + (pressure ? 12 : 0);
+            const int size = ability.latencyTicks + 1;
+            const int slot = readyTicks % size;
+            delay[slot].rivalX = rivalX;
+            ++readyTicks;
+            if (readyTicks == 64)
+                prepareServe(delay[(slot + 1) % size].rivalX, pressure);
+            if (readyTicks >= serveAt) {
+                servicePlan.moveX = output.moveX;
+                servicePlan.moveZ = output.moveZ;
+                output = servicePlan;
+                shot = Stroke::serve;
+                served = true;
+            }
+        }
+        if (state.server == side) desiredX += .34f * float(servicePlan.aimX);
+        move(desiredX - x, desiredZ - z);
+        return output;
+    }
+
+    // Local motor demand decays between efforts. It broadens the existing
+    // motor-error distribution without forcing a miss or changing physics.
+    const float drive = float(output.moveX*output.moveX + output.moveZ*output.moveZ);
+    load = std::clamp(load + (.72f * drive - .11f) / Hz, 0.f, 3.f);
+    const auto& ball = state.ball.position;
+    const int size = ability.latencyTicks + 1;
+    const int slot = int(state.tick % unsigned(size));
+    delay[slot] = {state.tick * Dt,
+        {float(ball.x), float(ball.y - .76), float(ball.z * sign)},
+        rivalX};
+    samples = std::min(size, samples + (lostTrack ? 1 : int(elapsed)));
+    if (samples >= size) {
+        const auto& seen = delay[(slot + 1) % size];
+        // Apply visibility checks only when the sample reaches the head
+        // of the delayed stream. An occlusion cannot reveal live ball state.
+        const auto& p = seen.ball;
+        const double expected = (state.tick - unsigned(ability.latencyTicks)) * Dt;
+        const bool visible = seen.seconds == expected && std::isfinite(p.x) &&
+                             std::isfinite(p.y) && std::isfinite(p.z);
+        const int reversal = visible ? flight.observe(seen) : 0;
+        if (reversal) {
+            sampled = committed = false;
+            if (reversal > 0) {
+                // Error stays correlated throughout this stroke.
+                const float strain = std::max(0.f, load - .65f);
+                error = -sign * noise() * ability.readError * (1.f + .30f * strain);
+                jitter = noise() * ability.timingError * (1.f + .53f * strain);
+                choice = noise();
+                targetError = -sign * noise() * ability.aimError * (1.f + .35f * strain);
+            }
+        }
+        // Once moving in the exchange, take the counter near the table.
+        const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
+        auto hit = visible && !committed && !recovery
+            ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
+        // When an incoming angle forces a crossover, a deeper strike
+        // can buy time. Only choose a second reachable point on the same
+        // observed flight. Short and falling shots keep their first target.
+        if (hit.playable && std::abs(hit.ball.x) > .72f && hit.ball.y > .15f &&
+            hit.speed * ability.timingError < .105f) {
+            const float space = std::clamp((std::abs(hit.ball.x) - .72f)*3.f, 0.f, 1.f);
+            const auto later = flight.predict(state.tick * Dt, 1.56f + 0.12f * space);
+            if (later.playable && later.ball.y > .12f && later.eta > hit.eta)
+                hit = later;
+        }
+        if (hit.playable) {
+            // Leave close balls to the arm. The V1 grip is offset towards
+            // +X on the near side and -X on the far side, so the time
+            // available for an across-body transfer is shorter.
+            // Keep weight over the planted foot on compact counters.
+            // Fade the arm allowance before the wide crossover region.
+            const float extra = .12f * std::clamp((.78f - std::abs(hit.ball.x)) * 5.f, 0.f, 1.f);
+            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f + extra);
+            desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
+            desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
+            if (!sampled && hit.eta <= .16f) {
+                sampled = true;
+                observePlacement(axis(hit.ball.x + error));
+            }
+            float gap = std::abs(desiredX - x);
+            // Nearest fixed tick instead of always rounding the stroke late.
+            if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
+                    std::abs(hit.ball.z - sign*z) < .89f) {
+                plan(hit, gap, seen.rivalX, pressure);
+                load = std::min(3.f, load + float(.12 + .35 * output.power * output.power +
+                                                 .09 * std::abs(output.spin)));
+                output.swing = committed = true;
+                recovery = 31;
+                targetX = desiredX;
+                targetZ = desiredZ;
+            }
+        }
+    }
+    if (recovery > 0) {
+        --recovery;
+        desiredX = targetX;
+        desiredZ = targetZ;
+    }
+    move(desiredX - x, desiredZ - z);
+    return output;
+}
+} // namespace tt::ai
