@@ -59,9 +59,16 @@ it('uses a matched diffuse fill only when the mobile tier has no venue probe', (
   const lit = fixture(640)
   lit.scene.environment = new Texture()
   const rigs = [createModule(mobile.ctx), createModule(lit.ctx)]
-  const intensity = (scene: Scene) =>
-    (scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity
-  expect(intensity(mobile.scene)).toBeGreaterThan(intensity(lit.scene))
+  const overhead = (scene: Scene) => {
+    const sky = scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight
+    const probe = scene.getObjectByName('Gallery return') as LightProbe
+    return sky.color.b * sky.intensity + probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z
+  }
+  expect(overhead(mobile.scene)).toBeCloseTo(2.645, 2)
+  expect(overhead(lit.scene)).toBeCloseTo(1.13, 2)
+  const original = overhead(mobile.scene)
+  for (const width of [1440, 390, 960, 640]) rigs[0].resize!(width, 480, 1)
+  expect(overhead(mobile.scene)).toBe(original)
   expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
   rigs.forEach(rig => rig.dispose!())
 })
@@ -182,7 +189,9 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   const rig = createModule(ctx)
   expect(scene.environment).toBeNull()
   expect(renderer.shadowMap.enabled).toBe(true)
-  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.64)
+  const probe = scene.getObjectByName('Gallery return') as LightProbe
+  expect(probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z).toBeCloseTo(1.52, 2)
+  expect(probe.sh.getIrradianceAt(new Vector3(0, -1, 0), new Vector3()).z).toBeLessThan(0.01)
   rig.dispose!()
 })
 
@@ -466,7 +475,7 @@ it('balances warm board return independently of overhead paint exposure', () => 
   expect(mapped.g).toBeGreaterThan(mapped.b)
   expect(sky.color.getHex()).toBe(0xe0eeff)
   rig.resize!(390, 844, 1)
-  const mobile = extra(0.63)
+  const mobile = extra(1.04)
   expect(mobile.r).toBeCloseTo(mapped.r)
   expect(mobile.g).toBeCloseTo(mapped.g)
   expect(mobile.b).toBeCloseTo(mapped.b)

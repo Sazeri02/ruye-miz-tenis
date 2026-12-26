@@ -50,6 +50,8 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   c[3].copy(tint).multiplyScalar(0.09 / 1.023328)
   c[6].copy(tint).multiplyScalar(0.21 / 0.743125)
   c[8].copy(tint).multiplyScalar(0.21 / 0.429043)
+  const baseReturn = gallery.sh.clone()
+  const zenith = new Vector3().fromArray(new Color(0xeff6ff).toArray())
   const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
   const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
   key.name = 'Court key'
@@ -66,7 +68,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   key.shadow.intensity = 0.56
   // Warm return from the matte boards fills the shadowed half of faces
   // without changing upward-facing paint. Mix the same absolute contribution
-  // into the fallback, whose hemisphere also replaces the overhead probe.
+  // into the fallback, which also replaces the overhead probe.
   const boardReturn = new Color(0xffeee0).multiplyScalar(0.56 * 1.12)
   const sky = new HemisphereLight()
   rig.add(key, key.target, fill, fill.target, sky, gallery)
@@ -121,9 +123,21 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     fill.intensity = fillPower * scale
     // Replace lost indirect light even on wide displays lacking HDR support.
     sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
-    sky.intensity = scene.environment ? 1.12 : 2.64
+    // A single bright hemisphere wrapped the replacement roof light onto
+    // cheeks and jersey fronts. Put it into a narrow (1 + y)² lobe instead,
+    // leaving the same contribution at the zenith and zero at the floor.
+    sky.intensity = 1.12
+    gallery.sh.copy(baseReturn)
+    if (!scene.environment) {
+      gallery.sh.scale(0.45)
+      const overhead = (2.64 - sky.intensity) / 4
+      c[0].addScaledVector(zenith, overhead * 4 / 3 / 0.886227)
+      c[1].addScaledVector(zenith, overhead * 2 / 1.023328)
+      c[6].addScaledVector(zenith, -overhead / 2 / 0.743125)
+      c[8].addScaledVector(zenith, -overhead / 2 / 0.429043)
+    }
     sky.groundColor.copy(boardReturn).multiplyScalar(1 / sky.intensity)
-      .add(palette.bounce.clone().multiplyScalar(scene.environment ? 1.04 : 0.63))
+      .add(palette.bounce.clone().multiplyScalar(1.04))
   }
   // WebGL handles belong to a single context. Dispose while Three still
   // references the lost context. CPU-side geometry, materials and probe pixels
