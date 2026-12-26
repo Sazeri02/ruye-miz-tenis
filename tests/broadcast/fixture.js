@@ -141,7 +141,11 @@ export async function mountFlight(root) {
   return tick => {
     while (state.tick < tick) loop.advance((state.tick + 1.1) * 1000 / HZ)
     renderer.render(scene, camera)
-    return { tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
+    const opponent = state.players[1].position
+    const head = new Vector3(opponent.x, opponent.y + 1.9, opponent.z).project(camera)
+    const title = root.querySelector('.tt-flash').getBoundingClientRect()
+    const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.bottom, board.bottom < innerHeight / 2 ? board.bottom : 0)
+    return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
       ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
 }

@@ -373,3 +373,7 @@ A command sweep found a native 2.011 m return, with a strike at tick 399, peak 5
 ## Flight 2 · Player coverage
 
 The shoulder view ignored the ball entirely. In the browser the two-pixel safety test missed 208 of 684 rally samples at 390×844. Pass the live ball to that mount too and release the widened field gradually. The measured misses fell to zero and the browser showed both the peak and descent inside the right edge. All 87 tests passed. At tick 925 the lingering point title hid the receiver's face. Next reserve this graphic during the return to service.
+
+## Flight 3 · Receiver visibility
+
+At the return to ready, the portrait point title covered the far face. Reserve the measured score and title in both down-table views and include the two full player bounds for the HUD-enabled shoulder camera. Inspected the native return and held point at 390×844. The title now clears the projected receiver crown by 38.5 pixels at tick 925. No rally misses or blocked ball samples. All 89 tests passed. Next clear the low sideline board at the end of the same shot.

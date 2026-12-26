@@ -144,6 +144,7 @@ export const createModule = ((ctx: StudioContext) => {
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
     wide.score = overlay.rect
+    wide.titleBottom = overlay.titleBottom
     wide.subjects = state.players
     lastTick = state.tick
     // A routine point has a 1 s break in the current native match loop.
@@ -154,7 +155,7 @@ export const createModule = ((ctx: StudioContext) => {
     if (view === 'player') {
       cue = {
         shot: 'player', player: state.players[0].position, opponent: state.players[1].position,
-        ball: wide.ball, dt: wide.dt,
+        ball: wide.ball, score: wide.score, titleBottom: wide.titleBottom, dt: wide.dt,
       }
     } else if (winner !== undefined && elapsed >= hold) {
       const player = state.players[winner].position

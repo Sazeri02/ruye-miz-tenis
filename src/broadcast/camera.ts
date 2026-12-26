@@ -5,8 +5,8 @@ import type { ReplayShot } from './replay'
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
-  | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
-  | { shot: 'player'; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
+  | { shot: 'wide' | 'sideline'; titleBottom?: number; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
+  | { shot: 'player'; score?: ScoreRect; titleBottom?: number; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
   | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
@@ -92,7 +92,7 @@ export class BroadcastRig {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
     this.up = this.down = 0
-    const score = cue.shot === 'wide' || cue.shot === 'approach' || cue.shot === 'follow'
+    const score = cue.shot === 'wide' || cue.shot === 'player' || cue.shot === 'approach' || cue.shot === 'follow'
       ? cue.score : undefined
     this.crop = !!score
     this.left = this.right = 0
@@ -100,7 +100,9 @@ export class BroadcastRig {
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
-    const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
+    const title = cue.shot === 'wide' || cue.shot === 'player' ? cue.titleBottom ?? 0 : 0
+    const top = MathUtils.clamp(Math.max(title, score && score.bottom < 0.5 ? score.bottom : 0) + 0.018,
+      MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
     const eye = camera.position
     const aim = this.target
@@ -296,6 +298,12 @@ export class BroadcastRig {
       }
     }
     if (cue.shot === 'player') {
+      if (score) {
+        for (const point of body) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.player), safe))
+          if (cue.opponent) tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.opponent), safe))
+        }
+      }
       const other = cue.opponent
       this.scratch.set(other?.x ?? 0, (other?.y ?? 0) + 1.82, other?.z ?? -1.92 * side)
       tangent = Math.max(tangent, this.fit(this.scratch, safe))

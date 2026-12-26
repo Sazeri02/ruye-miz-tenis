@@ -943,3 +943,14 @@ it('keeps an off-axis return visible without a lens snap after a point in player
   director.frame(state(172, 'point'))
   expect(lens - camera.fov).toBeLessThanOrEqual(24 / HZ + 1e-6)
 })
+
+it.each(['player', 'wide'] as const)('leaves the receiver below the portrait point banner on %s', shot => {
+  const subjects = state(0).players
+  const cue = { shot, subjects, titleBottom: 0.22, score: { top: 0.04, bottom: 0.14, right: 0.55 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  const camera = new BroadcastRig().frame(cue, 390 / 844)
+  const head = new Vector3(0, 1.9, -1.9).project(camera)
+  const toe = new Vector3(0, 0, 2.12).project(camera)
+  expect((1 - head.y) / 2).toBeGreaterThan(0.238)
+  expect((1 - toe.y) / 2).toBeLessThan(0.94)
+})
