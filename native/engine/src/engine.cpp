@@ -1,0 +1,126 @@
+#include "engine/engine.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+
+namespace tt::engine {
+namespace {
+
+double axis(double v, double low = -1) noexcept {
+    return std::isfinite(v) ? std::clamp(v, low, 1.0) : 0.0;
+}
+
+bool finite(Vec3 v) noexcept {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+double dot(Quat a, Quat b) noexcept {
+    return a.x*b.x + a.y*b.y + a.z*b.z + a.w*b.w;
+}
+
+Vec3 mix(Vec3 a, Vec3 b, double t) noexcept {
+    const double u = 1 - t;
+    return {u*a.x + t*b.x, u*a.y + t*b.y, u*a.z + t*b.z};
+}
+
+// Normalized shortest-arc lerp. q and -q describe the same orientation.
+Quat mix(Quat a, Quat b, double t) noexcept {
+    const double u = 1 - t;
+    if (dot(a, b) < 0) t = -t;
+    const Quat r{u*a.x + t*b.x, u*a.y + t*b.y, u*a.z + t*b.z, u*a.w + t*b.w};
+    const double length = std::sqrt(dot(r, r));
+    if (!(length > 0) || !std::isfinite(length)) return {};
+    return {r.x/length, r.y/length, r.z/length, r.w/length};
+}
+
+bool valid_events(const Events& events, std::uint32_t tick) noexcept {
+    if (events.count < 0 || events.count > static_cast<int>(std::size(events.items))) return false;
+    for (int i = 0; i < events.count; ++i) {
+        const auto& e = events.items[i];
+        if (e.tick != tick || e.side < 0 || e.side > 1 || !finite(e.position) ||
+            !std::isfinite(e.speed) || e.speed < 0 ||
+            e.kind < Kind::paddle || e.kind > Kind::match) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+InputCommand sanitize(InputCommand i) noexcept {
+    return {axis(i.moveX), axis(i.moveZ), axis(i.aimX), axis(i.aimZ),
+            axis(i.power, 0), axis(i.spin), i.swing, i.serve};
+}
+
+bool valid(const Snapshot& s) noexcept {
+    if (s.phase < Phase::ready || s.phase > Phase::match || s.server < 0 || s.server > 1 ||
+        !finite(s.ball.position) || !finite(s.ball.velocity) || !finite(s.ball.spin)) return false;
+    for (int i = 0; i < 2; ++i) {
+        const auto& p = s.players[i];
+        const double norm = dot(p.rotation, p.rotation);
+        if (!finite(p.position) || !finite(p.paddle) || !std::isfinite(norm) ||
+            norm < 1e-12 || s.score[i] < 0 || s.games[i] < 0) return false;
+    }
+    return true;
+}
+
+Snapshot interpolate(const Snapshot& a, const Snapshot& b, double alpha) noexcept {
+    // Do not smear a serve reset, discontinuity, score or phase transition.
+    if (b.tick <= a.tick || b.tick - a.tick != 1 || a.phase != b.phase ||
+        a.server != b.server || !std::isfinite(alpha) || alpha >= 1) return b;
+    for (int i = 0; i < 2; ++i)
+        if (a.score[i] != b.score[i] || a.games[i] != b.games[i]) return b;
+    const double t = std::max(0.0, alpha);
+    Snapshot out = b;
+    out.ball.position = mix(a.ball.position, b.ball.position, t);
+    out.ball.velocity = mix(a.ball.velocity, b.ball.velocity, t);
+    out.ball.spin = mix(a.ball.spin, b.ball.spin, t);
+    for (int i = 0; i < 2; ++i) {
+        const auto& start = a.players[i];
+        const auto& end = b.players[i];
+        out.players[i] = {mix(start.position, end.position, t), mix(start.paddle, end.paddle, t),
+                          mix(start.rotation, end.rotation, t)};
+    }
+    return out;
+}
+
+void reset(Snapshot& s, std::uint32_t seed) {
+    s = {};
+    s.server = static_cast<int>(seed & 1u);
+    s.players[0] = {{0, 0, 1.92}, {0.31, 1, 1.57}, {0, 1, 0, 0}};
+    s.players[1] = {{0, 0, -1.92}, {-0.31, 1, -1.57}, {}};
+    s.ball.position = s.server == 0 ? Vec3{-0.16, 1.02, 1.54} : Vec3{0.16, 1.02, -1.54};
+}
+
+bool advance_tick(Snapshot& state, const InputCommand& input, Events& events,
+                  Systems systems) noexcept {
+    events.count = 0;
+    if (state.tick == UINT32_MAX || !valid(state)) return false;
+    auto next = state;
+    ++next.tick;
+    const auto command = sanitize(input);
+    Events emitted{};
+    for (auto run : {systems.intent, systems.pose, systems.contact, systems.rules}) {
+        if (!run) continue;
+        if (!run(next, command, emitted) || next.tick != state.tick + 1 ||
+            !valid(next) || !valid_events(emitted, next.tick)) return false;
+    }
+    state = next;
+    events = emitted;
+    return true;
+}
+
+void step(Snapshot& state, const InputCommand& input, Events& events) {
+    advance_tick(state, input, events);
+}
+
+bool Simulation::restore(const Checkpoint& cp) noexcept {
+    if (cp.version != StateVersion || cp.clock.tick != cp.current.tick ||
+        cp.previous.tick != (cp.current.tick ? cp.current.tick - 1 : 0) ||
+        !valid(cp.current) || !valid(cp.previous) || !clock_.restore(cp.clock)) return false;
+    previous_ = cp.previous;
+    current_ = cp.current;
+    return true;
+}
+
+} // namespace tt::engine

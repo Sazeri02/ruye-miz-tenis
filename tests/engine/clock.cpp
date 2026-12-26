@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <limits>
 
-using namespace miz::engine;
+using namespace tt::engine;
 using Timeline = Clock<240, 16>;
 
 int main() {

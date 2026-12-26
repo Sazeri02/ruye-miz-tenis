@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace miz::engine {
+namespace tt::engine {
 
 // The remainder is measured in billionths of a tick. Never round the period
 // (e.g. 1/240 s) to a whole number of nanoseconds.
@@ -11,7 +11,9 @@ struct ClockState {
     std::uint64_t tick{};
     std::uint32_t phase{};
     bool paused{};
-    bool operator==(const ClockState&) const = default;
+    bool operator==(const ClockState& rhs) const noexcept {
+        return tick == rhs.tick && phase == rhs.phase && paused == rhs.paused;
+    }
 };
 
 struct Advance {
@@ -53,12 +55,15 @@ public:
         std::uint32_t completed = 0;
         while (completed < due && completed < MaxSteps &&
                state_.tick != std::numeric_limits<std::uint64_t>::max()) {
-            if (!step(state_.tick + 1, step_seconds)) break;
             ++state_.tick;
+            if (!step(state_.tick, step_seconds)) {
+                --state_.tick;
+                break;
+            }
             ++completed;
         }
         return {completed, due - completed};
     }
 };
 
-} // namespace miz::engine
+} // namespace tt::engine
