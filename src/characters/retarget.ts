@@ -9,6 +9,7 @@ import {
 } from 'three'
 import { fingerMotion, type AthleteBones, type Joint } from './rig'
 
+import type { gaze } from './gaze'
 const sourceNames: Record<Joint, string> = {
   hips: 'Hips',
   spine: 'Spine',
@@ -32,6 +33,7 @@ const sourceNames: Record<Joint, string> = {
 /** The app can run characters before animation. Read the final IK transforms
  * during scene traversal, before any shadow, culling or skeleton upload. */
 export class AthleteRoot extends Group {
+  gaze?: ReturnType<typeof gaze>
   follow?: ReturnType<typeof retarget>
   override updateMatrixWorld(force?: boolean) {
     if (this.follow) {
@@ -39,6 +41,7 @@ export class AthleteRoot extends Group {
       else this.follow = undefined
     }
     super.updateMatrixWorld(force)
+    this.gaze?.update()
   }
 }
 
