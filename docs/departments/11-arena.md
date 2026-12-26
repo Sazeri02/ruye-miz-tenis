@@ -175,3 +175,9 @@ Typecheck, 22 tests and five visibility comparisons passed. The graphite broadsi
 A new fist-level close-up after a wide cut produced 19,813 channel differences over one value between packed and full rendering. The 240 mm spectator motion allowance excluded the umpire's raised fingers after mounting at rest. Recorded the moving limb indices during setup and enlarged only their motion envelopes to 1.1 m. The rest of the audience keeps its previous bounds.
 
 The six-cut graphite comparison, including the new close-up and a return to the broadside, now reports zero changed channels over one value. Inspected the raised hand in Chromium and both athletes at 640×360. Typecheck and 22 tests passed. A colour mask of the previous production build on main 0b0176b measured the blue field excluding its white rim at 297/960 px, rows 284–362 of 540. Both match the approximate supplied framing within one percentage point. Next, work on the architecture and shadow budget in that wide view.
+
+## Stands 01 · Free the table's shadow budget
+
+The first shadow probe counted four arena casters on blue and five on graphite, all boxes under one key light. Batched the deck, cross-members, legs and hardware as a single powder-coated frame. The apron retains its own depth bias and caster. No additional light or renderer override. The two transoms now use silver lacquer.
+
+The new #shadow probe recorded two arena shadow submissions in both venues. Ordinary broadcast submissions went from 41 and 42 to 39 with unchanged triangle counts. Compared actual side views before and after, with zero changes below row 540 of 720 in either venue. Inspected the compact game and checked all six graphite camera cuts against the full draw. Typecheck and 22 tests passed. Next, replace box seating and spend fewer triangles underneath each seat.

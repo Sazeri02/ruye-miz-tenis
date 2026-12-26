@@ -34,7 +34,15 @@ describe('tournament venue', () => {
     expect(alternate.root.userData.venue).toBe('graphite')
     expect(forced.root.userData.venue).toBe('blue')
     expect(unknown.root.userData.venue).toBe('blue')
-    for (const part of ['table-fields', 'table-slab', 'floor', 'table-lines']) {
+    const deck = (scene: ReturnType<typeof mount>) => {
+      const frame = scene.batch('table-frame')
+      const matrix = new Matrix4()
+      frame.getMatrixAt(0, matrix)
+      return matrix
+    }
+    expect(deck(blue)).toEqual(deck(alternate))
+    expect(deck(blue)).toEqual(deck(forced))
+    for (const part of ['table-fields', 'floor', 'table-lines']) {
       expect(alternate.bounds(part)).toEqual(blue.bounds(part))
       expect(alternate.batch(part).instanceColor!.array).not.toEqual(
         blue.batch(part).instanceColor!.array,
@@ -45,20 +53,33 @@ describe('tournament venue', () => {
   })
   it('carries both aprons and keeps the crossed blades clear of each other', () => {
     for (const venue of ['blue', 'graphite'] as const) {
-      const { arena, bounds, batch } = mount(1280, { venue })
-      const beam = bounds('transoms')
-      expect(beam.max.y).toBeGreaterThan(TABLE.height - 0.092)
-      expect(beam.max.x).toBeGreaterThan(TABLE.width / 2 - 0.08)
+      const { arena, batch } = mount(1280, { venue })
+      const frame = batch('table-frame')
+      expect(frame.castShadow).toBe(true)
+      const parts = Array.from({ length: frame.count }, (_, i) => {
+        const m = new Matrix4()
+        frame.getMatrixAt(i, m)
+        return {
+          size: new Vector3().setFromMatrixScale(m),
+          centre: new Vector3().setFromMatrixPosition(m),
+        }
+      })
+      const beams = parts.filter((p) => Math.abs(p.size.x - 1.39) < 1e-5)
+      expect(beams).toHaveLength(2)
+      for (const { size, centre } of beams) {
+        expect(centre.y + size.y / 2).toBeGreaterThan(TABLE.height - 0.092)
+        expect(centre.x + size.x / 2).toBeGreaterThan(TABLE.width / 2 - 0.08)
+      }
       if (venue === 'graphite') {
-        const legs = batch('scissor-legs')
-        expect(legs.count).toBe(4)
-        const centres = Array.from({ length: 4 }, (_, i) => {
-          const m = new Matrix4()
-          legs.getMatrixAt(i, m)
-          expect(m.elements[13]).toBeCloseTo(0.376, 5)
-          expect(m.elements[14]).toBeCloseTo(0, 5)
-          return m.elements[12]
-        }).sort((a, b) => a - b)
+        const blades = parts.filter((p) => Math.abs(p.size.x - 0.102) < 1e-5)
+        expect(blades).toHaveLength(4)
+        const centres = blades
+          .map(({ centre }) => {
+            expect(centre.y).toBeCloseTo(0.376, 5)
+            expect(centre.z).toBeCloseTo(0, 5)
+            return centre.x
+          })
+          .sort((a, b) => a - b)
         for (let i = 1; i < 4; i++) expect(centres[i] - centres[i - 1]).toBeGreaterThan(0.102)
       }
       arena.dispose!()

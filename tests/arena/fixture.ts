@@ -144,6 +144,7 @@ switch (location.hash) {
     camera.position.set(5.7, 5.9, 8.1)
     camera.lookAt(0, 1.25, 0)
     break
+  case '#shadow':
   case '#side':
     camera.position.set(3.85, 1.4, 1.8)
     camera.lookAt(0, 0.72, 0)
@@ -152,7 +153,17 @@ switch (location.hash) {
     camera.position.set(0.22, 2.9, 6.05)
     camera.lookAt(0, 0.66, 0)
 }
+const shadow: string[] = []
+if (location.hash === '#shadow') {
+  scene.traverse((node) => {
+    if (node.castShadow)
+      node.onBeforeShadow = () => {
+        shadow.push(node.name)
+      }
+  })
+}
 renderer.render(scene, camera)
+if (shadow.length) canvas.dataset.shadow = JSON.stringify(shadow)
 canvas.dataset.stats = JSON.stringify(renderer.info.render)
 window.addEventListener(
   'pagehide',
