@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 5188 } })
+const session = process.env.SESSION_ONLY === '1'
+const server = session ? await (await import('./testHost.mjs')).testCareerHost() : await createServer({ server: { host: '127.0.0.1', port: 5188 } })
 let browser
 try {
   await server.listen()
@@ -13,6 +14,13 @@ try {
     args: ['--enable-unsafe-swiftshader']
   })
   const page = await browser.newPage({ viewport: { width: 980, height: 620 } })
+  page.setDefaultTimeout(75000)
+  if (session) {
+    await page.setViewportSize({ width: 740, height: 360 })
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', { get() { throw Error('Storage disabled') } })
+    })
+  }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(server.resolvedUrls.local[0] + '?career')
@@ -48,10 +56,26 @@ try {
   await summary.waitFor()
   assert.ok((await summary.innerText()).includes(match.result.games.join('–')))
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'result.png' })
-  await click('Continue career')
+  if (session) {
+    await summary.getByText(/Unsaved progress/).waitFor()
+    assert.equal(await summary.getByRole('button', { name: 'Continue in this tab' }).count(), 1)
+    const download = page.waitForEvent('download')
+    await summary.getByRole('button', { name: 'Download backup' }).click()
+    const file = await (await download).path()
+    await summary.getByRole('button', { name: 'Continue in this tab' }).click()
+    await page.getByText(/Local save unavailable/).waitFor()
+    const second = await browser.newPage({ viewport: { width: 680, height: 420 } })
+    second.setDefaultTimeout(90000)
+    await second.goto(server.resolvedUrls.local[0] + '?career')
+    await second.locator('input[type=file]').setInputFiles(file)
+    await second.getByText('SEASON 1 / WEEK ' + match.next).waitFor()
+    await second.getByRole('button', { name: 'Record' }).click()
+    await second.getByText(match.result.opponent, { exact: true }).waitFor()
+    await second.close()
+  } else await click('Continue career')
   await page.getByText('SEASON 1 / WEEK ' + match.next).waitFor()
   await click('Record')
-  await page.getByText(match.result.opponent).waitFor()
+  await page.getByRole('dialog', { name: 'Career' }).getByText(match.result.opponent, { exact: true }).waitFor()
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'record.png' })
   assert.deepEqual(errors, [])
   console.log(match)

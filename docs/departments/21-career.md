@@ -171,3 +171,65 @@ Changing the first session could silently replace an unaffordable second drill. 
 The production build and 159 tests passed with one skip. Reproduce with `node tests/career/planning.mjs`, `node tests/career/controller.mjs` and `node tests/career/defense.mjs`. The last uses deterministic test histories to check year-two ranking and restricted drills. The full-length `node tests/career/live.mjs` now goes through Plan sessions, Swap order and Use plan before playing the match. Next, verify optional tournament integration in a full gameplay build.
 
 The full-length check passed on a disposable copy of cf14115 with these changes plus native engine eb70eca, native AI d25878e and tournament 7c3eb48. With keyboard serves and no attempted returns, the host reported 0–3, and career recorded 1–11, 0–11 and 2–11. Continue career reopened the opponent record. No score injection, time changes or second engine were used in that check.
+
+## Shared match launch · Pass 1
+
+At 30207ac the career knew how to read a draw but no single operation restored the correct round, ran other tables and bound the human. Added prepareAppearance to reuse department 20's registered observer, Tournament.load, createWorkerTable and advanceToPlayer. A preview owns no score stream until begin. Preparation releases the temporary worker, including on cancellation.
+
+Type checking and 38 career tests passed. With gameplay engine eb70eca, AI d25878e (including src/ai) and tournament 7c3eb48, `node tests/career/appearances.mjs` ran a native CPU on the test player's side to exercise four complete draws in Chromium. The registered career and tournament modules processed 12 matches, 43 games, 781,176 ticks and 16 other-table fixtures. The adapter exactly matched the manually chained APIs on opponents, draw positions, scores and ticks, including two deciding games. This is a simulation regression, not an estimate of human difficulty. Next, verify explicit leave and teardown during a bound match.
+
+### Shared launch pass 2
+
+Two of six observer tests failed. Both leaveMatch and dispose kept the tournament binding active. The career now owns an explicit cancellation callback for that binding. Completion clears it before notifying listeners. A failed or cancelled stream releases the fixture without advancing the career, including cancellation signalled just before normal settlement.
+
+Type checking and all 41 career tests passed. Repeated the four-draw Chromium integration against the same peers. All 12 match results, 16 secondary fixtures, 781,176 player ticks and final rank 56 were identical to the pre-fix run. Next, pass the seeded fixture identity, player names and difficulty to shared host actions.
+
+### Shared launch pass 3
+
+The standalone launch API previously called restart without an argument and returned no name pair. Both direct and tournament-bound fixtures now return a CareerMatch with names, eventTitle, bestOf, engineSeed and skill as well as the original numeric difficulty. Use the same pair order as the shared UI. Player 0 is the career player, even when second in the bracket. Draw seeds use the tournament fixture ID. Independent seeds use the career fixture ID. A cancelled reset does not unpause a different match.
+
+Type checking and 43 career tests passed. The complete integration with architecture 6f7fb10, engine a7753ba, AI 32eb579 and tournament aca13d9 ran 12 player appearances, 16 secondary fixtures and 688,536 native ticks in Chromium. Each pair matched its bracket, each requested seed equalled tournament.fixtureSeed, and the engine adapter observed that seed on reset. Four club and eight advanced requests were generated. Architecture at this revision forwards the seed only. The native engine still uses the default advanced opponent. The cutoffs of 55 and 73 are provisional career tuning. Next, exercise names in the actual HUD and bind the shared actions to the career desk.
+
+### Shared launch pass 4
+
+The fixture contract existed without a way for the desk to request a shared reset and scoreboard. Added installCareerMenu for a host that replaces HUDs, or attachCareerHost for one that can rename its own HUD. The desk uses the registered host to launch and return between matches without reloading. The ordinary standalone route stays available when no host is attached.
+
+44 career tests passed. In a Vite integration fixture, `node tests/career/menu.mjs` selects installCareerMenu in the menu slot of architecture 6f7fb10. This is a test-only substitution at the entry point. It does not change the installation in main. Actual 900×600 Chromium captures of the 3D court showed Sia Noor and Ines Valo on both the shared scoreboard and pause dialog with only one HUD. Inspection also found a clipped round name and an exhibition restart action on the career fixture. Next, address those issues on desktop and mobile.
+
+### Shared launch pass 5
+
+The exhibition restart could replay a completed fixture under the wrong seed. The career-specific HUD now accepts pause only, consistent with the tournament host. A compact on-air title retains the event and uses QF or SF where needed. The full round remains on CareerMatch.
+
+Type checking and 44 career tests passed. The installer fixture on the 3D arena measured the 900×600 label width against its actual contents and showed River Open · QF without clipping. Inspected the pause menu with no restart and the 390×844 portrait view after Resume. Both retained Sia Noor and Ines Valo and a single scoreboard. Next, make the registered tournament bracket playable and recoverable directly from the desk.
+
+### Shared launch pass 6
+
+The player desk could not select a seeded bracket or return to it after a win. Added Enter seeded draw and Resume draw, cancellable worker preparation, and a guard against replacing an active bracket with the schedule. The regular schedule remains available before entering, including builds without the tournament module.
+
+44 career tests passed. In the 390×844 Chromium fixture with architecture 6f7fb10, tournament aca13d9, engine a7753ba and AI 32eb579, `node tests/career/seeded.mjs` launched the registered observer from the desk and fed it the results of a second accelerated gameplay WASM instance. Sia defeated Lina Chen 11–8, 11–9, 11–5. Inspected the quarterfinal and the resumed semifinal after reload, which showed Hana Kiri and 88 energy. A separate run on eb70eca lost in five games and advanced the week. Next, test uninterrupted keyboard play through the attached host and handle interrupted resets.
+
+### Shared launch pass 7
+
+Two host regressions exposed incorrect publication of the next player's names before a rejected reset. The launcher now queues the reset, verifies the same host and active appearance, presents the fixture and verifies them again before unpausing. Rejected, cancelled and detached resets leave the journal untouched. The keyboard test distinguishes the record inside the career desk from names still present in the now persistent HUD.
+
+46 career tests passed and the build succeeded. `HOST_MENU=1 node tests/career/live.mjs` with architecture e3a4d6b, the UI from 0b0176b and the newer gameplay peers completed an unaccelerated Space-only match in Chromium. The shared menu correctly declared Ines Valo the winner. The career recorded a 0–3 loss (0–11, 1–11, 3–11) and rank 99. Continued to Record with the engine paused, spent two sessions and returned to play against Omar Rafi on a fresh 0–0 scoreboard. Inspected the 3D calibration court screenshots for both states. One page navigation and one HUD throughout. Next, handle continuation when browser persistence is disabled.
+
+### Shared launch pass 8
+
+Disabling local storage stranded the player on the match result. An attached host can now keep going in the same tab, with a visible unsaved warning and independent backup and retry controls. A host without in-place restart still avoids a lossy reload. Compact landscape controls keep clear of the pause button.
+
+The first 740×360 run found zero in-tab continuation controls. After the fix, `SESSION_ONLY=1 node tests/career/continue.mjs` completed 26,772 gameplay ticks on a second native instance, recorded the 0–3 loss, downloaded the backup, advanced the original tab to Lyon Classic, and restored the same week and opponent in a separate browser context. Inspected both the result controls and Record tab over the 3D arena. Build and 46 career tests passed. Next, accommodate both generations of the host's menu routing.
+
+### Shared launch pass 9
+
+Architecture 8815d75 with UI 8d1b9cd bypassed the legacy installer. The existing test showed Player 1 and Player 2. Updated the Vite fixture to model a branch before the two menu paths, and added separate round support to the career host. Use `installCareerMenu(ctx, actions, install, { separateRound: factories['../ui/index.ts'].handlesTournament })` when the career dialog exists. The test server selects that proposed branch. Application code is unchanged pending department 23 integration.
+
+Inspected the legacy label River Open · QF and the modern version with f93d1e6, 8d1b9cd and aca13d9 on the real 3D court. The modern scoreboard showed Quarterfinal at 900×600, the pause menu showed River Open · Quarterfinal and the player names remained correct at 390×844. One HUD per route. The release on 0b0176b used the calibration engine, with 410 tests passed and two skipped, including 47 passed in career.
+
+Extended the gameplay test on e3a4d6b, a7753ba, 32eb579 and aca13d9 through all eight stops. `node tests/career/appearances.mjs` produced 24 CPU-driven player fixtures, 79 games, 32 other tables and 1,411,632 native player ticks. Twelve fixtures placed the career player on each side of the draw. All seeds were distinct and matched the tournament. A backup loaded into season two with identical state, including rank one. The host received four club, eleven advanced and nine elite requests. The native opponent remains advanced until the shared reset API accepts the tier. Next, verify the combined route after the host adopts the installer and a skill-aware reset.
+
+### Shared launch pass 10
+
+With department 18 now in main, a left-handed club fixture initially opened the tactical review with right-handed advanced settings. Bind the player's hand and requested skill to the shared design session on launch. Preserve disabled guidance and avoid replacing a separate practice drill. The standalone desk and the proposed host installer both use this binding. Design settings control review only, without modifying native contact or claiming to set CPU behavior.
+
+The initial browser assertion failed on the first quarterfinal. After the change, all 24 appearances agreed with the requested difficulty and left hand while guidance stayed off. The 1,411,632 gameplay ticks and season replay matched the previous test. All 49 career tests passed. The optional `HOST_MENU=1 SEEDED=1 node tests/career/live.mjs` also exercises the real keyboard path with a seeded draw. Next, check the integrated release after merging the shared departments.
