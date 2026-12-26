@@ -121,3 +121,22 @@ With an illustrative 0.17 kg mass the two rebound speeds became 7.817 and
 bounds. Maximum momentum residuals were 5.56e-17 kg m/s and 9.34e-18 kg m²/s.
 Maximum relative normal velocity error was 2.84e-14 m/s. All existing
 suites, CMake and release passed. Next, evaluate driven swing trajectories.
+
+### Cycle 9 · Elastic tangential transfer and integrated play
+
+Grip alone saturated at zero separation slip. In a 9 m/s vertical brush the
+default and a higher grip request both produced 270 rad/s. Added an explicit
+bounded tangentialReturn fraction. At full grip and 0.4 return this test now
+yields 378 rad/s, with the Coulomb limit still enforced. Default profiles
+retain zero return. Across 81 sweep, cut and spin combinations the maximum
+separation slip error was 3.58e-15 m/s, and the sliding control stayed capped.
+The 4,096 finite-inertia checks now also vary tangential return.
+
+Both standalone suites and the release passed. In an isolated build with
+architecture cd4afab, engine cb1ad35, ball 77eb7a8, biomechanics 08eaa65,
+controls ea9db28, opponent 8eb5591 and match de30e69, the engine's native
+and Wasm contact, timed swing, and replay checks passed. Headless Chromium
+at 800 × 480 received one Space serve at tick 108, alternating contacts at
+203, 414 and 543, four table bounces and a point at 607.
+Next, compare the annotated backhand speed and spin to a range of possible
+direction conventions without using it to tune every equipment preset.

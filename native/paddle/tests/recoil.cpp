@@ -42,6 +42,7 @@ int main() {
         const double t = Dt*.65;
         p.rotation = {0,0,std::sin(angle/2),std::cos(angle/2)};
         e.front = e.back = i%3 ? inverted : antiSpin;
+        e.front.tangentialReturn = e.back.tangentialReturn = (i%17)/16.;
         Vec3 point = rotateZ({.005*(i%21-10),.004*(i%23-11),sign*.026},angle);
         Vec3 v{double(i%11-5),double(i%29-14),-sign*speed};
         const BallState ball{point-v*t, v, {double(i%821-410),250,70}};

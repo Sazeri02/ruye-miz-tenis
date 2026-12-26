@@ -18,7 +18,8 @@ bool finite(Vec a) {
     return std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z);
 }
 bool finite(const Rubber& r) {
-    return std::isfinite(r.restitution) && std::isfinite(r.friction) && std::isfinite(r.grip);
+    return std::isfinite(r.restitution) && std::isfinite(r.friction) &&
+           std::isfinite(r.grip) && std::isfinite(r.tangentialReturn);
 }
 bool finite(const BallState& b) {
     return finite(b.position) && finite(b.velocity) && finite(b.spin);
@@ -171,7 +172,8 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
 
     // stop and compression both remove the closing normal velocity. Their
     // difference adds tangential braking without altering normal restitution.
-    // Scaling this correction in [0,1] cannot increase total kinetic energy.
+    // The correction is K-orthogonal to the normal impulse and minimizes
+    // tangential energy at scale 1. Scales in [0,2] remain passive.
     const Vec brake = (stop-compression)*grip;
     const Vec bounce = compression*(1+restitution);
     const double normalBrake = dot(n,brake);
@@ -206,12 +208,12 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const auto blend = [weight](double rim, double face) {
         return rim*(1-weight)+face*weight;
     };
-    const Rubber material{blend(blade.rim.restitution,rubber.restitution),
-                          blend(blade.rim.friction,rubber.friction),
-                          blend(blade.rim.grip,rubber.grip)};
-    const double e = std::clamp(material.restitution,0.0,1.0);
-    const double mu = std::max(0.0,material.friction);
-    const double grip = std::clamp(material.grip,0.0,1.0);
+    const auto transfer = [](Rubber r) {
+        return std::clamp(r.grip,0.0,1.0)*(1+std::clamp(r.tangentialReturn,0.0,1.0));
+    };
+    const double e = std::clamp(blend(blade.rim.restitution,rubber.restitution),0.0,1.0);
+    const double mu = std::max(0.0,blend(blade.rim.friction,rubber.friction));
+    const double grip = blend(transfer(blade.rim),transfer(rubber));
     Recoil response{};
     if (blade.effectiveMass>0) {
         response = freeBlade(path,hit,arm,rel,e,mu,grip);

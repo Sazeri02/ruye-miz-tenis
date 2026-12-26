@@ -7,6 +7,9 @@ namespace tt::paddle {
 // Coulomb friction permits. These are tunable inputs, not measurements.
 struct Rubber {
     double restitution, friction, grip;
+    // Fraction [0,1] of the tangential compression impulse returned by
+    // elastic rubber. Full grip with zero return sticks at separation.
+    double tangentialReturn{};
 };
 inline constexpr Rubber inverted{0.81, 1.15, 1.0};
 inline constexpr Rubber shortPips{0.84, 0.66, 0.78};
