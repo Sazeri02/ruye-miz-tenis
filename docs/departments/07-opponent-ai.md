@@ -648,3 +648,18 @@ Clean short taps rose from 276 to 288 of 288. Positive-trim median
 height was 0.860 m and clean landings 96/96. The five-charge keyboard
 grid landed 1,438/1,440 short, 1,439 neutral and 1,440 deep. Next,
 turn the later exchanges and the failed matches into regression tests.
+
+### Integrated stroke cycle 7 — later-stroke regression coverage
+
+The short match fixture skipped all seven reproduced failures. It
+also only checked the first four shots for return quality. Replay the
+seven seeds on every run, emit the skill, seed and tick on rejection,
+and require at least half of fifth and later racket hits to find the
+other half before any other surface. Existing checks remain in place.
+
+Native and Emscripten 4.0.10 produced identical summaries in all 31
+matches. The seven regression matches ended in 477 points. The three
+eight-match samples produced 471/706, 772/1,105 and 1,060/1,421 clean
+late strokes, with median gaps of 130, 134 and 135 ticks. Recheck the
+exact branch head through the built application, the full seeded
+leagues and the unchanged shared engine suite before integration.
