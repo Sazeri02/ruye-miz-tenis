@@ -832,3 +832,7 @@ A lower suggestion removed all access to the third-ball correction. Provide a re
 ## Difficulty 7 · End-to-end browser sample
 
 The on-page practice fixture stopped before the match result. Observe the same events in a separate match session and finish with two block timings. Wide and portrait Chromium both showed a 66-point neutral result without advice and a 35-point loss with 2/17 on receive, Club as an option and a practice focus. Across 32 Node WASM sessions the checks covered 1,483 points and 96 blocks with zero stale readiness. Next check whether the short native seed list hides false or reversed suggestions.
+
+## Difficulty 8 · Starting role and rematches
+
+Eight seeds per pairing produced too few same-level matches to detect a rare suggestion. Add four independent series per pairing with real first-server checks and verify the winner, point margin, reported sample and prompt spacing. The new 288 matches produced 20,808 points. Rematches yielded 18 suggestions when starting on serve and 19 when starting on receive in unequal pairings, none reversed. There was one suggestion in 96 equal matches, with 87/214 points over three Elite matches. Independent match reviews produced 14 suggestions for unequal and zero for equal pairings. The original 72-match table was identical. Next independently check evidence on all 80 fixed-control pressure matches.

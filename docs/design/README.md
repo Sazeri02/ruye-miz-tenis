@@ -546,3 +546,15 @@ pooled match sample, `receive` for all points received this match or
 this match. The optional `focus` keeps a specific correction available
 when a level suggestion replaces standalone third-ball advice. Counts
 refer to the stated sample and can exceed the recent 32-point window.
+
+## Starting role and opponent calibration
+
+For a wider sample, run `build/design/series --extended > build/design/extended`
+and pass that file to `node tests/design/series.mjs build/design/extended --extended`.
+Add `--rematch` for four independent eight-match sessions per skill pairing.
+The first server comes from the actual serve event. Check that the even
+and odd seed groups really alternate. Validate every suggestion against
+its reported sample, the official winner and point margin and the rule
+against consecutive prompts. A reversal in this report compares a proposed
+step with the CPU skill order. A CPU can beat a stronger player. Use the
+rate over a distribution of seeds when reviewing balance.
