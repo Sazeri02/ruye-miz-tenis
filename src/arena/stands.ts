@@ -1,3 +1,4 @@
+import { sectionPlate } from './marks'
 import type { Venue } from './venue'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
@@ -66,6 +67,7 @@ function tier(p: Parts, span: number, side: number, venue: Venue) {
   }
   for (const s of [-1, 1]) {
     const x = s * lane
+    sectionPlate(p, side * 2 + (s > 0 ? 1 : 0), x, -landing - 0.062, venue.ribbon)
     p.span(
       'alloy',
       edge,
@@ -147,7 +149,16 @@ function enclosure(p: Parts, span: number, side: number, venue: Venue) {
     }
     p.box('alloy', steel, [x, y + 2.12, front + 0.029], [1.51, 0.064, 0.153])
     p.box('lacquer', basalt, [x, y + 2.247, front + 0.034], [0.57, 0.18, 0.133])
-    p.box('diode', 0x65bdac, [x, y + 2.247, front + 0.106], [0.496, 0.128, 0.017])
+    p.box('diode', 0x287b72, [x, y + 2.247, front + 0.106], [0.496, 0.128, 0.017])
+    for (const d of [-1, 1])
+      p.span(
+        'diode',
+        0xdaefe9,
+        [x + d * 0.065, y + 2.217, front + 0.119],
+        [x, y + 2.278, front + 0.119],
+        0.019,
+        0.007,
+      )
   }
 }
 

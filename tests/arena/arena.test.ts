@@ -363,6 +363,8 @@ describe('tournament venue', () => {
 
   it('lines up the eight stairways with paired, full-height exit doors', () => {
     const { batch, arena } = mount()
+    const signs = batch('section-plates')
+    expect(signs.count).toBe(8)
     const doors = batch('concourse-doors')
     expect(doors.count).toBe(16)
     for (let i = 0; i < doors.count; i += 2) {
@@ -375,6 +377,11 @@ describe('tournament venue', () => {
       const c = leaves[0].clone().lerp(leaves[1], 0.5)
       const end = Math.abs(c.z) > 15
       expect(Math.abs(end ? c.x : c.z)).toBeCloseTo((end ? 8.4 : 15.4) * 0.32, 4)
+      const m = new Matrix4()
+      signs.getMatrixAt(i / 2, m)
+      const sign = new Vector3().setFromMatrixPosition(m)
+      expect(end ? sign.x : sign.z).toBeCloseTo(end ? c.x : c.z, 4)
+      expect(end ? Math.abs(sign.z) : Math.abs(sign.x)).toBeCloseTo((end ? 7.7 : 4.2) + 2.212, 4)
       expect(c.y - 2.088 / 2).toBeCloseTo(7 * 0.365, 5)
     }
     arena.dispose!()

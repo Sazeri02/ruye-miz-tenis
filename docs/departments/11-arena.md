@@ -193,3 +193,9 @@ The graphite full draw dropped from 249,292 to 242,252 triangles, saving 7,040. 
 The old #aisle view showed stairs leading into a solid wall. The unrelated dark panels on that wall were only 1.71 m tall. Raised the overhead band and aligned eight paired doors with the eight stair flights. Added jambs, push bars, tinted vision panels and sign housings above the heads. The glass clearance test now distinguishes the panels beyond the top landing from the front guards.
 
 Inspected #aisle and the compact entry. The steps now lead directly to a pair of doors with room above them. Verified each opening is centred on its lane, with a modelled height of 2.088 m. Typecheck, 23 tests and six cut comparisons passed. Graphite costs 243,020 triangles full or 65,594 broadside in 40 draws. Next, distinguish the eight banks with legible physical navigation signs.
+
+## Stands 04 · Section identification
+
+The new exits lacked direction cues and identical stairways were difficult to tell apart. Modelled custom raised stroke numbers on the first posts and chevrons on the rear housings. The physical signs share the venue colour and stay out of the play area.
+
+In Chromium the #aisle view shows a clear 4 and an overhead chevron. At 640×360 the two front numbers 3 and 4 remain separate from the table and do not overlap the score panel. All eight signs align with their door pairs. Typecheck, 23 tests and six cuts passed. Graphite costs 244,028 triangles full and 65,834 in 41 broadside colour calls. Next, address the diamond-shaped eyes on spectators at the front of those sections.
