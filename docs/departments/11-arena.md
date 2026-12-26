@@ -259,3 +259,9 @@ The repeat count fell to 1,092 of 76,800. Inspected #footwork and the compact ga
 Three identical colour channels stored the same grayscale value. Packed the original R, G, B and roughness data into RG8 as neutral dye and roughness. The floor material reconstructs the tinted colour and roughness before the existing lighting pass. Its base map allocation fell from 2 MiB to 1 MiB, and the filtered print remains 24 KiB.
 
 Inspected the compact game and stationary #footwork probe. On that 1280×720 stationary camera the RG implementation is byte-identical across all 2,764,800 RGB components. Six cuts matched, typecheck and 26 tests passed. The game itself has moving athletes and is not used for an exact pixel comparison. Next, validate the packed floor and print in the production entry and after a renderer context loss.
+
+## Floor 08 · Integrated material checks
+
+The map-only tests could pass even with a missing or reversed shader print. Added #ink to the Chromium suite. It projects eleven sample rows through each of the three slashes and each upright of the RMT letters. A 3×3 pixel mean at each location must be over eight RGB levels darker on average than the flanking surface.
+
+The worst of 66 contrasts was 8.22 on blue and 13.43 on graphite. Inspected the two overhead views and the compact game. The previous production build on 0b0176b also passed 404 tests with two skipped, release, both built entry checks and both camera suites. The 640×360 → 360×640 context-loss test restored at tick 352 and resumed at 560, with the original mark present. Typecheck and 26 arena tests pass. Next, check this full suite after the next shared integration and study the net posts at replay distance.
