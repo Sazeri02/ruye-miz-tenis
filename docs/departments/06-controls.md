@@ -18,6 +18,7 @@ Optional second argument accepts a full replacement key or button map, gamepad i
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
 Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
 During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
+With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
 
 ## Verification
 
@@ -132,3 +133,7 @@ At 4590d3b, six of 24 release permutations for Precision, Left, Deep and Serve l
 ### Iteration 24 · Service reliability, cycle 9
 
 At 0766b14, losing WebGL context mid-service left the panel active. On restoration, the old 0.76 preparation survived and releasing Space started an unintended rally. Include context loss in the same suspension rules as menu and blur. The integrated game with engine d27f091 and architecture 1d85306 passed `CONTROLS_CONTEXT=1 CONTROLS_PORT=4299 python tests/controls/entry.py` using the browser's WEBGL_lose_context extension. The old charge cleared, the touch panel hid, and only a new deliberate service entered rally at tick 709. 45 controls tests, build, fixture, 24 layouts, release and the 45-pair depth test passed. Next inspect rapid device switching and controller fallback when a pad is idle.
+
+### Iteration 25 · Service reliability, cycle 10
+
+At 6d426f4 a connected idle pad in slot zero suppressed an entire slot-one service in the integrated game. Read the first deliberate transition after a neutral observation when the selected controller is idle. Preserve held-button ownership through release and respect explicit slot selection. The two-pad fixture now uses independent arrays for both devices. All 47 controls tests and both TypeScript builds passed. Chromium with CONTROLS_PAD=1 and CONTROLS_CONTEXT=1 sent exactly one keyboard serve after context recovery and a second-slot service with aim (-0.88, -0.88) and spin -1 in the separate gamepad run. The UI menu's first-controller policy remains outside gameplay controls. Next check handoff during a queued event and analog input across suspension.

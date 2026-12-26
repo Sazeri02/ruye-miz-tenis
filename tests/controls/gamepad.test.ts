@@ -110,3 +110,29 @@ it('keeps spin until the shared release, rejects resting trigger noise and clear
   pad.poll([sample([])], 118);
   expect(p.sample(118).strike?.trim).toBe(0);
 });
+
+it('routes a deliberate edge from a second pad when the original pad is idle', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([sample([]), sample([], [], 1)], 0);
+  pad.poll([sample([]), sample([5], [-1, 0, 1, 0], 1)], 10);
+  expect(p.sample(11)).toMatchObject({ preparing: 'serve', move: { x: -1 } });
+  // Simultaneous activation on slot zero must not displace the release.
+  pad.poll([sample([0]), sample([], [], 1)], 100);
+  expect(p.sample(100).strike?.shot).toBe('serve');
+  pad.poll([sample([]), sample([], [], 1)], 110);
+  expect(p.sample(110).strike).toBeNull();
+});
+
+it('ignores drift and held connections, and honors pinned slots', () => {
+  for (const index of [undefined, 0]) {
+    const p = new PlayerInput();
+    const pad = gamepadReader(p, undefined, index);
+    pad.poll([sample([])], 0);
+    pad.poll([sample([]), sample([5], [], 1)], 10);
+    pad.poll([sample([]), sample([], [0.20], 1)], 20);
+    expect(p.sample(20)).toMatchObject({ preparing: null, strike: null, move: { x: 0 } });
+    pad.poll([sample([]), sample([], [1], 1)], 30);
+    expect(p.sample(30).move.x).toBe(index === undefined ? 1 : 0);
+  }
+});

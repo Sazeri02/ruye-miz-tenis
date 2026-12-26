@@ -30,7 +30,8 @@ with sync_playwright() as pw:
     p.route("**/wasm/studio.mjs", lambda route: route.fulfill(content_type="text/javascript", body=observer))
     p.add_init_script("""
       window.pad = {index:0, id:'sample', connected:true, mapping:'standard', axes:[0,0,0,0], buttons:[]}
-      Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]})
+      window.idlePad = {...pad, id:'spare', axes:[0,0,0,0], buttons:[]}
+      Object.defineProperty(navigator, 'getGamepads', {value: () => pad.index ? [idlePad, pad] : [pad]})
     """)
     p.add_init_script("""window.gaps=[]; window.addEventListener("keyup", e=>{if(e.code==="Space") window.lift=e.timeStamp})""")
     # Optional test of dropped display frames. Keep input events and Wasm unmodified.
@@ -122,6 +123,8 @@ with sync_playwright() as pw:
     if getenv("CONTROLS_PAD"):
         p.reload()
         p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("pad.index = 1")
+        advance()
         p.evaluate("""() => {
           pad.axes = [0, 0, -1, -1]
           pad.buttons[5] = {pressed: true, value: 1}
