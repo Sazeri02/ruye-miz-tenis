@@ -1,3 +1,4 @@
+import { drawSelection } from './selection'
 import { series } from './series'
 import { headToHead } from './rival'
 import { bracket } from './bracket'
@@ -72,6 +73,7 @@ function record(state: Career) {
 export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (prepared?: PreparedAppearance) => CareerMatch) {
   // Keep the shared result dialog in control. This summary is in the document
   // layer and becomes interactive when the player returns to the court.
+  const selection = drawSelection(root.ownerDocument.defaultView)
   const summary = node('aside', '', 'tt-career-summary')
   summary.setAttribute('aria-label', 'Career result')
   summary.hidden = true
@@ -84,6 +86,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     const rank = 'Rank ' + pending.rank + (pending.rank === state.rank ? '' : ' → ' + state.rank)
     summary.replaceChildren()
     if (recorded) {
+      selection.forget()
       const event = calendar[result.week - 1]!
       const outcome = result.won ? 'Win' : 'Loss'
       summary.append(node('small', event.name + '  /  ' + result.round),
@@ -253,6 +256,12 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   let drawError = false
   let exploring = false
 
+  function returnToSchedule() {
+    selection.forget()
+    discardDraw()
+    render()
+    navActive()
+  }
   function discardDraw() {
     operation?.abort()
     operation = undefined
@@ -323,7 +332,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       if (operation && !appearance) {
         const status = node('p', 'Preparing the other tables…')
         status.setAttribute('role', 'status')
-        section.append(status, button('Cancel', () => { discardDraw(); render(); navActive() }, 'draw'))
+        section.append(status, button('Cancel', returnToSchedule, 'draw'))
         return
       }
       if (career.hasDraw && !appearance) {
@@ -355,6 +364,8 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       const launch = button('Play match', () => {
         try {
           const fixture = play(appearance)
+          if (appearance) selection.remember(state)
+          else selection.forget()
           pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
           desk.close()
         } catch {
@@ -365,7 +376,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       section.append(launch)
       if (prepareDraw && !state.round) {
         section.append(appearance
-          ? button('Return to schedule', () => { discardDraw(); render(); navActive() }, 'draw')
+          ? button('Return to schedule', returnToSchedule, 'draw')
           : button('Enter seeded draw', requestDraw, 'draw'))
       }
       return
@@ -420,7 +431,8 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   }
   const frame = bindNavigation(desk, summary)
   desk.showModal()
-  navActive()
+  if (prepareDraw && selection.shouldResume(career.state)) void requestDraw()
+  else navActive()
   return {
     frame,
     dispose() {

@@ -307,3 +307,7 @@ The fixture now offers the player's series record when the opponent has appeared
 ### Seeded opponents pass 7
 
 Opening three five-game encounters with the controller placed the first detail at y=567.86 on a 568-pixel screen and split an 18–20 game over two lines. Reveal the expanded series immediately and wrap whole game pairs. The repeated controller test put all three cards between y=257.86 and 560.06. All 15 score pairs fit without horizontal overflow and one further directional press reached Play match. Desktop restore and schedule change also passed, along with typecheck and 54 career tests. Next verify the UI against the newly integrated native match and both host return paths.
+
+### Seeded opponents pass 8
+
+On the integrated main 956c56e, a native quarterfinal against Lina Chen ended 11–3, 5–11, 8–11, 13–11, 11–6. A recovered semifinal against Omar Rafi showed all five game scores in the correct slots. However, before the first win the shared Leave fixture → Return to career route changed Lina Chen to scheduled rival Ines Valo. Remember the seeded selection in tab storage only after launch, then prepare the bracket from verified career data on return. The phone test now restores Lina Chen and leaves the journal byte-identical. Explicitly switching back to the schedule and reloading restores Ines Valo. Storage denial falls back to the scheduled fixture. Typecheck and 56 career tests passed. Next test score and player identity in the host's two result paths through the pause-menu entry.
