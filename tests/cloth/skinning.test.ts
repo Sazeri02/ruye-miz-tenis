@@ -247,3 +247,40 @@ it('keeps a sliding sleeve outside the sloped upper arm through stroke recovery'
   expect(gap).toBeGreaterThan(0.0002)
   studio.dispose!()
 })
+
+it.each([false, true])('supports hip blends without freezing the leg opening (blended=%s)', blended => {
+  const scene = new Scene()
+  const hips = new Bone(), thigh = new Bone()
+  hips.name = 'hips'
+  thigh.name = 'leftUpperLeg'
+  hips.add(thigh)
+  scene.add(hips)
+  const g = new CylinderGeometry(0.085, 0.092, 0.3, 24, 12, true)
+  const pos = g.getAttribute('position')
+  const ids = [], weights = []
+  for (let i = 0; i < pos.count; i++) {
+    const hip = blended ? Math.min(1, Math.max(0, 0.6 + pos.getY(i)*5)) : 1
+    ids.push(0, 1, 0, 0)
+    weights.push(hip, 1-hip, 0, 0)
+  }
+  g.setAttribute('skinIndex', new Uint16BufferAttribute(ids, 4))
+  g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+  const mesh = new SkinnedMesh(g)
+  mesh.name = 'shorts'
+  mesh.bind(new Skeleton([hips, thigh]))
+  scene.add(mesh)
+  const studio = createModule({ scene } as StudioContext)
+  studio.frame!({ tick: 0 } as Snapshot, 0, 0)
+  const p = mesh.geometry.getAttribute('position')
+  const fit = p.clone()
+  let hem = 0, blend = 0
+  for (let i = 1; i <= 100; i++) {
+    hips.position.x = 0.12*Math.sin(i*0.2)
+    studio.frame!({ tick: i*4 } as Snapshot, 1/60, 0)
+    hem = Math.max(hem, Math.abs(p.getX(300)-fit.getX(300)))
+    blend = Math.max(blend, Math.abs(p.getX(150)-pos.getX(150)))
+  }
+  expect(hem).toBeGreaterThan(0.003)
+  if (blended) expect(blend).toBeLessThan(1e-6)
+  studio.dispose!()
+})

@@ -256,3 +256,16 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     a free-moving lower edge, with 26.81 mm peak jersey displacement.
     The three bind-space stress configurations still had zero reversals.
     Build and 25 tests passed. One posed shorts reversal remains.
+
+20. Tapered extra relief and travel over the blended hip attachment.
+    The unblended lower leg still swings independently. Rigid single
+    hip bindings retain free lower edges. The posed 181-frame check
+    now shows zero reversals and no collapses across 695,040 triangle
+    samples, minimum area ratios 0.205 jersey and 0.127 shorts. The
+    same front and back views showed clean upper leg panels through
+    the crouch. All 27 tests and build passed. The eecdf19 local
+    composite with updated peers b2f6355 and 98148d9 passed 31 tests
+    and release. The entry check exceeded 12 seconds twice. With a
+    90-second diagnostic limit both screen sizes rendered and pause
+    and restart passed at ticks 608 and 135. No repository timeout
+    was changed. Next, repeat mobile posed checks at several rates.

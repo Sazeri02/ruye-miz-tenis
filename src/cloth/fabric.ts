@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Vector3, type Mesh } from 'three'
+import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from 'three'
 
 import { fitLimbs } from './thigh'
 import { trimConstraint } from './trim'
@@ -90,6 +90,26 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     relief[a/3] = Math.min(relief[a/3], detail)
     relief[b/3] = Math.min(relief[b/3], detail)
   }
+  // The leg panel is supported by the pelvis through a short blend
+  // region. Skinning already compresses this panel in a deep stance.
+  // Use the hip weight to taper both sculpted relief and extra motion.
+  const support = new Float32Array(count).fill(1)
+  if (kind === 'shorts' && wearer instanceof SkinnedMesh) {
+    const hip = wearer.skeleton.bones.findIndex(b => b.name === 'hips')
+    const { skinIndex, skinWeight } = geometry.attributes
+    let hasLegPanel = false
+    if (hip >= 0) for (let v = 0; v < particle.length; v++) {
+      let w = 0
+      for (let c = 0; c < 4; c++) {
+        if (skinIndex.getComponent(v,c) === hip) w += skinWeight.getComponent(v,c)
+      }
+      if (w < 0.1) hasLegPanel = true
+      const j = particle[v]
+      support[j] = Math.min(support[j], 1 - smooth(w / 0.55))
+    }
+    // Rigidly parented shorts still need a free lower edge.
+    if (!hasLegPanel) support.fill(1)
+  }
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
@@ -106,7 +126,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const t = (box.max.y - rest[i+1]) / height
     const theta = Math.atan2((rest[i+2] - center.z) / (box.max.z - center.z || 1),
       (rest[i] - center.x) / (box.max.x - center.x || 1))
-    weight[j] = smooth((t - 0.16) / 0.74)
+    weight[j] = support[j] * smooth((t - 0.16) / 0.74)
     // Curved pulling lines from the underarm, interrupted by areas of flat
     // cloth. Narrow ridges taper more quickly than the valleys beside them.
     const side = Math.cos(theta)
@@ -125,7 +145,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       crease[j] = taper * 0.007 * (0.5 + 0.5*slash)
       shear[j] = taper * 0.007 * (slash - backslash)
     }
-    const offset = spec.crease * relief[j] * smooth((t-0.08)*4) *
+    const offset = spec.crease * support[j] * relief[j] * smooth((t-0.08)*4) *
       (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
