@@ -40,8 +40,8 @@ try {
     const event = tour.current.event
     if (pair.players.some(p => p.id === tour.playerId)) throw Error('Expected rival pairing')
     const rows = []
-    for (const fault of ['drop', 'score', 'healthy']) {
-      let tick, first
+    for (const fault of ['drop', 'score', 'terminal', 'healthy']) {
+      let tick, first, concealed
       const run = nativeTable({
         reset(seed) {
           cpu.bind(wasm, seed ^ 12345, 'advanced', 0)
@@ -57,6 +57,11 @@ try {
             if (fault === 'drop') packet.events = events.filter(e => e.kind !== 'game')
           }
           if (fault === 'score' && tick === first + 1) state.score.reverse()
+          if (fault === 'terminal' && state.phase === 'match' && !concealed) {
+            concealed = true
+            state.phase = 'game'
+            packet.events = events.filter(e => e.kind !== 'match')
+          }
           return packet
         },
       }, { yieldControl: async () => {} })
@@ -73,11 +78,13 @@ try {
     return rows
   })
   console.log(JSON.stringify(observations))
-  const [drop, score] = observations
+  const [drop, score, terminal, healthy] = observations
   assert.equal(drop.tick, drop.first)
   assert.equal(drop.result, 'Missing game decision')
   assert.equal(score.tick, score.first + 1)
   assert.equal(score.result, 'Inconsistent game break')
+  assert.equal(terminal.result, 'Missing terminal event')
+  assert.equal(terminal.tick, healthy.tick)
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

@@ -95,7 +95,10 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
           }
         }
         if (matchAtTick) return games
-        if (state.phase === 'match') throw new Error('Missing terminal event')
+        if (state.phase === 'match' ||
+            (gameAtTick && (wins[0] * 2 > event.bestOf || wins[1] * 2 > event.bestOf))) {
+          throw new Error('Missing terminal event')
+        }
         // The native game counters change on the decision tick. Do not
         // consume a second rally or accept a later packet as its substitute.
         if (!gameAtTick && (wins[0] !== state.games[0] || wins[1] !== state.games[1])) {
