@@ -45,7 +45,17 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   drift.connect(depth).connect(bed.playbackRate)
   const bedGain = ctx.createGain()
   bedGain.gain.value = 0
-  bed.connect(bedGain).connect(channels.crowd)
+  const audience = ctx.createGain()
+  let audienceTarget = 1
+  function followAudience(level: number) {
+    if (level === audienceTarget) return
+    // A faster hush at service leaves the first contact clear. Let the
+    // murmur rise more gradually so adjacent strokes do not pump the mix.
+    const time = level < audienceTarget ? 0.12 : 0.29
+    audience.gain.setTargetAtTime(level, ctx.currentTime, time)
+    audienceTarget = level
+  }
+  bed.connect(bedGain).connect(audience).connect(channels.crowd)
 
   const buffers = new Map<string, AudioBuffer>()
   const voices = new Map<AudioBufferSourceNode, () => void>()
@@ -219,6 +229,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (disposed) return
     stopVoices()
     clock = new EventClock()
+    followAudience(1)
     if (!ready) return
     const ir = reverb.buffer
     reverb.disconnect()
@@ -238,11 +249,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       drift.stop()
     }
     stopVoices()
-    for (const node of [drift, depth, bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
 
-  function frame(tick: number) {
+  function frame(tick: number, level = 1) {
+    followAudience(level)
     clock.frame(tick, ctx.currentTime)
   }
 

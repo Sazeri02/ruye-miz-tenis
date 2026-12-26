@@ -92,7 +92,7 @@ export function createModule(ctx: StudioContext): AudioModule {
       const sink = active()
       if (sink) {
         court.step(state, sink.play)
-        sink.frame(tick)
+        sink.frame(tick, court.audienceLevel(state.phase))
       }
     },
     dispose() {

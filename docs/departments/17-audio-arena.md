@@ -26,3 +26,14 @@ loop seam is within 0.51 first-difference standard deviations. Mixed RMS
 is 0.00452 and absolute periodic correlation below 0.051 at both output
 rates. Integrated build, 32 tests and the keyboard exchange passed with a
 mono peak of −13.5 dBFS. Next connect the room level to live rally progress.
+
+## 3 · Audience follows the exchange
+
+A comparison against an idle room measured 0 dB change through the whole
+point. The V1 frame now passes the current phase and stroke count into a
+smoothed bed gain. At 48 kHz the same paired 5 s renders gave −5.35 dB
+after the initial hush, +2.55 dB at the end of a sustained rally and
+within 0.001 dB of the idle level after settling. The 33 tests include
+let, long-rally and ready levels. Listening to the keyboard point gave
+clear contact transients and a mono peak of −13.2 dBFS, without page
+errors. Next check reaction overlap when a new serve starts after 1 s.

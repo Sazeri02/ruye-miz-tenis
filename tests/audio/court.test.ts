@@ -200,3 +200,19 @@ it('preserves a four-stroke phase sequence across 240 possible presentation offs
     expect(maxDelay).toBeLessThan(0.048)
   }
 })
+
+it('quiets the murmur for service and lifts it only during a sustained exchange', () => {
+  const court = new Court()
+  court.event({ ...hit, kind: 'serve' }, state)
+  expect(court.audienceLevel('ready')).toBe(1)
+  expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+  for (let i = 1; i <= 20; i++) {
+    court.event({ ...hit, tick: i * 60 }, state)
+    if (i === 2) expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+    if (i === 7) expect(court.audienceLevel('rally')).toBeCloseTo(0.945)
+    if (i >= 12) expect(court.audienceLevel('rally')).toBeCloseTo(1.35)
+  }
+  court.event({ ...hit, kind: 'let', tick: 1210 }, state)
+  expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
+  expect(court.audienceLevel('point')).toBe(1)
+})

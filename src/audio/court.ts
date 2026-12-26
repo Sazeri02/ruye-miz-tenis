@@ -144,6 +144,14 @@ export class Court {
     return sound
   }
 
+  // Spectators quiet for service, then begin to stir during long points.
+  // This scales only the low spectator wash, never individual reactions.
+  audienceLevel(phase: Snapshot['phase']) {
+    if (phase !== 'rally') return 1
+    const t = clamp((this.rally - 2) / 10, 0, 1)
+    return 0.54 + 0.81 * t * t * (3 - 2 * t)
+  }
+
   stroke(tick: number) {
     this.feet[0].stroke(tick)
   }
