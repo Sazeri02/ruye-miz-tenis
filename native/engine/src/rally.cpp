@@ -144,7 +144,9 @@ void returns(Components& c, Snapshot& s) {
                     sign * prediction.velocity.z > 0) {
                     stroke.rise = prediction.velocity.y;
                     stroke.target = prediction.position;
-                    stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
+                    // A short ball can be taken over the playing surface.
+                    // Anatomical limits are applied by the reach solver.
+                    stroke.target.z = sign*std::clamp(sign*stroke.target.z, .79, 2.15);
                 }
             }
         }
@@ -170,7 +172,10 @@ void returns(Components& c, Snapshot& s) {
             // one dropping below the tape. Use the prediction at commit,
             // never a correction based on the ball after the swing starts.
             const double lift = std::clamp(2.25 - 2*stroke.rise, .15, 2.9);
-            target.y += dt*(.65 + shot.spin*1.8 + lift*low);
+            // Aim a little below the middle of the blade at low contact
+            // over the table. Leave room for a brush before impact.
+            const double nearTable = std::clamp((1.57-sign*stroke.target.z)/.18,0.,1.);
+            target.y += nearTable*std::max(0., .876-target.y) + dt*(.65 + shot.spin*1.8 + lift*low);
             // Close the face a little on strong, close-to-table drives.
             // Deeper contact positions need a more open face for clearance.
             const double reach = std::clamp((sign*stroke.target.z - 1.50)*.085
@@ -183,6 +188,8 @@ void returns(Components& c, Snapshot& s) {
 #ifdef TT_ENGINE_MOVEMENT
         target = biomech::reach(c.motion[side], player, side, target).closest;
 #endif
+        const double room = std::clamp((1.64-sign*target.z)/.18, 0.,1.);
+        target.y = std::max(target.y, .76 + .087*room);
         auto& p = player.paddle;
         const double x = target.x - p.x, y = target.y - p.y, z = target.z - p.z;
         const double length = std::sqrt(x*x + y*y + z*z);
@@ -190,7 +197,20 @@ void returns(Components& c, Snapshot& s) {
         const double k = length > limit ? limit/length : 1;
         p = {p.x + x*k, p.y + y*k, p.z + z*k};
         const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
-        const Quat rotation = side ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+        Quat rotation = side ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+        // Turn the wrist to keep the grip above a low over-table ball.
+        // Rotate about the blade normal, preserving the chosen face.
+        const double inside = std::min(sign*p.z, sign*target.z);
+        const double height = std::min(p.y, target.y);
+        const double extension = std::clamp((1.70-inside)/.30, 0., 1.);
+        const double lowGrip = std::clamp((1.03-height)/.10, 0., 1.);
+        // About 94 degrees at full extension. Use the same normalized
+        // blend as replay, avoiding platform-dependent sin/cos rounding.
+        constexpr Quat across{0, 0, .7311458297268958, .6822212072876136};
+        const auto roll = blend_rotation({}, across, extension*lowGrip);
+        const double u = roll.z, v = roll.w;
+        const auto q = rotation;
+        rotation = {q.x*v + q.y*u, q.y*v - q.x*u, q.z*v + q.w*u, q.w*v - q.z*u};
         player.rotation = blend_rotation(player.rotation, rotation, .25);
     }
 }

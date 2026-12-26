@@ -538,3 +538,21 @@ to 15 while other misses rose from 359 to 479, so the gain did not
 extend to every rally type. Parity passed at 2,400 frames and the
 three QA widths showed zero grip misses. Real Space served at 161,
 point 686. Next, test an over-table stroke with the palm clear.
+
+## Service cycle 9 — over-table clearance
+
+A 1.35 m minimum target depth stopped the receiver reaching a short
+ball. Reducing the minimum to 0.79 m and using the existing anatomical
+reach solver allowed all 35 short trials to be reached, but the grip
+centre dropped to 0.631 m. A hard post-step height correction caused
+a 95 mm jump and killed the upward brush. Instead, prepare the approach
+higher and roll the wrist around the face normal as the blade extends.
+A sin/cos version differed by 1.11e-16 across builds, so interpolate
+the wrist rotation using the engine's existing quaternion blend.
+
+In the mirrored low-ball fixture the old minimum hand / blade heights
+were 0.575 / 0.705 m. Both builds now report 0.833 / 0.847 m across
+2,160 samples and at most 35.42 mm travel per tick. Release parity
+returned to zero error on 2,400 frames. QA grip passed all widths.
+Space served at 177, point 704. Next, blend a light short service
+into the regular drive and check both bounces on the receiving end.
