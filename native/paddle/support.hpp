@@ -66,8 +66,8 @@ public:
             return false;
         }
         // Alternating impacts can converge to sustained contact. Require
-        // two successive contractions of at least one third for the same actor and support normal.
-        if (player!=previous_ || gap>=previousGap_*(2./3)) shrinking_=0;
+        // two successive contractions of at least one quarter for the same actor and support normal.
+        if (player!=previous_ || gap>=previousGap_*.75) shrinking_=0;
         else if (shrinking_<3) ++shrinking_;
         previous_=player;
         previousGap_=gap;
