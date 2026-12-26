@@ -133,3 +133,41 @@ The production gameplay overlay at 643a41b completed a full match through Space 
 #### Reproduction
 
 After `npm run release`, run `node tests/career/desk.mjs` and `node tests/career/controller.mjs`. With the gameplay engine present, run `node tests/career/live.mjs` for the full host or `node tests/career/continue.mjs` and `node tests/career/wasm.mjs` for accelerated scoring. Set CHROME to the Chromium executable. Only the optional capture flag writes images locally. Next, check the opt-in experience against further merged modules and make training and rank forecasts available during planning.
+
+## Season planning · Pass 1
+
+At a53acd5 Calendar showed a maximum event award without explaining what each earlier finish would earn. Added Rank forecast for the active event, including aging points, the rolling total and only the remaining reachable finishes. No progression is committed by opening it.
+
+The 390×844 Chromium 3D inspection showed all eight stops when collapsed. Expanded at the first River Open, all four rows were visible, from 10 points and rank 99 for the quarterfinal to 80 and rank 92 for the title. The remaining stops scroll beneath. The career suite passed 32/32, including 96 finish comparisons against the reducer across three seasons. Next, make drill order and recovery transparent before committing sessions.
+
+### Planning pass 2
+
+Direct training previously spent a session before the user could compare two-drill sequences. Added Plan sessions, with reversible drill selection, projected permanent and match ratings, and an atomic trainPlan operation. Individual drill controls remain unchanged. The first typecheck found that runtime array validation had widened the session type. Fixed it and reran the build.
+
+The production build and 33 career tests passed. An invalid second drill left both sessions and the exported save unchanged. A valid sequence emitted one change and left the prior checkpoint intact. In Chromium at 390×844, Rest then Power projected 74 energy and 57 power against Power then Rest at 100 energy and 58 power. Both previews fit above the action row. Lower ratings were still presented in green and the reason for the change was missing. Next, show the reason for any penalty and the effect of swapping order.
+
+### Planning pass 3
+
+The preview previously used the same green for a loss and a gain. Added signed deltas, distinct warning tones, intermediate energy values and a reason for fatigue and form changes. Swap order appears only for a different legal sequence and shows its final energy before activation.
+
+The production build and 34 career tests passed after correcting the energy path argument in the recursive preview. Across four starting energy levels, all legal plans satisfied match rating + fatigue + lost form = trained rating for all four skills. The 390×844 WebGL scene showed three amber −1 deltas at 74 energy, with a clear warning. Swapping drills removed the losses and increased the Power gain from +2 to +3. The hidden Swap control may still consume directional navigation. Next, test keyboard-only and gamepad-only interaction before and after toggling it.
+
+### Planning pass 4
+
+Reproduced directional focus getting stuck on Next drill for session 2. The arrow handler still considered a hidden Swap button. Filtered hidden ancestors, focused the first enabled control, and made Escape return without spending sessions. An early sticky footer obscured the fatigue warning at 360×640. Removed it and condensed the editor heading for shorter displays.
+
+The updated production keyboard test passed cancel via Escape and via button, swap, commit and reload. A browser hit test confirmed the fatigue warning receives input at its center and the rendered 360×640 arena showed all four rows plus both buttons. Synthetic controller navigation reached Cancel with Swap hidden, preserved both sessions and completed setup through launch. Next, verify rolling year-on-year ranking scenarios and make points at risk easy to see.
+
+### Planning pass 5
+
+A positive event award previously concealed an overall ranking loss when old points expired. Forecasts now include net points and rank movement. Returning players see the previous finish, opponent and minimum round needed to protect their rank. The post-match summary distinguishes the award from the change in the rolling total.
+
+The full production build and 159 tests passed with one skip. An additional 64 reachable results across two seasons agreed with the forecasted net points and rank movements. In Chromium, restoring a synthetic season of eight titles into the visible file picker gave 960 points. A quarterfinal exit yielded +10, net −70, total 890 and rank 2. Reaching the semifinal retained rank 1. All five columns fit at 360×640. This tests aging using a synthetic history, with no claim of winning those fixtures through live play. Next, exercise the complete strategy and scoring path against the latest gameplay modules and handle low-energy plans that restrict the second drill.
+
+### Planning pass 6
+
+Changing the first session could silently replace an unaffordable second drill. The editor now states which drill changed, when rest is required and what energy remains. Unavailable direct drills show the required energy or peak form. A synthetic two-event history exercised the visible restore control in Chromium. The 390×844 arena view displayed 32 → 6 → 42 energy, a 26-energy requirement for Power and a seven-point fatigue cost. Cancel preserved both sessions, and a single remaining session at six energy correctly allowed only rest.
+
+The production build and 159 tests passed with one skip. Reproduce with `node tests/career/planning.mjs`, `node tests/career/controller.mjs` and `node tests/career/defense.mjs`. The last uses deterministic test histories to check year-two ranking and restricted drills. The full-length `node tests/career/live.mjs` now goes through Plan sessions, Swap order and Use plan before playing the match. Next, verify optional tournament integration in a full gameplay build.
+
+The full-length check passed on a disposable copy of cf14115 with these changes plus native engine eb70eca, native AI d25878e and tournament 7c3eb48. With keyboard serves and no attempted returns, the host reported 0–3, and career recorded 1–11, 0–11 and 2–11. Continue career reopened the opponent record. No score injection, time changes or second engine were used in that check.

@@ -282,3 +282,25 @@ it('round trips a century of careers with mixed exits and complete game scores',
   expect(exportCareer(restored)).toBe(backup)
   expect(restored.state).toEqual(save.state)
 })
+
+it('commits both sessions to one checkpoint or rejects the entire preview', () => {
+  const store = memory()
+  const ctx = { root: new EventTarget() } as StudioContext
+  const career = createModule(ctx, store)
+  career.start(player)
+  const before = career.backup()
+  let changes = 0
+  ctx.root.addEventListener('careerchange', () => changes++)
+  expect(() => career.trainPlan(['power'])).toThrow()
+  expect(() => career.trainPlan(['power', 'invalid' as never])).toThrow()
+  expect(() => career.trainPlan(['power', undefined as never])).toThrow()
+  expect(career.backup()).toEqual(before)
+  expect(changes).toBe(0)
+  career.trainPlan(['power', 'rest'])
+  expect(changes).toBe(1)
+  expect(career.state).toEqual(prepare(prepare(fresh(), 'power'), 'rest'))
+  expect(loadCareer(store).save?.state).toEqual(career.state)
+  expect([...store.slots.values()]).toContain(before)
+  expect(() => career.trainPlan([])).toThrow()
+  expect(changes).toBe(1)
+})

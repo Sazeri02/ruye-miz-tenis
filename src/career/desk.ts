@@ -4,18 +4,8 @@ import type { Attributes, Award, Career, Hand, Practice, Style } from './progres
 import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, className?: string) {
-  const el = document.createElement(tag)
-  if (text) el.textContent = text
-  if (className) el.className = className
-  return el
-}
-function button(label: string, action: () => void, className = '') {
-  const control = node('button', label, className)
-  control.type = 'button'
-  control.onclick = action
-  return control
-}
+import { button, node } from './elements'
+import { rankPreview, sessionEditor } from './strategy'
 
 function ratings(attributes: Attributes, permanent = attributes) {
   const skills = node('div', '', 'skills')
@@ -77,7 +67,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   const summary = node('aside', '', 'tt-career-summary')
   summary.setAttribute('aria-label', 'Career result')
   summary.hidden = true
-  let pending: { id: string, rank: number } | undefined
+  let pending: { id: string, rank: number, points: number } | undefined
   function afterMatch() {
     const state = career.state
     if (!pending || career.active || !state) return
@@ -93,6 +83,11 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
       if (result.card) summary.append(node('span', result.card.map(pair => pair.join('–')).join('  ·  ')))
       const reward = result.points ? result.points + ' event points' : 'Advanced to ' + nextMatch(state)?.round
       summary.append(node('span', reward + '  ·  ' + rank))
+      const change = rankingPoints(state) - pending.points
+      if (result.points && change !== result.points) {
+        const net = change > 0 ? '+' + change : String(change)
+        summary.append(node('span', 'Ranking points ' + net + ' after ' + (result.points - change) + ' expired'))
+      }
     } else {
       summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
     }
@@ -228,6 +223,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   }
   const pages = ['Play', 'Calendar', 'Record'] as const
   let page: typeof pages[number] = 'Play'
+  let planning = false
   function render() {
     const state = career.state
     if (!state) return profile()
@@ -244,6 +240,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     for (const name of pages) {
       const item = button(name, () => {
         page = name
+        planning = false
         render()
         navActive()
       })
@@ -252,7 +249,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     }
     section.append(line, nav, storageNotice())
     desk.scrollTop = 0
-    if (page === 'Calendar') return section.append(schedule(state))
+    if (page === 'Calendar') return section.append(rankPreview(state), schedule(state))
     if (page === 'Record') {
       section.append(record(state))
       if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
@@ -269,10 +266,21 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
       const launch = button('Play match', () => {
         const fixture = career.beginMatch()
-        pending = { id: fixture.id, rank: state.rank }
+        pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
         desk.close()
       }, 'primary')
       section.append(launch)
+      return
+    }
+    if (planning) {
+      const editor = sessionEditor(state, sessions => {
+        if (sessions && career.state === state) career.trainPlan(sessions)
+        planning = false
+        render()
+        navActive()
+      })
+      section.append(editor)
+      editor.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus({ preventScroll: true })
       return
     }
     const info = node('div', '', 'meta')
@@ -291,16 +299,27 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
           matchAttributes(state)[practice] + ' → ' + matchAttributes(result)[practice]
         drill.append(node('span', rating))
         drill.append(node('span', String(result.energy), result.energy < 75 ? 'low' : ''))
-      } catch { drill.disabled = true }
+      } catch {
+        drill.disabled = true
+        const low = state.energy < trainingCost[practice]
+        drill.append(node('span', low ? 'Need ' + trainingCost[practice] : 'At peak'), node('span', '—'))
+      }
       section.append(drill)
     }
+    section.append(button('Plan sessions', () => { planning = true; render() }, 'plan'))
     section.append(node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
   }
   desk.append(node('style', styles), section)
   root.append(desk, summary)
   root.addEventListener('careerchange', afterMatch)
   render()
-  desk.oncancel = e => e.preventDefault()
+  desk.oncancel = e => {
+    e.preventDefault()
+    if (!planning) return
+    planning = false
+    render()
+    section.querySelector<HTMLElement>('button.plan')?.focus()
+  }
   const frame = bindNavigation(desk, summary)
   desk.showModal()
   navActive()

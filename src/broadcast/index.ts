@@ -1,3 +1,4 @@
+import { Vector3, type Object3D } from 'three'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
@@ -21,6 +22,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   const plan = planReplay(segment.first, impact, segment.last, hit.speed)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
+  const finish = replayPose(clip.sample(plan.end)!).ball.position
   return {
     ...plan,
     frame(elapsed: number) {
@@ -30,12 +32,61 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
       const ball = state.ball.position
       const cue: CameraCue = {
         shot: edit.shot, halfSpan: plan.halfSpan, athletes: state.players,
-        impact: centre, ball, relativeTime: edit.sourceTime - impact,
+        impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
       return { ...sample, state, cue, done: edit.done, ball }
     },
   }
 }
+
+/** Cut to the last recorded blade contact of the completed rally. The
+ * outcome remains an authoritative engine event, even for a missed return.
+ * Pass the complete event list for the recorded interval. */
+export function createPointReplay(history: ReplayBuffer<Snapshot>, events: readonly StudioEvent[], point: StudioEvent) {
+  if (point.kind !== 'point') return
+  const decision = history.segmentAt(point.tick / HZ, () => false)?.frame
+  if (!decision || decision.tick !== point.tick || decision.phase === 'ready' || decision.phase === 'rally') return
+  const rally = history.segmentAt((point.tick - 1) / HZ, adjacentPoses)
+  if (!rally || rally.frame.phase !== 'rally' || rally.frame.tick !== point.tick - 1) return
+  let hit: StudioEvent | undefined
+  for (const event of events) {
+    if (event.kind === 'paddle' && event.tick < point.tick && (!hit || event.tick > hit.tick)) hit = event
+  }
+  if (!hit || hit.tick / HZ < rally.first - 1e-8) return
+  const clip = createReplay(history, hit)
+  if (clip) return { ...clip, impactTick: hit.tick }
+}
+
+/** read(tick, 1) must decode a fresh packet from the native replay cursor.
+ * No recorded event is published to gameplay, audio or statistics. */
+export type ReadReplay = (tick: number, alpha: 1) => {
+  state: Snapshot
+  events: readonly StudioEvent[]
+} | undefined | null
+
+/** Pull a bounded, chronological section of the native ring only on request.
+ * The host passes the oldest retained tick or the beginning of an isolated
+ * rally. Don't use an earlier decision if the engine has reset or wrapped. */
+export function createReviewReplay(read: ReadReplay, oldest: number, point: StudioEvent) {
+  if (point.kind !== 'point' || !Number.isSafeInteger(point.tick) || point.tick > 0xffffffff ||
+      !Number.isSafeInteger(oldest) || oldest < 0 || oldest >= point.tick) return
+  const first = Math.max(oldest, point.tick - 4 * HZ)
+  const history = new ReplayBuffer<Snapshot>(point.tick - first + 1, state => state)
+  const events: StudioEvent[] = []
+  for (let tick = first; tick <= point.tick; ++tick) {
+    const packet = read(tick, 1)
+    if (!packet || packet.state.tick !== tick) return
+    history.record(tick / HZ, packet.state)
+    for (const event of packet.events) {
+      if (event.tick === tick && (event.kind === 'paddle' || event.kind === 'point')) events.push(event)
+    }
+  }
+  if (!events.some(e => e.kind === 'point' && e.tick === point.tick && e.side === point.side)) return
+  return createPointReplay(history, events, point)
+}
+
+export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>
+export type Playback = { clip: ReplayClip; elapsed: number; heldTick: number }
 
 /**
  * Keep the master angle through gameplay. A point event arms a delayed
@@ -50,15 +101,46 @@ export const createModule = ((ctx: StudioContext) => {
   let safe: Insets | undefined
   let aspect = ctx.camera.aspect
   let winner: Side | undefined
+  let head: Object3D | undefined
+  const face = new Vector3()
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
   const wide: Extract<CameraCue, { shot: 'wide' | 'sideline' }> = { shot: 'wide' }
 
+  let selected: ReturnType<ReplayClip['frame']> | undefined
+
+  // The host owns the replay clock and freezes the native game. Select
+  // once before rendering scene layers. Keep HUD/score on the live state.
+  function selectFrame(live: Snapshot, playback?: Playback) {
+    selected = undefined
+    if (playback && live.tick === playback.heldTick &&
+        (live.phase === 'point' || live.phase === 'game' || live.phase === 'match') &&
+        playback.elapsed >= 0 && playback.elapsed < playback.clip.duration) {
+      selected = playback.clip.frame(playback.elapsed)
+    }
+    return selected?.state ?? live
+  }
+
   function frame(state: Snapshot) {
+    const edit = selected
+    selected = undefined
+    if (edit && state === edit.state) {
+      winner = undefined
+      head = undefined
+      shot = edit.cue.shot
+      if ('impact' in edit.cue) edit.cue.score = overlay.rect
+      rig.frame(edit.cue, aspect, safe)
+      return
+    }
     const live = state.phase === 'ready' || state.phase === 'rally'
-    if (live || state.tick < lastTick) winner = undefined
-    wide.shot = view === 'broadcast' && aspect >= 1.35 ? 'sideline' : 'wide'
+    if (live || state.tick < lastTick) {
+      winner = undefined
+      head = undefined
+    }
+    // Small browser toolbar resizes must not cut back and forth mid-rally.
+    const threshold = wide.shot === 'sideline' ? 1.10 : 1.15
+    wide.shot = view === 'broadcast' && aspect >= threshold ? 'sideline' : 'wide'
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
     wide.score = overlay.rect
@@ -74,7 +156,15 @@ export const createModule = ((ctx: StudioContext) => {
         shot: 'player', player: state.players[0].position, opponent: state.players[1].position, dt: wide.dt,
       }
     } else if (winner !== undefined && elapsed >= hold) {
-      cue = { shot: 'reaction', player: state.players[winner].position, elapsed: elapsed - hold }
+      const player = state.players[winner].position
+      const anchor = head?.getWorldPosition(face)
+      const panel = overlay.rect
+      const nearPanel = panel && panel.bottom < 0.5 && panel.right > (winner ? 0.47 : 0.31)
+      cue = {
+        shot: 'reaction', player, elapsed: elapsed - hold,
+        titleBottom: Math.max(overlay.titleBottom, nearPanel ? panel.bottom : 0),
+        head: anchor && anchor.y > player.y + 0.8 && anchor.y < player.y + 2.2 ? anchor : undefined,
+      }
     }
     shot = cue.shot
     rig.frame(cue, aspect, safe)
@@ -82,6 +172,7 @@ export const createModule = ((ctx: StudioContext) => {
 
   const module = {
     get shot() { return shot },
+    selectFrame,
     setView(value: View) { view = value },
     setInsets(value?: Insets) { safe = value },
     dispose: overlay.dispose,
@@ -93,6 +184,9 @@ export const createModule = ((ctx: StudioContext) => {
       if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
         if (winner === undefined) pointTick = event.tick
         winner = event.side
+        // The optional animated rig updates before this module. Without it
+        // retain the static torso framing used by calibration and tests.
+        head = ctx.scene?.getObjectByName('studio.animation.' + winner)?.getObjectByName('Head')
       }
     },
     frame,
