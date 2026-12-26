@@ -733,3 +733,8 @@ No real-world data or raw gameplay logs are needed for the fixtures.
 
 The baseline exhausted 16 events in 242 of 28,800 opposed net trials. Engage the paddle support reaction only after a committed court contact.
 Zero net failures, one of seven historical WASM stalls recovered. Table pressure still stalled 1,760 times.
+
+## Pressure cycle 2 — Resolve repeated blade and surface impacts independently of the packet limit
+
+A narrowing table gap could generate more impacts than packet slots. Separate the integration budget from published alternating contact pairs.
+All 57,600 standard paths resolved. Seven rejected ticks replayed successfully in WASM. Inspect smaller gaps.
