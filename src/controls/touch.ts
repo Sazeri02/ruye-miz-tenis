@@ -240,6 +240,12 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       const disabled = !allowed(shot);
       button.setAttribute('aria-disabled', String(disabled));
       button.tabIndex = disabled ? -1 : 0;
+      // A finger still resting on a tap-mode service must not occupy
+      // the shot channel after the toss. Retain movement, trim and tap aim.
+      if (disabled && held === button) {
+        input.cancel('touch');
+        resetShot();
+      }
       // A retired shot must not keep consuming WASD during the next phase.
       if (disabled && doc.activeElement === button) button.blur();
     }

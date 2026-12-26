@@ -274,6 +274,40 @@ with sync_playwright() as pw:
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 1")
     page.keyboard.up("d")
     expect(out).to_have_text("3 strokes")
+    # Keep a movement finger and a serving finger down across the toss.
+    page.goto(fixture + "?press")
+    page.locator("select").select_option("ready")
+    expect_available_shots("Serve")
+    page.get_by_role("button", name="Topspin").tap()
+    page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
+
+    def finger(control, idx):
+        box = control.bounding_box()
+        return {"x": box["x"] + 8, "y": box["y"] + box["height"]/2, "id": idx}
+
+    moving = finger(page.get_by_label("Drag to move"), 1)
+    tossing = finger(service, 2)
+    returning = finger(page.get_by_role("button", name="Drive"), 3)
+    touch("Start", [moving])
+    touch("Start", [moving, tossing])
+    expect(out).to_have_text("1 strokes")
+    page.evaluate("document.querySelector('select').value = 'rally'")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
+    expect(page.locator(".tt-touch-held")).to_have_count(0)
+    live = json.loads(page.locator("pre").inner_text())
+    assert live["moveX"] < -.5 and live["aimX"] < -.7 and live["spin"] == .4, live
+    touch("Start", [moving, tossing, returning])
+    # Lift after the tap. Some browsers throttle interval callbacks during
+    # an ongoing three-finger hold, even when pointerdown was dispatched.
+    expect(page.locator(".tt-touch-held")).to_have_text("Drive")
+    touch("End", [])
+    expect(page.locator(".tt-touch-held")).to_have_count(0)
+    expect(out).to_have_text("2 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    assert last["swing"] and last["aimX"] < -.7, last
+    assert abs(last["spin"] - .66) < .00001, last
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
+    print("Three-finger tap retained spin and aim", last)
     page.goto(fixture + "?never")
     page.wait_for_function("document.querySelector('pre').textContent.length > 0")
     expect(panel).to_have_count(0)
