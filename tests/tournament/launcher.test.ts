@@ -433,3 +433,9 @@ test('a menu cannot reverse competitor identity or change the bound fixture ID',
   menu.leave()
   expect(calls.at(-1)).toBe('pause')
 })
+
+test('a custom table cannot be silently mixed with a second native worker', () => {
+  const { root, actions } = setup()
+  expect(() => localSession(root, actions, { storage: memory(), workerCount: 2 })).toThrow('independent')
+  expect(() => openTournament(root, actions, { storage: memory(), workerCount: 2 })).not.toThrow()
+})

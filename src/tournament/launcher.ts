@@ -137,6 +137,8 @@ export interface SessionOptions {
   storage?: TourStorage
   key?: string
   otherTable?: OtherTable
+  /** Opt in to two native background workers on hosts with spare CPU budget. */
+  workerCount?: 1 | 2
 }
 
 // A menu may be mounted more than once on the same observer. Reserve the
@@ -163,7 +165,14 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let playing: AbortController | null = null
   let disposed = false
   let pending: AbortController | null = null
+  if (options.workerCount !== undefined && options.workerCount !== 1 && options.workerCount !== 2) {
+    throw new RangeError('Expected one or two native workers')
+  }
+  if (options.otherTable && options.workerCount === 2) {
+    throw new Error('Provide independent resolvers to advanceToPlayer for a custom pair')
+  }
   const worker = options.otherTable ? null : createWorkerTable()
+  const second = options.workerCount === 2 ? createWorkerTable() : null
   let verified = !worker
   const resolve = options.otherTable ?? worker!.run
   function notify() {
@@ -247,7 +256,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (!tour) throw new Error('No tournament in progress')
       checkpoint() // Recheck storage after worker initialization.
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
-        signal: operation.signal,
+        signal: operation.signal, secondTable: second?.run,
         onRecorded() { checkpoint(); notify() },
       })
       operation.signal.throwIfAborted()
@@ -298,6 +307,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     observer!.lifetime.removeEventListener('abort', dispose)
     leave()
     worker?.dispose()
+    second?.dispose()
   }
   observer.lifetime.addEventListener('abort', dispose, { once: true })
 

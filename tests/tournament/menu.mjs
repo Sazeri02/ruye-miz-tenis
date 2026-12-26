@@ -79,7 +79,19 @@ try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
   const errors = []
   const variation = process.argv.includes('--variation')
-  await page.addInitScript(enabled => { window.variation = enabled }, variation)
+  const parallel = process.argv.includes('--parallel')
+  let peak = 0
+  const workers = new Set()
+  page.on('worker', worker => {
+    if (!worker.url().includes('table.worker')) return
+    workers.add(worker)
+    worker.on('close', () => workers.delete(worker))
+    peak = Math.max(peak, workers.size)
+  })
+  await page.addInitScript(({ variation, parallel }) => {
+    window.variation = variation
+    window.tournamentOptions = { workerCount: parallel ? 2 : 1 }
+  }, { variation, parallel })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.menuActions && Number(document.querySelector('canvas')?.dataset.tick) > 100)
@@ -88,7 +100,7 @@ try {
   const capability = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
-    const session = window.session = openTournament(root, window.menuActions)
+    const session = window.session = openTournament(root, window.menuActions, window.tournamentOptions)
     const first = session.checkHost()
     if (session.phase !== 'preparing') throw Error('Unavailable host gate')
     const duplicate = session.start('Too early').catch(e => e.message)
@@ -177,7 +189,7 @@ try {
   assert.deepEqual(cancelled, ['AbortError', 'ready', null, 'true'])
   const resumed = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')
-    const options = sessionStorage.getItem('calibration') ? { otherTable() { throw Error('Calibration') } } : {}
+    const options = sessionStorage.getItem('calibration') ? { otherTable() { throw Error('Calibration') } } : window.tournamentOptions
     window.session = openTournament(document.getElementById('app'), window.menuActions, options)
     return window.session.resume()
   })
@@ -254,7 +266,7 @@ try {
       await page.waitForFunction(() => !!window.menuActions)
       const next = await page.evaluate(async ({ saved, phase, last }) => {
         const { openTournament } = await import('/src/tournament/index.ts')
-        const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
+        const session = window.session = openTournament(document.getElementById('app'), window.menuActions, window.tournamentOptions)
         if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
         if (JSON.stringify(session.lastResult) !== JSON.stringify(last)) throw Error('Score lost on reload')
         if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
@@ -346,6 +358,10 @@ try {
     return check.then(() => 'unexpected startup', error => error.name)
   })
   assert.equal(teardown, 'AbortError')
+  if (parallel) {
+    console.log('Peak table workers', peak)
+    assert.ok(peak >= 2)
+  }
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
 } finally {
