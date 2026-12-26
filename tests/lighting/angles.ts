@@ -151,6 +151,10 @@ function inspectBlade(z: number, lift: number, angle: number) {
   camera.updateProjectionMatrix()
   presenter.present()
   gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-  return [patchLuma(new Vector3(0.15, top, 1.19)), patchLuma(new Vector3(0.15, top, 1.43))]
+  const { leftHand, rightHand } = actors.athletes[0].bones
+  const open = new Vector3(0, -0.068, 0.002).applyMatrix4(leftHand.matrixWorld)
+  const grip = new Vector3(-0.008, 0, 0).applyMatrix4(rightHand.matrixWorld)
+  return [patchLuma(new Vector3(0.15, top, 1.19)), patchLuma(new Vector3(0.15, top, 1.43)),
+    patchLuma(new Vector3(grip.x, top, grip.z)), patchLuma(new Vector3(open.x, top, open.z))]
 }
 Object.assign(window, { inspectBlade })

@@ -29,6 +29,10 @@ try {
   }
   const [[near], [tilt], [high], [clear]] = readings
   assert(near + 6 < tilt && tilt + 4 < high && high < clear)
+  // In the tilted pose the grip overlaps its projected patch. Only
+  // compare uncovered table pixels in the two horizontal poses.
+  assert(readings[0][2] + 10 < readings[2][2], 'missing grip shadow')
+  assert(readings[0][3] + 8 < readings[2][3], 'missing palm shadow')
   const outside = readings.map(pair => pair[1])
   assert(Math.max(...outside) - Math.min(...outside) <= 2)
   assert.deepEqual(errors, [])

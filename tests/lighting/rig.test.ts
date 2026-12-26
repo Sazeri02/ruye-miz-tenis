@@ -82,7 +82,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 90 : 66)
+    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 114 : 90)
     rig.dispose!()
   }
 })
@@ -587,4 +587,43 @@ it('projects the blade independently of the player roots and attenuates mapped c
   p.paddle.y = 0.72
   blade.sample(p, 1, false)
   expect(p1.w).toBe(0)
+})
+
+it('samples both hands after posing and drops buried, out-of-bounds or hidden contacts', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const open = new Bone()
+  const grip = new Bone()
+  open.name = 'leftHand'
+  grip.name = 'rightHand'
+  open.position.set(0.1, TABLE.height + 0.09, 1.2)
+  open.rotation.x = -Math.PI / 2
+  grip.position.set(0.22, TABLE.height + 0.06, 1.32)
+  actor.add(open, grip)
+  scene.add(actor)
+  const contacts = soleContacts()
+  function sample(mapped = false) {
+    scene.updateMatrixWorld()
+    contacts.sample(scene, mapped)
+  }
+  sample()
+  const [left, right] = contacts.palms
+  expect(left.y).toBeCloseTo(1.268)
+  expect(right.x).toBeCloseTo(0.212)
+  expect(left.w).toBeGreaterThan(0.12)
+  const strength = right.w
+  sample(true)
+  expect(right.w).toBeGreaterThan(0)
+  expect(right.w).toBeLessThan(strength)
+  open.position.y = 0.64
+  grip.position.z = 1.68
+  sample()
+  expect(left.w + right.w).toBe(0)
+  grip.position.z = 1.3
+  sample()
+  expect(right.w).toBeGreaterThan(0)
+  actor.visible = false
+  sample()
+  expect(right.w).toBe(0)
 })

@@ -1,11 +1,15 @@
 import { height, railX } from './ceiling'
-import { Bone, type Object3D, Vector3, Vector4 } from 'three'
+import { TABLE } from '../contracts'
+import { Bone, MathUtils, type Object3D, Vector3, Vector4 } from 'three'
 
 // Optional character adapter. Read final world transforms after pose retargeting.
 // Keep the root-based contact when the character department is absent.
 export function soleContacts() {
   const soles = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const bodies = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
+  const hands: (Bone | undefined)[] = []
+  const palms = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
+  const axes = Array.from({ length: 4 }, () => new Vector4())
   const joints: (Bone | undefined)[] = []
   const feet: (Bone | undefined)[] = []
   const point = new Vector3()
@@ -13,6 +17,31 @@ export function soleContacts() {
   const pivot = new Float32Array(4)
   const roots: (Object3D | undefined)[] = []
   let childCount = -1
+
+  // Grip origin and palm offsets follow the character bind pose. A hand
+  // hangs about its own long axis and does not follow the blade normal.
+  function handContact(i: number, mapped: boolean) {
+    const bone = hands[i]
+    const patch = palms[i]
+    patch.set(0, 0, 0, 0)
+    if (!bone?.parent || !roots[i >> 1]?.visible) return
+    const grip = i % 2 === 1
+    if (grip) point.set(-0.008, 0, 0)
+    else point.set(0, -0.068, 0.002)
+    point.applyMatrix4(bone.matrixWorld)
+    const gap = point.y - TABLE.height
+    if (gap <= 0 || gap > 0.34) return
+    const radius = (grip ? 0.08 : 0.109) + 0.4 * gap
+    if (Math.abs(point.x) >= TABLE.width / 2 + radius || Math.abs(point.z) >= TABLE.length / 2 + radius) return
+    forward.setFromMatrixColumn(bone.matrixWorld, 1)
+    const span = Math.hypot(forward.x, forward.z)
+    const minor = radius - (grip ? 0.016 : 0.04) * Math.min(1, span)
+    const x = span > 1e-5 ? forward.x / span : 1
+    const z = span > 1e-5 ? forward.z / span : 0
+    axes[i].set(x / radius, z / radius, -z / minor, x / minor)
+    const fade = MathUtils.smoothstep(gap, 0, 0.026) * (1 - MathUtils.smoothstep(gap, 0.17, 0.34))
+    patch.set(point.x, point.z, radius, (mapped ? 0.26 : 0.48) * fade / (1 + 10 * gap + 72 * gap * gap))
+  }
 
   function sample(scene: Object3D, mapped = false) {
     if (childCount !== scene.children.length ||
@@ -22,6 +51,8 @@ export function soleContacts() {
         const root = scene.children.find(item => item.name === 'athlete-' + side)
         roots[side] = root
         for (let j = 0; j < 2; j++) {
+          const hand = root?.getObjectByName(j ? 'rightHand' : 'leftHand')
+          hands[2 * side + j] = hand instanceof Bone ? hand : undefined
           const joint = root?.getObjectByName(j ? 'rightFoot' : 'leftFoot')
           const body = root?.getObjectByName(j ? 'chest' : 'hips')
           joints[2 * side + j] = body instanceof Bone ? body : undefined
@@ -30,6 +61,7 @@ export function soleContacts() {
       }
     }
     for (let i = 0; i < 4; i++) {
+      handContact(i, mapped)
       if (!mapped) {
         // Project two overlapping lobes from the key through posed torso
         // joints. The footprint widens with distance from the floor.
@@ -64,5 +96,5 @@ export function soleContacts() {
       soles[i].set(point.x, point.z, forward.x, forward.z)
     }
   }
-  return { soles, pivot, bodies, sample }
+  return { soles, pivot, bodies, palms, axes, sample }
 }
