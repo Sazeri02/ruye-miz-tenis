@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Box3, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
+import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/arena'
-import { TABLE, type StudioContext } from '../../src/contracts'
+import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 
 function mount(clientWidth = 1280) {
   const scene = new Scene()
@@ -102,6 +102,35 @@ describe('tournament venue', () => {
     }
     expect(cost(desktop)).toBeLessThan(250000)
     expect(cost(phone)).toBeLessThan(cost(desktop) * 0.71)
+  })
+
+  it('updates the real score indicators once per change and supports rollback', () => {
+    const { arena, batch, bounds } = mount()
+    const digits = batch('score-digits')
+    expect(bounds('score-digits').max.x).toBeLessThan(-3.5)
+    expect(batch('camera-platforms').count).toBe(2)
+    function lit() {
+      const color = new Color()
+      return Array.from({ length: 4 }, (_, i) => {
+        let sum = 0
+        for (let j = 0; j < 7; j++) {
+          digits.getColorAt(7 * i + j, color)
+          if (color.r > 0.1) sum++
+        }
+        return sum
+      })
+    }
+    const set = (a: number, b: number) => arena.frame!({ score: [a, b] } as Snapshot, 1 / 60, 0)
+    expect(lit()).toEqual([0, 6, 0, 6])
+    set(10, 8)
+    expect(lit()).toEqual([2, 6, 0, 7])
+    const version = digits.instanceColor!.version
+    set(10, 8)
+    expect(digits.instanceColor!.version).toBe(version)
+    set(100, 99)
+    expect(lit()).toEqual([0, 0, 6, 6])
+    set(0, 0)
+    expect(lit()).toEqual([0, 6, 0, 6])
   })
 
   it('releases shared resources once, preserving the host scene', () => {

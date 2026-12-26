@@ -1,3 +1,4 @@
+import { makeProduction, bindScore } from './production'
 import { makeCrowd } from './crowd'
 import { makeStands } from './stands'
 import { InstancedMesh, type BufferGeometry, type Material } from 'three'
@@ -12,9 +13,14 @@ export const createModule: CreateModule = ({ scene, canvas }) => {
   makeCourt(parts)
   makeStands(parts)
   makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
+  makeProduction(parts)
   const root = parts.build()
+  const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
   scene.add(root)
   return {
+    frame({ score }) {
+      updateScore(score[0], score[1])
+    },
     dispose() {
       root.removeFromParent()
       const geometries = new Set<BufferGeometry>()

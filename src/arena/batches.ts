@@ -9,13 +9,15 @@ import {
   InstancedMesh,
   Matrix4,
   MeshStandardMaterial,
+  MeshBasicMaterial,
+  type Material,
   Quaternion,
   IcosahedronGeometry,
   Vector3,
 } from 'three'
 
 export type Point = [number, number, number]
-export type Finish = 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+export type Finish = 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
 
 type Shape =
   'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
@@ -63,6 +65,11 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'display') {
+    const material = new MeshBasicMaterial({ toneMapped: false })
+    material.name = 'arena/score'
+    return material
+  }
   const properties = {
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
@@ -79,7 +86,7 @@ function makeSurface(finish: Finish) {
 
 type Batch = {
   geometry: BufferGeometry
-  surface: MeshStandardMaterial
+  surface: Material
   matrices: Matrix4[]
   tints: number[]
   shadow: boolean
@@ -92,7 +99,7 @@ const up = new Vector3(0, 1, 0)
 export class Parts {
   private readonly groups = new Map<string, Batch>()
   private readonly shapes = new Map<Shape, BufferGeometry>()
-  private readonly surfaces = new Map<Finish, MeshStandardMaterial>()
+  private readonly surfaces = new Map<Finish, Material>()
   private readonly frame = new Matrix4()
 
   at(x: number, z: number, yaw = 0) {
