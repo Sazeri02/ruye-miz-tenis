@@ -412,8 +412,10 @@ is ready for the near player to serve. It is independent of prompt visibility.
 For host integration call `configure` after restarting. Then wait for the
 first frame to learn the server. Do not infer availability from cue text.
 With the app running, use `--practice --short-serve --compact` in the
-browser check. Practice selection uses the API, then the real keyboard
-plays up to two more services through the app.
+browser check. Hold Arrow Down and E through a Space tap. The opening
+serve must land within 68 cm of the net as scored by the session. Practice
+selection uses the API, then the real keyboard plays up to two more
+services through the app.
 
 ## Timing evidence
 

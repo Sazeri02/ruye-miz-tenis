@@ -21,15 +21,17 @@ def check(page, url, short_serve):
     """)
     if short_serve:
         page.keyboard.down("ArrowDown")
+        page.keyboard.down("KeyE")
     page.keyboard.press("Space")
     if short_serve:
+        page.keyboard.up("KeyE")
         page.keyboard.up("ArrowDown")
     page.wait_for_function("sessionUnderTest.read().match.played > 0", timeout=90000)
     match = page.evaluate("sessionUnderTest.read().match")
     assert match["played"] == 1 and match["serving"]["played"] == 1, match
     if short_serve:
         samples = match["servicePatterns"]["serving"]
-        assert samples["close"]["played"] + samples["beyond"]["played"] == 1, match
+        assert samples["close"]["played"] == 1 and samples["beyond"]["played"] == 0, match
     assert not errors, errors
     print(page.viewport_size, match)
 
@@ -62,7 +64,9 @@ def practice_after_restart(page):
     for expected in (1, 2):
         page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
         page.keyboard.down("ArrowDown")
+        page.keyboard.down("KeyE")
         page.keyboard.press("Space")
+        page.keyboard.up("KeyE")
         page.keyboard.up("ArrowDown")
         page.wait_for_function(
             "n => {const p = sessionUnderTest.read().practice; return p.unanswered >= n || p.results.length > 0}",
@@ -143,7 +147,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5173/")
     parser.add_argument("--chromium")
-    parser.add_argument("--short-serve", action="store_true", help="Hold short aim until Space release")
+    parser.add_argument("--short-serve", action="store_true", help="Hold short aim and topspin until Space release")
     parser.add_argument("--compact", action="store_true", help="Use a 640×360 wide view for software rendering")
     parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
     parser.add_argument("--practice", action="store_true", help="Test practice after a menu restart")

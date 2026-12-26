@@ -800,3 +800,7 @@ At 956c56e the earlier keyboard comparison produced zero consecutive left passes
 ## Integrated serves 2 · Parallel playtests
 
 Concurrent Vite test runners competed for port 24678. Turn off the unused WebSocket server in every design replay. Ran the challenge and rematch tests together. They produced identical numeric tables for 72 matches, 5,263 points and 2,970 practice blocks with no server error. All 12 difficulty suggestions followed the ordered pairing and none appeared for equal pairings. Next require real short service placement in Chromium.
+
+## Integrated serves 3 · Browser bounce check
+
+An Arrow Down tap on the wide app produced a longer bounce that the former either-band check accepted. Add topspin, which placed all 192 deliveries in the calibrated close band across held durations and lateral targets. Require an actual close opening bounce. Chromium at 640×360 and 390×844 recorded a close serve, a legal reply and a playable practice feed after keyboard restart. In each private engine replay the three depth scores were 2, 2 and 6 at points 8, 18 and 28 with zero stale readiness. Selection still uses the session API. Next check the release and the difficulty review after a one-sided loss.
