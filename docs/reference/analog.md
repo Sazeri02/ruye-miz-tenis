@@ -95,3 +95,26 @@ The preceding sample in each series was nonnegative. These bounds
 describe raw pressure on the simulated device before applying the
 trigger dead zone. They do not establish a universal controller
 threshold or identify unsampled transitions between adjacent values.
+
+## New seeds and matched stick positions
+
+Use `--validate` for a separate test on seeds 24 through 54 in steps
+of two. A fixed 64-point Halton sequence varies angle within ±45°,
+hold from 10 to 100 ms, trigger difference between −1 and +1 and
+stick radius between 0.8 and 1. Pair each input with a full-deflection
+variant at the same angle, hold, pressure and seed. Changing radius
+also changes both aim components and the charge adjustment.
+
+| On 616ac6f plus 5e761b6 | Landed | Own half | Missed to floor |
+|---|---|---|---|
+| Interior | 984 | 2 | 38 |
+| Full deflection | 970 | 53 | 1 |
+
+Of 1,024 pairs, both returned in 932. Only the interior input worked
+in 52 and only full deflection worked in 38. Neither worked in two.
+On a079f7d only one interior return landed. The candidate's full-stick
+misses spanned holds of 11–50 ms. The earlier all-at-20-ms finding
+described only the first grid. The test reuses 16 deterministic seeds
+and clusters near short serves. Avoid treating each row as a separate
+player, inferring probabilities of success or fitting a new preset
+from the validation sample.

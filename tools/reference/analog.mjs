@@ -59,17 +59,44 @@ export function* inputs(pressure = false) {
   }
 }
 
+// Fixed low-discrepancy sample. The two cohorts differ only in stick radius.
+function radical(i, base) {
+  let value = 0, step = 1
+  while (i) {
+    step /= base
+    value += (i % base) * step
+    i = Math.floor(i / base)
+  }
+  return value
+}
+
+export function* validation() {
+  for (let sample = 1; sample <= 64; sample++) {
+    const angle = 90 * radical(sample, 2) - 45
+    const a = angle * Math.PI / 180
+    const hold = 10 + Math.floor(91 * radical(sample, 3))
+    const trim = 2 * radical(sample, 5) - 1
+    for (const radius of [.8 + .2 * radical(sample, 7), 1]) {
+      yield {sample, angle, radius, x: radius * Math.sin(a), y: radius * Math.cos(a), trim, hold}
+    }
+  }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const timed = process.argv[2] === '--timed'
   const pressure = process.argv[2] === '--pressure'
-  if (process.argv.length > (timed || pressure ? 3 : 2)) throw Error('Use --timed, --pressure or no flags')
+  const validate = process.argv[2] === '--validate'
+  if (process.argv.length > (timed || pressure || validate ? 3 : 2))
+    throw Error('Use --timed, --pressure, --validate or no flags')
   const map = await mapper()
   const { default: init } = await import(pathToFileURL(resolve('dist/wasm/studio.mjs')).href)
   const wasm = await init()
-  for (const raw of inputs(pressure)) {
+  const seeds = validate ? Array.from({length: 16}, (_, i) => 24 + 2*i) :
+    pressure ? [16] : [16, 18, 20, 22]
+  for (const raw of validate ? validation() : inputs(pressure)) {
     const command = map(raw)
-    for (const seed of pressure ? [16] : [16, 18, 20, 22]) {
-      const at = timed ? Math.floor((120 + raw.hold) * 240 / 1000) + 1 : 29
+    for (const seed of seeds) {
+      const at = timed || validate ? Math.floor((120 + raw.hold) * 240 / 1000) + 1 : 29
       const point = run(wasm, seed, command, at)
       console.log(JSON.stringify({raw, at, ...point}))
     }

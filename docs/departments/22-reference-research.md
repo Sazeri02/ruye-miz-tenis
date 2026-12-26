@@ -610,3 +610,12 @@ crossings. All 60 candidate series transitioned once, with first sampled
 negative pressure 0.72 to 0.76. Four tests pass. Next, check whether
 the strongest candidate results hide failures on new seeds and less
 regular controller samples.
+
+## Analog test 05 · Check generalization on different seeds
+
+The first grid had few holds and just four seeds. Added 1,024 matched
+pairs on 16 different seeds and 64 low-discrepancy input combinations.
+Candidate 616ac6f plus 5e761b6 landed 984 interior and 970 full-stick
+returns. Full-stick failures ranged from 11 to 50 ms hold. Five tests
+passed. Next, validate the distinction between wrong-side bounces,
+overshoots and lateral misses on the paired sample.

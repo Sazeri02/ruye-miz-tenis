@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inputs, mapper, pad } from './analog.mjs'
+import { inputs, mapper, pad, validation } from './analog.mjs'
 import { report, threshold } from './signs.mjs'
 
 test('synthetic pad is constrained to one stick and one active trigger', () => {
@@ -57,4 +57,19 @@ test('pressure scan separates missing, multiple and absent crossings', () => {
   assert.equal(threshold(series(i => i % 2 ? -1 : 1)).multiple, 1)
   assert.equal(threshold(series(() => -1)).startsNegative, 1)
   assert.throws(() => threshold([...one, one[0]]))
+})
+
+test('off-grid pairs vary radius only and stay within controller bounds', () => {
+  const pairs = Array.from(validation())
+  assert.equal(pairs.length, 128)
+  assert.equal(new Set(pairs.map(x => x.angle)).size, 64)
+  for (let i = 0; i < pairs.length; i += 2) {
+    const [a, b] = pairs.slice(i, i + 2)
+    assert.equal(a.sample, i/2 + 1)
+    for (const key of ['sample', 'angle', 'hold', 'trim']) assert.equal(a[key], b[key])
+    assert.ok(a.hold >= 10 && a.hold <= 100 && Math.abs(a.trim) < 1)
+    assert.ok(a.radius > .8 && a.radius < 1 && b.radius === 1)
+    assert.ok(Math.abs(a.x * b.y - a.y * b.x) < 1e-12)
+    assert.ok(Math.abs(Math.hypot(a.x, a.y) - a.radius) < 1e-12)
+  }
 })
