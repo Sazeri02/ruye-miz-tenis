@@ -84,7 +84,16 @@ Snapshot interpolate(const Snapshot& a, const Snapshot& b, double alpha) noexcep
     return out;
 }
 
+// The v1 C bridge owns one active game per WASM instance. Independent
+// native simulations use their own Components or Simulation instance.
+static Components bridge_components;
+
 void reset(Snapshot& s, std::uint32_t seed) {
+    initialize(s, bridge_components, seed);
+}
+
+void initialize(Snapshot& s, Components& components, std::uint32_t seed) noexcept {
+    components = Components(seed);
     s = {};
     s.server = static_cast<int>(seed & 1u);
     s.players[0] = {{0, 0, 1.92}, {0.31, 1, 1.57}, {0, 1, 0, 0}};
@@ -111,13 +120,14 @@ bool advance_tick(Snapshot& state, const InputCommand& input, Events& events,
 }
 
 void step(Snapshot& state, const InputCommand& input, Events& events) {
-    advance_tick(state, input, events);
+    tick(state, bridge_components, input, events);
 }
 
 bool Simulation::restore(const Checkpoint& cp) noexcept {
-    if (cp.version != StateVersion || cp.clock.tick != cp.current.tick ||
+    if (cp.version != StateVersion || cp.features != Features || cp.clock.tick != cp.current.tick ||
         cp.previous.tick != (cp.current.tick ? cp.current.tick - 1 : 0) ||
         !valid(cp.current) || !valid(cp.previous) || !clock_.restore(cp.clock)) return false;
+    components_ = cp.components;
     previous_ = cp.previous;
     current_ = cp.current;
     return true;

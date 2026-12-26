@@ -3,10 +3,11 @@
 #include "contracts/studio.hpp"
 #include "engine/clock.hpp"
 #include "engine/history.hpp"
+#include "engine/components.hpp"
 
 namespace tt::engine {
 
-inline constexpr std::uint32_t StateVersion = 1;
+inline constexpr std::uint32_t StateVersion = 2;
 using FrameClock = Clock<Hz, 16>;
 
 InputCommand sanitize(InputCommand input) noexcept;
@@ -26,26 +27,34 @@ struct Systems {
 
 bool advance_tick(Snapshot&, const InputCommand&, Events&, Systems = {}) noexcept;
 
+void initialize(Snapshot&, Components&, std::uint32_t seed) noexcept;
+bool tick(Snapshot&, Components&, const InputCommand&, Events&) noexcept;
+
 struct Checkpoint {
     std::uint32_t version{StateVersion};
     ClockState clock{};
     Snapshot previous{}, current{};
+    unsigned features{Features};
+    Components components{};
 };
 
 class Simulation {
     FrameClock clock_;
     Snapshot previous_{}, current_{};
+    Components components_;
     Systems systems_;
+    bool custom_{};
 public:
     explicit Simulation(std::uint32_t seed = 0, Systems systems = {}) noexcept
         : systems_(systems) {
-        reset(current_, seed);
+        custom_ = systems.intent || systems.pose || systems.contact || systems.rules;
+        initialize(current_, components_, seed);
         previous_ = current_;
     }
 
     [[nodiscard]] const Snapshot& current() const noexcept { return current_; }
     [[nodiscard]] Checkpoint save() const noexcept {
-        return {StateVersion, clock_.state(), previous_, current_};
+        return {StateVersion, clock_.state(), previous_, current_, Features, components_};
     }
     bool restore(const Checkpoint&) noexcept;
     void pause(bool paused) noexcept { clock_.pause(paused); }
@@ -62,8 +71,10 @@ public:
             if (tick > UINT32_MAX) return false;
             Events events{};
             auto candidate = current_;
-            if (!advance_tick(candidate, input(static_cast<std::uint32_t>(tick)),
-                              events, systems_)) return false;
+            const auto command = input(static_cast<std::uint32_t>(tick));
+            const bool accepted = custom_ ? advance_tick(candidate, command, events, systems_)
+                : engine::tick(candidate, components_, command, events);
+            if (!accepted) return false;
             previous_ = current_;
             current_ = candidate;
             publish(static_cast<const Snapshot&>(current_), static_cast<const Events&>(events));

@@ -1,0 +1,47 @@
+#include "engine/engine.hpp"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned tt_engine_features() {
+    return tt::engine::Features;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE unsigned tt_engine_state_version() {
+    return tt::engine::StateVersion;
+}
+#endif
+
+namespace tt::engine {
+
+bool tick(Snapshot& state, Components& components, const InputCommand& input,
+          Events& events) noexcept {
+    auto next = state;
+    if (!advance_tick(next, input, events)) return false;
+    auto candidate = components;
+    candidate.command[0] = sanitize(input);
+#ifdef TT_ENGINE_CPU
+    candidate.command[1] = sanitize(candidate.cpu.step(next));
+#endif
+#ifdef TT_ENGINE_MOVEMENT
+    for (int side = 0; side < 2; ++side) {
+        auto& player = next.players[side];
+        const auto start = player.position;
+        biomech::step(candidate.motion[side], player, side, candidate.command[side],
+                      candidate.split[side]);
+        candidate.split[side] = false;
+        // Maintain the ready grip relative to the feet until stroke poses
+        // are supplied. Never infer an impulse from a movement input.
+        player.paddle.x += player.position.x - start.x;
+        player.paddle.z += player.position.z - start.z;
+        if (next.phase == Phase::ready && side == next.server) {
+            next.ball.position.x += player.position.x - start.x;
+            next.ball.position.z += player.position.z - start.z;
+        }
+    }
+#endif
+    if (!valid(next)) return false;
+    state = next;
+    components = candidate;
+    return true;
+}
+
+} // namespace tt::engine

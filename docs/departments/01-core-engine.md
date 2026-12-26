@@ -33,3 +33,21 @@ The C++20 tests also build against the C++17 baseline. CMake native and
 `npm run release` passed. Node loaded dist/wasm/studio.mjs and returned 240
 from _tt_hz. The baseline page only displays toolchain information. Next,
 expose validated WASM state access and test the actual release artifact.
+
+## Cycle 3 — real input and WASM boundary
+
+The contract-only build advanced time without movement. Added per-world
+component storage to checkpoints and optional compile-time adapters for
+biomechanics and the opponent. Use one reset/step game per WASM instance,
+or independent Simulation instances on the host. Two pointer-free exports
+report state version and compiled features (movement bit 0, AI bit 1).
+Architecture owns packet serialization and frame dispatch.
+
+Native, Emscripten tests and npm run release passed on this branch.
+The seed bridge lacks reset and step. In a separate local integration tree
+using architecture b4e87b4, biomechanics 3c35b68 and AI b785ecc, the same
+engine passed CMake, release, node tests/engine/release.mjs and
+npm run test:entry. Two reset runs produced 1,201 identical packets including
+nonfinite input probes. Near-side X moved 1.244438 m over 120 ticks.
+Chromium WebGL2 advanced at 960×540 and 390×844 (ticks 93 and 141). No peer
+files are in this diff. Next, compose continuous ball and paddle contacts.
