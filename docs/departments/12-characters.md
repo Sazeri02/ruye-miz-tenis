@@ -189,3 +189,14 @@ The two kit designs are original. The director measured athlete height at about 
     cloth 865374d and materials 53479a1 passed 101/101. Front and back
     at 30° and 147° show a softer shirt fold. Next, address the upper
     shorts panel crossing the jersey on the bent leg.
+18. Deep step-in poses on ed29ced let the rigid upper shorts panels project
+    past the hem at the front. There were 37 vertices above the nominal
+    17 mm line relative to the hips across 284 poses in the compact
+    review 7 replay. Eased the seat into the legs and distributed the
+    thigh-to-hips weights lower on skin and shorts together. The peak
+    reduced from 47.12 to 9.65 mm. Zero sampled leg-panel vertices above
+    the line. This is a height proxy, not a guarantee against intersections.
+    Inspected both sides in Chromium at 30° and 147° without the cloth
+    solver. The 13 local tests pass, as do 105 tests with cloth 491050e,
+    animation da1f829 and materials 53479a1. Next, inspect the moving cloth
+    in the production view and address visible faceting in close-ups.

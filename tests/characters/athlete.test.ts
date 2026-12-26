@@ -378,3 +378,36 @@ it('distributes deep torso flexion across the waist without collapsing the ribs'
     player.dispose()
   }
 })
+
+it('keeps the shorts leg panels below the nominal jersey line on a deep pickup', () => {
+  for (const level of ['match', 'compact'] as const) {
+    const athlete = createAthlete(0, level)
+    const { leftUpperLeg: l, rightUpperLeg: r, hips } = athlete.bones
+    // Hip-relative pose from the seed-zero low exchange, tick 568.
+    l.position.set(0.102, 0, 0)
+    r.position.set(-0.102, 0, 0)
+    l.quaternion
+      .set(-0.46366051, -0.01920398, 0.18198229, 0.86690979)
+      .normalize()
+    r.quaternion
+      .set(-0.36716548, 0.00728667, -0.20842004, 0.90647532)
+      .normalize()
+    athlete.root.updateMatrixWorld(true)
+    const { shorts } = athlete.meshes
+    const point = new Vector3()
+    const skin = shorts.geometry.attributes.skinIndex
+    let top = -Infinity,
+      count = 0
+    for (let i = 0; i < skin.count; i++) {
+      const id = athlete.skeleton.bones[skin.getX(i)]
+      const second = athlete.skeleton.bones[skin.getY(i)]
+      if (id !== l && id !== r && second !== l && second !== r) continue
+      hips.worldToLocal(shorts.localToWorld(shorts.getVertexPosition(i, point)))
+      top = Math.max(top, point.y)
+      count++
+    }
+    expect(count).toBe(24 * (level === 'match' ? 25 : 17))
+    expect(top).toBeLessThan(0.944 - 0.927)
+    athlete.dispose()
+  }
+})

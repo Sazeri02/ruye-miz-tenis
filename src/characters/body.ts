@@ -113,8 +113,8 @@ export function body(
   )
   shorts.loft(
     [
-      [0.835, 0.084, 0.062],
-      [0.866, 0.148, 0.102],
+      [0.824, 0.09, 0.068, 0, -0.01],
+      [0.865, 0.15, 0.109, 0, -0.012],
       [0.899, 0.174, 0.119, 0, -0.012],
       [0.939, 0.172, 0.122, 0, -0.015],
       [0.957, 0.168, 0.114, 0, -0.008],
@@ -122,6 +122,17 @@ export function body(
     ],
     'hips',
     k.ink,
+    (p, angle, row) => {
+      // Ease the seat into the two legs without pulling the front of the
+      // waistband into the shirt. The lower rear seam follows the glutes.
+      const rear = Math.max(0, -Math.cos(angle))
+      const seat = Math.sin(2 * angle) ** 2
+      if (row < 3) {
+        p[1] -= (rear * (0.011 + 0.016 * seat) * (3 - row)) / 3
+        p[2] -= rear * (0.004 + 0.009 * seat)
+      }
+      return undefined
+    },
   )
 
   for (const side of sides) {
@@ -214,7 +225,7 @@ export function body(
     else freeHand(skin, k)
     const leg = (y: number) =>
       y > 0.707
-        ? mix(thigh, 'hips', y, 0.808, 0.927)
+        ? mix(thigh, 'hips', y, 0.738, 0.92)
         : mix(shin, thigh, y, 0.447, 0.578)
     skin.loft(
       mirror([
