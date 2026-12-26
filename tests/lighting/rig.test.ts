@@ -384,3 +384,26 @@ it('projects the posed chest away from the overhead key only for an unmapped ath
   contacts.sample(scene, true)
   expect(chest.length()).toBe(0)
 })
+
+it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
+  const { ctx, scene } = fixture(960)
+  const rig = createModule(ctx)
+  const ball = { position: { x: 0, y: 1, z: 0 } }
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const state = { players, ball } as Snapshot
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const position = contacts.geometry.getAttribute('position') as import('three').BufferAttribute
+  rig.frame!(state, 0, 0)
+  const initial = position.version
+  for (let i = 0; i < 30; i++) rig.frame!(state, 0, 0)
+  expect(position.version).toBe(initial)
+  players[0].position.x = 0.25
+  rig.frame!(state, 0, 0)
+  players[1].position.y = 0.15
+  rig.frame!(state, 0, 0)
+  ball.position.z = 0.1
+  rig.frame!(state, 0, 0)
+  expect(position.version).toBe(initial + 3)
+  expect(position.updateRanges).toEqual([{ start: 0, count: 60 }])
+  rig.dispose!()
+})

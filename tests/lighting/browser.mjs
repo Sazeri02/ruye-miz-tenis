@@ -29,7 +29,9 @@ try {
     assert.equal(data.shadow, String(mapped))
     assert.equal(data.probe, String(mapped))
     assert.equal(Number(data.shadowSize), mapped ? high ? 2048 : 1024 : 0)
-    if (view === 'restore') {
+    if (view === 'stream') {
+      assert.deepEqual(JSON.parse(data.frames), [0, 0, 480, 0, 480, 480])
+    } else if (view === 'restore') {
       const { frames, disposed } = JSON.parse(data.frames)
       assert.equal(disposed, 0)
       assert.equal(frames.length, 3)
@@ -98,6 +100,7 @@ try {
     assert(luma(ball) > luma(table) + 65)
   }
   await sample(640, 'torso')
+  await sample(960, 'stream')
   await sample(960, 'switch')
   await sample(960, 'restore')
   assert.deepEqual(errors, [])

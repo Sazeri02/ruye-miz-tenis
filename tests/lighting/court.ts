@@ -223,3 +223,25 @@ if (mode === 'torso') {
   })
   canvas.dataset.torso = JSON.stringify(values)
 }
+if (mode === 'stream') {
+  const context = gl as WebGL2RenderingContext
+  const upload = context.bufferSubData
+  let bytes = 0
+  context.bufferSubData = new Proxy(upload, {
+    apply(target, receiver, args) {
+      const data = args[2]
+      if (data instanceof Float32Array) bytes += args[4] ? args[4] * data.BYTES_PER_ELEMENT : data.byteLength
+      return Reflect.apply(target, receiver, args)
+    },
+  })
+  const frames = [0, 0, 0.1, 0.1, 0.2, 0].map(offset => {
+    bytes = 0
+    state.ball.position.z = 0.85 + offset
+    ball.position.copy(state.ball.position)
+    lighting.frame?.(state, 1 / 60, 0)
+    present()
+    return bytes
+  })
+  context.bufferSubData = upload
+  canvas.dataset.frames = JSON.stringify(frames)
+}

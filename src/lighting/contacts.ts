@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial, SRGBColorSpace } from 'three'
 import { height, railX } from './ceiling'
 import { soleContacts } from './soles'
-import { TABLE, type Snapshot } from '../contracts'
+import { TABLE, type Snapshot, type Vec3 } from '../contracts'
 
 // Each receiver gets one quad. Restrict its geometry to the actual surface so
 // a grazing ball cannot leave a floating halo past the edge of the table.
@@ -116,6 +116,23 @@ export function contactShadows(parent: Group) {
   // The four torso quads are only submitted without a real depth pass.
   for (let i = 0; i < 4; i++) quad(36 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
 
+  // Only the first five quads move in CPU space. The last eight track
+  // the final pose via uniforms, including when a snapshot repeats.
+  const previous = new Float64Array(9).fill(NaN)
+  function changed(offset: number, { x, y, z }: Vec3) {
+    if (previous[offset] === x && previous[offset + 1] === y && previous[offset + 2] === z) return false
+    previous[offset] = x
+    previous[offset + 1] = y
+    previous[offset + 2] = z
+    return true
+  }
+
+  function upload(attribute: BufferAttribute) {
+    // Multiple simulation frames may precede a single presentation.
+    if (attribute.updateRanges.length === 0) attribute.addUpdateRange(0, 5 * 4 * 3)
+    attribute.needsUpdate = true
+  }
+
   let hasMap = false
   // The two light banks subtend a larger angle along the playing axis.
   // With no depth map, include the direct-light penumbra. The quadratic
@@ -129,11 +146,16 @@ export function contactShadows(parent: Group) {
   return {
     setMapped(mapped: boolean) {
       hasMap = mapped
+      previous[0] = NaN
       geometry.setDrawRange(0, (mapped ? 9 : 13) * 6)
       quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.125 : -0.29)
-      profile.needsUpdate = true
+      upload(profile)
     },
     frame(state: Snapshot) {
+      const ballChanged = changed(0, state.ball.position)
+      const nearChanged = changed(3, state.players[0].position)
+      const farChanged = changed(6, state.players[1].position)
+      if (!ballChanged && !nearChanged && !farChanged) return
       const { x, y, z } = state.ball.position
       // Continue clipping the full footprint after the centre crosses the line.
       // Fade the floor receiver in independently as the table stops occluding it.
@@ -152,7 +174,8 @@ export function contactShadows(parent: Group) {
         const root = state.players[i].position
         quad(4 + i * 4, root.x, root.z, 0.63, 0.34, 0.24 * Math.exp(-6 * Math.max(0, root.y)))
       }
-      positions.needsUpdate = profile.needsUpdate = true
+      upload(positions)
+      upload(profile)
       shadows.visible = true
     },
     dispose() {
