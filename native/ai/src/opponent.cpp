@@ -198,6 +198,13 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     // travel. A diagonal return must also cancel the contact offset.
     const float yaw = axis((laneX - 1.05f * hit.ball.x) / .64f);
     output.aimX = axis(yaw + targetError);
+    // A down-the-line attack has less table to work with. Trade some
+    // drive for brush according to the commanded blade angle.
+    if (flight.receiving() && (shot == Stroke::loop || shot == Stroke::smash)) {
+        const float straight = std::clamp((.85f - std::abs(float(output.aimX))) * 2.f, 0.f, 1.f);
+        output.power -= .12 * straight;
+        output.spin += .16 * straight;
+    }
     // Give a braking bounce more depth margin and keep short-ball touches short.
     const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
     output.aimZ = direction * depth;

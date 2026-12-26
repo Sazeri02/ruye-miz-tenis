@@ -546,3 +546,22 @@ sweeps gave 24/46/79 and 35/44/75 wins per 96, restoring the skill order.
 Release keyboard replies landed at 508, 468 and 546. The 4,320-command
 grid now returned 1,438/1,414/1,390. All 50 deep misses went long.
 Next, reduce the pace of the straighter attacking return.
+
+### 11. Keep the straight attack on the table
+
+Trade up to 0.12 power for 0.16 brush when returning almost straight.
+The 4,320-command native grid now returned 1,438/1,421/1,438 at short,
+neutral and deep on both the early peers and the native peers in a079f7d.
+The latter returned all 96 positive-trim taps cleanly. On early peers the
+release keyboard cases produced 421 → 499, 415 → 488 and 406 → 546.
+The two 288-match leagues gave 39/40/72 and 21/44/76 wins of 96 per tier.
+That first difference is small. On a079f7d native peers the first league
+gave 30/50/73, with median gaps 109/110/111 ticks. Difficulty ordering
+is empirical and depends on seeds and opponent.
+
+After INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh, run
+`node tests/ai/keyboard.mjs` with Chromium and the controls module installed.
+Use `build/ai/matches --league` and `build/ai/matches --holdout` to reproduce
+the two seed ranges. The physical clearance diagnostic is in
+`tests/ai/clearance.cpp`. Next, test interrupted input delivery during
+point resets and check more combinations of placement and charge.

@@ -80,13 +80,15 @@ static void play(Series& stats, unsigned seed, Skill skill) {
 int main(int argc, char** argv) {
     // Extended production sweep. Use the same opponent and first-server
     // sequence for every skill. Keep the small replay fixture fast.
-    const bool league = argc == 2 && std::string_view(argv[1]) == "--league";
+    const bool holdout = argc == 2 && std::string_view(argv[1]) == "--holdout";
+    const bool league = holdout || (argc == 2 && std::string_view(argv[1]) == "--league");
+    const int first = holdout ? 97 : 1;
     const int matches = league ? 96 : 8;
     int wins[3]{};
 
     for (int i = 0; i < 3; ++i) {
         Series stats{};
-        for (int seed = 1; seed <= matches; ++seed) play(stats, unsigned(seed), Skill(i));
+        for (int seed = first; seed < first + matches; ++seed) play(stats, unsigned(seed), Skill(i));
         wins[i] = stats.wins;
         const auto median = stats.median();
         std::printf("Level %d: %d/%d wins, %d games, %d points, %d landed returns in %d swings, "
