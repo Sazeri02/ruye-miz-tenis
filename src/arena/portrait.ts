@@ -287,10 +287,11 @@ export function officialSkin() {
       // Local strand direction bends with the sweep, independent of gaze.
       float u=crown.x+0.51*crown.y*crown.y-0.22*crown.z+0.045*sin(11.0*crown.y-2.0*crown.z);
       float px=fwidth(u);
-      float strand=sin(395.0*u+2.4*sin(81.0*u));
-      float waves=sin(92.0*u+0.47*sin(18.0*crown.y));
-      float locks=0.21*waves*(1.0-smoothstep(0.012,0.04,px));
-      locks+=0.24*strand*(1.0-smoothstep(0.003,0.009,px));
+      float flow=0.59*sin(17.0*crown.y+13.0*u)+0.45*sin(23.0*crown.z+5.3*u);
+      float strand=sin(597.0*u+4.72*sin(121.0*u+flow)+3.24*sin(31.0*u));
+      float waves=0.64*sin(75.0*u+2.24*flow)+0.36*cos(132.0*u-0.7*sin(83.0*u));
+      float locks=0.15*waves*(1.0-smoothstep(0.012,0.04,px));
+      locks+=0.145*strand*(1.0-smoothstep(0.003,0.009,px));
       diffuseColor.rgb*=1.0+crown.w*(0.26+locks);
     `,
         )
@@ -298,7 +299,7 @@ export function officialSkin() {
           '#include <roughnessmap_fragment>',
           `
       #include <roughnessmap_fragment>
-      roughnessFactor-=crown.w*(0.17+0.28*locks);
+      roughnessFactor-=crown.w*(0.115+0.132*locks);
     `,
         )
   }

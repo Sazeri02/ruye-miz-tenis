@@ -529,3 +529,9 @@ Inspected #blink, #face and the compact game. The closed pose covered both catch
 A steep final ring terminated in an uneven open hole. Replaced that taper with a wider last two rings, a closed fan and a directional hair response that fades when undersampled. Added 90 triangles without another draw.
 
 Inspected #face and the compact game. Blue with threads is at 249,305 triangles. Graphite broadside used 61,261 in 47 calls. Typecheck, 48 tests and twelve comparisons passed. The large-scale glint forms parallel bands in the fixed portrait. Next, break their repetition and reduce the contrast.
+
+## Official portrait 06 · Scalp lighting
+
+The filtered sweep still produced regular bands under oblique lighting. Introduced a second direction field and separate fine and coarse oscillations with a weaker roughness change, anchored to the moving head.
+
+Inspected #face and compact graphite. In the 177×74 crop at (548,118), the standard deviation of the residual after a 6-pixel Gaussian fell from 4.41 to 1.69 levels. Typecheck and 48 tests passed. The collar above the tie still reads as a rectangular block in #uniform. Next, model shirt, lapels and tie against the jacket.
