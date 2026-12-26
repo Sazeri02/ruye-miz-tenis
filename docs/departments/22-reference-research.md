@@ -733,3 +733,15 @@ stroke. All 96 matches parse and five tests pass. Fourth-to-fifth
 continuation was 1,007/1,127 on main and 201/871 with both controllers
 changed. Six-count totals fall to 745 and 19 respectively. Next,
 compare the individual opponent revisions against this same engine.
+
+## Rally diagnosis 04 · Verify event-level parity and command range
+
+Hit ticks alone did not establish surface outcomes. Added native
+series export and compared all 20,888 main and 16,308 candidate
+physical events with the WASM runs. Every position, speed, decision,
+actor and tick matched. Added the 4,320-command service grid to separate
+independent axis limits from the stick sample. Two tests passed and
+both builds' grids reproduced byte for byte. Main had 40 long returns
+at X=+.88, Z=+.88. An intermediate revision stopped with an incomplete
+match near a net event. Next, locate the failure and avoid survivorship
+bias when comparing controller revisions.
