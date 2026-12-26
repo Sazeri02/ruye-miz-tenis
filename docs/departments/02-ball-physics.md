@@ -883,3 +883,22 @@ tick 274 had longitudinal surface speed -7.7437 m/s. The ball departed
 at -11.1538 m/s along Z. This was the only return in that direction.
 It is excluded from forward-flight bounds. Next, check sensitivity to
 the approach phase and separate low placement losses from long misses.
+
+## Receive 10 · surface translation
+
+The fixed-speed elevation test kept spin fixed. A change in real blade
+motion also changes spin. Replayed 18 low shorter-command contacts with
+0–5 m/s added vertical translation in increments of 0.25 m/s. Offset
+the two blade endpoints so the centre at impact stays fixed, leaving
+rotation unchanged. Sweep again and count only matched contacts within
+10 ns and 0.1 micrometre of the original point.
+
+All 378 contact sweeps met those constraints. For each input the first
+sample with an opposite-table first bounce under all five air settings
+had upward surface speed between 4.325 and 4.826 m/s. Spin magnitude
+increased by 91.64–121.96 rad/s. The engine at a7753ba prescribes
+a vertical target slope of 0.65 + 1.8 × command spin, at most 2.45 m/s
+before reach, rate limiting and rotation. The two speeds are related
+but not interchangeable. The intervention changes only one tick and
+does not show that a player can generate this motion. Next, assess
+face rotation with a smaller translation using the same contact times.

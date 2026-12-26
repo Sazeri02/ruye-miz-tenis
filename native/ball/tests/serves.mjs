@@ -176,3 +176,27 @@ if (chosen.length) {
       samples:range(passing.map(r=>r[offset+2])) })
   }
 }
+
+if (chosen.length) {
+  const trials = execFileSync('build/ball-strike',['--vertical'], {
+    input:chosen.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+  }).trim().split('\n').map(r=>r.split(' ').map(Number))
+  assert.equal(trials.length,21*chosen.length)
+  const first = [], spinDelta = []
+  for (let k=0; k<chosen.length; ++k) {
+    const velocities = trials.slice(k*21,(k+1)*21)
+    const shot = chosen[k]
+    assert.ok(Math.abs(velocities[0][2]-shot.launchState[4])<1e-8)
+    for (const [i,r] of velocities.entries()) {
+      if (r[0]) assert.ok(Math.abs(r[1]-shot.surfaceVy-i*.25)<1e-6)
+    }
+    const feasible = velocities.find(r=>r[0] && r[4]===5)
+    if (feasible) {
+      first.push(feasible[1])
+      spinDelta.push(feasible[3]-velocities[0][3])
+    }
+  }
+  console.log({ verticalTrials:trials.length, retained:trials.filter(r=>r[0]).length,
+    repliesWithCommonLanding:first.length, firstUpMps:range(first),
+    spinChangeRadPerS:range(spinDelta) })
+}
