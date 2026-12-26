@@ -28,6 +28,7 @@ export function contactShadows(parent: Group) {
       soles: { value: feet.soles },
       pivot: { value: feet.pivot },
       bodies: { value: [...feet.bodies, ...feet.calves] },
+      calfAxes: { value: feet.calfAxes },
       patches: { value: [...blades.patches, ...feet.palms] },
       axes: { value: [...blades.axes, ...feet.axes] },
     },
@@ -38,6 +39,7 @@ export function contactShadows(parent: Group) {
       uniform vec4 soles[4];
       uniform vec4 pivot;
       uniform vec4 bodies[8];
+      uniform vec4 calfAxes[4];
       uniform vec4 patches[6];
       uniform vec4 axes[6];
       uniform vec2 halfTable;
@@ -53,6 +55,12 @@ export function contactShadows(parent: Group) {
           local.xz = clamp(ellipse.xy + profile.xy * ellipse.z, -halfTable, halfTable);
           vec2 d = local.xz - ellipse.xy;
           vProfile = vec3(dot(d, axis.xy), dot(d, axis.zw), ellipse.w);
+        } else if (profile.z >= 9.) {
+          int i = int(profile.z) - 9;
+          vec4 calf = bodies[i + 4];
+          vec4 axis = calfAxes[i];
+          local.xz = calf.xy + (axis.xy * position.x + axis.zw * position.z) * step(0.0001, calf.z);
+          vProfile.z = calf.w;
         } else if (profile.z >= 5.) {
           vec4 body = bodies[int(profile.z) - 5];
           local.xz = body.xy + position.xz * body.z;

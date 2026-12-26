@@ -8,6 +8,7 @@ export function soleContacts() {
   const soles = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const bodies = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const calves = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
+  const calfAxes = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
   const knees: (Bone | undefined)[] = []
   const hands: (Bone | undefined)[] = []
   const palms = Array.from({ length: 4 }, () => new Vector4(0, 0, 0, 0))
@@ -87,13 +88,26 @@ export function soleContacts() {
       // The projected calf bridges the gap between a planted ankle
       // and the much higher hips. Soften the lobe as the foot lifts.
       if (knee?.parent) {
+        // Project the two endpoints separately, then integrate along
+        // the segment. A wide stance stretches the patch toward the
+        // bent knee while a vertical shin keeps a circular footprint.
         point.setFromMatrixPosition(knee.matrixWorld)
-        point.lerp(forward.setFromMatrixPosition(foot.matrixWorld), 0.55)
-        const h = MathUtils.clamp(point.y, 0, height / 2)
-        const scale = height / (height - h)
-        const radius = 0.125 + h * 0.47
-        const depth = (mapped ? 0.085 : 0.145) / (1 + 4 * h * h)
-        calf.set(railX + scale * (point.x - railX), scale * point.z, radius, depth)
+        forward.setFromMatrixPosition(foot.matrixWorld)
+        const h = MathUtils.clamp(0.45 * point.y + 0.55 * forward.y, 0, height / 2)
+        const upper = height / (height - MathUtils.clamp(point.y, 0, height / 2))
+        const lower = height / (height - MathUtils.clamp(forward.y, 0, height / 2))
+        const x = railX + (forward.x - railX) * lower
+        const z = forward.z * lower
+        const dx = railX + (point.x - railX) * upper - x
+        const dz = point.z * upper - z
+        const length = Math.hypot(dx, dz)
+        const ux = length > 1e-6 ? dx / length : 1
+        const uz = length > 1e-6 ? dz / length : 0
+        const radius = 0.115 + h * 0.4
+        const long = Math.hypot(radius, 0.78 * length)
+        const depth = (mapped ? 0.095 : 0.16) / (1 + 4 * h * h)
+        calfAxes[i].set(ux * long, uz * long, -uz * radius, ux * radius)
+        calf.set(x + 0.45 * dx, z + 0.45 * dz, long, depth * Math.sqrt(radius / long))
       }
       // The rubber sole reaches from −65 to +181 mm in the bind pose.
       // Sample the two contact patches inside its rounded ends. Shift the
@@ -112,5 +126,5 @@ export function soleContacts() {
       soles[i].set(point.x, point.z, forward.x, forward.z)
     }
   }
-  return { soles, pivot, bodies, calves, palms, axes, sample }
+  return { soles, pivot, bodies, calves, calfAxes, palms, axes, sample }
 }

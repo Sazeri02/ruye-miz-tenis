@@ -765,3 +765,32 @@ it('projects the calf between the ankle and knee and follows a bent leg', () => 
   root.visible = false
   expect(sample().length()).toBe(0)
 })
+
+it('aligns the broad axis to the projected shin and stays finite for a vertical projection', () => {
+  const scene = new Scene()
+  const root = new Group(), foot = new Bone(), knee = new Bone()
+  root.name = 'athlete-1'
+  knee.name = 'rightLowerLeg'
+  foot.name = 'rightFoot'
+  root.add(knee, foot)
+  scene.add(root)
+  foot.position.set(1.65, 0.1, 0)
+  const contacts = soleContacts()
+  const sample = (x: number, z: number) => {
+    knee.position.set(x, 0.49, z)
+    scene.updateMatrixWorld()
+    contacts.sample(scene)
+    const { x: a, y: b, z: c, w: d } = contacts.calfAxes[3]
+    expect(a * c + b * d).toBeCloseTo(0)
+    expect(a * d - b * c).toBeGreaterThan(0)
+    return [Math.abs(a), Math.abs(b), Math.hypot(c, d)]
+  }
+  const [alongX, y, width] = sample(1.4, 0)
+  expect(alongX).toBeGreaterThan(width)
+  expect(y).toBeCloseTo(0)
+  const [x, alongZ] = sample(1.65, 0.25)
+  expect(x).toBeCloseTo(0)
+  expect(alongZ).toBeCloseTo(alongX)
+  const [radius] = sample(1.65, 0)
+  expect(radius).toBeCloseTo(width)
+})
