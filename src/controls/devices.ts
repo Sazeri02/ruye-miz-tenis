@@ -1,0 +1,121 @@
+import { PlayerInput, isShot, type Action } from './input';
+
+export type Bindings = Readonly<Record<string, Action>>;
+export const keyboardLayout: Bindings = Object.freeze({
+  KeyW: 'forward', KeyA: 'left', KeyS: 'back', KeyD: 'right',
+  ArrowUp: 'deep', ArrowDown: 'short', ArrowLeft: 'aimLeft', ArrowRight: 'aimRight',
+  KeyQ: 'backspin', KeyE: 'topspin', ShiftLeft: 'precision', KeyR: 'cancel',
+  KeyJ: 'drive', KeyK: 'loop', KeyL: 'push', KeyU: 'block', KeyI: 'smash', Space: 'serve',
+});
+
+export const gamepadLayout: Bindings = Object.freeze({
+  0: 'drive', 1: 'push', 2: 'loop', 3: 'smash', 4: 'block', 5: 'serve',
+  10: 'precision', 11: 'cancel', 12: 'deep', 13: 'short', 14: 'aimLeft', 15: 'aimRight',
+});
+
+function interactive(event: Event) {
+  return event.composedPath().some(node => node instanceof HTMLElement &&
+    (node.isContentEditable || node.matches('button, input, select, textarea, a[href], [role=textbox], [role=slider]')));
+}
+
+export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = keyboardLayout) {
+  const held = new Set<string>();
+  let enabled = true;
+  function onFocus(event: FocusEvent) {
+    if (interactive(event)) cancel();
+  }
+  function onKey(event: KeyboardEvent) {
+    if (!enabled || !Object.hasOwn(keys, event.code)) return;
+    const action = keys[event.code];
+    if (!action) return;
+    const down = event.type === 'keydown';
+    if (down && (event.defaultPrevented || event.isComposing || event.metaKey ||
+      event.altKey || event.ctrlKey || interactive(event))) return;
+    if (!down && !held.has(event.code)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (down) held.add(event.code);
+    else held.delete(event.code);
+    input.button('keyboard', event.code, action, down, event.timeStamp);
+  }
+  function cancel() {
+    input.cancel('keyboard');
+    held.clear();
+  }
+  target.addEventListener('focusin', onFocus);
+  target.addEventListener('keydown', onKey);
+  target.addEventListener('keyup', onKey);
+  return {
+    cancel,
+    setEnabled(value: boolean) {
+      if (enabled && !value) cancel();
+      enabled = value;
+    },
+    dispose() {
+      target.removeEventListener('focusin', onFocus);
+      target.removeEventListener('keydown', onKey);
+      target.removeEventListener('keyup', onKey);
+      cancel();
+    },
+  };
+}
+
+type Pad = Pick<Gamepad, 'index' | 'id' | 'connected' | 'mapping' | 'axes' | 'buttons'> & { timestamp?: number };
+export type PadAxes = {
+  /** Axis indices, ordered horizontal then vertical. Negative indices disable axes. */
+  move: readonly [number, number];
+  aim: readonly [number, number];
+  invertAimY: boolean;
+  invertMoveY: boolean;
+};
+
+/** Poll before each step. Ignore already depressed shots on connection/resume. */
+export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout,
+  index?: number, axes: Partial<PadAxes> = {}) {
+  let current: string | undefined;
+  let lastPoll = 0;
+  const held = new Set<string>();
+  // Process placement and precision first, independent of button numbering.
+  const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
+  const [mx, my] = axes.move ?? [0, 1];
+  const [ax, ay] = axes.aim ?? [2, 3];
+  const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&
+    (pad.mapping === 'standard' || layout !== gamepadLayout) && (index === undefined || pad.index === index);
+  const identity = (pad: Pad) => pad.index + ':' + pad.id;
+  const trigger = (pad: Pad, i: number) => Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+  function cancel() {
+    if (current !== undefined) input.cancel('gamepad');
+    current = undefined;
+    lastPoll = 0;
+    held.clear();
+  }
+  function poll(pads: readonly (Pad | null)[], time: number) {
+    const pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
+    if (!pad) return cancel();
+    const key = identity(pad);
+    const connected = current !== key;
+    if (connected) {
+      cancel();
+      current = key;
+    }
+    // A controller timestamp describes the latest reading. A changed button can
+    // only be newer than the previous poll. Fall back on clocks that do not advance.
+    const stamp = pad.timestamp ?? 0;
+    const observed = stamp > lastPoll && stamp <= time ? stamp : time;
+    lastPoll = time;
+    input.analog('gamepad',
+      { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) },
+      { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) },
+      trigger(pad, 7) - trigger(pad, 6));
+    for (const [id, action] of bindings) {
+      const button = pad.buttons[Number(id)];
+      const wasDown = held.has(id);
+      const down = !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+      if (wasDown === down) continue;
+      if (down) held.add(id);
+      else held.delete(id);
+      if (!connected || (!isShot(action) && action !== 'cancel')) input.button('gamepad', id, action, down, observed);
+    }
+  }
+  return { poll, cancel };
+}

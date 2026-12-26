@@ -1,0 +1,57 @@
+import { describe, it, expect } from 'vitest';
+import { gamepadReader, PlayerInput, type Bindings } from '../../src/controls';
+
+function sample(ids: number[], axes: number[] = [], index = 0) {
+  const buttons = Array.from({length: 16}, (_, i) => ({
+    pressed: ids.includes(i), touched: ids.includes(i), value: Number(ids.includes(i)),
+  }));
+  return { id: 'controller', index, buttons, axes, connected: true, mapping: 'standard' as const };
+}
+
+describe('coherent controller samples', () => {
+  it.each(['press', 'release'] as const)('uses d-pad from the same %s sample', trigger => {
+    const p = new PlayerInput({ trigger });
+    const pad = gamepadReader(p);
+    pad.poll([sample([])], 0);
+    pad.poll([sample(trigger === 'press' ? [0, 15, 12] : [0])], 5);
+    if (trigger === 'release') pad.poll([sample([15, 12])], 10);
+    expect(p.sample(10).strike?.aim).toEqual({ x: 0.88, y: 0.88 });
+  });
+  it('does not abandon a live pad on earlier slot reconnection', () => {
+    const p = new PlayerInput();
+    const pad = gamepadReader(p);
+    pad.poll([null, sample([], [], 1)], 0);
+    pad.poll([null, sample([2], [], 1)], 5);
+    pad.poll([sample([]), sample([], [], 1)], 70);
+    expect(p.sample(70).strike?.shot).toBe('loop');
+  });
+  it('prevents remapped trigger buttons from contributing unintended spin', () => {
+    const p = new PlayerInput();
+    const layout: Bindings = { 7: 'drive' };
+    const pad = gamepadReader(p, layout);
+    pad.poll([sample([])], 0);
+    pad.poll([sample([7])], 5);
+    expect(p.sample(10).trim).toBe(0);
+  });
+});
+
+it('supports swapped sticks and inverted vertical control for adapted controllers', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p, undefined, 1, { move: [2, 3], aim: [0, 1], invertAimY: true });
+  pad.poll([sample([]), sample([], [0, 1, -1, 0], 1)], 0);
+  expect(p.sample(0)).toMatchObject({ move: { x: -1 }, aim: { y: 0.88 } });
+});
+
+it('does not create duplicate strokes across 1,000 noisy button samples', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([sample([])], 0);
+  let count = 0;
+  for (let i = 0; i < 1000; i++) {
+    const padState = sample([]);
+    padState.buttons[0].value = [0.8, 0.57, 0.45, 0.55, 0.3][i % 5];
+    pad.poll([padState], i + 1);
+    if (p.sample(i + 1).strike) count++;
+  }
+  expect(count).toBe(200);
+});

@@ -1,0 +1,120 @@
+import { execFileSync } from 'node:child_process'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { expect, test } from 'vitest'
+import { HZ, TABLE, type CreateModule, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
+
+// The baseline may not contain these departments. Requesting QA_RELEASE
+// requires every dependency and never substitutes a stand-in skeleton.
+const modules = import.meta.glob<{ createModule: CreateModule }>(
+  ['../../src/characters/index.ts', '../../src/animation/index.ts', '../../src/broadcast/index.ts'],
+)
+const paddleModule = import.meta.glob<{ paddles: CreateModule }>('../../src/app/paddles.ts')
+const bridge = import.meta.glob<{
+  decode: (data: Float64Array) => { state: Snapshot; events: StudioEvent[] }
+}>('../../src/app/engine.ts')
+
+function trace() {
+  const inputs = Array.from({ length: 720 }, (_, i) =>
+    [0, 0, 0, -.5, .7, .1, Number(i % 80 === 66), Number(i === 0)])
+  const data = execFileSync(process.execPath, ['tests/qa/packets.mjs'], {
+    input: JSON.stringify([{ seed: 0, inputs }]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+  })
+  return { rows: (JSON.parse(data) as number[][][])[0], inputs }
+}
+
+const verify = test.skipIf(process.env.QA_RELEASE !== '1')
+verify('real release keeps both players, grip targets and table in frame during a service', async () => {
+  const { decode } = await bridge['../../src/app/engine.ts']()
+  const { rows, inputs } = trace()
+  const packets = rows.map(row => decode(new Float64Array(row)))
+  expect(packets.length).toBe(721)
+  const strikes = packets.flatMap(p => p.events.filter(e => e.kind === 'paddle'))
+  const alternatingMs = strikes.slice(1).flatMap((hit, i) => hit.side === strikes[i].side ? [] :
+    [(hit.tick - strikes[i].tick) * 1000 / HZ])
+  console.log({ alternatingMs })
+  const failures: string[] = []
+  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+    const scene = new Scene()
+    const camera = new PerspectiveCamera(34, width / height, .04, 120)
+    const context = { scene, camera } as StudioContext
+    const parts = await Promise.all(['characters', 'animation', 'broadcast'].map(name =>
+      modules['../../src/' + name + '/index.ts']()))
+    const active = parts.map(part => part.createModule(context))
+    const point = new Vector3()
+    const { paddles } = await paddleModule['../../src/app/paddles.ts']()
+    active.push(paddles(context))
+    let samples = 0, maxGripError = 0, maxScreen = 0, minBallPixels = Infinity
+    const misses = [0, 0]
+    let worst = ''
+    let projectedBallFrames = 0
+    let minTableWidth = Infinity, maxTableWidth = 0
+    let minTableY = 1, maxTableY = 0
+    function verifyProjection(p: Vector3) {
+      p.project(camera)
+      if (Math.abs(p.z) > 1) throw Error('subject outside camera depth range')
+      maxScreen = Math.max(maxScreen, Math.abs(p.x), Math.abs(p.y))
+    }
+    try {
+      for (const m of active) m.resize?.(width, height, 1)
+      for (const { state, events } of packets) {
+        if (state.tick > 0) {
+          const [moveX, moveZ, aimX, aimZ, power, spin, swing, serve] = inputs[state.tick - 1]
+          const command = { moveX, moveZ, aimX, aimZ, power, spin, swing: !!swing, serve: !!serve }
+          for (const m of active) m.input?.(command, packets[state.tick - 1].state)
+        }
+        for (const event of events) for (const m of active) m.event?.(event, state)
+        if (state.tick % 4 !== 0) continue
+        for (const m of active) m.frame?.(state, 4 / HZ, 0)
+        scene.updateMatrixWorld(true)
+        camera.updateMatrixWorld()
+        if (state.phase !== 'rally') continue
+        samples++
+        for (const [side, player] of state.players.entries()) {
+          const root = scene.getObjectByName('athlete-' + side)!
+          const paddle = scene.getObjectByName('Match paddle ' + side)!
+          const desired = paddle.localToWorld(point.set(0, -.13, 0))
+          const hand = root.getObjectByName('rightHand')!.getWorldPosition(new Vector3())
+          const error = desired.distanceTo(hand)
+          if (!Number.isFinite(error)) throw Error('invalid grip coordinates')
+          if (error > .02) misses[side]++
+          if (error > maxGripError) {
+            worst = JSON.stringify({ tick: state.tick, side, hand, desired, root: player.position })
+            maxGripError = error
+          }
+          for (const joint of ['head', 'leftFoot', 'rightFoot', 'rightHand']) {
+            verifyProjection(root.getObjectByName(joint)!.getWorldPosition(point))
+          }
+        }
+        let left = 1, right = -1
+        for (const x of [-1, 1]) for (const z of [-1, 1]) {
+          verifyProjection(point.set(x * TABLE.width / 2, TABLE.height, z * TABLE.length / 2))
+          left = Math.min(left, point.x)
+          right = Math.max(right, point.x)
+          minTableY = Math.min(minTableY, (1 - point.y) / 2)
+          maxTableY = Math.max(maxTableY, (1 - point.y) / 2)
+        }
+        const span = (right - left) / 2
+        minTableWidth = Math.min(minTableWidth, span)
+        maxTableWidth = Math.max(maxTableWidth, span)
+        const ball = state.ball.position
+        if (Math.abs(ball.z) < TABLE.length / 2 && ball.y > TABLE.height) {
+          verifyProjection(point.copy(ball))
+          const depth = -point.copy(ball).applyMatrix4(camera.matrixWorldInverse).z
+          minBallPixels = Math.min(minBallPixels,
+            height * TABLE.ballRadius * camera.projectionMatrix.elements[5] / depth)
+          projectedBallFrames++
+        }
+      }
+      console.log({ width, height, samples, projectedBallFrames, minBallPixels, maxScreen,
+        maxGripError, misses, worst, minTableWidth, maxTableWidth, minTableY, maxTableY })
+      expect(samples).toBeGreaterThan(10)
+      expect(projectedBallFrames).toBeGreaterThan(0)
+      expect(minBallPixels).toBeGreaterThan(1)
+      expect(maxScreen).toBeLessThan(1)
+      if (!(maxGripError < .02)) failures.push(width + 'px grip error ' + maxGripError + ' m ' + worst)
+    } finally {
+      for (const m of active.reverse()) m.dispose?.()
+    }
+  }
+  expect(failures).toEqual([])
+})

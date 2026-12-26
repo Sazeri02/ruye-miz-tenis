@@ -1,0 +1,59 @@
+#pragma once
+
+#include "contracts/studio.hpp"
+
+namespace tt::biomech {
+
+enum class Gait { ready, split, shuffle, crossover, brake };
+enum class Support { both, left, right, flight };
+
+// One per athlete. Copy alongside the snapshot for rollback and replay.
+// Position lives in PlayerState. All vectors are in world axes.
+struct Motion {
+  Vec3 velocity{};
+  Vec3 acceleration{};
+  Vec3 driveRequest{};   // filtered desired velocity, included in rollback
+  Gait gait{};
+  Support support{};       // primary load-bearing foot
+  double stepPhase{};      // [0, 1) within one support interval
+  double balance{1};      // 0..1 control available to the stroke
+  double rightLoad{.5};   // anatomical right, including on the far side
+  double compression{};   // metres below neutral pelvis height
+  double stanceWidth{.57}; // target separation of foot centres in metres
+  int plantTicks{};        // loaded stance retained through a crossover stop
+  double lift{};          // ballistic vertical displacement during flight (m)
+  bool airborne{};        // no ground force or weight on either foot
+  int splitTicks{};
+  int strokeTicks{};       // remaining ticks including toss preparation
+  double strokeLoad{};     // signed load amplitude latched at commitment
+};
+
+// side 0 near (+Z), 1 far (-Z). Call once per fixed tick.
+// On opponent impact pass splitCue for one tick. Never modifies paddle or rotation.
+void step(Motion&, PlayerState&, int side, const InputCommand&, bool splitCue = false) noexcept;
+
+// World-space root target for CPU players / assisted practice. Preserves
+// stroke controls. Recompute each tick until the target is reached.
+InputCommand track(const Motion&, const PlayerState&, int side, Vec3 target,
+                   InputCommand = {}) noexcept;
+
+struct Reach {
+  Vec3 closest{};    // closest feasible paddle centre along the requested ray
+  double effort{};   // ellipsoid radius fraction, >1 means unreachable
+  bool reachable{};
+  bool obstructed{}; // straight reach would enter the tabletop footprint below its surface
+};
+
+Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;
+
+struct ReachWindow {
+  int first{-1}, last{-1}; // inclusive offsets in ticks, both -1 on a miss
+};
+
+// Evaluate a caller's predicted paddle centres, one per tick starting now.
+// Reports only the first continuous opportunity. Approach a fixed stance on
+// copied state, retaining active strokes and split steps. No new input cues.
+ReachWindow forecast(Motion, PlayerState, int side, Vec3 stance,
+                     const Vec3* centres, int count) noexcept;
+
+} // namespace tt::biomech
