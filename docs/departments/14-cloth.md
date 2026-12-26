@@ -801,3 +801,17 @@ are required by the waist fit. The probe runs on the test page only.
     no negative matched gaps, and no reversals or collapses. All 71
     tests and the build passed. Next, separate the skinned shorts
     panels' shading error from their geometric overlap.
+
+### Lighting on blended fabric panels
+
+69. The upper leg highlight disagreed with the geometry during a
+    deep plant. The maximum angular errors measured on the two
+    sides of the shorts were 1.533 radians match and 1.498 compact.
+    Reconstruct normals from the actual posed triangles around the
+    blend into the hips. Errors fell below 0.000002 radians on both
+    cuts. All 73 tests, build and the four-view native Chromium
+    regression passed. The blue thigh catches more light and the
+    red front panel less. The overlapping panel edges remain visible.
+    The previous production entry passed at 960×540 and 390×844
+    including pause and restart. Next, measure fast display intervals
+    that end between solver steps.

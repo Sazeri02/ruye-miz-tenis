@@ -201,7 +201,10 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const { endpoints, properties } = projectionData(edges, rest.length)
   const triangles = graph.index!.array
-  const correct = posedNormals(wearer, panel, triangles, particle, scale)
+  // The two thigh lofts blend into the rigid hip ring. Include both
+  // sides of this transition when deriving the posed surface normals.
+  const shaded = kind === 'shorts' ? new Int8Array(count).fill(1) : panel
+  const correct = posedNormals(wearer, shaded, triangles, particle, scale)
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()

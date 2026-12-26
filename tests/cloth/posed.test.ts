@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { Matrix4, Vector3 } from 'three'
+import { Matrix4, Vector3, type SkinnedMesh } from 'three'
 import { createAthlete } from '../../src/characters'
 import { bindGarment } from '../../src/cloth'
 
@@ -28,33 +28,7 @@ it.each([
   }
   const n = level === 'match' ? 24 : 16
   const stride = n+1, right = stride*(27+14)+n
-  const tri = mesh.geometry.index!.array
-  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes
-  const points = Array.from({length:position.count},(_,i) => mesh.getVertexPosition(i,new Vector3()))
-  const vectors = points.map(() => new Vector3())
-  const a = new Vector3(), b = new Vector3()
-  for (let i = 0; i < tri.length; i += 3) {
-    const x = tri[i], y = tri[i+1], z = tri[i+2]
-    a.subVectors(points[y], points[x]).cross(b.subVectors(points[z],points[x]))
-    for (const j of [x,y,z]) vectors[j].add(a)
-  }
-  const mat = new Matrix4()
-  const s = mesh.skeleton
-  let worst = 0
-  for (let v = right+8*stride; v < right+13*stride; v++) {
-    if ((v-right)%stride === 0 || (v-right)%stride === n) continue
-    const direction = new Vector3()
-    const base = new Vector3().fromBufferAttribute(normal,v)
-    for (let c = 0; c < 4; c++) {
-      const w = skinWeight.getComponent(v,c)
-      if (!w) continue
-      const j = skinIndex.getComponent(v,c)
-      mat.multiplyMatrices(s.bones[j].matrixWorld,s.boneInverses[j])
-      direction.addScaledVector(base.clone().transformDirection(mat),w)
-    }
-    direction.transformDirection(mesh.bindMatrixInverse)
-    worst = Math.max(worst, direction.angleTo(vectors[v]))
-  }
+  const worst = normalError(mesh, right+8*stride, right+13*stride, stride)
   expect(worst).toBeLessThan(0.001)
   cloth.dispose()
   actor.dispose()
@@ -89,4 +63,54 @@ it.each(['match','compact'] as const)('retains %s panel motion when helper weigh
     worst = Math.max(worst,Math.abs(samples[0][i]-samples[1][i]))
   }
   expect(worst).toBeLessThan(1e-7)
+})
+
+// Compare the rendered skin transform against normals calculated from
+// posed triangles. Exclude split UV edges with only half a triangle fan.
+function normalError(mesh: SkinnedMesh, start: number, end: number, stride: number) {
+  const tri = mesh.geometry.index!.array
+  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes
+  const points = Array.from({length:position.count},(_,i) => mesh.getVertexPosition(i,new Vector3()))
+  const vectors = points.map(() => new Vector3())
+  const a = new Vector3(), b = new Vector3()
+  for (let i = 0; i < tri.length; i += 3) {
+    const x = tri[i], y = tri[i+1], z = tri[i+2]
+    a.subVectors(points[y], points[x]).cross(b.subVectors(points[z],points[x]))
+    for (const j of [x,y,z]) vectors[j].add(a)
+  }
+  const mat = new Matrix4()
+  const s = mesh.skeleton
+  let worst = 0
+  for (let v = start; v < end; v++) {
+    if ((v-start)%stride === 0 || (v-start)%stride === stride-1) continue
+    const direction = new Vector3()
+    const base = new Vector3().fromBufferAttribute(normal,v)
+    for (let c = 0; c < 4; c++) {
+      const w = skinWeight.getComponent(v,c)
+      if (!w) continue
+      const j = skinIndex.getComponent(v,c)
+      mat.multiplyMatrices(s.bones[j].matrixWorld,s.boneInverses[j])
+      direction.addScaledVector(base.clone().transformDirection(mat),w)
+    }
+    direction.transformDirection(mesh.bindMatrixInverse)
+    worst = Math.max(worst, direction.angleTo(vectors[v]))
+  }
+  return worst
+}
+
+it.each(['match','compact'] as const)('follows the posed %s thighs through a planted turn', detail => {
+  const actor = createAthlete(1,detail)
+  const mesh = actor.meshes.shorts
+  const cloth = bindGarment(mesh,'shorts')
+  actor.bones.rightUpperLeg.rotation.set(-0.91,0.27,-0.36)
+  actor.bones.leftUpperLeg.rotation.set(-0.64,-0.23,0.24)
+  actor.root.rotation.y = 1.36
+  actor.root.position.set(0.25,0,1.2)
+  actor.root.updateMatrixWorld(true)
+  cloth.reset()
+  const stride = detail === 'match' ? 25 : 17
+  const worst = normalError(mesh, 6*stride, 30*stride, stride)
+  expect(worst).toBeLessThan(0.001)
+  cloth.dispose()
+  actor.dispose()
 })
