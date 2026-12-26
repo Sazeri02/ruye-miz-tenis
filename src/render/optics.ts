@@ -1,5 +1,5 @@
 import {
-  ConstantAlphaFactor, CustomBlending, DepthTexture, HalfFloatType, Mesh, NoBlending,
+  ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, HalfFloatType, Mesh, NoBlending,
   OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
@@ -192,6 +192,7 @@ export class Optics {
   private environment?: number;
   private environmentVersion?: number;
   private environmentIntensity?: number;
+  private readonly environmentRotation = new Euler();
   private layers?: number;
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
@@ -281,13 +282,15 @@ export class Optics {
     const env = scene.environment;
     if ((mode !== -1 && renderer.shadowMap.needsUpdate) || mode !== this.shadowMode || this.layers !== camera.layers.mask ||
         this.environment !== env?.id || this.environmentVersion !== env?.version ||
-        this.environmentIntensity !== scene.environmentIntensity) {
+        this.environmentIntensity !== scene.environmentIntensity ||
+        (env && !this.environmentRotation.equals(scene.environmentRotation))) {
       this.sequence.reset();
       this.shadowMode = mode;
       this.layers = camera.layers.mask;
       this.environment = env?.id;
       this.environmentVersion = env?.version;
       this.environmentIntensity = scene.environmentIntensity;
+      this.environmentRotation.copy(scene.environmentRotation);
     }
     this.holdingWithoutHistory = accumulate && width * height >= this.historyLimit;
     if (accumulate && !this.holdingWithoutHistory &&

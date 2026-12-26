@@ -266,3 +266,18 @@ export function shadowProbe(step: number) {
   stack.present();
   return { ...stack.stats(), automatic: renderer.shadowMap.autoUpdate, clear: renderer.autoClear };
 }
+
+// Change only the orientation of the actual arena probe, not its texture.
+export function rotateProbe(mode: 'original' | 'rotated' | 'fresh') {
+  if (!scene.environment) throw Error('Missing environment for relight test');
+  scene.environmentRotation.y = mode === 'original' ? 0 : Math.PI * .5;
+  if (mode === 'fresh') stack.invalidateStill();
+  canvas.dataset.paused = 'true';
+  stack.frame?.(pose, 0, 0);
+  const trace: number[] = [];
+  for (let i = 0; i < 9; ++i) {
+    stack.present();
+    trace.push(stack.stats().accumulated);
+  }
+  return trace;
+}
