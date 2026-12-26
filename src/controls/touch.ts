@@ -225,6 +225,10 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = labels[shot];
+    button.onkeydown = e => {
+      // A focused HTML button synthesizes another click on every Enter repeat.
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+    };
     button.onpointerdown = e => {
       if (pressing !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
