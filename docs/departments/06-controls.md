@@ -30,3 +30,7 @@ At e0f591b a 320 by 568 Chromium viewport constrained a Smash drag to the lower 
 ### Iteration 3
 
 At b78e5c2 four failing regressions showed lost d-pad placement on same-poll press and release, a lost Loop when slot 0 reconnected, and phantom spin from a remapped trigger. Resolve modifiers before shots, stay with the current controller and reserve remapped triggers. Support swapped stick axes and inverted Y via `axes`. Releasing both touch fingers ends movement, as intended. Fourteen Vitest cases passed, including exactly 200 strokes over 1,000 noisy samples. Build and Chromium fixture passed. A simulated navigator gamepad produced (0.88, -0.88) aim on simultaneous Loop and d-pad. Next inspect stale strokes across focus and phase boundaries.
+
+### Iteration 4
+
+At c8aaa76, transferring focus into text entry during a backswing and cycling through ready during another produced two unintended shots. The invalid Loop leaked 0.82 spin during ready. Cancel keyboard input on interactive focus, reject invalid preparations and suspend devices outside playable phases. Chromium now recorded zero unintended shots across both transitions and a point break, zero invalid Loop power and spin, and restored the touch panel on return. Fifteen Vitest cases, build and browser suite passed. Next measure delivery of short releases and expiry under irregular frame pacing.

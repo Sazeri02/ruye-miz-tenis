@@ -13,15 +13,19 @@ export const gamepadLayout: Bindings = Object.freeze({
   10: 'precision', 12: 'deep', 13: 'short', 14: 'aimLeft', 15: 'aimRight',
 });
 
-function interactive(event: KeyboardEvent) {
+function interactive(event: Event) {
   return event.composedPath().some(node => node instanceof HTMLElement &&
     (node.isContentEditable || node.matches('button, input, select, textarea, a[href], [role=textbox], [role=slider]')));
 }
 
 export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = keyboardLayout) {
   const held = new Set<string>();
+  let enabled = true;
+  function onFocus(event: FocusEvent) {
+    if (interactive(event)) cancel();
+  }
   function onKey(event: KeyboardEvent) {
-    if (!Object.hasOwn(keys, event.code)) return;
+    if (!enabled || !Object.hasOwn(keys, event.code)) return;
     const action = keys[event.code];
     if (!action) return;
     const down = event.type === 'keydown';
@@ -38,11 +42,17 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     input.cancel('keyboard');
     held.clear();
   }
+  target.addEventListener('focusin', onFocus);
   target.addEventListener('keydown', onKey);
   target.addEventListener('keyup', onKey);
   return {
     cancel,
+    setEnabled(value: boolean) {
+      if (enabled && !value) cancel();
+      enabled = value;
+    },
     dispose() {
+      target.removeEventListener('focusin', onFocus);
       target.removeEventListener('keydown', onKey);
       target.removeEventListener('keyup', onKey);
       cancel();

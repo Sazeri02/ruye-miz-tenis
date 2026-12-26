@@ -98,3 +98,12 @@ it('allows all four corner placements from circular sticks at equal movement spe
     }
   }
 });
+
+it('drops illegal preparation and strike power while retaining valid movement', () => {
+  const p = new PlayerInput();
+  press(p, 'left');
+  const end = press(p, 'serve');
+  expect(commandFor(p.sample(90), rally)).toMatchObject({ power: 0, moveX: -1 });
+  end(91);
+  expect(commandFor(p.sample(92), rally)).toMatchObject({ power: 0, serve: false, moveX: -1 });
+});

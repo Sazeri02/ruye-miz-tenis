@@ -11,9 +11,20 @@ export const profiles: Record<Shot, Profile> = {
   serve: { spin: 0, power: 0.76 },
 };
 
-export function commandFor(intent: Intent, state: Pick<Snapshot, 'server' | 'phase'>): InputCommand {
-  const { move, strike, preparing } = intent;
-  const shot = strike?.shot ?? preparing;
+type Turn = Pick<Snapshot, 'server' | 'phase'>;
+const rally = (shot: Shot) => shot !== 'serve';
+const service = (shot: Shot) => shot === 'serve';
+const stopped = () => false;
+export function allowedShots(state: Turn): (shot: Shot) => boolean {
+  if (state.phase === 'rally') return rally;
+  return state.phase === 'ready' && state.server === 0 ? service : stopped;
+}
+
+export function commandFor(intent: Intent, state: Turn): InputCommand {
+  const { move } = intent;
+  const allowed = allowedShots(state);
+  const strike = intent.strike && allowed(intent.strike.shot) ? intent.strike : null;
+  const shot = strike?.shot ?? (intent.preparing && allowed(intent.preparing) ? intent.preparing : null);
   const profile = shot && profiles[shot];
   const target = strike ?? intent;
   const spin = (profile?.spin ?? 0) + target.trim * (shot === 'serve' ? 1 : 0.4);
@@ -22,7 +33,7 @@ export function commandFor(intent: Intent, state: Pick<Snapshot, 'server' | 'pha
     aimX: target.aim.x, aimZ: target.aim.y ? -target.aim.y : 0,
     power: (profile?.power ?? 0) * (strike?.power ?? intent.charge),
     spin: Math.max(-1, Math.min(1, spin)),
-    swing: !!strike && shot !== 'serve' && state.phase === 'rally',
-    serve: !!strike && shot === 'serve' && state.phase === 'ready' && state.server === 0,
+    swing: !!strike && shot !== 'serve',
+    serve: !!strike && shot === 'serve',
   };
 }

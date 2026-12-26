@@ -1,5 +1,5 @@
 import type { StudioContext, StudioModule } from '../contracts';
-import { commandFor } from './commands';
+import { commandFor, allowedShots } from './commands';
 import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
 import { PlayerInput, type Tuning } from './input';
 import { mountTouch } from './touch';
@@ -32,7 +32,9 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   host.style.cssText = 'position:absolute;inset:auto 0 0;pointer-events:none';
   const touch = touchEnabled ? mountTouch(player, host, options.leftHanded) : null;
   if (touch) ctx.root.append(host);
-  let suspended = doc.hidden;
+  let focused = doc.hasFocus();
+  let playing = true;
+  let enabled = true;
   let disposed = false;
   let lastTick = -1;
   function clear() {
@@ -41,9 +43,18 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     touch?.cancel();
     player.cancel();
   }
-  function blur() { suspended = true; clear(); }
-  function focus() { suspended = doc.hidden; clear(); }
-  function visibility() { if (doc.hidden) blur(); else focus(); }
+  function refresh() {
+    const next = !doc.hidden && focused && playing;
+    if (next === enabled) return;
+    enabled = next;
+    keyboard.setEnabled(enabled);
+    host.hidden = !enabled;
+    clear();
+  }
+  function blur() { focused = false; refresh(); }
+  function focus() { focused = true; refresh(); }
+  function visibility() { focused = doc.hasFocus(); refresh(); }
+  refresh();
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
@@ -54,11 +65,13 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       if (state.tick < lastTick) clear();
       lastTick = state.tick;
       const now = win.performance.now();
-      if (suspended || (state.phase !== 'ready' && state.phase !== 'rally')) clear();
-      else {
+      playing = state.phase === 'ready' || state.phase === 'rally';
+      refresh();
+      if (enabled) {
         try { pad.poll(win.navigator.getGamepads?.() ?? [], now); }
         catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
       }
+      player.restrictShots(allowedShots(state));
       Object.assign(command, commandFor(player.sample(now), state));
     },
     dispose() {

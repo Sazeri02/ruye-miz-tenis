@@ -125,6 +125,12 @@ export class PlayerInput {
     if (!source || this.pending?.source === source) this.pending = null;
   }
 
+  /** Discard an illegal backswing without dropping held footwork or aim. */
+  restrictShots(allowed: (shot: Shot) => boolean) {
+    if (this.active && !allowed(this.active.shot)) this.active = null;
+    if (this.pending && !allowed(this.pending.shot)) this.pending = null;
+  }
+
   private controls() {
     const held = new Set<Action>();
     let move = neutral(), aim = neutral(), trim = 0;
