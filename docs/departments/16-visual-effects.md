@@ -271,3 +271,9 @@ Adding both rigged athletes and match paddles exposed a false positive. A red th
 ### Host integration
 
 Import `selectReviewFrame` from `src/vfx`. Use `const pose = selectReviewFrame(director, fx, live, playback, paused)` once before rendering each review frame. Pass this pose to scene layers including the camera and VFX, keeping scores on the held native snapshot. Omit playback on resume. Only live events populate the effects timeline. The adapter reads the existing broadcast playback contract and leaves control of replay and native advancement with the host.
+
+# Equipment and shutter travel · seventh review
+
+## Cycle 1 · Rubber faces
+
+Between native contacts the shutter extrapolated into the paddle. A controlled 15 m/s oblique insert with the production court, host blade and match ball showed 260 summed red-channel changes above one level on the rubber side at the face. Transform the optical path into paddle coordinates and limit its interval at either elliptical face. The same capture now measures zero on that side and retains 893 on the open side. At 1 mm separation the departure residual dropped from 354 to 31. The 21 mm clear-flight comparison remained 930 and 1102. Inspected the 640×360 oblique contact. This is a display constraint only, with no new physics events. TypeScript and 26 VFX tests passed. Next inspect rounded edge grazes beyond the ellipse.

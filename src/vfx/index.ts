@@ -95,6 +95,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       // Ignore a stale clock or a source timestamp from a different pose.
       frame.time = reviewing && sourceTime !== undefined && sourceTime >= tickTime && sourceTime < tickTime + DT
         ? sourceTime : tickTime;
+      frame.players = state.players;
       frame.camera = ctx.camera;
       frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;

@@ -1,6 +1,7 @@
+import { bladeClipper } from './blade';
 import { clipShutter } from './shutter';
 import { createCameraMotion } from './camera';
-import { TABLE, type BallState } from '../contracts';
+import { TABLE, type BallState, type Snapshot } from '../contracts';
 import { type PerspectiveCamera, FloatType, HalfFloatType, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
@@ -15,6 +16,7 @@ const maxTravel = 0.026;
 // The opaque, separately lit ball remains sharp and owns its silhouette.
 export function createExposure() {
   const motion = createCameraMotion();
+  const clipBlades = bladeClipper();
   const displacement = new Vector3();
   const linearTarget = { value: false };
   const response = { value: 1 };
@@ -154,7 +156,7 @@ export function createExposure() {
   mesh.geometry.computeBoundingSphere();
   mesh.geometry.boundingSphere!.radius = 0.042;
 
-  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0) {
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0, players?: Snapshot['players']) {
     mesh.visible = false;
     if (!ball || !(playbackRate > 0)) return motion.reset();
     const p = ball.position;
@@ -195,7 +197,9 @@ export function createExposure() {
       screenLimit = Math.min(1, 0.018 * height / pixels);
     }
     if (response.value < 0.005) return;
-    clipShutter(interval, ball, duration * (travel / distance) * screenLimit);
+    const seconds = duration * (travel / distance) * screenLimit;
+    clipShutter(interval, ball, seconds);
+    clipBlades(interval, ball, seconds, players);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }

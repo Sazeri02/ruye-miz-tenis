@@ -1,0 +1,32 @@
+import { Quaternion, Vector2, Vector3 } from 'three';
+import { expect, it } from 'vitest';
+import { bladeClipper } from '../../src/vfx/blade';
+import { fixture } from './fixture';
+
+function sample(x: number, y: number, z: number, vz: number, angle = 0) {
+  const { state, fx } = fixture();
+  const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle);
+  const paddle = new Vector3(.2, 1.1, 1.5);
+  state.players[0] = { ...state.players[0], paddle, rotation };
+  const position = new Vector3(x, y, z).applyQuaternion(rotation).add(paddle);
+  const velocity = new Vector3(0, 0, vz).applyQuaternion(rotation);
+  const interval = new Vector2(-.5, .5);
+  bladeClipper()(interval, { position, velocity }, .001, state.players);
+  fx.dispose!();
+  return interval;
+}
+
+it('clips on either face of a rotated paddle and leaves misses unchanged', () => {
+  for (const theta of [0, Math.PI / 3, Math.PI, -1.9]) {
+    for (const side of [-1, 1]) {
+      const approach = sample(.02, .01, .028 * side, -15 * side, theta);
+      expect(approach.x).toBe(-.5);
+      expect(approach.y).toBeCloseTo(2 / 15);
+      const departure = sample(.02, .01, .028 * side, 15 * side, theta);
+      expect(departure.x).toBeCloseTo(-2 / 15);
+      expect(departure.y).toBe(.5);
+    }
+    expect(sample(0, 0, .04, -15, theta).toArray()).toEqual([-.5, .5]);
+    expect(sample(.1, 0, .029, -15, theta).toArray()).toEqual([-.5, .5]);
+  }
+});

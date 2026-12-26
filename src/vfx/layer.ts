@@ -1,3 +1,4 @@
+import type { Snapshot } from '../contracts';
 import { type PerspectiveCamera, Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { createExposure, type Motion } from './exposure';
 import { createEmitter, type Emission } from './particles';
@@ -8,6 +9,7 @@ export interface EffectsFrame {
   /** Monotonic simulation seconds. A backwards seek clears transient effects. */
   time: number;
   ball?: Motion;
+  players?: Snapshot['players'];
   camera?: PerspectiveCamera;
   /** Drawing buffer height, after resolution scaling. */
   height?: number;
@@ -95,7 +97,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     const exposureHeight = frame.height
       ? Math.max(frame.height, Math.min(frame.height * 1.6, frame.displayHeight ?? 0))
       : frame.height;
-    exposure.update(ball, playbackRate, frame.camera, exposureHeight, time);
+    exposure.update(ball, playbackRate, frame.camera, exposureHeight, time, frame.players);
     if (lowPower) {
       sweat.reset();
       shoe.reset();
