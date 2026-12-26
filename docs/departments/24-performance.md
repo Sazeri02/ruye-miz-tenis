@@ -393,3 +393,21 @@ After three warm-up rounds the following nine retained identical node,
 listener, mesh, texture and backing-store counts. JS heap delta +96,256 bytes,
 median slope +12,831 bytes/round. These are observations after forced GC,
 not proof of a leak. Next check resize and stale inputs across the pause boundary.
+
+## Cycle 21 | Endurance 5
+
+Previous rounds did not exercise rendering during menu resize or attempt
+controller input while paused. Each round now resizes from 640×360 to 390×844
+with the pause dialog open, releases a synthetic serve, restores the viewport,
+checks the frozen tick, confirms restart and verifies the same buffer dimensions
+and no unintended serve. The iteration 3 build passed 4/4 restarts, including
+all intentional keyboard and synthetic-pad releases, with zero duplicate and
+zero leaked serve events. Maximum observed delivery was 3.6 and 39.5 ms
+respectively. A partial checkout reports missing prerequisites explicitly.
+
+Run `PERF_ROUNDS=12 PERF_WARMUP=3 PERF_SAMPLES=45 node tests/perf/endurance.mjs`
+after npm run release on an integrated host with near-side service, match,
+controls and UI. The test alternates keyboard and emulated gamepad, samples
+a dev-server window after each release, then measures retained memory after
+the restart. These timings exclude hardware and display latency. Next verify
+this path against the complete integrated build with all gameplay systems.

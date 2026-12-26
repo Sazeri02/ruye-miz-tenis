@@ -1,4 +1,5 @@
 import { summarize } from './summarize.mjs';
+import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { createTestPad } from './pad.mjs';
@@ -10,6 +11,10 @@ assert.ok(Number.isSafeInteger(warmup) && warmup >= 0 && warmup <= rounds - 2);
 const samples = Number(process.env.PERF_SAMPLES ?? 120);
 assert.ok(Number.isSafeInteger(rounds) && rounds >= 2 && rounds <= 50);
 assert.ok(Number.isSafeInteger(samples) && samples >= 30 && samples <= 600);
+for (const path of ['src/app/engine.ts', 'src/ui/index.ts', 'src/controls/index.ts',
+  'native/engine/src', 'native/match', 'public/wasm/studio.wasm']) {
+  if (!existsSync(path)) throw Error('Endurance requires integrated UI, controls, engine and match plus npm run release. Missing ' + path);
+}
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
@@ -70,9 +75,12 @@ try {
     await page.keyboard.press('Escape');
     await menu.waitFor();
     const frozen = await readTick();
-    await court.evaluate(async () => {
-      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
-    });
+    // Exercise paused resize and a gamepad release that must never enter a subsequent match.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelector('#app canvas[data-tick]')?.clientWidth === 390);
+    await pad.evaluate(p => p.serve());
+    await page.setViewportSize({ width: 640, height: 360 });
+    await page.waitForFunction(() => document.querySelector('#app canvas[data-tick]')?.clientWidth === 640);
     assert.equal(await readTick(), frozen);
     await menu.getByRole('button', { name: 'Restart match' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Restart match' }).click();
@@ -81,6 +89,16 @@ try {
       const now = Number(c.dataset.tick);
       return c.dataset.paused !== 'true' && now > 0 && now < tick;
     }, frozen);
+    const reset = await court.evaluate(async canvas => {
+      const { readPerformance } = await import('/src/perf/index.ts');
+      for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+      return {
+        count: readPerformance(canvas)?.localServe?.count ?? 0,
+        width: canvas.width, height: canvas.height,
+      };
+    });
+    assert.equal(reset.count, record.serves, 'Unexpected serve after paused gamepad input');
+    assert.deepEqual([reset.width, reset.height], record.buffer, 'Drawing buffer failed to recover after resize');
     const latencyMs = record.serves > before ? record.servedAt - released : null;
     const row = { round: round + 1, device, latencyMs, ...record, delivered: record.serves - before, frozen, ...await memory() };
     history.push(row);
@@ -91,6 +109,7 @@ try {
   for (const [device, result] of Object.entries(report.inputs)) {
     assert.equal(result.misses, 0, device + ' missed a release');
     assert.equal(result.duplicates, 0, device + ' produced a duplicate');
+    assert.ok(Number.isFinite(result.maxMs) && result.maxMs >= 0, 'Missing or invalid release time');
   }
   assert.deepEqual(errors, []);
   await pad.evaluate(p => p.dispose());
