@@ -3,6 +3,7 @@ import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
 import { bindGarment } from '../../src/cloth'
 import { fitCollar } from '../../src/cloth/collar'
+import { neckline } from './neckline'
 
 it.each(['match','compact'] as const)('softens the front %s neckline without separating layers', detail => {
   const athlete = createAthlete(0, detail)
@@ -76,3 +77,25 @@ it.each(['asymmetric','painted','custom-uv','morph'] as const)(
     athlete.dispose()
   },
 )
+
+it.each(['match','compact'] as const)('checks %s piping midpoints as the body changes detail', detail => {
+  const actor = createAthlete(0,detail)
+  const { jersey, skin } = actor.meshes
+  const kit = bindGarment(jersey,'jersey')
+  const binding = neckline(jersey,skin)
+  for (let i = 0; i < 8; i++) {
+    if (i === 4) actor.setDetail(detail === 'match' ? 'compact' : 'match')
+    actor.bones.chest.rotation.set(0.25,0.3*Math.sin(i),0)
+    actor.bones.neck.rotation.set(-0.23,0.38*Math.cos(i),0.07)
+    actor.root.updateMatrixWorld(true)
+    kit.update(1/60)
+    binding.sample()
+  }
+  const report = binding.report()
+  expect(report.missed).toBe(0)
+  expect(report.inside).toBe(0)
+  expect(report.minimumMm).toBeGreaterThan(4)
+  expect(report.checked).toBe(8 * 4 * (detail === 'match' ? 24 : 16))
+  kit.dispose()
+  actor.dispose()
+})

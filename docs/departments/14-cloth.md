@@ -500,3 +500,15 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     tests passed. Across match and compact replay, no failed face or
     outer trim ray checks. Next, make collar and edge-midpoint checks
     reproducible directly from the browser fixture.
+
+43. Added a reproducible skinned neck audit tracking both exposed
+    binding rows and their edge midpoints. The browser fixture accepts
+    `/tests/cloth/?knit&collar&audit&frame=98&angle=17`. Inspect the
+    canvas data-neck and data-audit attributes. The other views used
+    105/164° and 30/76°. Across these runs, 22,656 vertex and midpoint
+    samples had no misses or penetration. Minimum radial gap was
+    8.66 mm. Two tests change the skin detail under a bound jersey.
+    Build and 51 tests passed. Front, rear and side WebGL views show
+    intact piping and some angularity up close. A dark stipple on
+    the raised sleeve disappears without the textile finish. Next,
+    isolate its relationship to UV gradients and the material.
