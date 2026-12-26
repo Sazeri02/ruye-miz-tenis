@@ -1,3 +1,4 @@
+import { portrait } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { roundedLimb, galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
@@ -34,6 +35,7 @@ export type Finish =
   | 'fabric'
 
 type Shape =
+  | 'portrait'
   | 'gallery'
   | 'jacket'
   | 'lap'
@@ -49,6 +51,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'portrait':
+      return portrait()
     case 'gallery':
       return galleryHead()
     case 'oval': {

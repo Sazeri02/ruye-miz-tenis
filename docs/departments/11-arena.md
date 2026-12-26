@@ -127,3 +127,9 @@ Fresh local composition of cf14115 plus this arena passed 171 tests with one ski
 Close inspection of the mounted scoring desk showed that the older official's separate eye pieces conflicted with the new gallery relief. Removed those parts, kept the ears and hair attached to the head, and pivoted the group at the neck to follow ball position or face the server. The pose is recomputed from the bind transforms and the simulation clock, including on compact screens.
 
 Fresh #desknear and #deskfar captures at the same tick showed the official looking to opposite ends with no duplicate eye geometry. The desk view submitted 40,708 triangles, down from 40,812. Inspected the local combined game and sampled five #cuts with zero differences over one level. Both audience tiers passed the deterministic pivot test. Typecheck and 18 tests passed. Next, develop a dedicated facial profile for the official in close coverage.
+
+## Courtside 02 · Portrait
+
+The shared spectator face left the official with a flat nose and indistinct eyes in the desk shot. Modelled an original separate head with cheek and bridge sections, shaped orbital sockets, irises, lips and a swept crown on one indexed mesh. Kept the original head dimensions and neck pivot, with no new draw call.
+
+Inspected #desk and the turning view in Chromium. The detailed mesh brings the close view to 41,898 triangles at 37 calls. Graphite broadside used 65,048 triangles of 248,366. All five cuts matched. Typecheck and 18 tests passed including unit normals on the portrait. The empty desk front and a missing service indicator stand out in close coverage. Next, connect game counts and server state to the physical score display.

@@ -104,7 +104,7 @@ describe('tournament venue', () => {
 
   it('keeps both facial meshes lit with unit normals after relief is added', () => {
     const { arena, batch } = mount()
-    for (const name of ['crowd-heads', 'gallery-heads']) {
+    for (const name of ['crowd-heads', 'gallery-heads', 'face-head']) {
       const geometry = batch(name).geometry
       const normal = geometry.getAttribute('normal')
       expect(normal.count).toBe(geometry.getAttribute('color').count)

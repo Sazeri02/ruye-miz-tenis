@@ -57,11 +57,15 @@ function official(p: Parts, head: Joint[]) {
   p.solid('limb', 'fabric', skin, [0, 1.478, 0.22], [0.121, 0.139, 0.11])
   head.push([
     'face-head',
-    p.solid('head', 'face', skin, [0, 1.607, 0.228], [0.167, 0.231, 0.201], [0.126, 0, 0]),
-  ])
-  head.push([
-    'fabric-hair',
-    p.solid('hair', 'fabric', 0x302726, [0, 1.642, 0.209], [0.198, 0.22, 0.222], [-0.133, 0, 0]),
+    p.solid(
+      'portrait',
+      'face',
+      skin,
+      [0, 1.607, 0.228],
+      [0.167, 0.231, 0.201],
+      [0.126, 0, 0],
+      'face-head',
+    ),
   ])
   p.box('fabric', 0xabb8c1, [0, 1.351, 0.342], [0.068, 0.126, 0.012], [0.15, 0, 0])
   p.box('fabric', cyan, [0, 1.341, 0.35], [0.026, 0.127, 0.011], [0.15, 0, 0])
