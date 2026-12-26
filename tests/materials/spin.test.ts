@@ -62,3 +62,17 @@ it('softens the terminator without increasing integrated diffuse energy', async 
   for (let i = 0; i < 10000; i++) sum += response((i + 0.5) / 5000 - 1);
   expect(sum / 5000).toBeCloseTo(0.5, 7);
 });
+
+it('keeps the compact and UV-free ball untextured while matching shell optics', async () => {
+  const { createMaterialLibrary } = await import('../../src/materials');
+  for (const quality of ['low', 'high'] as const) {
+    const library = createMaterialLibrary({ quality });
+    const ball = quality === 'low' ? library.get('ball') : library.instantiate('ball', { uv: false });
+    expect(ball.map).toBeNull();
+    expect(ball.roughnessMap).toBeNull();
+    expect(ball.roughness).toBeCloseTo(0.46 * 0.96);
+    expect(ball.customProgramCacheKey()).toBe('studio.ball.plain.v1');
+    if (quality !== 'low') ball.dispose();
+    library.dispose();
+  }
+});

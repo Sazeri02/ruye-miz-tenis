@@ -1,3 +1,4 @@
+import { applyPlainShell } from './shell';
 import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
 import { applyCompactPortrait } from './portrait';
@@ -151,7 +152,9 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (kind === 'textile' && vertexColors && (!uv || quality === 'low')) material.roughness *= 0.89;
     if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material, moisture);
 
-    if (kind === 'sweat') {
+    if (kind === 'ball' && (!uv || quality === 'low')) {
+      applyPlainShell(material);
+    } else if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
     } else if (!uv && kind === 'skin' && quality === 'high') {

@@ -1,4 +1,4 @@
-import { ShaderChunk } from 'three';
+import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 // Blend incident directions across a small window at the terminator. Light
 // which passes through the first wall may scatter again inside the hollow
@@ -21,4 +21,15 @@ export function shellLighting() {
     float cavity = mix(broad, 0.25, ${shellReturn});
     reflectedLight.directDiffuse += directLight.color * cavity * BRDF_Lambert(material.diffuseColor);
   `);
+}
+
+// Keep the low-tier shell map-free. A constant tint approximates the
+// mean powder attenuation and the textured tiers' average roughness.
+export function applyPlainShell(material: MeshStandardMaterial) {
+  material.roughness *= 0.96;
+  material.color.multiplyScalar(0.974);
+  material.customProgramCacheKey = () => 'studio.ball.plain.v1';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', shellLighting());
+  };
 }
