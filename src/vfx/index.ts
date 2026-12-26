@@ -80,6 +80,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       for (const athlete of athletes) athlete.update(frame);
     },
     resize(width, height) {
+      frame.displayHeight = height;
       frame.lowPower = Math.min(width, height) < 480;
     },
     dispose() {
