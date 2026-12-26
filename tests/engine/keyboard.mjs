@@ -6,6 +6,7 @@ import { preview } from 'vite'
 // An optional short serve exercises the real controls, launch and CPU
 // reception. Run each spin in a fresh page to keep the starting ends fixed.
 const trim = process.argv.includes('--short-cut') ? -1 : process.argv.includes('--short-top') ? 1 : 0
+const pad = process.argv.includes('--pad-cut') ? -.5 : process.argv.includes('--pad-top') ? .5 : 0
 const key = trim < 0 ? 'KeyQ' : 'KeyE'
 const server = await preview({ preview: { host: '127.0.0.1', port: 4191 } })
 let browser
@@ -43,6 +44,16 @@ try {
         return game
       }`
   }))
+  if (pad) {
+    // Emulate the browser API only. The app polls its ordinary standard
+    // gamepad mapper, charge clock, action queue and simulation bridge.
+    await page.addInitScript(() => {
+      window.buttons = Array.from({length: 17}, () => ({pressed: false, value: 0}))
+      const controller = { id: 'standard', index: 0, mapping: 'standard', connected: true,
+        buttons: window.buttons, axes: [0,0,0,0] }
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [controller] })
+    })
+  }
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('canvas[data-tick]', { timeout: 15000 })
   assert.ok(await page.evaluate(() => window.features & 16))
@@ -51,7 +62,19 @@ try {
     await page.keyboard.down('ArrowDown')
     await page.keyboard.down(key)
   }
-  await page.keyboard.press('Space')
+  if (pad) {
+    const tick = await page.evaluate(pressure => {
+      window.buttons[pressure < 0 ? 6 : 7].value = Math.abs(pressure)
+      window.buttons[5].pressed = true
+      return Number(document.querySelector('canvas').dataset.tick)
+    }, pad)
+    await page.waitForFunction(t => Number(document.querySelector('canvas').dataset.tick) > t, tick)
+    await page.evaluate(() => { window.buttons[5].pressed = false })
+  } else if (trim) {
+    // Queue both real key edges before waiting on the software renderer.
+    // A frame between the two calls can turn a tap into a charged serve.
+    await Promise.all([page.keyboard.down('Space'), page.keyboard.up('Space')])
+  } else await page.keyboard.press('Space')
   if (trim) {
     await page.keyboard.up(key)
     await page.keyboard.up('ArrowDown')
@@ -68,20 +91,25 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(events.slice(0, 2).map(e => e.slice(1)), [[4, 0], [0, 0]])
   assert.equal(events.filter(e => e[1] === 4).length, 1)
-  if (trim) {
+  if (trim || pad) {
     const shot = await page.evaluate(() => ({
       input: window.serveInput, spin: window.launchSpin, depth: window.bounceDepth
     }))
-    console.log('Short service', shot)
-    assert.equal(shot.input[5], trim)
-    assert.ok(shot.input[3] > 0)
-    assert.ok(shot.spin*trim < 0)
-    assert.ok(shot.depth > 0 && shot.depth < .65)
-    const hit = events.findIndex(e => e[1] === 0 && e[2] === 1)
-    assert.ok(hit > 0, 'CPU did not reach the serve')
-    assert.deepEqual(events[hit+1].slice(1), [1,0], 'first return surface must be the near table')
+    console.log(pad ? 'Half trigger' : 'Short service', shot)
+    assert.ok(shot.spin*(pad || trim) < 0)
+    if (pad) {
+      assert.ok(shot.input[5]*pad > 0 && Math.abs(shot.input[5]) < 1)
+      assert.ok(shot.depth > 0 && shot.depth <= 1.37)
+    } else {
+      assert.equal(shot.input[5], trim)
+      assert.ok(shot.input[3] > 0)
+      assert.ok(shot.depth > 0 && shot.depth < .65)
+      const hit = events.findIndex(e => e[1] === 0 && e[2] === 1)
+      assert.ok(hit > 0, 'CPU did not reach the serve')
+      assert.deepEqual(events[hit+1].slice(1), [1,0], 'first return surface must be the near table')
+    }
   }
-  console.log('Space to point [tick, kind, side]', events)
+  console.log('Serve to point [tick, kind, side]', events)
 } finally {
   await browser?.close()
   await server.close()
