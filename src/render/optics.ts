@@ -1,0 +1,216 @@
+import {
+  HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
+  ShaderMaterial, Vector2, WebGLRenderTarget,
+  type PerspectiveCamera, type Scene, type WebGLRenderer,
+} from 'three';
+import { StillSequence, type StillId } from './temporal';
+
+const vertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0., 1.);
+  }`;
+
+const gather = /* glsl */ `
+  uniform sampler2D source;
+  uniform vec2 stepUV;
+  uniform float exposure;
+  varying vec2 vUv;
+  vec3 highlights(vec2 p) {
+    vec3 c = texture2D(source, p).rgb;
+    float peak = max(c.r, max(c.g, c.b)) * exposure;
+    // Keep white paint out of the veil. Cap extreme emitters before filtering.
+    return min(c, vec3(12. / exposure)) * smoothstep(1.35, 3., peak);
+  }
+  void main() {
+    vec2 a = stepUV;
+    vec2 b = vec2(a.x, -a.y);
+    gl_FragColor = vec4(.25 * (highlights(vUv + a) + highlights(vUv - a)
+                             + highlights(vUv + b) + highlights(vUv - b)), 1.);
+  }`;
+
+const diffuse = /* glsl */ `
+  uniform sampler2D source;
+  uniform vec2 stepUV;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = .375 * texture2D(source, vUv).rgb;
+    c += .25 * (texture2D(source, vUv + stepUV).rgb + texture2D(source, vUv - stepUV).rgb);
+    c += .0625 * (texture2D(source, vUv + 2. * stepUV).rgb + texture2D(source, vUv - 2. * stepUV).rgb);
+    gl_FragColor = vec4(c, 1.);
+  }`;
+
+const average = /* glsl */ `
+  uniform sampler2D source;
+  uniform sampler2D history;
+  uniform float weight;
+  varying vec2 vUv;
+  void main() {
+    vec4 current = texture2D(source, vUv);
+    gl_FragColor = mix(texture2D(history, vUv), current, weight);
+  }`;
+
+const finish = /* glsl */ `
+  uniform sampler2D source;
+  uniform sampler2D halo;
+  uniform float amount;
+  uniform float smoothing;
+  uniform vec2 stepUV;
+  varying vec2 vUv;
+  void main() {
+    gl_FragColor = texture2D(source, vUv);
+    // Four half-texel bilinear taps form a separable tent around a single
+    // current-frame sample. Protect steep transitions (paint, ball and LED edges).
+    if (smoothing > 0.) {
+      vec2 b = vec2(stepUV.x, -stepUV.y);
+      vec3 nw = texture2D(source, vUv - stepUV).rgb;
+      vec3 se = texture2D(source, vUv + stepUV).rgb;
+      vec3 ne = texture2D(source, vUv + b).rgb;
+      vec3 sw = texture2D(source, vUv - b).rgb;
+      vec3 mean = .25 * (nw + se + ne + sw);
+      vec3 delta = abs(nw - se) + abs(ne - sw);
+      float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
+      float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mean, weight);
+    }
+    gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <dithering_fragment>
+  }`;
+
+function pass(fragmentShader: string, final = false) {
+  return new ShaderMaterial({
+    uniforms: {
+      smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
+      source: { value: null }, stepUV: { value: new Vector2() },
+      exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
+    },
+    vertexShader, fragmentShader: final ? '#include <common>\n#include <dithering_pars_fragment>\n' + fragmentShader : fragmentShader,
+    blending: NoBlending, depthWrite: false, depthTest: false,
+    toneMapped: final, dithering: final,
+  });
+}
+
+/** Catch only an explicit completeness failure. Shader and scene errors must surface. */
+export class IncompleteTarget extends Error {}
+
+// All intermediate textures are scene-linear. Only the display pass applies the transfer function.
+export class Optics {
+  private readonly validated = new WeakMap<WebGLRenderTarget, { width: number; height: number }>();
+  private readonly image: WebGLRenderTarget;
+  private readonly a = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+  private readonly b = this.a.clone();
+  private readonly down = pass(gather);
+  private readonly blur = pass(diffuse);
+  private readonly display = pass(finish, true);
+  private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
+  private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  private readonly sequence = new StillSequence();
+  private readonly blend = pass(average);
+  private history?: WebGLRenderTarget;
+  private next?: WebGLRenderTarget;
+
+  get accumulated() { return this.sequence.count; }
+
+  constructor(readonly samples: number, readonly temporal: boolean) {
+    this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
+    this.quad.frustumCulled = false;
+  }
+
+  releaseGlare() {
+    this.a.dispose();
+    this.b.dispose();
+    this.validated.delete(this.a);
+    this.validated.delete(this.b);
+    this.blur.uniforms.source!.value = null;
+    this.display.uniforms.halo!.value = null;
+  }
+
+  private releaseHistory() {
+    this.sequence.reset();
+    this.history?.dispose();
+    this.next?.dispose();
+    this.history = this.next = undefined;
+    this.blend.uniforms.history!.value = null;
+  }
+
+  private bind(renderer: WebGLRenderer, target: WebGLRenderTarget | null) {
+    renderer.setRenderTarget(target);
+    if (!target) return;
+    const previous = this.validated.get(target);
+    if (previous?.width === target.width && previous.height === target.height) return;
+    // This synchronous check runs only on allocation and reallocation.
+    const gl = renderer.getContext();
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+      throw new IncompleteTarget('Incomplete offscreen framebuffer');
+    this.validated.set(target, { width: target.width, height: target.height });
+  }
+
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
+    const { width, height } = this.image;
+    if (!this.temporal || stillId === undefined) {
+      if (this.history) this.releaseHistory();
+      this.bind(renderer, this.image);
+      renderer.render(scene, camera);
+      return this.image;
+    }
+    this.history ??= this.a.clone();
+    this.next ??= this.a.clone();
+    this.history.setSize(width, height);
+    this.next.setSize(width, height);
+    this.sequence.sample(camera, stillId, width, height, () => {
+      this.bind(renderer, this.image);
+      renderer.render(scene, camera);
+      const count = this.sequence.count;
+      // On a cut sample the new image twice, never stale or uninitialized history.
+      this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
+      this.blend.uniforms.weight!.value = 1 / (count + 1);
+      this.draw(renderer, this.blend, this.image, this.next!);
+      [this.history, this.next] = [this.next, this.history];
+    });
+    return this.history;
+  }
+
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId?: StillId) {
+    const { width, height } = renderer.domElement;
+    this.image.setSize(width, height);
+    try {
+      const source = this.capture(renderer, scene, camera, stillId);
+      if (glare > 0) {
+        const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
+        this.a.setSize(w, h);
+        this.b.setSize(w, h);
+        this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
+        this.down.uniforms.stepUV!.value.set(1 / width, 1 / height);
+        this.draw(renderer, this.down, source, this.a);
+        this.blur.uniforms.stepUV!.value.set(1 / w, 0);
+        this.draw(renderer, this.blur, this.a, this.b);
+        this.blur.uniforms.stepUV!.value.set(0, 1 / h);
+        this.draw(renderer, this.blur, this.b, this.a);
+      }
+      this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
+      this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
+      this.display.uniforms.smoothing!.value = this.sequence.count ? 0 : smoothing;
+      this.draw(renderer, this.display, source, null);
+    } finally {
+      renderer.setRenderTarget(null);
+    }
+  }
+
+  private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {
+    this.quad.material = shader;
+    shader.uniforms.source!.value = source.texture;
+    this.bind(renderer, target);
+    renderer.render(this.quad, this.lens);
+  }
+
+  dispose() {
+    this.releaseHistory();
+    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
+      resource.dispose();
+  }
+}

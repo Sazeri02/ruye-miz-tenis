@@ -1,0 +1,198 @@
+import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
+import type { StudioContext, StudioModule } from '../contracts';
+import type { StillId } from './temporal';
+import { IncompleteTarget, Optics } from './optics';
+import { commonSamples, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
+
+export { framingFov, measureCourt } from './framing';
+export type { RenderOptions, RenderTier } from './settings';
+
+export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'incomplete-target' | null;
+
+export interface RenderModule extends StudioModule {
+  resize(width: number, height: number, pixelRatio: number): void;
+  configure(options: RenderOptions): void;
+  /** Called exactly once after all simulation and camera updates, in the app's animation loop. */
+  present(stillId?: StillId): void;
+  stats(): {
+    tier: RenderTier; width: number; height: number; hdr: boolean; samples: number;
+    fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
+  };
+  dispose(): void;
+}
+
+const reports = new WeakMap<HTMLCanvasElement, RenderModule['stats']>();
+
+/** Diagnostic snapshot only. No renderer or GPU handle escapes the owning module. */
+export function readRenderStats(canvas: HTMLCanvasElement) {
+  return reports.get(canvas)?.() ?? null;
+}
+
+export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
+  const { renderer, camera, scene, canvas } = ctx;
+  if (options.tier === undefined) {
+    const search = canvas.ownerDocument.defaultView?.location.search ?? '';
+    options = { ...options, tier: requestedTier(search) };
+  }
+  const original = {
+    clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(),
+    tone: renderer.toneMapping, exposure: renderer.toneMappingExposure,
+    space: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
+    shadowType: renderer.shadowMap.type, aspect: camera.aspect,
+    size: renderer.getSize(new Vector2()), ratio: renderer.getPixelRatio(),
+  };
+  let size: [number, number, number] | undefined;
+  let profile = settings(options);
+  let optics: Optics | undefined;
+  let disposed = false;
+  let fallback: RenderFallback = null;
+  let calls = 0, triangles = 0;
+  function capabilities() {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const hasHDR = renderer.extensions.has('EXT_color_buffer_float');
+    const sampleCounts = (format: number): ArrayLike<number> =>
+      hasHDR ? gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) ?? [] : [];
+    return {
+      gl, limit, hasHDR,
+      colorSamples: sampleCounts(gl.RGBA16F),
+      depthSamples: sampleCounts(gl.DEPTH_COMPONENT24),
+      canvasSamples: gl.getParameter(gl.SAMPLES) as number,
+    };
+  }
+  let device = capabilities();
+
+  function resize(width: number, height: number, pixelRatio: number) {
+    if (disposed) return;
+    size = [width, height, pixelRatio];
+    const v = viewport(width, height, pixelRatio, device.limit, profile, optics?.samples);
+    if (camera.aspect !== v.aspect) {
+      camera.aspect = v.aspect;
+      camera.updateProjectionMatrix();
+    }
+    if (canvas.width !== v.bufferWidth || canvas.height !== v.bufferHeight ||
+        renderer.getPixelRatio() !== v.ratio) {
+      // setDrawingBufferSize floors the scaled dimensions. Never submit a zero-sized target.
+      if (v.width * v.ratio < 1 || v.height * v.ratio < 1)
+        renderer.setDrawingBufferSize(v.bufferWidth, v.bufferHeight, 1);
+      else renderer.setDrawingBufferSize(v.width, v.height, v.ratio);
+    }
+  }
+
+  const defaultClear = original.alpha === 1 && original.clear.getHex() === 0;
+  if (defaultClear) renderer.setClearColor(0x182236, 1);
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = profile.exposure;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.enabled = profile.shadows;
+
+  function configure(changes: RenderOptions) {
+    if (disposed) return;
+    const previous = profile;
+    options = { ...options, ...changes };
+    profile = settings(options);
+    // Preserve the lighting rig's calibrated transfer, exposure and filtering
+    // across performance adjustments. EV compensation is multiplicative.
+    if (profile.exposure !== previous.exposure)
+      renderer.toneMappingExposure *= profile.exposure / previous.exposure;
+    if (changes.shadows !== undefined || profile.shadows !== previous.shadows)
+      renderer.shadowMap.enabled = profile.shadows;
+    const { colorSamples, depthSamples, canvasSamples, hasHDR } = device;
+    const samples = commonSamples(profile.samples, colorSamples, depthSamples);
+    const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
+    const requested = profile.glare > 0 || profile.smoothing > 0 ||
+      profile.samples > canvasSamples || profile.temporal;
+    if (fallback !== 'incomplete-target') {
+      fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
+    }
+    const needsHDR = !fallback && requested;
+    if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
+      optics?.dispose();
+      optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
+    }
+    if (profile.glare === 0 && previous.glare > 0) optics?.releaseGlare();
+    if (size) resize(...size);
+  }
+
+  function present(stillId?: StillId) {
+    if (disposed || device.gl.isContextLost()) return;
+    const info = renderer.info;
+    const reset = info.autoReset;
+    if (reset) info.reset();
+    const beforeCalls = info.render.calls, beforeTriangles = info.render.triangles;
+    info.autoReset = false;
+    try {
+      if (optics) {
+        try {
+          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, stillId);
+        } catch (error) {
+          if (!(error instanceof IncompleteTarget)) throw error;
+          optics.dispose();
+          optics = undefined;
+          fallback = 'incomplete-target';
+        }
+      }
+      if (!optics && !device.gl.isContextLost()) renderer.render(scene, camera);
+      calls = info.render.calls - beforeCalls;
+      triangles = info.render.triangles - beforeTriangles;
+    } finally {
+      info.autoReset = reset;
+    }
+  }
+
+  function stats() {
+    return {
+      tier: profile.tier, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      samples: optics?.samples ?? device.canvasSamples, calls, triangles,
+      accumulated: optics?.accumulated ?? 0,
+      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
+    };
+  }
+
+  // Release Three listeners while the old context is lost. Running their delete
+  // callbacks against a restored context would submit foreign WebGL handles.
+  const savedClear = new Color();
+  let savedAlpha = 1;
+  function lost() {
+    renderer.getClearColor(savedClear);
+    savedAlpha = renderer.getClearAlpha();
+    optics?.dispose();
+    optics = undefined;
+    calls = triangles = 0;
+  }
+
+  function restore() {
+    fallback = null;
+    device = capabilities();
+    renderer.setClearColor(savedClear, savedAlpha);
+    configure({});
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    if (reports.get(canvas) === stats) reports.delete(canvas);
+    canvas.removeEventListener('webglcontextlost', lost);
+    canvas.removeEventListener('webglcontextrestored', restore);
+    optics?.dispose();
+    optics = undefined;
+    if (defaultClear) renderer.setClearColor(original.clear, original.alpha);
+    renderer.toneMapping = original.tone;
+    renderer.toneMappingExposure = original.exposure;
+    renderer.outputColorSpace = original.space;
+    renderer.shadowMap.enabled = original.shadows;
+    renderer.shadowMap.type = original.shadowType;
+    if (size) {
+      renderer.setDrawingBufferSize(original.size.x, original.size.y, original.ratio);
+      camera.aspect = original.aspect;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  configure({});
+  reports.set(canvas, stats);
+  canvas.addEventListener('webglcontextlost', lost);
+  canvas.addEventListener('webglcontextrestored', restore);
+  return { resize, configure, present, stats, dispose };
+}
