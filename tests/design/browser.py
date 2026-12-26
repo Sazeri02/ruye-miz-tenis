@@ -99,6 +99,7 @@ def replay(page):
         const { trainingSession } = await import('/tests/design/session.mjs')
         const controls = await import('/src/controls/index.ts')
         const training = trainingSession(engine, { createModule }, controls, 0)
+        const delayed = trainingSession(engine, { createModule }, controls, 0, 35)
         const session = createModule({ root: document.createElement('div') })
         function run(swing) {
           engine.reset(0)
@@ -132,12 +133,16 @@ def replay(page):
         const blocks = attempts.map(run => run.practice.results)
         const expected = attempts.map(run => [run.expected])
         session.dispose()
-        return { matches, blocks, expected, training }
+        return { matches, blocks, expected, training, delayed }
       }
     """)
     print(data)
     assert data["matches"] == [1, 1], data
     assert len(data["training"]["blocks"]) >= 2 and not data["training"]["staleReady"], data
+    delayed = data["delayed"]
+    assert delayed["points"] > 32 and not delayed["staleReady"], data
+    assert delayed["received"] >= 16 and delayed["receiveWins"] < delayed["received"] / 2, data
+    assert delayed["level"] == "club" and delayed["basis"] == "receive", data
     assert data["blocks"] == data["expected"], data
     assert data["blocks"][0][0] in ("miss", "fault"), data
     assert data["blocks"][1][0] in ("target", "outside"), data

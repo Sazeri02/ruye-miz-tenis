@@ -828,3 +828,7 @@ A 33–5 result made of 16 unanswered serves and 17 failed third balls triggered
 ## Difficulty 6 · Explain the recommendation
 
 A lower suggestion removed all access to the third-ball correction. Provide a review with its own basis, wins, count, concise reason and optional practice focus. A pooled example shows 54/80 over two matches and a receiving case shows 2/18 while preserving the recovery cue. Two new tests failed before the change. All 57 match tests and type checking now pass. Next verify the counts inside an actual on-page WASM match.
+
+## Difficulty 7 · End-to-end browser sample
+
+The on-page practice fixture stopped before the match result. Observe the same events in a separate match session and finish with two block timings. Wide and portrait Chromium both showed a 66-point neutral result without advice and a 35-point loss with 2/17 on receive, Club as an option and a practice focus. Across 32 Node WASM sessions the checks covered 1,483 points and 96 blocks with zero stale readiness. Next check whether the short native seed list hides false or reversed suggestions.
