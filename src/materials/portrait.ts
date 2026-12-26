@@ -24,14 +24,17 @@ export function trackHead(material: MeshStandardMaterial) {
 // Distances are in metres relative to the head joint of the current rig.
 // Evaluate these broad masks on the vertices, before facial animation.
 export const portraitVertex = /* glsl */ `
-  faceOil = 0.0;
+  faceZones = vec2(0.0);
   #ifdef USE_SKINNING
     if (skinIndex.x == headBind.w) {
       vec3 local = position - headBind.xyz;
       vec2 forehead = (local.xy - vec2(0.0, 0.099)) / vec2(0.055, 0.030);
       vec2 nose = (local.xy - vec2(0.0, 0.043)) / vec2(0.020, 0.044);
       float oil = 1.0 - min(dot(forehead, forehead), dot(nose, nose));
-      faceOil = smoothstep(0.0, 1.0, oil) * smoothstep(0.030, 0.065, local.z);
+      vec2 cheek = (vec2(abs(local.x), local.y) - vec2(0.045, 0.036)) / vec2(0.035, 0.024);
+      float flush = 1.0 - dot(cheek, cheek);
+      faceZones = smoothstep(vec2(0.0), vec2(1.0), vec2(oil, flush))
+                  * smoothstep(0.030, 0.065, local.z);
     }
   #endif
 `;

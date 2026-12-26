@@ -286,3 +286,9 @@ Type checking and 48 material tests passed. The 800×450 game advanced 112 → 2
 The winner's face had almost uniform highlight width despite different surface curvature across the cheeks, bridge and forehead. Use the skeleton's bind landmark to interpolate a soft T-zone roughness adjustment on the vertices. No texture, rigid head placement or mesh edit is needed. The high projected skin path stays neutral without the matching rig.
 
 At native tick 511 on the integrated a079f7d presentation, peak green on the bridge at (591,340), 54×45, rose 132 → 135. Mean forehead green fell 97.1 → 96.7. The cheek, ear and lip samples stayed unchanged. The other actor's bridge changed less than one mean level. Inspected dry, wet, second-player and full reaction views. Type check, 49 material tests and entry at 96 → 240 passed. Next test a restrained change of cheek tint with activity.
+
+## Portrait 2 · cheek colour
+
+The wet winner showed a specular change but nearly constant diffuse cheek colour. Blend a localized warmer response with the existing shared activity signal and the original vertex paint. The forced activity sweeps of 0, 0.5 and 1 gave red minus green means of 73.74, 78.10 and 81.65 at (476,351), 56×23. The prior full-activity result was 73.51. The dry winner stayed byte-identical. This is an artistic response shared across players and does not model fatigue.
+
+Tested the three levels and the second actor's damp pose. Type check, 49 material tests and 800×450 entry at ticks 112 → 256 passed. Next compare the thin ear rim against adjacent opaque skin.

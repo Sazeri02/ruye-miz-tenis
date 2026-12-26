@@ -96,9 +96,9 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
   const varying = /* glsl */ `
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
-    varying float faceOil;
+    varying vec2 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v7';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v8';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -124,7 +124,12 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         // Vary dry roughness and the warm and cool reflectance together
         // to break up wide highlights in the broadcast contact shot.
         float variation = clamp(relief.g - 0.86, -0.08, 0.10);
-        float roughnessFactor = roughness * (0.92 + variation) * (1.0 - 0.18 * faceOil);
+        float roughnessFactor = roughness * (0.92 + variation) * (1.0 - 0.18 * faceZones.x);
+        // Preserve the rig's original resting colour. A sustained exchange
+        // warms the cheeks gradually through the existing activity signal.
+        float exertion = smoothstep(0.06, 0.88, studioMoisture);
+        float warmth = faceZones.y * exertion * (0.88 + variation);
+        diffuseColor.rgb *= 1.0 + vec3(0.048, -0.105, -0.076) * warmth;
         float poreHeight = relief.r - 0.5;
         diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
                             vec3(0.15, 0.56, 0.72) * variation;
