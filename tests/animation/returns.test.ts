@@ -62,3 +62,19 @@ it.each([438, 442, 445])('retains the incoming angular velocity at hit %i', (hit
   frame(hit + 1)
   expect(motion.yaw).toBeLessThan(at)
 })
+
+it.each([
+  [0.85, 0.26, 'forehand'],
+  [0.8, 0.82, 'forehand'],
+  [0.42, -0.04, 'block'],
+  [0.52, -0.72, 'chop'],
+] as const)(
+  'preserves the gesture of a short tap with power scale %f and spin %f',
+  (scale, spin, expected) => {
+    const { state, animation, frame } = fixture()
+    frame(412)
+    animation.input!({ ...lateReturn(413), power: 0.28 * scale, spin }, state)
+    frame(436)
+    expect(animation.rigs[0].motion.stroke).toBe(expected)
+  },
+)
