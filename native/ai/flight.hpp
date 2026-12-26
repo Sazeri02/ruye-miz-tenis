@@ -43,6 +43,21 @@ class Flight {
     float observedLoss{};
     bool sawGrip{};
 
+    // Downward curvature beyond gravity and drag provides a visual cue for
+    // a fast kick. Fit two separated slopes over the clean observation span.
+    float dip(Position velocity) const {
+        if (count < 10) return 0.f;
+        const auto& a = history[count - 10];
+        const auto& b = history[count - 7];
+        const auto& c = history[count - 4];
+        const auto& d = history[count - 1];
+        float early = (b.ball.y - a.ball.y) / float(b.seconds - a.seconds);
+        float late = (d.ball.y - c.ball.y) / float(d.seconds - c.seconds);
+        float slope = (late - early) / float(c.seconds - a.seconds);
+        float dragY = drag * velocity.z * .5f * (early + late);
+        return std::clamp((-gravity - dragY - slope) * 1.8f, 0.f, 1.f);
+    }
+
     Position estimate() const {
         const auto& last = history[count - 1];
         Position velocity{};
@@ -145,6 +160,7 @@ public:
         float age = static_cast<float>(now - history[count - 1].seconds);
         int hits = bounces;
         bool service = serverBounce;
+        float curve = service && !hits ? dip(v) : 0.f;
         Intercept best{};
         float bestCost = 100.f;
         for (int i = 1; i <= 240; ++i) {
@@ -165,6 +181,8 @@ public:
                 float loss = service ? .33f : .15f + .45f * observedLoss;
                 float kick = service || sawGrip
                     ? std::clamp(1.f + loss * v.y / v.z, .64f, .96f) : .92f;
+                if (service && !hits) curve = 0.f;
+                kick += curve * (1.08f - kick);
                 v.y *= -.88f;
                 v.x *= kick;
                 v.z *= kick;

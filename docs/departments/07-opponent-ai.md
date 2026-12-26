@@ -196,3 +196,23 @@ times. A compact step-in was informed by observed close-table recovery.
 The integrated keyboard check served at tick 96, saw a CPU paddle hit at
 402, the legal return bounce at 479 and a point at 594. Next inspect weak
 club service reception and out-of-range command inputs.
+
+### Cycle 10 · Service dip
+
+A 256-serve production sweep found the club player contacting 239 serves
+beyond 1.70 m. In one trace the predicted time to contact fell from 163 ms
+to 4 ms immediately after the delayed bounce observation. The service was
+accelerating after the bounce while the pre-bounce estimate assumed a slowdown.
+Use the difference between two separated slopes over ten delayed samples to
+detect downward curvature above gravity and drag. Blend the expected speed
+retention towards a bounded faster kick. No hidden angular velocity is used.
+
+With cycle 9 peers, the same club sweep went from 0 to 232 returns landing
+on the far half. Mean contact-depth error fell from 220 to 49 mm. Advanced
+and elite landed 236 and 247, with 28 and 16 mm error. No level had contacts
+past 1.70 m. In 24 physical matches spanning 99 games and 1,950 points,
+club, advanced and elite won 1, 4 and 5 out of 8 respectively. Median
+post-reception stroke spacing was 111 ticks for each level. Chromium Space
+served at tick 105, the CPU struck at 411 and its return landed at 488.
+The point finished at 602. Next verify behavior around lost observations
+and nonfinite positions at the optional browser adapter.
