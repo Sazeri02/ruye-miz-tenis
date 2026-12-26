@@ -587,3 +587,10 @@ Apply a passive opposing normal reaction when a closing paddle would
 place the ball inside the previous support. Treat continuing pressure
 as sustained contact. Limit failures fell from 242 to 213 on both
 targets. Browser serve 177 led to point 701. Next, check submicron gaps.
+
+### Support cycle 2 · Small positive gaps
+
+A sequence converged through gaps of 49, 5.1 and 0.45 nm before reaching
+the pass limit. Replaced the exact zero-time requirement with a 1 µm
+numerical envelope around the support. Seven failures remained on
+each target. Browser serve 161 led to point 685. Next, examine tape hits.

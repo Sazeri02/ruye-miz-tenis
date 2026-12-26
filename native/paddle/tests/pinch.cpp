@@ -86,5 +86,5 @@ int main() {
     }
     std::printf("opposed: %d paths, %d limit failures without support, %d with support, "
                 "peak %d events, excess energy %.3g J\n",total,baseline,failed,peak,excess);
-    return !baseline || failed>=baseline || excess>1e-9;
+    return !baseline || failed*10>=baseline || excess>1e-9;
 }

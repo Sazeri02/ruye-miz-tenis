@@ -12,8 +12,11 @@ class Support {
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
     }
+    // Numerical contact envelope, not a measured deformation.
+    static constexpr double tolerance = 1e-6;
     bool opposed(const Contact& hit) const {
-        return hit.hit && hit.time==0 && dot(normal_,hit.normal)<0;
+        return hit.hit && dot(normal_,hit.normal)<0 &&
+               dot(normal_,hit.outgoing.position)-dot(normal_,centre_)<=tolerance;
     }
 public:
     void observe(Vec3 centre, Vec3 normal) {
@@ -30,7 +33,7 @@ public:
     bool settle(int player, const Contact& hit, BallState& ball) {
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
-        if (!opposed(hit) || gap>0 || vn>=0) {
+        if (!opposed(hit) || vn>=0) {
             *this={};
             return false;
         }
