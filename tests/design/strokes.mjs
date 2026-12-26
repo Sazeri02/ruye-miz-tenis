@@ -13,7 +13,7 @@ try {
   const game = await init()
   const observer = createModule({ root: {} })
 
-  function trial(shot, holdMs, offset, aim, trim, serveHold = 0, depth = null) {
+  function trial(shot, holdMs, offset, aim, trim, serveHold = 0, depth = null, serveAim = null) {
     const keyboard = new PlayerInput()
     const idle = commandFor(keyboard.sample(0), { phase: 'ready', server: 0 })
     function release(action, held) {
@@ -22,7 +22,9 @@ try {
       const phase = action === 'serve' ? 'ready' : 'rally'
       return commandFor(keyboard.sample(held), { phase, server: 0 })
     }
+    if (serveAim) keyboard.button('keyboard', serveAim, serveAim, true, 0)
     const serve = release('serve', serveHold)
+    keyboard.cancel()
     if (depth) keyboard.button('keyboard', depth, depth, true, 0)
     if (aim) keyboard.button('keyboard', aim, aim, true, 0)
     if (trim) keyboard.button('keyboard', 'KeyQ', 'backspin', true, 0)
@@ -47,7 +49,7 @@ try {
     const { results, lastOpportunity } = observer.read().practice
     const landing = first?.kind === 'landed' ? first : null
     assert.equal(Boolean(landing), results[0] === 'outside' || results[0] === 'target')
-    return { landing, outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
+    return { landing, serveX: serve.aimX, outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
   }
 
   const rows = []
@@ -123,6 +125,34 @@ try {
     console.info({ matched: n, farther, medianCm })
     assert.ok(n >= 50, 'Recheck the timing window before comparing depth')
     assert.ok(farther >= 0.8 * n && medianCm > 10, 'Recheck depth cues before release')
+  }
+  if (process.argv.includes('--openings')) {
+    const corners = ['left', 'right'].map(hand => practiceTarget('switch', 0, hand))
+    const openings = []
+    for (const serveAim of ['aimLeft', null, 'aimRight']) {
+      for (const serveHold of [0, 120, 240, 360]) {
+        const row = { serveX: 0, serveHold, attempts: 0, pending: 0, landed: 0, left: 0, right: 0 }
+        for (const shot of ['block', 'drive', 'loop', 'push', 'smash']) {
+          for (const aim of [null, 'aimLeft', 'aimRight']) {
+            for (let offset = 65; offset <= 155; offset += 3) {
+              const t = trial(shot, 120, offset, aim, false, serveHold, null, serveAim)
+              row.serveX = t.serveX
+              row.attempts++
+              if (t.outcome === 'pending') row.pending++
+              if (!t.landing) continue
+              row.landed++
+              const { x, z } = t.landing
+              if (insideTarget(corners[0], x, z)) row.left++
+              if (insideTarget(corners[1], x, z)) row.right++
+            }
+          }
+        }
+        assert.equal(row.attempts, 465)
+        assert.ok(row.left + row.right <= row.landed)
+        openings.push(row)
+      }
+    }
+    console.table(openings)
   }
   observer.dispose()
 } finally {

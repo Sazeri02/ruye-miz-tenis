@@ -131,9 +131,16 @@ under identical attempts. It does not estimate a human player's success rate.
 | 0 | 1,013 | 165 | 11 | 4 | 518 |
 | +0.5 | 516 | 59 | 14 | 296 | 4 |
 
-The serve can open a different return angle. The switch drill's `openingCue`
-is an optional hint before serving, only when practice guidance is on.
-Do not change controls automatically. Keep both targets symmetrical.
+These were early results. Retesting with engine e7eff58 and AI b671ec5
+gave 617, 248 and zero left targets respectively. Aiming right on serve
+no longer produced a single legal return in this stationary sweep.
+
+Check the actual keyboard range with `node tests/design/strokes.mjs --openings`.
+Over four serve holds, five shots, three return aims and 31 trigger offsets,
+left, neutral and right serves produced 76, 98 and 51 left targets in 1,860
+trials each. The right targets numbered 102, 106 and 1. A total of 36 centre
+trials ended without a scored feed. Keep the switch drill's `openingCue`
+focused on recovering to play the next target. No prescribed serve direction.
 
 ### Interpreting edge contacts and tempo
 
@@ -190,7 +197,7 @@ keyboard states with no footwork. Recheck after movement or strike tuning.
 | Push | 54 | 21 |
 | Smash | 49 | 26 |
 
-On this particular opening, reducing loop spin with the existing backspin trim
+In the first engine revision tested, reducing loop spin with the existing backspin trim
 restored a usable return. Investigate across more incoming heights before
 changing any default. Controls and engine own the stroke bindings and response.
 

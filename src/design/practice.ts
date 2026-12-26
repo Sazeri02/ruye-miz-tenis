@@ -94,8 +94,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     const needsSwitch = drill === 'switch' && !alternated
     const next = complete ? null : target()
     const openingCue = drill === 'switch' && next
-      ? next.minX > 0 ? 'Try serving through the middle to open the right corner.'
-        : 'Try serving to the right to open the left corner.'
+      ? `Recover after serving. Aim your next stroke into the ${next.minX > 0 ? 'right' : 'left'} corner.`
       : null
     return {
       drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,

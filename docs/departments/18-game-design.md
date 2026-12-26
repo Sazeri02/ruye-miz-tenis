@@ -271,3 +271,14 @@ depths. Deep beat short for distance in 129 sets with a 32.51 cm median gain.
 Short landed more often overall (211 vs 192). No guarantee of a legal return.
 63 design and 218 integration tests passed plus build and 4,212 keyboard
 trials. Next, correct the switch serve hint after retesting opening angles.
+
+## Placement update 2 · Keep serve instruction independent of return angles
+
+The old recommendation to serve right for the left target went from 296 hits
+to zero in 6,435 trials at X = 0.5. On the keyboard at X = 0.88, only 51 of
+1,860 setups hit the left target against 98 with a neutral serve. Removed the
+fixed direction and named the recovery target instead. Both mirrored cues are
+tested. 63 standalone and 218 integration tests passed plus both builds.
+Among 5,580 keyboard trials, 36 ended without a scored attempt. One trace
+showed a near blade contact at tick 383 before the first bounce, then an
+immediate point loss. Next, distinguish these interruptions from a timeout.

@@ -35,7 +35,10 @@ test('quiet mode hides every coaching prompt without losing the practice score',
 
 test('live guidance shows the next target and gives a setup cue only to a serving player', () => {
   const { api, frame, emit } = coach('practice')
-  expect(frame('ready', 0)?.text).toContain('serving')
+  const setup = frame('ready', 0)
+  expect(setup?.text).toContain('serving')
+  expect(setup?.text).toContain('right corner')
+  expect(setup?.text).not.toMatch(/serving (through|to)/)
   expect(frame('ready', 1)?.text).not.toContain('serving')
   expect(frame('rally')?.target?.minX).toBeGreaterThan(0)
   emit('paddle', 1, -1)
@@ -43,6 +46,9 @@ test('live guidance shows the next target and gives a setup cue only to a servin
   emit('paddle', 0, 1)
   emit('table', 0, -1, 0.5)
   expect(api.coaching()?.target?.maxX).toBeLessThan(0)
+  const changed = frame('ready', 0)
+  expect(changed?.text).toContain('left corner')
+  expect(changed?.text).not.toMatch(/serving (through|to)/)
 })
 
 test.each(['practice', 'between-points'] as const)('%s defers the final review until the point stops', guidance => {
