@@ -118,9 +118,13 @@ test('storage access failure and invalid saves leave the menu usable and block w
 test('quota failure preserves the committed game and blocks all play until a durable retry', async () => {
   const { root, actions, observer, calls } = setup()
   const storage = memory()
+  const view = new EventTarget()
+  Object.defineProperty(root, 'ownerDocument', { value: { defaultView: view } })
+  const canReload = () => view.dispatchEvent(new Event('beforeunload', { cancelable: true }))
   const save = storage.setItem
   const session = localSession(root, actions, { storage, otherTable: () => [[11, 2], [11, 4], [12, 10]] })
   await session.start('Hana', spec.startsAt)
+  expect(canReload()).toBe(true)
   storage.setItem = () => { throw new Error('QuotaExceededError') }
   for (let game = 1; game <= 3; game++) {
     const snapshot = { tick: game, games: [0, game], score: [7, 11], phase: game === 3 ? 'match' : 'game' }
@@ -130,10 +134,12 @@ test('quota failure preserves the committed game and blocks all play until a dur
   expect(session.phase).toBe('blocked')
   expect(session.saveError).toBe('unavailable')
   expect(session.tour!.current.results).toHaveLength(1)
+  expect(canReload()).toBe(false)
   await expect(session.resume()).rejects.toThrow('Retry')
   expect(calls).toEqual(['reset', 'resume'])
   storage.setItem = save
   session.retrySave()
+  expect(canReload()).toBe(true)
   expect(session.saveError).toBeNull()
   const home = setup()
   const reload = localSession(home.root, home.actions, { storage })
@@ -489,4 +495,26 @@ test('an unconfirmed replacement keeps the old final until Retry verifies the ex
   expect(calls).toEqual([])
   const request = await session.resume()
   expect(request!.names[0]).toBe('Nira')
+})
+
+test.each(['dispose', 'conflict'])('release the unsaved rival warning on %s', async reason => {
+  const { root, actions } = setup()
+  const view = new EventTarget()
+  Object.defineProperty(root, 'ownerDocument', { value: { defaultView: view } })
+  const canReload = () => view.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  let raw = new Tour('p1', field(3), spec.startsAt, 5).save()
+  const session = localSession(root, actions, {
+    storage: { getItem: () => raw, setItem() {} },
+    otherTable: () => [[11, 9], [11, 6], [11, 8]],
+  })
+  await expect(session.resume()).rejects.toThrow('unavailable')
+  expect(session.tour!.current.results).toHaveLength(1)
+  expect(() => session.retrySave()).toThrow('unavailable')
+  expect(canReload()).toBe(false)
+  if (reason === 'dispose') session.dispose()
+  else {
+    raw = new Tour('p1', field(3), spec.startsAt + 1, 5).save()
+    expect(() => session.retrySave()).toThrow('conflict')
+  }
+  expect(canReload()).toBe(true)
 })

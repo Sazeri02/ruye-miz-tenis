@@ -51,6 +51,17 @@ try {
   assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), [0, 0])
   assert.equal(await page.evaluate(() => window.lastReset), abandoned.seed)
   assert.deepEqual((await slot()).events, [[]])
+  const quota = process.argv.includes('--quota')
+  if (quota) await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, bytes) {
+      if (key === 'rmt.tournament.v1') {
+        Storage.prototype.setItem = write
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      write.call(this, key, bytes)
+    }
+  })
   const result = await page.evaluate(async () => {
     const { createModule } = await import('/src/ai/index.ts')
     const { default: init } = await import('/wasm/studio.mjs')
@@ -63,6 +74,21 @@ try {
   await page.getByRole('dialog', { name: /^You wins?$/ }).waitFor()
   assert.deepEqual((await page.locator('.tt-games').allTextContents()).map(Number), result.games)
   await capture('win')
+  if (quota) {
+    assert.deepEqual((await slot()).events, [[]])
+    await button('Tournament').click()
+    await button('Retry save').waitFor()
+    await capture('quota')
+    // A reload would erase this native victory. Dismiss the browser's
+    // unsaved changes warning, then confirm persistence through the menu.
+    const warning = page.waitForEvent('dialog', { timeout: 8000 })
+    await page.evaluate(() => { setTimeout(() => location.reload(), 0) })
+    const dialog = await warning
+    assert.equal(dialog.type(), 'beforeunload')
+    await dialog.dismiss()
+    await button('Retry save').click()
+    await button('Continue draw').waitFor()
+  }
   const record = (await slot()).events[0]
   assert.equal(record.length, 1)
   // Seed eight is bracket player 1 but always native player 0.
@@ -70,7 +96,7 @@ try {
   assert.deepEqual(localFirst, result.card)
   assert.deepEqual(localFirst.at(-1), result.points)
   assert.equal(localFirst.filter(([a, b]) => a > b).length, 3)
-  await button('Tournament').click()
+  if (!quota) await button('Tournament').click()
   await button('Continue draw').waitFor()
   assert.deepEqual(await page.locator('.tt-fixture bdi').allTextContents(), opening)
   assert.deepEqual(await page.locator('.tt-sets span').allTextContents(), localFirst.map(pair => pair.join('–')))
