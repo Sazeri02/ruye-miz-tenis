@@ -832,6 +832,42 @@ void crossBodyRecovery() {
   std::printf("body clearance path deficit %.3f mm\n", error * 1000);
 }
 
+void routeStability() {
+  unsigned seed = 193;
+  auto unit = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return (seed >> 8) / 16777216.;
+  };
+  int count = 0;
+  for (int i = 0; i < 10000; ++i) {
+    auto p = athlete(1.61 + unit() * .4);
+    p.position.x = 3 * unit() - 1.5;
+    if (std::abs(p.position.x) >= 1.0025) p.position.z = .55 + unit() * 1.3;
+    Motion m{};
+    m.balance = .28 + .72 * unit();
+    m.rightLoad = .06 + .88 * unit();
+    m.forwardShift = -.055 + .135 * unit();
+    m.compression = .15 * unit();
+    m.strokeTicks = 25;
+    p.paddle = {p.position.x + unit() - .5, .45 + unit() * .9, p.position.z - .45 + unit() * .75};
+    const Vec3 aim{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
+    auto mirror = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
+    const auto r = reach(m, p, 0, aim);
+    const auto q = reach(m, p, 0, r.closest);
+    assert(q.reachable);
+    assert(std::hypot(q.closest.x - r.closest.x, q.closest.y - r.closest.y,
+                      q.closest.z - r.closest.z) < 1e-8);
+    p.position = mirror(p.position);
+    p.paddle = mirror(p.paddle);
+    const auto far = reach(m, p, 1, mirror(aim));
+    assert(far.closest.x == -r.closest.x && far.closest.y == r.closest.y &&
+           far.closest.z == -r.closest.z && far.bodyLimited == r.bodyLimited);
+    if (r.bodyLimited) ++count;
+  }
+  assert(count > 1000);
+  std::printf("10000 mirrored active routes, %d body limited\n", count);
+}
+
 void bodyClearance() {
   const auto p = athlete();
   const auto r = reach({}, p, 0, {-.154, .952, 2.046});
@@ -928,6 +964,7 @@ int main() {
   edgeContinuity();
   lowRecovery();
   crossBodyRecovery();
+  routeStability();
   bodyClearance();
   reachGrid();
   cuesAndReach();

@@ -455,30 +455,36 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   if (!valid(m)) return {{p.x, 1.1, p.z - s * .15}, 2., false};
   const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift,
                     p.z - s * (.15 + m.forwardShift)};
-  const double dx = requested.x - center.x;
-  const double dy = requested.y - center.y;
-  const double dz = requested.z - center.z;
-  const double radius = .82 + .18 * m.balance;
-  const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
-                                  + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
-  if (!std::isfinite(effort)) return {center, 2., false};
-  const double limit = 1 / std::max(1., effort);
-  const double k = tableLimit(center, {dx, dy, dz}, limit);
-  const bool obstructed = k < limit;
-  Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
-  // A late cross-body swing must pass in front of the jersey. Taper
-  // the clearance for a wide backswing or a high/low reach.
   auto front = [&](double x, double y) {
     const double lateralGap = std::max(0., std::abs(x) - .19);
     const double verticalGap = std::max(0., std::abs(y - 1.09) - .25);
     return .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
   };
-  const double clearance = front(result.x - p.x, result.y);
-  bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
-  if (bodyLimited) result.z = p.z - s * clearance;
+  auto project = [&](Vec3 target) -> Reach {
+    const double dx = target.x - center.x;
+    const double dy = target.y - center.y;
+    const double dz = target.z - center.z;
+    const double radius = .82 + .18 * m.balance;
+    const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
+                                    + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
+    if (!std::isfinite(effort)) return {center, 2., false};
+    const double limit = 1 / std::max(1., effort);
+    const double k = tableLimit(center, {dx, dy, dz}, limit);
+    const bool obstructed = k < limit;
+    Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
+    // A late cross-body swing must pass in front of the jersey. Taper
+    // the clearance for a wide backswing or a high/low reach.
+    const double clearance = front(result.x - p.x, result.y);
+    const bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
+    if (bodyLimited) result.z = p.z - s * clearance;
+    return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
+            obstructed, bodyLimited};
+  };
+  Reach output = project(requested);
+  const Vec3 result = output.closest;
   // The blade follows a speed-limited line toward the new target.
   // Clearance along that line is piecewise linear. Visit its four
-  // possible slope changes and divert at the first unsafe boundary.
+  // possible slope changes and steer forward to clear them all.
   const auto from = player.paddle;
   const double x0 = from.x - p.x;
   const double z0 = s * (p.z - from.z);
@@ -486,24 +492,43 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
       std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 && from.y > .2 && from.y < 2.) {
     const double dxArm = result.x - from.x, dyArm = result.y - from.y;
     const double dzArm = s * (p.z - result.z) - z0;
-    double first = 1.;
+    // Raise the desired endpoint just enough for the entire
+    // straight path to clear the boundary. Scale travel along that
+    // direction if extrapolation would put the target too far forward.
+    double slope = dzArm;
     auto check = [&](double t) {
-      if (t <= 1e-8 || t >= first) return;
-      const double x = x0 + dxArm * t, y = from.y + dyArm * t;
-      const double need = front(x, y);
-      if (z0 + dzArm * t + 1e-10 < need && y >= .76) {
-        first = t;
-        result = {p.x + x, y, p.z - s * (need + .005)};
-        bodyLimited = true;
-      }
+      if (t <= 1e-8 || t >= 1) return;
+      const double need = front(x0 + dxArm * t, from.y + dyArm * t);
+      if (need > z0 + dzArm * t + 1e-9) slope = std::max(slope, (need - z0) / t);
     };
     for (double dir : {-1., 1.}) {
       if (dxArm != 0) check((dir * .19 - x0) / dxArm);
       if (dyArm != 0) check((1.09 + dir * .25 - from.y) / dyArm);
     }
+    if (slope > dzArm + 1e-9 && project(from).reachable) {
+      const double cap = std::max(.295, z0 + dzArm);
+      const double amount = z0 + slope > cap ? (cap - z0) / slope : 1.;
+      auto along = [&](double t) {
+        return Vec3{from.x + t * dxArm, from.y + t * dyArm, from.z - s * t * slope};
+      };
+      double safe = amount;
+      if (!project(along(safe)).reachable) {
+        // Re-projecting the endpoint radially can turn the new line
+        // back through the trunk. Shorten along the safe direction.
+        safe = 0;
+        double hi = amount;
+        for (int i = 0; i < 18; ++i) {
+          const double t = (safe + hi) * .5;
+          if (project(along(t)).reachable) safe = t;
+          else hi = t;
+        }
+      }
+      output.closest = along(safe);
+      output.bodyLimited = true;
+      output.reachable = false;
+    }
   }
-  return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
-          obstructed, bodyLimited};
+  return output;
 }
 
 ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,

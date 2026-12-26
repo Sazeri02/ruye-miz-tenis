@@ -606,3 +606,19 @@ produced zero intruding vertices in 37 frames and grip error below
 0.01 mm. In a wider generated test, however, 2,809 of one million
 active requests produced a waypoint outside the reachable ellipsoid.
 Next, constrain the entire route and check reprojection.
+
+### 5 · Shorten the sweep along a safe line
+
+Steer the blade forward by the minimum slope that clears all four changes
+of boundary. Shorten along that direction if a table edge or the reach
+ellipsoid limits travel. With a generated mixture of valid and awkward
+origins, a million reprojections had zero failures. The largest change
+for a 1 mm target adjustment fell from 1.013 m to 20.0 mm in that sample.
+The committed native and WASM regression checks 10,000 mirrored requests.
+
+After syncing to a079f7d the browser drive still showed no vertex
+intrusions across 37 samples, with grip error below 0.01 mm. The
+760-case sweep produced 237 non-service contacts, 19 clearance shortfalls
+in 49,972 samples and a 1.43 mm maximum. Native and WASM agreed exactly
+for 2,400 frames with 24 events and 3 points. Next, examine those small
+shortfalls while the shoulder moves forward.
