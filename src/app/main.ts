@@ -3,6 +3,7 @@ import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { display, type Presenter } from './display'
+import { paddles } from './paddles'
 import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
@@ -10,8 +11,8 @@ const root = document.querySelector<HTMLElement>('#app')!
 const factories = import.meta.glob<{ createModule?: CreateModule }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
-const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting', 'characters',
-  'controls', 'ai', 'animation', 'cloth', 'broadcast', 'vfx', 'audio', 'tournament', 'career', 'ui']
+const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
+  'controls', 'ai', 'animation', 'characters', 'cloth', 'broadcast', 'vfx', 'audio', 'tournament', 'career', 'ui']
 
 function report(error: unknown) {
   console.error(error)
@@ -53,6 +54,7 @@ async function boot() {
       else if (name === 'lighting') modules.push(fallbackLights(ctx))
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
+    modules.push(paddles(ctx))
     const loop = createLoop(engine, modules, 0)
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
     let lost = false
