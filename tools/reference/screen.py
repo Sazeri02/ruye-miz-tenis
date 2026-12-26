@@ -8,6 +8,46 @@ import cv2
 import numpy as np
 
 
+def bounds(image, paint, x, y, width, height):
+    """Recover the painted boundary with row support, excluding feet and braces."""
+    margin = max(7, round(width * 0.03))
+    x0, x1 = max(0, x - margin), min(image.shape[1], x + width + margin)
+    y0, y1 = max(0, y - 2 * margin), min(image.shape[0], y + height + 2 * margin)
+    roi = image[y0:y1, x0:x1].astype(float)
+    # Pale anti-aliased edge pixels are retained with the blue fill.
+    mask = (paint[y0:y1, x0:x1] > 0) | (
+        (roi[:, :, 0] > 125) & (roi[:, :, 1] > 105) & (roi[:, :, 2] > 70)
+    )
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
+    if len(stats) <= 1:
+        return None
+    mask = np.isin(
+        labels, 1 + np.flatnonzero(stats[1:, cv2.CC_STAT_AREA] > width * height * 0.1)
+    )
+    support = mask.sum(axis=1)
+    rows = np.flatnonzero(support >= 0.6 * width)
+    rows = max(np.split(rows, np.where(np.diff(rows) > 1)[0] + 1), key=len)
+    if len(rows) < 8:
+        return None
+    top, bottom = rows[0], rows[-1] + 1
+    subset = rows[(rows > top + 1) & (rows < bottom - 2)]
+    left = mask[subset].argmax(axis=1)
+    right = mask.shape[1] - mask[subset, ::-1].argmax(axis=1)
+    at = bottom - 0.5
+
+    def edge(u):
+        fit = np.polyfit(subset, u, 1)
+        keep = abs(np.polyval(fit, subset) - u) < max(2, width * 0.01)
+        if np.count_nonzero(keep) < 0.7 * len(u):
+            return None
+        return float(x0 + np.polyval(np.polyfit(subset[keep], u[keep], 1), at))
+
+    l, r = edge(left), edge(right)
+    if l is None or r is None:
+        return None
+    return l, r, y0 + top, y0 + bottom
+
+
 def measure(image):
     h, w = image.shape[:2]
     if w / h < 1.35:
@@ -33,13 +73,17 @@ def measure(image):
             continue
         if cv2.contourArea(c) < 0.72 * width * height:
             continue
+        outline = bounds(image, paint, x, y, width, height)
+        if outline is None:
+            continue
+        left, right, top, bottom = outline
         options.append(
             {
                 "status": "candidate",
-                "width": width / w,
-                "top": y / h,
-                "bottom": (y + height) / h,
-                "center": (x + width / 2) / w,
+                "width": (right - left) / w,
+                "top": float(top / h),
+                "bottom": float(bottom / h),
+                "center": (left + right) / (2 * w),
             }
         )
     if len(options) != 1:

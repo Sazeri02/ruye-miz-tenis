@@ -11,3 +11,9 @@ Output contains numeric estimates or rejection states in input order.
 This detector assumes a roughly centred, blue, long-edge horizontal surface
 on a landscape viewport. It closes small gaps from the net and centre stripe.
 Other camera views and other palettes are outside its scope.
+
+The detector locates a region by paint, then recovers the pale boundary.
+It discards small disconnected objects and estimates the longest span of
+rows with broad coverage. Fitted side edges extrapolated to the bottom
+give near-edge width. `width` and `center` use fractions of the viewport
+width. `top` and `bottom` use fractions of viewport height from the top.

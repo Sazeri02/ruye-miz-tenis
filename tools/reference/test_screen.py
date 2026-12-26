@@ -24,6 +24,15 @@ def pattern():
 
 
 class ScreenTest(unittest.TestCase):
+    def test_outer_edge(self):
+        im = pattern()
+        edge = np.int32([[220, 240], [420, 240], [410, 191], [230, 191]])
+        cv2.polylines(im, [edge], True, (240, 240, 240), 3)
+        im[243:251, 253:258] = (170, 99, 23)
+        out = measure(im)
+        self.assertAlmostEqual(out["bottom"], 243 / 360, delta=1 / 360)
+        self.assertAlmostEqual(out["width"], 205 / 640, delta=2 / 640)
+
     def test_entry(self):
         with tempfile.TemporaryDirectory() as tmp:
             file = Path(tmp) / "local-only.png"
@@ -32,7 +41,7 @@ class ScreenTest(unittest.TestCase):
         self.assertNotIn("local-only", text)
         row = json.loads(text)[0]
         self.assertEqual(row["status"], "candidate")
-        self.assertAlmostEqual(row["width"], 201 / 640)
+        self.assertAlmostEqual(row["width"], 201 / 640, delta=1 / 640)
         self.assertEqual(
             measure(np.zeros((360, 640, 3), dtype=np.uint8))["status"], "missing"
         )

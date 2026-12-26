@@ -257,3 +257,12 @@ The first screen detector found 30.83% blue fill in the staged 960 × 540 view,
 rejected portrait and found no candidate in the fallback. Its generated CLI
 test passed. The inner paint underestimates the projected 31.50% outer edge.
 Next, recover the outer white boundary and exclude attached blue supports.
+
+## Screen comparison 02 · White border and supports
+
+A 960 px screen width gave about 296 px of blue fill instead of 302.4 px
+of projected tabletop. Recovered boundary pixels and discarded support bars
+by requiring continuous row support. Two generated tests pass. Real staged
+captures measured 31.55% at ready, 31.57% during a short retreat and 22.39%
+after a sustained retreat. All three near-edge widths are within 1 px of
+the camera calculation. Next, reject lookalike rectangular graphics.
