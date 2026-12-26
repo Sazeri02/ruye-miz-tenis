@@ -135,3 +135,18 @@ node build/match/test.cjs
    scored at tick 280. The combined release passed the architecture browser
    check at 960×540 and 390×844. This engine revision had no serve path yet.
    Next, exercise the newer engine's measured service and rollback path.
+
+7. Tick bounds alone lost service highlights and game-ending calls during
+   replay. Added optional impact and bounce timestamps, measured strike
+   facts and finish flags. Zero is a valid tick. Tests now resume a deuce
+   rally mid-toss and compare every marker through match completion. Both
+   GCC ASan/UBSan and Emscripten passed 1,260,011 checks. Integrated engine
+   7359e64, controls 9ca3274 and UI b8c4ac7 with the other cycle 6 revisions
+   in an isolated tree. Both builds replayed tick 48 to 480, reaching 1.259077 m,
+   one stroke, two bounces and one point. Release packet trace was launch 1,
+   contact 96, bounces 125/248 and point 408. Headless Chromium ran the real
+   app via `node native/match/tests/keyboard.mjs` after npm run release.
+   Two Space taps yielded 1–0 then 2–0 and changed server on the second point.
+   The browser test requires the integrated app, UI selectors, Playwright
+   Core and Chromium. Architecture's desktop/mobile entry checks also passed.
+   Next, inspect near/far projections across game and deciding-end transitions.

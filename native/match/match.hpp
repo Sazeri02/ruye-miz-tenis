@@ -2,6 +2,7 @@
 
 #include "contracts/studio.hpp"
 #include <cstdint>
+#include <optional>
 
 namespace tt::match {
 
@@ -85,6 +86,11 @@ struct Replay {
     Tick id = 0, begin = 0, end = 0;
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
     std::uint32_t receiverReturns = 0;
+    // The initial attempt may legitimately start at tick 0. Absent contacts are
+    // distinct from zero so a missed toss cannot create a replay marker.
+    std::optional<Tick> serviceStrike, serverBounce, receiverBounce, lastStrike;
+    Toss strokeToss{};
+    bool gameWon = false, matchWon = false, changedEnds = false;
     Score before{}, after{};
     Call call = Call::Rejected;
     Reason reason = Reason::None;
@@ -162,6 +168,9 @@ private:
         current_.call = result.call;
         current_.reason = reason;
         current_.winner = winner;
+        current_.gameWon = result.gameWon;
+        current_.matchWon = result.matchWon;
+        current_.changedEnds = result.changedEnds;
         current_.after = score_;
         last_ = current_;
         current_ = {};
@@ -203,6 +212,8 @@ private:
         if (phase_ == Phase::Tossing) {
             if (e.player != score_.server) return {};
             ++current_.strokes;
+            current_.strokeToss = e.toss;
+            current_.serviceStrike = current_.lastStrike = e.tick;
             const auto reason = inspect(e.toss);
             if (reason == Reason::Doubtful && !warnings_.get(e.player))
                 return finish(e.tick, reason);
@@ -210,6 +221,7 @@ private:
             phase_ = Phase::ServerBounce;
         } else if (phase_ == Phase::Playable && e.player == hitter_) {
             ++current_.strokes;
+            current_.lastStrike = e.tick;
             phase_ = Phase::ReturnFlight;
         } else {
             // A second raw contact isn't proof of intent. Report deliberate
@@ -225,10 +237,12 @@ private:
         case Phase::Tossing: return finish(e.tick, Reason::MissedToss, other(score_.server));
         case Phase::ServerBounce:
             if (e.player != score_.server) return finish(e.tick, Reason::BadServe, hitter_);
+            current_.serverBounce = e.tick;
             phase_ = Phase::ReceiverBounce;
             break;
         case Phase::ReceiverBounce:
             if (e.player != hitter_) return finish(e.tick, Reason::BadServe, hitter_);
+            current_.receiverBounce = e.tick;
             if (current_.nets) return finish(e.tick, Reason::NetServe);
             if (config_.mode == Mode::ServePractice)
                 return finish(e.tick, Reason::ServeLanded, score_.server);

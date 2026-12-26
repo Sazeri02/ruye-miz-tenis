@@ -487,7 +487,56 @@ void volleys() {
     CHECK(obstruction.last.reason == Reason::Obstruction);
 }
 
+void replayTiming() {
+    Fixture f({1, right, left, Mode::Singles, 27});
+    for (int i = 0; i < 10; ++i) {
+        f.point(left);
+        f.point(right);
+    }
+    CHECK(f.rules.score().deuce());
+    CHECK(f.send(A::TossBall, right).accepted());
+    const auto restore = f;
+    const auto start = f.tick;
+    auto run = [](Fixture& subject) {
+        subject.tick += 94;
+        CHECK(subject.send(A::Strike, right, legal).accepted());
+        subject.tick += 28;
+        CHECK(subject.send(A::TopBounce, right).accepted());
+        subject.tick += 121;
+        CHECK(subject.send(A::TopBounce, left).accepted());
+        subject.tick += 40;
+        CHECK(subject.send(A::Strike, left).accepted());
+        CHECK(subject.send(A::Net).accepted());
+        CHECK(subject.send(A::TopBounce, right).accepted());
+        CHECK(subject.send(A::Out).winner == left);
+        return subject.rules.lastRally();
+    };
+    const auto one = run(f);
+    auto resumed = restore;
+    const auto two = run(resumed);
+    for (auto& replay : {one, two}) {
+        CHECK(replay.id == 21 && replay.seed == 27 && replay.begin == start);
+        CHECK(replay.serviceStrike == start + 95 && replay.serverBounce == start + 124);
+        CHECK(replay.receiverBounce == start + 246 && replay.lastStrike == start + 287);
+        CHECK(replay.end == start + 290 && replay.strokeToss.riseMm == 160);
+        CHECK(replay.before.deuce() && replay.after.points.a == 11 && replay.after.points.b == 10);
+        CHECK(replay.nets == 1 && replay.strokes == 2 && replay.returns == 1);
+    }
+    CHECK(f.point(left).matchWon && resumed.point(left).matchWon);
+    CHECK(f.rules.lastRally().matchWon && f.rules.lastRally().gameWon);
+    CHECK(f.rules.lastRally().id == resumed.rules.lastRally().id);
+    Fixture miss;
+    CHECK(miss.send(A::TossBall, left).accepted());
+    CHECK(miss.send(A::Out).accepted());
+    CHECK(!miss.rules.lastRally().serviceStrike && !miss.rules.lastRally().receiverBounce);
+    Match zero;
+    CHECK(zero.apply({0, A::TossBall, left}).accepted());
+    CHECK(zero.apply({0, A::Strike, left, legal}).accepted());
+    CHECK(zero.currentRally().serviceStrike.has_value() && zero.currentRally().serviceStrike == 0);
+}
+
 int main() {
+    replayTiming();
     volleys();
     calls();
     contactBatch();
