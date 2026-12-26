@@ -195,3 +195,9 @@ Type checking and 43 career tests passed. The complete integration with architec
 The fixture contract existed without a way for the desk to request a shared reset and scoreboard. Added installCareerMenu for a host that replaces HUDs, or attachCareerHost for one that can rename its own HUD. The desk uses the registered host to launch and return between matches without reloading. The ordinary standalone route stays available when no host is attached.
 
 44 career tests passed. In a Vite integration fixture, `node tests/career/menu.mjs` selects installCareerMenu in the menu slot of architecture 6f7fb10. This is a test-only substitution at the entry point. It does not change the installation in main. Actual 900×600 Chromium captures of the 3D court showed Sia Noor and Ines Valo on both the shared scoreboard and pause dialog with only one HUD. Inspection also found a clipped round name and an exhibition restart action on the career fixture. Next, address those issues on desktop and mobile.
+
+### Shared launch pass 5
+
+The exhibition restart could replay a completed fixture under the wrong seed. The career-specific HUD now accepts pause only, consistent with the tournament host. A compact on-air title retains the event and uses QF or SF where needed. The full round remains on CareerMatch.
+
+Type checking and 44 career tests passed. The installer fixture on the 3D arena measured the 900×600 label width against its actual contents and showed River Open · QF without clipping. Inspected the pause menu with no restart and the 390×844 portrait view after Resume. Both retained Sia Noor and Ines Valo and a single scoreboard. Next, make the registered tournament bracket playable and recoverable directly from the desk.

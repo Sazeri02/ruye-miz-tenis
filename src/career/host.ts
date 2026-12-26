@@ -18,7 +18,15 @@ export function attachCareerHost(root: HTMLElement, host: CareerHost) {
 
 export function careerHost(root: HTMLElement) { return hosts.get(root) }
 
-type HudOptions = { actions: MatchActions, competition: false } & Partial<CareerMatch>
+type HudOptions = { actions: Pick<MatchActions, 'setPaused'> & Partial<MatchActions>, competition: false } & Partial<CareerMatch>
+
+/** The shared event bug has one third of the court width including its format. */
+function onAirTitle(match: CareerMatch, width: number) {
+  const round = { Quarterfinal: 'QF', Semifinal: 'SF', Final: 'Final' }[match.round]
+  if (width < 780) return round
+  const stop = width < 980 && match.event.name.length > 11 ? match.event.city : match.event.name
+  return stop + ' · ' + round
+}
 
 /** Alternative for a host that installs a new HUD per appearance. Use only
  * instead of the standard menu on the career route. One HUD owns all input. */
@@ -32,7 +40,12 @@ export function installCareerMenu(ctx: StudioContext, actions: MatchActions,
     setPaused: value => actions.setPaused(value),
     present(match) {
       // Build first so a failed render leaves the old menu intact.
-      const next = install(ctx, { ...options, ...match })
+      // An exhibition restart would silently discard this fixture's seed and
+      // allow the result menu to start an unrelated match under the same names.
+      const next = install(ctx, {
+        ...options, ...match, eventTitle: onAirTitle(match, ctx.canvas?.clientWidth ?? 900),
+        actions: { setPaused: value => actions.setPaused(value) }
+      })
       hud.dispose?.()
       hud = next
     }
