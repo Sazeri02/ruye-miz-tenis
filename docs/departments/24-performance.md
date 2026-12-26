@@ -736,3 +736,21 @@ five frames. Both matched the fresh 25-call shadow update at every pixel.
 All probes reported interruption, both WebGL methods were restored and
 simulation resumed. Inspected the portrait dialog and court. Next exercise
 repeated rematch restarts with retained palettes and a changing camera.
+
+## Cycle 40 | Palette lifetime across restarts
+
+Six alternating keyboard and timestamped gamepad rounds, 45 samples each,
+delivered every serve exactly once. With two rounds excluded for warm-up,
+112 nodes, 64 listeners, 69 meshes, 2,009,280 mesh bytes and eight textures
+stayed constant. Post-collection heap rose by 161,084 bytes across four
+rounds, insufficient evidence to infer a leak. Maximum submitted ages were
+21.5 ms keyboard and 385.3 ms synthetic pad. These intervals exclude scanout.
+
+Those resource counts could not detect a rig still using a stopped texture
+after restart. Added probes outside the timed spans and selected the host
+budget when reviewing the frame window. On the 640×360 integrated browser
+entry, PERF_ROUNDS=4 PERF_WARMUP=1 PERF_SAMPLES=30 node tests/perf/endurance.mjs
+accepted four serves once each, with zero palette writes in each two-frame
+pause capture and four in each two-frame post-reset capture. All submitted
+within 178.8 ms. The frame targets remain unmet. Next synchronize with the
+current assembly and repeat contract and browser smoke checks.
