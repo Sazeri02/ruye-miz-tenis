@@ -183,6 +183,13 @@ switch (location.hash) {
     camera.position.set(-2.32, 0.61, -5.11)
     camera.lookAt(-4.2, 0.43, -5.08)
     break
+  case '#blink':
+    arena.frame?.(
+      { score: [0, 0], tick: 498, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+  // fall through
   case '#face':
     camera.position.set(-3.421, 1.597, 0)
     camera.lookAt(-3.972, 1.596, 0)

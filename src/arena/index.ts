@@ -1,3 +1,4 @@
+import { bindBlink } from './portrait'
 import { filterThread } from './screw'
 import { bindHead, bindSignal } from './official'
 import { venueFor, type ArenaOptions } from './venue'
@@ -32,6 +33,7 @@ export function createModule(
   const root = parts.build()
   filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
   const signal = bindSignal(root, signals)
+  const blink = bindBlink(root.getObjectByName('face-head') as InstancedMesh)
   const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
   const galleryApplause = bindApplause(root, gallery, true)
@@ -47,6 +49,7 @@ export function createModule(
       galleryApplause?.event(e)
     },
     frame(state) {
+      blink(state.tick)
       animate?.(state)
       watch(state, signal.frame(state))
       applause?.frame(state)

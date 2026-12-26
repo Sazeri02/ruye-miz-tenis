@@ -61,7 +61,7 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
     'face-head',
     p.solid(
       'portrait',
-      'face',
+      'umpire',
       skin,
       [0, 1.607, 0.228],
       [0.167, 0.231, 0.201],

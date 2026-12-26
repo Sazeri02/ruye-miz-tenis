@@ -142,6 +142,29 @@ describe('tournament venue', () => {
     }
     arena.dispose!()
   })
+  it('closes the umpire lids deterministically without modifying the portrait buffer', () => {
+    const { batch, arena } = mount()
+    const mesh = batch('face-head')
+    const shift = mesh.geometry.attributes.lidShift
+    const skin = mesh.material as MeshStandardMaterial
+    const seek = (tick: number) => {
+      arena.frame!({ tick, score: [0, 0], phase: 'point' } as Snapshot, 1 / 60, 0)
+      return skin.userData.lid.value
+    }
+    expect(shift.count).toBe(mesh.geometry.attributes.position.count)
+    const source = shift.array.slice()
+    expect(seek(470)).toBe(0)
+    const closing = seek(487)
+    expect(closing).toBeGreaterThan(0)
+    expect(closing).toBeLessThan(1)
+    expect(seek(498)).toBe(1)
+    expect(seek(518)).toBeLessThan(0.5)
+    expect(seek(530)).toBe(0)
+    expect(seek(487)).toBe(closing)
+    expect(shift.array).toEqual(source)
+    arena.dispose!()
+  })
+
   it('keeps both umpire irises facing outward from the socket', () => {
     const { batch, arena } = mount()
     const g = batch('face-head').geometry

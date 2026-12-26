@@ -1,13 +1,16 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { HZ } from '../contracts'
+import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, type InstancedMesh } from 'three'
 
 // Original head model for the courtside official. Units are fractions of a
 // 167 × 231 × 201 mm head. The positive Z meridian is the bridge of the nose.
 export function portrait() {
+  const shifts: number[] = []
   const positions: number[] = [],
     colors: number[] = [],
     triangles: number[] = []
   function vertex(x: number, y: number, z: number, r = 1, g = r, b = r) {
     colors.push(r, g, b)
+    shifts.push(0, 0)
     return positions.push(x, y, z) / 3 - 1
   }
   function stitch(base: number, count: number, rows: number) {
@@ -142,6 +145,20 @@ export function portrait() {
           y = -0.028 + dy * arc + 0.003 * side * u
         const z = 0.421 - side * dx * 0.45 - 0.008 * u * u + lift * arc
         vertex(x, y, z, r, g, b)
+        const row = Math.floor((positions.length / 3 - 1 - start) / 11)
+        // Retract the visible sclera as the upper lid travels across the
+        // convex cornea. Keep the lid roots and both pupils stationary.
+        if (row >= 4 && row <= 8) {
+          const [end, advance] = [
+            [-0.018, 0.009],
+            [-0.018, 0.009],
+            [-0.021, 0.022],
+            [-0.013, 0.039],
+            [0.013, 0.039],
+          ][row - 4]!
+          shifts[shifts.length - 2] = (end - dy) * arc
+          shifts[shifts.length - 1] = (advance - lift) * arc
+        }
         const at = positions.length / 3 - 1
         if (i && at > start + 10) triangles.push(at - 12, at - 11, at - 1, at - 11, at, at - 1)
       }
@@ -234,7 +251,43 @@ export function portrait() {
   const mesh = new BufferGeometry()
   mesh.setAttribute('position', new Float32BufferAttribute(positions, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  mesh.setAttribute('lidShift', new Float32BufferAttribute(shifts, 2))
   mesh.setIndex(triangles)
   mesh.computeVertexNormals()
   return mesh
+}
+
+// A per-venue uniform leaves the mesh and its instance matrix untouched.
+// The authored timing uses a fast closure followed by a slower reopening.
+export function officialSkin() {
+  const skin = new MeshStandardMaterial({ roughness: 0.85, vertexColors: true })
+  const lid = { value: 0 }
+  skin.name = 'arena/umpire'
+  skin.userData.lid = lid
+  skin.onBeforeCompile = (shader) => {
+    shader.uniforms.closure = lid
+    shader.vertexShader =
+      'uniform float closure;\nattribute vec2 lidShift;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed.yz+=closure*lidShift;',
+      )
+  }
+  return skin
+}
+const timings = [2, 5.67, 10.18, 13.34]
+export function bindBlink(head: InstancedMesh) {
+  const lid = (head.material as MeshStandardMaterial).userData.lid as { value: number }
+  return (tick: number) => {
+    if (!Number.isFinite(tick)) return
+    const now = (tick / HZ) % 16
+    lid.value = 0
+    for (const onset of timings) {
+      const t = now - onset
+      if (t < 0 || t > 0.185) continue
+      const f = Math.min(1, t / 0.064, (0.185 - t) / 0.105)
+      lid.value = f * f * (3 - 2 * f)
+      break
+    }
+  }
 }

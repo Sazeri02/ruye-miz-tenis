@@ -5,7 +5,7 @@ import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
-import { portrait } from './portrait'
+import { portrait, officialSkin } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
@@ -37,6 +37,7 @@ export type Finish =
   | 'floor'
   | 'display'
   | 'complexion'
+  | 'umpire'
   | 'face'
   | 'apron'
   | 'lacquer'
@@ -130,6 +131,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'umpire') return officialSkin()
   if (finish === 'channel') return channelLens()
   if (finish === 'hand') return handSkin()
   if (finish === 'complexion') return gallerySkin()

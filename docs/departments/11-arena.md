@@ -517,3 +517,9 @@ Inspected #face and #profile. The socket contours remain legible in profile but 
 The three independent discs surfaced through each other. Replaced the iris and pupil with a shared four-ring convex cap and lowered the upper lid. The first build had reversed winding around the pupil, visible as a pinhole in the frontal browser view. Reversed the ring traversal and added a regression for the outward normals of both 49-vertex caps.
 
 Inspected #face and the compact game. Both irises now show a dark rim, warm middle, dark centre and upper highlight. The blue venue uses 249,215 triangles. Typecheck and 47 tests passed. The eyes never close. Next, make a blink seekable without uploading the entire head.
+
+## Official portrait 04 · Eyelid movement
+
+The gaze stayed open throughout the match. Gave both lid strips an authored closing displacement, with separate upper-lid travel and corneal clearance. One per-venue uniform follows a repeatable asymmetric sequence from the presentation tick. No random sampling or updates to the position buffer.
+
+Inspected #blink, #face and the compact game. The closed pose covered both catchlights. Typecheck and 48 tests passed including close, hold, reopen and rewind. The upload probes reported 11,136 / 4,736 B tracking with no held writes. The hair still ends in an uneven 1 mm open ring. Next, round the crown and add direction to the hair finish.
