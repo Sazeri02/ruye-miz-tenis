@@ -115,7 +115,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     for (let seed = 0; seed < 16; seed += 2) samples.push(run(wasm, seed, input))
   }
   const low = r => reception(r)?.y <= .76 + .1525 + .02
-  if (process.argv.includes('--summary')) {
+  if (process.argv.includes('--launch')) {
+    for (const [index, row] of samples.entries()) {
+      const hit = reception(row)
+      if (!hit?.bracket) continue
+      const next = row.events[row.events.indexOf(hit) + 1]
+      if (!next || !['table', 'net', 'floor'].includes(next.kind)) continue
+      const {x, y, z, vx, vy, vz, wx, wy, wz} = hit.bracket.after
+      const kind = next.kind === 'table' ? (next.side ? 'own' : 'landed') : next.kind
+      console.log(index, kind, next.tick - hit.tick, x, y, z, vx, vy, vz, wx, wy, wz)
+    }
+  } else if (process.argv.includes('--summary')) {
     const report = { all: summary(samples), low: summary(samples.filter(low)) }
     for (const z of [.88, 0, -.88]) {
       const group = samples.filter(r => r.aimZ === z)

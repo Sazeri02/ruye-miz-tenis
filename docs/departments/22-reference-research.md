@@ -441,3 +441,12 @@ receiver's half at median +3.37° elevation. The four deep low contacts
 all missed the table at median +14.52°. Next, independently replay
 the outgoing packets through the native flight solver to test the
 clearance and depth limits.
+
+## Service study 05 · Replay receiving-blade exits
+
+Exported the completed WASM tick after reception into a native launch
+fixture. The native ball solver reproduced the exact surface and event
+tick on 359 of 359 eligible trials. One intervening blade contact was
+excluded. Corrupted tick, surface, truncated row and empty inputs failed.
+Next, test small elevation changes at fixed speed and spin to separate
+clearance failures from overshoot without editing the game.

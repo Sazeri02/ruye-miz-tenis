@@ -91,3 +91,24 @@ All four deep cases reached the floor first. Adjusting all low contacts
 toward a higher angle could compound the deep misses. Review the outgoing
 speed, elevation and remaining distance together. These cases were
 selected by commands and contact height and do not establish causation.
+
+## Validate the first surface event
+
+Compile the replay checker against the same ball solver as the release.
+The exported rows contain trial index, first expected surface, elapsed
+ticks and the position, velocity and angular velocity immediately after
+the receiving tick. Redirection keeps diagnostic data outside the tree.
+
+```sh
+g++ -std=c++17 -Wall -Wextra -O2 -I native tools/reference/landing.cpp -o "$PRIVATE/landing"
+node tools/reference/service.mjs --launch > "$PRIVATE/launch.txt"
+"$PRIVATE/landing" < "$PRIVATE/launch.txt" > "$PRIVATE/first-surface.txt"
+```
+
+Discard partial output on failure. The replay uses the native ball solver
+without player motion. Only trials whose next event is a table, net or
+floor contact qualify. The replay reproduced both event type and tick
+for all 359 such trials, including 187 clean landings, 23 receiver-side
+bounces, 104 net touches and 45 floor crossings. The other trial hit a
+blade before any surface. This checks serialization and timing against
+the same model. It is not an independent verification of real ball physics.
