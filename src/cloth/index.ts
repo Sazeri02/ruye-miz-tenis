@@ -31,6 +31,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   }
   mesh.geometry = geometry
   const drive = motion(mesh, fabric.rest, fabric.particle)
+  if (drive.bend.lengthSq()) fabric.publish(drive.bend)
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
   const average = new Float32Array(fabric.rest.length)
@@ -45,7 +46,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     drive.reset()
     interval = remainder = quiet = 0
     average.fill(0)
-    fabric.reset()
+    fabric.reset(drive.bend)
   }
 
   function update(dt: number, quality: Quality = 'full') {
@@ -60,7 +61,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     quiet = moving ? 0 : quiet + dt
     if (quiet >= 1) {
       if (!wasAsleep) {
-        fabric.reset()
+        fabric.reset(drive.bend)
         average.fill(0)
       }
       remainder = 0
@@ -89,7 +90,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
       }
       available -= slice
     }
-    if (steps) fabric.publish()
+    if (steps) fabric.publish(drive.bend)
   }
 
   function dispose() {

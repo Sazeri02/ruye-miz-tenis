@@ -67,6 +67,9 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   const spec = fabrics[kind]
   const count = rest.length / 3
   const weight = new Float32Array(count)
+  const crease = new Float32Array(count)
+  const shear = new Float32Array(count)
+  const contour = rest.slice()
   const fit = rest.slice()
   const x = rest.slice()
   const previous = rest.slice()
@@ -89,6 +92,15 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const ridge = gather * (0.73 + 0.27*gather)
     const waist = Math.exp(-((t-0.79)**2)/0.027)
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
+    if (kind === 'jersey' && t > 0.35 && t < 0.92) {
+      const taper = smooth((t-0.35)*6) * smooth((0.92-t)*9)
+      // Store diagonal fold shapes once. Opposing lines tighten or relax
+      // according to the direction of torso twist in the current pose.
+      const slash = Math.sin(16*t + 6*side + 1.1*Math.sin(theta*2))
+      const backslash = Math.sin(19*t - 7*side + Math.cos(3*theta))
+      crease[j] = taper * 0.007 * (0.5 + 0.5*slash)
+      shear[j] = taper * 0.007 * (slash - backslash)
+    }
     const offset = spec.crease * smooth((t-0.08)*4) *
       (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
@@ -109,14 +121,33 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
-  function publish() {
+  function publish(bend?: Vector3) {
+    let surface = x
+    if (bend && bend.lengthSq() > 1e-8) {
+      surface = contour
+      for (let j = 0; j < count; j++) {
+        const i = j*3
+        const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
+        const dx = x[i]-fit[i], dy = x[i+1]-fit[i+1], dz = x[i+2]-fit[i+2]
+        const radial = dx*nx + dy*ny + dz*nz
+        const compression = Math.max(0, nx*bend.x + nz*bend.z)
+        const fold = 2*compression*crease[j] + bend.y*shear[j]
+        const maxNormal = Math.sqrt(Math.max(0,
+          spec.travel**2 - (dx*dx + dy*dy + dz*dz) + radial*radial))
+        const depth = Math.max(-clearance[j]-radial, -maxNormal-radial,
+          Math.min(fold, maxNormal-radial))
+        surface[i] = x[i] + nx*depth
+        surface[i+1] = x[i+1] + ny*depth
+        surface[i+2] = x[i+2] + nz*depth
+      }
+    }
     // Accumulate area-weighted face normals directly on the welded graph,
     // before copying to UV splits. All temporary buffers are reused.
     n.fill(0)
     for (let t = 0; t < triangles.length; t += 3) {
       const a = 3*triangles[t], b = 3*triangles[t+1], c = 3*triangles[t+2]
-      const ux = x[b]-x[a], uy = x[b+1]-x[a+1], uz = x[b+2]-x[a+2]
-      const vx = x[c]-x[a], vy = x[c+1]-x[a+1], vz = x[c+2]-x[a+2]
+      const ux = surface[b]-surface[a], uy = surface[b+1]-surface[a+1], uz = surface[b+2]-surface[a+2]
+      const vx = surface[c]-surface[a], vy = surface[c+1]-surface[a+1], vz = surface[c+2]-surface[a+2]
       const ax = uy*vz - uz*vy, ay = uz*vx - ux*vz, az = ux*vy - uy*vx
       n[a] += ax
       n[a+1] += ay
@@ -131,7 +162,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v]
       const i = j*3
-      rendered.setXYZ(v, x[i] / scale.x, x[i+1] / scale.y, x[i+2] / scale.z)
+      rendered.setXYZ(v, surface[i] / scale.x, surface[i+1] / scale.y, surface[i+2] / scale.z)
       // Three's normal matrix removes non-uniform object scale at draw time.
       const nx = n[i]*scale.x, ny = n[i+1]*scale.y, nz = n[i+2]*scale.z
       const inv = 1 / (Math.sqrt(nx*nx + ny*ny + nz*nz) || 1)
@@ -139,10 +170,10 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     }
     rendered.needsUpdate = shading.needsUpdate = true
   }
-  function reset() {
+  function reset(bend?: Vector3) {
     previous.set(fit)
     x.set(fit)
-    publish()
+    publish(bend)
   }
   reset()
 

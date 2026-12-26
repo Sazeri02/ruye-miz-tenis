@@ -91,3 +91,13 @@ observations, not portable frame budgets. No external assets were used.
    WebGL2 views showed uninterrupted rear trim. The back panel still reads
    mostly flat from the court camera. Next, improve dynamic crease definition.
    This assembly used the architecture calibration fixture for engine state.
+
+7. On 4b53ee9 a held lean relaxed back to the neutral crease pattern. Added
+   compression and twist from chest orientation relative to the hips.
+   Deformation is constrained in bind space before refreshing face normals.
+   In the 0.45 radian bend test the front developed 3–7 mm folds while the
+   back changed less than 0.01 mm. Changing heading after settling altered
+   coordinates by less than 1 µm. Build and ten tests passed. Chromium with
+   characters 2dd204b and animation c2619b3 showed subtle oblique gathering
+   at contact, a still-smooth rear panel and continuous trim. For the pair,
+   1.7 ms median and 4.6 ms p95 CPU. Next, reduce the work for distant kits.

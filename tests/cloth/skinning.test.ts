@@ -84,3 +84,48 @@ it('keeps the hem outside the waistband throughout a lateral acceleration cycle'
   expect(gap).toBeGreaterThan(0.0029)
   studio.dispose!()
 })
+
+it('forms lasting compression creases on the inside of a held torso bend', () => {
+  const g = new CylinderGeometry(0.14, 0.14, 0.55, 24, 24, true)
+  const pos = g.getAttribute('position')
+  const ids = [], weights = []
+  for (let v = 0; v < pos.count; v++) {
+    const t = Math.min(1, Math.max(0, 0.5 + pos.getY(v)*3))
+    ids.push(0, 1, 0, 0)
+    weights.push(1-t, t, 0, 0)
+  }
+  g.setAttribute('skinIndex', new Uint16BufferAttribute(ids, 4))
+  g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+  const mesh = new SkinnedMesh(g)
+  mesh.name = 'jersey'
+  const scene = new Scene()
+  const hips = new Bone(), chest = new Bone()
+  hips.name = 'hips'
+  chest.name = 'chest'
+  hips.add(chest)
+  scene.add(mesh, hips)
+  mesh.bind(new Skeleton([hips, chest]))
+  const studio = createModule({ scene } as StudioContext)
+  const frame = () => studio.frame!({} as Snapshot, 1/60, 0)
+  frame()
+  const live = mesh.geometry.getAttribute('position').array
+  const fit = live.slice()
+  chest.rotation.x = 0.45
+  for (let i = 0; i < 75; i++) frame()
+  let front = 0, back = 0
+  for (let v = 0; v < pos.count; v++) {
+    const diff = Math.abs(live[v*3+2] - fit[v*3+2])
+    if (pos.getZ(v) > 0.1) front = Math.max(front, diff)
+    if (pos.getZ(v) < -0.1) back = Math.max(back, diff)
+  }
+  expect(front).toBeGreaterThan(0.003)
+  expect(front).toBeLessThan(0.007)
+  expect(back).toBeLessThan(0.00001)
+  const bent = live.slice()
+  hips.rotation.y = 1.5
+  for (let i = 0; i < 75; i++) frame()
+  let change = 0
+  for (let i = 0; i < live.length; i++) change = Math.max(change, Math.abs(live[i] - bent[i]))
+  expect(change).toBeLessThan(1e-6)
+  studio.dispose!()
+})

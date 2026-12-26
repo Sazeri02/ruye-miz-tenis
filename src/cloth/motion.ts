@@ -52,7 +52,7 @@ function tracker(mesh: Mesh, joint: number) {
     last.copy(pose)
     return moving
   }
-  return { advance, reset, field }
+  return { advance, reset, field, pose }
 }
 
 export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
@@ -77,9 +77,28 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
     }
   }
 
+  // Relative chest inclination and twist cancel translations and heading.
+  // These are finite even when a paused athlete holds a bent stance.
+  const bend = new Vector3()
+  function joint(name: string) {
+    if (!(mesh instanceof SkinnedMesh)) return
+    const index = mesh.skeleton.bones.findIndex(b => b.name.toLowerCase() === name)
+    return trackers.get(index)?.pose
+  }
+  const hips = joint('hips'), chest = joint('chest')
+  const relative = new Matrix4()
+  function measureBend() {
+    if (!hips || !chest) return
+    relative.copy(hips).invert().multiply(chest)
+    const e = relative.elements
+    bend.set(e[4], e[2], e[6])
+  }
+  measureBend()
+
   function advance(dt: number, interval: number) {
     let moving = false
     for (const driver of trackers.values()) moving = driver.advance(dt, interval) || moving
+    measureBend()
     accelerations.fill(0)
     if (moving) {
       for (const { field, i, w } of drivers) {
@@ -93,6 +112,7 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
   }
   function reset() {
     for (const driver of trackers.values()) driver.reset()
+    measureBend()
   }
-  return { advance, reset, accelerations }
+  return { advance, reset, accelerations, bend }
 }
