@@ -350,3 +350,44 @@ Desktop and mobile Chromium entry passed. Space served at tick 161, the
 first two bounces came at 284 and 408 and the point ended at 694. Native
 and Wasm agreed on 2,400 ticks, 23 events and three points. Next, compare
 projected trajectories against the actual release packet after a paddle hit.
+
+## Timing 5 · game packets and shifted samples
+
+Synthetic tracks did not test the C++/Wasm state layout or game clock.
+Added a numeric comparison command and a release test. The test starts
+from the public packet on the actual service strike, projects each later
+published centre through Three.js and stops before the next external
+intervention. It checks the native prediction through both table contacts.
+
+```sh
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/calibration/evaluate.cpp -o build/ball-evaluate
+npm run release
+node native/ball/tests/release.mjs
+```
+
+The release test requires the integrated match feature, including the
+engine, match and paddle adapters. The cycle 4 integration candidate
+passed 601 position checks across three serves at different powers,
+depth aims and spins. The largest reprojection difference was 1.18e-13 px.
+Subsampling at the nearest ticks to 25 fps and keeping those tick times
+worked. Shifting observations by 40 ms increased the maximum residual
+to 15.67–19.60 px, failing all three 1 px comparisons as intended.
+
+To compare one reviewed segment, pipe whitespace-separated numbers to
+`build/ball-evaluate` in this order.
+
+1. Width and height in pixels, vertical field of view in degrees and
+   the 16 entries of the Three.js world matrix in column-major order.
+2. World centre in metres, velocity in m/s and angular velocity in rad/s
+   as three XYZ triples, followed by drag and lift slope (0.47 and 0.60
+   by default in the game).
+3. One or more groups of elapsed seconds, horizontal pixel coordinate,
+   vertical pixel coordinate and positive radial tolerance in pixels.
+   Times must increase within 0–3 seconds. Use the original raster with
+   a top-left origin and one stationary camera. Restart on a paddle hit.
+
+The JSON result reports how many samples were compared, whether all fit,
+the peak pixel error and the maximum error divided by the corresponding
+tolerance. An invalid input returns exit code 2. A mismatch is a valid
+comparison. No observation names, paths or source frames are required.
+Next, bound unknown launch time with a single offset shared by the track.
