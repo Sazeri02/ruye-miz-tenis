@@ -38,12 +38,12 @@ def restart_from_menu(page):
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('canvas').dataset.paused === 'true'")
     assert page.evaluate("sessionUnderTest.read().match.played") == 1
-    # Review options may follow Restart on the paused menu.
+    # Tab traverses both columns when the compact menu uses a grid.
     for expected in ["Resume", "Keep playing"]:
         assert page.evaluate("document.activeElement.textContent") == expected
         count = page.locator("dialog[open] button").count()
         for _ in range(count):
-            page.keyboard.press("ArrowDown")
+            page.keyboard.press("Tab")
             if page.evaluate("document.activeElement.textContent") == "Restart match":
                 break
         else:
@@ -73,7 +73,10 @@ def practice_after_restart(page):
             break
         assert practice["target"] == initial and practice["hits"] == 0
         assert practice["unanswered"] == expected
-        assert ("No return" if expected == 1 else "deeper serve") in practice["feedCue"]
+        if expected == 1:
+            assert "No return" in practice["feedCue"]
+        else:
+            assert any(cue in practice["feedCue"] for cue in ["deeper serve", "neutral serve"])
         print(expected, practice["feedCue"])
 
 

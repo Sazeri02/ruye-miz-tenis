@@ -397,6 +397,7 @@ overlapping windows measure reachability, not independent player odds.
 
 When the server wins before a reply, keep the target and explain the missing
 feed. After another unanswered close serve, suggest a deeper delivery.
+After a longer one, suggest returning to a neutral serve.
 `practice.canServe` is true only for an incomplete drill when the engine
 is ready for the near player to serve. It is independent of prompt visibility.
 For host integration call `configure` after restarting. Then wait for the

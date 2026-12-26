@@ -576,3 +576,23 @@ Over 72 native matches the review matched 5,507 official points and gave
 four advice prompts, all in the expected direction. No equal pairing
 prompted a change. Next, recheck the integrated keyboard navigation
 after the new tournament menu joined main.
+
+## Service and stroke validation 6 · Practice from the integrated menu
+
+The tournament menu can arrange actions in two columns, so repeated
+ArrowDown stayed in the column opposite Restart. Tab now walks both
+columns in the browser test. A new test also showed a second longer
+unanswered serve repeated the initial cue. Suggest a neutral serve.
+The failing test now passes among 105 design tests. At 640×360 and
+390×844 the Vite app accepted a keyboard serve, pause, restart and two
+more keyboard serves after practice selection through the host API.
+Both matched native replay checks passed. The practice picker is still
+a UI integration task.
+
+Built native and WebAssembly release on main a079f7d. Peak difference
+was zero in 2,400 parity frames. QA_RELEASE=1 gave 678 passes and three
+skips. An additional AUDIO_NATIVE=1 run failed at the gait comparison.
+The isolated native, audio, contract and test files from unmodified
+a079f7d produced the same mismatch without design code. No audio files
+changed here. Next, measure attainable intermediate challenges between
+a first attempt and full mastery in normal match sequences.

@@ -69,9 +69,11 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     if (event.kind === 'serve' || event.kind === 'let') feedCue = null
     if (service?.server === 0 && !service.returned && event.side === 0) {
       unanswered++
-      feedCue = unanswered >= 2 && service.band === 'close'
-        ? 'Try a deeper serve to start a rally. The target stays the same.'
-        : 'No return to practise against. Your target stays the same.'
+      feedCue = unanswered === 1
+        ? 'No return to practise against. Your target stays the same.'
+        : service.band === 'close'
+          ? 'Try a deeper serve to start a rally. The target stays the same.'
+          : 'Try a neutral serve to start a rally. The target stays the same.'
     }
     const outcome = observer.observe(event, state)
     if (event.kind === 'serve' || event.kind === 'paddle' || event.kind === 'let') earlyCue = null

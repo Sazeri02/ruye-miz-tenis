@@ -146,3 +146,15 @@ test('practice host can distinguish local service from a waiting target without 
   frame('ready', 0)
   expect(local()).toBe(false)
 })
+
+test('an unanswered longer delivery calls for less spin variation before the next target', () => {
+  const { api, emit } = coach('practice')
+  for (let i = 0; i < 2; i++) {
+    emit('serve', 0, 1.54)
+    emit('table', 0, 0.9)
+    emit('table', 1, -0.98)
+    emit('point', 0, -0.3)
+  }
+  expect(api.coaching()?.text).toContain('neutral')
+  expect(api.read().practice).toMatchObject({ hits: 0, results: [], unanswered: 2 })
+})
