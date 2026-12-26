@@ -163,3 +163,31 @@ contact ticks. Chromium WebGL2 again passed desktop and mobile entry checks.
 Linear interpolation at the rally fixture's impact missed by 5.245 mm.
 Next, sample candidate trajectories at observation timestamps and avoid
 fitting interpolated points across discontinuities.
+
+## Cycle 8 · sampled trajectories and backhand hypotheses
+
+`ball/trajectory.hpp` adds a forward-only, horizon-bounded sampler. Create
+`tt::ball::Trajectory(start, horizonTicks)` from a post-tick ball and call
+`sample(seconds, output)` for nondecreasing times. Re-seed at the next
+external contact. Intermediate samples use a disposable state, so missing
+observations do not perturb later full ticks. The cycle 7 interpolation
+error of 5.245 mm fell to 9.4e-14 m against the simulated contact centre.
+Dense and sparse sampling produced identical common tick positions.
+
+One anonymized backhand has reported incoming and outgoing speed, angle
+and rotation magnitudes of 5.2 m/s, 17.3°, 3,605 rpm and 17.33 m/s, 8.9°,
+6,437 rpm respectively. These are supplied annotations, not independently
+measured values. The encoded montage includes replay, so its playback
+cadence cannot establish contact duration. The two 25 fps broadcasts give
+40 ms between frames and do not resolve exact spin.
+
+The new fixture checks the incoming Magnus direction and sweeps outgoing
+elevation and spin signs from both ends. The assumed launch is centred,
+1.65 m from the net at 1.0–1.6 m height in 0.1 m increments, with transverse
+spin only. Six of 56 trials made first contact on the opposite court within
+0.5 s. Those launches had downward elevation, topspin and heights of
+1.4–1.6 m. Their lowest bottom clearance at the net plane was 0.025689 m.
+GCC, Node and Chromium Wasm agreed. These outcomes depend on assumed
+geometry and do not establish the source angle convention, actual contact
+height or spin axis. Next, examine launch measurement sensitivity near the
+net threshold without assigning false precision to the annotations.

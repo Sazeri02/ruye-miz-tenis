@@ -1,4 +1,6 @@
 #include "ball/ball.hpp"
+#include "ball/trajectory.hpp"
+#include "backhand.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -140,6 +142,42 @@ void transaction() {
     assert(!step(s,stream) && !stream.count);
 }
 
+void sampleTimes() {
+    State b{{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
+    Trajectory sparse(b,75), dense(b,75);
+    double worst = 0;
+    int crossings = 0;
+    for (unsigned tick=0; tick<75; ++tick) {
+        State before = b;
+        const auto r = advance(b);
+        State observed{};
+        if (r.count) {
+            auto hit = r.contacts[0];
+            auto seconds = tick*tt::Dt+hit.seconds;
+            assert(dense.sample(seconds,observed));
+            worst = std::max(worst,norm(observed.position-hit.centre));
+            assert(norm(observed.velocity-hit.outgoing)<1e-8);
+            const auto linear = before.position+(b.position-before.position)*(hit.seconds/tt::Dt);
+            assert(norm(linear-hit.centre) > 0.005);
+            ++crossings;
+        } else {
+            assert(dense.sample((tick+0.37)*tt::Dt,observed));
+        }
+        assert(dense.sample((tick+1)*tt::Dt,observed));
+        assert(norm(observed.position-b.position) == 0);
+        if (tick%7==0 || tick==74) {
+            State other{};
+            assert(sparse.sample((tick+1)*tt::Dt,other));
+            assert(norm(other.position-observed.position) == 0);
+        }
+    }
+    assert(crossings == 1 && worst < 1e-10);
+    assert(!sparse.sample(std::numeric_limits<double>::quiet_NaN(),b));
+    assert(!sparse.sample(0,b) && !sparse.sample(76*tt::Dt,b));
+    assert(sparse.sample(75*tt::Dt,b));
+    std::printf("Sub-tick centre error %.4g m\n",worst);
+}
+
 void splitAtImpact() {
     double worst = 0;
     unsigned count = 0;
@@ -247,6 +285,8 @@ int main() {
     plasticBall();
     transaction();
     highSpeedTiming();
+    sampleTimes();
+    backhand::evaluate();
     splitAtImpact();
     sustainedPressure();
     settle();
