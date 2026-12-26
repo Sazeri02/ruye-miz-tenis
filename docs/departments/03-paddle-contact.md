@@ -793,3 +793,13 @@ private controller experiments. Run the public fixture with
 additional inputs and mirrored pose tests on the current engine. The
 fixture measures first surface, which excludes post-net landings and
 subsequent blade contacts.
+
+## Sustained contact on eight held-out league seeds
+
+These fixtures are numerical gameplay states restored from the failing ticks of a prior AI league on a079f7d with 5e761b6, e78884f and 2ffe2fc. Club seeds were 117, 133, 175, 176 and 95, advanced 159 and 173, elite 39. Controller changes can move the matches away from these trajectories. Test the recorded inputs directly as well as replaying the seeds.
+
+Each round used a separate build of integrated main 956c56e with the support calls enabled. The release keyboard route ran in Chromium from Space to point. Replay matched across 2,400 frames and 8,192 paddle queries on native and WebAssembly for each round.
+
+|Round|Observed|Change|Result|Keyboard serve to point ticks|Next check|
+|---|---|---|---|---|---|
+|P1|Four of eight original ticks exhausted the earlier support loop|Detect repeated gap reductions greater than one third|All eight completed. 360/3,528 neighboring trials still exceeded budget|193 to 714|Investigate late returns|
