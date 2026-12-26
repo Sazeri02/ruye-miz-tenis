@@ -108,6 +108,24 @@ void aroundTable() {
   }
 }
 
+// The key timing in court.mjs, sampled here at every simulation tick.
+void depthTurn() {
+  Motion m{};
+  auto p = athlete(1.92);
+  double minCrouch = 1;
+  for (int i = 1; i <= 724; ++i) {
+    InputCommand input{};
+    if (i <= 105) input.moveX = 1;
+    if ((i >= 193 && i <= 278) || (i >= 399 && i <= 499)) input.moveZ = -1;
+    if ((i >= 279 && i <= 398) || (i >= 500 && i <= 590)) input.moveZ = 1;
+    step(m, p, 0, input);
+    if (i >= 250 && i <= 310) minCrouch = std::min(minCrouch, m.compression);
+    assert(valid(m) && !m.airborne);
+  }
+  assert(minCrouch > .025 && minCrouch < .04 && m.balance > .98);
+  std::printf("depth turn minimum compression %.3f mm\n", minCrouch * 1000);
+}
+
 void reversalBudget() {
   for (const bool stroke : {false, true}) {
     int crossed = 0;
@@ -761,6 +779,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  depthTurn();
   reversalBudget();
   supportAtStop();
   reversal();

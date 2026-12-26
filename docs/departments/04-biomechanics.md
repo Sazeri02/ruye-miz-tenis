@@ -460,3 +460,29 @@ Native and WASM movement fixtures, 640 restores, 7,200 release samples,
 7,200 replay seeks and parity over 2,400 frames, 24 events and three points
 passed. Next, observe planted feet and grip alignment on the skinned
 athletes during high-speed depth reversals in the live WASM court.
+
+## Fourth series · Depth changes and recovery
+
+### 1 · Keep the knees flexed through a fast approach
+
+A W/S direction change at full speed produced as little as 0.9 mm of
+native pelvis compression in ticks 250–310 because acceleration fell
+to zero at cruise. Blend a 32 mm forward-speed term with the existing
+braking compression using their maximum. The minimum rose to 30.155 mm.
+This changes the native reach origin. The v1 packet does not expose
+compression to the presentation.
+
+Run `node native/biomech/tests/court.mjs` from a complete game after
+`npm run wasm`. The observer taps the Vite entry after the paddle module,
+drives real D/W/S keyboard events and samples actual skinned foot and hand
+bones. For local visual inspection set CAPTURE to a scratch path prefix
+outside the repository. The script never modifies the pose.
+The initial comparison used 0b0176b with core a7753ba4 and AI 32eb5798.
+Across 152 samples through tick 724, hand-to-grip error and movement over
+95 unchanged, grounded anchor pairs were each below 0.01 mm. The player
+remained bent at the turn. Both ankles rose over 10 mm above their resting
+height in 26 samples before and after the change. Both were over 40 mm
+high at ticks 580 and 648 on the baseline despite no native flight.
+The ready player's free hand extended behind the torso near the net.
+These are separate presentation and service-placement review items.
+Next, measure the acceleration change when depth drive reverses.

@@ -387,7 +387,10 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double plant = std::min(1., m.plantTicks / 16.);
   const double stance = .57 + .16 * plant + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
-  const double crouch = .043 * effort + preparation
+  // Maintain flexion on a fast step in, even after reaching cruise
+  // speed. Blend with the braking crouch instead of summing both.
+  const double advancing = std::max(0., -s * m.velocity.z) / toward;
+  const double crouch = std::max(.043 * effort, .032 * advancing) + preparation
                        + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
   if (!m.airborne) {
     // Limit the vertical drop before extending against the ground.
