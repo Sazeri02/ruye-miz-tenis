@@ -1,4 +1,4 @@
-import { Vector3 } from 'three'
+import { Box3, Ray, Vector3 } from 'three'
 import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
 
@@ -107,4 +107,75 @@ it('rounds the stretched outside of both elbows at the extremes of the replay', 
     for (const player of models) player.dispose()
     expect.soft(maximum).toBeLessThan(45)
   }
+})
+
+// Count finite edge crossings of non-adjacent skin triangles, after
+// deformation. A normal or lighting change cannot hide an intersection.
+it('keeps the inner flexor crease free of skin crossings', () => {
+  const ray = new Ray(),
+    hit = new Vector3()
+  const player = createAthlete(1, 'compact')
+  for (const detail of ['compact', 'match'] as const) {
+    player.setDetail(detail)
+    const mesh = player.meshes.skin
+    const p = mesh.geometry.attributes.position
+    const idx = mesh.geometry.index!.array
+    for (const [, arm, tick, pose] of poses) {
+      player.bones[`${arm}LowerArm`].quaternion.fromArray(pose).normalize()
+      player.root.updateMatrixWorld(true)
+      const points = new Map<number, Vector3>()
+      for (let i = 0; i < p.count; i++) {
+        if (
+          p.getY(i) < 1.039 ||
+          p.getY(i) > 1.251 ||
+          p.getX(i) * (arm === 'left' ? 1 : -1) < 0.165
+        )
+          continue
+        points.set(i, mesh.getVertexPosition(i, new Vector3()))
+      }
+      const triangles = []
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = points.get(idx[i]),
+          b = points.get(idx[i + 1]),
+          c = points.get(idx[i + 2])
+        if (a && b && c) {
+          const vertices = [a, b, c]
+          triangles.push({ vertices, box: new Box3().setFromPoints(vertices) })
+        }
+      }
+      const crosses = (from: Vector3[], to: Vector3[]) => {
+        for (let j = 0; j < 3; j++) {
+          ray.origin.copy(from[j])
+          ray.direction.subVectors(from[(j + 1) % 3], ray.origin)
+          const length = ray.direction.length()
+          ray.direction.normalize()
+          if (!ray.intersectTriangle(to[0], to[1], to[2], false, hit)) continue
+          const distance = hit.distanceTo(ray.origin)
+          if (distance > 1e-7 && distance < length - 1e-7) return true
+        }
+        return false
+      }
+      let intersections = 0
+      for (let i = 0; i < triangles.length; i++) {
+        const a = triangles[i]
+        for (let j = i + 1; j < triangles.length; j++) {
+          const b = triangles[j]
+          if (
+            !a.box.intersectsBox(b.box) ||
+            a.vertices.some((v) => b.vertices.includes(v))
+          )
+            continue
+          if (
+            crosses(a.vertices, b.vertices) ||
+            crosses(b.vertices, a.vertices)
+          )
+            intersections++
+        }
+      }
+      console.info('crease', detail, tick, triangles.length, intersections)
+      expect(triangles.length).toBeGreaterThan(240)
+      expect.soft(intersections).toBe(0)
+    }
+  }
+  player.dispose()
 })

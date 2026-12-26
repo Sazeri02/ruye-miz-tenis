@@ -153,7 +153,9 @@ export function body(
     ]
     const arm = (y: number): Weight => {
       if (y < 1.04) return mix(wrist, lower, y, 0.885, 1.04)
-      const t = 4 * MathUtils.smoothstep(y, 1.057, 1.217)
+      // Keep the bend wide enough to separate the flexor surfaces,
+      // but complete it below the sleeve and above the wrist blend.
+      const t = 4 * MathUtils.smoothstep(y, 1.027, 1.247)
       const i = Math.min(Math.floor(t), 3)
       return [bend[i], bend[i + 1], t - i]
     }

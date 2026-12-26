@@ -374,3 +374,11 @@ The two kit designs are original. The director measured athlete height at about 
    ticks 304 and 44 again in Chromium. The point is rounder, but tick
    304 shows a small dark notch inside the elbow. Next, quantify
    and reduce self-intersection in the flexor crease.
+3. The notch was a mesh crossing. A finite edge-to-triangle test found
+   160 intersecting non-adjacent triangle pairs across the four recorded
+   poses and both resolutions. Widening the blend to 254 mm removed
+   intersections but left the arm looking overly curved. A sweep of 180,
+   200, 210 and 220 mm yielded 118, 61, 16 and zero crossings respectively.
+   Retained 220 mm. Inspected the final bend at ticks 304 and 440 in
+   Chromium with cloth. The crease reads as a fold again. Next, resolve
+   the angular transition between biceps and elbow and check more poses.
