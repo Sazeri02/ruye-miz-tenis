@@ -28,6 +28,7 @@ async function boot() {
   const canvas = renderer.domElement
   canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
   canvas.setAttribute('aria-label', 'Table tennis court')
+  canvas.setAttribute('aria-busy', 'true')
   root.replaceChildren(canvas)
   const camera = new PerspectiveCamera(34, 1, 0.04, 120)
   camera.position.set(1.25, 2.35, 5.4)
@@ -90,7 +91,10 @@ async function boot() {
         const ready = pacer.ready()
         if (ready) screen.resize()
         const result = loop.advance(now)
-        if (ready && pacer.present(present)) canvas.dataset.presented = String(result.tick)
+        if (ready && pacer.present(present)) {
+          canvas.dataset.presented = String(result.tick)
+          if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
+        }
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
@@ -103,6 +107,8 @@ async function boot() {
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault()
       pacer.clear()
+      delete canvas.dataset.presented
+      canvas.setAttribute('aria-busy', 'true')
       lost = true
       resume()
     }, options)

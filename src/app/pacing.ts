@@ -7,6 +7,7 @@ export function framePacer(gl: WebGL2RenderingContext) {
     pending = null
   }
   function ready() {
+    if (gl.isContextLost()) return false
     if (!pending) return true
     if (gl.clientWaitSync(pending, 0, 0) === gl.TIMEOUT_EXPIRED) return false
     clear()
@@ -17,6 +18,7 @@ export function framePacer(gl: WebGL2RenderingContext) {
     present(draw: () => void) {
       if (!ready()) return false
       draw()
+      if (gl.isContextLost()) return false
       pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
       return true
     },

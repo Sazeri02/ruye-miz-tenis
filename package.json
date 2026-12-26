@@ -11,7 +11,8 @@
     "release": "npm run wasm && npm run build",
     "preview": "vite preview",
     "test:entry": "node tests/integration/entry.mjs",
-    "test:parity": "node tests/integration/parity.mjs"
+    "test:parity": "node tests/integration/parity.mjs",
+    "test:recovery": "node tests/integration/recovery.mjs"
   },
   "dependencies": {
     "three": "0.180.0"
