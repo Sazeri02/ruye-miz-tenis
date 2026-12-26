@@ -75,12 +75,39 @@ try {
   assert.deepEqual(await page.locator('.tt-fixture bdi').allTextContents(), opening)
   assert.deepEqual(await page.locator('.tt-sets span').allTextContents(), localFirst.map(pair => pair.join('–')))
   await capture('card')
+  // Dispatch the real cancel button as soon as the first rival posts. Waiting
+  // for cross-process input could let the entire round finish on a fast CPU.
+  await page.evaluate(() => {
+    const root = document.getElementById('app')
+    function interrupt() {
+      if (JSON.parse(localStorage.getItem('rmt.tournament.v1')).events[0].length !== 2) return
+      root.removeEventListener('tournamentchange', interrupt)
+      const cancel = [...document.querySelectorAll('dialog[open] button')].find(b => b.textContent === 'Cancel')
+      if (!cancel) throw Error('Missing progress cancellation')
+      cancel.click()
+    }
+    root.addEventListener('tournamentchange', interrupt)
+  })
+  await button('Continue draw').click()
+  await button('Tournament').waitFor()
+  const partial = await slot()
+  assert.equal(partial.events[0].length, 2)
+  assert.deepEqual(partial.events[0][0], record[0])
+  await page.reload()
+  await menu()
+  await button('Continue draw').waitFor()
+  assert.deepEqual(await slot(), partial)
+  assert.deepEqual(await page.locator('.tt-sets span').allTextContents(), localFirst.map(pair => pair.join('–')))
+  await capture('recovered')
   await button('Continue draw').click()
   await page.locator('.tt-event', { hasText: 'Semifinals' }).waitFor()
   const next = await names()
   assert.equal(next[0], 'You')
   assert.notEqual(next[1], opening[1])
-  assert.equal((await slot()).events[0].length, 4)
+  const restored = (await slot()).events[0]
+  assert.equal(restored.length, 4)
+  assert.deepEqual(restored.slice(0, 2), partial.events[0])
+  assert.equal(new Set(restored.map(row => row.matchId)).size, 4)
   await capture('semi')
   assert.deepEqual(errors, [])
   console.log({ opening, abandoned, result, localFirst, next })
