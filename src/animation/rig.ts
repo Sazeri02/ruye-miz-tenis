@@ -46,6 +46,11 @@ export class PlayerRig {
   readonly side: Side
   readonly gripTarget = new Vector3()
   gripError = 0
+  #lastPose = -Infinity
+  #presentation = 0
+  readonly #look = new Quaternion()
+  readonly #nod = new Quaternion()
+  #nextService = Infinity
   #released = -Infinity
   readonly #releasePoint = new Vector3()
   readonly #wrist = new Vector3()
@@ -129,7 +134,14 @@ export class PlayerRig {
   reset() {
     this.motion.reset()
     this.feet.reset()
+    this.#nextService = Infinity
     this.#released = -Infinity
+    this.#lastPose = -Infinity
+    this.#presentation = 0
+  }
+
+  prepareService(tick: number) {
+    this.#nextService = tick
   }
 
   release(event: StudioEvent) {
@@ -144,6 +156,9 @@ export class PlayerRig {
     const action = this.motion
     action.sample(tick)
     const t = tick / HZ
+    const dt = t - this.#lastPose
+    const seek = dt < 0 || dt > 0.25
+    this.#lastPose = t
     const lean = -0.34 - action.compression * 1.4
     this.hips.position.set(action.shift, 0.815 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
@@ -189,8 +204,12 @@ export class PlayerRig {
       -0.55,
       Math.min(0.24, Math.atan2(target.y - 0.2, Math.max(0.4, Math.hypot(target.x, target.z)))),
     )
-    this.neck.quaternion.copy(q).invert().multiply(this.#rotation.setFromAxisAngle(yAxis, gaze))
-    this.head.quaternion.setFromAxisAngle(xAxis, pitch)
+    // Track in court-facing coordinates so torso rotation cannot snap the
+    // head when a rally ends and the ball resets to the server's hand.
+    this.#look.rotateTowards(this.#rotation.setFromAxisAngle(yAxis, gaze), seek ? Math.PI : dt * 6)
+    this.#nod.rotateTowards(this.#rotation.setFromAxisAngle(xAxis, pitch), seek ? Math.PI : dt * 4)
+    this.neck.quaternion.copy(q).invert().multiply(this.#look)
+    this.head.quaternion.copy(this.#nod)
 
     target.copy(this.gripTarget)
     this.#pole.set(0.63, -1, 0.48 + action.elevation)
@@ -204,14 +223,29 @@ export class PlayerRig {
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
     const holding = state.server === this.side && state.phase === 'ready'
-    const age = holding ? 0 : (tick - this.#released) / HZ
+    // During the last part of the one-second point pause, prepare the
+    // next server's hand before the ball reappears in the ready packet.
+    if (state.phase !== 'point') this.#nextService = Infinity
+    const preparing = state.server === this.side && tick >= this.#nextService - 0.2 * HZ
+    const age = holding || preparing ? 0 : (tick - this.#released) / HZ
     const remaining = 1 - Math.max(0, Math.min(1, age / 0.235))
-    const weight = remaining * remaining * (3 - 2 * remaining)
+    if (holding || preparing)
+      this.#presentation = seek ? 1 : Math.min(1, this.#presentation + dt / 0.18)
+    else if (age >= 0.235) this.#presentation = 0
+    else this.#presentation = Math.min(1, this.#presentation + Math.max(0, dt) / 0.08)
+    const present = this.#presentation * this.#presentation * (3 - 2 * this.#presentation)
+    const weight = present * remaining * remaining * (3 - 2 * remaining)
     if (weight > 0) {
       const wrist = this.#wrist.subVectors(
         holding ? state.ball.position : this.#releasePoint,
         player.position,
       )
+      if (preparing)
+        wrist.set(
+          -direction * 0.16,
+          1.02 - player.position.y,
+          direction * Math.max(1.54, direction * player.position.z - 0.38) - player.position.z,
+        )
       wrist.x *= direction
       wrist.y += Math.min(age * 1.05, 0.09) - 0.044
       wrist.z = wrist.z * direction + 0.068

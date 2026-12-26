@@ -108,6 +108,7 @@ for (const key of Object.keys(strokes)) stroke.add(new Option(key, key))
 if (useWasm) {
   stroke.value = 'serve'
   travel.disabled = stroke.disabled = true
+  tick.max = '1000'
   if (!engine) throw Error('This checkout has no architecture engine adapter')
 }
 function draw() {

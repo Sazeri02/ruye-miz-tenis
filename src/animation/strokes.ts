@@ -40,6 +40,7 @@ export class Motion {
   #previous = [0, 0, 0, 0, 0]
   #transition = -Infinity
   #receiving = false
+  #observed = 0
 
   /** Only prepare for an incoming ball. A prediction never authorizes a swing. */
   anticipate(state: Snapshot, side: Side) {
@@ -57,7 +58,13 @@ export class Motion {
       ball.position.y > 0.35
     if (this.#receiving) {
       if (!incoming) this.cue(this.stroke, -Infinity, tick)
-      else this.impact = tick + HZ * seconds
+      else {
+        // A bounce can abruptly delay the projected arrival. Keep phase
+        // advancing and bound time warping between successive observations.
+        const limit = 0.68 * Math.max(0, tick - this.#observed)
+        this.impact += Math.max(-limit, Math.min(limit, tick + HZ * seconds - this.impact))
+        this.#observed = tick
+      }
       return
     }
     if (!incoming || tick <= this.impact + HZ * strokes[this.stroke][3]) return
@@ -65,6 +72,7 @@ export class Motion {
     if (seconds <= strokes[stroke][0]) {
       this.cue(stroke, tick + HZ * seconds, tick)
       this.#receiving = true
+      this.#observed = tick
     }
   }
 

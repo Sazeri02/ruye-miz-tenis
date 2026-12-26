@@ -238,3 +238,67 @@ it.each([0, 1] as const)(
     expect(rig.motion.stage).toBe('contact')
   },
 )
+
+it('does not reverse the load as a bounce slows the projected arrival', () => {
+  const { state, animation, frame } = fixture()
+  const motion = animation.rigs[0].motion
+  state.ball.position.x = 0.15
+  state.ball.velocity.z = 5.8
+  for (let i = 0; i < 17; i++) {
+    state.ball.position.z = 1.53 - (5.8 * (60 - i)) / HZ
+    frame(i)
+  }
+  const before = motion.yaw
+  state.ball.position.z += 4.55 / HZ
+  state.ball.velocity.z = 4.55
+  frame(17)
+  expect(motion.yaw).toBeGreaterThan(before)
+  expect(motion.yaw - before).toBeLessThan(0.03)
+})
+
+it.each([1, 4, 8])('eases gaze and palm into the next serve at intervals of %i ticks', (step) => {
+  const { state, animation, frame } = fixture()
+  const rig = animation.rigs[0]
+  state.phase = 'point'
+  state.ball.position = { x: 1, y: 0.02, z: 3 }
+  frame(0)
+  state.phase = 'ready'
+  state.ball.position = { x: -0.16, y: 1.02, z: 1.62 }
+  const gaze = new Quaternion(),
+    palm = new Vector3()
+  let maxTurn = 0,
+    maxSpeed = 0
+  for (let i = step; i <= 72; i += step) {
+    rig.head.getWorldQuaternion(gaze)
+    rig.leftArm.end.getWorldPosition(palm)
+    frame(i)
+    maxTurn = Math.max(
+      maxTurn,
+      (gaze.angleTo(rig.head.getWorldQuaternion(new Quaternion())) * HZ) / step,
+    )
+    maxSpeed = Math.max(
+      maxSpeed,
+      (palm.distanceTo(rig.leftArm.end.getWorldPosition(new Vector3())) * HZ) / step,
+    )
+  }
+  expect(maxTurn).toBeLessThan(7.3)
+  expect(maxSpeed).toBeLessThan(2)
+  expect(palm.y).toBeCloseTo(0.976, 6)
+})
+
+it('prepares only the next server during a point pause before the ball reappears', () => {
+  const { animation, state, frame } = fixture()
+  state.server = 1
+  state.phase = 'point'
+  state.ball.position = { x: -1, y: 0.02, z: 3 }
+  animation.event!({ kind: 'point', tick: 0, side: 0, position: state.ball.position, speed: 0 }, state)
+  for (let i = 0; i < HZ; i++) frame(i)
+  const hand = animation.rigs[1].leftArm.end
+  const before = hand.getWorldPosition(new Vector3())
+  expect(before.x).toBeCloseTo(0.16)
+  expect(animation.rigs[0].leftArm.end.getWorldPosition(new Vector3()).x).toBeCloseTo(-0.3)
+  state.phase = 'ready'
+  state.ball.position = { x: 0.16, y: 1.02, z: -1.62 }
+  frame(HZ)
+  expect(hand.getWorldPosition(new Vector3()).distanceTo(before)).toBeLessThan(1e-6)
+})

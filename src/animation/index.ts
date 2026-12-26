@@ -46,6 +46,9 @@ export function createModule(ctx: StudioContext): AnimationModule {
     },
     event(event, state) {
       advance(state.tick)
+      if (event.kind === 'point' && state.phase === 'point') {
+        rigs[state.server].prepareService(event.tick + HZ)
+      }
       if (event.kind !== 'paddle' && event.kind !== 'serve') return
       const rig = rigs[event.side]
       const action = rig.motion
