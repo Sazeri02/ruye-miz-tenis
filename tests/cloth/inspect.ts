@@ -7,6 +7,7 @@ import { createModule } from '../../src/cloth'
 import { rally } from './fixture'
 import { auditSurface } from './surface'
 import { sampleTime, mixedRate } from './cadence'
+import { waistband } from './band'
 import { neckline } from './neckline'
 
 // Vite resolves only the optional departments present in the checkout.
@@ -57,6 +58,8 @@ if (close) {
   canvas.dataset.knit = map?.name || 'untextured'
 }
 const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
+const belt = args.has('belt') && shirt instanceof SkinnedMesh && shorts instanceof SkinnedMesh
+  ? waistband(shirt, shorts) : undefined
 const skin = scene.getObjectByName('athlete-0')?.getObjectByName('skin')
 const neck = args.has('collar') && shirt instanceof SkinnedMesh && skin instanceof SkinnedMesh
   ? neckline(shirt, skin) : undefined
@@ -89,6 +92,7 @@ function advance() {
     cloth.frame!(state, dt, 0)
   }
   neck?.sample()
+  belt?.sample()
   for (const { audit } of audits) audit.sample()
   const v = (shirt as Mesh).geometry.getAttribute('position').array
   initial ??= Float32Array.from(v)
@@ -120,6 +124,7 @@ function draw() {
     canvas.dataset.audit = JSON.stringify(reports)
     output.textContent += ' · reversed ' + reports.reduce((n,r) => n+r.reversed, 0)
   }
+  if (belt) canvas.dataset.belt = JSON.stringify(belt.report())
   canvas.dataset.tick = String(state.tick)
   canvas.dataset.frame = String(step-1)
 }

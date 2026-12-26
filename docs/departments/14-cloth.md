@@ -658,6 +658,16 @@ app interval. Read `data-tick` and `data-audit` on the canvas.
     cycle 54. Build and 63 tests passed. Next, split the top-edge
     and lower ring samples and retain the check as a regression test.
 
+56. A single missed-ray count could not distinguish an exposed
+    lower ring from a gap at the top of the waistband. Added the
+    two counters to `data-belt` via `?knit&audit&mixed&belt&frame=22`.
+    The four browser views were byte-identical to cycle 55. The top
+    edge had zero misses in 10,368 samples, with a minimum 9.08 mm
+    gap. All 535 misses were on the lower ring. Two lean, twist and
+    plant tests also verify the source weights stay unchanged through
+    a live binding. Build and 65 tests passed. Next, smooth the strong
+    contraction at the transition to spinal motion in the side view.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
