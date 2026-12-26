@@ -59,7 +59,7 @@ struct Reach {
   Vec3 closest{};    // closest feasible paddle centre along the requested ray
   double effort{};   // ellipsoid radius fraction, >1 means unreachable
   bool reachable{};
-  bool obstructed{}; // straight reach would enter the tabletop footprint below its surface
+  bool obstructed{}; // clipped at the tabletop or limited by edge clearance
 };
 
 Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;

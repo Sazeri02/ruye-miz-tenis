@@ -342,3 +342,16 @@ Native and WASM fixtures, overlay release and Chromium D/W/A/S passed.
 The integrated 2,400-frame parity test included 23 events and three
 points with zero peak error. Next, quantify any reach discontinuity
 when a moving player crosses the side of the table.
+
+### 9 · Reach continuity at table corners
+
+At 6b0e1d7 a 1 mm target change could move the constrained paddle centre
+341.829 mm when the shoulder ray grazed the corner at target height 0.46 m.
+Cap further travel below the top at seven times the horizontal clearance,
+testing the linear envelope at its breakpoints. The gain is a tuning choice.
+The same sweep now peaked at 3.961 mm, and six heights in both directions
+peaked at 6.130 mm in native and WASM. A separate exploratory million-ray
+probe found no under-table intrusion at 17 samples per ray. The combined
+engine and AI build passed keyboard side travel, 7,200 release ticks and
+seeks, and 2,400 parity frames with zero peak error. Next, check that
+checkpoints preserve intermediate support and stroke states during live play.

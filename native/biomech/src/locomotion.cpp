@@ -74,23 +74,36 @@ Court corridor(Vec3 p, Vec3 velocity, Vec3 request, double s) {
   return side;
 }
 
-// Clip straight reach at the first overlap with the volume under the top.
-// A side approach can enter through either lateral face. Blade extent and
-// rotation remain the paddle solver's responsibility.
+// Allow a low reach to extend gradually as it clears an edge. A binary
+// ray-box test lets a nearly tangent ray jump the entire length of the
+// forearm the instant it misses the box. For each ray point below the
+// top, cap further travel at seven times its horizontal clearance.
+// Zero clearance therefore still blocks the ray at the first overlap.
 double tableLimit(Vec3 origin, Vec3 delta, double limit) {
   if (delta.y >= 0) return limit;
-  double entry = (.76 - origin.y) / delta.y;
-  double exit = limit;
-  auto slab = [&](double pos, double travel, double extent) {
-    if (travel == 0) return std::abs(pos) < extent;
-    const double a = (-extent - pos) / travel;
-    const double b = (extent - pos) / travel;
-    entry = std::max(entry, std::min(a, b));
-    exit = std::min(exit, std::max(a, b));
-    return entry + 1e-12 < exit;
+  const double top = (.76 - origin.y) / delta.y;
+  if (top >= limit) return limit;
+  constexpr double w = .7625, l = 1.37;
+  const double scale = 7 / std::sqrt(square(delta.x) + square(delta.y) + square(delta.z));
+  double cap = limit;
+  auto sample = [&](double t) {
+    if (t < top || t >= cap) return;
+    const double x = std::abs(origin.x + delta.x * t) - w;
+    const double z = std::abs(origin.z + delta.z * t) - l;
+    cap = std::min(cap, t + scale * std::max({0., x, z}));
   };
-  if (!slab(origin.x, delta.x, .7625) || !slab(origin.z, delta.z, 1.37)) return limit;
-  return entry + 1e-12 < exit ? entry * (1 - 1e-12) : limit;
+  // Clearance is the maximum of five linear functions. Its travel
+  // bound is piecewise linear, so only the breakpoints and top matter.
+  sample(top);
+  for (const double sx : {-1., 1.}) {
+    if (delta.x != 0) sample((sx * w - origin.x) / delta.x);
+    if (delta.z != 0) sample((sx * l - origin.z) / delta.z);
+    for (const double sz : {-1., 1.}) {
+      const double slope = sx * delta.x - sz * delta.z;
+      if (slope != 0) sample((w - l - sx * origin.x + sz * origin.z) / slope);
+    }
+  }
+  return cap + 1e-12 < limit ? cap * (1 - 1e-12) : limit;
 }
 
 // During preparation, load the side the blade started on. Transfer to

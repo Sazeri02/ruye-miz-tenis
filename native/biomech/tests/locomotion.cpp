@@ -547,6 +547,29 @@ void forecastTiming() {
               wide.first, wide.last, near.first, near.last, crossing.first, crossing.last);
 }
 
+void edgeContinuity() {
+  double peak = 0;
+  for (double sign : {-1., 1.}) {
+    auto player = athlete(1.61);
+    player.position.x = sign * .72;
+    for (double y : {.18, .46, .6, .7, .76, .8}) {
+      Vec3 previous{};
+      for (int i = 0; i <= 1000; ++i) {
+        const Vec3 target{sign * (.1 + .001 * i), y, 1.12};
+        const auto result = reach({}, player, 0, target);
+        const auto p = result.closest;
+        assert(reach({}, player, 0, p).reachable);
+        assert(p.y >= .76 || std::abs(p.x) >= .7625 || p.z >= 1.37);
+        if (i > 0)
+          peak = std::max(peak, std::hypot(p.x - previous.x, p.y - previous.y, p.z - previous.z));
+        previous = p;
+      }
+    }
+  }
+  assert(peak < .008);
+  std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
+}
+
 void reachGrid() {
   const Motion m{};
   const auto p = athlete(1.61);
@@ -620,6 +643,7 @@ int main() {
   missingData();
   midStepReplay();
   forecastTiming();
+  edgeContinuity();
   reachGrid();
   cuesAndReach();
 }
