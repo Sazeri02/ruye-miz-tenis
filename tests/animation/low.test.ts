@@ -55,3 +55,31 @@ it('extends the free arm to counterbalance low swings on both ends', () => {
     }
   }
 })
+
+it('loads the knees progressively when the handle descends over a short swing', () => {
+  const { animation, frame, state } = fixture()
+  const rig = animation.rigs[0]
+  const p = state.players[0]
+  p.position.z = 1.92
+  animation.cue(0, 'forehand', 484, 466)
+  for (let t = 468; t <= 544; t += 4) frame(t)
+  animation.cue(0, 'forehand', 564, 546)
+  const previous = rig.chest.getWorldQuaternion(new Quaternion())
+  const q = new Quaternion()
+  let turn = 0
+  for (const [tick, x, y, z] of [
+    [548, 0.316, 0.799, 1.567],
+    [552, 0.33, 0.659, 1.563],
+    [556, 0.345, 0.518, 1.559],
+    [560, 0.361, 0.378, 1.545],
+    [564, 0.374, 0.253, 1.484],
+    [568, 0.369, 0.263, 1.443],
+  ]) {
+    p.paddle = { x, y: y + 0.13, z }
+    frame(tick)
+    turn = Math.max(turn, rig.chest.getWorldQuaternion(q).angleTo(previous))
+    previous.copy(q)
+    expect(rig.gripError).toBeLessThan(1e-6)
+  }
+  expect(turn).toBeLessThan((15 * Math.PI) / 180)
+})

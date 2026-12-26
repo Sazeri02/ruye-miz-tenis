@@ -240,6 +240,12 @@ export class PlayerRig {
     target.x *= direction
     target.z *= direction
     this.gripTarget.add(target)
+    // Start loading the knees as soon as the handle drops. Waiting for
+    // the arm to reach full extension produces a discontinuous torso tilt.
+    const sink = Math.min(1, Math.max(0, (0.86 - this.gripTarget.y) / 0.58))
+    const drop = Math.min(Math.max(0, this.hips.position.y - 0.54), 0.146 * sink)
+    this.hips.position.y -= drop
+    chest.y -= drop
     this.#extend(chest, q)
     target.subVectors(state.ball.position, player.position)
     target.x *= direction
@@ -278,7 +284,13 @@ export class PlayerRig {
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.25 * counter * (1 - clear),
-      1.105 + action.elevation + 0.29 * action.toss - 0.17 * relax + 0.08 * clear - 0.145 * counter,
+      1.105 +
+        action.elevation +
+        0.29 * action.toss -
+        0.17 * relax +
+        0.08 * clear -
+        0.145 * counter -
+        0.65 * drop,
       -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.14 * counter,
     )
     // The engine emits serve on toss release. The free hand starts beneath

@@ -41,6 +41,7 @@ export class Motion {
   #transition = -Infinity
   #receiving = false
   #observed = 0
+  #blendDuration = 0.055
 
   /** Only prepare for an incoming ball. A prediction never authorizes a swing. */
   anticipate(state: Snapshot, side: Side) {
@@ -83,6 +84,7 @@ export class Motion {
     this.#previous[2] = this.compression
     this.#previous[3] = this.elevation
     this.#previous[4] = this.toss
+    this.#blendDuration = impactTick > nowTick && impactTick - nowTick < 0.1 * HZ ? 0.089 : 0.055
     this.stroke = stroke
     this.impact = impactTick
     this.#transition = nowTick
@@ -116,7 +118,7 @@ export class Motion {
     const load = preload * (1 - accelerate)
     const release = accelerate * settle
     const toss = this.stroke === 'serve' ? ease((t + lead) / 0.31) * (1 - ease((t + 0.33) / 0.29)) : 0
-    const blend = ease((tick - this.#transition) / (0.055 * HZ))
+    const blend = ease((tick - this.#transition) / (this.#blendDuration * HZ))
     const from = this.#previous
     this.yaw = from[0] * (1 - blend) + (wind * load + unwind * release) * blend
     this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
