@@ -35,6 +35,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
     event(event) {
       if (event.kind === 'match') winner = event.side
       if (event.kind !== 'let' && event.kind !== 'point' && event.kind !== 'game') return
+      flash.classList.toggle('tt-point', event.kind === 'point')
       remaining = event.kind === 'game' ? 2.4 : 1.4
       label(flash, event.kind === 'let' ? 'Let · Serve again' :
         (event.kind === 'point' ? 'Point' : 'Game') + ' · ' + names[event.side])
@@ -55,6 +56,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       menu.update(score)
       if (board.board.hidden) board.board.hidden = false
       if (winner !== undefined) {
+        flash.classList.remove('tt-point')
         label(flash, names[winner] + ' wins')
         if (flash.hidden) flash.hidden = false
       } else {

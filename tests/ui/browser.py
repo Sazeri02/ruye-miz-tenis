@@ -52,6 +52,7 @@ with sync_playwright() as api:
     press('Escape')
     assert page.locator(':focus').text_content() == 'How to play'
     press('ArrowDown')
+    press('ArrowDown')
     press('Enter')
     assert page.locator(':focus').text_content() == 'Keep playing'
     press('Escape')
@@ -83,6 +84,18 @@ with sync_playwright() as api:
     assert page.locator(':focus').text_content() == 'How to play'
     page.evaluate('fixture.hit(1)')
     assert not dialog.is_visible()
+    page.set_viewport_size(dict(width=390,height=844))
+    press('Escape')
+    page.get_by_text('Display settings').click()
+    for switch in page.get_by_role('switch').all():
+        switch.click()
+    page.get_by_text('Done').click()
+    press('Escape')
+    assert page.locator('.tt-board').evaluate("el => getComputedStyle(el).fontSize") == '17px'
+    page.evaluate("fixture.ui.event({kind:'point',side:1},fixture.state)")
+    assert page.locator('.tt-flash').is_hidden()
+    stored = page.evaluate("JSON.parse(localStorage.getItem('ruye.ui.v1'))")
+    assert stored == dict(large=True, contrast=True, announcements=False)
     press('Escape')
     page.evaluate("fixture.ui.dispose()")
     assert page.evaluate("fixture.calls.slice(-2)") == [True,False]

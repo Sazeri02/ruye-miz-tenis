@@ -1,3 +1,4 @@
+import { preferences } from './preferences'
 import { navigation } from './navigation'
 import { element, label } from './board'
 import type { Pair, Score } from './score'
@@ -16,6 +17,7 @@ function button(text: string, action: () => void, className = '') {
 }
 
 export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions) {
+  const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
   mount.setAttribute('aria-haspopup', 'dialog')
@@ -43,7 +45,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' = 'match'
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
@@ -62,6 +64,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),
+      button('Display settings', settings),
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
@@ -95,6 +98,33 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     ])
   }
 
+  function settings() {
+    page = 'settings'
+    label(kicker, 'Preferences')
+    const controls = ([
+      ['large', 'Large score'],
+      ['contrast', 'High contrast'],
+      ['announcements', 'Point banners'],
+    ] as const).map(([key, name]) => {
+      const control = button('', () => {
+        prefs.toggle(key)
+        sync()
+      }, 'tt-switch')
+      const value = element('span')
+      value.setAttribute('aria-hidden', 'true')
+      function sync() {
+        control.setAttribute('aria-checked', String(prefs.values[key]))
+        label(value, prefs.values[key] ? 'On' : 'Off')
+      }
+      control.setAttribute('role', 'switch')
+      control.append(element('span', '', name), value)
+      sync()
+      return control
+    })
+    const help = element('p', '', 'Point banners briefly name the player who won the rally. The score stays visible during play.')
+    screen('Display settings', help, [...controls, button('Done', back, 'tt-primary')])
+  }
+
   function confirm() {
     page = 'restart'
     label(kicker, 'Match options')
@@ -118,7 +148,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function back() {
     if (page === 'match') close()
-    else home(page === 'guide' ? 1 : 2)
+    else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
 
   function toggle() {

@@ -211,3 +211,33 @@
 }
 .tt-bind kbd:last-child { color: var(--signal); }
 .tt-menu.tt-pad button:focus { outline: 3px solid white; outline-offset: 3px; }
+.tt-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5em;
+  padding: .5em .8em;
+  text-align: left;
+}
+.tt-switch[aria-checked=true] > :last-child { color: var(--signal); }
+.tt-quiet .tt-point { display: none; }
+.tt-contrast { --ink: #000; --ice: #fff; --signal: #fff358; --line: #95a8b9; }
+.tt-contrast :is(.tt-heading, .tt-games, .tt-row, .tt-open) { background: #000; }
+.tt-contrast :is(.tt-display, .tt-open, .tt-menu) { outline: 2px solid white; }
+.tt-contrast .tt-serving .tt-serve { width: .78em; height: .78em; }
+.tt-large .tt-board { font-size: 1.25em; }
+@media (orientation: portrait) {
+  .tt-board { top: var(--inset-y); bottom: auto; width: min(16em, calc(100% - 2 * var(--inset-x) - 56px)); }
+  .tt-flash { top: calc(var(--inset-y) + 7.25em); }
+}
+@media (max-width: 640px), (max-height: 480px) {
+  .tt-large .tt-board { font-size: 17px; }
+  .tt-large .tt-heading { font-size: 12px; }
+}
+@media (max-height: 350px) and (orientation: landscape) {
+  .tt-large .tt-board { font-size: 15px; }
+}
+@media (max-height: 480px) and (min-width: 520px) {
+  .tt-menu[open] { grid-template-columns: 1.14fr 1fr; }
+  .tt-actions { gap: .6em; }
+}
