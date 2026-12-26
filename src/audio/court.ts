@@ -1,4 +1,5 @@
 import { HZ, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
+import { Gait } from './gait'
 import type { Cue } from './synthesis'
 
 export interface Sound {
@@ -41,18 +42,16 @@ export function contact(event: StudioEvent): Sound | undefined {
   }
 }
 
-type Foot = { x: number; z: number; tick: number; travel: number; last: number }
-
 export class Court {
   private lastTick = -1
   private lastHit = -Infinity
   private lastReaction = -Infinity
   private rally = 0
-  private feet: (Foot | undefined)[] = []
+  private feet = [new Gait(), new Gait()]
 
   private advance(tick: number) {
     if (tick < this.lastTick) {
-      this.feet = []
+      this.feet = [new Gait(), new Gait()]
       this.lastHit = this.lastReaction = -Infinity
       this.rally = 0
     }
@@ -80,6 +79,7 @@ export class Court {
     const sound = contact(e)
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
+      this.feet[1 - e.side].split(e.tick)
       this.lastHit = e.tick
       this.rally++
     }
@@ -87,33 +87,21 @@ export class Court {
     return sound
   }
 
+  stroke(tick: number) {
+    this.feet[0].stroke(tick)
+  }
+
   step(state: Snapshot, play: (sound: Sound) => void) {
     const tick = state.tick
     this.advance(tick)
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position
-      const foot = this.feet[side]
-      if (!foot || state.phase !== 'rally' || tick - foot.tick > HZ * 0.15) {
-        this.feet[side] = { x: p.x, z: p.z, tick, travel: 0, last: -Infinity }
-        continue
-      }
-      if (tick <= foot.tick) continue
-      const distance = Math.hypot(p.x - foot.x, p.z - foot.z)
-      const speed = distance * HZ / (tick - foot.tick)
-      foot.x = p.x
-      foot.z = p.z
-      foot.tick = tick
-      if (speed < 1.25 || speed > 10) {
-        foot.travel = 0
-        continue
-      }
-      foot.travel += distance
-      if (foot.travel < 0.49 || tick - foot.last < HZ * 0.21) continue
-      foot.travel = 0
-      foot.last = tick
-      const { level, pan, room } = location(p)
-      play({ cue: 'shoe', tick, room, rate: 0.86 + speed * 0.044, pan, hard: false,
-        gain: level * Math.min(0.176, speed * 0.038) })
+      const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
+      if (!landing) continue
+      const { speed, loaded } = landing
+      const { level, pan, room } = location({ x: p.x + landing.lateral, y: 0, z: p.z })
+      play({ cue: 'shoe', tick, room, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+        gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
     }
   }
 }
@@ -123,6 +111,7 @@ export class EventClock {
   private anchor = -Infinity
   private previousFrame = -1
   private interval = 0
+  private predicted = -Infinity
 
   // Retain headroom for the largest recent presentation interval. When
   // rendering speeds up, bleed off excess latency without an audible jump.
@@ -130,10 +119,14 @@ export class EventClock {
     const step = (tick - this.previousFrame) / HZ
     if (this.previousFrame >= 0 && step > 0 && step <= 16 / HZ) {
       this.interval = Math.max(step, this.interval * Math.exp(-step / 0.16))
+      // Seed the first event from the observed frame cadence. Otherwise
+      // whichever frame contains the first hit sets the phase for a rally.
+      this.predicted = now - tick / HZ + Math.min(0.045, this.interval + 0.004)
       const excess = this.anchor + tick / HZ - now - this.interval - 0.007
       if (excess > 0) this.anchor -= Math.min(excess, step * 0.04)
     } else if (step < 0 || step > 16 / HZ) {
       this.interval = 0
+      this.predicted = -Infinity
       this.anchor = -Infinity
     }
     this.previousFrame = tick
@@ -141,7 +134,10 @@ export class EventClock {
 
   at(tick: number, now: number) {
     const t = tick / HZ
-    if (this.anchor + t < now || this.anchor + t > now + 0.055) this.anchor = now + 0.007 - t
+    if (this.anchor + t < now || this.anchor + t > now + 0.055) {
+      const lead = this.predicted + t - now
+      this.anchor = lead >= 0.002 && lead <= 0.047 ? this.predicted : now + 0.007 - t
+    }
     return t + this.anchor
   }
 }

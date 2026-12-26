@@ -1,0 +1,361 @@
+import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
+import { HZ, type Side, type Snapshot, type StudioEvent } from '../contracts'
+import { Footwork } from './feet'
+import { Limb } from './limb'
+import { Motion } from './strokes'
+
+function joint(parent: Bone | Group, name: string, x: number, y: number, z = 0) {
+  const bone = new Bone()
+  bone.name = name
+  bone.position.set(x, y, z)
+  parent.add(bone)
+  return bone
+}
+
+function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
+  const solve = leg
+    ? new Limb(Math.hypot(0.031, 0.409, 0.01), Math.hypot(0.019, 0.419, 0.01))
+    : new Limb(Math.hypot(0.08, 0.286, 0.014), Math.hypot(0.038, 0.252, 0.034) + 0.085)
+  const x = (side === 'Right' ? 1 : -1) * (leg ? 0.102 : 0.192)
+  const top = joint(parent, side + (leg ? 'Thigh' : 'UpperArm'), x, 0)
+  const middle = joint(top, side + (leg ? 'Shin' : 'Forearm'), 0, -solve.upper)
+  const end = joint(middle, side + (leg ? 'Foot' : 'Hand'), 0, -solve.lower)
+  const start = new Vector3()
+  return { top, middle, end, solve, start }
+}
+
+const yAxis = new Vector3(0, 1, 0)
+const xAxis = new Vector3(1, 0, 0)
+const identity = new Quaternion()
+// Long axis of the open hand after the character's bind correction.
+const palmAxis = new Vector3(0, -Math.cos(1.1), -Math.sin(1.1))
+
+/** Pose space faces -Z. Root transform takes it into the shared court. */
+export class PlayerRig {
+  readonly root = new Group()
+  readonly hips = joint(this.root, 'Hips', 0, 0.84)
+  readonly spine = joint(this.hips, 'Spine', 0, 0.22)
+  readonly chest = joint(this.spine, 'Chest', 0, 0.3)
+  readonly neck = joint(this.chest, 'Neck', 0, 0.075)
+  readonly head = joint(this.neck, 'Head', 0, 0.13)
+  readonly leftArm = chain(this.chest, 'Left', false)
+  readonly rightArm = chain(this.chest, 'Right', false)
+  readonly leftLeg = chain(this.hips, 'Left', true)
+  readonly rightLeg = chain(this.hips, 'Right', true)
+  readonly motion = new Motion()
+  readonly feet = new Footwork()
+  readonly skeleton: Skeleton
+  readonly side: Side
+  readonly gripTarget = new Vector3()
+  gripError = 0
+  #rest = 0
+  #restUntil = Infinity
+  #limbDt = 0
+  #lastPose = -Infinity
+  #presentation = 0
+  readonly #look = new Quaternion()
+  readonly #nod = new Quaternion()
+  #nextService = Infinity
+  #released = -Infinity
+  readonly #releasePoint = new Vector3()
+  readonly #balanceHand = new Quaternion()
+  readonly #wrist = new Vector3()
+  readonly #openPalm = new Quaternion()
+    .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
+    .multiply(new Quaternion().setFromAxisAngle(xAxis, Math.PI / 2 - 1.1))
+  readonly #chestPosition = new Vector3()
+  readonly #chestOrientation = new Quaternion()
+  readonly #face = new Quaternion()
+  readonly #target = new Vector3()
+  readonly #pole = new Vector3()
+  readonly #rotation = new Quaternion()
+  readonly #shoulder = new Vector3()
+  readonly #reach = new Vector3()
+  readonly #tilt = new Quaternion()
+
+  // Rotate the upper body around the pelvis on the shortest arc needed
+  // to approach the handle. The scapula supplies the last few centimetres.
+  #extend(chest: Vector3, q: Quaternion) {
+    const arm = this.rightArm
+    const hips = this.hips.position
+    const shoulder = this.#shoulder.set(0.192, 0, 0).applyQuaternion(q).add(chest).sub(hips)
+    const reach = this.#reach.subVectors(this.gripTarget, hips)
+    const limit = arm.solve.upper + arm.solve.lower - 0.02
+    const distance = shoulder.distanceTo(reach)
+    arm.top.position.set(0.192, 0, 0)
+    if (distance <= limit) return
+    const a = shoulder.length(),
+      b = reach.length()
+    const allowable = Math.acos(
+      Math.max(-1, Math.min(1, (a * a + b * b - limit * limit) / (2 * a * b))),
+    )
+    // A late low return can leave the handle well below the knee.
+    // Allow a deeper hinge and squat only as the handle drops.
+    const low = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
+    const bend = Math.max(0, Math.min(0.34 + 0.43 * low, shoulder.angleTo(reach) - allowable))
+    const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
+    tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
+    chest.sub(hips).applyQuaternion(tilt).add(hips)
+    q.premultiply(tilt)
+    const local = this.#rotation
+      .copy(this.hips.quaternion)
+      .invert()
+      .multiply(tilt)
+      .multiply(this.hips.quaternion)
+    this.spine.position.applyQuaternion(local)
+    this.spine.quaternion.premultiply(local)
+    reach
+      .subVectors(this.gripTarget, chest)
+      .applyQuaternion(local.copy(q).invert())
+      .sub(arm.top.position)
+    const extra = Math.max(0, reach.length() - limit)
+    const slide = Math.min(0.055, extra)
+    arm.top.position.addScaledVector(reach.normalize(), slide)
+    if (extra > slide) {
+      // Load through the knees instead of extending the bones or moving
+      // the authoritative paddle. Resolve leg reach again after translation.
+      const transfer = reach
+        .applyQuaternion(q)
+        .multiplyScalar(Math.min(0.205 + 0.11 * low, extra - slide))
+      chest.sub(hips)
+      hips.add(transfer)
+      hips.y = Math.max(0.6 - 0.095 * low, hips.y)
+      this.#constrainLegs()
+      chest.add(hips)
+    }
+  }
+
+  #constrainLegs() {
+    for (const limb of [this.leftLeg, this.rightLeg]) {
+      const offset = this.#target.copy(limb.top.position).applyQuaternion(this.hips.quaternion)
+      this.feet.constrain(
+        this.hips.position,
+        offset,
+        limb.solve.upper + limb.solve.lower,
+        Math.sign(limb.top.position.x),
+      )
+    }
+  }
+
+  constructor(side: Side) {
+    this.side = side
+    this.root.name = 'studio.animation.' + side
+    this.root.rotation.y = side * Math.PI
+    // Cache bind transforms in a neutral, vertical limb configuration.
+    this.root.updateMatrixWorld(true)
+    const bones: Bone[] = []
+    this.root.traverse((node) => {
+      if (node instanceof Bone) bones.push(node)
+    })
+    this.skeleton = new Skeleton(bones)
+  }
+
+  #apply(
+    limb: ReturnType<typeof chain>,
+    parent: Vector3,
+    orientation: Quaternion,
+    endRotation: Quaternion,
+  ) {
+    const { top, middle, end, solve, start } = limb
+    start.copy(top.position).applyQuaternion(orientation).add(parent)
+    const residual = solve.solve(start, this.#target, this.#pole, this.#limbDt)
+    top.quaternion.copy(orientation).invert().multiply(solve.proximal)
+    middle.quaternion.copy(solve.proximal).invert().multiply(solve.distal)
+    end.quaternion.copy(solve.distal).invert().multiply(endRotation)
+    return residual
+  }
+
+  reset() {
+    for (const limb of [this.leftArm, this.rightArm, this.leftLeg, this.rightLeg]) limb.solve.reset()
+    this.motion.reset()
+    this.feet.reset()
+    this.#nextService = Infinity
+    this.#released = -Infinity
+    this.#rest = 0
+    this.#restUntil = Infinity
+    this.#lastPose = -Infinity
+    this.#presentation = 0
+  }
+
+  endPoint(tick: number) {
+    this.#restUntil = tick + 0.73 * HZ
+  }
+
+  prepareService(tick: number) {
+    this.#nextService = tick
+  }
+
+  release(event: StudioEvent) {
+    this.#released = event.tick
+    this.#releasePoint.copy(event.position)
+  }
+
+  update(state: Snapshot, tick: number) {
+    const player = state.players[this.side]
+    const direction = this.side ? -1 : 1
+    this.root.position.copy(player.position)
+    const action = this.motion
+    action.sample(tick)
+    const t = tick / HZ
+    const dt = t - this.#lastPose
+    const seek = dt < 0 || dt > 0.25
+    this.#lastPose = t
+    this.#limbDt = seek ? Infinity : dt
+    // A reviewed 25 Hz exchange shows players relaxing about 0.24–0.36 s
+    // after the final visible stroke. Use a reversible 0.28 s posture blend.
+    const resting =
+      state.phase === 'match' ||
+      state.phase === 'game' ||
+      (state.phase === 'point' && tick < this.#restUntil)
+    if (state.phase !== 'point') this.#restUntil = Infinity
+    if (seek) this.#rest = resting ? 1 : 0
+    else this.#rest = Math.max(0, Math.min(1, this.#rest + dt * (resting ? 1 / 0.28 : -1 / 0.235)))
+    const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
+    this.feet.update(player.position, direction, tick)
+    const { drive, depth, load } = this.feet
+    const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
+    this.hips.position.set(
+      action.shift + 0.035 * drive,
+      0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
+      0.055 + 0.025 * depth,
+    )
+    this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    this.#constrainLegs()
+    this.spine.position.set(0, 0.22, 0)
+    this.spine.rotation.set(lean, action.yaw * 0.42, -0.185 * drive, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, action.yaw * 0.2, 0, 'YXZ')
+    const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
+    const chest = this.#chestPosition
+      .copy(this.chest.position)
+      .applyQuaternion(q)
+      .add(this.spine.position)
+      .add(this.hips.position)
+    q.multiply(this.chest.quaternion)
+    const target = this.#target
+    // Snapshot paddle is the blade centre. The handle runs down local Y.
+    const face = this.#face
+      .copy(this.root.quaternion)
+      .invert()
+      .multiply(this.#rotation.copy(player.rotation))
+      .normalize()
+    this.gripTarget.set(0, -0.13, 0).applyQuaternion(face)
+    target.subVectors(player.paddle, player.position)
+    target.x *= direction
+    target.z *= direction
+    this.gripTarget.add(target)
+    // Start loading the knees as soon as the handle drops. Waiting for
+    // the arm to reach full extension produces a discontinuous torso tilt.
+    const sink = Math.min(1, Math.max(0, (0.86 - this.gripTarget.y) / 0.58))
+    const drop = Math.min(Math.max(0, this.hips.position.y - 0.54), 0.146 * sink)
+    this.hips.position.y -= drop
+    chest.y -= drop
+    this.#extend(chest, q)
+    target.subVectors(state.ball.position, player.position)
+    target.x *= direction
+    target.z *= direction
+    target.sub(chest)
+    const gaze = Math.max(-0.7, Math.min(0.7, Math.atan2(-target.x, Math.max(0.3, -target.z))))
+    const pitch = Math.max(
+      -0.55,
+      Math.min(0.24, Math.atan2(target.y - 0.2, Math.max(0.4, Math.hypot(target.x, target.z)))),
+    )
+    // Track in court-facing coordinates so torso rotation cannot snap the
+    // head when a rally ends and the ball resets to the server's hand.
+    this.#look.rotateTowards(
+      this.#rotation.setFromAxisAngle(yAxis, gaze * (1 - 0.75 * relax)),
+      seek ? Math.PI : dt * 6,
+    )
+    this.#nod.rotateTowards(
+      this.#rotation.setFromAxisAngle(xAxis, pitch * (1 - 0.75 * relax)),
+      seek ? Math.PI : dt * 4,
+    )
+    this.neck.quaternion.copy(q).invert().multiply(this.#look)
+    this.head.quaternion.copy(this.#nod)
+
+    target.copy(this.gripTarget)
+    // If the wrist drops behind the shoulder, bias the elbow outward.
+    // Keep the usual pole on strokes reaching forward over the table.
+    const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
+    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
+    this.gripError = this.#apply(this.rightArm, chest, q, face)
+    const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
+    const clear = across * across * (3 - 2 * across)
+    // Counterbalance deep reaches with the free arm, keeping the wrist
+    // below the head instead of curling it back onto the shoulder.
+    const crouch = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
+    const counter = crouch * crouch * (3 - 2 * crouch)
+    this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
+    target.set(
+      -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.25 * counter * (1 - clear),
+      1.105 +
+        action.elevation +
+        0.29 * action.toss -
+        0.17 * relax +
+        0.08 * clear -
+        0.145 * counter -
+        0.65 * drop,
+      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.14 * counter,
+    )
+    // The engine emits serve on toss release. The free hand starts beneath
+    // the ball, rises briefly from the release point, then clears the line.
+    const holding = state.server === this.side && state.phase === 'ready'
+    // During the last part of the one-second point pause, prepare the
+    // next server's hand before the ball reappears in the ready packet.
+    if (state.phase !== 'point') this.#nextService = Infinity
+    const preparing = state.server === this.side && tick >= this.#nextService - 0.2 * HZ
+    const age = holding || preparing ? 0 : (tick - this.#released) / HZ
+    const remaining = 1 - Math.max(0, Math.min(1, age / 0.235))
+    if (holding || preparing)
+      this.#presentation = seek ? 1 : Math.min(1, this.#presentation + dt / 0.18)
+    else if (age >= 0.235) this.#presentation = 0
+    else this.#presentation = Math.min(1, this.#presentation + Math.max(0, dt) / 0.08)
+    const present = this.#presentation * this.#presentation * (3 - 2 * this.#presentation)
+    const weight = present * remaining * remaining * (3 - 2 * remaining)
+    if (weight > 0) {
+      const wrist = this.#wrist.subVectors(
+        holding ? state.ball.position : this.#releasePoint,
+        player.position,
+      )
+      if (preparing)
+        wrist.set(
+          -direction * 0.16,
+          1.02 - player.position.y,
+          direction * Math.max(1.54, direction * player.position.z - 0.38) - player.position.z,
+        )
+      wrist.x *= direction
+      wrist.y += Math.min(age * 1.05, 0.09) - 0.044
+      wrist.z = wrist.z * direction + 0.068
+      target.lerp(wrist, weight)
+    }
+    this.#pole.set(-0.86, -1, 0.62)
+    const hand = this.#rotation
+      .setFromAxisAngle(xAxis, -0.4 * action.toss)
+      .slerp(this.#openPalm, weight)
+    this.#apply(this.leftArm, chest, q, hand)
+
+    // Follow the solved forearm outside the presentation pose. Leave a
+    // small amount of relaxed flexion and preserve the flat serving palm.
+    const forearm = this.leftArm.solve
+    const directionToFingers = this.#target.subVectors(forearm.end, forearm.hinge).normalize()
+    const aligned = this.#tilt.setFromUnitVectors(palmAxis, directionToFingers)
+    aligned.slerp(hand, 0.16 + 0.84 * weight)
+    this.#balanceHand.rotateTowards(aligned, seek || weight >= 1 ? Math.PI : 22 * dt)
+    this.leftArm.end.quaternion.copy(forearm.distal).invert().multiply(this.#balanceHand)
+    for (let sign = -1; sign <= 1; sign += 2) {
+      target.copy((sign < 0 ? this.feet.left : this.feet.right).local)
+      this.#pole.set(sign * 0.27, 0, -1)
+      this.#apply(
+        sign < 0 ? this.leftLeg : this.rightLeg,
+        this.hips.position,
+        this.hips.quaternion,
+        identity,
+      )
+    }
+    this.root.updateMatrixWorld(true)
+  }
+
+  dispose() {
+    this.root.removeFromParent()
+    this.skeleton.dispose()
+  }
+}

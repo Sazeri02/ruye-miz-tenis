@@ -1,0 +1,114 @@
+import {
+  type Camera,
+  DynamicDrawUsage,
+  Frustum,
+  InstancedBufferAttribute,
+  type Group,
+  InstancedMesh,
+  LOD,
+  Matrix4,
+} from 'three'
+
+function bank(source: InstancedMesh) {
+  // Animation writes to stable indices in source. Only the visible prefix
+  // of the corresponding render buffer is drawn. The two share geometry
+  // and material, with no shadow pass for these distant audience meshes.
+  const draw = new InstancedMesh(source.geometry, source.material, source.count)
+  draw.name = source.name
+  draw.receiveShadow = source.receiveShadow
+  draw.instanceMatrix.setUsage(DynamicDrawUsage)
+  draw.instanceColor = new InstancedBufferAttribute(new Float32Array(3 * source.count), 3).setUsage(
+    DynamicDrawUsage,
+  )
+  draw.boundingSphere = source.boundingSphere!.clone()
+  draw.boundingSphere.radius += 0.24
+  source.geometry.computeBoundingSphere()
+  const matrix = new Matrix4()
+  const bounds = Array.from({ length: source.count }, (_, i) => {
+    source.getMatrixAt(i, matrix)
+    const sphere = source.geometry.boundingSphere!.clone().applyMatrix4(matrix)
+    // Extra clearance for elbow arcs, neck pivots and hair.
+    sphere.radius += 0.24
+    return sphere
+  })
+  const indices = new Uint32Array(source.count)
+  let version = -1
+  function select(frustum: Frustum, moved: boolean) {
+    let changed = false
+    if (moved) {
+      let n = 0
+      for (let i = 0; i < bounds.length; i++)
+        if (frustum.intersectsSphere(bounds[i]!)) {
+          if (indices[n] !== i) changed = true
+          indices[n++] = i
+        }
+      changed ||= n !== draw.count || version === -1
+      draw.count = n
+    }
+    if (!changed && version === source.instanceMatrix.version) return
+    version = source.instanceMatrix.version
+    for (let i = 0; i < draw.count; i++) {
+      const index = indices[i]!
+      // BufferAttribute.copyAt respects the complete 16-component matrix.
+      draw.instanceMatrix.copyAt(i, source.instanceMatrix, index)
+      if (changed) draw.instanceColor!.copyAt(i, source.instanceColor!, index)
+    }
+    if (!draw.count) return
+    draw.instanceMatrix.clearUpdateRanges()
+    draw.instanceMatrix.addUpdateRange(0, draw.count * 16)
+    draw.instanceMatrix.needsUpdate = true
+    if (changed) {
+      draw.instanceColor!.clearUpdateRanges()
+      draw.instanceColor!.addUpdateRange(0, draw.count * 3)
+      draw.instanceColor!.needsUpdate = true
+    }
+  }
+  return { source, draw, select }
+}
+
+// Three invokes LOD.update with the actual camera before projecting children.
+// This also handles camera cuts that occur after the studio module's frame hook.
+export class ArenaLOD extends LOD {
+  private readonly view = new Matrix4()
+  private readonly previous = new Matrix4()
+  private readonly frustum = new Frustum()
+  private readonly banks: ReturnType<typeof bank>[] = []
+  private mounted = false
+  constructor(group: Group) {
+    super()
+    this.name = group.name
+    this.add(...group.children)
+  }
+  override update(camera: Camera) {
+    if (!this.mounted) {
+      for (const child of [...this.children]) {
+        if (
+          !(child instanceof InstancedMesh) ||
+          child.count < 128 ||
+          child.castShadow ||
+          child.name === 'net-threads'
+        )
+          continue
+        const layer = bank(child)
+        this.banks.push(layer)
+        this.remove(child)
+        this.add(layer.draw)
+        layer.draw.updateMatrixWorld(true)
+      }
+    }
+    this.view
+      .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      .multiply(this.matrixWorld)
+    const moved = !this.mounted || !this.view.equals(this.previous)
+    if (moved) {
+      this.previous.copy(this.view)
+      this.frustum.setFromProjectionMatrix(this.view, camera.coordinateSystem)
+    }
+    for (const layer of this.banks) layer.select(this.frustum, moved)
+    this.mounted = true
+  }
+  disposeBuffers() {
+    for (const layer of this.banks) layer.source.dispose()
+    this.banks.length = 0
+  }
+}

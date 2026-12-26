@@ -1,0 +1,150 @@
+import { Vector3 } from 'three'
+import { HZ, type Vec3 } from '../contracts'
+
+export const ankleHeight = 0.083
+class Foot {
+  readonly anchor = new Vector3()
+  readonly goal = new Vector3()
+  readonly from = new Vector3()
+  readonly local = new Vector3()
+  start = -Infinity
+  duration = 0
+  swing = false
+  constructor(readonly sign: number) {}
+  align(root: Vec3, dir: number) {
+    this.anchor.set(root.x + dir * this.sign * 0.32, ankleHeight, root.z + dir * this.sign * 0.065)
+    this.swing = false
+  }
+
+  sample(root: Vec3, dir: number, t: number) {
+    if (this.swing) {
+      const f = Math.min(1, (t - this.start) / this.duration)
+      this.anchor.lerpVectors(this.from, this.goal, f * f * (3 - 2 * f))
+      this.anchor.y += 0.048 * 16 * f * f * (1 - f) * (1 - f)
+      this.swing = f < 1
+    }
+    this.local.set((this.anchor.x - root.x) * dir, this.anchor.y, (this.anchor.z - root.z) * dir)
+    return Math.hypot(this.local.x - this.sign * 0.32, this.local.z - this.sign * 0.065)
+  }
+
+  nearLanding(t: number) {
+    return t - this.start >= 0.49 * this.duration
+  }
+
+  step(root: Vec3, dir: number, t: number, vx: number, vz: number) {
+    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, Math.hypot(vx, vz))))
+    this.duration = Math.round(this.duration * HZ) / HZ
+    this.from.copy(this.anchor)
+    this.start = t
+    this.swing = true
+    const lead = 1.26 * this.duration
+    this.goal.set(
+      root.x + dir * this.sign * 0.32 + vx * lead,
+      ankleHeight,
+      root.z + dir * this.sign * 0.065 + vz * lead,
+    )
+  }
+}
+
+/** Feet stay fixed in court space while loaded. Only rendered pose is stateful. */
+export class Footwork {
+  readonly left = new Foot(-1)
+  readonly right = new Foot(1)
+  readonly #previous = new Vector3()
+  readonly #sample = new Vector3()
+  readonly #from = new Vector3()
+  #time = -Infinity
+  #vx = 0
+  #vz = 0
+  #ax = 0
+  #az = 0
+  drive = 0
+  depth = 0
+  load = 0
+  #next = 1
+  reset() {
+    this.#time = -Infinity
+  }
+
+  update(root: Vec3, dir: number, tick: number) {
+    // Bound the gait evaluation interval, including after a slow render.
+    // Interpolate only presentation positions between observed roots.
+    const dt = tick - this.#time * HZ
+    if (
+      dt > 1.001 &&
+      dt <= HZ * 0.2 &&
+      this.#previous.distanceTo(root) < 0.55 &&
+      (this.left.swing || this.right.swing || !this.#previous.equals(root))
+    ) {
+      const count = Math.ceil(dt - 1e-6)
+      this.#from.copy(this.#previous)
+      for (let i = 1; i < count; i++) {
+        this.#advance(
+          this.#sample.lerpVectors(this.#from, root, i / count),
+          dir,
+          tick - dt * (1 - i / count),
+        )
+      }
+    }
+    this.#advance(root, dir, tick)
+  }
+
+  #advance(root: Vec3, dir: number, tick: number) {
+    const t = tick / HZ,
+      dt = t - this.#time
+    const dx = root.x - this.#previous.x,
+      dz = root.z - this.#previous.z
+    const { left, right } = this
+    if (dt < 0 || dt > 0.2 || Math.hypot(dx, dz) > 0.55) {
+      left.align(root, dir)
+      right.align(root, dir)
+      this.#vx = this.#vz = 0
+      this.#ax = this.#az = this.drive = this.depth = this.load = 0
+      this.#next = 1
+    } else if (dt > 0) {
+      const mix = 1 - Math.exp(-dt * 44)
+      const vx = this.#vx,
+        vz = this.#vz
+      this.#vx += mix * (dx / dt - this.#vx)
+      this.#vz += mix * (dz / dt - this.#vz)
+      // Estimate braking from observed momentum. The v1 snapshot does not
+      // carry biomechanics' load fields, so this is a presentation cue.
+      const follow = 1 - Math.exp(-dt * 18)
+      this.#ax += follow * ((this.#vx - vx) / dt - this.#ax)
+      this.#az += follow * ((this.#vz - vz) / dt - this.#az)
+      this.drive = dir * Math.tanh(0.24 * this.#vx + 0.063 * this.#ax)
+      this.depth = dir * Math.tanh(0.27 * this.#vz + 0.058 * this.#az)
+      const effort = Math.min(
+        1,
+        Math.hypot(this.#vx, this.#vz) / 4 + Math.hypot(this.#ax, this.#az) / 38,
+      )
+      this.load += follow * (effort - this.load)
+    }
+    this.#time = t
+    this.#previous.copy(root)
+    const l = left.sample(root, dir, t)
+    const r = right.sample(root, dir, t)
+    const speed = Math.hypot(this.#vx, this.#vz)
+    const threshold = speed > 0.15 ? 0.048 : 0.078
+    const release = Math.max(0.145, 0.2 - speed * 0.013)
+    let foot: Foot | undefined
+    if (!left.swing && !right.swing && Math.max(l, r) > threshold) {
+      if (Math.abs(l - r) < 0.005 && Math.abs(this.#vx) > 0.1) this.#next = Math.sign(this.#vx) * dir
+      foot = (this.#next === 1 && r > threshold) || l <= threshold ? right : left
+    } else if (!left.swing && l > release && (right.nearLanding(t) || l > 0.195)) foot = left
+    else if (!right.swing && r > release && (left.nearLanding(t) || r > 0.195)) foot = right
+    if (foot) {
+      foot.step(root, dir, t, this.#vx, this.#vz)
+      this.#next = -foot.sign
+    }
+  }
+
+  // Drop the hips during wide reaches to keep support feet loaded.
+  constrain(hips: Vector3, hipOffset: Vector3, length: number, sign: number) {
+    const target = (sign === 1 ? this.right : this.left).local
+    const dx = hips.x + hipOffset.x - target.x
+    const dz = hips.z + hipOffset.z - target.z
+    const available = Math.sqrt(Math.max(0, length * length - dx * dx - dz * dz))
+    hips.y = Math.min(hips.y, Math.max(0.65, target.y + available - 0.005))
+  }
+}

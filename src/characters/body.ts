@@ -1,0 +1,514 @@
+import { Color } from 'three'
+import { fingers, sides, type Joint, type SkinJoint } from './rig'
+import {
+  mix,
+  type Point,
+  type Ring,
+  type Surface,
+  type Weight,
+} from './surface'
+
+export const kits = [
+  {
+    tone: 0xb97651,
+    hair: 0x221b19,
+    shirt: 0x116094,
+    trim: 0x50e1da,
+    ink: 0x10223d,
+  },
+  {
+    tone: 0xe5a27c,
+    hair: 0x352321,
+    shirt: 0xb61e39,
+    trim: 0xffb546,
+    ink: 0x2b1e31,
+  },
+] as const
+export type Kit = (typeof kits)[number]
+const ivory = 0xe8ede8
+
+export function body(
+  skin: Surface,
+  jersey: Surface,
+  shorts: Surface,
+  shoes: Surface,
+  k: Kit,
+) {
+  const torso = (y: number): Weight =>
+    y < 1.18
+      ? mix('hips', 'spine', y, 0.905, 1.16)
+      : mix('spine', 'chest', y, 1.18, 1.345)
+  const dark = new Color(k.shirt).multiplyScalar(0.5)
+  const light = new Color(k.shirt).multiplyScalar(1.25)
+  jersey.loft(
+    [
+      [0.944, 0.184, 0.142, 0, -0.009],
+      [0.949, 0.185, 0.143, 0, -0.009],
+      [0.96, 0.183, 0.141, 0, -0.009],
+      [0.98, 0.17, 0.127, 0, -0.006],
+      [1.022, 0.164, 0.123],
+      [1.058, 0.159, 0.119],
+      [1.092, 0.157, 0.116],
+      [1.124, 0.154, 0.114],
+      [1.155, 0.152, 0.111],
+      [1.19, 0.155, 0.111],
+      [1.25, 0.168, 0.116],
+      [1.3, 0.182, 0.126],
+      [1.335, 0.188, 0.127],
+      [1.344, 0.192, 0.125],
+      [1.349, 0.194, 0.124],
+      [1.354, 0.196, 0.123],
+      [1.4, 0.212, 0.112],
+      [1.432, 0.22, 0.1],
+      [1.459, 0.202, 0.088],
+      [1.476, 0.143, 0.078],
+      [1.487, 0.09, 0.078],
+      [1.488, 0.087, 0.076],
+      [1.49, 0.083, 0.074],
+      [1.491, 0.082, 0.073],
+      [1.495, 0.076, 0.067],
+      [1.496, 0.064, 0.058],
+      [1.49, 0.035, 0.032],
+    ],
+    torso,
+    k.shirt,
+    (p, a, i) => {
+      const side = Math.abs(Math.sin(a))
+      const wrinkle =
+        (0.002 * Math.sin(a * 12 + p[1] * 17) +
+          0.0017 * Math.cos(a * 7 - p[1] * 8)) *
+        (i < 12 ? 1 : 0.22)
+      p[2] += wrinkle * Math.cos(a)
+      p[0] += wrinkle * Math.sin(a)
+      if (i >= 19) p[1] -= Math.max(0, Math.cos(a)) ** 6 * 0.036
+      if (i > 10 && i < 18) {
+        const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2
+        p[1] -= sweep * (i < 12 ? 0.5 : i > 16 ? 0.6 : 1)
+      }
+      if (i < 10) {
+        p[1] += 0.006 * Math.cos(4 * a + i * 0.41)
+        p[2] += 0.003 * Math.sin(i * 2 + a * 4) * Math.cos(a)
+      }
+      if (i === 21 || i === 22 || i === 14) return k.trim
+      if (i >= 23 || i === 0) return k.ink
+      if (i === 15 || i === 16 || i === 17) return dark
+      if (side > 0.88 && i < 13) return dark
+      return i >= 18 ? light : k.shirt
+    },
+  )
+  skin.loft(
+    [
+      [1.412, 0.087, 0.071],
+      [1.46, 0.072, 0.064],
+      [1.5, 0.06, 0.058],
+      [1.543, 0.056, 0.057, 0, 0.006],
+      [1.59, 0.065, 0.064, 0, 0.009],
+      [1.616, 0.063, 0.055, 0, 0.009],
+    ],
+    (y) =>
+      y < 1.52
+        ? mix('chest', 'neck', y, 1.448, 1.52)
+        : mix('neck', 'head', y, 1.528, 1.602),
+    k.tone,
+  )
+  shorts.loft(
+    [
+      [0.824, 0.09, 0.068, 0, -0.01],
+      [0.865, 0.15, 0.109, 0, -0.012],
+      [0.899, 0.174, 0.119, 0, -0.012],
+      [0.939, 0.172, 0.122, 0, -0.015],
+      [0.957, 0.168, 0.114, 0, -0.008],
+      [0.986, 0.151, 0.104],
+    ],
+    'hips',
+    k.ink,
+    (p, angle, row) => {
+      // Ease the seat into the two legs without pulling the front of the
+      // waistband into the shirt. The lower rear seam follows the glutes.
+      const rear = Math.max(0, -Math.cos(angle))
+      const seat = Math.sin(2 * angle) ** 2
+      if (row < 3) {
+        p[1] -= (rear * (0.011 + 0.016 * seat) * (3 - row)) / 3
+        p[2] -= rear * (0.004 + 0.009 * seat)
+      }
+      return undefined
+    },
+  )
+
+  for (const side of sides) {
+    const s = side === 'left' ? 1 : -1
+    const upper: Joint = `${side}UpperArm`,
+      lower: Joint = `${side}LowerArm`,
+      wrist: SkinJoint = `${side}Wrist`
+    const thigh: Joint = `${side}UpperLeg`,
+      shin: Joint = `${side}LowerLeg`,
+      foot: Joint = `${side}Foot`
+    function mirror(rings: Ring[]): Ring[] {
+      return rings.map(([y, w, d, x = 0, z]) => [y, w, d, x * s, z])
+    }
+    const arm = (y: number) =>
+      y > 1.022
+        ? mix(lower, upper, y, 1.09, 1.18)
+        : mix(wrist, lower, y, 0.885, 1.04)
+    skin.loft(
+      mirror([
+        [0.862, 0.00008, 0.00008, 0.308, 0.023],
+        [0.866, 0.013, 0.015, 0.307, 0.022],
+        [0.873, 0.021, 0.024, 0.306, 0.021],
+        [0.881, 0.0245, 0.029, 0.305, 0.02],
+        [0.89, 0.026, 0.031, 0.304, 0.019],
+        [0.932, 0.03, 0.035, 0.298, 0.013],
+        [0.986, 0.039, 0.043, 0.29, 0.006],
+        [1.04, 0.047, 0.051, 0.283, 0],
+        [1.08, 0.044, 0.048, 0.275, -0.006],
+        [1.116, 0.036, 0.041, 0.27, -0.012],
+        [1.137, 0.038, 0.044, 0.267, -0.012],
+        [1.161, 0.037, 0.042, 0.261, -0.007],
+        [1.203, 0.047, 0.057, 0.25, -0.003],
+        [1.25, 0.052, 0.06, 0.237, 0],
+        [1.302, 0.053, 0.059, 0.224, 0],
+        [1.353, 0.059, 0.062, 0.211, 0],
+      ]),
+      arm,
+      k.tone,
+    )
+    if (side === 'right') {
+      // A turned tubular cuff. Follow the same wrist/forearm weights and
+      // taper as the underlying skin, independent of the jersey solver.
+      const cuff: Ring[] = [
+        [0.893, 0.024, 0.029, 0.3036, 0.0186],
+        [0.892, 0.029, 0.034, 0.3037, 0.0187],
+        [0.895, 0.031, 0.036, 0.3033, 0.0183],
+        [0.9, 0.0318, 0.0368, 0.3026, 0.0176],
+        [0.901, 0.032, 0.037, 0.3024, 0.0174],
+        [0.904, 0.0323, 0.0373, 0.302, 0.017],
+        [0.905, 0.0324, 0.0374, 0.3019, 0.0169],
+        [0.926, 0.0345, 0.0395, 0.2989, 0.0139],
+        [0.93, 0.0348, 0.0398, 0.2983, 0.0133],
+        [0.932, 0.033, 0.038, 0.298, 0.013],
+        [0.931, 0.029, 0.034, 0.2981, 0.0131],
+      ]
+      shoes.loft(mirror(cuff), arm, ivory, (_p, _a, i) => {
+        if (i < 2 || i > 8) return k.ink
+        if (i === 4 || i === 5) return k.trim
+        return i === 3 || i === 6 ? k.ink : ivory
+      })
+    }
+    jersey.loft(
+      mirror([
+        [1.261, 0.043, 0.052, 0.235],
+        [1.258, 0.059, 0.067, 0.235],
+        [1.26, 0.061, 0.068, 0.235],
+        [1.264, 0.061, 0.068, 0.234],
+        [1.265, 0.061, 0.067, 0.234],
+        [1.272, 0.062, 0.067, 0.233],
+        [1.29, 0.061, 0.069, 0.229],
+        [1.325, 0.067, 0.074, 0.22],
+        [1.355, 0.069, 0.082, 0.21],
+        [1.405, 0.078, 0.085, 0.193],
+        [1.432, 0.073, 0.078, 0.186],
+        [1.456, 0.062, 0.067, 0.177],
+        [1.478, 0.034, 0.045, 0.168],
+        [1.48, 0.002, 0.004, 0.16],
+      ]),
+      (y) => mix(upper, 'chest', y, 1.362, 1.494),
+      k.shirt,
+      (p, a, i) => {
+        if (i < 7) p[1] += s * 0.016 * Math.sin(a)
+        if (i === 2 || i === 3) return k.trim
+        if (i < 6) return k.ink
+        return i > 8 ? dark : undefined
+      },
+    )
+    jersey.closeTop()
+    if (side === 'right') gripHand(skin, k)
+    else freeHand(skin, k)
+    const leg = (y: number) =>
+      y > 0.707
+        ? mix(thigh, 'hips', y, 0.738, 0.92)
+        : mix(shin, thigh, y, 0.447, 0.578)
+    skin.loft(
+      mirror([
+        [0.166, 0.036, 0.038, 0.14, -0.001],
+        [0.225, 0.041, 0.046, 0.137, -0.006],
+        [0.29, 0.052, 0.061, 0.135, -0.015],
+        [0.334, 0.059, 0.068, 0.134, -0.015],
+        [0.373, 0.06, 0.067, 0.132, -0.011],
+        [0.424, 0.05, 0.055, 0.129, -0.005],
+        [0.466, 0.046, 0.05, 0.127, 0.005],
+        [0.496, 0.05, 0.055, 0.125, 0.011],
+        [0.516, 0.051, 0.054, 0.124, 0.014],
+        [0.541, 0.052, 0.056, 0.122, 0.011],
+        [0.575, 0.056, 0.062, 0.12, 0.004],
+        [0.62, 0.064, 0.075, 0.118, 0.002],
+        [0.691, 0.076, 0.087, 0.112, 0.002],
+        [0.752, 0.081, 0.096, 0.107, 0.002],
+        [0.8, 0.081, 0.099, 0.104, 0.002],
+      ]),
+      leg,
+      k.tone,
+    )
+    shorts.loft(
+      mirror([
+        [0.672, 0.068, 0.081, 0.114],
+        [0.67, 0.087, 0.099, 0.114],
+        [0.671, 0.088, 0.1, 0.114],
+        [0.675, 0.088, 0.1, 0.114],
+        [0.676, 0.088, 0.1, 0.114],
+        [0.689, 0.09, 0.101, 0.112],
+        [0.724, 0.091, 0.106, 0.11],
+        [0.768, 0.093, 0.108, 0.105],
+        [0.811, 0.092, 0.114, 0.102],
+        [0.856, 0.093, 0.118, 0.094, -0.003],
+        [0.888, 0.09, 0.118, 0.088, -0.003],
+        [0.92, 0.071, 0.086, 0.086, -0.007],
+      ]),
+      leg,
+      k.ink,
+      (p, a, i) => {
+        p[1] += Math.cos(a) * 0.009
+        const sidePanel = s * Math.sin(a) > 0.94
+        const fold = 0.004 * Math.sin(9 * a + i * 0.13)
+        p[0] += fold * Math.sin(a)
+        p[2] += fold * Math.cos(a)
+        if (i === 2 || i === 3) return k.trim
+        return sidePanel && i >= 4 ? dark : undefined
+      },
+    )
+    shoes.loft(
+      mirror([
+        [0.058, 0.039, 0.049, 0.143],
+        [0.092, 0.04, 0.046, 0.143],
+        [0.134, 0.036, 0.039, 0.141],
+        [0.19, 0.041, 0.045, 0.139],
+        [0.216, 0.045, 0.049, 0.138, -0.003],
+        [0.222, 0.046, 0.05, 0.138, -0.004],
+        [0.228, 0.047, 0.05, 0.138, -0.004],
+        [0.238, 0.048, 0.05, 0.138, -0.004],
+        [0.241, 0.042, 0.045, 0.138, -0.004],
+      ]),
+      (y) => mix(foot, shin, y, 0.065, 0.138),
+      ivory,
+      (_, a, i) => (i === 5 ? k.ink : undefined),
+    )
+    shoes.loft(
+      mirror([
+        [0, 0.0001, 0.0001, 0.143, 0.058],
+        [0, 0.049, 0.123, 0.143, 0.058],
+        [0.006, 0.058, 0.139, 0.143, 0.061],
+        [0.009, 0.059, 0.14, 0.143, 0.061],
+        [0.011, 0.059, 0.14, 0.143, 0.061],
+        [0.014, 0.059, 0.141, 0.143, 0.061],
+        [0.023, 0.058, 0.14, 0.143, 0.061],
+        [0.032, 0.056, 0.138, 0.143, 0.06],
+        [0.05, 0.055, 0.13, 0.143, 0.056],
+        [0.062, 0.051, 0.114, 0.143, 0.041],
+        [0.077, 0.048, 0.089, 0.143, 0.021],
+        [0.096, 0.047, 0.067, 0.143, 0.004],
+        [0.111, 0.045, 0.058, 0.143, -0.004],
+        [0.115, 0.04, 0.051, 0.143, -0.004],
+        [0.102, 0.034, 0.044, 0.143, -0.004],
+      ]),
+      foot,
+      ivory,
+      (p, a, i) => {
+        p[0] = 0.143 * s + (p[0] - 0.143 * s) * (1 + 0.26 * Math.cos(a))
+        if (i === 0) return k.ink
+        if (i <= 5) p[1] += Math.max(0, Math.cos(a)) ** 7 * 0.009
+        if (i > 7) {
+          p[1] -= 0.01 * Math.abs(Math.sin(a)) ** 4
+          if (Math.cos(a) < -0.55) return k.shirt
+          if (i === 11 || i === 12) return k.ink
+          const throat = Math.abs(Math.sin(a)) < 0.48
+          if (i > 8 && Math.cos(a) > 0 && throat) return k.ink
+        }
+        return i <= 3 ? k.ink : i === 7 ? k.trim : undefined
+      },
+    )
+    const shoe = (x: number, y: number, z: number): Point => [
+      s * (0.143 + x * 0.001),
+      y * 0.001,
+      z * 0.001,
+    ]
+    // Cross laces over the tongue, with their tips buried in the upper.
+    const rows = shoes.detail === 24 ? 5 : 3
+    for (let i = 0; i < rows; i++) {
+      const z = 141 - i * (62 / (rows - 1))
+      const y = 65 + (141 - z) * 0.43
+      for (const d of [-1, 1]) {
+        const lace = [
+          shoe(-24 * d, y - 9, z + 4),
+          shoe(-16 * d, y + 1, z + 4),
+          shoe(0, y + 4 + d, z),
+          shoe(16 * d, y + 5, z - 5),
+          shoe(24 * d, y - 7, z - 5),
+        ]
+        shoes.cord(
+          lace,
+          [0.0012, 0.0022, 0.0022, 0.0022, 0.0012],
+          foot,
+          ivory,
+          5,
+        )
+      }
+    }
+    for (const d of [-1, 1]) {
+      shoes.cord(
+        [
+          shoe(34 * d, 38, -31),
+          shoe(47 * d, 48, 15),
+          shoe(54 * d, 54, 57),
+          shoe(57 * d, 38, 108),
+          shoe(49 * d, 33, 144),
+        ],
+        [0.002, 0.006, 0.008, 0.006, 0.002],
+        foot,
+        k.shirt,
+        7,
+      )
+      shoes.cord(
+        [
+          shoe(40 * d, 39, -26),
+          shoe(51 * d, 32, 17),
+          shoe(56 * d, 33, 52),
+          shoe(54 * d, 47, 97),
+          shoe(41 * d, 56, 126),
+        ],
+        [0.001, 0.003, 0.003, 0.004, 0.001],
+        foot,
+        k.trim,
+        5,
+      )
+    }
+  }
+}
+
+function freeHand(surface: Surface, k: Kit) {
+  const joint = 'leftHand'
+  const point = (x: number, y: number, z: number): Point => [
+    0.305 + x,
+    0.887 + y,
+    0.02 + z,
+  ]
+  surface.oval(
+    point(-0.0001, -0.048, 0.002),
+    [0.0255, 0.061, 0.045],
+    joint,
+    k.tone,
+    16,
+  )
+  for (const { z, length: len, y, knuckle, middle } of fingers) {
+    const path = [
+      point(0.006, y + 0.017, z),
+      point(0.006, y, z),
+      point(0.006, y - len * 0.31, z),
+      point(0.006, y - len * 0.42, z),
+      point(0.006, y - len * 0.54, z),
+      point(0.005, y - len * 0.74, z),
+      point(0.004, y - len * 0.93, z),
+      point(0.004, y - len * 0.98, z),
+      point(0.004, y - len, z),
+    ]
+    surface.cord(
+      path,
+      [0.009, 0.011, 0.0098, 0.01, 0.0093, 0.009, 0.007, 0.0045, 0.001],
+      (i) =>
+        i < 2 ? mix(joint, knuckle, i, 0, 2) : mix(knuckle, middle, i, 2, 4),
+      k.tone,
+      8,
+    )
+    surface.closeTop(8)
+  }
+  surface.cord(
+    [
+      point(0, -0.021, 0.018),
+      point(-0.012, -0.032, 0.041),
+      point(-0.028, -0.05, 0.056),
+      point(-0.038, -0.073, 0.058),
+      point(-0.04, -0.08, 0.055),
+    ],
+    [0.019, 0.017, 0.013, 0.01, 0.001],
+    joint,
+    k.tone,
+    9,
+  )
+  surface.closeTop(9)
+}
+
+// The right-hand bone sits at the handle centre, 130 mm below the blade.
+// Keep clearance on either face for a shakehand grip, with the extended
+// index finger on the back rubber and the opposing thumb on the front.
+function gripHand(surface: Surface, k: Kit) {
+  const point = (x: number, y: number, z: number): Point => [
+    -0.305 + x / 1000,
+    0.887 + y / 1000,
+    0.02 + z / 1000,
+  ]
+  const joint = 'rightHand'
+  const tip = new Color(k.tone).multiply(new Color(0xffede3))
+  surface.oval(point(-32, -3, -8), [0.021, 0.047, 0.029], joint, k.tone, 18)
+  surface.oval(point(-26, 16, -14), [0.022, 0.029, 0.024], joint, k.tone, 14)
+  for (let i = 0; i < 3; i++) {
+    const y = 16 - 20 * i
+    const path = [
+      point(-33, y, -3),
+      point(-27, y, 13),
+      point(-14, y, 21),
+      point(2, y, 22),
+      point(16, y - 1, 16),
+      point(21, y - 1, 5),
+      point(21, y - 2, -5),
+      point(16, y - 2, -13 + i * 3),
+      point(12, y - 2, -15 + i * 3),
+      point(10, y - 2, -16 + i * 3),
+    ]
+    surface.cord(
+      path,
+      [0.013, 0.011, 0.0105, 0.01, 0.0098, 0.0092, 0.008, 0.007, 0.004, 0.0004],
+      joint,
+      k.tone,
+      10,
+    )
+    surface.closeTop(10)
+    surface.oval(
+      point(23, y - 1, -6 + i * 2),
+      [0.0058, 0.006, 0.006],
+      joint,
+      tip,
+      8,
+    )
+  }
+  surface.cord(
+    [
+      point(-34, 21, 0),
+      point(-28, 32, 12),
+      point(-16, 42, 18),
+      point(7, 52, 18),
+      point(27, 59, 17),
+      point(45, 66, 16),
+      point(49, 67, 16),
+      point(51, 68, 16),
+    ],
+    [0.016, 0.013, 0.011, 0.01, 0.009, 0.007, 0.005, 0.0002],
+    joint,
+    k.tone,
+    10,
+  )
+  surface.closeTop(10)
+  surface.cord(
+    [
+      point(-32, -4, -17),
+      point(-21, 10, -26),
+      point(-9, 27, -23),
+      point(4, 41, -19),
+      point(10, 52, -17),
+      point(11, 57, -16),
+    ],
+    [0.019, 0.018, 0.014, 0.011, 0.009, 0.0002],
+    joint,
+    k.tone,
+    10,
+  )
+  surface.closeTop(10)
+  surface.oval(point(7, 47, -26), [0.006, 0.008, 0.002], joint, tip, 8)
+}
