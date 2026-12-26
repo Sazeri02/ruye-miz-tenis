@@ -87,3 +87,25 @@ reach coincided with more exchanges surviving through the fourth return.
 The effect persists with one window per service, although the actual ball
 placements and qualifying points differ. A compact stance suits the
 close-table reference. Inspect a forced wide defence separately.
+
+## Controlled diagonal retreat
+
+Run the [exchange observer](exchange.md) with the argument `wide`.
+The driver serves at 120 ms, holds S from 620 to 1520 ms and D from
+840 to 1260 ms. No second swing is requested. The exercise isolates
+diagonal movement before the point ends. Use the recovery CLI on the
+resulting trace and inspect `after_service`.
+
+On the second staging in exchange.md, the 90 pose updates from first
+paddle contact through the last pre-point update spanned 1.158 m in X
+and 1.947 m in Z for the keyboard player. Hip height reached 0.755 m.
+The opponent covered 0.013 m laterally. The projected near edge of
+the table narrowed from 31.50% to 27.03% of the viewport.
+
+The observer uses each animated foot's swing flag. Both ends of a
+measured plant interval must be outside swing. Left and right ankle
+displacements stayed below 0.01 mm on 45 and 53 such intervals
+respectively. There were six detected swing starts for each foot.
+Both flags were active in 11 samples. A flag can start before the ankle
+leaves its rest height. Check geometric clearance separately. A fixed
+ankle joint alone does not establish a fixed shoe sole or weight transfer.

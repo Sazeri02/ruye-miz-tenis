@@ -376,3 +376,12 @@ rally. Nine focused tests pass. Switching the opponent from 84634f1 to
 median paired reduction was 0.405 m, while eligible openings rose from
 97 to 183. Next, exercise wide movement directly with a keyboard
 retreat and measure the foot and hip response.
+
+## Movement 04 · Exercise a diagonal retreat at the app entry
+
+Added a controlled S and D retreat after Space, a foot observer and
+planted-interval checks. Six focused movement and pose tests pass. The
+keyboard root spanned 1.158 m laterally and 1.947 m in depth. The camera
+widened from 31.50% to 27.03% table coverage. Each ankle stayed within
+0.01 mm between samples marked planted. Both feet had active swing flags
+in 11 of 90 samples. Next, inspect actual clearance and foot order.

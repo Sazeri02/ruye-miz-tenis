@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from recovery import motion, phases, presentations, summarize
+from recovery import footwork, motion, phases, presentations, summarize
 from test_reference import run_cli
 
 
@@ -18,6 +18,24 @@ def frame(t, presented, stage="ready"):
 
 
 class RecoveryTest(unittest.TestCase):
+    def test_foot_motion(self):
+        samples = []
+        for step, swing in enumerate((False, False, True, True, False)):
+            f = frame(step + 1, step)
+            f["players"][0].update(
+                root=[step * 0.1, 0, 2],
+                hipHeight=0.78,
+                feet=[[step * 0.002, 0, 0], [0, 0, 0]],
+                swinging=[swing, True],
+            )
+            samples.append(f)
+        data = footwork(samples, 0)
+        self.assertEqual(data["root_range_xz_m"], [0.4, 0])
+        self.assertEqual(data["both_swing_samples"], 2)
+        self.assertEqual(data["feet"][0]["plant_intervals"], 1)
+        self.assertEqual(data["feet"][0]["plant_max_delta_mm"], 2)
+        self.assertIsNone(data["feet"][1]["plant_max_delta_mm"])
+
     def test_accidental_adjacent_contacts(self):
         hits = [
             {"tick": t, "kind": "paddle", "side": side}

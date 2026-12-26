@@ -80,6 +80,35 @@ def motion(samples, tick, side):
     return result
 
 
+def footwork(frames, side):
+    """Report animated ankle displacement between samples marked as planted."""
+    poses = [f["players"][side] for f in frames]
+    paths = []
+    for i in (0, 1):
+        planted = [
+            1000 * dist(a["feet"][i], b["feet"][i])
+            for a, b in pairwise(poses)
+            if not a["swinging"][i] and not b["swinging"][i]
+        ]
+        paths.append(
+            {
+                "plant_intervals": len(planted),
+                "plant_max_delta_mm": max(planted, default=None),
+                "swing_starts": sum(
+                    not a["swinging"][i] and b["swinging"][i]
+                    for a, b in pairwise(poses)
+                ),
+            }
+        )
+    x, _, z = zip(*(p["root"] for p in poses), strict=True)
+    return {
+        "root_range_xz_m": [max(x) - min(x), max(z) - min(z)],
+        "hip_min_m": min(p["hipHeight"] for p in poses),
+        "feet": paths,
+        "both_swing_samples": sum(all(p["swinging"]) for p in poses),
+    }
+
+
 def summarize(trace):
     frames = trace["frames"]
     shown = presentations(frames)
@@ -124,7 +153,18 @@ def summarize(trace):
                 "motion": motion(frames, t, side),
             }
         )
+    end = next((e["tick"] for e in events if e["kind"] == "point"), frames[-1]["tick"])
+    live = [f for f in frames if hits[0]["tick"] <= f["tick"] < end]
+    movement = {}
+    if live and "swinging" in live[0]["players"][0]:
+        widths = [f["tableWidth"] for f in live]
+        movement = {
+            "poses": len(live),
+            "width_min_max": [min(widths), max(widths)],
+            "players": [footwork(live, i) for i in (0, 1)],
+        }
     return {
+        "after_service": movement,
         "updates": len(frames),
         "confirmed_presentations": len(shown),
         "same_side_pairs": repeated,
