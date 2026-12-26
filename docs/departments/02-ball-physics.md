@@ -225,3 +225,28 @@ Desktop and mobile Chromium entry tests passed. A real Space press started
 a serve at tick 161, followed by contacts at 256, 285, 408, 467, 545, 596
 and 660 and one point at 660. Next, check integration convergence and
 energy conservation across realistic spin and speed ranges.
+
+## Cycle 10 · split convergence and energy
+
+A 20,000-shot near-net sweep found one disagreement in event count
+between the 240 Hz tick and 16 subdivisions. The net/table/net sequence
+sometimes generated a fourth event. A tiny residual interval after the
+last impact ended within the numerical separation gap, which let spin
+accelerate the ball into the mesh twice. Remove the rebound bias when
+the solver enters sustained contact and tolerate floating-point noise
+during projection.
+
+On repeating the sweep there were 19,639 shots with contacts, zero count
+mismatches, no exhaustion and no mechanical energy gain above 1e-9 J.
+The worst position difference with 16 subdivisions was 4.332 µm. A
+permanent reproducer failed on the previous build. It now produces
+exactly three ordered contacts on all eight power-of-two subdivisions
+from 1 to 128, with peak difference 2.192 µm and no energy gain above
+1e-11 J. GCC and Wasm passed.
+
+Repeated the cycle 9 combined build. The 16-match native series ended
+after 355,146 ticks. Native/Wasm comparison again gave zero peak difference
+on 2,400 ticks, 801 shuffled replay packets matched, both Chromium layouts
+passed and Space produced a serve at 141 and point at 640. Next, assess
+how much a fitted air model can be distinguished at broadcast cadence
+using the same launch and camera across competing hypotheses.

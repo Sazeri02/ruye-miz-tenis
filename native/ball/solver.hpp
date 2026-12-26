@@ -69,6 +69,8 @@ struct Rectangle {
 inline constexpr Rectangle table{{-halfWidth,tableY,-halfLength},{halfWidth,tableY,halfLength}};
 inline constexpr Rectangle net{{-netX,tableY,0},{netX,netY,0}};
 
+inline constexpr double separation = 1e-9;
+
 struct Hit {
     double time = std::numeric_limits<double>::infinity();
     Impact kind{};
@@ -133,7 +135,7 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     Vector n = d*(1/length);
     const auto point = rect.nearest(at.position);
     auto kind = isTable ? Impact::Table : (point.y == netY ? Impact::Tape : Impact::Net);
-    return {t, kind, n, point + n*(radius+1e-9)};
+    return {t, kind, n, point + n*(radius+separation)};
 }
 
 inline void resolve(State& b, Vector n, Surface surface) {
@@ -174,7 +176,7 @@ inline void support(State& b, const Rectangle& rect, double friction) {
     const auto point = rect.nearest(b.position);
     const auto d = b.position-point;
     const double distance = norm(d);
-    if (distance > radius || distance == 0) return; // detached, e.g. rolling off a rim
+    if (distance > radius+1e-14 || distance == 0) return; // detached, e.g. rolling off a rim
     const Vector n = d*(1/distance);
     if (dot(b.velocity,n) < 0) resolve(b,n,{0,friction});
     b.position = point + n*radius;
@@ -219,8 +221,12 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         // the ball against a surface. Preserve free motion away from it.
         const double separatingSpeed = dot(b.velocity,hit.normal);
         if (separatingSpeed < detail::settleSpeed &&
-            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0)
+            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
+            // Sustained contacts have no rebound. A separation bias here
+            // lets a short split end inside the gap and duplicate the tap.
+            b.position = b.position - hit.normal*detail::separation;
+        }
         out.contacts[out.count++] = {hit.kind,elapsed,b.position,hit.normal,before,b.velocity};
     }
     return out;

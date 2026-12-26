@@ -248,6 +248,41 @@ void sustainedPressure() {
     assert(rejected == 0);
 }
 
+double mechanicalEnergy(const State& b) {
+    const double translation = 0.5*dot(b.velocity,b.velocity);
+    const double rotation = radius*radius*dot(b.spin,b.spin)/3;
+    return mass*(translation+rotation+gravity*b.position.y);
+}
+
+void splitPressure() {
+    // On the third touch this shot sticks to the net with less than 6 us
+    // remaining in a 1/16 tick interval. Contact must persist across splits.
+    const State initial{{0.373658117,0.785202541,0.027187846},
+                        {2.913230716,-7.215159317,-10.481539218},
+                        {-1085.723456,459.130929,-256.874848}};
+    const Impact kinds[]{Impact::Net,Impact::Table,Impact::Net};
+    auto reference = initial;
+    assert(advance(reference).count == 3);
+    double worst = 0;
+    for (int n=1; n<=128; n*=2) {
+        State b = initial;
+        unsigned count = 0;
+        for (int i=0; i<n; ++i) {
+            const double before = mechanicalEnergy(b);
+            const auto r = advance(b,{},tt::Dt/n);
+            assert(!r.exhausted && mechanicalEnergy(b) <= before+1e-11);
+            for (unsigned j=0; j<r.count; ++j) {
+                assert(count<3 && r.contacts[j].kind == kinds[count]);
+                ++count;
+            }
+        }
+        assert(count == 3);
+        worst = std::max(worst,norm(b.position-reference.position));
+    }
+    std::printf("Split contact count 3, peak position delta %.4g m\n",worst);
+    assert(worst<1e-5);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -297,6 +332,7 @@ int main() {
     backhand::evaluate();
     splitAtImpact();
     sustainedPressure();
+    splitPressure();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
