@@ -4,7 +4,7 @@ import { bindGarment } from '../../src/cloth'
 
 // Three material regions on a continuous grid, each with independent
 // weights, to detect any leakage between the arm and trunk drivers.
-function pose(influence = 0.92) {
+function pose(influence = 0.92, kind: 'jersey' | 'sleeve' = 'jersey') {
   const geometry = new CylinderGeometry(0.18, 0.18, 0.5, 32, 24, true)
   const position = geometry.getAttribute('position')
   const bones = ['hips','chest','leftUpperArm','rightUpperArm'].map(name => {
@@ -28,7 +28,7 @@ function pose(influence = 0.92) {
   const mesh = new SkinnedMesh(geometry)
   mesh.add(hips)
   mesh.bind(new Skeleton(bones))
-  const garment = bindGarment(mesh, 'jersey')
+  const garment = bindGarment(mesh, kind)
   const p = mesh.geometry.getAttribute('position').array
   const baseline = p.slice()
   function read() {
@@ -138,4 +138,15 @@ it.each([16,24])('keeps the midpoints of a turned %i-sided cuff outside the arm'
   }
   expect(gap).toBeGreaterThan(0.0001)
   garment.dispose()
+})
+
+it('supports a separate sleeve mesh when the chest has no skin weights', () => {
+  const rig = pose(1, 'sleeve')
+  rig.left.rotation.x = -0.9
+  const held = rig.read()
+  expect(held.left).toBeGreaterThan(0.002)
+  expect(held.right).toBeLessThan(1e-6)
+  rig.chest.rotation.set(0.5, -0.4, 0.1)
+  expect(rig.read().left).toBeCloseTo(held.left,6)
+  rig.garment.dispose()
 })

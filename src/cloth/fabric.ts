@@ -132,7 +132,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     // Rigidly parented shorts still need a free lower edge.
     if (!hasLegPanel) support.fill(1)
   }
-  const sleeve = kind === 'jersey' ? sleeves(wearer, particle, rest) : undefined
+  const sleeve = kind !== 'shorts' ? sleeves(wearer, particle, rest) : undefined
   const panel = sleeve?.panel
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)

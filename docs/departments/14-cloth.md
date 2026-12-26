@@ -437,3 +437,16 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     replay views plus portrait 25, 60 and 120 Hz checks showed intact
     turned cuffs and no reversed or collapsed faces. Next, profile
     per-frame work on both athletes and inspect the off-side sleeve.
+
+37. Separate meshes tagged sleeve had inertial response but lacked
+    pose-dependent creases. Enabled the shoulder field for those panels.
+    In the local composite, split the actual left sleeve onto the same
+    skeleton and replayed 190 frames. Three close WebGL views showed a
+    continuous folded cuff, compressed front and smooth upper cap. None
+    of 123,120 split-sleeve faces reversed or collapsed. The standard
+    jersey had no failures over 483,360 face checks. Build and 43 tests
+    passed. For the standard kit in cycle 36, 480 timed two-athlete
+    updates per variant against 67917f4 took 2.0 vs 2.3 ms median match
+    and 1.3 vs 1.2 ms compact, with p95 5.2 vs 5.6 and 3.7 vs 3.7 ms
+    respectively. This is browser CPU time without rendering. Next,
+    inspect the V-neck profile from front and oblique angles.
