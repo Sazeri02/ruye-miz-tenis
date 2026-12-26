@@ -796,3 +796,7 @@ Players could not see the reason for extra caution on low returns. After a fault
 ## Integrated serves 1 · Switch calibration
 
 At 956c56e the earlier keyboard comparison produced zero consecutive left passes in 301 windows. Keep the drill, target and gate unchanged. Include eight-tick taps alongside the original 14 ticks and break ties on 48 additional feeds. On 320 fresh seeds the adaptive policy achieved 30 and 31 two-pass windows out of 301 per hand, against zero for fixed play. Of 933 timing blocks, 11 alternating blocks received the expected correction and neither fixed timing produced one. Next verify that keyboard short aim actually lands close in the browser.
+
+## Integrated serves 2 · Parallel playtests
+
+Concurrent Vite test runners competed for port 24678. Turn off the unused WebSocket server in every design replay. Ran the challenge and rematch tests together. They produced identical numeric tables for 72 matches, 5,263 points and 2,970 practice blocks with no server error. All 12 difficulty suggestions followed the ordered pairing and none appeared for equal pairings. Next require real short service placement in Chromium.

@@ -5,7 +5,7 @@ import init from '../../public/wasm/studio.mjs'
 
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom',
 })
 try {
   const { PlayerInput, keyboardLayout, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')

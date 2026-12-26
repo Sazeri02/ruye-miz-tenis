@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom',
 })
 try {
   const { createModule, difficulties, drills } = await server.ssrLoadModule('/src/design/index.ts')
