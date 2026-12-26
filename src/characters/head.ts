@@ -48,6 +48,25 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   const compact = skin.detail < 20
   const gauss = (delta: number, width: number) =>
     Math.exp(-((delta / width) ** 2))
+  // Sample the same coloration across the eyelid return and the orbit.
+  function skinColor(ax: number, y: number) {
+    const spot = (cx: number, cy: number, rx: number, ry: number) =>
+      gauss(ax - cx, rx) * gauss(y - cy, ry)
+    let color = tone
+    const shade =
+      spot(0.032, 1.646, 0.022, 0.011) + 0.65 * spot(0.01, 1.597, 0.014, 0.004)
+    if (shade > 0.01) color = tone.clone().lerp(socket, shade)
+    const warmth =
+      0.34 * spot(0.043, 1.613, 0.026, 0.017) +
+      0.28 * spot(0, 1.607, 0.019, 0.013)
+    if (warmth > 0.01)
+      color = color
+        .clone()
+        .multiply(
+          new Color(1 + 0.2 * warmth, 1 - 0.21 * warmth, 1 - 0.16 * warmth),
+        )
+    return color
+  }
   // Concentrate samples on the nose, mouth and eyes. Extra loops share the
   // underlying cranial profile with the scalp and do not add material groups.
   // One connected surface from the collar to the skull. Keep the same
@@ -122,19 +141,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       depth -= 0.0034 * spot(0.016, 1.562, 0.021, 0.005)
       depth -= 0.0028 * spot(0.046, 1.586, 0.013, 0.019)
       depth += 0.0016 * spot(0.027, 1.593, 0.012, 0.017)
-      const shade =
-        spot(0.032, 1.646, 0.022, 0.011) +
-        0.65 * spot(0.01, 1.597, 0.014, 0.004)
-      if (shade > 0.01) color = tone.clone().lerp(socket, shade)
-      const warmth =
-        0.34 * spot(0.043, 1.613, 0.026, 0.017) +
-        0.28 * spot(0, 1.607, 0.019, 0.013)
-      if (warmth > 0.01)
-        color = color
-          .clone()
-          .multiply(
-            new Color(1 + 0.2 * warmth, 1 - 0.21 * warmth, 1 - 0.16 * warmth),
-          )
+      color = skinColor(ax, y)
     }
     if (x >= 0 && Math.cos(a) > 0) outline[row].push([x, y, depth])
     const chin = Math.max(0, Math.cos(a)) ** 4
@@ -199,7 +206,12 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       return [
         s * (0.032 + t * 0.014),
         1.644 + t * 0.00045 + h * opening,
-        0.0866 - 0.0062 * t - 0.0045 * t * t - 34 * h * h * opening,
+        0.0853 -
+          0.0062 * t -
+          0.0045 * t * t -
+          34 * h * h * opening -
+          0.0026 * MathUtils.smoothstep(t, 0.59, 1) +
+          0.00125 * MathUtils.smoothstep(-t, 0.59, 1),
       ]
     }
     const upper: Point[] = [],
@@ -212,8 +224,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       lower.push(eye(t, -0.0042))
       r.push(0.00026 + 0.00057 * arc(t))
     }
+    // The medial corner has a shallow, warmer caruncle. Ease the
+    // meniscus into the orbital rim so the eye tapers under the lid.
+    const canthus = new Color(wide ? 0x974f48 : 0xbc7561)
     eyes.grid(
-      count,
+      compact ? 14 : 20,
       4,
       (u, v) => {
         const t = (2 * u - 1) * s
@@ -223,6 +238,10 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
           ear,
           0.3 * Math.abs(t) ** 3 + (v === 1 ? 0.52 : v === 0 ? 0.23 : 0),
         )
+        const medial = MathUtils.smoothstep(-t, 0.62, 0.92)
+        const crest = Math.sin(v * Math.PI)
+        sclera.lerp(canthus, medial * (0.78 + 0.18 * crest))
+        pt[2] += 0.00036 * medial * crest * arc(t)
         return [pt, 'head', sclera]
       },
       false,
@@ -263,8 +282,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
           const t = (u * 2 - 1) * s * direction
           const pt = eye(t, direction > 0 ? 0.0046 : -0.0042)
           pt[1] += v * direction * 0.007 * arc(t)
-          pt[2] +=
-            0.0018 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * v * t * t
+          // Follow the sampled orbital rim before turning under the skin.
+          const rim = depthAt(pt[0], pt[1]) - 0.00045
+          pt[2] =
+            MathUtils.lerp(pt[2], rim, v) +
+            0.00074 * arc(t) * Math.sin(v * Math.PI)
           return [
             pt,
             [
@@ -272,7 +294,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
               direction > 0 ? 'upperLid' : 'lowerLid',
               arc(t) * (1 - v * v),
             ],
-            v === 0 ? socket : v === 1 ? socket : k.tone,
+            v === 0
+              ? socket
+              : skinColor(Math.abs(pt[0]), pt[1])
+                  .clone()
+                  .lerp(tone, 0.44 * Math.sin(v * Math.PI)),
           ]
         },
         false,

@@ -3,6 +3,30 @@ import { elbowCrossings } from './flexion'
 import { it, expect } from 'vitest'
 import { createAthlete } from '../../src/characters'
 
+const deepFolds = [
+  // Deep balance-arm folds on the revised service sequence.
+  [
+    280,
+    [0.958049693, 0.094083316, -0.151877525, -0.224103397],
+    [0.054975623, -0.350963158, 0.047375172],
+  ],
+  [
+    344,
+    [0.975225296, 0.077041575, 0.007626931, -0.20722463],
+    [0.054799286, -0.350926987, 0.047926189],
+  ],
+  [
+    624,
+    [0.904816934, 0.099518804, 0.333317067, -0.245564773],
+    [0.054762733, -0.350557131, 0.049591963],
+  ],
+  [
+    628,
+    [0.942867483, 0.102985722, 0.219004784, -0.228979813],
+    [0.054771633, -0.350639948, 0.04928134],
+  ],
+] as const
+
 // Worst measured elbow diameters in the first 720 ticks of the seed-zero
 // service, sampled every fourth tick. Preserve these transforms as stress
 // cases even as the match engine revises the course of the rally.
@@ -66,7 +90,8 @@ it.each([
     const models = [createAthlete(0, detail), createAthlete(1, detail)]
     const count = detail === 'match' ? 24 : 16
     let maximum = 0
-    for (const [side, arm, tick, pose] of poses) {
+    const recovery = deepFolds.map(([tick, q]) => [0, 'left', tick, q] as const)
+    for (const [side, arm, tick, pose] of [...poses, ...recovery]) {
       const player = models[side]
       const mesh = player.meshes.skin
       const p = mesh.geometry.attributes.position
@@ -134,6 +159,7 @@ it('maintains separation with rapid forearm roll on the balance arm', () => {
   // Retain earlier centre and wide traces alongside the updated opening
   // and wide poses on either side of a half-turn in the lower-arm frame.
   const frames = [
+    ...deepFolds,
     [
       564,
       [0.984758588, -0.102158273, -0.122458554, -0.069412628],
@@ -217,4 +243,30 @@ it('keeps the folded crease stationary when rolling about a fixed forearm', () =
     expect.soft(drift).toBeLessThan(0.0001)
     player.dispose()
   }
+})
+
+it('brings soft tissue into a deep fold without snapping between adjacent poses', () => {
+  const player = createAthlete(0)
+  const { leftLowerArm: elbow, leftHand: hand } = player.bones
+  const target = elbow.position.clone().normalize()
+  const axis = new Vector3(0, 0, 1).cross(target).normalize()
+  const rest = hand.position.clone().normalize()
+  const support = player.root.getObjectByName('leftElbowUpper')!
+  let last = 0,
+    peak = 0
+  // Sweep a degree at a time through the opening angles around the
+  // tight recovery poses. Measure local skin support travel, in metres.
+  for (let angle = 120; angle <= 161; angle++) {
+    const direction = target
+      .clone()
+      .applyAxisAngle(axis, (angle * Math.PI) / 180)
+    elbow.quaternion.setFromUnitVectors(rest, direction)
+    player.root.updateMatrixWorld(true)
+    const correction = support.position.distanceTo(elbow.position)
+    if (angle > 120) peak = Math.max(peak, Math.abs(correction - last))
+    last = correction
+  }
+  console.info('flexor step', peak)
+  expect(peak).toBeLessThan(0.0015)
+  player.dispose()
 })

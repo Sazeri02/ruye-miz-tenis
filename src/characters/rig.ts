@@ -99,7 +99,7 @@ export function bindRig(root: Group) {
   const irises = sides.map((side) => {
     const bone = new Bone()
     bone.name = side + 'Iris'
-    bone.position.set(side === 'left' ? 0.032 : -0.032, 0.0662, 0.0722)
+    bone.position.set(side === 'left' ? 0.032 : -0.032, 0.0662, 0.0709)
     bones.head.add(bone)
     return bone
   })
@@ -185,10 +185,16 @@ export function bindRig(root: Group) {
       )
       if (load <= 0) continue
       bend.normalize()
+      // Below a 46-degree opening, the broadest forearm section
+      // approaches the biceps before the elbow crease closes. Give
+      // only that section the last millimetres of transverse clearance.
+      const pad = 0.011 * (1 - MathUtils.smoothstep(sep, 0.195, 0.39))
       for (const { helper, fraction } of points) {
         helper.position.addScaledVector(
           bend,
-          load * MathUtils.smoothstep(fraction, 0, 1),
+          load * MathUtils.smoothstep(fraction, 0, 1) +
+            // Draw the two quarter supports toward the crease evenly.
+            (fraction === 1 ? pad : 6 * (0.5 - fraction) * pad),
         )
       }
     }

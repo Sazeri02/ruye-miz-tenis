@@ -193,3 +193,53 @@ it('bounds lip relief against the facial surface in each detail preset', () => {
       model.dispose()
     }
 })
+
+it.each(['match', 'compact'] as const)(
+  'seats the %s outer canthus at the orbital rim',
+  (detail) => {
+    const point = new Vector3(),
+      a = new Vector3(),
+      b = new Vector3(),
+      c = new Vector3()
+    const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+    for (const side of [0, 1] as const) {
+      const actor = createAthlete(side, detail)
+      const skin = actor.meshes.skin.geometry,
+        p = skin.attributes.position,
+        ids = skin.attributes.skinIndex
+      const eye = actor.meshes.eyes.geometry.attributes.position
+      const lids = actor.skeleton.bones.map((bone, i) =>
+        bone.name.endsWith('Lid') ? i : -1,
+      )
+      for (const sign of [-1, 1]) {
+        // The lateral tip of each sclera should meet the face even in profile.
+        let outer = -Infinity
+        for (let i = 0; i < eye.count; i++) {
+          if (eye.getX(i) * sign <= outer) continue
+          outer = eye.getX(i) * sign
+          ray.origin.fromBufferAttribute(eye, i)
+        }
+        const z = ray.origin.z
+        ray.origin.z = 0.2
+        let surface = -Infinity
+        const triangles = skin.index!.array
+        for (let i = 0; i < triangles.length; i += 3) {
+          if (lids.includes(ids.getY(triangles[i]))) continue
+          if (
+            ray.intersectTriangle(
+              a.fromBufferAttribute(p, triangles[i]),
+              b.fromBufferAttribute(p, triangles[i + 1]),
+              c.fromBufferAttribute(p, triangles[i + 2]),
+              true,
+              point,
+            )
+          )
+            surface = Math.max(surface, point.z)
+        }
+        console.info('outer corner', side, detail, sign, z - surface)
+        expect.soft(Math.abs(z - surface)).toBeLessThan(0.0006)
+      }
+      actor.dispose()
+    }
+  },
+)
