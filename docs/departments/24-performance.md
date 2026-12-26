@@ -674,3 +674,18 @@ Cloth positions and normals accounted for 1,134,336 active bytes, arena
 matrices 50,176 and lighting 6,720. The active trial served once. The context
 method was restored all three times. Type checking and 45 performance tests
 passed. Next count unchanged writes before recommending any upload strategy.
+
+## Cycle 36 | Compare equivalent update ranges
+
+Raw bytes did not show whether skipping identical geometry writes would
+help. An optional bounded comparison now snapshots up to 2 MiB of source
+data, matching successive typed views, offsets, targets, destination offsets
+and sizes. Never assume those bytes represent the full GPU contents.
+
+The 640×360 active run identified no identical geometry writes. For
+1,063,440 comparable cloth bytes, a single element-aligned changed span
+per write would still require 905,040 bytes. For 47,040 comparable arena
+matrix bytes the corresponding estimate was 8,480. This is an opportunity
+for range tracking, not a measured time saving. Paused geometry traffic
+remained zero. Type checking and 46 tests passed. Next measure bone texture
+traffic because skinning uses a different WebGL path.

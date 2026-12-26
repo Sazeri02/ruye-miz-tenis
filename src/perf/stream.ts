@@ -1,7 +1,52 @@
 import type { StudioContext } from '../contracts';
 import type { InstancedMesh } from 'three';
 
-interface Volume { source: string; writes: number; bytes: number }
+interface Volume {
+  source: string; writes: number; bytes: number;
+  comparableBytes?: number; repeatedBytes?: number; changedSpanBytes?: number;
+}
+
+interface PriorWrite {
+  target: number; destination: number; sourceStart: number; data: Uint8Array;
+}
+
+// Compare only successive writes from the same view and matching ranges.
+// This examines submitted data and makes no assumptions about GPU contents.
+function comparisons() {
+  const previous = new WeakMap<object, PriorWrite>();
+  let allocated = 0;
+  const ceiling = 2 * 1024 * 1024;
+  return (row: Volume, view: ArrayBufferView | ArrayBuffer, offset: number,
+      length: number, target: number, destination: number) => {
+    const unit = 'BYTES_PER_ELEMENT' in view ? Number(view.BYTES_PER_ELEMENT) : 1;
+    const start = ('byteOffset' in view ? view.byteOffset : 0) + unit * offset;
+    const bytes = new Uint8Array('buffer' in view ? view.buffer : view, start, length);
+    const prior = previous.get(view);
+    row.comparableBytes ??= 0;
+    row.repeatedBytes ??= 0;
+    row.changedSpanBytes ??= 0;
+    if (!prior || prior.data.length !== length || prior.destination !== destination ||
+        prior.sourceStart !== start || prior.target !== target) {
+      previous.delete(view);
+      if (allocated + length > ceiling) return;
+      allocated += length;
+      previous.set(view, { target, destination, sourceStart: start, data: bytes.slice() });
+      return;
+    }
+    row.comparableBytes += length;
+    let first = 0;
+    while (first < length && prior.data[first] === bytes[first]) first++;
+    if (first === length) {
+      row.repeatedBytes += length;
+      return;
+    }
+    let end = length;
+    while (end > first && prior.data[end-1] === bytes[end-1]) end--;
+    // Estimate one contiguous update at whole attribute element boundaries.
+    row.changedSpanBytes += unit * (Math.ceil(end / unit) - Math.floor(first / unit));
+    prior.data.set(bytes);
+  };
+}
 
 /** WebGL2 source offsets and lengths count elements, not bytes.
  * A zero or omitted element length requests the rest of the view.
@@ -19,7 +64,8 @@ export function uploadedBytes(source: ArrayBufferView | ArrayBuffer, offset = 0,
  * views present at capture start. No interception of initialization, textures,
  * uniforms or driver transfers. Unmapped sources remain explicit.
  */
-export function captureStream(scene: StudioContext['scene'], gl: WebGL2RenderingContext) {
+export function captureStream(scene: StudioContext['scene'], gl: WebGL2RenderingContext, compare = false) {
+  const inspect = compare ? comparisons() : undefined;
   const names = new WeakMap<object, string>();
   const rows = new Map<string, Volume>();
   const identify = (view: object, name: string) => {
@@ -55,7 +101,9 @@ export function captureStream(scene: StudioContext['scene'], gl: WebGL2Rendering
         rows.set(source, row);
       }
       row.writes++;
-      row.bytes += uploadedBytes(view, args[3], args[4]);
+      const length = uploadedBytes(view, args[3], args[4]);
+      row.bytes += length;
+      inspect?.(row, view, args[3] ?? 0, length, args[0], args[1]);
       return result;
     },
   });

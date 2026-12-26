@@ -257,10 +257,10 @@ export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
 }
 
 /** Diagnostic volume only. Do not use instrumented callbacks for latency. */
-export function beginStreamCapture(canvas: HTMLCanvasElement) {
+export function beginStreamCapture(canvas: HTMLCanvasElement, compare = false) {
   const active = captures.get(canvas);
   if (!active || active.stream) throw Error('Unregistered canvas or stream capture already active');
-  const stop = active.stream = captureStream(active.scene, active.renderer.getContext() as WebGL2RenderingContext);
+  const stop = active.stream = captureStream(active.scene, active.renderer.getContext() as WebGL2RenderingContext, compare);
   return () => {
     if (active.stream !== stop) return null;
     active.stream = undefined;

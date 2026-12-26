@@ -31,3 +31,21 @@ test('splits instancing from unowned uploads, forwards once and restores the inh
   expect(Object.hasOwn(gl, 'bufferSubData')).toBe(false);
   expect(calls).toBe(2);
 });
+
+test('only compares successive matching source views and ranges, including partial writes', () => {
+  const scene = new Scene();
+  const gl = { bufferSubData() {} } as unknown as WebGL2RenderingContext;
+  const view = new Float32Array(50).subarray(3, 30);
+  const finish = captureStream(scene, gl, true);
+  const write = (to: number) => gl.bufferSubData(1, to, view, 2, 8);
+  write(64);
+  view[0] = 9; // Outside source range
+  write(64);
+  view[5] = 1;
+  view[7] = 2;
+  write(64);
+  write(96); // Destination changed
+  expect(finish()).toEqual([{
+    source: 'unmapped', writes: 4, bytes: 128, comparableBytes: 64, repeatedBytes: 32, changedSpanBytes: 12,
+  }]);
+});

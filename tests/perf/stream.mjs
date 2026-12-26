@@ -37,7 +37,7 @@ try {
       let frames = 0;
       const observer = new MutationObserver(() => { frames++; });
       observer.observe(canvas, { attributeFilter: ['data-presented'] });
-      const stop = beginStreamCapture(canvas);
+      const stop = beginStreamCapture(canvas, true);
       try {
         for (let i = 0; i < 120 && frames < 16; ++i) {
           if (mode === 'active' && (i === 0 || i === 2)) {
@@ -68,6 +68,10 @@ try {
     console.log(JSON.stringify(result));
     assert.equal(result.frames, 16);
     assert.ok(result.restored);
+    for (const row of result.rows) {
+      assert.ok(row.repeatedBytes + row.changedSpanBytes <= row.comparableBytes);
+      assert.ok(row.comparableBytes <= row.bytes);
+    }
     assert.equal(result.serves, mode === 'active' ? 1 : 0);
     if (mode === 'active') assert.ok(result.rows.some(r => r.source.startsWith('cloth/')));
     if (mode === 'paused' && process.env.PERF_CAPTURE)
