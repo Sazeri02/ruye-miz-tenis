@@ -94,7 +94,13 @@ void service_pose(const Components& c, Snapshot& s) {
     // A hard backspin drive carries further. Taper the top third of
     // the power range while keeping speed monotone for every spin.
     const double trim = .47*cut*std::max(0., c.service.power - .67);
-    const double speed = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
+    // A gentle, short serve uses a slower forward stroke and a more
+    // open face. The second bounce is entirely up to flight and friction.
+    const double touch = std::clamp((-depth - .54)/.34, 0., 1.)
+                       * std::clamp((.40 - c.service.power)/.23, 0., 1.);
+    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
+    const double top = std::max(0., c.service.spin);
+    const double speed = drive + touch*(2.2 + 1.2*cut*(1-cut) - .30*top - drive);
     const double brush = c.service.spin - 2*cut;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
@@ -106,7 +112,8 @@ void service_pose(const Components& c, Snapshot& s) {
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
-    const double pitch = (-.14 + .08*cut)*u;
+    const double face = -.14 + .08*cut;
+    const double pitch = (face + touch*(.06 - .19*cut - .01*top - face))*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);

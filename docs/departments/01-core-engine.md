@@ -556,3 +556,21 @@ were 0.575 / 0.705 m. Both builds now report 0.833 / 0.847 m across
 returned to zero error on 2,400 frames. QA grip passed all widths.
 Space served at 177, point 704. Next, blend a light short service
 into the regular drive and check both bounces on the receiving end.
+
+## Service cycle 10 — a genuine short touch
+
+No double bounces occurred in the 1,050-service matrix on the frozen
+engine. Sweep 17,388 combinations of forward travel, pitch, brush and
+aim. Blend a slower drive and face angle on the lightest short serves.
+The ball solver owns all flight, friction, rebound and spin.
+
+70/70 mirrored short deliveries bounced twice on the receiving end
+when continued without a receiver, compared with 0/70 equally light
+deep serves. The 1,050 matrix included 35 such deliveries and 1,050
+CPU contacts. All 45 paired spin commands reversed. The unchanged
+release view and three extra short command traces across the same
+three widths had zero hand-grip misses. Minimum sampled hand height
+over the table in the short traces was 0.839 m. Native and WASM agreed
+on 2,400 frames and 26 events with zero error. Space served at 161 and
+the point ended at 688. A separate 945-case movement sweep found
+132 short-service faults, 128 after backing away. Check the stance.
