@@ -12,7 +12,7 @@ Default broadcast coverage uses the sideline at aspect ≥1.35 and a
 down-table mount on narrower displays. At launch, `?camera=court`
 forces the down-table mount and `?camera=player` follows player 0.
 Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
-eligible 132 ticks after a score and cancelled on restart.
+eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
 
 To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
 structuredClone)` and `record(state.tick / HZ, state)`. Stop recording before
@@ -161,3 +161,17 @@ requires >0.15 NDC horizontal separation of the ball and blade centres
 at setup and at least 8% headroom for a 1.75 m receiver. 25 tests and
 the branch build passed. Next, test a full point and tune reaction cuts
 to the actual duration of the break.
+
+## Iteration 11 · Point pacing
+
+A direct WASM serve produced a point at tick 408 and returned to ready
+at 648. A 132-tick hold left only 0.45 s for the ordinary winner insert.
+Reduced the hold to 48 ticks for points, preserving 132 ticks for game
+and match breaks. The same one-second break allows 0.8 s of coverage.
+Stepped the integrated Chromium app at 640×360 from a keyboard serve.
+The programme stayed wide through the score at tick 438, showed the
+winner and paddle at ticks 485 and 579 and returned to the master by
+tick 673. The score graphic stayed clear of the winner's face. Branch
+build and 27 tests passed. The separate automatic entry test on the
+previous version timed out under concurrent software rendering.
+Next, check replay history continuity at serve reset and score changes.
