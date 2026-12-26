@@ -101,3 +101,34 @@ export function onsetWash(seed: number) {
   for (let i = 0; i < 1000; ++i) data[i] += (1 - i / 1000) * (data[i + data.length - 1000] - data[i])
   return data.subarray(0, data.length - 1000)
 }
+
+// A point can arrive before the full reactions. Model a smaller cluster
+// of nearby claps at 8 kHz so the player still hears the scoring event.
+export function earlyClaps(seed: number) {
+  const data = onsetWash(seed)
+  const random = noise(seed + 911)
+  for (let person = 0; person < 18; person++) {
+    const period = 1920 + random() * 390
+    const strength = 0.32 + 0.07 * random()
+    for (let t = 1590 + 920 * random(); t < data.length - 256; t += period + 160 * random()) {
+      const start = Math.round(t)
+      let body = 0
+      let level = strength
+      for (let i = start; i < start + 256; ++i) {
+        const sample = random()
+        body += 0.43 * (sample - body)
+        data[i] += level * (sample - body)
+        level *= 0.984
+      }
+    }
+  }
+  let power = 0, peak = 0
+  for (let i = 0; i < data.length; ++i) {
+    data[i] *= Math.min(1, i / 1350, (data.length - 1 - i) / 3550)
+    peak = Math.max(peak, Math.abs(data[i]))
+    power += data[i] ** 2
+  }
+  const scale = Math.max(peak, Math.sqrt(power / data.length) / 0.094)
+  for (let i = 0; i < data.length; ++i) data[i] /= scale
+  return data
+}

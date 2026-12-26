@@ -84,3 +84,14 @@ full venue at 14.94 s with no gaps in measured playback. All 54 checks,
 build and the delayed transition test passed. An earlier point can still
 lose its reaction. A 550 ms score followed by 2.5 s installation stayed
 at −48.19 dBFS with zero active voices. Next protect such scores.
+
+## 8 · Early score
+
+The 450 ms pending queue could silently discard a point, even after
+the temporary audience was audible. Generate a compact stereo response
+when no cached reaction exists. The delayed 550 ms score now scheduled
+one voice, with −35.97 dBFS during reaction and −47.39 dBFS later. No
+duplicate followed installation. A production point with both response
+and fallback delivery held scheduled one 1052 ms reaction with a 152 ms
+lead. All 55 checks and build passed. Median first response generation
+on five fresh pages was 30.9 ms. Next reduce work on the scoring frame.

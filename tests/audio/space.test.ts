@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { onsetWash, prepareSpace, renderSpace, type Space } from '../../src/audio/space'
+import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from '../../src/audio/space'
 
 it('can cancel a blocked-worker fallback and reproduce the offline venue in slices', async () => {
   let cancelled = false
@@ -88,5 +88,17 @@ it('keeps the blocked-worker wash near the regular audience level and closes the
     expect(Math.sqrt(power)).toBeGreaterThan(0.075)
     expect(Math.sqrt(power)).toBeLessThan(0.13)
     expect(Math.abs(data[0] - data.at(-1)!)).toBeLessThan(2 * Math.sqrt(power))
+  }
+})
+
+it('bounds provisional reaction envelopes until the full hall arrives', () => {
+  for (const seed of [3659, 3923, 7891, 8155]) {
+    const data = earlyClaps(seed)
+    const rms = Math.sqrt(data.reduce((s, v) => s + v * v, 0) / data.length)
+    expect(data.every(v => Math.abs(v) <= 1)).toBe(true)
+    expect(data[0]).toBeCloseTo(0)
+    expect(data[data.length - 1]).toBeCloseTo(0)
+    expect(rms).toBeGreaterThan(0.072)
+    expect(rms).toBeLessThan(0.105)
   }
 })

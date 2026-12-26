@@ -1,6 +1,6 @@
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
-import { onsetWash, prepareSpace, renderSpace, type Space } from './space'
+import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -105,8 +105,6 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   let cancelFallback: (() => void) | undefined
   let starter: { source: AudioBufferSourceNode, gain: GainNode, started: number } | undefined
   let ready = false
-  let pending: Sound | undefined
-  let expires = 0
   function install(space: Space) {
     stopWorker()
     if (disposed || ready) return
@@ -143,8 +141,6 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     drift.start()
     bed.start()
     ready = true
-    if (pending && ctx.currentTime < expires) play(pending)
-    pending = undefined
   }
 
   function fallback() {
@@ -200,6 +196,16 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232
+    // The full bank will replace this key on installation. An already
+    // playing source retains its own buffer and will not fire twice.
+    if (cue === 'applause') {
+      const left = earlyClaps(seed)
+      const response = ctx.createBuffer(2, left.length, 8000)
+      response.getChannelData(0).set(left)
+      response.getChannelData(1).set(earlyClaps(seed + 264))
+      buffers.set(key, response)
+      return response
+    }
     const sound = stereo(ctx, synthesize(cue, seed, hard))
     buffers.set(key, sound)
     return sound
@@ -251,11 +257,6 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function play(sound: Sound) {
     if (disposed) return
     const { cue, tick, rate, pan, gain } = sound
-    if (cue === 'applause' && !ready) {
-      pending = sound
-      expires = ctx.currentTime + 0.45
-      return
-    }
     if (voices.size >= MAX_VOICES) {
       const [oldest, release] = voices.entries().next().value!
       oldest.stop()
@@ -330,12 +331,10 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   // A fast restart can put the next toss under the previous applause.
   // Fade only existing reactions. New scoring events keep their full level.
   function hush() {
-    pending = undefined
     for (const fader of reactions) fader.gain.setTargetAtTime(0, ctx.currentTime, 0.115)
   }
 
   function stopVoices() {
-    pending = undefined
     for (const [source, release] of voices) {
       source.stop()
       release()
