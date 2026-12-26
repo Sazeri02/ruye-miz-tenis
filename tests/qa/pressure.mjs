@@ -8,11 +8,21 @@ const { default: init } = await import(pathToFileURL('dist/wasm/studio.mjs'))
 const game = await init()
 assert.equal(game._tt_hz(), 240)
 assert.equal(game._tt_engine_features() & 31, 31)
+const fields = ['tick', 'phase', 'server', 'score0', 'score1', 'games0', 'games1',
+  ...['ball', 'velocity', 'spin'].flatMap(k => [...'xyz'].map(axis => k + '.' + axis)),
+  ...[0, 1].flatMap(side => ['position', 'paddle', 'rotation'].flatMap(k =>
+    [...(k === 'rotation' ? 'xyzw' : 'xyz')].map(axis => side + '.' + k + '.' + axis)))]
+const eventFields = ['tick', 'kind', 'side', 'x', 'y', 'z', 'speed']
+function field(j) {
+  if (j < fields.length) return fields[j]
+  const i = j - fields.length
+  return 'event[' + Math.floor(i / 7) + '].' + eventFields[i % 7]
+}
 const [program, ...cases] = process.argv.slice(2)
 assert.ok(program && cases.length, 'Use bash tests/qa/pressure.sh [seed:skill ...]')
 
 function play(seed, skill) {
-  const run = spawnSync(program, [String(seed), String(skill)], { maxBuffer: 64 * 1024 * 1024 })
+  const run = spawnSync(program, [String(seed), String(skill)], { maxBuffer: 96 * 1024 * 1024 })
   assert.ifError(run.error)
   assert.ok([0, 1].includes(run.status), 'pilot failed to generate commands')
   if (run.stderr.length) process.stderr.write(run.stderr)
@@ -20,8 +30,8 @@ function play(seed, skill) {
   const data = new Float64Array(run.stdout.buffer, run.stdout.byteOffset, run.stdout.length / 8)
   const report = { seed, skill, native: run.status, steps: 0, events: 0, peak: 0 }
   game._tt_reset(seed)
-  for (let i = 0; i < data.length; i += 25 + 7 * data[i + 24]) {
-    assert.ok(data.length - i >= 25, 'truncated row')
+  for (let i = 0; i < data.length; i += 45 + 7 * data[i + 44]) {
+    assert.ok(data.length - i >= 45, 'truncated row')
     ++report.steps
     const p = game._tt_step(...data.subarray(i, i + 8)) / 8
     assert.ok(Number.isInteger(p) && p > 0)
@@ -37,18 +47,23 @@ function play(seed, skill) {
       })
       break
     }
-    const count = data[i + 24]
+    const count = data[i + 44]
     assert.ok(Number.isInteger(count) && count >= 0 && count <= 16)
-    assert.ok(data.length - i >= 25 + 7 * count, 'truncated event')
+    assert.ok(data.length - i >= 45 + 7 * count, 'truncated event')
     assert.equal(game.HEAPF64[p + 38], count, 'event count at ' + report.tick)
+    for (const offset of [24, 34]) {
+      const q = game.HEAPF64
+      const norm = Math.hypot(q[p + offset], q[p + offset + 1], q[p + offset + 2], q[p + offset + 3])
+      if (Math.abs(norm - 1) > 1e-5) assert.fail('invalid paddle orientation at tick ' + report.tick)
+    }
     report.events += count
-    for (let j = 0; j < 16 + 7 * count; ++j) {
-      const physical = j >= 7 && (j < 16 || (j - 16) % 7 >= 3)
-      const actual = game.HEAPF64[p + (j < 16 ? 2 + j : 39 + j - 16)]
-      const expected = data[i + (j < 16 ? 8 + j : 25 + j - 16)]
+    for (let j = 0; j < 36 + 7 * count; ++j) {
+      const physical = j >= 7 && (j < 36 || (j - 36) % 7 >= 3)
+      const actual = game.HEAPF64[p + (j < 36 ? 2 + j : 39 + j - 36)]
+      const expected = data[i + (j < 36 ? 8 + j : 45 + j - 36)]
       const diff = Math.abs(actual - expected)
       if (!(diff <= (physical ? 1e-8 * Math.max(1, Math.abs(expected)) : 0))) {
-        assert.fail('seed ' + seed + ' at tick ' + report.tick + ' field ' + j +
+        assert.fail('seed ' + seed + ' at tick ' + report.tick + ' field ' + field(j) +
           ' native=' + expected + ' wasm=' + actual)
       }
       report.peak = Math.max(diff, report.peak)

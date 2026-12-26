@@ -29,9 +29,18 @@ int main(int argc, char** argv) {
             c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, double(c.swing), double(c.serve),
             double(s.tick), double(s.phase), double(s.server), double(s.score[0]), double(s.score[1]),
             double(s.games[0]), double(s.games[1]), b.position.x, b.position.y, b.position.z,
-            b.velocity.x, b.velocity.y, b.velocity.z, b.spin.x, b.spin.y, b.spin.z, double(events.count)
+            b.velocity.x, b.velocity.y, b.velocity.z, b.spin.x, b.spin.y, b.spin.z
         };
         if (!write(row)) return 2;
+        for (const auto& player : s.players) {
+            const auto& p = player.position;
+            const auto& g = player.paddle;
+            const auto& q = player.rotation;
+            const double pose[]{p.x, p.y, p.z, g.x, g.y, g.z, q.x, q.y, q.z, q.w};
+            if (!write(pose)) return 2;
+        }
+        const double count[]{double(events.count)};
+        if (!write(count)) return 2;
         if (!accepted) {
             std::fprintf(stderr, "seed %u skill %d rejected tick %u\n", seed, skill, s.tick + 1);
             return 1;

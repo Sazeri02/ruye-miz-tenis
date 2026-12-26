@@ -347,3 +347,7 @@ The 2,400-frame parity test passed on an integration candidate that rejected nat
 ### 2 · Compare ball, match and event data in the same replay
 
 At `193185b`, feeding a release built without the updated biomechanics the newer native commands passed for club seed 133. Both ended at tick 59,010. Compare every score, server, phase and ordered event, plus position, velocity and spin with 1e-8 absolute or relative tolerance. The mixed builds now diverge at 3,359 on ball X. Matching native and WASM on 956c56e agreed exactly across 606,092 steps and 6,619 events. Next locate the player movement that precedes the ball divergence.
+
+### 3 · Catch a pose mismatch before contact
+
+The ball-only comparison at `da512d7` could pass while the paddle was already moving on a different path. Extend the trace with both body positions, both paddle centres and both rotations. Check unit quaternions and name each differing field. Mixing the builds on seed 133 exposed player 1 paddle X at tick 3,342, 17 ticks earlier, at 0.1119182 versus 0.1116574 m. The matching 956c56e build retained zero peak difference over the eight cases. The expanded reader used 212,588 KiB peak RSS in a local Linux run. Next avoid buffering the entire match.
