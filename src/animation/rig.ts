@@ -478,6 +478,15 @@ export class PlayerRig {
     const gap = Math.max(0, 0.35 - target.distanceTo(crown))
     target.x -= gap
     target.y -= gap * 0.4
+    // As the chest comes forward the free shoulder catches up to
+    // the guiding hand. Let that hand lead the shoulder slightly
+    // farther out and down, before blending the prescribed toss.
+    const shoulder = this.#shoulder.copy(this.leftArm.top.position).applyQuaternion(q).add(chest)
+    const foldIn = Math.max(0, Math.min(1, (0.29 - shoulder.distanceTo(target)) / 0.18))
+    const extend = foldIn * foldIn * (3 - 2 * foldIn)
+    target.x -= 0.105 * extend
+    target.y -= 0.045 * extend
+    target.z -= 0.04 * extend
     // The engine emits serve on toss release. The free hand starts beneath
     // the ball, rises briefly from the release point, then clears the line.
     const holding = state.server === this.side && state.phase === 'ready'
