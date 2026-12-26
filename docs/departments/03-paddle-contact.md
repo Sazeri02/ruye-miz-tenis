@@ -534,3 +534,11 @@ fourth-order remainder and found a safe separating interval. All tests
 in the group now classify correctly on both targets. Worst time
 error was still 124 ns. Serve 161 led to point 685. Next, refine that
 timing after confirming the crossing.
+
+### Return cycle 5 · Shallow timing
+
+The penetration threshold that rules out tangent touches delayed
+very slow contacts. Added up to three safeguarded Newton steps for
+confirmed impacts closing below 1 mm/s. Peak error fell to 0.109 ns
+without extra events on either target. Serve 161 led to point 685.
+Next, check the cost of tilted grazing queries.

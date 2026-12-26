@@ -462,8 +462,21 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
                   start*(a+start*(b-c*start)))>1e-12)) return {};
         }
     }
-    if (path.search(start,seconds,32,sample))
+    if (path.search(start,seconds,32,sample)) {
+        // Penetration of 1e-13 m avoids impulses on tangent paths.
+        // At very low closing speeds it can bias the reported time.
+        // Only refine confirmed crossings, never manufacture a new one.
+        if (sample.rate > -.001) {
+            for (int i=0; i<3 && sample.gap < -1e-15; ++i) {
+                const double t = sample.t-sample.gap/sample.rate;
+                if (!(t>start && t<sample.t)) break;
+                const auto next = path.sample(t);
+                if (next.rate>=-1e-8 || std::abs(next.gap)>=-sample.gap) break;
+                sample = next;
+            }
+        }
         return resolve(path,sample);
+    }
     return {};
 }
 

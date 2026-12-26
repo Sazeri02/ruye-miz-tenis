@@ -27,5 +27,5 @@ int check(double minimum, double span, double tolerance) {
 }
 
 int main() {
-    return check(.22,.8,2e-9) || check(.03,.19,2e-7);
+    return check(.22,.8,2e-9) || check(.03,.19,2e-9);
 }
