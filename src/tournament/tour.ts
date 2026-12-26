@@ -99,13 +99,20 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
   // Only that exact attempt can be acknowledged without writing again.
   let unconfirmed: string | undefined
 
+  function changed() {
+    // Once a different writer is observed, require a fresh explicit read
+    // even if the slot is later restored to its previous bytes.
+    previous = canonical = unconfirmed = undefined
+    return 'conflict' as const
+  }
+
   function commit(tour: Tour, replace: boolean): 'saved' | 'conflict' | 'unavailable' {
     try {
       if (previous === undefined) return 'conflict'
       const current = storage.getItem(key)
       const data = tour.save()
       if (current !== previous) {
-        if (unconfirmed !== data || current !== data) return 'conflict'
+        if (unconfirmed !== data || current !== data) return changed()
         previous = canonical = data
         unconfirmed = undefined
         return 'saved'
@@ -118,7 +125,7 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
         try { storage.setItem(key, data) } catch { /* verify below */ }
         const observed = storage.getItem(key)
         unconfirmed = undefined
-        if (observed !== data) return observed === previous ? 'unavailable' : 'conflict'
+        if (observed !== data) return observed === previous ? 'unavailable' : changed()
       }
       previous = canonical = data
       return 'saved'

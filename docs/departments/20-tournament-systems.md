@@ -157,6 +157,11 @@ Add `--career` to the browser entry probe to exercise real career launch, reset 
 69. A successful write followed by a denied confirmation read produced a false second-writer conflict on retry. Remember only the unconfirmed payload and accept its exact bytes after access returns. A changed slot remains protected. Chromium reported an unavailable save, retried without a duplicate write, and resumed after reload. Build and 82 tests passed. Next, test a lost acknowledgement during explicit replacement of a completed season.
 70. An unconfirmed replacement of a finished circuit left a new edition on disk but no way to retry from the old final. Retain the explicit replacement until readback confirms it. During native Chromium play, the 21-result final stayed available, retry confirmed Mina’s edition without a second write, and the career journal still restored its 0–3 card. Build and 83 tests passed. Next, verify an adapter that commits a write but throws before returning.
 71. A storage adapter can persist bytes and throw from a post-write listener. Previously such a save was marked unavailable. Verify readback even when the write call reports an error. Chromium confirmed one write, normal launch and byte-identical reload, with 84 tests and build passing. Next, check that a different write racing confirmation always protects the other tab and keeps a local retry from overwriting it.
+72. A previously seen slot could be written again after observing a conflict if the old bytes reappeared. Invalidate the read until a fresh load. The stale overwrite regression now fails closed. In production Chromium the competing edition was preserved, the conflict dialog requested reload, and reload read the other edition. Build and 85 tests passed. Next, retest the production save cases on the merged Career host.
+
+## Production storage checks
+
+After `npm run release`, run `node tests/tournament/persistence.mjs` for a dropped write. Repeat with `--unconfirmed` for a temporary read failure, `--committed` for an exception after a successful write and `--competing` for another writer. Each uses the actual pause menu and checks reload behavior against the stored transcript.
 
 ## Host sequence
 

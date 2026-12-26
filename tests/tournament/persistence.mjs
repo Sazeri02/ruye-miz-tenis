@@ -17,7 +17,8 @@ try {
   const key = 'rmt.tournament.v1'
   const unconfirmed = process.argv.includes('--unconfirmed')
   const committed = process.argv.includes('--committed')
-  await page.addInitScript(({ key, unconfirmed, committed }) => {
+  const competing = process.argv.includes('--competing')
+  await page.addInitScript(({ key, unconfirmed, committed, competing }) => {
     const write = Storage.prototype.setItem
     const read = Storage.prototype.getItem
     let miss = false
@@ -31,6 +32,14 @@ try {
     window.attempts = 0
     Storage.prototype.setItem = function (name, value) {
       if (name === key && ++window.attempts === 1) {
+        if (competing) {
+          // A second tab creates a different edition during confirmation.
+          write.call(this, name, value)
+          const other = JSON.parse(value)
+          other.startsAt += 1
+          window.competingSlot = JSON.stringify(other)
+          return write.call(this, name, window.competingSlot)
+        }
         if (committed) {
           write.call(this, name, value)
           throw Error('Post-write listener failed')
@@ -40,7 +49,7 @@ try {
       }
       write.call(this, name, value)
     }
-  }, { key, unconfirmed, committed })
+  }, { key, unconfirmed, committed, competing })
   const button = name => page.getByRole('button', { name, exact: true })
   const saved = () => page.evaluate(key => localStorage.getItem(key), key)
   const menu = async () => {
@@ -53,7 +62,14 @@ try {
   await button('Start circuit').click()
   await page.waitForFunction(() => window.attempts > 0)
   const previous = await saved()
-  if (committed) {
+  if (competing) {
+    assert.equal(previous, await page.evaluate(() => window.competingSlot))
+    assert.match(await page.getByRole('alert').innerText(), /another tab/)
+    assert.equal(await button('Retry save').count(), 0)
+    assert.equal(await button('Resume circuit').count(), 0)
+    assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'competing.png' })
+  } else if (committed) {
     await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
     assert.equal(await button('Retry save').count(), 0)
   } else {
@@ -68,7 +84,7 @@ try {
   const checkpoint = await saved()
   assert.deepEqual(JSON.parse(checkpoint).events, [[]])
   if (previous) assert.equal(previous, checkpoint)
-  assert.equal(await page.evaluate(() => window.attempts), unconfirmed || committed ? 1 : 2)
+  assert.equal(await page.evaluate(() => window.attempts), unconfirmed || committed || competing ? 1 : 2)
   await page.reload()
   await menu()
   await button('Resume circuit').click()
@@ -76,7 +92,7 @@ try {
   assert.equal(await saved(), checkpoint)
   assert.equal(await page.evaluate(() => window.attempts), 0)
   assert.deepEqual(errors, [])
-  console.log(committed ? 'Post-write error' : unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'verified save and reload passed')
+  console.log(competing ? 'Competing edition' : committed ? 'Post-write error' : unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'verified save and reload passed')
 } finally {
   await browser?.close()
   await server.close()

@@ -212,3 +212,29 @@ test('a storage adapter reporting an error after commit can prove success by exa
   expect(writes).toBe(1)
   expect(slot.awaitingConfirmation).toBe(false)
 })
+
+test('a competing write during readback invalidates the writer even if old bytes reappear', () => {
+  const first = new Tour('p1', field(8), spec.startsAt, 5)
+  const other = new Tour('p2', field(8), spec.startsAt, 5)
+  const original = first.save()
+  let raw = original
+  let writes = 0
+  const slot = tourSlot({
+    getItem: () => raw,
+    setItem(_key, value) {
+      writes++
+      raw = writes === 1 ? other.save() : value
+    },
+  })
+  expect(slot.read().status).toBe('loaded')
+  first.current.record(result(first.current.next[0], 5))
+  expect(slot.write(first)).toBe('conflict')
+  expect(raw).toBe(other.save())
+  raw = original
+  expect(slot.write(first)).toBe('conflict')
+  expect(slot.replace(first)).toBe('conflict')
+  expect(writes).toBe(1)
+  expect(slot.read().status).toBe('loaded')
+  expect(slot.write(first)).toBe('saved')
+  expect(raw).toBe(first.save())
+})
