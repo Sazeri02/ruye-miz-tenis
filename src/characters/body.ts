@@ -497,7 +497,7 @@ function gripHand(surface: Surface, k: Kit) {
     0.02 + z / 1000,
   ]
   const joint = 'rightHand'
-  const tip = new Color(k.tone).multiply(new Color(0xffede3))
+
   // One continuous section through the thenar and hypothenar pads.
   // y, centre x/z and radii in the handle frame, in millimetres.
   const palm = [
@@ -573,10 +573,10 @@ function gripHand(surface: Surface, k: Kit) {
       point(-28, 32, 12),
       point(-16, 42, 18),
       point(7, 52, 18),
-      point(27, 59, 17),
-      point(45, 66, 16),
-      point(49, 67, 16),
-      point(51, 68, 16),
+      point(29, 65, 15.3),
+      point(43, 72, 13.2),
+      point(48, 73, 13.1),
+      point(51, 74, 13),
     ],
     [0.016, 0.013, 0.011, 0.01, 0.009, 0.007, 0.005, 0.0002],
     joint,
@@ -584,20 +584,40 @@ function gripHand(surface: Surface, k: Kit) {
     10,
   )
   surface.closeTop(10)
-  surface.cord(
+  const thumb = surface.cord(
     [
-      point(-32, -4, -17),
-      point(-21, 10, -26),
-      point(-9, 27, -23),
-      point(4, 41, -19),
-      point(10, 52, -17),
-      point(11, 57, -16),
+      point(-32, -5, -11),
+      point(-27, 6, -18),
+      point(-18, 15, -24),
+      point(-8, 27, -24.8),
+      point(1, 38, -22.4),
+      point(10, 48, -19.5),
+      point(17, 55, -14.8),
+      point(21, 58, -12.7),
+      point(23, 59, -12),
     ],
-    [0.019, 0.018, 0.014, 0.011, 0.009, 0.0002],
+    [0.012, 0.014, 0.0155, 0.0135, 0.012, 0.0105, 0.009, 0.0065, 0.0003],
     joint,
     k.tone,
     10,
   )
   surface.closeTop(10)
-  surface.oval(point(7, 47, -26), [0.006, 0.008, 0.002], joint, tip, 8)
+  const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.41)
+  surface.grid(
+    6,
+    6,
+    (u, v) => {
+      const offset = (2 * u - 1) * Math.sqrt(1 - (2 * v - 1) ** 6)
+      return [
+        thumb(
+          5.22 + 1.68 * v,
+          0.5 + 0.095 * offset,
+          0.00024 + 0.00028 * (1 - offset ** 2) * Math.sin(Math.PI * v),
+        ),
+        joint,
+        nail,
+      ]
+    },
+    false,
+  )
 }

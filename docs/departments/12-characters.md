@@ -449,3 +449,11 @@ requires multiples of four for both tick numbers.
    mesh. Inspected the three exposed plates in Chromium at 115° and
    73° on service and return. The thumb still has a rounded marker
    and a visible root seam. Next, fit the thumb against the paddle.
+4. Sampled grip geometry left the thumb and index pads 4.05 and
+   2.60 mm off the rubber respectively, and part of the thumb nearly
+   2 mm inside the handle. Rebuilt the thumb with eight sections and
+   a conforming nail. Bent the index farther up the blade. Both pads
+   now have measured clearances below 0.66 mm against the two faces
+   and sampled handle penetration under 0.21 mm. Checked front and back
+   in Chromium at centre 508 and opening 44. Next, test between vertices
+   and clean the remaining hard crease at the base of the thumb.

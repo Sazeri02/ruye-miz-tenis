@@ -148,3 +148,26 @@ it('fits three curved nail plates within a millimetre of the finger skin', () =>
   expect(max).toBeLessThan(1)
   player.dispose()
 })
+
+it('rests the thumb and index pads on opposite sides of the blade', () => {
+  const player = createAthlete(0)
+  const parts = patches(player)
+  for (const sign of [-1, 1]) {
+    const digit = parts.find(
+      (g) =>
+        g.some((v) => v.y > 54 && sign * v.z > 8) && g.some((v) => v.x < -12),
+    )!
+    expect(digit).toBeDefined()
+    const face = digit.filter(
+      (v) => (v.x / 74.8) ** 2 + ((v.y - 130) / 78.8) ** 2 <= 1,
+    )
+    const gap = Math.min(...face.map((v) => sign * v.z - 6))
+    const contact = Math.min(...digit.map(clearance))
+    console.info('rubber', sign, face.length, gap, contact)
+    expect.soft(face.length).toBeGreaterThan(5)
+    expect.soft(gap).toBeGreaterThan(-0.2)
+    expect.soft(gap).toBeLessThan(1)
+    expect.soft(contact).toBeGreaterThan(-0.5)
+  }
+  player.dispose()
+})
