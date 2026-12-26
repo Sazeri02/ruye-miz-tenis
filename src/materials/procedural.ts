@@ -146,10 +146,14 @@ function paintBallRow(color: Uint8Array, relief: Uint8Array, width: number, y: n
 }
 
 /** Yields between short row groups, before creating any Three resources. */
-export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
+export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number],
+                             projected = false, existingRelief?: DataTexture | null) {
+  // UV-free athletes need only the slope/roughness texture. A subsequent
+  // UV request can fill the colour map without replacing a live relief map.
+  const reliefOnly = kind === 'skin' && projected;
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
-  const color = new Uint8Array(width * size * 4);
+  const color = new Uint8Array(reliefOnly ? 0 : width * size * 4);
   const slopes = kind === 'skin' && size >= 128;
   const channels = slopes ? 4 : 2;
   // Each column shares a longitude and each row a latitude. The field
@@ -160,7 +164,7 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   } : null;
   const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
   const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
-  const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
+  const relief = kind === 'eye' ? null : new Uint8Array(existingRelief ? 0 : width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
@@ -181,7 +185,6 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
     }
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;
-      color[i + 3] = 255;
       const grain = noise(x, y, seed) - 0.5;
       const patch = patchAt!(u, v) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
@@ -249,16 +252,20 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           rough = 0.92 + 0.08 * grain + 0.05 * patch;
           break;
       }
-      color[i] = byte(value + warmth);
-      color[i + 1] = byte(value);
-      color[i + 2] = byte(value - warmth);
+      if (!reliefOnly) {
+        color[i] = byte(value + warmth);
+        color[i + 1] = byte(value);
+        color[i + 2] = byte(value - warmth);
+        color[i + 3] = 255;
+      }
+      if (existingRelief) continue;
       // Three samples red for height and green for perceptual roughness.
       const offset = (y * width + x) * channels;
       relief[offset] = byte(255 * (height + 0.5));
       relief[offset + 1] = byte(255 * rough);
     }
   }
-  if (slopes && relief) {
+  if (slopes && relief && !existingRelief) {
     // Store wrapped central height differences in BA. Unlike a derivative
     // across screen quads, the same skin point keeps the same normal in motion.
     for (let y = 0; y < size; y++) {
@@ -277,7 +284,9 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
       }
     }
   }
-  const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
-  map.colorSpace = SRGBColorSpace;
-  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, slopes ? RGBAFormat : RGFormat) };
+  const map = reliefOnly ? null : texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
+  if (map) map.colorSpace = SRGBColorSpace;
+  const packed = existingRelief ?? (relief && texture(kind + '/relief', relief, width, size, repeat,
+    slopes ? RGBAFormat : RGFormat));
+  return { map, relief: packed };
 }

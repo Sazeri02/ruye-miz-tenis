@@ -82,7 +82,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
   const materials = new Map<string, MeshStandardMaterial>();
   type Bake = ReturnType<typeof bakeSurface>;
   const jobs = new Map<Surface, Bake>();
-  const textures = new Map<Surface, { map: DataTexture; relief: DataTexture | null }>();
+  const textures = new Map<Surface, { map: DataTexture | null; relief: DataTexture | null }>();
   let disposed = false;
   const moisture = { value: 0 };
 
@@ -99,14 +99,15 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
 
   // A synchronous request can finish a partially prepared job. Only completed
   // maps reach meshes, so an early render never samples uninitialized rows.
-  function advance(kind: Surface, deadline: number): boolean {
-    if (!textured(kind) || textures.has(kind)) return true;
+  function advance(kind: Surface, deadline: number, projected = false): boolean {
+    const cached = textures.get(kind);
+    if (!textured(kind) || (cached && (projected || cached.map))) return true;
     let job = jobs.get(kind);
     if (!job) {
       const size = kind === 'eye' || kind === 'ball'
         ? { low: 64, medium: 128, high: 256 }[quality]
         : quality === 'high' ? 128 : 64;
-      job = bakeSurface(kind, size, seed, recipes[kind].repeat);
+      job = bakeSurface(kind, size, seed, recipes[kind].repeat, projected, cached?.relief);
       jobs.set(kind, job);
     }
     do {
@@ -152,7 +153,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
     } else if (!uv && kind === 'skin' && quality === 'high') {
-      advance(kind, Infinity);
+      advance(kind, Infinity, true);
       material.bumpMap = textures.get(kind)!.relief;
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
@@ -198,7 +199,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     disposed = true;
     for (const material of materials.values()) material.dispose();
     for (const { map, relief } of textures.values()) {
-      map.dispose();
+      map?.dispose();
       relief?.dispose();
     }
     materials.clear();

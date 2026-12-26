@@ -377,3 +377,41 @@ it('encodes wrapped pore slopes without introducing a texture border', () => {
   }
   lib.dispose();
 });
+
+it('allocates only the projected skin relief until the first UV request', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const release = vi.spyOn(DataTexture.prototype, 'dispose');
+  try {
+    const face = lib.instantiate('skin', { uv: false });
+    const hand = lib.instantiate('skin', { uv: false });
+    expect(hand.bumpMap).toBe(face.bumpMap);
+    expect((face.bumpMap as DataTexture).image.data.byteLength).toBe(65536);
+    face.dispose();
+    hand.dispose();
+    lib.dispose();
+    expect(release).toHaveBeenCalledTimes(1);
+  } finally {
+    release.mockRestore();
+  }
+});
+
+it('upgrades projected skin to UV skin without changing the live relief', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const reference = createMaterialLibrary({ quality: 'high' });
+  const face = lib.instantiate('skin', { uv: false });
+  const release = vi.spyOn(face.bumpMap!, 'dispose');
+  lib.prepare(['skin'], 0.001);
+  const sleeve = lib.get('skin');
+  expect(sleeve.bumpMap).toBe(face.bumpMap);
+  expect(sleeve.roughnessMap).toBe(face.bumpMap);
+  const expected = reference.get('skin');
+  for (const map of ['map', 'bumpMap'] as const) {
+    const current = (sleeve[map] as DataTexture).image;
+    expect(current.data).toEqual((expected[map] as DataTexture).image.data);
+  }
+  expect(release).not.toHaveBeenCalled();
+  lib.dispose();
+  expect(release).toHaveBeenCalledTimes(1);
+  face.dispose();
+  reference.dispose();
+});
