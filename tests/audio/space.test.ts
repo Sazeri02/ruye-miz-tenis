@@ -102,3 +102,19 @@ it('bounds provisional reaction envelopes until the full hall arrives', () => {
     expect(rms).toBeLessThan(0.105)
   }
 })
+
+it('borrows the startup bed without editing the playing buffer', () => {
+  for (const source of [2039, 2971]) {
+    const wash = onsetWash(source)
+    const before = wash.slice()
+    for (const seed of [3659, 3923, 7891, 8155]) {
+      const reaction = earlyClaps(seed, wash)
+      expect(reaction.every(v => Math.abs(v) <= 1)).toBe(true)
+      const energy = reaction.reduce((sum, v) => sum + v * v, 0)
+      const rms = Math.sqrt(energy / reaction.length)
+      expect(rms).toBeGreaterThan(0.07)
+      expect(rms).toBeLessThan(0.115)
+      expect(wash.every((v, i) => v === before[i])).toBe(true)
+    }
+  }
+})

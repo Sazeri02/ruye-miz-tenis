@@ -104,17 +104,19 @@ export function onsetWash(seed: number) {
 
 // A point can arrive before the full reactions. Model a smaller cluster
 // of nearby claps at 8 kHz so the player still hears the scoring event.
-export function earlyClaps(seed: number) {
-  const data = onsetWash(seed)
+export function earlyClaps(seed: number, wash?: Float32Array) {
+  // Reuse a copy of the low band when the fallback is already playing.
+  // Reverse its time order to avoid reinforcing the concurrent loop.
+  const data = wash ? wash.slice().reverse() : onsetWash(seed)
   const random = noise(seed + 911)
   for (let person = 0; person < 18; person++) {
     const period = 1920 + random() * 390
     const strength = 0.32 + 0.07 * random()
-    for (let t = 1590 + 920 * random(); t < data.length - 256; t += period + 160 * random()) {
+    for (let t = 1730 + 1200 * random(); t < data.length - 136; t += period + 160 * random()) {
       const start = Math.round(t)
       let body = 0
       let level = strength
-      for (let i = start; i < start + 256; ++i) {
+      for (let i = start; i < start + 136; ++i) {
         const sample = random()
         body += 0.43 * (sample - body)
         data[i] += level * (sample - body)
@@ -122,13 +124,7 @@ export function earlyClaps(seed: number) {
       }
     }
   }
-  let power = 0, peak = 0
-  for (let i = 0; i < data.length; ++i) {
-    data[i] *= Math.min(1, i / 1350, (data.length - 1 - i) / 3550)
-    peak = Math.max(peak, Math.abs(data[i]))
-    power += data[i] ** 2
-  }
-  const scale = Math.max(peak, Math.sqrt(power / data.length) / 0.094)
-  for (let i = 0; i < data.length; ++i) data[i] /= scale
+  for (let i = 0; i < 1350; ++i) data[i] *= i / 1350
+  for (let i = 0; i < 3550; ++i) data[data.length - 1 - i] *= i / 3550
   return data
 }

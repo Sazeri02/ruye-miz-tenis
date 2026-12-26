@@ -199,10 +199,11 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     // The full bank will replace this key on installation. An already
     // playing source retains its own buffer and will not fire twice.
     if (cue === 'applause') {
-      const left = earlyClaps(seed)
+      const wash = starter?.source.buffer
+      const left = earlyClaps(seed, wash?.getChannelData(0))
       const response = ctx.createBuffer(2, left.length, 8000)
       response.getChannelData(0).set(left)
-      response.getChannelData(1).set(earlyClaps(seed + 264))
+      response.getChannelData(1).set(earlyClaps(seed + 264, wash?.getChannelData(1)))
       buffers.set(key, response)
       return response
     }

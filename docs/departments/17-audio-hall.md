@@ -95,3 +95,15 @@ duplicate followed installation. A production point with both response
 and fallback delivery held scheduled one 1052 ms reaction with a 152 ms
 lead. All 55 checks and build passed. Median first response generation
 on five fresh pages was 30.9 ms. Next reduce work on the scoring frame.
+
+## 9 · Compact reaction cost
+
+Reverse a private copy of the playing low band for the compact
+reaction. Limit each pressure burst to 136 samples and taper the ends.
+Across five fresh pages the median first-reaction cost fell from 30.9
+to 15.9 ms, with a worst revised run of 30.7 ms. The 56 checks cover
+both fallback channels, all four seeds and unchanged playing samples.
+The controlled reaction measured −35.67 dBFS. The release point
+scheduled one reaction after the floor at a 152 ms lead. An isolated
+provisional wash had 0.981 repeated-waveform correlation at 1.052 s.
+Next break up the exposed loop during longer waits.
