@@ -1,3 +1,4 @@
+import { bindHead } from './official'
 import { venueFor, type ArenaOptions } from './venue'
 export type { ArenaOptions } from './venue'
 import { ArenaLOD } from './visibility'
@@ -26,8 +27,9 @@ export function createModule(
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
   )
-  makeProduction(parts)
+  const head = makeProduction(parts)
   const root = parts.build()
+  const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
   const animate = bindAudience(root, locks)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
@@ -39,6 +41,7 @@ export function createModule(
     frame(state) {
       const { score } = state
       animate?.(state)
+      watch(state)
       applause?.frame(state)
       updateScore(score[0], score[1])
     },

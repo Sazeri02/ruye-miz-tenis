@@ -1,3 +1,4 @@
+import type { Joint } from './official'
 import { Color, type InstancedMesh } from 'three'
 import type { Parts } from './batches'
 import { boundaries } from './court'
@@ -45,7 +46,7 @@ function cameraPlatform(p: Parts) {
   p.span('alloy', steel, [0.124, deck + 1.026, -2.496], [0.37, deck + 0.984, -2.889], 0.024)
 }
 
-function official(p: Parts) {
+function official(p: Parts, head: Joint[]) {
   const skin = 0x996447,
     suit = 0x222e43
   p.box('lacquer', black, [0, 0.88, 0.19], [0.46, 0.079, 0.386])
@@ -54,16 +55,21 @@ function official(p: Parts) {
   p.solid('round', 'lacquer', black, [0, 0.03, 0.251], [0.479, 0.06, 0.479])
   p.solid('shirt', 'fabric', suit, [0, 1.192, 0.186], [0.431, 0.558, 0.28], [0.081, 0, 0])
   p.solid('limb', 'fabric', skin, [0, 1.478, 0.22], [0.121, 0.139, 0.11])
-  p.solid('head', 'face', skin, [0, 1.607, 0.228], [0.167, 0.231, 0.201], [0.126, 0, 0])
-  p.solid('hair', 'fabric', 0x302726, [0, 1.642, 0.209], [0.198, 0.22, 0.222], [-0.133, 0, 0])
-  p.solid('oval', 'fabric', 0x884f3c, [0, 1.534, 0.323], [0.043, 0.005, 0.014])
-  p.solid('oval', 'fabric', skin, [0, 1.568, 0.332], [0.028, 0.032, 0.038])
+  head.push([
+    'face-head',
+    p.solid('head', 'face', skin, [0, 1.607, 0.228], [0.167, 0.231, 0.201], [0.126, 0, 0]),
+  ])
+  head.push([
+    'fabric-hair',
+    p.solid('hair', 'fabric', 0x302726, [0, 1.642, 0.209], [0.198, 0.22, 0.222], [-0.133, 0, 0]),
+  ])
   p.box('fabric', 0xabb8c1, [0, 1.351, 0.342], [0.068, 0.126, 0.012], [0.15, 0, 0])
   p.box('fabric', cyan, [0, 1.341, 0.35], [0.026, 0.127, 0.011], [0.15, 0, 0])
   for (const s of [-1, 1]) {
-    p.solid('oval', 'fabric', skin, [s * 0.076, 1.593, 0.227], [0.026, 0.058, 0.034])
-    p.solid('oval', 'fabric', 0x301d1c, [s * 0.033, 1.596, 0.32], [0.021, 0.008, 0.013])
-    p.span('fabric', 0x3c2420, [s * 0.014, 1.61, 0.332], [s * 0.05, 1.612, 0.311], 0.006, 0.006)
+    head.push([
+      'fabric-oval',
+      p.solid('oval', 'fabric', skin, [s * 0.076, 1.593, 0.227], [0.026, 0.058, 0.034]),
+    ])
     p.span('fabric', 0x959fa7, [s * 0.052, 1.459, 0.274], [s * 0.029, 1.392, 0.342], 0.043, 0.018)
     p.span('fabric', 0x32415a, [s * 0.081, 1.438, 0.293], [s * 0.02, 1.264, 0.339], 0.036, 0.018)
     p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])
@@ -83,8 +89,8 @@ function official(p: Parts) {
   p.box('alloy', steel, [0, 0.449, 0.342], [0.041, 0.032, 0.284])
 }
 
-function desk(p: Parts) {
-  official(p)
+function desk(p: Parts, head: Joint[]) {
+  official(p, head)
   p.box('lacquer', black, [0, 1.06, 0.493], [0.921, 0.044, 0.355])
   p.box('lacquer', 0x192d42, [0, 0.519, 0.616], [0.898, 1.038, 0.072], undefined, 'umpire-desk')
   p.box('lacquer', cyan, [0, 0.148, 0.656], [0.893, 0.019, 0.013])
@@ -138,11 +144,13 @@ function towelBoxes(p: Parts) {
 }
 
 export function makeProduction(p: Parts) {
+  const head: Joint[] = []
   boundaries(p, (_, side) => {
     if (side % 2 === 0) cameraPlatform(p)
-    else if (side === 1) desk(p)
+    else if (side === 1) desk(p, head)
     else towelBoxes(p)
   })
+  return head
 }
 
 // Each bit is one physical segment, clockwise from the top, then the middle.

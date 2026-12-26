@@ -121,3 +121,9 @@ The host discovers `createModule(ctx)`. Load `/` for blue or `/?venue=graphite` 
 On the integrated host, run `npm ci`, `npm run release`, `npm test -- tests/arena` and `node tests/arena/webgl.mjs --app`. This last check uses playwright-core and Chromium at `CHROME` or /usr/bin/chromium. Omit --app for the arena fixtures only. To inspect the alternate replay fixture, load `/tests/arena/?venue=graphite#side` and reload after changing the fragment.
 
 Fresh local composition of cf14115 plus this arena passed 171 tests with one skip, native build, release and the desktop and phone entry checks. The static engine calibration had zero peak error over 2,400 ticks and no events. Chromium reported blue fractions 0.7886 and 0.0000 on a central 100 × 50 game sample across the two palettes. Each palette had 63/63 stripe samples, 0/1,040 rail leaks and five matching camera cuts. The branch-only build and 17 tests passed too. Inspected the game on cf14115 and the separate combined build with characters. Next, validate the full game after a director merge and improve courtside furnishings.
+
+## Courtside 01 · Umpire focus
+
+Close inspection of the mounted scoring desk showed that the older official's separate eye pieces conflicted with the new gallery relief. Removed those parts, kept the ears and hair attached to the head, and pivoted the group at the neck to follow ball position or face the server. The pose is recomputed from the bind transforms and the simulation clock, including on compact screens.
+
+Fresh #desknear and #deskfar captures at the same tick showed the official looking to opposite ends with no duplicate eye geometry. The desk view submitted 40,708 triangles, down from 40,812. Inspected the local combined game and sampled five #cuts with zero differences over one level. Both audience tiers passed the deterministic pivot test. Typecheck and 18 tests passed. Next, develop a dedicated facial profile for the official in close coverage.

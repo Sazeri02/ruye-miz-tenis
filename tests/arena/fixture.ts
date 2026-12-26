@@ -73,10 +73,22 @@ switch (location.hash) {
     )
     break
   }
+  case '#desknear':
+  case '#deskfar':
   case '#desk':
     camera.position.set(-1.12, 1.46, 0.62)
     camera.lookAt(-3.7, 1.12, 0)
-    arena.frame?.({ score: [10, 8] } as import('../../src/contracts').Snapshot, 0, 0)
+    const z = location.hash === '#desknear' ? 1.68 : location.hash === '#deskfar' ? -1.68 : 0
+    arena.frame?.(
+      {
+        score: [10, 8],
+        tick: 144,
+        phase: 'rally',
+        ball: { position: { x: 0, y: 1, z } },
+      } as import('../../src/contracts').Snapshot,
+      0,
+      0,
+    )
     break
   case '#platform':
     camera.position.set(-1.36, 1.97, -6.59)

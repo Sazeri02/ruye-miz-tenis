@@ -114,6 +114,36 @@ describe('tournament venue', () => {
     }
     arena.dispose!()
   })
+  it('follows a rally around a stable official neck pivot even in the compact venue', () => {
+    for (const width of [640, 1280]) {
+      const { arena, batch } = mount(width)
+      function watch(z: number) {
+        arena.frame!(
+          {
+            tick: 117,
+            phase: 'rally',
+            score: [2, 1],
+            ball: { position: { x: 0, y: 1, z } },
+          } as Snapshot,
+          1 / 60,
+          0,
+        )
+        const mesh = batch('face-head')
+        const m = new Matrix4()
+        mesh.getMatrixAt(0, m)
+        return new Vector3(0, 0, 1).transformDirection(m)
+      }
+      const left = watch(1.7)
+      expect(left.z).toBeGreaterThan(0.28)
+      const right = watch(-1.7)
+      expect(right.z).toBeCloseTo(-left.z, 5)
+      expect(watch(1.7)).toEqual(left)
+      const version = batch('face-head').instanceMatrix.version
+      watch(1.7)
+      expect(batch('face-head').instanceMatrix.version).toBe(version)
+      arena.dispose!()
+    }
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')
@@ -244,7 +274,7 @@ describe('tournament venue', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
 
-  it('seeks spectator gaze without touching the official or re-uploading paused frames', () => {
+  it('seeks spectator gaze without re-uploading paused frames', () => {
     const { arena, batch } = mount()
     const heads = batch('crowd-heads').instanceMatrix
     const hair = batch('fabric-hair').instanceMatrix
@@ -264,7 +294,7 @@ describe('tournament venue', () => {
     expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
     set(100, 1.5)
     expect(heads.array.every((v, i) => v === first[i])).toBe(true)
-    expect(hair.array.slice(-16)).toEqual(rear)
+    expect(hair.array.slice(-16)).not.toEqual(rear)
   })
 
   it('rotates applause at fixed elbows and returns to rest on the next rally', () => {
