@@ -40,7 +40,19 @@ export function attachCareer(ctx: StudioContext, career: Career, actions: Action
   }
   // New desks supply the seed and can return to training without reloading.
   // Never start the same match from both the callback and the legacy event.
-  const detach = api?.attachCareerHost?.(root, { ...actions, present })
+  function release() {
+    hud?.dispose?.()
+    hud = undefined
+  }
+  const detach = api?.attachCareerHost?.(root, {
+    ...actions, present,
+    setPaused(value) {
+      // The match menu uses actions directly. The desk pauses here only when
+      // returning from a completed appearance. Retire its controls and score.
+      if (value && !career.active) release()
+      actions.setPaused(value)
+    }
+  })
   function launch() {
     const match = career.active
     if (hud || !match) return
@@ -57,7 +69,7 @@ export function attachCareer(ctx: StudioContext, career: Career, actions: Action
     dispose() {
       if (detach) detach()
       else root.removeEventListener('careerchange', launch)
-      hud?.dispose?.()
+      release()
     }
   }
 }

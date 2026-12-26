@@ -247,3 +247,7 @@ receiver's half first. Positive outer aims missed 166/320 versus 12/320 on
 the negative side. All 288 full cuts reversed spin on staging. Spin −0.65
 still gave positive projected topspin. These grid counts do not estimate
 match frequency. The combined native low-return assertion needs follow-up.
+
+## Cycle 26 · Return to the career desk
+
+On the integration candidate based on a079f7d (23 heads, tree 159bb9f67885b159ca4a0b82ca7eb076900d712d), the finished scoreboard still received frame calls and its menu button was visible behind the second-week desk at tick 27359. Retire the HUD when the desk pauses after a result. A match pause keeps the HUD. Inspected the returned desk, paused court and next opponent in Chromium. With this change the old score and dialog counts were zero, the second match had one HUD, and the 0–3 Lina Chen loss survived reload. The next opponent was Omar Rafi. Used `npm run build`, `npm test -- tests/integration` (21 passed on branch and candidate), and `FROM_MENU=1 SEEDED=1 npm run test:career` on the candidate. Next address repeated identical paused presentations.
