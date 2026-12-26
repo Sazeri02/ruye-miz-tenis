@@ -8,6 +8,10 @@ export function drawPreview({ draw, matchId, nearIndex }: Pick<PreparedAppearanc
   if (!active || !me) throw Error('Missing draw entry')
   const path = new Set([matchId])
   const labels = new Map<string, string>()
+  const successor = new Map<string, string>()
+  for (const match of draw.matches) {
+    for (const source of match.feedsFrom ?? []) successor.set(source, match.id)
+  }
   const rounds = [
     { size: 8, name: 'Quarterfinals', code: 'QF' },
     { size: 4, name: 'Semifinals', code: 'SF' },
@@ -28,7 +32,7 @@ export function drawPreview({ draw, matchId, nearIndex }: Pick<PreparedAppearanc
           won: !!match.winner && player?.id === match.winner.id, known: !!player
         }
       })
-      return { label, entrants, id: match.id, table: match.table, current: match.id === matchId,
+      return { label, entrants, id: match.id, next: successor.get(match.id), table: match.table, current: match.id === matchId,
         onPath: path.has(match.id), completed: !!match.winner, card: match.games }
     })
     return { name, matches, current: size === active.roundSize }

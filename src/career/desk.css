@@ -180,7 +180,7 @@
 .tt-career .bracket .back { margin:12px 0 10px;text-transform:none }
 .tt-career .bracket-tabs { display:grid;grid-template-columns:1.4fr 1.2fr .7fr;gap:6px }
 .tt-career .bracket-tabs button { padding:11px 2px;font-size:14px }
-.tt-career .bracket-match { margin-top:10px;padding:10px 12px;background:#10253d;border-left:3px solid #37536a }
+.tt-career .bracket-match { display:block;text-transform:none;text-align:left;border:none;border-radius:0;scroll-margin-block:8px;margin-top:10px;padding:10px 12px;background:#10253d;border-left:3px solid #37536a }
 .tt-career .bracket-match.route { border-left-color:#c3f75a }
 .tt-career .bracket .meta { font-size:12px;font-weight:650;color:#a6bdd8;letter-spacing:.05em;text-transform:uppercase }
 .tt-career .bracket-match.route .meta span:first-child { color:#c3f75a }
@@ -189,3 +189,6 @@
 .tt-career .entrant.mine { color:#c3f75a }
 .tt-career .entrant.winner { font-weight:750 }
 .tt-career .entrant.pending { color:#94aeca }
+.tt-career .bracket-match:focus { outline:2px solid #edf5ff;outline-offset:2px }
+.tt-career .bracket-match .successor { display:block;margin-top:5px;font-size:13px;color:#c4d6ea;text-align:right }
+.tt-career .bracket-match:hover .successor { color:#c3f75a }

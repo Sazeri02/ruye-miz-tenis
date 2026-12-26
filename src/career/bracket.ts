@@ -14,19 +14,22 @@ export function bracket(appearance: PreparedAppearance, back: () => void) {
     return tab
   })
 
-  function show(index: number) {
+  function show(index: number, highlight?: string) {
     const selected = preview.stages[index]!
     stages.forEach((tab, i) => tab.setAttribute('aria-pressed', String(index === i)))
     list.replaceChildren()
     for (const game of selected.matches) {
-      const group = node('div', '', 'bracket-match')
-      const left = game.current ? 'Your match' : game.onPath ? 'Your route' : game.label
-      const info = node('div', '', 'meta')
+      const next = preview.stages[index + 1]?.matches.find(match => match.id === game.next)
+      const group = next
+        ? button('', () => show(index + 1, next.id), 'bracket-match')
+        : node('div', '', 'bracket-match')
+      const left = game.label + (game.current ? ' · Your match' : game.onPath ? ' · Your route' : '')
+      const info = node('span', '', 'meta')
       info.append(node('span', left), node('span', game.completed ? 'Complete' : game.table ? 'Table ' + game.table : ''))
       if (game.current || game.onPath) group.classList.add('route')
       group.append(info)
       for (const entry of game.entrants) {
-        const row = node('div', '', 'entrant')
+        const row = node('span', '', 'entrant')
         if (entry.mine) row.classList.add('mine')
         if (entry.won) row.classList.add('winner')
         if (!entry.known) row.classList.add('pending')
@@ -34,7 +37,10 @@ export function bracket(appearance: PreparedAppearance, back: () => void) {
           node('span', entry.games === null ? '' : String(entry.games)))
         group.append(row)
       }
+      if (next) group.append(node('span', 'Winner to ' + next.label + ' ›', 'successor'))
+      else group.tabIndex = 0
       list.append(group)
+      if (game.id === highlight) group.focus()
     }
   }
   show(preview.stages.findIndex(stage => stage.current))

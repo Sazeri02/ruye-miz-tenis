@@ -1,3 +1,4 @@
+import { controller } from './pad.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
@@ -12,6 +13,7 @@ try {
   page.setDefaultTimeout(90000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  const pad = process.env.GAMEPAD ? await controller(page) : undefined
   await page.goto(server.resolvedUrls.local[0] + '?career')
   const click = name => page.getByRole('button', { name, exact: typeof name === 'string' }).click()
   const capture = async suffix => {
@@ -30,6 +32,22 @@ try {
   await capture('draw')
   await page.setViewportSize({ width: 360, height: 640 })
   await capture('phone')
+  assert.match(await current.innerText(), /QF 1 · YOUR MATCH/i)
+  await click('Quarterfinals')
+  if (pad) await pad(13, 6)
+  else for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown')
+  const focused = page.locator('.bracket-match:focus')
+  assert.match(await focused.innerText(), /QF 4/)
+  const box = await focused.boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= 640)
+  assert.equal(await page.locator('.tt-career').evaluate(d => d.scrollWidth - d.clientWidth), 0)
+  await capture('bottom')
+  const advance = () => pad ? pad(0) : page.keyboard.press('Enter')
+  await advance()
+  assert.match(await focused.innerText(), /SF 2/)
+  await advance()
+  assert.match(await focused.innerText(), /Winner of SF 2/)
+  await capture('final')
   await click('Semifinals')
   await capture('semi')
   assert.equal(await page.locator('.bracket-match').count(), 2)
