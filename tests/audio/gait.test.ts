@@ -44,3 +44,15 @@ it('reserves high-load footing for a crossover or significant braking', () => {
   expect(flags.slice(1).every(Boolean)).toBe(true)
   expect(flags.length).toBeGreaterThan(3)
 })
+
+it('alternates estimated support across the root in either direction', () => {
+  for (const sign of [1, -1]) {
+    const gait = new Gait()
+    const offsets = []
+    for (let i = 0; i <= HZ; i++) {
+      const foot = gait.observe(i, { x: sign * i / HZ, y: 0, z: sign * 2 }, true)
+      if (foot) offsets.push(foot.lateral)
+    }
+    expect(offsets).toEqual([0.285 * sign, -0.285 * sign, 0.285 * sign])
+  }
+})

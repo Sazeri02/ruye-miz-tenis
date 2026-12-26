@@ -11,6 +11,7 @@ export class Gait {
   private vz = 0
   private phase = 0
   private crossing = false
+  private supportX = 0
 
   observe(tick: number, p: Vec3, rally: boolean) {
     const dt = (tick - this.tick) / HZ
@@ -28,14 +29,19 @@ export class Gait {
     if (!Number.isFinite(speed) || speed < 0.15 || speed > 10) {
       this.phase = 0
       this.crossing = false
+      this.supportX = 0
       this.vx = this.vz = 0
       return
     }
+    // Start by pushing off from the opposite foot. Root motion is already
+    // in world coordinates, so the far player requires no second reflection.
+    if (!this.supportX) this.supportX = (Math.abs(vx) > 0.1 ? vx : vz) > 0 ? -1 : 1
     this.crossing = !braking && Math.abs(vx) > (this.crossing ? 2.15 : 2.75)
     const cadence = this.crossing ? 4.8 + 0.42 * speed : 2.4 + 1.05 * speed
     this.phase += cadence * dt
     if (this.phase < 1) return
     this.phase %= 1
-    return { speed, loaded: (braking && speed > 1.15) || this.crossing }
+    this.supportX *= -1
+    return { speed, lateral: this.supportX * 0.285, loaded: (braking && speed > 1.15) || this.crossing }
   }
 }

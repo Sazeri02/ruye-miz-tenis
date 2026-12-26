@@ -34,3 +34,14 @@ measured 0.19% and 3.52%. The 51 native transitions retained tick agreement.
 All 25 combined tests and production build passed. Chromium Space + D produced
 four foot sounds with no browser errors. Next correct stereo placement at the
 supporting foot rather than the pelvis.
+
+## 3 · Position the support
+
+All 51 events were at the player root. Alternating left/right support now
+uses the direction of the first push and half the neutral 0.57 m stance from
+biomechanics fb2dac3. The sign of movement is already in world space. Across
+the same harness, 40 of 51 events moved in the expected stereo direction.
+Eleven were already at the pan limit. Mean absolute change was 0.1575 on
+the −1 to +1 scale. This is a support estimate, not a tracked sole position.
+The combined build, 26 tests and four-shoe keyboard exchange passed.
+Next test split steps following opponent contacts.
