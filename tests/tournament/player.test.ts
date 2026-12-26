@@ -118,3 +118,31 @@ test('a hung background table can be cancelled and retried before its late resul
   await Promise.resolve()
   expect(draw.results.length).toBe(2)
 })
+
+test('concurrent tables overlap but checkpoint in draw order even when the second finishes first', async () => {
+  const parallel = fixture()
+  const serial = fixture()
+  const completed: string[] = []
+  const snapshots: string[] = []
+  const expected: string[] = []
+  const order = parallel.next.map(m => m.id)
+  let release!: () => void
+  const pair = advanceToPlayer(parallel, 'p1', match => new Promise(resolve => {
+    release = () => { completed.push(match.id); resolve(result(match).games) }
+  }), {
+    secondTable: async match => {
+      completed.push(match.id)
+      release()
+      return result(match).games
+    },
+    onRecorded: draw => snapshots.push(draw.save()),
+  })
+  const step = await pair
+  await advanceToPlayer(serial, 'p1', m => result(m).games, {
+    onRecorded: draw => expected.push(draw.save()),
+  })
+  expect(completed).toEqual(order.slice().reverse())
+  expect(snapshots).toEqual(expected)
+  expect(parallel.results.map(r => r.matchId)).toEqual(order)
+  expect(step.kind).toBe('play')
+})

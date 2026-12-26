@@ -99,10 +99,10 @@ try {
       step(command) { ticks++; return other.step(command) },
     })
     const snapshots = []
-    const run = async (runner = resolve) => {
+    const run = async (runner = resolve, secondTable) => {
       const draw = new Tour('p1', field(6), spec.startsAt, 5)
       const step = await advanceToPlayer(draw.current, draw.playerId, runner, {
-        onRecorded: () => snapshots.push(draw.save()),
+        secondTable, onRecorded: () => snapshots.push(draw.save()),
       })
       if (step.kind !== 'play' || draw.current.results.length !== 2) throw Error('Incorrect player route')
       return { opponent: step.appearance.opponent.id, saved: draw.save() }
@@ -117,6 +117,13 @@ try {
     const split = performance.now()
     const b = await run(background.run)
     const end = performance.now()
+    const extra = createWorkerTable()
+    try {
+      const paired = await run(background.run, extra.run)
+      if (paired.saved !== b.saved || snapshots[4] !== snapshots[2] || snapshots[5] !== snapshots[3]) {
+        throw Error('Parallel worker changed checkpoint order')
+      }
+    } finally { extra.dispose() }
     const stop = new AbortController()
     const retry = new Tour('p1', field(6), spec.startsAt, 5)
     const pending = advanceToPlayer(retry.current, retry.playerId, background.run, { signal: stop.signal })
@@ -146,7 +153,7 @@ try {
   assert.equal(report.champions.length, 3)
   assert.ok(report.decisions >= 3)
   assert.equal(report.decisions, report.results.length)
-  assert.equal(report.checkpoints, 4)
+  assert.equal(report.checkpoints, 6)
   assert.ok(report.backgroundTicks > 0)
   for (const match of report.results) {
     assert.ok(match.games.length >= 3 && match.games.length <= 5)
