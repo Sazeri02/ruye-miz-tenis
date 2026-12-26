@@ -48,3 +48,14 @@ started at 20.3 ms. With one pre-attachment block, coverage began at
 223 ms, within 3 ms of attachment. No gaps followed through 4832
 quanta and both UI checks passed. Complete handoff still took 13.14 s
 on that software-rendering run. Next shorten full room preparation.
+
+## 5 · Delayed preparation
+
+During scripted 120 ms delays between browser messages the median
+number of fallback callbacks was 116 across three trials. Keep 3 ms
+targets for responsive delivery and allow up to 9 ms after a long wait.
+The same exercise used a median of 49 callbacks. Targets are cooperative,
+not hard runtime ceilings. A separate production run delivered the full
+room at 11.32 s, with no gaps across 4128 observed quanta. Wall times
+depend on load. Build, 54 audio checks and delayed handoff passed.
+Next address the cost of the generated palm and court modes.

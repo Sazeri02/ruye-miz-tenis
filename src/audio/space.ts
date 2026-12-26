@@ -61,8 +61,14 @@ export function prepareSpace(rate: number, install: (space: Space) => void) {
     port1.close()
     port2.close()
   }
+  let queued = performance.now()
   port1.onmessage = () => {
-    const deadline = performance.now() + 3
+    const start = performance.now()
+    // A busy software renderer may yield only one message per frame.
+    // Keep 3 ms slices while responsive. Spend up to another 6 ms when
+    // message delivery itself has already taken 100 ms or longer.
+    const budget = 3 + Math.max(0, Math.min(6, (start - queued - 20) * 0.075))
+    const deadline = start + budget
     do {
       const part = job.next()
       if (part.done) {
@@ -71,6 +77,7 @@ export function prepareSpace(rate: number, install: (space: Space) => void) {
         return
       }
     } while (performance.now() < deadline)
+    queued = performance.now()
     port2.postMessage(0)
   }
   port2.postMessage(0)
