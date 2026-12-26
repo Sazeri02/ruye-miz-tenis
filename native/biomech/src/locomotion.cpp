@@ -1,0 +1,303 @@
+#include "biomech/locomotion.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace tt::biomech {
+namespace {
+constexpr double lateral = 4.2;
+constexpr double toward = 3.15;
+constexpr double retreat = 2.65;
+constexpr double drive = 10.8;
+constexpr double braking = 14.0;
+constexpr double width = 3.0;
+constexpr double endLine = 1.37 + .24;
+constexpr double depth = 5.2;
+constexpr double sideline = .7625 + .24;
+constexpr double sideDepth = .55;
+constexpr int splitDuration = 36;
+constexpr int strokeDuration = 56;
+// Match the core's return and service poses (elapsed ticks at impact).
+constexpr int returnImpact = 17;
+constexpr int serviceImpact = 95;
+constexpr int plantDuration = 48;
+constexpr int landing = 10;
+constexpr int flight = 16;
+constexpr int liftOff = landing + flight;
+
+double sign(int side) { return side == 0 ? 1.0 : -1.0; }
+double square(double x) { return x * x; }
+double norm(double x, double z) { return std::sqrt(square(x) + square(z)); }
+double finite(double x, double fallback = 0) { return std::isfinite(x) ? x : fallback; }
+
+Vec3 bound(Vec3 p, double s) {
+  const double x = std::clamp(finite(p.x), -width, width);
+  const double front = std::abs(x) >= sideline ? sideDepth : endLine;
+  return {x, 0, s * std::clamp(finite(p.z, s * 2) * s, front, depth)};
+}
+
+// Reserve braking distance for the next change of intent. Each axis gets
+// less than 1/sqrt(2) of total deceleration so diagonal stops remain feasible.
+double approach(double distance) {
+  const double a = .62 * braking;
+  return std::copysign(std::sqrt(square(a * Dt) + 2 * a * std::abs(distance))
+                       - a * Dt, distance);
+}
+
+double constrain(double speed, double pos, double lo, double hi) {
+  return std::clamp(speed, approach(lo - pos), approach(hi - pos));
+}
+
+// The legal floor is the union of three rectangles. In the overlap,
+// change corridor only when the current momentum permits a safe stop.
+struct Court {
+  double left{-width}, right{width}, front{endLine};
+};
+
+Court corridor(Vec3 p, Vec3 velocity, Vec3 request, double s) {
+  const double x = std::abs(p.x);
+  if (x < sideline) return {};
+  const Court side = p.x > 0 ? Court{sideline, width, sideDepth}
+                             : Court{-width, -sideline, sideDepth};
+  if (s * p.z < endLine) return side;
+  const double inward = p.x > 0 ? -velocity.x : velocity.x;
+  const double brakeX = std::max(0., inward - approach(x - sideline));
+  const double brakeZ = std::max(0., -s * velocity.z - approach(s * p.z - endLine));
+  if (brakeX > 0 || brakeZ > 0) return brakeZ > brakeX ? side : Court{};
+  // A tiny correction toward the inside edge must not block a forward
+  // step right on the corner. Prefer the larger requested component.
+  const bool cutAcross = request.x * p.x < 0 && std::abs(request.x) > std::abs(request.z);
+  if (request.z * s >= 0 || (x < sideline + .01 && cutAcross)) return {};
+  return side;
+}
+
+// Clip straight reach at the first overlap with the volume under the top.
+// A side approach can enter through either lateral face. Blade extent and
+// rotation remain the paddle solver's responsibility.
+double tableLimit(Vec3 origin, Vec3 delta, double limit) {
+  if (delta.y >= 0) return limit;
+  double entry = (.76 - origin.y) / delta.y;
+  double exit = limit;
+  auto slab = [&](double pos, double travel, double extent) {
+    if (travel == 0) return std::abs(pos) < extent;
+    const double a = (-extent - pos) / travel;
+    const double b = (extent - pos) / travel;
+    entry = std::max(entry, std::min(a, b));
+    exit = std::min(exit, std::max(a, b));
+    return entry + 1e-12 < exit;
+  };
+  if (!slab(origin.x, delta.x, .7625) || !slab(origin.z, delta.z, 1.37)) return limit;
+  return entry + 1e-12 < exit ? entry * (1 - 1e-12) : limit;
+}
+
+// During preparation, load the side the blade started on. Transfer to
+// the opposite foot through contact, then ease back toward shared support.
+double strokeBias(const Motion& m) {
+  if (!m.strokeTicks) return 0;
+  const int age = strokeDuration - m.strokeTicks;
+  if (age < 0) return m.strokeLoad * .35;
+  const double transfer = std::clamp((age - (returnImpact - 9)) / 15., 0., 1.);
+  const double recovery = std::min(1., m.strokeTicks / 24.);
+  return m.strokeLoad * (1 - 2 * transfer) * recovery;
+}
+
+// Resolve weight transfer in the athlete frame. A contact can span
+// changes of gait. Only the cadence changes at the crossover threshold.
+double supportBias(Motion& m, double s) {
+  const double speed = norm(m.velocity.x, m.velocity.z);
+  if (m.gait == Gait::split || m.gait == Gait::ready || speed < .15) {
+    m.support = m.airborne ? Support::flight : Support::both;
+    m.stepPhase = 0;
+    return 0;
+  }
+  if (m.support == Support::both || m.support == Support::flight) {
+    const double push = std::abs(m.velocity.x) > .1 ? m.velocity.x : m.velocity.z;
+    m.support = s * push > 0 ? Support::left : Support::right;
+  }
+  const bool crossing = m.gait == Gait::crossover;
+  const double cadence = crossing ? 4.8 + .42 * speed : 2.4 + 1.05 * speed;
+  m.stepPhase += cadence * Dt;
+  if (m.stepPhase >= 1) {
+    m.stepPhase -= 1;
+    m.support = m.support == Support::left ? Support::right : Support::left;
+  }
+  const double pulse = 4 * m.stepPhase * (1 - m.stepPhase);
+  const double transfer = std::min(1., speed / 1.2) * (crossing ? .43 : .35);
+  return (m.support == Support::right ? 1 : -1) * transfer * pulse;
+}
+} // namespace
+
+InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 target,
+                   InputCommand input) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  Vec3 t = bound(target, s);
+  // To switch flanks, retreat behind the end line before cutting across.
+  if (s * p.z < endLine && (p.x * t.x < 0 || std::abs(t.x) < sideline)) {
+    t.x = std::copysign(sideline + .03, p.x);
+    t.z = s * (endLine + .12);
+  } else if (s * t.z < endLine && (p.x * t.x < 0 || std::abs(p.x) < sideline)) {
+    t.z = s * (endLine + .12);
+  }
+  // Follow the displacement ray in metres before converting it to axes.
+  // A separate braking law per axis pulls short diagonals off course.
+  const double dx = t.x - p.x;
+  const double dz = t.z - p.z;
+  const double distance = norm(dx, dz);
+  constexpr double a = .90 * braking;
+  const double gain = 2 * a / (std::sqrt(square(a * Dt) + 2 * a * distance) + a * Dt);
+  // Use the component of velocity across that ray to redirect the push
+  // when a target changes mid-stride. Taper feedback close to the target.
+  const double cross = (m.velocity.x * dz - m.velocity.z * dx) / (square(distance) + .0025);
+  const double vx = gain * dx - cross * dz;
+  const double vz = gain * dz + cross * dx;
+  input.moveX = vx / lateral;
+  input.moveZ = vz / (vz * s > 0 ? retreat : toward);
+  const double scale = std::max(1., norm(input.moveX, input.moveZ));
+  input.moveX /= scale;
+  input.moveZ /= scale;
+  return input;
+}
+
+void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
+          bool splitCue) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  const double x = std::clamp(finite(input.moveX), -1., 1.);
+  const double z = std::clamp(finite(input.moveZ), -1., 1.);
+  const double scale = std::max(1., norm(x, z));
+  // Smooth small stick fluctuations at cruising speed. Intent changes,
+  // release, low-speed placement and boundary braking stay immediate.
+  const Vec3 raw{lateral * x / scale, 0, (s * z > 0 ? retreat : toward) * z / scale};
+  const double change = norm(raw.x - m.driveRequest.x, raw.z - m.driveRequest.z);
+  if (change < .045 && norm(raw.x, raw.z) > .25) {
+    m.driveRequest.x += (raw.x - m.driveRequest.x) * Dt / .03;
+    m.driveRequest.z += (raw.z - m.driveRequest.z) * Dt / .03;
+  } else {
+    m.driveRequest = raw;
+  }
+  const Vec3 v = m.velocity;
+  const Court court = corridor(p, v, m.driveRequest, s);
+  double vx = constrain(m.driveRequest.x, p.x, court.left, court.right);
+  double vz = s * constrain(s * m.driveRequest.z, s * p.z, court.front, depth);
+  const double speed = norm(v.x, v.z);
+
+  if (input.serve || (input.swing && m.strokeTicks <= 22)) {
+    m.strokeTicks = strokeDuration + (input.serve ? serviceImpact - returnImpact : 0);
+    const double bladeSide = std::clamp(s * (finite(player.paddle.x, p.x) - p.x) / .18, -1., 1.);
+    m.strokeLoad = bladeSide * (.15 + .16 * std::clamp(finite(input.power), 0., 1.));
+  }
+  if (splitCue && speed < 1.2 && !m.strokeTicks && !m.splitTicks)
+    m.splitTicks = splitDuration;
+  if (m.strokeTicks && m.splitTicks > liftOff) m.splitTicks = 0;
+  if (m.splitTicks == liftOff) {
+    // Never take off into a boundary. Test that the landing velocity is
+    // inside the stopping envelope after the entire unpowered interval.
+    const double xLand = p.x + v.x * (flight * Dt);
+    const double zLand = s * (p.z + v.z * (flight * Dt));
+    if (constrain(v.x, xLand, court.left, court.right) != v.x ||
+        constrain(s * v.z, zLand, court.front, depth) != s * v.z)
+      m.splitTicks = landing;
+  }
+  m.airborne = m.splitTicks > landing && m.splitTicks <= liftOff;
+  if (m.airborne) {
+    vx = v.x;
+    vz = v.z;
+    const double t = (liftOff - m.splitTicks + 1) * Dt;
+    m.lift = .5 * 9.81 * t * (flight * Dt - t);
+  } else {
+    m.lift = 0;
+  }
+  const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
+  const bool drivingStroke = m.strokeTicks <= strokeDuration && m.strokeTicks > 22;
+  const double support = m.splitTicks > landing ? .38 : drivingStroke ? .7 : 1.;
+  // Reserve the minimum velocity change needed to stay inside both
+  // stopping envelopes. Spending the whole budget on steering and then
+  // clamping near a wall would exceed the acceleration limit.
+  const double bx = constrain(v.x, p.x, court.left, court.right) - v.x;
+  const double bz = s * constrain(v.z * s, p.z * s, court.front, depth) - v.z;
+  const double dx = vx - (v.x + bx);
+  const double dz = vz - (v.z + bz);
+  const double budget = (stopping ? braking : drive * support * (.72 + .28 * m.balance)) * Dt;
+  // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
+  // satisfy the court bounds, so every interpolated velocity does too.
+  const double d2 = square(dx) + square(dz);
+  const double dot = bx * dx + bz * dz;
+  const double free2 = std::max(0., square(budget) - square(bx) - square(bz));
+  const double k = d2 + 2 * dot <= free2 || d2 == 0 ? 1.
+                   : free2 == 0 ? 0. : free2 / (std::sqrt(dot * dot + d2 * free2) + dot);
+  m.velocity.x = v.x + bx + dx * k;
+  m.velocity.z = v.z + bz + dz * k;
+  m.acceleration = {(m.velocity.x - v.x) / Dt, 0, (m.velocity.z - v.z) / Dt};
+  player.position = bound({p.x + m.velocity.x * Dt, 0, p.z + m.velocity.z * Dt}, s);
+
+  const double lateralSpeed = std::abs(m.velocity.x);
+  if (m.splitTicks) m.gait = Gait::split;
+  else if (stopping && speed > .12 && norm(vx - v.x, vz - v.z) > .045)
+    m.gait = Gait::brake;
+  else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
+  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
+
+  // The foot opposite the direction of acceleration supplies the push.
+  const double bias = supportBias(m, s) + strokeBias(m);
+  const double load = std::clamp(.5 + bias - s * .40 * m.acceleration.x / drive, .06, .94);
+  if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
+  const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
+  const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
+                                    - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
+  m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
+  // A retreat needs continued knee flexion even once acceleration fades.
+  // Retain a wide base as the outside foot absorbs a lateral stop. Do not
+  // drag that plant through a renewed push in the opposite direction.
+  if (stopping && std::abs(v.x) >= 2.15 && lateralSpeed < 2.15)
+    m.plantTicks = plantDuration;
+  if (m.splitTicks || (!stopping && lateralSpeed > .65)) m.plantTicks = 0;
+  const double retreating = std::max(0., s * m.velocity.z) / retreat;
+  const double plant = std::min(1., m.plantTicks / 16.);
+  const double stance = .57 + .16 * plant + .06 * retreating;
+  const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
+  const double crouch = .043 * effort + preparation
+                       + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
+  if (!m.airborne) {
+    m.compression += (crouch - m.compression) * Dt / .041;
+    m.stanceWidth += (stance - m.stanceWidth) * Dt / (stance > m.stanceWidth ? .05 : .115);
+  }
+  if (m.plantTicks) --m.plantTicks;
+  if (m.splitTicks) --m.splitTicks;
+  if (m.strokeTicks && --m.strokeTicks == 0) m.strokeLoad = 0;
+}
+
+Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {
+  const double s = sign(side);
+  const Vec3 p = bound(player.position, s);
+  const Vec3 center{p.x + s * .13 * (m.rightLoad - .5), 1.1 - m.compression + m.lift, p.z - s * .15};
+  const double dx = requested.x - center.x;
+  const double dy = requested.y - center.y;
+  const double dz = requested.z - center.z;
+  const double radius = .82 + .18 * m.balance;
+  const double effort = std::sqrt(square(dx / .94) + square(dy / .81)
+                                  + square(dz / (s * dz > 0 ? .34 : .83))) / radius;
+  if (!std::isfinite(effort)) return {center, 2., false};
+  const double limit = 1 / std::max(1., effort);
+  const double k = tableLimit(center, {dx, dy, dz}, limit);
+  const bool obstructed = k < limit;
+  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
+          effort, !obstructed && effort <= 1 + 1e-12, obstructed};
+}
+
+ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,
+                     const Vec3* centres, int count) noexcept {
+  ReachWindow result{};
+  if (!centres || count <= 0) return result;
+  for (int i = 0; i < count; ++i) {
+    if (i > 0) step(motion, player, side, track(motion, player, side, stance));
+    if (reach(motion, player, side, centres[i]).reachable) {
+      if (result.first < 0) result.first = i;
+      result.last = i;
+    } else if (result.first >= 0) {
+      break;
+    }
+  }
+  return result;
+}
+} // namespace tt::biomech
