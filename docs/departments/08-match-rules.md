@@ -166,3 +166,13 @@ node build/match/test.cjs
    scores to 0–1 and 0–2. Run competition.cpp with C++17 and all native
    department source units except the contracts bridge. Next, ensure npm
    test actually executes the rules suite on the seed branch.
+
+9. The baseline npm test succeeded without running match checks. A Vitest
+   entry now compiles and runs the C++ oracle when a C++17 compiler exists.
+   With emsdk active it compares the Wasm output byte for byte. Native npm
+   test passed in 1.73 seconds and the dual run in 3.14 seconds here.
+   The integrated tree passed all five Vitest cases. In a separate mutation
+   experiment changing only 160 mm to 159 mm made npm test fail at the toss
+   boundary assertion. The release build passed with the original threshold.
+   Next, probe net and out faults where a physics tick contains more than
+   one impact and verify exactly one terminal umpire call.
