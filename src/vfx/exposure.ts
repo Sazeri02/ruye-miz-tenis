@@ -156,9 +156,14 @@ export function createExposure() {
   mesh.geometry.computeBoundingSphere();
   mesh.geometry.boundingSphere!.radius = 0.042;
 
+  function reset() {
+    motion.reset();
+    clipBlades.reset();
+  }
+
   function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0, players?: Snapshot['players']) {
     mesh.visible = false;
-    if (!ball || !(playbackRate > 0)) return motion.reset();
+    if (!ball || !(playbackRate > 0)) return reset();
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
     mesh.position.set(p.x, p.y, p.z);
@@ -199,10 +204,10 @@ export function createExposure() {
     if (response.value < 0.005) return;
     const seconds = duration * (travel / distance) * screenLimit;
     clipShutter(interval, ball, seconds);
-    clipBlades(interval, ball, seconds, players);
+    clipBlades(interval, ball, seconds, players, time);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }
 
-  return { mesh, update, reset: motion.reset, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
+  return { mesh, update, reset, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
 }

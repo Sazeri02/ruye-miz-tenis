@@ -42,3 +42,26 @@ it('clips near the rounded blade rim and preserves misses around the corners', (
     }
   }
 });
+
+it('keeps short exposure consistent through closing strokes and resets', () => {
+  const { state, fx } = fixture();
+  const clip = bladeClipper();
+  const blade = state.players[0].paddle;
+  const ball = { position: { x: 0, y: 1, z: 1.83 }, velocity: { x: 0, y: 0, z: -5 } };
+  function limit(z: number, time: number) {
+    blade.z = z;
+    const interval = new Vector2(-.5, .5);
+    clip(interval, ball, .001, state.players, time);
+    return interval.y;
+  }
+  expect(limit(1.78, 0)).toBe(.5);
+  expect(limit(1.80, .004)).toBeCloseTo(.4);
+  expect(limit(1.80, .004)).toBeCloseTo(.4);
+  clip.reset();
+  expect(limit(1.80, .004)).toBe(.5);
+  expect(limit(1.78, .008)).toBe(.5);
+  expect(limit(1.80, .009)).toBe(.5);
+  expect(limit(1.78, .010)).toBe(.5);
+  expect(limit(1.80, 1)).toBe(.5);
+  fx.dispose!();
+});

@@ -50,17 +50,44 @@ function trim(interval: Vector2, source: Vector3, v: Vector3, seconds: number, q
 export function bladeClipper() {
   const local = new Quaternion(), p = new Vector3(), v = new Vector3();
   const q = new Vector3(), d = new Vector3();
-  return function clip(interval: Vector2, ball: Motion, seconds: number, players?: Snapshot['players']) {
-    if (!players) return;
-    const half = seconds * .5;
-    for (const { paddle, rotation } of players) {
-      p.copy(ball.position).sub(paddle);
-      const bound = .21 + half * v.copy(ball.velocity).length();
+  const strokes = [0, 1].map(() => ({
+    previous: new Vector3(), current: new Vector3(), velocity: new Vector3(),
+  }));
+  let last = -Infinity, now = -Infinity;
+  function reset() {
+    last = now = -Infinity;
+  }
+  function clip(interval: Vector2, ball: Motion, seconds: number, players?: Snapshot['players'], time = 0) {
+    if (!players) return reset();
+    const changed = now !== time;
+    if (changed) {
+      last = now;
+      now = time;
+    }
+    const dt = now - last;
+    const bound = .1 + seconds * .5 * (v.copy(ball.velocity).length() + 16);
+    for (const side of [0, 1] as const) {
+      const { paddle, rotation } = players[side];
+      const { current, previous, velocity } = strokes[side];
+      if (changed) previous.copy(current);
+      current.copy(paddle);
+      p.copy(ball.position).sub(current);
       if (p.lengthSq() > bound * bound) continue;
       local.copy(rotation).normalize().conjugate();
       p.applyQuaternion(local);
-      v.applyQuaternion(local);
+      v.copy(ball.velocity).applyQuaternion(local);
+      // Also respect the static depth buffer. A retreating blade cannot
+      // make its displayed rubber transparent to earlier samples.
       trim(interval, p, v, seconds, q, d);
+      if (dt > 0 && dt <= .04) {
+        velocity.subVectors(current, previous).multiplyScalar(1 / dt);
+        const speed2 = velocity.lengthSq();
+        if (speed2 > 1e-8 && speed2 <= 16 ** 2) {
+          v.sub(velocity.applyQuaternion(local));
+          trim(interval, p, v, seconds, q, d);
+        }
+      }
     }
-  };
+  }
+  return Object.assign(clip, { reset });
 }
