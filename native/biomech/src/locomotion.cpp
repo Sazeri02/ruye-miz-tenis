@@ -306,10 +306,19 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // Spend only the part of this tick that removes incoming speed
   // at the braking rate. The rest is a push against the new heading,
   // limited by available support and balance even within a reversal.
+  // Transfer pressure between toes and heels before using the full
+  // depth brake. Do not soften lateral cuts or the court envelope.
+  double brakingRate = braking;
+  if (stopping) {
+    const double reversal = std::clamp(2 * v.z * (v.z - vz), 0., square(v.z)) / square(speed);
+    const double prior = v.z > 0 ? -m.acceleration.z : m.acceleration.z;
+    const double available = std::clamp(prior + drive, 1., braking);
+    brakingRate += (available - braking) * reversal;
+  }
   const double brakeTime = stopping
-      ? std::min(Dt, opposition / (braking * norm(vx - v.x, vz - v.z))) : 0.;
+      ? std::min(Dt, opposition / (brakingRate * norm(vx - v.x, vz - v.z))) : 0.;
   const double driveRate = drive * support * (.72 + .28 * m.balance);
-  const double budget = braking * brakeTime + driveRate * (Dt - brakeTime);
+  const double budget = brakingRate * brakeTime + driveRate * (Dt - brakeTime);
   // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
   // satisfy the court bounds, so every interpolated velocity does too.
   const double d2 = square(dx) + square(dz);

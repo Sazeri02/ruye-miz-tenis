@@ -112,16 +112,21 @@ void aroundTable() {
 void depthTurn() {
   Motion m{};
   auto p = athlete(1.92);
-  double minCrouch = 1;
+  double minCrouch = 1, maxChange = 0;
   for (int i = 1; i <= 724; ++i) {
     InputCommand input{};
     if (i <= 105) input.moveX = 1;
     if ((i >= 193 && i <= 278) || (i >= 399 && i <= 499)) input.moveZ = -1;
     if ((i >= 279 && i <= 398) || (i >= 500 && i <= 590)) input.moveZ = 1;
+    const double prior = m.acceleration.z;
     step(m, p, 0, input);
+    maxChange = std::max(maxChange, std::abs(m.acceleration.z - prior));
     if (i >= 250 && i <= 310) minCrouch = std::min(minCrouch, m.compression);
     assert(valid(m) && !m.airborne);
   }
+  assert(maxChange < 14 && p.position.z >= 1.45 && p.position.z < 1.50);
+  std::printf("depth turn peak acceleration change %.3f m/s^2, final z %.4f m\n",
+              maxChange, p.position.z);
   assert(minCrouch > .025 && minCrouch < .04 && m.balance > .98);
   std::printf("depth turn minimum compression %.3f mm\n", minCrouch * 1000);
 }

@@ -486,3 +486,16 @@ high at ticks 580 and 648 on the baseline despite no native flight.
 The ready player's free hand extended behind the torso near the net.
 These are separate presentation and service-placement review items.
 Next, measure the acceleration change when depth drive reverses.
+
+### 2 · Reduce the acceleration jump at a reversal
+
+The D/W/S sequence changed depth acceleration by up to 23.953 m/s² in
+one fixed tick. Limit the onset of depth braking using the previous
+acceleration, fading by depth contribution while leaving mandatory court
+braking and lateral controls unchanged. The peak fell to 12.371 m/s².
+The final root moved from Z 1.4886 to 1.4745 m. Native and WASM fixtures,
+640 restores, 7,200 live samples and seeks and 2,400 parity frames passed.
+The same five inspected court views showed the player turning low and
+recovering upright. Grip and planted movement remained below 0.01 mm over
+152 samples and 95 grounded pairs. Both ankles still cleared 10 mm in 26
+samples. Next, inspect the final speed change on release.
