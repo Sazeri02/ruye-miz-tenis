@@ -1,6 +1,6 @@
 import {
-  ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, HalfFloatType, Mesh, NoBlending,
-  OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry,
+  BufferGeometry, ConstantAlphaFactor, CustomBlending, DepthTexture, Euler, Float32BufferAttribute, HalfFloatType, Mesh, NoBlending,
+  OneMinusConstantAlphaFactor, OrthographicCamera,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
@@ -9,10 +9,15 @@ import { targetBytes, type settings } from './settings';
 import { scatterKernel } from './scatter';
 import { StillSequence, type StillId } from './temporal';
 
+// One triangle covers the viewport. Clip the extra extent in hardware and
+// avoid running fragment quads twice across a shared diagonal.
+function screenTriangle() {
+  return new BufferGeometry()
+    .setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+}
+
 const vertexShader = /* glsl */ `
-  varying vec2 vUv;
   void main() {
-    vUv = uv;
     gl_Position = vec4(position.xy, 0., 1.);
   }`;
 
@@ -48,8 +53,8 @@ const diffuse = /* glsl */ `
   uniform vec2 stepUV;
   uniform vec2 taps[4];
   uniform float centre;
-  varying vec2 vUv;
   void main() {
+    vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
     vec3 c = centre * texture2D(source, vUv).rgb;
     for (int i = 0; i < 4; ++i) {
       vec2 tap = taps[i];
@@ -72,29 +77,61 @@ const radiance = /* glsl */ `
     // One negative texel can contaminate all four bilinear taps.
     return validLight(c) ? c : fallback;
   }
-  vec4 radianceAt(sampler2D source, vec2 uv) {
-    vec4 c = texture2D(source, uv);
+  vec4 radianceAt(sampler2D source) {
+    // Live display, accumulation and history presentation have matching
+    // source and destination extents. Even tiny interpolation errors at a
+    // texel centre can borrow negative radiance from the adjacent material.
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 c = texelFetch(source, p, 0);
     if (validLight(c.rgb)) return c;
     ivec2 size = textureSize(source, 0);
-    ivec2 p = ivec2(uv * vec2(size));
+    // Avoid pulling the opposite side of a silhouette into the repair.
+    // Compare opposing pairs in linear colour space. If neither axis is
+    // complete, average only the valid neighbours.
     vec3 total = vec3(0.);
     float count = 0.;
-    const ivec2 steps[4] = ivec2[4](ivec2(1,0), ivec2(-1,0), ivec2(0,1), ivec2(0,-1));
-    for (int i = 0; i < 4; i++) {
-      vec3 neighbour = texelFetch(source, clamp(p + steps[i], ivec2(0), size - 1), 0).rgb;
-      if (validLight(neighbour)) {
-        total += neighbour;
-        count += 1.;
+    float best = 1e20;
+    vec3 estimate = vec3(0.);
+    vec3 unpaired = vec3(0.);
+    vec3 pairA = vec3(0.);
+    vec3 pairB = vec3(0.);
+    const ivec2 axes[2] = ivec2[2](ivec2(1,0), ivec2(0,1));
+    for (int i = 0; i < 2; i++) {
+      vec3 a = texelFetch(source, clamp(p + axes[i], ivec2(0), size - 1), 0).rgb;
+      vec3 b = texelFetch(source, clamp(p - axes[i], ivec2(0), size - 1), 0).rgb;
+      bool first = validLight(a);
+      bool second = validLight(b);
+      if (first && second) {
+        float gradient = dot(a - b, a - b);
+        if (gradient < best) {
+          best = gradient;
+          pairA = a;
+          pairB = b;
+          estimate = .5 * (a + b);
+        }
+      } else if (first || second) {
+        unpaired = first ? a : b;
       }
+      if (first) { total += a; count += 1.; }
+      if (second) { total += b; count += 1.; }
     }
+    // At two adjacent failures the only intact axis may straddle
+    // a material change. Recover from the most similar pair of three
+    // without sampling outside this cross or combining unrelated hues.
+    if (count == 3.) {
+      vec3 da = unpaired - pairA;
+      vec3 db = unpaired - pairB;
+      float s = dot(da, da), t = dot(db, db);
+      if (min(s, t) < best) estimate = .5 * (unpaired + (s < t ? pairA : pairB));
+    }
+    if (best < 1e20) return vec4(estimate, c.a);
     return vec4(total / max(count, 1.), c.a);
   }`;
 
 const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
-  varying vec2 vUv;
   void main() {
-    vec4 current = radianceAt(source, vUv);
+    vec4 current = radianceAt(source);
     current.rgb *= visibility();
     gl_FragColor = current;
   }`;
@@ -106,9 +143,9 @@ const finish = radiance + contactPass + /* glsl */ `
   uniform float smoothing;
   uniform float resample;
   uniform vec2 stepUV;
-  varying vec2 vUv;
   void main() {
-    gl_FragColor = radianceAt(source, vUv);
+    vec2 vUv = gl_FragCoord.xy / vec2(textureSize(source, 0));
+    gl_FragColor = radianceAt(source);
     // Four half-texel bilinear taps form a separable tent around a single
     // current-frame sample. Protect steep transitions (paint, ball and LED edges).
     if (smoothing > 0.) {
@@ -181,7 +218,7 @@ export class Optics {
   private readonly down = pass(gather);
   private readonly blur = pass(diffuse);
   private readonly display = pass(finish, true);
-  private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
+  private readonly screen = new Mesh(screenTriangle(), this.down);
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   // A cached halo depends on radiance and exposure. Its presentation strength
@@ -214,7 +251,7 @@ export class Optics {
       type: HalfFloatType, samples, resolveDepthBuffer: depth,
       depthTexture: depth ? new DepthTexture(1, 1) : null,
     });
-    this.quad.frustumCulled = false;
+    this.screen.frustumCulled = false;
   }
 
   releaseGlare() {
@@ -347,13 +384,7 @@ export class Optics {
       this.blend.blendSrc = ConstantAlphaFactor;
       this.blend.blendDst = OneMinusConstantAlphaFactor;
       this.blend.blendAlpha = 1 / (count + 1);
-      const clear = renderer.autoClear;
-      renderer.autoClear = false;
-      try {
-        this.draw(renderer, this.blend, this.image, this.history!);
-      } finally {
-        renderer.autoClear = clear;
-      }
+      this.draw(renderer, this.blend, this.image, this.history!);
     });
     return this.history!;
   }
@@ -410,15 +441,23 @@ export class Optics {
   }
 
   private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {
-    this.quad.material = shader;
+    this.screen.material = shader;
     shader.uniforms.source!.value = source.texture;
     this.bind(renderer, target);
-    renderer.render(this.quad, this.lens);
+    // Every optical pass covers its attachment with depth tests disabled.
+    // Only the history blend reads the previous colour, which must survive.
+    const automatic = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.render(this.screen, this.lens);
+    } finally {
+      renderer.autoClear = automatic;
+    }
   }
 
   dispose() {
     this.releaseHistory();
-    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
+    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.screen.geometry])
       resource.dispose();
   }
 }
