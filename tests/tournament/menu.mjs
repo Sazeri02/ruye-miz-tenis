@@ -64,10 +64,22 @@ try {
   await page.waitForFunction(() => window.menuActions && Number(document.querySelector('canvas')?.dataset.tick) > 100)
   await page.keyboard.press('Escape')
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
-  const opening = await page.evaluate(async () => {
-    const { openTournament, tournamentModule } = await import('/src/tournament/index.ts')
+  const capability = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
-    window.session = openTournament(root, window.menuActions)
+    const session = window.session = openTournament(root, window.menuActions)
+    let problem = null
+    try { await session.checkHost() } catch (e) { problem = e.message }
+    return { problem, phase: session.phase, paused: document.querySelector('canvas').dataset.paused }
+  })
+  assert.equal(capability.phase, 'empty')
+  assert.equal(capability.paused, 'true')
+  if (process.argv.includes('--native')) assert.equal(capability.problem, null)
+  if (process.argv.includes('--partial')) assert.match(capability.problem, /Missing engine|Incomplete native/)
+  console.log('Native capability', capability.problem ?? 'ready')
+  const opening = await page.evaluate(async () => {
+    const { tournamentModule } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
     const match = await window.session.start('Hana', Date.UTC(2027, 0, 1))
     return { ids: match.ids, active: tournamentModule(root).activeMatchId, id: match.id }
   })

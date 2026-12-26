@@ -155,6 +155,13 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (tour.complete) return 'complete'
       return tour.current.champion ? 'results' : 'ready'
     },
+    /** Warm and verify the isolated native table before enabling the menu action. */
+    async checkHost(signal?: AbortSignal) {
+      idle()
+      signal?.throwIfAborted()
+      await worker?.check(signal)
+      live()
+    },
     get saveError() { return saveError },
     retrySave() {
       live()

@@ -25,6 +25,8 @@ if (restart && setPaused) {
 }
 ```
 
+Before enabling tournament play, await `session.checkHost(signal)` once in the mode picker. A successful check loads the same worker used for background results and tests one tick of native AI input without touching the live court or save. Keep the command disabled and report the rejection if the engine, AI or worker is unavailable. Pass a cancellation signal if the picker can close while checking. Dispose the session when leaving the mode. A custom otherTable callback supplied for a different host owns its own capability checks.
+
 The UI supplies its own renderTournament. Show session.saveError for blocked saves. Use session.tour.current.matches and rankings for the bracket and standings. Do not mutate the exposed Tour from menu handlers. The session owns advancement and persistence.
 
 | Phase | UI behavior |
@@ -41,7 +43,7 @@ Handle rejected actions in the menu. Cancellation rejects with AbortError. A suc
 
 Department 23 owns gating this flow to the full fixed best-of-five engine and native AI. Keep the tournament factory before UI, the same root, stable competitor indices, and a fresh engine reset between frames. Keep career, exhibition and tournament mutually exclusive. The app already passes restart and setPaused to UI. Route teardown through the UI disposer before disposing the observer. No new native callbacks are needed.
 
-After a release build run `node tests/tournament/menu.mjs` on the merged shell. Add `--native` with a complete engine and AI build. A test-only Vite plugin forwards the UI factory and accesses the actual private app loop. The fixture opens the pause dialog, invokes the adapter via the two menu actions and checks abort, reload and stale storage. Native mode drives serve-only input in 50 ms slices through that same loop, checks the actual result dialog and reloads after each final. It does not add a visible navigation item or update production HUD labels. The probe assumes the app imports ./loop and discovers the UI via its factory glob.
+After a release build run `node tests/tournament/menu.mjs` on the merged shell. Use `--partial` to assert rejection on the calibration build or `--native` with a complete engine and AI build. The partial test deliberately continues with just the launcher callbacks after verifying rejection. It produces no match results. A test-only Vite plugin forwards the UI factory and accesses the actual private app loop. The fixture opens the pause dialog, invokes the adapter via the two menu actions and checks abort, reload and stale storage. Native mode drives serve-only input in 50 ms slices through that same loop, checks the actual result dialog and reloads after each final. It does not add a visible navigation item or update production HUD labels. The probe assumes the app imports ./loop and discovers the UI via its factory glob.
 
 ## Evidence
 
@@ -74,6 +76,7 @@ After a release build run `node tests/tournament/menu.mjs` on the merged shell. 
 26. The prior probe scored through a separate loop and cleared the active identities before the results dialog could read them. Added lastResult in player order and drove the visible app loop with serve-only input through a Vite test hook. Type check and 39 tests passed. The native winners, game totals and final-game points matched the real results dialog and persisted score across each of three reloads with no dropped steps in the accelerated sections. Next, verify release and production worker builds, then check interrupted other-table settlement.
 27. Cancelling background play and immediately resuming reproduced Tournament already advancing. Give the replacement operation its own lock and report progress after every saved background result. Type check and 40 tests passed. Chromium cancelled after decision two, started the retry inside that notification, and restored all 21 results across three real events. Prior 822544a also passed with UI 7c77a6b, architecture 1d85306, engine ae39d72 and AI 993d3d4. Next, check delayed worker and malformed message handling.
 28. A null worker reply threw outside the session promise and a silent worker could leave preparation pending forever. Validate replies, release the worker on protocol errors and apply a configurable 120 second default timeout. Type check and 42 tests passed. A virtual clock confirmed disposal and safe retry after timeout, including a queued stale error and zero remaining timers. Chromium recovered all 21 actual scores. Next, test host capability before offering tournament play.
+29. The merged calibration host accepted launch callbacks without an engine able to settle the event. Added session.checkHost(signal) to verify the worker with a real native AI command and first tick before UI offers the mode. Type check and 43 tests passed. Chromium reported missing engine or AI on cf14115, and ready on the full overlay. Both checks preserved the empty slot and paused canvas, and the full browser completed 21 results. Next, validate the bundled worker probe and full release against the latest peer heads.
 
 ## Host sequence
 

@@ -1,7 +1,7 @@
 import type { InputCommand, Snapshot, StudioEvent } from '../contracts'
 import { HZ } from '../contracts'
 import { nativeTable } from './native'
-import type { TableJob, TableReply } from './worker'
+import type { TableRequest, TableReply } from './worker'
 
 interface Wasm {
   HEAPF64: Float64Array
@@ -32,6 +32,15 @@ async function initialize(url: string) {
     throw new Error('Incomplete native engine')
   }
   const cpu = ai.createModule()
+  // Exercise native exports on this isolated worker before offering the mode.
+  cpu.bind(wasm, 0, 'advanced', 0)
+  const initial = engine.decode(wasm.HEAPF64, wasm._tt_reset(0)).state
+  const command = cpu.command(initial)
+  const after = wasm._tt_step(command.moveX, command.moveZ, command.aimX, command.aimZ,
+    command.power, command.spin, +command.swing, +command.serve)
+  if (initial.tick !== 0 || engine.decode(wasm.HEAPF64, after).state.tick !== 1) {
+    throw new Error('Invalid engine startup')
+  }
   return nativeTable({
     reset(seed, bestOf) {
       if (bestOf !== 5) throw new Error('The v1 native engine supports best of five')
@@ -48,11 +57,11 @@ async function initialize(url: string) {
 }
 
 let table: Awaited<ReturnType<typeof initialize>> | undefined
-self.onmessage = async ({ data }: MessageEvent<TableJob>) => {
+self.onmessage = async ({ data }: MessageEvent<TableRequest>) => {
   let reply: TableReply
   try {
     table ??= await initialize(data.wasmUrl)
-    reply = { games: await table(data.match, data.event) }
+    reply = 'check' in data ? { ready: true } : { games: await table(data.match, data.event) }
   } catch (error) {
     reply = { error: error instanceof Error ? error.message : 'Native simulation failed' }
   }

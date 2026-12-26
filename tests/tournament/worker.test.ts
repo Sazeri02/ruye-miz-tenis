@@ -84,3 +84,16 @@ test('a silent worker expires and its queued callbacks cannot detach the next jo
     expect(vi.getTimerCount()).toBe(0)
   } finally { vi.useRealTimers() }
 })
+
+test('a readiness check warms the same worker but cannot masquerade as a result', async () => {
+  const { workers, table, draw, match } = setup()
+  const pending = table.check()
+  expect(workers[0].postMessage.mock.calls[0][0]).toMatchObject({ check: true })
+  workers[0].reply({ ready: true })
+  await expect(pending).resolves.toBeUndefined()
+  const attempt = table.run(match, draw.event)
+  expect(workers).toHaveLength(1)
+  workers[0].reply({ ready: true })
+  await expect(attempt).rejects.toThrow('Missing worker score')
+  expect(draw.results).toHaveLength(0)
+})

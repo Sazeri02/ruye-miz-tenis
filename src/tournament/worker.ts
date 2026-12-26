@@ -7,7 +7,8 @@ export interface TableJob {
   event: EventSpec
   wasmUrl: string
 }
-export type TableReply = { games: readonly GameScore[] } | { error: string }
+export type TableRequest = TableJob | { check: true, wasmUrl: string }
+export type TableReply = { ready: true } | { games: readonly GameScore[] } | { error: string }
 
 /** One private WASM instance per worker, created lazily and reused for successive fixtures. */
 export function createWorkerTable(
@@ -26,7 +27,7 @@ export function createWorkerTable(
     worker = undefined
   }
 
-  const run: OtherTable = async (match, event, signal) => {
+  async function send(job: Omit<TableJob, 'wasmUrl'> | { check: true }, signal?: AbortSignal) {
     signal?.throwIfAborted()
     if (disposed || cancel) throw new Error('Tournament worker unavailable')
     const wasmUrl = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI).href
@@ -54,19 +55,27 @@ export function createWorkerTable(
         if (cancel !== abort) return
         if (!data || typeof data !== 'object') return fail(new Error('Invalid worker response'))
         if ('error' in data) return fail(new Error(data.error))
-        try { validateScore(data.games, event.bestOf) }
+        if ('check' in job) {
+          if (!('ready' in data) || data.ready !== true) return fail(new Error('Invalid worker response'))
+          finish()
+          return resolve([])
+        }
+        if (!('games' in data)) return fail(new Error('Missing worker score'))
+        try { validateScore(data.games, job.event.bestOf) }
         catch { return fail(new Error('Invalid worker score')) }
         finish()
         resolve(data.games)
       }
       try {
-        agent.postMessage({ match, event, wasmUrl } satisfies TableJob)
+        agent.postMessage({ ...job, wasmUrl } satisfies TableRequest)
       } catch (error) { fail(error) }
     })
   }
 
+  const run: OtherTable = (match, event, signal) => send({ match, event }, signal)
   return {
     run,
+    async check(signal?: AbortSignal) { await send({ check: true }, signal) },
     dispose() {
       disposed = true
       cancel?.()
