@@ -30,3 +30,11 @@ its revision and tick rate, so these are isolated integration checks.
    a 33 mm limit. Left-front and right-rear views revealed a smooth tube with
    barely visible bias folds and a detached looking open sleeve. Next, exercise
    an anatomical silhouette and more localized compression folds.
+
+2. The low-contrast planar shading in 3612d7e obscured the drape. Replaced
+   uniform ripples with asymmetric waist and underarm ridges on a normalized
+   ellipse. Added a denser contoured test torso with both arms. Five tests and
+   build passed. Two Chromium views now show diagonal gathering near the waist
+   and an open shoulder gap on the fixture. Peak travel was 27.58 mm.
+   Median update time for 1,900 particles was 2.7 ms during a parallel build.
+   Next, reduce the cost of the dense mesh and measure separately.

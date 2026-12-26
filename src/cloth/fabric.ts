@@ -4,9 +4,9 @@ export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
 /** Dimensions in metres. Tunings assume the model already represents gravity at rest. */
 const fabrics = {
-  jersey: { clearance: 0.006, travel: 0.033, crease: 0.0032, stiffness: 540, damping: 16 },
-  shorts: { clearance: 0.004, travel: 0.022, crease: 0.0024, stiffness: 820, damping: 22 },
-  sleeve: { clearance: 0.003, travel: 0.015, crease: 0.0017, stiffness: 1120, damping: 27 },
+  jersey: { clearance: 0.006, travel: 0.033, crease: 0.0065, stiffness: 540, damping: 16 },
+  shorts: { clearance: 0.004, travel: 0.022, crease: 0.0034, stiffness: 820, damping: 22 },
+  sleeve: { clearance: 0.003, travel: 0.015, crease: 0.0027, stiffness: 1120, damping: 27 },
 }
 
 export const STEP = 1 / 120
@@ -75,12 +75,20 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   for (let j = 0; j < count; j++) {
     const i = 3*j
     const t = (box.max.y - rest[i+1]) / height
-    const theta = Math.atan2(rest[i+2] - center.z, rest[i] - center.x)
+    const theta = Math.atan2((rest[i+2] - center.z) / (box.max.z - center.z || 1),
+      (rest[i] - center.x) / (box.max.x - center.x || 1))
     weight[j] = smooth((t - 0.16) / 0.74)
-    // Uneven bias folds under the arm, and gathering above the hem.
-    const bias = Math.sin(7 * theta + 2.8 * t + 0.7 * Math.cos(3 * theta))
-    const bunch = Math.sin(22 * t + 2.1 * Math.cos(2 * theta))
-    const offset = spec.crease * smooth(t * 3) * (0.63*bias + 0.37*bunch)
+    // Curved pulling lines from the underarm, interrupted by areas of flat
+    // cloth. Narrow ridges taper more quickly than the valleys beside them.
+    const side = Math.cos(theta)
+    const phase = 6.8*t + 2.4*side + 0.6*Math.sin(3*theta)
+    const bias = Math.sin(8*theta + phase) * (0.55 + 0.45*Math.cos(3*theta + 5*t))
+    const gather = Math.sin(29*t + 4.5*side + 1.7*Math.sin(2*theta + t))
+    const ridge = gather * (0.73 + 0.27*gather)
+    const waist = Math.exp(-((t-0.79)**2)/0.027)
+    const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
+    const offset = spec.crease * smooth((t-0.08)*4) *
+      (0.67*bias + (waist + underarm)*ridge + 0.21*Math.sin(13*theta - 4*t))
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   // Preserve the tailored rest lengths, including sculpted folds.
