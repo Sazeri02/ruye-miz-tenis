@@ -39,7 +39,12 @@ const players = [0, 1].map((i) => ({
 const state = {
   players,
   tick: 0,
-  ball: { position: { x: 0, y: 1, z: 0 } },
+  phase: 'rally',
+  ball: {
+    position: { x: 0, y: 1, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    spin: { x: 0, y: 0, z: 0 },
+  },
 } as Snapshot
 const plugins = import.meta.glob<{ createModule: CreateModule }>(
   ['../../src/animation/index.ts', '../../src/cloth/index.ts'],

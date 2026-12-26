@@ -59,3 +59,10 @@ The two kit designs are original. Source frame measurements are unavailable.
    clears them in the sampled poses with animation 0921539 and cloth 74d9545.
    25,740 match and 17,964 compact triangles, six athlete draws. Some
    pinching remains where shorts meet the pelvis. Next, refine facial surfaces.
+6. At 0645b05 the floating alae and exposed eye globes were conspicuous in
+   profile. Replaced both with a denser sculpted face, inset curved sclerae,
+   tapered lids, continuous lips, ear folds and distinct jaw widths. Front,
+   17°, 32°, 46° and 74° views in Chromium confirmed flatter eye profiles
+   and removal of the separate nose bumps. Final close-up with animation
+   c2619b3 and cloth a4d3e2b drew 29,588 athlete triangles. The eyelids and
+   ears still look simplified in close-up. Next, model the footwear.
