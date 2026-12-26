@@ -152,6 +152,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       career?.dispose()
       season?.dispose()
       menu.dispose()
+      board.dispose()
       hud.remove()
     },
   }
