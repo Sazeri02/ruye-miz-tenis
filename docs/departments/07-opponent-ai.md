@@ -378,3 +378,20 @@ receptions landed decreased from 199/244/252 to 195/242/249 per 256.
 The 24 production matches had a median 109 ticks between alternating
 rally contacts for each level. Chromium showed CPU contact at 376 and
 landing at 455. Next assess why later counter strokes go long or hit net.
+
+### Cycle 21 · Low, fast counter strokes
+
+Cycle 20 completed all 15 native and WASM checks on the cycle 18 peer
+set, plus desktop and mobile WebGL, pause and restart. Only 70 of 178
+fourth-shot attempts landed at advanced in the production fixture.
+A broad reduction in hitting power helped some third shots and stalled
+the following exchange. Instead absorb pace on incoming drives above
+5.7 m/s and below 200 mm over the table. Vary power and spin with
+the predicted height. Fourth-shot returns landed on 106 of 166 attempts.
+
+Also tested engine 5026727 and locomotion 6b0e1d7, keeping other peers
+fixed. Advanced fourth-shot returns improved from 42/133 to 53/129 in
+that separate set. All 24 matches finished. The skill order in this small
+sample was inverted (6/3/1 wins of 8), so a larger sample is needed.
+Chromium Space at 127 produced CPU contact at 427 and landing at 506.
+Next investigate court rotation and skill balance on this newer engine.

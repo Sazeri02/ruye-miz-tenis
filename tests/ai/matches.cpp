@@ -12,6 +12,7 @@ using namespace tt::ai;
 
 struct Series {
     int points{}, games{}, wins{}, swings{}, returns{}, longest{};
+    int fourthAttempts{}, fourthLanded{};
     std::vector<unsigned> gaps;
     unsigned median() {
         std::sort(gaps.begin(),gaps.end());
@@ -26,11 +27,15 @@ static void play(Series& stats, unsigned seed, Skill skill) {
     Opponent pilot(seed*881,skill,0);
     unsigned previous = 0;
     int strokes = 0, last = -1;
-    bool counted = false;
+    bool counted = false, fourth = false;
     while (s.phase != Phase::match) {
         assert(s.tick < 200000);
         const auto command = pilot.step(s);
         stats.swings += command.swing;
+        if (command.swing && strokes == 3 && !fourth) {
+            fourth = true;
+            ++stats.fourthAttempts;
+        }
         Events events{};
         bool accepted = engine::tick(s,world,command,events);
         assert(accepted);
@@ -38,6 +43,7 @@ static void play(Series& stats, unsigned seed, Skill skill) {
             const auto& e = events.items[i];
             switch (e.kind) {
             case Kind::serve:
+                fourth = false;
                 strokes = 0;
                 last = -1;
                 break;
@@ -51,6 +57,7 @@ static void play(Series& stats, unsigned seed, Skill skill) {
             case Kind::table:
                 if (!counted && strokes > 1 && last == 0 && e.side == 1) {
                     ++stats.returns;
+                    if (fourth && strokes == 4) ++stats.fourthLanded;
                     counted = true;
                 }
                 break;
@@ -75,6 +82,8 @@ int main() {
                     "longest %d, %zu rally gaps, median %u ticks\n",
                     i,stats.wins,stats.games,stats.points,stats.returns,stats.swings,
                     stats.longest,stats.gaps.size(),median);
+        std::printf("Fourth shots landed %d/%d\n",stats.fourthLanded,stats.fourthAttempts);
+        assert(stats.fourthAttempts >= 50 && stats.fourthLanded * 5 >= stats.fourthAttempts);
         // A short 25 fps reference sample suggested 0.4 to 0.7 seconds
         // between alternating strokes. This screen uses a wider interval.
         assert(median >= 84 && median <= 180);

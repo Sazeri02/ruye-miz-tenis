@@ -116,7 +116,14 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     float attack = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (hit.speed < 4.7f && shortBall) {
+    if (hit.speed >= 5.7f && hit.ball.y < .20f) {
+        // Borrow pace from the drive. For a low, fast ball take speed
+        // off the blade and brush more, with less room below the ball.
+        const float room = std::clamp((hit.ball.y - .10f) * 16.f, 0.f, 1.f);
+        shot = Stroke::block;
+        output.power = .08f + .08f * room;
+        output.spin = .25f - .10f * room;
+    } else if (hit.speed < 4.7f && shortBall) {
         shot = Stroke::push;
         output.power = .27;
         output.spin = -.18;
