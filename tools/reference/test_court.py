@@ -68,6 +68,29 @@ class CourtTest(unittest.TestCase):
             self.assertEqual([r["span_s"] for r in result], [0.98, 0.16])
             self.assertEqual(len(json.loads(run_cli("segments.py", a, b))), 1)
 
+    def test_sampling_gaps(self):
+        from segments import segments
+
+        ts = [0, 40, 80, 5080, 5120, 5160]
+        a = [
+            {
+                "pts": t,
+                "time_base": "1/1000",
+                "frame": i,
+                "elapsed_s": str(t / 1000),
+                "cut_candidate": 0,
+            }
+            for i, t in enumerate(ts)
+        ]
+        b = [dict(r, match=1, supported=4, mid=70, spread=2) for r in a]
+        self.assertEqual(list(segments(a, b, 0.5)), [])
+        out = list(segments(a, b, 0))
+        self.assertEqual([r["frames"] for r in out], [[0, 2], [3, 5]])
+        self.assertEqual([r["max_gap_s"] for r in out], [0.04, 0.04])
+        self.assertEqual(next(iter(segments(a, b, 0, 5)))["max_gap_s"], 5)
+        b[1]["match"] = 0
+        self.assertEqual(next(iter(segments(a, b, 0)))["max_gap_s"], 0)
+
     def test_clock_mismatch(self):
         from segments import segments
 

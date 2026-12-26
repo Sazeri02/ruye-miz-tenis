@@ -4,6 +4,7 @@ import argparse
 import csv
 import json
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ def summarize(group):
         "elapsed_s": [float(start[1]), float(stop[1])],
         "span_s": float(stop[1] - start[1]),
         "count": len(group),
+        "max_gap_s": float(max((b[1] - a[1] for a, b in pairwise(group)), default=0)),
         "levels_p10_p50_p90": np.percentile([row[2] for row in group], [10, 50, 90])
         .round(3)
         .tolist(),
@@ -24,7 +26,9 @@ def summarize(group):
     }
 
 
-def segments(scan, court, minimum):
+def segments(scan, court, minimum, max_gap=Fraction(1, 8)):
+    if max_gap <= 0:
+        raise ValueError("Maximum gap must be positive")
     if minimum < 0:
         raise ValueError("Negative minimum span")
     group = []
@@ -46,7 +50,8 @@ def segments(scan, court, minimum):
         if b["supported"] == "":
             raise ValueError("Requires an anchored court scan")
         matches = int(b["match"]) == 1
-        if group and (int(a["cut_candidate"]) or not matches):
+        gap = previous is not None and t - previous > max_gap
+        if group and (int(a["cut_candidate"]) or not matches or gap):
             if group[-1][1] - group[0][1] >= minimum:
                 yield summarize(group)
             group = []
@@ -67,7 +72,15 @@ if __name__ == "__main__":
         default=Fraction(1, 2),
         help="Minimum span in seconds",
     )
+    parser.add_argument(
+        "--max-gap",
+        type=Fraction,
+        default=Fraction(1, 8),
+        help="Largest accepted interval between samples in seconds",
+    )
     args = parser.parse_args()
     with args.scan.open(newline="") as a, args.court.open(newline="") as b:
-        result = list(segments(csv.DictReader(a), csv.DictReader(b), args.minimum))
+        result = list(
+            segments(csv.DictReader(a), csv.DictReader(b), args.minimum, args.max_gap)
+        )
     print(json.dumps(result, indent=2, allow_nan=False))

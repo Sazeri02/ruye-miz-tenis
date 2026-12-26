@@ -12,7 +12,7 @@ Run from the repository root with Python 3.12. Use a local input and a private w
 python3 -m venv ../analysis-env
 . ../analysis-env/bin/activate
 python -m pip install -r tools/reference/requirements.txt
-python -B tools/reference/test_reference.py -v
+python -B -m unittest discover -s tools/reference -v
 python tools/reference/analyze.py "$VIDEO" > "$PRIVATE/summary.json"
 python tools/reference/analyze.py "$VIDEO" --frames > "$PRIVATE/frames.csv"
 ```
@@ -124,3 +124,5 @@ Use the CSV row's rational time base and integer PTS for tick calculations.
 Decimal seconds are for display and consistency checks. The optional system
 FFprobe test compares every timestamp and time base with a second tool.
 Unknown sample aspect ratio appears as null and requires verification.
+
+See [court appearance audit](court.md) for repeated camera views, patch brightness and segment checks.

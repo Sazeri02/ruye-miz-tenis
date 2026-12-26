@@ -102,3 +102,13 @@ times, and split on unmatched frames and cut candidates. Seven tests pass.
 The lossless fixture separated [0,24] and [25,29] into 0.98 and 0.16 s spans,
 and the default cutoff removed the short span. A 40 ms clock mismatch failed.
 Next, check for large unsampled time gaps inside apparently continuous views.
+
+## Court audit 05 · Sampling continuity
+
+Six frames with a 5 s gap previously passed as a 5.16 s continuous shot.
+Split on large PTS jumps and expose maximum sample gaps. The regression case
+now gives two 0.08 s spans and no matches over 0.5 s. In the H.264 fixture a
+60 ms threshold split the known 80 ms interval at frame 15 separately from
+the cut at 25. All 19 tests pass (eight court, eleven core). Next, apply
+both passes to reviewed originals and verify false positives across scenes
+when accessible. No inferred values from these synthetic examples are presets.

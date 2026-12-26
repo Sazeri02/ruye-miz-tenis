@@ -33,3 +33,22 @@ Each rejected match or detected edit ends the previous interval. The threshold
 include single-frame candidates. Matching timestamps cannot prove two inputs
 are the same video. Keep separate private working directories for different
 sources. Playing and nonplaying periods can share the same shot.
+
+A gap greater than `--max-gap` (default 0.125 s) splits a candidate even if the
+camera matches. Set the threshold from the original cadence and inspect
+`max_gap_s` before using a span. Summary percentiles weight each sampled frame
+equally and describe those observations only. They are not exposure averages.
+
+## Department handoff
+
+* Broadcast and rendering can compare camera matrices only within reviewed
+  matching views. Refit when perspective shifts. Check both net landmarks.
+* Lighting, arena and materials can compare the four display-code levels and
+  median RGB with output from a matching calibration shot. Keep the same
+  exposure and transfer settings across that comparison. Report the observed
+  spread, sample count and differences alongside any suggested changes.
+* Animation, biomechanics and gameplay should use the separate review command
+  for contact brackets and projected joint ranges. Court matches have no stroke
+  or spin labels. A view change invalidates single-camera trajectory fitting.
+* QA can reproduce all generated fixtures via
+  `python -B -m unittest discover -s tools/reference -v`. Keep the tests offline.
