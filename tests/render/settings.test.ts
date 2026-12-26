@@ -134,3 +134,11 @@ it('keeps depth sampling opt-in, high-only and bounded', () => {
   for (const value of ['', '-.1', '1.1', 'Infinity', 'wrong'])
     expect(requestedOcclusion('?renderAO=' + value)).toBeUndefined();
 });
+
+it('fits eight paused exposures at 640×360 in a 16 MiB profile with 4× MSAA', () => {
+  const live = targetBytes(640, 360, 4, true);
+  const paused = targetBytes(640, 360, 4, true, true);
+  expect(paused - live).toBe(8 * 640 * 360);
+  expect(paused).toBeLessThanOrEqual(16 * 1024 * 1024);
+  expect(paused).toBeGreaterThan(14 * 1024 * 1024);
+});
