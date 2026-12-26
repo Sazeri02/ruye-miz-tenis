@@ -671,3 +671,15 @@ and core. The service observer reports this separately.
 Two million general reach probes had no invalid repeats. A subsequent
 million focused on the side and end line intersection found 754. Next,
 reconcile the redirection with the table bound.
+
+### 9 · Reconcile body redirection with the table corner
+
+A low reach from beside the table could initially clear its corner.
+Moving that blade forward could put the forearm back through the edge.
+Recheck redirected endpoints and shorten along the same request until
+both limits hold. The focused million-case sample had zero invalid
+reprojections. Add 10,000 mirrored corner cases to both builds. The
+browser low drive still cleared the jersey with 50 planted pairs and
+no two-ankle rises over 10 mm in 37 frames. Perturbing each request by
+1 mm still changed the speed-limited first step by up to 24.026 mm.
+Next, soften this response as the player moves around the table.

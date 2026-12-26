@@ -870,7 +870,7 @@ void leaningClearance() {
   assert(std::abs(gap() - neutral - .048) < 1e-10);
 }
 
-void routeStability() {
+void routeStability(bool corner) {
   unsigned seed = 193;
   auto unit = [&]() {
     seed = seed * 1664525u + 1013904223u;
@@ -886,9 +886,16 @@ void routeStability() {
     m.rightLoad = .06 + .88 * unit();
     m.forwardShift = -.055 + .135 * unit();
     m.compression = .15 * unit();
+    if (corner) {
+      p.position.x = .90 + unit() * .13;
+      p.position.z = p.position.x >= 1.0025 ? 1.24 + unit() * .42 : 1.61 + unit() * .01;
+      m.shiftVelocity = -.2 + unit() * 1.5;
+    }
     m.strokeTicks = 25;
     p.paddle = {p.position.x + unit() - .5, .45 + unit() * .9, p.position.z - .45 + unit() * .75};
-    const Vec3 aim{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
+    const Vec3 aim = corner
+        ? Vec3{.66 + unit() * .165, .48 + unit() * .28, 1.25 + unit() * .31}
+        : Vec3{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
     auto mirror = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
     const auto r = reach(m, p, 0, aim);
     const auto q = reach(m, p, 0, r.closest);
@@ -1004,7 +1011,8 @@ int main() {
   crossBodyRecovery();
   closeServe();
   leaningClearance();
-  routeStability();
+  routeStability(false);
+  routeStability(true);
   bodyClearance();
   reachGrid();
   cuesAndReach();

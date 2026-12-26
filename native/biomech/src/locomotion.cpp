@@ -484,13 +484,38 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     if (!std::isfinite(effort)) return {center, 2., false};
     const double limit = 1 / std::max(1., effort);
     const double k = tableLimit(center, {dx, dy, dz}, limit);
-    const bool obstructed = k < limit;
+    bool obstructed = k < limit;
     Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
     // A late cross-body swing must pass in front of the jersey. Taper
     // the clearance for a wide backswing or a high/low reach.
     const double clearance = front(result.x - p.x, result.y);
     const bool bodyLimited = !prescribed && s * (p.z - result.z) + 1e-12 < clearance;
-    if (bodyLimited) result.z = p.z - s * clearance;
+    if (bodyLimited) {
+      result.z = p.z - s * clearance;
+      // A sideline reach behind the end of the table may be legal
+      // until the torso constraint redirects it over the corner.
+      // Shorten the same request, reapplying both constraints.
+      auto clearTable = [&](Vec3 v) {
+        return v.y >= .76 || tableLimit(center, {v.x - center.x, v.y - center.y,
+                                                   v.z - center.z}, 1.) == 1.;
+      };
+      if (!clearTable(result)) {
+        obstructed = true;
+        auto along = [&](double t) {
+          const double x = center.x + t * dx;
+          const double y = center.y + t * dy;
+          const double ahead = s * (p.z - center.z - t * dz);
+          return Vec3{x, y, p.z - s * std::max(ahead, front(x - p.x, y))};
+        };
+        double lo = 0, hi = k;
+        for (int i = 0; i < 20; ++i) {
+          const double t = (lo + hi) * .5;
+          if (clearTable(along(t))) lo = t;
+          else hi = t;
+        }
+        result = along(lo);
+      }
+    }
     return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
   };
