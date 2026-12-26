@@ -31,8 +31,17 @@ function newPoint(server?: Side): Point {
   return { server, won: false, returns: 0, missed: false, shortFeeds: 0, shortMisses: 0 }
 }
 
+interface PriorMatch {
+  played: number
+  wins: number
+  suggested: boolean
+  pointLog: readonly number[]
+}
+
+const maxPooledPoints = 256
+
 /** Read-only match review. Report the last 32 point events, not a shadow scoreboard. */
-export function createMatchReview(previous: readonly { played: number, wins: number, suggested: boolean }[] = []) {
+export function createMatchReview(previous: readonly PriorMatch[] = []) {
   const history = previous.slice(-2)
   const points: Point[] = []
   let current = newPoint()
@@ -42,12 +51,16 @@ export function createMatchReview(previous: readonly { played: number, wins: num
   let winsTotal = 0
   let complete = false
   let wonMatch = false
+  const pointLog: number[] = []
+  let repeated = false
 
   function observe(event: StudioEvent) {
     if (complete || (event.kind === 'point' && lastPointTick === event.tick)) return
     if (event.kind === 'match') {
       complete = true
       wonMatch = event.side === 0
+      repeated = played <= maxPooledPoints && history.some(item =>
+        item.played === played && pointLog.every((value, i) => value === item.pointLog[i]))
       return
     }
     const outcome = observer.observe(event)
@@ -65,6 +78,8 @@ export function createMatchReview(previous: readonly { played: number, wins: num
       case 'point':
         lastPointTick = event.tick
         current.won = event.side === 0
+        // Tick and winner fit exactly in a JS integer for a uint32 tick.
+        if (played < maxPooledPoints) pointLog.push(2 * event.tick + event.side)
         played++
         if (current.won) winsTotal++
         points.push(current)
@@ -75,20 +90,22 @@ export function createMatchReview(previous: readonly { played: number, wins: num
   }
 
   function forRematch(level: Difficulty) {
-    if (!complete || played < minimumSample) return history
+    if (!complete || played < minimumSample || repeated) return history
+    if (played > maxPooledPoints) return []
     const suggested = read(level).suggestedDifficulty !== null
-    return [...history, { played, wins: winsTotal, suggested }].slice(-2)
+    return [...history, { played, wins: winsTotal, suggested, pointLog }].slice(-2)
   }
 
   function read(level: Difficulty) {
+    const prior = played > maxPooledPoints ? [] : history
     const difficultySample = complete && played >= minimumSample ? {
-      matches: history.length + 1,
-      played: history.reduce((sum, item) => sum + item.played, played),
-      wins: history.reduce((sum, item) => sum + item.wins, winsTotal),
+      matches: prior.length + (repeated ? 0 : 1),
+      played: prior.reduce((sum, item) => sum + item.played, repeated ? 0 : played),
+      wins: prior.reduce((sum, item) => sum + item.wins, repeated ? 0 : winsTotal),
     } : null
     // A win on game count can coexist with a deficit on point count. Require
     // both the official result and this match's points to support the change.
-    const candidate = difficultySample && !history.at(-1)?.suggested
+    const candidate = difficultySample && !repeated && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1
     const supported = candidate && sign * (2 * winsTotal - played) > 0 &&

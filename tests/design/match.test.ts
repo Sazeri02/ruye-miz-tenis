@@ -222,3 +222,36 @@ test('a match won despite conceding more points cannot recommend lowering diffic
   send('match', 0)
   expect(read().suggestedDifficulty).toBeNull()
 })
+
+test('replaying a match at identical ticks cannot inflate the rematch sample', () => {
+  const { api, read } = match()
+  const position = { x: 0, y: 0, z: 0 }
+  function run(offset: number) {
+    api.event({ tick: 1, kind: 'serve', side: 0, speed: 1, position })
+    for (let i = 0; i < 50; i++) api.event({
+      tick: 600 * (i + 1) + offset, kind: 'point', side: i < 31 ? 0 : 1, speed: 0, position,
+    })
+    api.event({ tick: 30000 + offset, kind: 'match', side: 0, speed: 0, position })
+    return read()
+  }
+  const first = run(0)
+  expect(first.suggestedDifficulty).toBeNull()
+  for (let i = 0; i < 5; i++) {
+    const repeated = run(0)
+    expect(repeated.difficultySample).toEqual(first.difficultySample)
+    expect(repeated.suggestedDifficulty).toBeNull()
+    expect(repeated.fullMatch).toEqual({ played: 50, wins: 31 })
+  }
+  expect(run(1).difficultySample?.matches).toBe(2)
+  expect(run(2).suggestedDifficulty).toBe('elite')
+})
+
+test('an exceptionally long game is reviewed alone and clears pooled history', () => {
+  const { send, read } = match()
+  for (const n of [50, 260, 50]) {
+    send('serve', 0)
+    for (let i = 0; i < n; i++) send('point', i % 2 ? 0 : 1)
+    send('match', 0)
+    expect(read().difficultySample).toEqual({ matches: 1, played: n, wins: n / 2 })
+  }
+})

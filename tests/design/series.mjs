@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 try {
   const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
   const { createModule, difficulties } = await server.ssrLoadModule('/src/design/index.ts')

@@ -5,8 +5,7 @@ import { createModule } from '../../src/design'
  * Fixed-seed outcomes isolate the advisor from AI and physics variance.
  * Generate best-of-five samples with a two-point margin and stop on three games.
  */
-export function playtest(probability: number, trials = 2048, seriesLength = 1) {
-  let seed = 84753
+export function playtest(probability: number, trials = 2048, seriesLength = 1, seed = 84753) {
   function next() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296

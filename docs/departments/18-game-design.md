@@ -338,3 +338,17 @@ Adjacent repeats and reversed suggestions both fell to zero. The native
 sweep gave nine prompts in 48 unequal matches, down from 21 before
 the cooldown. None on equal levels. 74 tests and build passed. Next,
 check persistence under repeated identical replays and a second seed.
+
+## Difficulty calibration 5 · Reject duplicated match evidence
+
+Replaying the same 31/50 at identical point ticks inflated the pooled sample
+to 62/100. Store at most two previous sequences of 256 point ticks and winners.
+Five replays now leave the sample at 31/50. Independent seed 2345444 gave
+85/1,024 balanced sessions with prompts and all 1,024 sessions at each
+skew (35% or 65%) in the expected direction. Zero consecutive prompts.
+All 76 design tests passed. A fresh isolated release on 0b0176b plus
+engine a7753ba and AI 32eb579 passed 472 tests with one skipped. Its
+5,446-point native benchmark gave three changes on rematches versus none
+on single matches, all in the intended direction. Suppressed unrelated
+Vite dependency scans in the offline fixtures after shutdown warnings.
+Next, measure short service reception via live input and physical bounces.

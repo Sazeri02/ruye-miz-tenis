@@ -309,3 +309,15 @@ the initial advisor suggested 10 changes in 48 unequal matchups, all in
 the expected direction. No changes in 24 equal matchups. These are seeded
 automated matches. A low signal rate can reflect similar playing strength,
 particularly the club player winning 310 of 619 points against advanced.
+
+Run the same file with `--rematch` to preserve up to two prior results in
+each pairing. Rematches can rewind the clock. Ignore a completed sample
+when the sequence of point ticks and winners exactly repeats a retained
+match. Matches over 256 points get a standalone review and clear the history
+to bound storage. No match log is serialized with practice progression.
+
+The follow-up integration with engine a7753ba and AI 32eb579 produced
+5,446 points across 72 matches. On those traces the current single-match
+criterion gave zero changes. Rematch pooling gave three suggestions, all
+in the expected direction. Treat this as a conservative prompt for large
+mismatches. Adjacent CPU levels can have similar observed point shares.

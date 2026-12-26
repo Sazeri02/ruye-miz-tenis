@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import init from '../../public/wasm/studio.mjs'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
