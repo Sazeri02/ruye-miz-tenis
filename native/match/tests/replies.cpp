@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 using namespace tt;
 #define REQUIRE(x) do { if (!(x)) { \
@@ -28,13 +29,14 @@ struct Reply {
     }
 };
 
-Reply play(unsigned seed, unsigned swing, Results& row, Reply idle) {
+Reply play(unsigned seed, unsigned swing, Results& row, Reply idle, bool trace) {
     Snapshot state{};
     engine::Components world;
     engine::initialize(state, world, seed);
     REQUIRE(state.server == 0);
     bool touched = false;
     Reply reply;
+    unsigned landing = 0;
     auto& third = reply.tick;
     for (unsigned tick = 1; tick <= 8 * Hz; ++tick) {
         InputCommand command{};
@@ -61,6 +63,10 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle) {
             REQUIRE(blade);
             third = tick;
             reply.velocity = state.ball.velocity;
+        }
+        if (!landing && active.returns >= 2) {
+            REQUIRE(third && active.lastBounce == tick);
+            landing = tick;
         }
         if (r.end != state.tick) continue;
         REQUIRE(match::rulingMatches(r, state, events));
@@ -101,17 +107,25 @@ Reply play(unsigned seed, unsigned swing, Results& row, Reply idle) {
                 ++row.missed;
             }
         }
+        if (trace) {
+            std::printf("reply %u %u %u %u %u %u %u %u %u %u %u\n", seed, swing,
+                        unsigned(r.serviceStrike.value_or(0)), unsigned(r.serverBounce.value_or(0)),
+                        unsigned(r.receiverBounce.value_or(0)), unsigned(r.firstReturnStrike.value_or(0)),
+                        unsigned(r.firstReturnBounce.value_or(0)), third, landing, state.tick, unsigned(r.winner));
+        }
         return reply;
     }
     REQUIRE(false);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool trace = argc == 2 && std::strcmp(argv[1], "--trace") == 0;
+    if (argc > 1 && !trace) return 2;
     Reply idle[64]{};
     for (unsigned swing : {0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450}) {
         Results row;
         for (unsigned i = 0; i < 64; ++i) {
-            const auto result = play(2 * i, swing, row, idle[i]);
+            const auto result = play(2 * i, swing, row, idle[i], trace);
             if (!swing) idle[i] = result;
         }
         std::printf("command=%u calls=%u received=%u touches=%u approved=%u landed=%u "
