@@ -113,7 +113,7 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
     const t = Math.min(1, (pixelsPerMetre - 650) / 550);
-    beads.material.opacity = 0.32 * onset * t * t * (3 - 2 * t);
+    beads.material.opacity = (hasCoat ? 0.66 : 0.32) * onset * t * t * (3 - 2 * t);
     beads.count = Math.ceil(count * load);
     beads.visible = true;
   }

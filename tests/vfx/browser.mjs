@@ -25,7 +25,7 @@ try {
       const { broadside } = await import('/tests/vfx/broadside.ts')
       const { screen } = await import('/tests/vfx/screen.ts')
       const { tableFraction, changed, lostCore } = broadside()
-      return { tableFraction, changed, lostCore, portrait: portrait(), shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
+      return { tableFraction, changed, lostCore, portrait: portrait(), court: portrait(true), shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
     })
     console.log(reducedMotion, results)
   }
