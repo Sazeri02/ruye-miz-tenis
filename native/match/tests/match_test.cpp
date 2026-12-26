@@ -940,6 +940,28 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void reviewScoreTransition() {
+    for (const auto server : {left, right}) {
+        Fixture f({3, server});
+        const auto decision = f.point(server);
+        auto replay = f.rules.lastRally();
+        tt::Snapshot state{};
+        tt::Events events{};
+        state.tick = static_cast<unsigned>(replay.end);
+        CHECK(publish(f.rules, decision, state, events));
+        CHECK(rulingMatches(replay, state, events));
+        replay.before.points.add(other(server));
+        CHECK(!rulingMatches(replay, state, events));
+        CHECK(!clip(replay, 0, replay.end));
+        replay = f.rules.lastRally();
+        replay.before.server = other(server);
+        CHECK(!rulingMatches(replay, state, events));
+        replay = f.rules.lastRally();
+        replay.bestOf = 0; // Legacy clips carry no match-point information.
+        CHECK(clip(replay, 0, replay.end) && !archivedCue(replay));
+    }
+}
+
 void clipIdentity() {
     Fixture f;
     f.point(left);
@@ -1488,6 +1510,7 @@ void corruptCall() {
 }
 
 int main() {
+    reviewScoreTransition();
     archivedEnds();
     corruptCall();
     archivedPressure();

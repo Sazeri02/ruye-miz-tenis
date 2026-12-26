@@ -1,6 +1,6 @@
 #pragma once
 
-#include "match/match.hpp"
+#include "match/umpire.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -13,6 +13,9 @@ namespace tt::match {
 // This checks replay metadata only. The match remains the scoring authority.
 inline bool completed(const Replay& r) {
     if (!r.id || r.begin > r.end) return false;
+    // A real final frame alone cannot prove the recorded starting
+    // score. Check the transition too when the match format is known.
+    if (r.mode == Mode::Singles && r.bestOf && !archivedCue(r)) return false;
     if (r.call == Call::RetryFeed) {
         if (r.mode != Mode::RallyPractice || r.reason != Reason::BadFeed || valid(r.winner))
             return false;
