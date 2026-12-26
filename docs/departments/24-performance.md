@@ -91,3 +91,25 @@ both ways, CPU submission p95 1.90 vs 0.60 ms. A separate single-frame RGBA
 readback matched byte for byte and was nonblank. The timings are illustrative,
 not a gate on other devices. Next step is deterministic WASM replay timing
 using architecture's pending engine adapter in an isolated compatibility run.
+
+## Cycle 5 | engine replay and live app capture
+
+Base 57633fe lacked a way to read the app's private module or detect a transient
+simulation divergence. readPerformance(canvas) returns a snapshot via a weak
+registry. The browser runner checks the actual / canvas when src/app/engine.ts
+is present, then uses a separate loadEngine() instance. It compares serialized
+states and ordered events on every tick of two seeded replays before timing a
+third replay without serialization. On the baseline the runner explicitly reports
+the missing adapter. Build, 14/14 Vitest cases and browser fixture passed there.
+
+Compatibility run used local copies of architecture b4e87b444d927758266d239725998172e6991000
+and native/engine from 49411e3c1910b3025e2991cf6b4d8d5bb93be6ed. No dependency
+branch was merged. Emscripten 4.0.10 and CMake 3.31.6 built the release.
+The combined build passed 16 tests and test:entry exercised 960×540 and 390×844.
+Chromium 640×360 app capture advanced tick 57 to 296 in 60 callbacks.
+13 draws, 68 intervals including startup, p95 19.40 ms missed 18.33 ms,
+max 141.30 ms. Seed 42 matched 2400 ticks including zero events. 600 four-tick
+batches ran in 9.30 ms total with p95 0.10 ms (timer quantized; median zero).
+The engine revision advanced ticks without the full game systems. This measured
+bridge and snapshot overhead, not final rally cost. Next step is to separate
+startup from steady state and instrument event-loop and memory pressure.

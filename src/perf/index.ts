@@ -168,6 +168,13 @@ export interface PerformanceModule extends StudioModule {
   report(): ReturnType<FrameProfiler['report']>;
 }
 
+const captures = new WeakMap<HTMLCanvasElement, FrameProfiler>();
+
+/** Read an active studio capture from a diagnostic tool without a window global. */
+export function readPerformance(canvas: HTMLCanvasElement) {
+  return captures.get(canvas)?.report() ?? null;
+}
+
 /** Default passive mode reads the previous completed render before this frame draws.
  * For exact stage timing choose manual mode and bracket app work with begin/end.
  */
@@ -175,6 +182,7 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
+  captures.set(ctx.canvas, profiler);
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
@@ -194,6 +202,7 @@ export function createModule(ctx: StudioContext, options: {
     },
     dispose() {
       disposed = true;
+      if (captures.get(ctx.canvas) === profiler) captures.delete(ctx.canvas);
       doc.removeEventListener('visibilitychange', interrupt);
       interrupt();
     },

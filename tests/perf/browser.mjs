@@ -1,4 +1,5 @@
 // Run from repository root with playwright-core available to Node.
+import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
@@ -11,12 +12,36 @@ try {
     executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   });
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => document.querySelector('#app')?.childNodes.length);
   console.log('Entry:', (await page.locator('#app').textContent())?.slice(0, 120));
+  if (existsSync('src/app/engine.ts')) {
+    await page.waitForSelector('#app canvas[data-tick]');
+    const game = await page.evaluate(async () => {
+      const { readPerformance } = await import('/src/perf/index.ts');
+      const canvas = document.querySelector('#app canvas[data-tick]');
+      const first = Number(canvas.dataset.tick);
+      for (let i = 0; i < 60; i++) await new Promise(requestAnimationFrame);
+      const capture = readPerformance(canvas);
+      if (!capture?.intervalMs || !capture.calls) throw Error('Missing active studio capture');
+      return { first, last: Number(canvas.dataset.tick), interval: capture.intervalMs, calls: capture.calls };
+    });
+    console.log('Studio', game);
+    assert.ok(game.last > game.first && game.interval.count >= 59);
+    const replay = await page.evaluate(async () => {
+      const { loadEngine } = await import('/src/app/engine.ts');
+      const { measureReplay } = await import('/tests/perf/replay.ts');
+      return measureReplay(await loadEngine());
+    });
+    console.log('Replay', replay);
+    assert.equal(replay.simulationMs.count, 600);
+    assert.equal(replay.ticks, 2400);
+  } else {
+    console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');
+  }
   const result = await page.evaluate(async () => {
     const { measureFixture } = await import('/tests/perf/fixture.mjs');
     return measureFixture();
