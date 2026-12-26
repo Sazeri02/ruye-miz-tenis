@@ -63,3 +63,9 @@ Added a 0.28 s point-end rise and progressively reloaded the knees before the ne
 27. With lateral travel enabled, four samples came within 145 mm of the head-joint proxy. A shoulder-relative cue now opens the wrist path. Added matching movement commands to the sweep and /tests/animation/pose.html?wasm&sweep=19&travel. Front and side at tick 426 showed the free fingers clearing the cheek. Across 75,184 moving samples minimum estimated finger distance rose from 137 to 283 mm. All 233 integrated tests passed. Next check compatibility with earlier trajectories.
 
 28. The moving sweep against the original review 7 engine 9d2f01a produced up to 17.32 mm residual while retreating. Added proportional hip hinge for handles reaching beyond 600 mm forward. On /tests/animation/pose.html?wasm&sweep=50&travel front and side 430 showed the palm now at the handle. All 61 focused tests on the pinned release and 72 on the newer release passed. Maximum grip error below 1 µm over 78,840 old moving samples. Next examine the delayed contact sequence reported in docs/reference/exchange.md.
+
+## Return timing and upper-body rotation
+
+Integrated tests for this section use core a7753ba, opponent 32eb579 and QA ee58dff over 0b0176b. Timings describe the local simulated traces, not video measurements. Inspect the Space/J trace at /tests/animation/pose.html?wasm&late and add &repeat for an extra mid-swing chop.
+
+29. Space/J at 28/412 predicted follow-through at 436, then contact again at 442. Retimed the command-only torso envelope across the outbound blade interval. Added a replayable WASM inspector and early, late and miss tests. 76 animation and QA tests passed. At 441 front and 446 profile the same contact pose continues. Reverse yaw in ticks 436–445 fell from 0.656° to 0° at 240 Hz and from 0.333° to 0° at 60 Hz. The hand stayed on the grip. Next, remove the one-frame torso hold on event confirmation.

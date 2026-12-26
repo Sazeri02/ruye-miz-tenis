@@ -1,0 +1,41 @@
+import { it, expect } from 'vitest'
+import { fixture } from './fixture'
+import { lateReturn } from './late'
+
+it.each([1, 4, 8])('keeps one outbound phase through a late event at %i tick cadence', (stride) => {
+  const { state, animation, frame } = fixture()
+  const motion = animation.rigs[0].motion
+  for (const hit of [430, 438, 442, 445]) {
+    frame(0)
+    frame(412)
+    animation.input!(lateReturn(413), state)
+    const stages = new Set()
+    for (let i = 413; i <= 600; i++) {
+      state.tick = i
+      if (i === hit)
+        animation.event!(
+          { kind: 'paddle', side: 0, position: state.players[0].paddle, speed: 8, tick: i },
+          state,
+        )
+      if (i === hit || i % stride === 0) {
+        frame(i)
+        if (i < hit) expect(motion.stage).not.toBe('follow-through')
+        if (i === hit) expect(motion.stage).toBe('contact')
+        stages.add(motion.stage)
+      }
+    }
+    expect(motion.impact).toBe(hit)
+    expect([...stages].slice(-4)).toEqual(['contact', 'follow-through', 'recovery', 'ready'])
+  }
+})
+
+it('finishes a missed swing and returns to neutral even without an event', () => {
+  const { state, animation, frame } = fixture()
+  frame(412)
+  animation.input!(lateReturn(413), state)
+  frame(450)
+  expect(animation.rigs[0].motion.stage).toBe('follow-through')
+  frame(600)
+  expect(animation.rigs[0].motion.stage).toBe('ready')
+  expect(animation.rigs[0].motion.yaw).toBe(0)
+})

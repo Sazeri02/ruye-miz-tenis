@@ -48,7 +48,12 @@ export function createModule(ctx: StudioContext): AnimationModule {
       if (!serving && !returning) return
       rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
       const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
-      rigs[0].motion.cue(stroke, state.tick + (serving ? tossToStrike : commandToStrike), state.tick)
+      rigs[0].motion.cue(
+        stroke,
+        state.tick + (serving ? tossToStrike : commandToStrike),
+        state.tick,
+        returning,
+      )
     },
     event(event, state) {
       advance(state.tick)

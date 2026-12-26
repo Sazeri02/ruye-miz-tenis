@@ -39,6 +39,7 @@ export class Motion {
   toss = 0
   #previous = [0, 0, 0, 0, 0]
   #transition = -Infinity
+  #commanded = false
   #receiving = false
   #observed = 0
   #blendDuration = 0.055
@@ -77,7 +78,8 @@ export class Motion {
     }
   }
 
-  cue(stroke: Stroke, impactTick: number, nowTick: number) {
+  cue(stroke: Stroke, impactTick: number, nowTick: number, commanded = false) {
+    this.#commanded = commanded
     this.#receiving = false
     this.#previous[0] = this.yaw
     this.#previous[1] = this.shift
@@ -91,6 +93,7 @@ export class Motion {
   }
 
   reset() {
+    this.#commanded = false
     this.#receiving = false
     this.impact = this.#transition = -Infinity
     this.sample(0)
@@ -99,7 +102,12 @@ export class Motion {
   sample(tick: number) {
     const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
     const elapsed = (tick - this.impact) / HZ
-    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    // rally.cpp aims at step 18, but the blade is committed for 33 steps.
+    // Ease the torso through the full forward stroke while the ball closes.
+    // The offset grows by 12 ticks over 33, keeping the clock monotonic
+    // and the last outbound sample inside the ±18 ms strike window.
+    const delay = this.#commanded ? (12 / HZ) * ease((tick - this.#transition) / 33) : 0
+    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed - delay
     this.stage =
       t < -lead || t >= end
         ? 'ready'

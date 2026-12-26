@@ -17,6 +17,7 @@ import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
 import { attempt } from './sweep'
+import { lateReturn } from './late'
 
 // Optional replay of a real release from the architecture WASM entry.
 interface Engine {
@@ -196,6 +197,7 @@ function draw() {
         command.spin = 0.1
       }
       if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
+      if (query.has('late')) Object.assign(command, lateReturn(i))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
