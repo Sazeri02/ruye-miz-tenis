@@ -1185,3 +1185,20 @@ grids passed the boundary probe. A related flat-face trial at
 5 m/s and 0.1 mm inside an edge still lost 17.94 mm/s compared
 with an escaping ballistic bounce. Next, bound travel before the
 earliest return to the face.
+
+## Boundary 5 · Departure before settling
+
+The settling shortcut formerly erased a weak bounce even 0.1 mm
+inside the table with 5 m/s outward travel. Bound airborne duration
+from below using maximum downward acceleration, then bound the
+horizontal displacement over that time. Preserve the impulse when
+the centre is guaranteed to clear the playing area before it lands.
+
+144 vacuum tests across directions, speeds, distances and impact
+strengths agreed within 1.1e-17 m/s of the analytic vertical velocity.
+Thirteen-way splits agreed within 1.8e-18 m/s. GCC and Wasm passed.
+Rebuilding both releases gave zero native–Wasm difference on 2,400
+ticks each and both grid pairs passed. A separate air probe found
+the bound too conservative. Of 412 outward cases with more than
+1 µm clearance at departure, 110 still lost rebound. Next, resolve
+marginal in-air departures under drag and spin.

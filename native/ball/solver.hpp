@@ -172,6 +172,25 @@ inline void resolve(State& b, Vector n, Surface surface) {
 // Impacts that would rebound less than ~46 micrometres transition to
 // sustained support. Do not report resting reaction forces as new bounces.
 inline constexpr double settleSpeed = 0.03;
+// A shallow rebound can clear the finite face before returning to
+// tabletop height. Use a lower bound on time aloft and on travel
+// towards either edge in that time. Keep the original impulse when
+// an early exit is guaranteed, even below the settling threshold.
+inline bool leavesTable(const State& b, const Air& air) {
+    const double up = b.velocity.y;
+    if (!(up>0)) return false;
+    const double horizon = 2*up/gravity;
+    const double speed = norm(b.velocity)+gravity*horizon;
+    const double aero = .5*air.density*area/mass*(air.drag+air.maxLift)*speed*speed;
+    const double t = 2*up/(gravity+aero);
+    const double loss = .5*aero*t*t;
+    auto exits = [&](double p, double v, double extent) {
+        return std::abs(p+t*v)>extent+loss;
+    };
+    return exits(b.position.x,b.velocity.x,halfWidth)
+        || exits(b.position.z,b.velocity.z,halfLength);
+}
+
 // Normal acceleration of the free signed gap just after removing a
 // small rebound. Only motion around the rim turns the normal. Motion
 // parallel to a straight edge contributes no centripetal term.
@@ -388,7 +407,8 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             b.velocity.y = b.velocity.z = 0;
         } else if (separatingSpeed < detail::settleSpeed &&
             detail::gapAcceleration(b,hit.normal,hit.kind==Impact::Table ?
-                                    detail::table : detail::net,m.air) < 0) {
+                                    detail::table : detail::net,m.air) < 0 &&
+            !(hit.kind==Impact::Table && hit.normal.y==1 && detail::leavesTable(b,m.air))) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
             // Sustained contacts have no rebound. A separation bias here
             // lets a short split end inside the gap and duplicate the tap.

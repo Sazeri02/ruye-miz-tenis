@@ -343,6 +343,40 @@ void grazingRelease() {
     assert(peak<1e-10);
 }
 
+void nearEdgeRebound() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = 0;
+    double error = 0, split = 0;
+    unsigned trials = 0;
+    for (double speed : {2.,5.,10.}) for (double inward : {.005,.02,.03}) {
+        const double up = inward*m.table.restitution;
+        const double airborne = 2*up/gravity;
+        for (bool side : {false,true}) for (double sign : {-1.,1.})
+            for (double phase : {.01,.1,.5,.9}) {
+                const double d = speed*airborne*phase;
+                State b = side ?
+                    State{{sign*(halfWidth-d),tableY+radius,.3},{sign*speed,-inward,0},{}} :
+                    State{{0,tableY+radius,sign*(halfLength-d)},{0,-inward,sign*speed},{}};
+                auto fine = b;
+                const auto r = advance(b,m);
+                assert(r.count==1 && !r.exhausted);
+                int count = 0;
+                for (int i=0; i<13; ++i) {
+                    const auto q = advance(fine,m,fixedStep/13);
+                    assert(!q.exhausted);
+                    count += q.count;
+                }
+                assert(count==1);
+                error = std::max(error,std::abs(b.velocity.y-(up-gravity*fixedStep)));
+                split = std::max(split,norm(b.velocity-fine.velocity));
+                ++trials;
+            }
+    }
+    std::printf("Near-edge escape %u trials, peak analytic %.4g split %.4g m/s\n",trials,error,split);
+    assert(error<1e-10 && split<1e-10);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -532,6 +566,7 @@ int main() {
     splitPressure();
     rimRelease();
     grazingRelease();
+    nearEdgeRebound();
     changingSlip();
     recapture();
     curvedSupport();
