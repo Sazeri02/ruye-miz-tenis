@@ -371,3 +371,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     19.7 ms and compact from 17.2 to 14.5 ms. Match p95 rose from
     44.1 to 52.2 ms and compact p95 from 30.8 to 33.0 ms. Next,
     investigate the extra temporary arrays before submission.
+
+31. Removed the oversized temporary adjacency array and its final
+    copy. Signed first-occurrence offsets now determine the exact
+    allocation, while retaining traversal order. In 120 alternating
+    warm samples against 858eba1, match median went from 25.6 to
+    20.6 ms and compact from 21.0 to 19.4 ms. P95 remained 1 ms
+    higher in both configurations. The build, 36 tests and the three
+    image comparisons passed. Next, measure a complete two-athlete
+    bind on the integrated branch and inspect the collar during play.

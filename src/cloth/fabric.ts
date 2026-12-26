@@ -53,33 +53,29 @@ function topology(geometry: BufferGeometry, scale: Vector3) {
   graph.setAttribute('position', new BufferAttribute(rest, 3))
   graph.setIndex(new BufferAttribute(triangles, 1))
   graph.computeVertexNormals()
-  const normals = graph.getAttribute('normal').array.slice() as Float32Array
-  // Store the first edge offset, then mark it interior on the next
-  // encounter. This replaces a second set and repeated rim deletions.
+  const normals = graph.getAttribute('normal').array as Float32Array
+  // The sign of the first triangle offset marks boundary (+) or
+  // interior (−). Allocate one exact-sized spring buffer after counting.
   const seen = new Map<number, number>()
-  const links = new Float32Array(triangles.length * 5)
-  let cursor = 0
   for (let i = 0; i < triangles.length; i++) {
-    const a = triangles[i] * 3
-    const b = triangles[i % 3 === 2 ? i - 2 : i + 1] * 3
-    const id = Math.min(a,b) * rest.length + Math.max(a,b)
+    const a = triangles[i], b = triangles[i % 3 === 2 ? i - 2 : i + 1]
     if (a === b) continue
-    if (seen.has(id)) {
-      seen.set(id, -1)
-      continue
-    }
-    seen.set(id, cursor)
-    links[cursor] = a
-    links[cursor+1] = b
+    const id = Math.min(a,b) * particle.length + Math.max(a,b)
+    const first = seen.get(id)
+    seen.set(id, first === undefined ? i+1 : -Math.abs(first))
+  }
+  const edges = new Float32Array(seen.size * 5)
+  const boundary = new Uint8Array(rest.length / 3)
+  let cursor = 0
+  for (const offset of seen.values()) {
+    const i = Math.abs(offset)-1
+    const a = triangles[i], b = triangles[i % 3 === 2 ? i - 2 : i + 1]
+    edges[cursor] = 3*a
+    edges[cursor+1] = 3*b
+    if (offset > 0) boundary[a] = boundary[b] = 1
     cursor += 5
   }
-  const boundary = new Uint8Array(rest.length/3)
-  for (const offset of seen.values()) {
-    if (offset < 0) continue
-    boundary[links[offset]/3] = 1
-    boundary[links[offset+1]/3] = 1
-  }
-  return { rest, normals, particle, graph, boundary, edges: links.slice(0,cursor) }
+  return { rest, normals, particle, graph, boundary, edges }
 }
 
 const smooth = (v: number) => {
