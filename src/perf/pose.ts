@@ -11,6 +11,10 @@ export function retainPalette(skeleton: Skeleton) {
       !Object.isExtensible(skeleton) || !skeleton.boneTexture || !skeleton.bones.length ||
       skeleton.bones.length > 256 || skeleton.bones.length !== skeleton.boneInverses.length) return;
   const count = skeleton.bones.length;
+  // A stopped IK solver can renormalize the same rotation on each draw.
+  // Compare against the last *uploaded* pose, never the previous sample.
+  // Keep bind matrices exact and invalidate non-finite world transforms.
+  const worldTolerance = 1e-12;
   const snapshot = new Float64Array(32 * count);
   const original = skeleton.update;
   let texture = skeleton.boneTexture;
@@ -34,7 +38,8 @@ export function retainPalette(skeleton: Skeleton) {
       }
       const offset = i * 32;
       if (!changed) for (let j = 0; j < 16; j++) {
-        if (world[j] !== snapshot[offset+j] || inverse[j] !== snapshot[offset+16+j]) {
+        if (!(Math.abs(world[j]! - snapshot[offset+j]!) <= worldTolerance) ||
+            inverse[j] !== snapshot[offset+16+j]) {
           changed = true;
           break;
         }

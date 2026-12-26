@@ -57,3 +57,27 @@ test('only retimes standard visible skeletons at an explicitly presented pause',
   expect(skeleton.update).toBe(custom);
   skeleton.dispose();
 });
+
+test('ignores stationary IK roundoff but never ratchets the uploaded pose or tolerates a changed bind', () => {
+  const { skeleton, bones, version } = rig();
+  const release = retainPalette(skeleton)!;
+  skeleton.update();
+  const first = version();
+  for (const x of [8.89e-16, -2e-15, 4e-13, 8e-13]) {
+    bones[0].matrixWorld.makeTranslation(x, 0, 0);
+    skeleton.update();
+    expect(version()).toBe(first);
+  }
+  bones[0].matrixWorld.makeTranslation(1.2e-12, 0, 0);
+  skeleton.update();
+  expect(version()).toBe(first + 1);
+  skeleton.boneInverses[1].makeTranslation(1e-16, 0, 0);
+  skeleton.update();
+  expect(version()).toBe(first + 2);
+  bones[1].matrixWorld.makeTranslation(NaN, 0, 0);
+  skeleton.update();
+  skeleton.update();
+  expect(version()).toBe(first + 4);
+  release();
+  skeleton.dispose();
+});

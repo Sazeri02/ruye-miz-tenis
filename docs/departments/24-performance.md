@@ -754,3 +754,23 @@ accepted four serves once each, with zero palette writes in each two-frame
 pause capture and four in each two-frame post-reset capture. All submitted
 within 178.8 ms. The frame targets remain unmet. Next synchronize with the
 current assembly and repeat contract and browser smoke checks.
+
+## Cycle 41 | Updated athlete poses on the integrated court
+
+After the new limb solver and athlete geometry reached main 956c56e, the
+same 16-frame pause capture failed. Both full textures were sent every
+draw, 73,728 bytes across 32 calls. A separate diagnostic on the browser
+entry copied RGBA32F values in a stopped ready pose. The largest absolute
+element difference across 14 consecutive texture comparisons was 8.89e-16.
+
+Compare world matrix entries at an absolute tolerance of 1e-12 against the
+last uploaded pose. A stream of smaller changes still triggers a refresh
+when it crosses that bound. Bind matrices retain exact comparisons. Changed
+texture versions and non-finite transforms still invalidate the snapshot.
+Unit coverage advances from 4e-13 to 1.2e-12 and changes a bind by 1e-16.
+
+The updated entry returned 32, 32, zero and 32 palette writes across the
+four 16-draw windows, with one accepted serve. The medium 640×360 forced
+refresh redrew 25 depth calls and differed at zero RGB pixels compared
+with the retained frame. All 50 department tests passed. Next check the
+overload policy across actual automatic-quality viewport changes.
