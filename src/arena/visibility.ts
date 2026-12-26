@@ -44,6 +44,7 @@ function bank(source: InstancedMesh) {
   draw.name = source.name
   draw.receiveShadow = source.receiveShadow
   draw.instanceMatrix.setUsage(DynamicDrawUsage)
+  draw.instanceMatrix.onUpload(() => draw.instanceMatrix.clearUpdateRanges())
   draw.instanceColor = new InstancedBufferAttribute(new Float32Array(3 * source.count), 3).setUsage(
     DynamicDrawUsage,
   )
@@ -88,16 +89,35 @@ function bank(source: InstancedMesh) {
     }
     if (!changed && version === source.instanceMatrix.version) return
     version = source.instanceMatrix.version
+    const dst = draw.instanceMatrix,
+      src = source.instanceMatrix
+    let first = draw.count,
+      last = -1
     for (let i = 0; i < draw.count; i++) {
       const index = indices[i]!
-      // BufferAttribute.copyAt respects the complete 16-component matrix.
-      draw.instanceMatrix.copyAt(i, source.instanceMatrix, index)
+      if (!changed) {
+        if (!margins?.[index]) continue
+        let k = 0
+        while (k < 16 && dst.array[16 * i + k] === src.array[16 * index + k]) k++
+        if (k === 16) continue
+      }
+      first = Math.min(first, i)
+      last = i
+      dst.copyAt(i, src, index)
       if (changed) draw.instanceColor!.copyAt(i, source.instanceColor!, index)
     }
-    if (!draw.count) return
-    draw.instanceMatrix.clearUpdateRanges()
-    draw.instanceMatrix.addUpdateRange(0, draw.count * 16)
-    draw.instanceMatrix.needsUpdate = true
+    if (last < 0) return
+    // One interval per batch avoids a bufferSubData call per spectator.
+    // A previous draw may have been culled before Three uploaded it.
+    let start = 16 * first,
+      end = 16 * (last + 1)
+    for (const range of dst.updateRanges) {
+      start = Math.min(start, range.start)
+      end = Math.max(end, range.start + range.count)
+    }
+    dst.clearUpdateRanges()
+    dst.addUpdateRange(start, end - start)
+    dst.needsUpdate = true
     if (changed) {
       draw.instanceColor!.clearUpdateRanges()
       draw.instanceColor!.addUpdateRange(0, draw.count * 3)

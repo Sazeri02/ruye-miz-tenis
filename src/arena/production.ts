@@ -75,6 +75,9 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       'fabric-oval',
       p.solid('oval', 'fabric', skin, [s * 0.076, 1.593, 0.227], [0.026, 0.058, 0.034]),
     ])
+  }
+  // Keep both ear matrices adjacent for gaze-only updates between claps.
+  for (const s of [-1, 1]) {
     p.span('fabric', 0x959fa7, [s * 0.052, 1.459, 0.274], [s * 0.029, 1.392, 0.342], 0.043, 0.018)
     p.span('fabric', 0x32415a, [s * 0.081, 1.438, 0.293], [s * 0.02, 1.264, 0.339], 0.036, 0.018)
     p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])

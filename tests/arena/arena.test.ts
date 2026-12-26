@@ -798,6 +798,28 @@ describe('tournament venue', () => {
       arena.dispose!()
     }
   })
+  it('limits a gaze-only upload to the two visible ears between spectator steps', () => {
+    const { root, arena, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const update = (tick: number) => {
+      arena.frame!({ phase: 'ready', score: [0, 0], tick } as Snapshot, 1 / 60, 0)
+      ;(root as LOD).update(camera)
+    }
+    update(0)
+    const oval = batch('fabric-oval').instanceMatrix
+    oval.clearUpdateRanges()
+    const version = oval.version
+    update(8)
+    expect(oval.version).toBe(version + 1)
+    expect(oval.updateRanges).toHaveLength(1)
+    expect(oval.updateRanges[0]!.count).toBe(32)
+    const end = oval.updateRanges[0]!.start + 32
+    // Simulate an update before a previous range has reached WebGL.
+    update(10)
+    expect(oval.updateRanges[0]!.start + oval.updateRanges[0]!.count).toBeGreaterThanOrEqual(end)
+    arena.dispose!()
+  })
   it('reuses compact draw buffers and repacks after a camera cut and animated frame', () => {
     const { root, arena, batch } = mount()
     const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)

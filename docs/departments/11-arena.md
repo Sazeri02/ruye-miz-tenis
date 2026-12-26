@@ -361,3 +361,9 @@ Inspected compact entry and the 640×360 gallery cut fixture. Unchanged graphite
 The moving parts all carried the same safety radius, despite very different distances from each elbow and neck. Bound the displacement of each sphere centre by the chord of the complete permitted sweep. Include the clamped tracking box and idle amplitudes at both extremes because a first frame can occur mid-replay.
 
 Inspected the compact app and twelve camera comparisons, including applause and the umpire’s fist. No channel exceeded the one-level tolerance. The graphite broadside dropped from 60,275 to 59,815 triangles, end from 47,318 to 46,422 and compact broadside from 39,470 to 39,406. Typecheck and 33 tests passed. Next, measure matrix uploads of inactive instances interleaved with moving audience members.
+
+## Arena visibility 04 · Matrix uploads
+
+Every gaze tick marked the complete visible prefix of shared batches for upload, including idle spectator hands and the official’s stationary fingers. Test only the potentially moving entries when visibility is unchanged, elide equal matrices and upload the single interval spanning the remaining changes. Preserve an earlier interval if another camera update precedes the actual GL upload. A failing range test exposed interleaved ears and fingers, so the two ear matrices now sit together.
+
+Measured the matrix ranges requested by 120 fixed-camera rally updates and 120 subsequent point updates at four ticks per frame in Chromium. Rally 1,238,784 → 761,088 bytes, point 3,041,984 → 1,861,376. Across both sequences there were 624 requested intervals versus 630. These are Three.js ranges before driver transfer. A gaze-only ear refresh takes 32 floats. Inspected the award close-up and compact game. Typecheck, 34 tests and twelve camera comparisons passed. Next, measure the cost of interleaving stationary and animated arms within the requested interval.
