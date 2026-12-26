@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import type { Snapshot, StudioEvent } from '../../src/contracts'
+import { Court, EventClock, contact, type Sound } from '../../src/audio/court'
+import { BANK_RATE, synthesize, type Cue } from '../../src/audio/synthesis'
+
+const position = { x: 0.5, y: 0.9, z: 1 }
+const hit: StudioEvent = { kind: 'paddle', tick: 0, speed: 12, side: 0, position }
+const state = { phase: 'rally' } as Snapshot
+
+describe('court cues', () => {
+  it('uses speed, distance and signed X and rejects invalid samples', () => {
+    const near = contact(hit)!
+    expect(near.pan).toBeGreaterThan(0)
+    expect(near.gain).toBeGreaterThan(contact({ ...hit, speed: 4 })!.gain)
+    const far = contact({ ...hit, position: { ...position, x: -0.5, z: -1 } })!
+    expect(far.pan).toBeLessThan(0)
+    expect(far.gain).toBeLessThan(near.gain)
+    expect(contact({ ...hit, speed: NaN })).toBeUndefined()
+    expect(contact({ ...hit, speed: 9999 })!.gain).toBeLessThan(1)
+  })
+
+  it('coalesces compound events and resets after a seek', () => {
+    const court = new Court()
+    const trigger = (kind: StudioEvent['kind'], tick: number) => court.event({ ...hit, kind, tick }, state)
+    expect(trigger('serve', 20)?.cue).toBe('racket')
+    expect(trigger('paddle', 20)).toBeUndefined()
+    expect(trigger('table', 31)?.cue).toBe('table')
+    expect(trigger('net', 39)?.cue).toBe('net')
+    expect(trigger('floor', 48)?.rate).toBeLessThan(0.8)
+    expect(trigger('let', 60)?.cue).toBe('ui')
+    expect(trigger('point', 100)?.cue).toBe('applause')
+    expect(trigger('game', 100)).toBeUndefined()
+    expect(trigger('match', 100)).toBeUndefined()
+    expect(trigger('paddle', 0)?.cue).toBe('racket')
+  })
+
+  it('derives bounded steps from movement at multiple render rates', () => {
+    for (const step of [2, 4, 8]) {
+      const court = new Court()
+      const events: Sound[] = []
+      for (let tick = 0; tick <= 240; tick += step) {
+        const players = [{ position: { ...position, x: tick / 80 } }, { position }]
+        court.step({ ...state, tick, players } as Snapshot, sound => events.push(sound))
+      }
+      expect(events.length).toBe(4)
+      expect(events.every(s => s.cue === 'shoe')).toBe(true)
+    }
+  })
+
+  it('preserves tick spacing in a batch and resynchronizes after a pause', () => {
+    const clock = new EventClock()
+    const start = clock.at(240, 0)
+    expect(clock.at(243, 0) - start).toBeCloseTo(3 / 240)
+    expect(clock.at(244, 10)).toBeCloseTo(10.007)
+    expect(clock.at(9700, 10)).toBeLessThan(10.055)
+  })
+})
+
+describe('original synthesis bank', () => {
+  for (const cue of ['racket', 'table', 'net', 'shoe', 'ui', 'applause'] as Cue[]) {
+    it(cue + ' has a reproducible finite envelope and silent endpoints', () => {
+      const x = synthesize(cue, 1337)
+      expect(x.every(Number.isFinite)).toBe(true)
+      expect(Math.abs(x[0])).toBe(0)
+      expect(Math.abs(x[x.length - 1])).toBe(0)
+      expect(Math.max(...x.map(Math.abs))).toBeCloseTo(1)
+      const copy = synthesize(cue, 1337)
+      expect(x.every((v, i) => v === copy[i])).toBe(true)
+    })
+  }
+
+  it('gives the board a longer tail than the blade', () => {
+    function tail(cue: Cue) {
+      const x = synthesize(cue, 176, true)
+      const energy = (v: Float32Array) => v.reduce((s, n) => s + n * n, 0)
+      return energy(x.subarray(BANK_RATE * 0.025)) / energy(x)
+    }
+    expect(tail('table')).toBeGreaterThan(tail('racket') * 3)
+  })
+})

@@ -1,0 +1,27 @@
+# 17 · Court audio
+
+The V1 adapter in `src/audio/index.ts` implements `createModule(ctx)`. Install it once
+under the app loop, deliver every StudioEvent, call frame and dispose on teardown.
+It requires a keyboard, touch or pointer gesture to unlock browser sound. UI may call
+`unlock()`, `click()` or `setVolume(channel, 0..1)` for master, court, crowd and ui.
+The position model follows a fixed pair of near-end microphones. Shoe steps are
+estimates from player motion. Effects are synthesized locally, see assets/audio.
+
+## Verification
+
+Use `npm ci`, `npm test`, `npm run build`, then `npm run dev`. With the app open,
+run `await (await import('/tests/audio/browser.ts')).probe(48000)` in DevTools.
+The probe uses Web Audio OfflineAudioContext. Its timing excludes hardware latency.
+All timings and sound parameters here refer to synthetic outputs. No match media
+was available to validate against during these tests.
+
+## Iterations
+
+1. The seed had no audio. Added the event adapter, original effects bank, hall
+   response and a bounded mixer. On baseline 103eb86, 11 Vitest checks and
+   production build passed. Chromium opened / and a test driver loaded the module
+   into the app root (the seed does not register it). A Space gesture started
+   the bed, a hit and UI cue played, and double disposal released the graph.
+   At 44.1/48 kHz the impact started at 7.03/7.02 ms, the right channel led by
+   9.57 dB and 100 simultaneous hits stayed below 0.90 peak with 20 active voices.
+   Creating the mixer took 55–68 ms. Next reduce the gesture-time CPU cost.

@@ -1,0 +1,92 @@
+import type { StudioContext, StudioModule } from '../contracts'
+import { Court } from './court'
+import { createMix, type Channel } from './mix'
+
+export type { Channel }
+
+export interface AudioModule extends StudioModule {
+  unlock(): Promise<boolean>
+  setVolume(channel: Channel, value: number): void
+  click(): void
+}
+
+/** Local gesture policy. A host can also call unlock() from its Start button. */
+export function createModule(ctx: StudioContext): AudioModule {
+  const doc = ctx.root.ownerDocument
+  const court = new Court()
+  const volumes: Record<Channel, number> = { master: 0.84, court: 1, crowd: 1, ui: 1 }
+  let output: AudioContext | undefined
+  let mix: ReturnType<typeof createMix> | undefined
+  let disposed = false
+  let tick = 0
+
+  function active() {
+    return !doc.hidden && output?.state === 'running' ? mix : undefined
+  }
+
+  async function unlock() {
+    if (disposed || doc.hidden || typeof AudioContext === 'undefined') return false
+    try {
+      output ??= new AudioContext({ latencyHint: 'interactive' })
+      if (output.state !== 'running') await output.resume()
+      if (disposed || output?.state !== 'running') return false
+      if (!mix) {
+        mix = createMix(output)
+        for (const key of Object.keys(volumes) as Channel[]) mix.setVolume(key, volumes[key])
+      }
+      return true
+    } catch {
+      // Browsers can refuse audio or suspend it on device changes.
+      return false
+    }
+  }
+
+  function gesture() {
+    if (!active()) void unlock()
+  }
+  function visibility() {
+    if (doc.hidden) void output?.suspend().catch(() => {})
+    else if (output) void unlock()
+  }
+  const gestures = ['pointerdown', 'keydown', 'touchend'] as const
+  for (const name of gestures) doc.addEventListener(name, gesture, true)
+  doc.addEventListener('visibilitychange', visibility)
+
+  function click() {
+    active()?.play({ cue: 'ui', tick, gain: 0.12, rate: 1, pan: 0, hard: false })
+  }
+  function onClick(e: MouseEvent) {
+    if (e.target instanceof Element && e.target.closest('button,[role="button"]')) click()
+  }
+  ctx.root.addEventListener('click', onClick)
+
+  return {
+    unlock, click,
+    setVolume(channel, value) {
+      if (!Number.isFinite(value)) return
+      volumes[channel] = Math.max(0, Math.min(1, value))
+      mix?.setVolume(channel, volumes[channel])
+    },
+    event(event, state) {
+      tick = event.tick
+      const sound = court.event(event, state)
+      if (sound) active()?.play(sound)
+    },
+    frame(state) {
+      tick = state.tick
+      const sink = active()
+      if (sink) court.step(state, sink.play)
+    },
+    dispose() {
+      if (disposed) return
+      disposed = true
+      for (const name of gestures) doc.removeEventListener(name, gesture, true)
+      doc.removeEventListener('visibilitychange', visibility)
+      ctx.root.removeEventListener('click', onClick)
+      mix?.dispose()
+      void output?.close().catch(() => {})
+      mix = undefined
+      output = undefined
+    },
+  }
+}
