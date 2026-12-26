@@ -91,3 +91,20 @@ it('ages form by completed stops only, including over the season break', () => {
   expect(state.attributes.spin).toBe(99)
   expect(matchAttributes(state).precision).toBe(state.attributes.precision)
 })
+
+it('attributes projected losses to fatigue and stale form for every available sequence', () => {
+  let state = initial()
+  state = { ...state, attributes: { power: 86, spin: 99, precision: 88, footwork: 98 } }
+  for (let i = 0; i < 8; i++) state = stop(state, 0)
+  for (const energy of [0, 20, 75, 100]) {
+    const plans = trainingPlans({ ...state, energy })
+    for (const plan of plans) {
+      const middle = prepare({ ...state, energy }, plan.sessions[0]!)
+      const end = prepare(middle, plan.sessions[1]!)
+      expect(plan.energyPath).toEqual([energy, middle.energy, end.energy])
+      for (const key of ['power', 'spin', 'precision', 'footwork'] as const) {
+        expect(plan.effective[key] + plan.fatigue + plan.form[key]).toBe(plan.permanent[key])
+      }
+    }
+  }
+})

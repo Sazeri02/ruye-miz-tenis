@@ -145,3 +145,9 @@ The 390×844 Chromium 3D inspection showed all eight stops when collapsed. Expan
 Direct training previously spent a session before the user could compare two-drill sequences. Added Plan sessions, with reversible drill selection, projected permanent and match ratings, and an atomic trainPlan operation. Individual drill controls remain unchanged. The first typecheck found that runtime array validation had widened the session type. Fixed it and reran the build.
 
 The production build and 33 career tests passed. An invalid second drill left both sessions and the exported save unchanged. A valid sequence emitted one change and left the prior checkpoint intact. In Chromium at 390×844, Rest then Power projected 74 energy and 57 power against Power then Rest at 100 energy and 58 power. Both previews fit above the action row. Lower ratings were still presented in green and the reason for the change was missing. Next, show the reason for any penalty and the effect of swapping order.
+
+### Planning pass 3
+
+The preview previously used the same green for a loss and a gain. Added signed deltas, distinct warning tones, intermediate energy values and a reason for fatigue and form changes. Swap order appears only for a different legal sequence and shows its final energy before activation.
+
+The production build and 34 career tests passed after correcting the energy path argument in the recursive preview. Across four starting energy levels, all legal plans satisfied match rating + fatigue + lost form = trained rating for all four skills. The 390×844 WebGL scene showed three amber −1 deltas at 74 energy, with a clear warning. Swapping drills removed the losses and increased the Power gain from +2 to +3. The hidden Swap control may still consume directional navigation. Next, test keyboard-only and gamepad-only interaction before and after toggling it.

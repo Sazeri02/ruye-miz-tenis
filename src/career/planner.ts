@@ -1,5 +1,5 @@
 import { finishPoints, rankFor } from './standings'
-import { calendar, canTrain, matchAttributes, prepare, rankingPoints, rounds, trainingCost } from './progression'
+import { calendar, canTrain, fatiguePenalty, formPenalty, matchAttributes, prepare, rankingPoints, rounds, trainingCost } from './progression'
 import type { Career, Practice } from './progression'
 
 /** Preview every legal remaining sequence, including the effect of order on rest.
@@ -9,20 +9,31 @@ export function trainingPlans(state: Career) {
   const plans: {
     readonly sessions: readonly Practice[]
     readonly energy: number
+    readonly energyPath: readonly number[]
+    readonly fatigue: number
+    readonly form: Career['attributes']
     readonly permanent: Career['attributes']
     readonly effective: Career['attributes']
   }[] = []
-  function visit(c: Career, sessions: Practice[]) {
+  function visit(c: Career, sessions: Practice[], energyPath: number[]) {
     if (!c.sessions) {
-      plans.push({ sessions, energy: c.energy, permanent: c.attributes, effective: matchAttributes(c) })
+      plans.push({
+        sessions, energyPath, energy: c.energy, fatigue: fatiguePenalty(c),
+        form: {
+          power: formPenalty(c, 'power'), spin: formPenalty(c, 'spin'),
+          precision: formPenalty(c, 'precision'), footwork: formPenalty(c, 'footwork')
+        },
+        permanent: c.attributes, effective: matchAttributes(c)
+      })
       return
     }
     for (const option of choices) {
       if (!canTrain(c, option)) continue
-      visit(prepare(c, option), [...sessions, option])
+      const next = prepare(c, option)
+      visit(next, [...sessions, option], [...energyPath, next.energy])
     }
   }
-  if (state.sessions) visit(state, [])
+  if (state.sessions) visit(state, [], [state.energy])
   return plans
 }
 

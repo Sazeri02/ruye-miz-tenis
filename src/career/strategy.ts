@@ -70,6 +70,15 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
   function choices(index: number) {
     return [...new Set(prefix(index).map(p => p.sessions[index]!))]
   }
+  function reversed() {
+    const [first, second] = selected.sessions
+    if (!second || first === second) return
+    return plans.find(plan => plan.sessions[0] === second && plan.sessions[1] === first)
+  }
+  const swap = button('', () => {
+    selected = reversed() ?? selected
+    refresh()
+  }, 'swap')
   const report = node('div')
   report.setAttribute('aria-live', 'polite')
   const prior = matchAttributes(state)
@@ -78,20 +87,33 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
       value.textContent = selected.sessions[i]!
       before.disabled = after.disabled = choices(i).length === 1
     })
+    const reverse = reversed()
+    swap.hidden = !reverse
+    if (reverse) swap.textContent = 'Swap order  ·  ' + reverse.energy + ' energy'
     const table = node('table')
     table.setAttribute('aria-label', 'Training projection')
     const row = table.createTHead().insertRow()
     for (const label of ['Skill', 'Now', 'Trained', 'Match']) row.append(node('th', label))
     const body = table.createTBody()
     for (const skill of Object.keys(prior) as Skill[]) {
+      const delta = selected.effective[skill] - prior[skill]
+      const cell = node('td', String(selected.effective[skill]), delta < 0 ? 'drop' : delta > 0 ? 'gain' : 'same')
+      if (delta) cell.append(node('span', (delta > 0 ? ' +' : ' ') + delta))
       body.insertRow().append(node('th', skill), node('td', String(prior[skill])),
-        node('td', String(selected.permanent[skill])), node('td', String(selected.effective[skill])))
+        node('td', String(selected.permanent[skill])), cell)
     }
-    report.replaceChildren(node('p', 'Energy ' + state.energy + ' → ' + selected.energy, 'caption'), table)
+    report.replaceChildren(node('p', 'Energy  ' + selected.energyPath.join(' → '), 'caption'), table)
+    if (selected.fatigue) report.append(node('p', 'Fatigue costs ' + selected.fatigue +
+      (selected.fatigue === 1 ? ' point' : ' points') + ' on every skill.', 'hint warning'))
+    const form = Object.entries(selected.form).filter(([, penalty]) => penalty > 0)
+    if (form.length) {
+      const loss = form.map(([skill, penalty]) => skill + ' −' + penalty).join(', ')
+      report.append(node('p', 'Out of practice · ' + loss + '. Train these skills to recover form.', 'hint'))
+    }
   }
   const actions = node('div', '', 'actions')
   actions.append(button('Cancel', () => finish()), button('Use plan', () => finish(selected.sessions), 'primary'))
-  editor.append(node('p', 'Training preview', 'caption'), ...steps.map(s => s.step), report, actions)
+  editor.append(node('p', 'Training preview', 'caption'), ...steps.map(s => s.step), swap, report, actions)
   refresh()
   return editor
 }
