@@ -317,3 +317,7 @@ The initial cut followed the tick-96 serve, ending at 324 and omitting most of t
 ## Direction 6 · Score-safe replay
 
 Mounted the actual HUD and held its state at tick 579 across every replay sample. At 740×440 the landing ball centre was only 3.8 pixels above the panel. Two new tests failed with clearance under both approach and follow. Used the measured panel geometry to shift and fit the two wide replay shots independently of the contact insert. The re-rendered ball centre at tick 523 cleared the panel by 29.8 pixels, with the unchanged live score visible at all five cuts. All 73 tests passed. A 60 Hz projection sweep found the follow lens changing as fast as 43°/s. Next reduce the pull-back toward the floor.
+
+## Direction 7 · Landing stability
+
+The return near the left sideline was zooming from 32.78° to 49.29°, with the near table edge moving up to 3.88 pixels per 60 Hz sample. Pin the ball endpoint once, compose toward that location and include it in the bounds before the follow cut. All 81 samples in this native shot now share a 42.66° vertical field with no projected table movement. The 740×440 Chromium landing showed both full players, a clear white ball and an unchanged score. All 74 tests passed. Next remove the need for a second live history when a native replay cursor is available.

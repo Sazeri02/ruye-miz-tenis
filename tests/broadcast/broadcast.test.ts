@@ -771,3 +771,28 @@ it.each(['follow', 'approach'] as const)('protects replay %s from the held score
     }
   }
 })
+
+it('frames an off-centre landing before the cut without a late zoom', () => {
+  const history = new ReplayBuffer<Snapshot>(HZ + 1, s => s)
+  for (let i = 0; i <= HZ; i++) {
+    const sample = state(i)
+    const t = i / (HZ * 0.95)
+    sample.ball.position = { x: t, y: 1 - 0.97 * t * t, z: -1.5 + 4.7 * t }
+    history.record(i / HZ, sample)
+  }
+  const clip = createReplay(history, { ...event, tick: 0, kind: 'paddle' })!
+  const rig = new BroadcastRig()
+  const score = { top: 0.774, bottom: 0.96, right: 0.3 }
+  const fields: number[] = []
+  for (let i = 0; i / 60 < clip.duration; i++) {
+    const { cue, ball } = clip.frame(i / 60)
+    if (cue.shot !== 'follow') continue
+    const camera = rig.frame({ ...cue, score }, 740 / 440)
+    fields.push(camera.fov)
+    const p = new Vector3().copy(ball).project(camera)
+    expect(Math.abs(p.x)).toBeLessThan(0.9)
+    expect((1 - p.y) / 2).toBeLessThan(score.top - 0.018)
+  }
+  expect(fields.length).toBeGreaterThan(70)
+  expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.01)
+})

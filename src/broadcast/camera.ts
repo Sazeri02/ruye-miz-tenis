@@ -8,7 +8,7 @@ export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; score?: ScoreRect; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -220,7 +220,11 @@ export class BroadcastRig {
       }
       case 'follow':
         eye.set(side * 5.65, 1.68, side * 1.16)
-        aim.set(0, 0.91, MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
+        // The pinned clip knows the endpoint. Set the lens before the cut
+        // rather than pulling out abruptly as the return reaches the floor.
+        aim.set(0, 0.91, cue.finish
+          ? Math.sign(cue.finish.z) * MathUtils.clamp((Math.abs(cue.finish.z) - 1.8) * 0.43, 0, 1.1)
+          : MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
         fov = 27
         bounds = table
         break
@@ -258,6 +262,9 @@ export class BroadcastRig {
       }
       for (const corner of contactZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
+        if (cue.shot === 'follow' && cue.finish) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.finish), safe))
+        }
       }
     }
     if (cue.shot === 'player') {

@@ -22,6 +22,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   const plan = planReplay(segment.first, impact, segment.last, hit.speed)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
+  const finish = replayPose(clip.sample(plan.end)!).ball.position
   return {
     ...plan,
     frame(elapsed: number) {
@@ -31,7 +32,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
       const ball = state.ball.position
       const cue: CameraCue = {
         shot: edit.shot, halfSpan: plan.halfSpan, athletes: state.players,
-        impact: centre, ball, relativeTime: edit.sourceTime - impact,
+        impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
       return { ...sample, state, cue, done: edit.done, ball }
     },
