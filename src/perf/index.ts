@@ -1,3 +1,4 @@
+import { captureStream } from './stream';
 import { contactFallback } from './overload';
 import { pausedShadows } from './pause';
 import { capturePasses } from './passes';
@@ -214,6 +215,7 @@ interface ActiveCapture {
   scene: StudioContext['scene'];
   renderer: StudioContext['renderer'];
   passes?: ReturnType<typeof capturePasses>;
+  stream?: ReturnType<typeof captureStream>;
   invalidateShadows(): void;
   phase?: Phase;
   manual: boolean;
@@ -252,6 +254,18 @@ export function readPresentationStatus(canvas: HTMLCanvasElement) {
 /** Call after editing a light or moving a caster while the simulation is paused. */
 export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
   captures.get(canvas)?.invalidateShadows();
+}
+
+/** Diagnostic volume only. Do not use instrumented callbacks for latency. */
+export function beginStreamCapture(canvas: HTMLCanvasElement) {
+  const active = captures.get(canvas);
+  if (!active || active.stream) throw Error('Unregistered canvas or stream capture already active');
+  const stop = active.stream = captureStream(active.scene, active.renderer.getContext() as WebGL2RenderingContext);
+  return () => {
+    if (active.stream !== stop) return null;
+    active.stream = undefined;
+    return stop();
+  };
 }
 
 /** Start an opt-in pass census. Stop before taking timing measurements. */
@@ -307,6 +321,8 @@ export function createModule(ctx: StudioContext, options: {
     releasePresentation();
     batchStart = NaN;
     active.window = undefined;
+    active.stream?.();
+    active.stream = undefined;
     active.passes?.();
     active.passes = undefined;
     profiler.interrupt();

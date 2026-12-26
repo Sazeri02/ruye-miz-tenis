@@ -656,3 +656,21 @@ PERF_SAMPLES=48 recorded 48 submissions. The final profile covered
 163.84 ms program bucket and 90.92 ms of gaps are not measurements of
 GPU time. All three attribution tests passed. Next count real WebGL data
 transfers to distinguish solver cost from buffer writes.
+
+## Cycle 35 | Dynamic buffer traffic
+
+Retained geometry bytes could not reveal how much data Three sends again
+while playing. Add beginStreamCapture(canvas), a temporary count of actual
+WebGL bufferSubData calls by typed view. This includes partial element
+ranges. It excludes initial allocations, uniform and texture work. Unowned
+views stay in the unmapped bucket. The temporary wrapper detaches after
+the diagnostic, including interruption and disposal paths. Never use these
+frames for latency benchmarking.
+
+On a079f7d plus this department's pending rendering changes, Chromium 156
+SwiftShader at 640×360, node tests/perf/stream.mjs observed 1,184,512 bytes
+ready, 1,191,232 bytes active and zero paused over 16 submissions each.
+Cloth positions and normals accounted for 1,134,336 active bytes, arena
+matrices 50,176 and lighting 6,720. The active trial served once. The context
+method was restored all three times. Type checking and 45 performance tests
+passed. Next count unchanged writes before recommending any upload strategy.
