@@ -80,7 +80,7 @@ try {
   for (const view of views.length ? views : [
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
-    'impact', 'impact&macro',
+    'impact', 'impact&macro', 'impact&macro&materialTier=low',
     'winner', 'winner&detail', 'winner&detail&moisture=1',
     'winner&detail&materialTier=medium', 'winner&detail&moisture=1&materialTier=medium',
     'winner&detail&eyes', 'winner&detail&eyes&materialTier=medium', 'winner&detail&eyes&materialTier=low',

@@ -256,7 +256,7 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
     ...library,
     get(kind: Surface, tint?: ColorRepresentation) {
       const material = library.get(kind, tint);
-      if (!matchSurface && kind === 'ball' && tint === undefined && material.map) {
+      if (!matchSurface && kind === 'ball' && tint === undefined) {
         matchSurface = material;
         print.bind(material);
       }

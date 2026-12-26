@@ -350,3 +350,7 @@ The native service at tick 108 showed a hard division between the two hemisphere
 ## Ball 2 · compact shell
 
 The untextured ball bypassed the hollow shell response. Apply the same angular redistribution and match the mean roughness and powder attenuation without adding any textures. In the post-contact macro strip x531–590, y100–444 the low/high difference across the top fifth fell from 1.19 to 0.03 green levels. Across the lower fifth it fell from 0.55 to 0.09. High remained byte-identical. Checked the 390×844 mobile entry at ticks 112 to 256, low contact and both macro views without browser errors. Type checking and 53 tests passed. Next recover a rotation cue on the unprinted low tier.
+
+## Ball 3 · map-free size stamp
+
+The low-tier macro showed a blank ball even while spinning. Reuse the same 13 pen strokes, arcs and dot as analytic distances, evaluated on the visible part of the printed cap. At x380–541, y130–346 there were 0 pixels below green 140 in the old contact +20 macro and 1,511 in the new one. Between native ticks 127 and 128 the center of that clipped sample moved from y315.1 to 271.0. The centered fixture still reported one draw and zero textures. Checked entry at 800×450 ticks 112 to 256, actual contact, two compact macro ticks, high macro and nine rotation fixtures. Type checking and 54 tests passed. The synthetic 754 rad/s rotation showed repeated edges at five taps. Next filter those rapid sweeps.

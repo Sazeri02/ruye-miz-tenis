@@ -34,3 +34,27 @@ export function stampDistance(x: number, y: number): number {
   distance = Math.min(distance, Math.hypot(x + 0.171, y - 0.063) - 0.03);
   return distance;
 }
+
+// Share the original pen strokes with the map-free match shader. Static
+// constants avoid a uniform array and runtime indexing on compact GPUs.
+export function compactStampGLSL() {
+  const segment = strokes.map(({ x, y, dx, dy, inverse }) => `
+    {
+      vec2 v = p - vec2(${x}, ${y});
+      vec2 delta = vec2(${dx}, ${dy});
+      v -= delta * clamp(dot(v, delta) * ${inverse.toFixed(6)}, 0.0, 1.0);
+      nearest = min(nearest, dot(v, v));
+    }`).join('');
+  return /* glsl */ `
+    float compactStamp(vec2 p, float width) {
+      float nearest = 1.0;
+      ${segment}
+      float edge = sqrt(nearest) - 0.011;
+      float r = length(p + vec2(0.0, 0.066));
+      edge = min(edge, max(abs(r - 0.236) - 0.014, (0.014 - 0.28*p.x - p.y) / 1.03846));
+      edge = min(edge, max(abs(r - 0.17) - 0.011, (0.051 + 0.2*p.x - p.y) / 1.0198));
+      edge = min(edge, length(p + vec2(0.171, -0.063)) - 0.03);
+      return clamp(0.5 - edge / width, 0.0, 1.0);
+    }
+  `;
+}
