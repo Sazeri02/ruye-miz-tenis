@@ -326,6 +326,16 @@ InputCommand Opponent::step(const Snapshot& state) {
             const auto overTable = flight.predict(state.tick * Dt, depth);
             if (overTable.playable && overTable.eta < hit.eta) hit = overTable;
         }
+        // The intent takes about 75 ms to reach contact. A fast ball
+        // just leaving the bounce can meet an early swing against the
+        // tabletop. Give the arm time by moving this interception back
+        // when the delayed estimate is still rising at the low target.
+        if (flight.countering() && hit.playable && hit.rise > .4f &&
+            hit.ball.y < .17f && hit.speed > 4.f && hit.ball.z < 1.45f) {
+            const auto rising = flight.predict(state.tick * Dt, 1.49f);
+            if (rising.playable && rising.ball.y > hit.ball.y && rising.eta > hit.eta)
+                hit = rising;
+        }
         // When an incoming angle forces a crossover, a deeper strike
         // can buy time. Only choose a second reachable point on the same
         // observed flight. Short and falling shots keep their first target.
@@ -352,7 +362,14 @@ InputCommand Opponent::step(const Snapshot& state) {
             }
             float gap = std::abs(desiredX - x);
             // Nearest fixed tick instead of always rounding the stroke late.
-            if (hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
+            // Check the estimated height when the blade will actually
+            // arrive. A very late falling ball or an early swing on the
+            // rise can otherwise trap the ball against the tabletop.
+            const float dt = .075f - hit.eta;
+            const float contactHeight = hit.ball.y + dt * (hit.rise - 4.905f * dt);
+            const bool room = !flight.countering() || hit.ball.z > 1.55f ||
+                              contactHeight >= .075f;
+            if (room && hit.eta <= .078f + jitter + .5f / Hz && gap <= .70f &&
                     std::abs(hit.ball.z - sign*z) < .89f) {
                 plannedDepth = hit.ball.z;
                 plan(hit, gap, seen.rivalX, pressure);

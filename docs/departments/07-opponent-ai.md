@@ -590,3 +590,19 @@ Advanced fourth balls rose to 173/264, with 270/630 points reaching
 six paddle contacts and a median gap of 136 ticks. No shared collision
 or scoring change. Next, reproduce the reported long-match rejections
 and diagnose the preceding committed stroke.
+
+### Integrated stroke cycle 3 — timing at the table
+
+On 956c56e plus the original opponent changes I reproduced seven
+rejected engine ticks in 576 matches. Club seeds 19, 95, 117 and 176,
+advanced 159 and 173 and elite 39, each with a near pilot seeded with
+881 times the engine seed. Diagnostic reads of the committed target
+were 20–24 mm above the table in those cases. No read of that target
+enters the opponent.
+
+Allow the delayed rising arc to reach a higher interception. Check
+predicted height at the expected 75 ms blade arrival before committing
+over the table. All seven matches now finish, including one rally
+lasting longer than 3,600 ticks that still progressed normally. Clean
+low returns 2,258/2,942. Advanced fourth shots 144/220. Next, verify
+the wider seeded replay and inspect signed short-service misses.
