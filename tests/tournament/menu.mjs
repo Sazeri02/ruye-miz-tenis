@@ -17,15 +17,12 @@ const probe = {
     if (id === '\0test-loop') return `
       import { createLoop as install } from '/src/app/loop.ts'
       export function createLoop(engine, modules, seed) {
-        // The merged v1 host accepts a no-argument restart. Exercise a possible
-        // seed-aware reset in this test only, passing through the real loop.
-        const loop = install(window.variation ? {
-          ...engine, reset(defaultSeed) {
-            const requested = window.nextFixtureSeed
-            window.nextFixtureSeed = undefined
-            return engine.reset(requested ?? defaultSeed)
+        const loop = install({
+          ...engine, reset(actual) {
+            window.lastReset = actual
+            return engine.reset(actual)
           },
-        } : engine, modules, seed)
+        }, modules, seed)
         window.finishFixture = () => {
           let decision
           const driver = {
@@ -55,14 +52,9 @@ const probe = {
     `
     if (id === '\0test-menu') return `
       import { createModule as install } from '/src/ui/index.ts'
+      export { handlesTournament } from '/src/ui/index.ts'
       export function createModule(ctx, options) {
-        window.menuActions = window.variation ? {
-          ...options.actions,
-          restart(seed) {
-            window.nextFixtureSeed = seed
-            options.actions.restart()
-          },
-        } : options.actions
+        window.menuActions = options.actions
         return install(ctx, options)
       }
     `
@@ -224,6 +216,7 @@ try {
     // Drive the actual host loop in 50 ms slices with serve-only or native AI input.
     // Every game and match comes from the same WASM instance as the visible HUD.
     const scoresSeen = new Set()
+    const seedsSeen = new Set()
     for (let stop = 1; stop <= 3; stop++) {
       const result = await page.evaluate(async () => {
         const { tournamentModule } = await import('/src/tournament/index.ts')
@@ -231,6 +224,7 @@ try {
         const session = window.session
         const winners = []
         const played = []
+        const resets = []
         let local
         if (window.variation) {
           const { createModule } = await import('/src/ai/index.ts')
@@ -244,6 +238,8 @@ try {
           local?.()
           const decision = window.finishFixture()
           if (!decision || observer.error || observer.notificationError) throw Error('No clean decision')
+          if (window.lastReset !== fixture.engineSeed) throw Error('Host discarded the fixture seed')
+          resets.push(window.lastReset)
           const winner = fixture.ids[decision.side]
           const result = session.lastResult
           const scores = [...document.querySelectorAll('dialog[open] tbody tr')].map(
@@ -282,11 +278,15 @@ try {
           throw Error('Incorrect table worker budget ' + JSON.stringify(window.tableWorkers))
         }
         return {
-          winners, played, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
+          winners, played, resets, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
           count: session.tour.events.reduce((sum, event) => sum + event.results.length, 0),
         }
       })
       assert.ok(result.winners.length > 0)
+      for (const seed of result.resets) {
+        assert.ok(seed !== 0 && !seedsSeen.has(seed))
+        seedsSeen.add(seed)
+      }
       result.played.forEach(games => scoresSeen.add(JSON.stringify(games)))
       assert.equal(result.phase, stop === 3 ? 'complete' : 'results')
       assert.equal(result.count, stop * 7)
@@ -314,6 +314,7 @@ try {
       if (stop === 3) assert.equal(next.names[0], 'Mina')
       console.log('Native winners, saved results and next match', result.winners, result.count, next.id)
     }
+    console.log('Distinct native resets', seedsSeen.size)
     if (variation) {
       console.log('Distinct game transcripts', scoresSeen.size)
       assert.ok(scoresSeen.size >= 2)
