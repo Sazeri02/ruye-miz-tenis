@@ -14,6 +14,9 @@ export function tournamentModule(ctx: StudioContext) {
   return registered.get(ctx)
 }
 
+/** match::publish uses competitor IDs. The v1 engine projects them onto physical court ends. */
+export type ScoreOrder = 'competitor' | 'court'
+
 export interface PlayerMatch {
   readonly id: string
   readonly round: string
@@ -29,6 +32,7 @@ export async function beginAppearance(
   tour: Tour,
   reset: (match: PlayerMatch, signal: AbortSignal) => void | Promise<void>,
   onRecorded?: () => void,
+  order: ScoreOrder = 'court',
 ): Promise<PlayerMatch> {
   const module = tournamentModule(ctx)
   if (!module) throw new Error('Tournament module not registered')
@@ -41,7 +45,7 @@ export async function beginAppearance(
     names: [player.name, opponent.name], ids: [player.id, opponent.id],
     bestOf: tour.current.event.bestOf,
   }
-  const signal = module.bind(tour.current, match.id, nearIndex, onRecorded)
+  const signal = module.bind(tour.current, match.id, nearIndex, onRecorded, order)
   preparing.add(signal)
   try {
     await interruptible(() => reset(request, signal), signal)
@@ -57,12 +61,12 @@ export async function beginAppearance(
 
 export interface TournamentModule extends StudioModule {
   /** Bind before reset. nearIndex is stable native player 0's position in the draw. */
-  bind(draw: Tournament, matchId: string, nearIndex?: Side, onRecorded?: () => void): AbortSignal
+  bind(draw: Tournament, matchId: string, nearIndex?: Side, onRecorded?: () => void, order?: ScoreOrder): AbortSignal
   readonly error: string | null
   cancel(): void
 }
 
-/** Capture game snapshots from match::publish. Side IDs remain stable across changes of end. */
+/** Capture the configured native score order and commit results in bracket order. */
 export function createModule(ctx: StudioContext): TournamentModule {
   const existing = registered.get(ctx)
   if (existing) return existing
@@ -71,6 +75,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     draw: Tournament
     matchId: string
     nearIndex: Side
+    order: ScoreOrder
     games: GameScore[]
     wins: [number, number]
     tick: number
@@ -86,22 +91,27 @@ export function createModule(ctx: StudioContext): TournamentModule {
 
   const module: TournamentModule = {
     get error() { return error },
-    bind(draw, matchId, nearIndex = 0, onRecorded) {
+    bind(draw, matchId, nearIndex = 0, onRecorded, order = 'competitor') {
       if (active || !draw.next.some(m => m.id === matchId)) throw new Error('Match unavailable')
       error = null
       const controller = new AbortController()
-      active = { controller, draw, matchId, nearIndex, games: [], wins: [0, 0], tick: -1, onRecorded }
+      active = { controller, draw, matchId, nearIndex, order, games: [], wins: [0, 0], tick: -1, onRecorded }
       return controller.signal
     },
     event(event, state) {
       if (!active || (event.kind !== 'game' && event.kind !== 'match')) return
       if (preparing.has(active.controller.signal)) return
       const { draw, matchId, games, wins, nearIndex, onRecorded } = active
-      const winner = event.side === nearIndex ? 0 : 1
+      // The deciding game has a further end change at five. A terminal game
+      // event and match event at the same tick refer to the same game.
+      const game = games.length + (active.tick === event.tick ? 0 : 1)
+      const flipped = active.order === 'court' && (game % 2 === 0 || game === draw.event.bestOf)
+      const first = flipped ? 1 - nearIndex : nearIndex
+      const winner = event.side === first ? 0 : 1
       try {
         if (event.tick !== state.tick || event.tick < active.tick ||
             (state.phase !== 'game' && state.phase !== 'match')) throw new Error('Invalid scoring tick')
-        const score: GameScore = [state.score[nearIndex], state.score[1 - nearIndex]]
+        const score: GameScore = [state.score[first], state.score[1 - first]]
         if (event.kind === 'game' && active.tick !== event.tick) {
           if (gameWinner(score) !== winner) throw new Error('Inconsistent game winner')
           games.push(score)
@@ -109,8 +119,8 @@ export function createModule(ctx: StudioContext): TournamentModule {
           active.tick = event.tick
         }
         const last = games[games.length - 1]
-        if (active.tick !== event.tick || wins[0] !== state.games[nearIndex] ||
-            wins[1] !== state.games[1 - nearIndex] || last[0] !== score[0] ||
+        if (active.tick !== event.tick || wins[0] !== state.games[first] ||
+            wins[1] !== state.games[1 - first] || last[0] !== score[0] ||
             last[1] !== score[1] || gameWinner(last) !== winner) {
           throw new Error('Inconsistent game history')
         }

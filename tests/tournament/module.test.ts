@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Side, StudioContext, StudioEvent, Snapshot } from '../../src/contracts'
 import { createModule } from '../../src/tournament'
-import { fixture } from './fixture'
+import { fixture, spec } from './fixture'
 
 function liveMatch() {
   const module = createModule({} as StudioContext)
@@ -53,4 +53,33 @@ test('missing, reversed, late and impossible games leave the draw playable', () 
   emit('match', last, 1)
   expect(module.error).toBeTruthy()
   expect(draw.results).toHaveLength(0)
+})
+
+test('court packets map to stable competitors after each end change, including the decider', () => {
+  for (const bestOf of [3, 5, 7] as const) {
+    for (const nearIndex of [0, 1] as const) {
+      const module = createModule({} as StudioContext)
+      const draw = fixture(2, { ...spec, bestOf })
+      module.bind(draw, draw.next[0].id, nearIndex, undefined, 'court')
+      const expected = []
+      for (let i = 0; i < bestOf; i++) {
+        const deciding = i === bestOf - 1
+        const side = deciding ? 1 : 0
+        const state = {
+          tick: 1 + i, phase: deciding ? 'match' : 'game',
+          score: deciding ? [8, 11] : [11, 5],
+          games: deciding ? [i / 2, i / 2 + 1] : [Math.floor(i / 2) + 1, Math.ceil(i / 2)],
+        } as Snapshot
+        const event = { tick: state.tick, side, kind: 'game' } as StudioEvent
+        module.event!(event, state)
+        module.event!(event, state)
+        if (deciding) module.event!({ ...event, kind: 'match' }, state)
+        const other = deciding ? 8 : 5
+        expected.push(i % 2 === nearIndex ? [11, other] : [other, 11])
+      }
+      expect(module.error).toBeNull()
+      expect(draw.matches[0].games).toEqual(expected)
+      expect(draw.champion).toBe(draw.seeds[nearIndex])
+    }
+  }
 })
