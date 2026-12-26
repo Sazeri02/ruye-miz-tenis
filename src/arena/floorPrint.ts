@@ -77,9 +77,8 @@ export function applyInk(surface: MeshStandardMaterial, width: number, length: n
         .replace(
           '#include <map_fragment>',
           `
-      #include <map_fragment>
-      float vinylGrain = diffuseColor.a;
-      diffuseColor.a = opacity;
+      vec2 vinyl = texture2D(map,vMapUv).rg;
+      diffuseColor.rgb *= vinyl.r;
       vec2 coords = vec2((vMapUv.y-0.5)*${(length / sx).toFixed(8)},(${(0.5 + sideMark.x / width).toFixed(8)}-vMapUv.x)*${(width / sy).toFixed(8)});
       float pigment=texture2D(floorPrint,coords+0.5).r;
       if(max(abs(coords.x),abs(coords.y))<0.5) diffuseColor.rgb*=pigment;
@@ -89,7 +88,7 @@ export function applyInk(surface: MeshStandardMaterial, width: number, length: n
           '#include <roughnessmap_fragment>',
           `
         #include <roughnessmap_fragment>
-        roughnessFactor += (vinylGrain-0.6)*0.166;
+        roughnessFactor += (vinyl.g-0.6)*0.166;
       `,
         )
   }

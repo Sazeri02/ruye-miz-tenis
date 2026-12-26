@@ -472,11 +472,12 @@ describe('tournament venue', () => {
     const { width, height, data } = map.image
     const at = (x: number, z: number) =>
       data[
-        3 + 4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))
+        1 + 2 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))
       ]
+    expect(data.byteLength).toBe(1024 * 1024)
     expect(mat.transparent).toBe(false)
     let duplicates = 0
-    for (let i = 3; i < 150 * width * 4; i += 4) if (data[i] === data[i + 128 * width * 4]) duplicates++
+    for (let i = 1; i < 150 * width * 2; i += 2) if (data[i] === data[i + 128 * width * 2]) duplicates++
     expect(duplicates).toBeLessThan(150 * width * 0.04)
     for (const side of [-1, 1]) {
       expect(at(0, side * 2.25)).toBeLessThan(at(0, side * 4) - 40)
@@ -484,7 +485,7 @@ describe('tournament venue', () => {
     }
     let lo = 255,
       hi = 0
-    for (let i = 3; i < data.length; i += 4) {
+    for (let i = 1; i < data.length; i += 2) {
       lo = Math.min(lo, data[i])
       hi = Math.max(hi, data[i])
     }
@@ -499,7 +500,7 @@ describe('tournament venue', () => {
     const map = mat.map as DataTexture
     const { width, height, data } = map.image
     const at = (x: number, z: number) =>
-      data[4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
+      data[2 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
     for (const x of [-0.522, 0.522]) for (const z of [-0.745, 0.745]) expect(at(x, z)).toBeLessThan(80)
     expect(at(2, 3)).toBeGreaterThan(210)
     // Screen-side desk and player towel stations must remain asymmetric.
@@ -523,7 +524,7 @@ describe('tournament venue', () => {
     let minimum = 255
     for (let i = 0; i < width; i++)
       for (let j = Math.floor(height * 0.7); j < Math.floor(height * 0.85); j++)
-        minimum = Math.min(minimum, data[4 * (j * width + i)]!)
+        minimum = Math.min(minimum, data[2 * (j * width + i)]!)
     expect(minimum).toBeGreaterThan(120)
     const release = vi.spyOn(map, 'dispose')
     arena.dispose!()

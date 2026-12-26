@@ -1,5 +1,11 @@
 import { applyInk } from './floorPrint'
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial } from 'three'
+import {
+  RGFormat,
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MeshStandardMaterial,
+} from 'three'
 import { COURT } from './court'
 
 // Original, metre-space roll flooring. Bake only static material variations
@@ -8,7 +14,7 @@ import { COURT } from './court'
 export function sportsFloor() {
   const width = 512,
     height = 1024
-  const pixels = new Uint8Array(width * height * 4)
+  const pixels = new Uint8Array(width * height * 2)
   const sq = (n: number) => n * n
   // Rounded falloff outside the rectangular footprints of the cabinets.
   const fall = (delta: number, half: number, blur: number) =>
@@ -60,19 +66,16 @@ export function sportsFloor() {
       const contact = props * (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
-      const i = 4 * (row * width + col)
-      pixels[i] =
-        pixels[i + 1] =
-        pixels[i + 2] =
-          Math.round(255 * Math.min(1, dye * c.strip * contact * border))
-      // This is a fully opaque mesh. The fourth channel holds local
+      const i = 2 * (row * width + col)
+      pixels[i] = Math.round(255 * Math.min(1, dye * c.strip * contact * border))
+      // R holds neutral dye and contact, G holds local
       // roughness, with less texture in the two worn footwork zones.
       const grain = ((seed ^ (seed >>> 16)) & 65535) / 65535 - 0.5
       const wear = polish * c.footwork
-      pixels[i + 3] = Math.round(255 * (0.6 - wear + (0.28 - 0.3 * wear) * grain))
+      pixels[i + 1] = Math.round(255 * (0.6 - wear + (0.28 - 0.3 * wear) * grain))
     }
   }
-  const map = new DataTexture(pixels, width, height)
+  const map = new DataTexture(pixels, width, height, RGFormat)
   map.name = 'arena/roll-grain'
   map.magFilter = LinearFilter
   map.minFilter = LinearMipmapLinearFilter

@@ -253,3 +253,9 @@ Inspected the stationary #footwork view and game entry. In that stationary fixtu
 The fourth channel repeated nearly exactly after 128 rows. Of 76,800 pairs offset by that distance in the first 150 rows, 76,414 had equal roughness bytes. Mixed both halves of each seeded sample before quantisation and restricted the ink rasterizer to each stroke's padded extent.
 
 The repeat count fell to 1,092 of 76,800. Inspected #footwork and the compact game, including the mark. Typecheck and 26 tests passed, with no differences in six cut comparisons. Warm local median construction measured 18.6 ms before and 21.0 then 15.6 ms after, so there is no reliable timing gain established. Next, remove the two redundant colour channels from the full-size floor texture and verify its material response in WebGL.
+
+## Floor 07 · Reduce texture memory
+
+Three identical colour channels stored the same grayscale value. Packed the original R, G, B and roughness data into RG8 as neutral dye and roughness. The floor material reconstructs the tinted colour and roughness before the existing lighting pass. Its base map allocation fell from 2 MiB to 1 MiB, and the filtered print remains 24 KiB.
+
+Inspected the compact game and stationary #footwork probe. On that 1280×720 stationary camera the RG implementation is byte-identical across all 2,764,800 RGB components. Six cuts matched, typecheck and 26 tests passed. The game itself has moving athletes and is not used for an exact pixel comparison. Next, validate the packed floor and print in the production entry and after a renderer context loss.
