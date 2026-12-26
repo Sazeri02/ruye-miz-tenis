@@ -56,3 +56,22 @@ and reused its slots. Lost/disjoint samples emitted no values. Chromium /
 plus the same control returned unsupported, gpuMs null, 17.30 ms interval
 p95 and 0.70 ms CPU p95. Physical GPU timings remain unverified.
 Next step is to bound presentation work under load without changing the clock.
+
+## Cycle 3 | quality recommendations
+
+Base 89d310a could flag misses but did not react to sustained overload.
+FrameProfiler.recommendedTier now drops one tier after two consecutive windows
+with over 15% slow intervals (>110% of the target period), then requires
+eight clean windows (at most 2% slow) per upward step. Each window accumulates
+one second of intervals capped at 100 ms each. Interruptions clear the evidence.
+These are recommendations. Only the renderer owner should apply pixelRatioFor
+on tier or viewport changes. Optional background detail can use useDetailedMesh
+with ±15% hysteresis. Preserve simulation, player, ball, table and UI fidelity.
+
+Build passed and 10/10 Vitest tests passed. At 60 Hz a synthetic 20 ms stream
+stepped down after 100 frames and again at 200. Recovery needed 480 clean frames.
+Chromium loaded / and verified nine GL drawing buffers. A 390×844 CSS viewport at
+DPR 3 used 740,610 pixels at balanced vs 2,962,440 native, unchanged by rotation.
+At 3840×2160 DPR 2, high used 3,686,400 vs 33,177,600 native. These are measured
+buffer sizes, not frame-rate claims for those devices.
+Next step is to quantify CPU submission and batching for repeated arena geometry.

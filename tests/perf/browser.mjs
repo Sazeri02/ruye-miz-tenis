@@ -33,6 +33,12 @@ try {
   assert.equal(result.report.calls.mean, 2);
   assert.equal(result.report.geometries.max, 2);
   assert.equal(await page.locator('body > canvas').count(), 0);
+  const scaling = await page.evaluate(async () => (await import("/tests/perf/fixture.mjs")).verifyScaling());
+  console.table(scaling);
+  for (const row of scaling) {
+    const limits = { economy: 518400, balanced: 1440000, high: 3686400 };
+    assert.ok(row.pixels > 0 && row.pixels <= Math.min(row.native, limits[row.tier]));
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

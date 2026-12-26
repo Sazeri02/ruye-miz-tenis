@@ -1,3 +1,5 @@
+import { QualityController, type QualityTier } from './quality';
+export * from './quality';
 import type { StudioContext, StudioModule } from '../contracts';
 
 /** Presentation-only budgets. Never change simulation step size or skip engine inputs. */
@@ -71,6 +73,7 @@ export class FrameProfiler {
   private readonly geometries: Samples;
   private readonly textures: Samples;
   private previous = NaN;
+  private readonly quality: QualityController;
   private started = NaN;
 
   constructor(target: Target = 'desktop', capacity = 600) {
@@ -78,6 +81,7 @@ export class FrameProfiler {
       throw new RangeError('Profiler capacity must be 1..60000');
     }
     this.target = target;
+    this.quality = new QualityController(target === 'desktop' ? 'high' : 'balanced', budgets[target].fps);
     this.intervals = new Samples(capacity);
     this.cpu = new Samples(capacity);
     this.simulation = new Samples(capacity);
@@ -111,7 +115,11 @@ export class FrameProfiler {
 
   /** Passive capture has no claim to know how much time was spent on the CPU. */
   sample(now: number, info?: RenderCounters) {
-    if (now > this.previous) this.intervals.add(now - this.previous);
+    if (now > this.previous) {
+      const delta = now - this.previous;
+      this.intervals.add(delta);
+      this.quality.observe(delta);
+    }
     this.previous = now;
     if (info) {
       this.calls.add(info.render.calls);
@@ -121,7 +129,10 @@ export class FrameProfiler {
     }
   }
 
+  get recommendedTier(): QualityTier { return this.quality.tier; }
+
   interrupt() {
+    this.quality.interrupt();
     this.started = this.previous = NaN;
   }
 
@@ -137,7 +148,7 @@ export class FrameProfiler {
     const meets = (series: Distribution | null, limit: number) =>
       series === null ? null : series.p95 <= limit;
     return {
-      target: this.target, budget, intervalMs,
+      target: this.target, recommendedTier: this.recommendedTier, budget, intervalMs,
       fps: intervalMs ? 1000 / intervalMs.mean : null,
       lateFrames: this.intervals.above(period * 1.5),
       stallsOver50ms: this.intervals.above(50),

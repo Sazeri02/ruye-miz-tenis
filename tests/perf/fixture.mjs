@@ -51,3 +51,22 @@ export async function measureFixture({ width = 640, height = 360, frames = 120, 
     renderer.domElement.remove();
   }
 }
+
+// Verify requested caps against real drawing buffers, including fractional DPR.
+export async function verifyScaling() {
+  const { pixelRatioFor } = await import('../../src/perf/index.ts');
+  const renderer = new THREE.WebGLRenderer();
+  const gl = renderer.getContext();
+  const cases = [];
+  try {
+    for (const [w, h, dpr] of [[390, 844, 3], [844, 390, 3], [3840, 2160, 2]]) {
+      for (const tier of ['economy', 'balanced', 'high']) {
+        renderer.setDrawingBufferSize(w, h, pixelRatioFor(tier, w, h, dpr));
+        cases.push({ w, h, dpr, tier, pixels: gl.drawingBufferWidth * gl.drawingBufferHeight, native: w * h * dpr * dpr });
+      }
+    }
+    return cases;
+  } finally {
+    renderer.dispose();
+  }
+}
