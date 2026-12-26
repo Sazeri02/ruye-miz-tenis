@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
 import { createModule, framingFov, measureCourt, readRenderStats, type RenderTier } from '../../src/render';
 import { broadside } from './broadside';
@@ -24,11 +24,12 @@ const stack = createModule(ctx, {
 // Only load siblings on demand, even when they are present in the integrated tree.
 const isBroadside = query.get('shot') === 'broadside';
 const modules: StudioModule[] = [];
-const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting,characters}/index.ts');
+const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{materials,arena,lighting,characters}/index.ts');
 let calibrationKey: ReturnType<typeof makeCourt>['key'] | undefined;
 async function setup() {
   if (query.has('studio')) {
     const requested = ['arena', 'lighting'];
+    if (siblings['../../src/materials/index.ts']) requested.unshift('materials');
     if (isBroadside && siblings['../../src/characters/index.ts']) requested.push('characters');
     for (const name of requested) {
       const load = siblings['../../src/' + name + '/index.ts'];
@@ -38,6 +39,19 @@ async function setup() {
     return makeBall(scene);
   }
   const court = makeCourt(scene);
+  if (query.has('signed')) {
+    // Fault injection. One floor fragment reproduces the negative channel
+    // values observed at a grazing angle in the integrated half-float buffer.
+    renderer.toneMapping = NeutralToneMapping;
+    court.floor.material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+        if (all(equal(ivec2(gl_FragCoord.xy), ivec2(70, 50)))) {
+          gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
+        }
+        #include <tonemapping_fragment>
+      `);
+    };
+  }
   calibrationKey = court.key;
   return court.ball;
 }

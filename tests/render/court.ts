@@ -30,7 +30,7 @@ export function makeCourt(scene: Scene) {
     scene.add(mesh);
     return mesh;
   }
-  block(0, -.03, 0, 18, .06, 20, 0x622039, .37, 0, false);
+  const floor = block(0, -.03, 0, 18, .06, 20, 0x622039, .37, 0, false);
   block(0, .746, 0, 1.525, .028, 2.74, 0x0d5775, .38);
   block(0, .692, 0, 1.52, .08, 2.73, 0x344054, .31, .4);
   block(0, .7602, 0, .003, .0003, 2.74, 0xf1f1ec, .46, 0, false);
@@ -65,7 +65,7 @@ export function makeCourt(scene: Scene) {
   }
   for (let row = 0; row < 5; ++row)
     block(0, .36 + row * .37, -7.5 - row * .83, 19, .74, .83, 0x293752, .7, 0, false);
-  return { ball: makeBall(scene), key };
+  return { ball: makeBall(scene), key, floor };
 }
 
 export function makeBall(scene: Scene) {

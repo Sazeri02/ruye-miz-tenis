@@ -19,7 +19,7 @@ const gather = /* glsl */ `
   uniform float exposure;
   varying vec2 vUv;
   vec3 highlights(vec2 p) {
-    vec3 c = texture2D(source, p).rgb;
+    vec3 c = max(texture2D(source, p).rgb, vec3(0.));
     float peak = max(c.r, max(c.g, c.b)) * exposure;
     // Keep white paint out of the veil. Cap extreme emitters before filtering.
     return min(c, vec3(12. / exposure)) * smoothstep(1.35, 3., peak);
@@ -42,17 +42,47 @@ const diffuse = /* glsl */ `
     gl_FragColor = vec4(c, 1.);
   }`;
 
-const average = /* glsl */ `
+// The material path can extrapolate below zero at grazing angles. Passing
+// negative linear light through a neutral tone curve can turn it bright white.
+// Only damaged texels take the four-neighbour path. Keep scene HDR range.
+const radiance = /* glsl */ `
+  bool validLight(vec3 c) {
+    return all(greaterThanEqual(c, vec3(0.))) && all(lessThanEqual(c, vec3(65504.)));
+  }
+  vec3 filteredTap(sampler2D source, vec2 uv, vec3 fallback) {
+    vec3 c = texture2D(source, uv).rgb;
+    // One negative texel can contaminate all four bilinear taps.
+    return validLight(c) ? c : fallback;
+  }
+  vec4 radianceAt(sampler2D source, vec2 uv) {
+    vec4 c = texture2D(source, uv);
+    if (validLight(c.rgb)) return c;
+    ivec2 size = textureSize(source, 0);
+    ivec2 p = ivec2(uv * vec2(size));
+    vec3 total = vec3(0.);
+    float count = 0.;
+    const ivec2 steps[4] = ivec2[4](ivec2(1,0), ivec2(-1,0), ivec2(0,1), ivec2(0,-1));
+    for (int i = 0; i < 4; i++) {
+      vec3 neighbour = texelFetch(source, clamp(p + steps[i], ivec2(0), size - 1), 0).rgb;
+      if (validLight(neighbour)) {
+        total += neighbour;
+        count += 1.;
+      }
+    }
+    return vec4(total / max(count, 1.), c.a);
+  }`;
+
+const average = radiance + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D history;
   uniform float weight;
   varying vec2 vUv;
   void main() {
-    vec4 current = texture2D(source, vUv);
-    gl_FragColor = mix(texture2D(history, vUv), current, weight);
+    vec4 current = radianceAt(source, vUv);
+    gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
-const finish = /* glsl */ `
+const finish = radiance + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
@@ -61,15 +91,15 @@ const finish = /* glsl */ `
   uniform vec2 stepUV;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = texture2D(source, vUv);
+    gl_FragColor = radianceAt(source, vUv);
     // Four half-texel bilinear taps form a separable tent around a single
     // current-frame sample. Protect steep transitions (paint, ball and LED edges).
     if (smoothing > 0.) {
       vec2 b = vec2(stepUV.x, -stepUV.y);
-      vec3 nw = texture2D(source, vUv - stepUV).rgb;
-      vec3 se = texture2D(source, vUv + stepUV).rgb;
-      vec3 ne = texture2D(source, vUv + b).rgb;
-      vec3 sw = texture2D(source, vUv - b).rgb;
+      vec3 nw = filteredTap(source, vUv - stepUV, gl_FragColor.rgb);
+      vec3 se = filteredTap(source, vUv + stepUV, gl_FragColor.rgb);
+      vec3 ne = filteredTap(source, vUv + b, gl_FragColor.rgb);
+      vec3 sw = filteredTap(source, vUv - b, gl_FragColor.rgb);
       vec3 mean = .25 * (nw + se + ne + sw);
       vec3 delta = abs(nw - se) + abs(ne - sw);
       float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));

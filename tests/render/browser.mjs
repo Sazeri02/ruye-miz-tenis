@@ -44,6 +44,7 @@ try {
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
     ['high', 640, 360, 'shot=end&still&relight'],
+    ['high', 640, 360, 'signed'], ['high', 640, 360, 'signed&still'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
     ['high', 640, 360, 'shot=broadside&adaptive'],
@@ -153,9 +154,19 @@ try {
         const dx = (i / 4) % c.width - ballX, dy = Math.floor(i / 4 / c.width) - ballY;
         if (dx * dx + dy * dy < 9) peak = Math.max(peak, y);
       }
-      return { dark: 4 * dark / pixels.length, clipped: 4 * clipped / pixels.length, peak };
+      const patch = (x, y) => {
+        const i = 4 * (x + c.width * y);
+        return .2126 * pixels[i] + .7152 * pixels[i+1] + .0722 * pixels[i+2];
+      };
+      const repaired = patch(70, c.height - 51);
+      const adjacent = (patch(66, c.height - 51) + patch(74, c.height - 51)) * .5;
+      return { repaired, adjacent, dark: 4 * dark / pixels.length, clipped: 4 * clipped / pixels.length, peak };
     }, { data: png.toString('base64'), ballX: report.ballX, ballY: report.ballY });
     console.log({ tier, ...report, ...metrics });
+    if (params.includes('signed') && report.hdr) {
+      assert.ok(metrics.adjacent > 15);
+      assert.ok(Math.abs(metrics.repaired - metrics.adjacent) < 8, 'Invalid sample must match nearby floor');
+    }
     assert.ok(metrics.dark < .05 && metrics.clipped < .02 && metrics.peak > 190);
     assert.deepEqual(errors, []);
   }
