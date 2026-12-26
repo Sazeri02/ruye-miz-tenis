@@ -155,3 +155,41 @@ verifyRelease(
     expect(summary.strikes).toBeGreaterThan(0)
     console.info('Serve returns', summary)
   }, 160000)
+
+verifyRelease(
+  'third strokes follow a legal receive and preserve the native award in release play', () => {
+    requireModules([...live, 'src/app/engine.ts', 'src/controls/commands.ts',
+      'src/controls/input.ts', 'src/controls/devices.ts',
+      'dist/wasm/studio.mjs', 'dist/wasm/studio.wasm'])
+    function check(keys) {
+      const flag = keys ? '--keyboard' : '--trace'
+      const trace = runSuite(compiler, false, 'replies', liveSources(), [flag])
+      const output = execFileSync(process.execPath, [
+        'native/match/tests/replies.mjs', ...(keys ? [flag] : [])
+      ], { cwd: root, input: trace, encoding: 'utf8', timeout: 90000 })
+      const report = JSON.parse(output)
+      const records = trace.split('\n').filter(s => s.includes(' command='))
+      expect(records).toHaveLength(keys ? 90 : 31)
+      const sum = (field, lines = records) => lines.reduce((n, line) => {
+        const token = line.split(' ').find(s => s.startsWith(field + '='))
+        return n + Number(token.split('=')[1])
+      }, 0)
+      expect(report.cases).toBe(keys ? 5760 : 1984)
+      expect(report.cases).toBe(sum('calls'))
+      expect(report.received).toBe(sum('received'))
+      expect(report.replied).toBe(sum('approved'))
+      expect(report.landed).toBe(sum('landed'))
+      expect(report.obstructions).toBe(sum('obstructed'))
+      if (keys) {
+        expect(Object.keys(report.byStroke)).toHaveLength(5)
+        for (const [binding, totals] of Object.entries(report.byStroke)) {
+          const rows = records.filter(s => s.startsWith(binding + ' ') && !s.includes(' command=0 '))
+          expect(rows).toHaveLength(17)
+          expect(totals).toEqual({ cases: sum('calls', rows), landed: sum('landed', rows) })
+        }
+      }
+      console.info('Server reply timing', report, records.filter(s => s.includes(' command=395 ')))
+    }
+    check(false)
+    if (process.env.MATCH_STRESS === '1') check(true)
+  }, 310000)
