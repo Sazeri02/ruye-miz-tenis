@@ -17,8 +17,10 @@ export * from './progression'
 export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
 export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
+export * from './drawPreview'
 export * from './planner'
 export * from './history'
+export { headToHead, type RivalRecord } from './rival'
 
 export * from './fixture'
 export * from './host'
@@ -247,12 +249,30 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       lastInputTick = state.tick
       // Only constrain the player's command. Physics and contact remain native.
       const { power, spin, footwork, precision } = active.attributes
-      command.power *= 0.7 + 0.3 * power / 99
+      const drive = 0.7 + 0.3 * power / 99
+      // Preserve control of a touch serve. Native stance and brush use
+      // the requested service depth and a 0.40 power transition.
+      // The exact release can follow a held preview in the same frame.
+      // While receiving, keep normal stroke and movement ratings.
+      const serving = command.serve || (state.phase === 'ready' && state.server === 0)
+      if (serving) {
+        if (command.power > .40) command.power = .40 + (command.power - .40) * drive
+      } else command.power *= drive
+      // Native service contact supplies the neutral blade pitch. Rate
+      // the signed brush equally on either side of zero.
       command.spin *= 0.7 + 0.3 * spin / 99
-      command.moveX *= 0.8 + 0.2 * footwork / 99
-      command.moveZ *= 0.8 + 0.2 * footwork / 99
-      command.aimX *= 0.85 + 0.15 * precision / 99
-      command.aimZ *= 0.85 + 0.15 * precision / 99
+      // Service targets are absolute. Pulling wide serves towards the
+      // server can move a cross-court ball back over the centre line.
+      if (!serving) {
+        // A server can set up unopposed. Footwork limits still apply
+        // to receiving and closing the distance in a rally.
+        const movement = 0.8 + 0.2 * footwork / 99
+        command.moveX *= movement
+        command.moveZ *= movement
+        const placement = 0.85 + 0.15 * precision / 99
+        command.aimX *= placement
+        command.aimZ *= placement
+      }
     },
     event(event, snapshot) {
       if (drawBound || !active || !save) return

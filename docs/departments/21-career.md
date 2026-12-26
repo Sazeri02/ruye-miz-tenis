@@ -277,3 +277,83 @@ The archived list had no focus targets for the off-screen entries. Each event no
 The controller acceptance script timed out after 30 seconds on its first press with the paused career desk from ded20ee. A simulation tick cannot be the input polling clock while paused. A shared synthetic standard gamepad driver now presents distinct presses and releases across browser input frames. The season archive accepts the same test through GAMEPAD=1.
 
 On the combined production browser build the revised controller test completed creation, plan cancellation, both drills and match launch. The gamepad archive test traversed the previous season, compared the 70-point decline and opened the eighth historical result. Inspected the 360×640 comparison and 390×844 match launch, including focus on the selected controls. No physical gamepad was tested. Next, verify release integration and address the pre-match view of seeded opponents.
+
+## Seeded opponents · Pass 1
+
+A prepared draw previously exposed only the selected opponent on the desk. Added drawPreview to read the tournament's seeds, results and feeder links. It does not run tables or change the bracket. The player's slot follows their entrant ID, so an eighth seed can appear second without reversing completed game scores.
+
+A live Tournament unit test checked three stages, both winner slots and a completed 1–3 card including a deuce game. Type checking passed. In the Chromium gameplay fixture all 24 native appearances had exactly one current match, the correct remaining path length and the right opponent. The career player occupied each side 12 times. Next, expose the field and the remaining route from the desk.
+
+### Seeded opponents pass 2
+
+The player only saw a single opponent and an entrant count. The seeded draw button now opens all seven pairings across three round selectors, including the player's route, unresolved entrants, table assignments and seeds. On the shared app candidate (architecture ded20ee, UI 4df6234, tournament 89f4c17), Chromium at 1060×760 and 360×640 displayed seed 8 Mina against seed 1 Lina Chen. The four, two and one pairings opened, Back to match preserved the active fixture and Return to schedule restored Ines Valo. Typecheck and all 53 career tests passed. On the phone the fourth quarterfinal extended below the fold, with no focusable row for a controller. The first card also hid the QF 1 identifier used as the next round's source. Address both in pass 3.
+
+### Seeded opponents pass 3
+
+Pairings now carry a round identifier and a focusable link to the exact feeder destination, including the previously unreachable fourth quarterfinal. Both keyboard and a simulated standard controller moved six steps from Quarterfinals to QF 4, followed it to SF 2 and reached the final. Measured zero horizontal overflow, a fully visible focused fourth card on the 360×640 phone and inspected the desktop draw on the arena court. Typecheck and 53 career tests passed. The latest combined host (architecture 0d86c3d, UI 70dcf02, tournament 89f4c17) displayed Sia and Lina Chen, then resumed Hana Kiri after an accelerated native 11–8, 11–9, 11–5 win. The earlier pairing showed only aggregate games. Next verify individual scores in the displayed entrant order.
+
+### Seeded opponents pass 4
+
+A restored draw now displays each game's points beside its entrant, including a separate You label and match total. After a native CPU test win from the second bracket slot, the 320×568 and 1060×760 views showed Lina Chen 8, 9, 5 (0 games) and Sia 11, 11, 11 (3 games). Zero horizontal overflow. Following the result returned to the expected semifinal against Hana Kiri. The combined host on 0d86c3d and 70dcf02 issued exactly two native reset calls in a separate trace, with 0 at startup and 1392468164 at launch. That resolves the earlier draw seed mismatch. Difficulty still depends on native support. Typecheck and 53 career tests passed. Next account for previous meetings with each opponent, which disappear from recent form after the 24th newer result.
+
+### Seeded opponents pass 5
+
+Recent form forgets an opponent after 24 more matches and archive finishes omit earlier rounds. Credit every actual opponent once in the existing reducer. Keep totals and three cards per rival, rebuilding from version 1 actions without expanding saves. A 33-match restore recovered a 1–3 series missing entirely from recent form, with 6–9 games. All 54 career tests and typecheck passed. In the browser, the accelerated native player faced 24 seeded opponents across 78 games in eight draws. Each result matched an independent grouping by actual opponent. The full season replay matched the live state. Next surface that record when selecting a fixture and verify changing the draw cannot leave a stale opponent.
+
+### Seeded opponents pass 6
+
+The fixture now offers the player's series record when the opponent has appeared before. It shows match and game totals plus the three latest tournament stops, including individual games only when recorded. The browser restored a 1–0 series against Ines Valo with 3 games won and none lost. Entering the seeded field replaced Ines with Sol Marin and removed the previous record. Returning to schedule and reloading restored it. Zero overflow at 1060×760 and 320×568. Typecheck and 54 career tests passed. Next check the full record when an opponent has multiple five-game encounters and support controller inspection without losing the launch action.
+
+### Seeded opponents pass 7
+
+Opening three five-game encounters with the controller placed the first detail at y=567.86 on a 568-pixel screen and split an 18–20 game over two lines. Reveal the expanded series immediately and wrap whole game pairs. The repeated controller test put all three cards between y=257.86 and 560.06. All 15 score pairs fit without horizontal overflow and one further directional press reached Play match. Desktop restore and schedule change also passed, along with typecheck and 54 career tests. Next verify the UI against the newly integrated native match and both host return paths.
+
+### Seeded opponents pass 8
+
+On the integrated main 956c56e, a native quarterfinal against Lina Chen ended 11–3, 5–11, 8–11, 13–11, 11–6. A recovered semifinal against Omar Rafi showed all five game scores in the correct slots. However, before the first win the shared Leave fixture → Return to career route changed Lina Chen to scheduled rival Ines Valo. Remember the seeded selection in tab storage only after launch, then prepare the bracket from verified career data on return. The phone test now restores Lina Chen and leaves the journal byte-identical. Explicitly switching back to the schedule and reloading restores Ines Valo. Storage denial falls back to the scheduled fixture. Typecheck and 56 career tests passed. Next test score and player identity in the host's two result paths through the pause-menu entry.
+
+### Seeded opponents pass 9
+
+The original input reader ignored a controller's Back button and could activate the focused card when Back and Confirm arrived together. A failing test reproduced the missing action. The updated reader gives Back priority and ignores held or reconnected presses. Back and Escape now leave the bracket, planning editor or pending worker without launching or spending a session. On the combined 956c56e browser build the controller and keyboard independently returned from the final to Mina against Lina Chen, with focus visibly restored to Seeded draw. All 57 career tests and typecheck passed. Next complete native player-profile checks through the entry menu and actual host score feed.
+
+### Seeded opponents pass 10
+
+A result under Latest matches gave the opponent and score without its event. Each entry now identifies season, stop and round and exposes whole game scores, with focus for directional controls. A 360×640 controller check reached all six results across two seasons. The exercise used one aggregate-only result and verified no invented scores. All 57 career tests and typecheck passed.
+
+The new `node tests/career/profile.mjs` enters via the exhibition pause menu, launches a seeded fixture, accelerates the real application's loop and compares the score display against native point events. The driver supplies native CPU commands for side 0. Against main 956c56e the host loaded the left-handed profile and requested club, reset at [0, 1392468164], and showed Ari Nouri and Lina Chen. All 90 point displays agreed. The win took 115,177 ticks at 11–3, 5–11, 8–11, 13–11, 11–6. View court, Continue career, Record and reload led to Omar Rafi with a single HUD. An initial 150-second timeout under software rendering was resolved by batching more loop calls per presentation and tracing each game.
+
+`RELOAD=1 LOSS=1 node tests/career/profile.mjs` sent serves only. It checked 33 point displays across 26,751 ticks. After three 0–11 losses the result menu showed 10 event points, rank 100 to 99. Return to career and the next seeded draw reached Nora Kehl. Both runs inspected the saved scores and next HUD. The native engine on this baseline still defaults to advanced. Next measure whether career attribute limits change the intended service action.
+
+### Service calibration pass 1
+
+Using the same native engine and seed 1392468164 from main 956c56e, a 270-command balanced-player sweep found 51 changes to the requested short-serve classification after career applied ratings. The largest second-bounce depth shift from the unrated command was 121 mm. Preserve depth and the first 0.40 of serve power, applying the rating to the remaining drive. This keeps tactical control while retaining limits on harder serves, spin and lateral aim. The same sweep saw zero classification changes and at most 24 mm of depth shift. No physics or native result was modified.
+
+`node tests/career/service.mjs` opened the normal career desk, chose each style and launched a seeded draw. The test used the registered career player, real controls mapping and an independent WASM instance. All 810 rated trials and their paired controls bounced on both table halves. Maximum depth differences for balanced, attack and control were 24, 23 and 24 mm. Typecheck and all 60 career tests passed, including 219 held-key duration samples. Next compare the command while charging to the exact release and audit wide placements.
+
+### Service calibration pass 2
+
+The change at release exposed a mismatch with held commands. A test sampled the real gamepad mapping for all combinations of three horizontal and three vertical directions, three trims and 13 charge durations. All 351 held commands differed from their same-instant release, with maximum depth and power jumps of 0.05467 and 0.05333. Apply the service limits throughout the near player's service preparation. Identical samples now have zero difference in both aim axes, spin and power. The release flag remains an edge. All 61 career tests and typecheck passed.
+
+A separate browser sweep using the real registered career and native engine compared the 351 rated releases before and after this adjustment. The logged landing coordinates, speeds, spin magnitudes and event sequences were identical. No charge reversal or net contact occurred. Next check how reduced spin and placement affect short service in the wide corners across different starting positions.
+
+### Service calibration pass 3
+
+A registered balanced player at three lateral positions, three directions and six durations produced 127 reversals of outgoing rotation across 864 paired short-serve samples. At 180 ms on centre with −0.8 trim, native output changed from +63 to −40 rpm. The command opens the blade before it can cut. Preserve the adjustment through −0.80 and apply the spin rating only to extra cut or topspin. The centre sample now stays at +63 rpm. Maximum cut at that duration still reflects skill, +231 vs +256 rpm. The same browser sweep in `node tests/career/service.mjs` recorded no reversals, 864 legal pairs and maximum second-bounce depth change of 11 mm (rounded after measuring). The other 810 pairs across the three profiles all landed and preserved intent. Typecheck and 62 career tests passed. The training test checked 201 trim positions. Next investigate centre-line crossings from wide starts.
+
+### Service calibration pass 4
+
+The second bounce changed sides of the centre line in 17 of 1,440 paired placements from three starting positions. Maximum lateral drift was 25 mm. Keep absolute service aim on both axes and retain precision effects on moving rally shots. Repeating the sweep gave one centre-line change, from −2 mm to +1 mm, and maximum lateral drift of 3 mm. Five near-zero spin readings changed sign around neutral, all starting below 0.7 rpm in magnitude. All 1,440 pairs landed on both halves. Full-stick movement over 20–100 ticks from either side also kept lateral drift within 3 mm in 1,080 paired serves. Next check whether slower setup movements produce the same result.
+
+The committed browser suite adds 120 cross-court cases from wide positions, with no crossings starting more than 5 mm from centre, no illegal landings and at most 3 mm of lateral drift. All 864 paired short serves retained spin direction. All three starting profiles passed the 270 touch/drive cases. Typecheck and all 63 career tests passed, including the effect of precision practice during rallies.
+
+### Service calibration pass 5
+
+At a slower 0.45 lateral input, applying the player's footwork rating during unopposed service preparation displaced the start by 13, 55, 97 and 139 mm after 60, 120, 180 and 240 ticks. Preserve setup motion before serving. The same 864 native trials now had identical starting positions, with maximum second-bounce lateral error down from 15 to 3 mm. All pairs landed on both halves.
+
+The browser test also repeated the eight setup positions with identical output, 810 touch classification cases, 864 spin cases and 120 cross-court placements. Typecheck and all 64 career tests passed on the 956c56e integration. A new controller test checks that footwork practice still extends movement while receiving and during rallies. Next recheck all adjustments against the changed native serve model in 09adcdd, which now supplies a neutral blade angle.
+
+### Service calibration pass 6
+
+Main 8c8f392c now includes 09adcdd, where native contact computes the neutral service brush. Under this model the pass 3 workaround removed the effect of practice in all 324 partial cuts at trims −0.2, −0.4, −0.6 and −0.8. Keep the native neutral point and apply the same rating multiplier to either sign. Across 1,053 paired commands using the updated native engine, raising spin from 55 to 58 now increased outgoing spin magnitude for all 972 nonzero samples and kept all 81 neutral samples unchanged. No pair missed a table half. The native simulation and input bindings were unchanged between the 11ae7e1 calibration build and 8c8f392c.
+
+On 8c8f392c, typecheck and 64 career tests passed. With the actual gameplay WASM, `node tests/career/service.mjs` exercised the three profiles, 810 classification pairs, 864 short serves, 120 wide placements, eight movement checkpoints and 99 paired practice samples. No touch/drive or short-serve spin reversals occurred. Maximum lateral shift in the wide test was 8 mm. Practice increased all 90 nonzero samples with no direction change and kept nine neutral samples identical. Next verify an actual keyboard serve from launch to both table contacts.

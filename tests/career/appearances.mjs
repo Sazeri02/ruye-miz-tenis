@@ -68,6 +68,14 @@ try {
       career.trainPlan(['precision', 'rest'])
       for (let round = 0; round < 3; round++) {
         const binding = await prepareAppearance(career, observer, adapter, new AbortController().signal)
+        const preview = api.drawPreview(binding)
+        const rows = preview.stages.flatMap(s => s.matches)
+        const now = rows.filter(m => m.current)
+        if (now.length !== 1 || rows.filter(m => m.onPath).length !== 3 - round ||
+            !now[0].entrants[binding.nearIndex].mine ||
+            now[0].entrants[1 - binding.nearIndex].name !== binding.fixture.opponent) {
+          throw Error('Wrong route or next opponent in the draw')
+        }
         const loop = createLoop(engine, [driver, observer, career], 0)
         let request
         const match = api.launchCareerMatch(root, {
@@ -97,6 +105,11 @@ try {
           throw Error('Wrong result')
         }
         outcomes.push({ week, round, near: binding.nearIndex, opponent: record.opponent, games: record.games, ticks, requested: match.skill })
+        const rival = api.headToHead(career.state, record.opponent)
+        const prior = outcomes.filter(o => o.opponent === record.opponent)
+        if (rival.recent[0].id !== record.id || rival.wins + rival.losses !== prior.length ||
+            rival.gamesWon !== prior.reduce((sum, o) => sum + o.games[0], 0) ||
+            rival.gamesLost !== prior.reduce((sum, o) => sum + o.games[1], 0)) throw Error('Wrong series total')
         const report = api.seasonReport(career.state, 1)
         if (report.wins + report.losses !== outcomes.length ||
             report.gamesWon + report.gamesLost !== outcomes.reduce((n, m) => n + m.games[0] + m.games[1], 0)) {

@@ -2,11 +2,14 @@ import { calendar, nextMatch, opponents, rankingPoints } from './progression'
 import type { Career, Games, MatchResult } from './progression'
 
 /** Structural slice of department 20's API. Keeps either branch independently buildable. */
-interface Competitor { readonly id: string, readonly name: string, readonly points?: number }
+interface Competitor { readonly id: string, readonly name: string, readonly points?: number, readonly seed?: number }
 interface Encounter {
   readonly id: string
   readonly players: readonly [Competitor | null, Competitor | null]
   readonly roundSize: number
+  readonly position?: number
+  readonly table?: number | null
+  readonly feedsFrom?: readonly [string, string] | null
   readonly games: readonly Games[]
   readonly winner: Competitor | null
 }

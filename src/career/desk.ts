@@ -1,3 +1,7 @@
+import { drawSelection } from './selection'
+import { series } from './series'
+import { headToHead } from './rival'
+import { bracket } from './bracket'
 import { seasonPanel } from './seasonPanel'
 import { rankingTable } from './rankingTable'
 import { drawService, type PreparedAppearance } from './appearance'
@@ -9,7 +13,7 @@ import type { Attributes, Award, Career, Hand, Practice, Style } from './progres
 import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
-import { button, node } from './elements'
+import { button, gameScores, node } from './elements'
 import { rankPreview, sessionEditor } from './strategy'
 
 function ratings(attributes: Attributes, permanent = attributes) {
@@ -58,10 +62,15 @@ function record(state: Career) {
   } else record.append(node('p', 'Win a match to earn your first achievement.'))
   if (state.results.length) record.append(node('p', 'Latest matches', 'caption'))
   for (const result of state.results.slice(-6).reverse()) {
+    const card = node('article', '', 'recent-match')
+    const context = 'S' + result.season + ' · ' + calendar[result.week - 1]!.name + ' · ' + result.round
+    card.setAttribute('aria-label', context)
+    card.tabIndex = 0
     const row = node('div', '', 'meta result')
     row.append(node('span', result.opponent), node('strong', (result.won ? 'W ' : 'L ') + result.games.join('–')))
-    record.append(row)
-    if (result.card) record.append(node('small', result.card.map(score => score.join('–')).join('  ·  ')))
+    card.append(node('small', context), row)
+    if (result.card) card.append(gameScores(result.card))
+    record.append(card)
   }
   return record
 }
@@ -69,6 +78,7 @@ function record(state: Career) {
 export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (prepared?: PreparedAppearance) => CareerMatch) {
   // Keep the shared result dialog in control. This summary is in the document
   // layer and becomes interactive when the player returns to the court.
+  const selection = drawSelection(root.ownerDocument.defaultView)
   const summary = node('aside', '', 'tt-career-summary')
   summary.setAttribute('aria-label', 'Career result')
   summary.hidden = true
@@ -81,6 +91,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     const rank = 'Rank ' + pending.rank + (pending.rank === state.rank ? '' : ' → ' + state.rank)
     summary.replaceChildren()
     if (recorded) {
+      selection.forget()
       const event = calendar[result.week - 1]!
       const outcome = result.won ? 'Win' : 'Loss'
       summary.append(node('small', event.name + '  /  ' + result.round),
@@ -248,11 +259,24 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   let operation: AbortController | undefined
   let appearance: PreparedAppearance | undefined
   let drawError = false
+  let exploring = false
 
+  function backToFixture() {
+    exploring = false
+    render()
+    section.querySelector<HTMLButtonElement>('.draw-details')?.focus()
+  }
+  function returnToSchedule() {
+    selection.forget()
+    discardDraw()
+    render()
+    navActive()
+  }
   function discardDraw() {
     operation?.abort()
     operation = undefined
     appearance = undefined
+    exploring = false
     drawError = false
   }
   async function requestDraw() {
@@ -291,6 +315,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     for (const name of pages) {
       const item = button(name, () => {
         page = name
+        exploring = false
         planning = false
         render()
         navActive()
@@ -317,7 +342,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       if (operation && !appearance) {
         const status = node('p', 'Preparing the other tables…')
         status.setAttribute('role', 'status')
-        section.append(status, button('Cancel', () => { discardDraw(); render(); navActive() }, 'draw'))
+        section.append(status, button('Cancel', returnToSchedule, 'draw'))
         return
       }
       if (career.hasDraw && !appearance) {
@@ -326,15 +351,27 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
         else section.append(node('p', 'Tournament support is needed to resume this bracket.', 'warning'))
         return
       }
+      if (appearance && exploring) {
+        section.append(bracket(appearance, backToFixture))
+        return
+      }
       const rivals = node('div', '', 'rivals')
       rivals.append(node('h2', state.player.name), node('span', 'VS'), node('h2', match.opponent))
       section.append(node('p', match.round + '   ·   Best of five', 'caption'), rivals,
         node('p', 'Energy ' + state.energy + ' / 100'), energy,
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
-      if (appearance) section.append(node('p', 'Seeded draw · 8 players', 'caption'))
+      const meetings = headToHead(state, match.opponent)
+      if (meetings) section.append(series(meetings))
+      if (appearance) section.append(button('Seeded draw · 8 players', () => {
+        exploring = true
+        render()
+        section.querySelector<HTMLButtonElement>('.bracket .back')?.focus()
+      }, 'draw-details'))
       const launch = button('Play match', () => {
         try {
           const fixture = play(appearance)
+          if (appearance) selection.remember(state)
+          else selection.forget()
           pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
           desk.close()
         } catch {
@@ -345,7 +382,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
       section.append(launch)
       if (prepareDraw && !state.round) {
         section.append(appearance
-          ? button('Return to schedule', () => { discardDraw(); render(); navActive() }, 'draw')
+          ? button('Return to schedule', returnToSchedule, 'draw')
           : button('Enter seeded draw', requestDraw, 'draw'))
       }
       return
@@ -391,16 +428,20 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
   root.append(desk, summary)
   root.addEventListener('careerchange', afterMatch)
   render()
-  desk.oncancel = e => {
-    e.preventDefault()
+  function back() {
+    if (page !== 'Play') return
+    if (exploring) return backToFixture()
+    if (operation && !appearance) return returnToSchedule()
     if (!planning) return
     planning = false
     render()
     section.querySelector<HTMLElement>('button.plan')?.focus()
   }
-  const frame = bindNavigation(desk, summary)
+  desk.oncancel = e => { e.preventDefault(); back() }
+  const frame = bindNavigation(desk, summary, back)
   desk.showModal()
-  navActive()
+  if (prepareDraw && selection.shouldResume(career.state)) void requestDraw()
+  else navActive()
   return {
     frame,
     dispose() {

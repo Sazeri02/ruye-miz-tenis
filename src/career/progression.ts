@@ -1,3 +1,4 @@
+import { creditRival, type RivalRecord } from './rival'
 import { validateCard } from './scorecard'
 import { finishPoints, rankFor } from './standings'
 /** The match engine owns points, games and wins. Career consumes completed matches only. */
@@ -77,6 +78,7 @@ export interface Career {
   readonly losses: number
   readonly titles: number
   readonly results: readonly Result[]
+  readonly rivals: readonly RivalRecord[]
   readonly achievements: readonly Award[]
 }
 
@@ -93,7 +95,7 @@ export function createCareer(profile: Player): Career {
     player: { name, hand, style }, attributes: { ...starting[style] }, energy: 100,
     lastPractice: { power: 0, spin: 0, precision: 0, footwork: 0 },
     season: 1, week: 1, round: 0, sessions: 2, points: [], rank: 100, bestRank: 100,
-    wins: 0, losses: 0, titles: 0, results: [], achievements: [], seasons: []
+    wins: 0, losses: 0, titles: 0, rivals: [], results: [], achievements: [], seasons: []
   }
 }
 
@@ -216,6 +218,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
     sessions: complete ? 2 : 0, round: complete ? 0 : c.round + 1,
     wins: c.wins + Number(won), losses: c.losses + Number(!won), titles: c.titles + Number(title),
     points: scores, rank, bestRank: Math.min(c.bestRank, rank),
+    rivals: creditRival(c.rivals, entry),
     results: [...c.results, entry].slice(-calendar.length * rounds.length)
   }
   if (endSeason) next = { ...next, seasons: [...c.seasons, summarizeSeason(next, c.season)] }

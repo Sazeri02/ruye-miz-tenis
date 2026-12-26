@@ -79,6 +79,17 @@ try {
     const b = el.getBoundingClientRect()
     return b.top >= 0 && b.bottom <= window.innerHeight
   }))
+  await press('ArrowDown')
+  const recent = page.locator('.recent-match')
+  assert.equal(await recent.count(), 6)
+  assert.equal(await recent.first().getAttribute('aria-label'), 'S2 · River Open · Quarterfinal')
+  assert.equal(await recent.first().locator('.series-scores').count(), 0)
+  assert.ok(await recent.first().evaluate(el => el === document.activeElement))
+  await press('ArrowDown')
+  assert.equal(await page.locator('.recent-match:focus').getAttribute('aria-label'), 'S1 · Tour Finals · Final')
+  for (let i = 0; i < 4; i++) await press('ArrowDown')
+  assert.ok(await recent.last().evaluate(el => el === document.activeElement && el.getBoundingClientRect().bottom <= innerHeight))
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'recent.png' })
   assert.deepEqual(errors, [])
   console.log('Season totals, title history, current points, keyboard navigation passed.')
 } finally {

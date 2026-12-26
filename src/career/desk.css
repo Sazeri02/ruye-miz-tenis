@@ -57,7 +57,9 @@
 .tt-career .stops span,.tt-career small { display:block;font-size:13px;color:#b0c6df }
 .tt-career .stops li[aria-current],.tt-career .stops li[aria-current] span,.tt-career .award {color:#c3f75a}
 .tt-career .award { margin:5px 0 }
-.tt-career .result { margin:8px 0 4px; padding-top:8px;border-top:1px solid #2b3e53 }
+.tt-career .recent-match { margin:10px 0;padding:10px 2px 0;border-top:1px solid #2b3e53;scroll-margin-block:10px }
+.tt-career .recent-match:focus { outline:2px solid #edf5ff;outline-offset:4px }
+.tt-career .result { align-items:center;margin-top:3px }
 .tt-career .skills small {display:inline}
 .tt-career .meta + progress { margin-top:6px;margin-bottom:10px }
 .tt-career:focus { outline:none }
@@ -175,3 +177,35 @@
 .tt-career .event-record { padding:10px 12px;background:#13273e;color:#c4d6ea;font-size:14px }
 .tt-career .event-record strong {font-size:16px}
 .tt-career .event-record p {margin:4px 0 0}
+.tt-career button.draw-details { display:flex;align-items:center;justify-content:space-between;text-transform:none }
+.tt-career button.draw-details::after {content:'View ›';color:#c3f75a}
+.tt-career .bracket .back { margin:12px 0 10px;text-transform:none }
+.tt-career .bracket-tabs { display:grid;grid-template-columns:1.4fr 1.2fr .7fr;gap:6px }
+.tt-career .bracket-tabs button { padding:11px 2px;font-size:14px }
+.tt-career .bracket-match { display:block;text-transform:none;text-align:left;border:none;border-radius:0;scroll-margin-block:8px;margin-top:10px;padding:10px 12px;background:#10253d;border-left:3px solid #37536a }
+.tt-career .bracket-match.route { border-left-color:#c3f75a }
+.tt-career .bracket .meta { font-size:12px;font-weight:650;color:#a6bdd8;letter-spacing:.05em;text-transform:uppercase }
+.tt-career .bracket-match.route .meta span:first-child { color:#c3f75a }
+.tt-career .entrant { display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:6px;margin-top:4px }
+.tt-career .entrant bdi { overflow-wrap:anywhere }
+.tt-career .entrant.mine { color:#c3f75a }
+.tt-career .entrant.winner { font-weight:750 }
+.tt-career .entrant.pending { color:#94aeca }
+.tt-career .bracket-match:focus { outline:2px solid #edf5ff;outline-offset:2px }
+.tt-career .bracket-match .successor { display:block;margin-top:5px;font-size:13px;color:#c4d6ea;text-align:right }
+.tt-career .bracket-match:hover .successor { color:#c3f75a }
+.tt-career .entrant .identity { margin-left:6px;font-size:11px;text-transform:uppercase;letter-spacing:.05em }
+.tt-career .entrant:has(.game-scores) { grid-template-columns:22px 1fr auto 24px;gap:4px }
+.tt-career .game-total { text-align:right }
+.tt-career .game-scores { display:flex;gap:2px;font-size:13px;color:#9fb6cc;font-weight:500 }
+.tt-career .game-scores span { min-width:1.6em;text-align:center }
+.tt-career .game-scores .won { color:#fff;font-weight:750 }
+.tt-career .game-scores + .game-total { border-left:1px solid #49617b }
+.tt-career .series { margin-bottom:10px }
+.tt-career .series-details { background:#10253d;padding:12px 14px }
+.tt-career .series-details p { margin:0 0 3px }
+.tt-career .series-row { display:flex;gap:8px;justify-content:space-between;margin:8px 0 2px;padding-top:8px;border-top:1px solid #37536a }
+.tt-career .series-row b { white-space:nowrap }
+.tt-career .series { scroll-margin-block:8px }
+.tt-career .series-scores { display:flex;gap:6px 10px;flex-wrap:wrap;color:#deedff;margin-top:3px }
+.tt-career .series-scores span { white-space:nowrap }
