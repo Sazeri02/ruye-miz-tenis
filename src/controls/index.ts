@@ -6,7 +6,7 @@ import { mountTouch } from './touch';
 
 export { commandFor, profiles } from './commands';
 export { gamepadLayout, keyboardLayout, gamepadReader, type Bindings, type PadAxes } from './devices';
-export { PlayerInput, defaults, shapeStick, type Action, type InputMetrics, type Intent, type Shot, type Tuning } from './input';
+export { PlayerInput, defaults, shapeStick, type Action, type InputMetrics, type InputTiming, type Intent, type Shot, type Tuning } from './input';
 export { mountTouch } from './touch';
 
 export interface ControlOptions {
@@ -32,6 +32,13 @@ export function controlOptions(search: string, options: ControlOptions = {}): Co
     leftHanded: options.leftHanded ?? params.get('controlHand') === 'left',
     tuning: tap ? { trigger: 'press', aimHoldMs: 1000, ...options.tuning } : options.tuning,
   };
+}
+
+const players = new WeakMap<HTMLCanvasElement, PlayerInput>();
+
+/** Read locally without logging input or adding per-frame DOM updates. */
+export function readInputTiming(canvas: HTMLCanvasElement) {
+  return players.get(canvas)?.timing() ?? null;
 }
 
 /** The app polls this module immediately before each native step. */
@@ -110,6 +117,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
   doc.addEventListener('focusin', trackModal);
   doc.addEventListener('close', trackModal, true);
 
+  players.set(ctx.canvas, player);
   return {
     metrics: () => player.metrics(),
     input(command, state) {
@@ -130,6 +138,7 @@ export function createModule(ctx: StudioContext, overrides: ControlOptions = {})
     dispose() {
       if (disposed) return;
       disposed = true;
+      if (players.get(ctx.canvas) === player) players.delete(ctx.canvas);
       ctx.canvas.removeEventListener('webglcontextlost', lost);
       ctx.canvas.removeEventListener('webglcontextrestored', restored);
       win.removeEventListener('gamepaddisconnected', unplug);

@@ -454,3 +454,39 @@ it.each(['medium', 'high'] as const)('preserves arena paint and matte %s finish'
   expect(2 * sum / data.length).toBeGreaterThan(0.75);
   lib.dispose();
 });
+
+it('uses a transported growth axis for painted hair without a UV or tangent attribute', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const options = { uv: false, vertexColors: true };
+  const hair = lib.instantiate('hair', options) as MeshPhysicalMaterial;
+  const groomed = lib.instantiate('hair', { ...options, hairTangents: true });
+  expect(hair.customProgramCacheKey()).not.toBe(groomed.customProgramCacheKey());
+  expect(hair.anisotropyRotation).toBe(0);
+  expect(hair.anisotropy).toBeGreaterThan(0);
+  expect(hair.map).toBeNull();
+  hair.dispose();
+  groomed.dispose();
+  lib.dispose();
+});
+
+it.each(['high', 'medium', 'low'] as const)('keeps painted %s socket shading separate from UV globes', quality => {
+  const lib = createMaterialLibrary({ quality });
+  const painted = lib.instantiate('eye', { uv: false, vertexColors: true });
+  expect(painted.map).toBeNull();
+  expect(painted.vertexColors).toBe(true);
+  expect(painted.customProgramCacheKey()).not.toBe(lib.get('eye').customProgramCacheKey());
+  painted.dispose();
+  lib.dispose();
+});
+
+it('accounts for the outer eye film only once in the high painted finish', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const painted = lib.instantiate('eye', { uv: false, vertexColors: true }) as MeshPhysicalMaterial;
+  expect(painted.clearcoat).toBe(1);
+  const f0 = (ior: number) => ((ior - 1) / (ior + 1)) ** 2;
+  const film = f0(1.333);
+  expect(film + (1 - film) * f0(painted.ior)).toBeLessThan(0.021);
+  expect((lib.get('eye') as MeshPhysicalMaterial).ior).toBeCloseTo(1.376);
+  painted.dispose();
+  lib.dispose();
+});

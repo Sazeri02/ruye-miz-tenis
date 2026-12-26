@@ -405,3 +405,47 @@ HIGH=1 node tests/broadcast/replay.mjs exercises the same drive with a separate 
 ## Flight 10 · Clear line of sight
 
 The low follow camera projected the landing inside the frame, but the near court board completely obscured it. Test the lower ball ray against the near board from the known endpoint and switch to a fixed inside corner at the cut when needed. In the 740×440 high replay Chromium now shows the ball around (687,262) clear of both court hardware and the score. Both athletes remain in frame and a 60 Hz sweep kept follow FOV at 48.1°. 96 broadcast tests passed. Follow on a phone still reaches a very wide 116.8° vertical field. Inspect the portrait review next.
+
+## Phone review 1 · Approach
+
+PORTRAIT=1 HIGH=1 node tests/broadcast/replay.mjs now checks replay at 390×844 and the actual wide master on exit. The baseline approach included ceiling lights and a near barrier. Changed the approach mount only as the screen narrows. Browser inspection of the native replay at tick 99 shows the near board and lights out of shot. The near and far 1.9 m vertical markers increased from 156 and 118 px to 215 and 152 px. Vertical FOV decreased from 77.7 to 57.9°. 97 tests passed. At the opening instant the ball is hard to distinguish from the near athlete. Check direct line of sight next.
+
+## Phone review 2 · Opening sightline
+
+A view over the near back concealed the service at tick 99. Orbit to the other end along an arc as aspect narrows to portrait. At the same 390×844 native opening the white ball is just ahead of the blade. The browser fixture now casts a ray through the actual skinned meshes. Neither player blocked the opening ball centre. This checks player geometry only, not blade occlusion. A resize sweep in 0.01 aspect increments keeps the position change below 0.35 m. 98 tests passed. Next remove the large ceiling area and excessive lens width in follow.
+
+## Phone review 3 · Follow
+
+The 116.8° phone lens compressed the far player to a 64 px vertical marker and showed two overhead banks. Blend toward a longer down-table mount as aspect narrows, aiming partway into the landing side. The same 390×844 browser follow now shows the white ball at right clear of the receiver, no overhead banks and 165 and 111 px player markers with a 73.3° lens. The ordinary follow improved from 100 and 94 to 158 and 237 px. Both native replays passed camera rewind and held-score checks. 99 tests passed. The portrait contact still places part of a face under the score and the lens changes rapidly through impact. Inspect those next.
+
+## Phone review 4 · Insert composition
+
+The phone score overlaid the near athlete’s face. The overhead insert now prioritizes the ball, blade and playing surface. Browser inspection at impact 399 shows the ball around (202,366) above the blade with the face out of the score area, unchanged on rewind. The hand and blade still intersect the table in this native pose. Camera work cannot correct that geometry. 100 tests passed. There is still an optical surge from about 12.3° to 16.4° in the 60 Hz contact sweep. Check how much field is allocated to the moving ball.
+
+## Phone review 5 · Ball versus blade
+
+The moving ball carried the same 140 mm envelope as the striking hand. Interpolate to 45 mm around the ball on a phone and reduce the contact pan. This retains the blade allowance at impact. At 60 Hz, the native high insert’s field varied 12.3–13.8° instead of 12.3–16.4°, peak optical rate 9.6 instead of 13.8°/s. On the routine replay the range changed from 10.9–15.1° to 10.9–12.2°. Chromium at 390×844 now also samples 0.66 s past impact. The outgoing ball is clear on both replays and rewinding restores the contact projection. 100 tests passed. Next inspect intermediate display shapes, where blending toward the inside corner can shorten the camera throw.
+
+## Phone review 6 · Tablet contact
+
+WIDTH=630 PORTRAIT=1 failed the departure check on the ordinary return. At 630×844, only part of the portrait angle remained and the lens jumped 1.94° between the impact and departure samples. Apply the overhead geometry through a wider range of aspects, independently of the approach and follow. Chromium showed the white ball clear on red rubber at tick 299, then separated from the blade at departure. The difference fell to 0.63°. All 100 tests passed. The following shot used 90.08° and showed trusses along the top. Improve interpolation between the follow mounts next.
+
+## Phone review 7 · Tablet follow
+
+A linear interpolation between opposite ends shortened the lens throw and produced 90.08° at 630×844. Interpolating radius and angle instead gives 67.3° in the same routine review. Chromium showed both athletes, table and landing with less rigging along the top. The far vertical remained above the floor ball and clear of the score. The new regression sweep covers both ends and 55 widths, with throw above 5.75 m. 101 tests passed. Next check these replays against the latest native trajectory updates.
+
+## Phone review 8 · Recalibrate the native fixture
+
+After the simulation update, the previous command peaked below 1.26 m. A new command sweep found a four-stroke point with 2.746 m apex. Run a native prepass to select the inspection ticks for high and WIDE=1 shots, then deliver commands again through the host loop. At 800×450, the high ball was visible at 671, left of the player at 875, and the near winner clear of the title at 941. No live misses or score overlaps. The 390×844 replay read 877 native packets, rewound to hit 528, included pose 875 and resumed the held display at 930. 101 tests passed. The new far-side hit leaves a chin near the score. Check this against the coordinated baseline and verify the whole high trajectory.
+
+## Phone review 9 · Current integrated point transition
+
+On the coordinated 956c56e build the high return landed behind the near player. A 240 Hz trace with a representative top board showed vertical net jumps of 79.54 px court and 33.97 px shoulder. Reserve a result strip as the ball comes deep and decay the vertical shift with the pan. The same trace gives 0.54 and 0.52 px. Browser with the actual UI measured 0.57 px court and 0.56 px player at the call, with both heads clear of the title. No missed live or score-covered centre samples. 103 tests passed. The player lens still peaks at 106.92°/s during descent. Address late widening next.
+
+## Phone review 10 · Deep lob tracking
+
+Begin opening from the body fit as the return travels behind the near player, with a 1.15 m maximum retreat on the portrait shoulder mount. Preserve exact coverage when the real descent exceeds that lead. In the same native 240 Hz trace peak lens speed fell from 106.92 to 41.73°/s in player and from 68.73 to 34.84°/s in court. Chromium showed the floor ball below both complete athletes at tick 875, the winner clear at 941, and a readable restart at 1116. Vertical shift at 876 was 0.49 px court and 0.59 px shoulder. 105 tests passed. Next check the compact landscape HUD and replay aperture through the new high arc.
+
+## Phone review 11 · Compact high arc
+
+The new 2.746 m lob overlapped the compact score for 93 native ticks on the actual 568×320 HUD. Estimate its top rim from the fixed mount and start tilting up before the ball reaches the panel’s right side. Chromium at 671 now shows the white ball about 11 px below the score, both complete athletes and the umpire. The near winner clears the upper-left score and lower result strip at 941. Zero live score intersections and zero off-frame centre samples, 106 tests passed. A separate 960×540 release capture measured table width 31.59%, y 52.78–66.85%, close to the reported 31–32%, y 53–67% reference. Next validate the exact CI head and inspect angle stability through the full mobile review.

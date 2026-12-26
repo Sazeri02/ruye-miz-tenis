@@ -1,6 +1,8 @@
 import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
-import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
+import { applyCompactPortrait } from './portrait';
+import { applyPaintedEye } from './iris';
+import { applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -157,10 +159,24 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       material.bumpMap = textures.get(kind)!.relief;
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
+    } else if (!uv && kind === 'skin' && vertexColors) {
+      applyCompactPortrait(material, moisture);
+    } else if (!uv && kind === 'eye' && vertexColors) {
+      if (material instanceof MeshPhysicalMaterial) {
+        // Light has already crossed the air/film interface at the outer
+        // lobe. Model the much smaller index change underneath the film.
+        material.ior = 1.376 / 1.333;
+        material.clearcoat = 1;
+      }
+      applyPaintedEye(material, quality === 'high');
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
       if (groomed) material.anisotropyRotation = 0;
-      else material.anisotropy = 0;
+      else if (vertexColors) {
+        material.anisotropyRotation = 0;
+        material.anisotropy = 0.74;
+        applyHairFlow(material, moisture);
+      } else material.anisotropy = 0;
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
@@ -248,7 +264,7 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
     event: activity.contact,
     frame(state: Snapshot) {
       if (matchSurface) print.sample(state);
-      if (library.quality === 'high') library.setMoisture(activity.sample(state.tick));
+      library.setMoisture(activity.sample(state.tick));
     },
     dispose() {
       if (byScene.get(ctx.scene) === module) byScene.delete(ctx.scene);

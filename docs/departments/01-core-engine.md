@@ -658,3 +658,67 @@ Q generated +20.70 rad/s and a 0.157 m receiving bounce. E generated
 table bounce and a point (832 and 800). These are live measurements,
 not fixed timing assertions. Next, rerun the release matrix after
 integration and profile difficulty against the merged gameplay peers.
+
+## Analog cycle 1 — Estimate neutral contact brush speed from toss descent
+
+These trials used release builds on e78884f during the service review.
+Each step changes only the stroke or its tests. The engine supplies
+poses, and the blade and ball solvers own the contact response.
+The trim test samples five hold durations, three lateral directions,
+three depths and 21 pressure settings through the standard pad reader
+and WASM bridge. Hardware was emulated.
+
+Partial trigger inputs had the wrong spin sign in 312/900 deliveries. Project vertical descent onto the blade before blending each brush direction.
+866/900 signed, 823/945 landed. Recover the loss of control on neutral shots.
+
+## Analog cycle 2 — Interpolate blade tilt between both brush directions
+
+The simple projection sent 122/945 out. Blend an intermediate face angle through neutral and adjust for toss drag.
+900/900 signed and 945/945 landed, max neutral 0.179 rad/s. Replace the descent estimate.
+
+## Analog cycle 3 — Sample the drag model at the planned contact tick
+
+A fixed drag offset ignored the flight model. Use the measured descent of the free toss at the planned strike tick.
+0.125 rad/s max neutral on 945 pressure samples, 939/945 after movement. Inspect the six net clips.
+
+## Analog cycle 4 — Restore cross-court drive on angled short serves
+
+Cross-court half-trim serves clipped the net. Add drive proportional to lateral travel and remaining brush range.
+945/945 moving serves reached the receiver and 911 came back cleanly. Check extreme inputs.
+
+## Analog cycle 5 — Preserve short placement through intermediate trigger pressure
+
+Broad stationary commands missed 97/6150 serves. Open the neutral blade and compensate for angled touch strokes.
+6150/6150 ordered and signed within 0.151 rad/s of neutral at zero input. Check mixed motion.
+
+## Analog cycle 6 — Limit outward blade turn near each sideline
+
+495/10000 misses all started wide and aimed farther outward. Reduce the outward turn smoothly as sideline room decreases.
+10000/10000 landed, 12 wrong signs on very gentle brushes. Inspect yaw and impact timing.
+
+## Analog cycle 7 — Project neutral slip onto the tilted blade at contact
+
+Very light trigger inputs still changed sign on angled serves. Use the vertical plane of the full blade normal and estimate time to contact.
+10000/10000 deliveries with the expected spin sign or neutral, residual under 0.00717 rad/s. Test aerodynamic acceleration at contact.
+
+## Analog cycle 8 — Account for drag at the estimated contact time
+
+The timing estimate used gravity alone. Include the flight model’s vertical acceleration and test another 10000 commands.
+20000/20000 clean deliveries, 18180/18180 signed nonzero commands and peak neutral under 0.000064 rad/s. Recheck on integrated peers.
+
+## Analog cycle 9 — Check both service ends and the live browser gamepad path
+
+Stationary tests covered one end and skipped browser sampling. Mirror the full native sweep and exercise both half triggers in Chromium.
+12300/12300 native and WASM, worst neutral 0.000048 rad/s. Each emulated half trigger served once, +11.23 and −48.97 rad/s. Inspect the charged keyboard sample.
+
+## Analog cycle 10 — Queue real tap edges before waiting for a rendered frame
+
+A slow frame stretched Space into a 0.377 power charge and a 0.671 m receiving bounce. Queue both real key edges before waiting on rendering.
+Three Q taps at 0.157 m and three E taps at 0.300 m. All six returned cleanly with the 0.65 m check unchanged. Rebuild and retest the merged game.
+
+Reproduce with npm run release, bash tests/engine/run.sh and node
+tests/engine/trigger.mjs. Run node tests/engine/approach.mjs --full
+for the two 10,000-command cohorts. The browser probe takes one of
+--short-cut, --short-top, --pad-cut or --pad-top as an argument to
+node tests/engine/keyboard.mjs. The pad options emulate only the
+standard controller API. Browser keypresses and the app loop are real.

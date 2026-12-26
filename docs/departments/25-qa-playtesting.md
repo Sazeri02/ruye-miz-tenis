@@ -337,3 +337,29 @@ Seed 7 showed all 54 updates accurately over 41,603 ticks. Player 2 won 11–8, 
 ### 7 · Cover the deciding game and responsive results
 
 The three-game run at `724e3fc` never opened a second history page. The browser probe now reads all five winners and scores across both pages, navigates back and checks clipping and overlap at 640×360, 390×844 and 960×540. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/ 5` against a development server with built WASM. In Chromium on the same base, seed 5 reached tick 65,440 with 696 events. All 85 score updates and 81 box checks passed. Player 1 won games 1, 2 and 5. The rematch repeated the opening decision at 658, with fresh 1–0 totals and no old results. Next verify short placement with an unopposed flight and check paired spin inputs on the integrated candidates.
+
+## Full-match contact recovery · base 956c56e30be5b30f4823a38691904debcf3cebae
+
+### 1 · Detect stalled ticks under sustained pressure
+
+The 2,400-frame parity test passed on an integration candidate that rejected native tick 49,476 for club seed 117. After a release build, run `bash tests/qa/pressure.sh` to replay whole matches through the shipped bridge. A persistent public opponent instance supplies the near-side commands. The test fails on the first frozen tick and records ten neutral retries for diagnosis. On a079f7d with 5e761b6, e78884f and 2ffe2fc it detected all eight previously located stalls and returned failure. On the new clean main all eight reached Match in 606,092 ticks. Next distinguish a mismatched binary that reaches the same terminal tick.
+
+### 2 · Compare ball, match and event data in the same replay
+
+At `193185b`, feeding a release built without the updated biomechanics the newer native commands passed for club seed 133. Both ended at tick 59,010. Compare every score, server, phase and ordered event, plus position, velocity and spin with 1e-8 absolute or relative tolerance. The mixed builds now diverge at 3,359 on ball X. Matching native and WASM on 956c56e agreed exactly across 606,092 steps and 6,619 events. Next locate the player movement that precedes the ball divergence.
+
+### 3 · Catch a pose mismatch before contact
+
+The ball-only comparison at `da512d7` could pass while the paddle was already moving on a different path. Extend the trace with both body positions, both paddle centres and both rotations. Check unit quaternions and name each differing field. Mixing the builds on seed 133 exposed player 1 paddle X at tick 3,342, 17 ticks earlier, at 0.1119182 versus 0.1116574 m. The matching 956c56e build retained zero peak difference over the eight cases. The expanded reader used 212,588 KiB peak RSS in a local Linux run. Next avoid buffering the entire match.
+
+### 4 · Bound the trace reader
+
+The reader at `bdf921e` retained every command until a native match finished. Stream command and event data, preserving an incomplete record across reads. The same eight cases agreed on 606,092 ticks and the mixed builds still failed on player 1 paddle X at 3,342. Linux child peak RSS fell from 212,588 KiB to 82,808 KiB on the staged pair. Runtime was 7.45 s versus 6.37 s in these single runs under variable load. Next search a wider seed range for stalls without storing successful traces.
+
+### 5 · Search for unseen rejections
+
+The eight regression seeds at `79310f2` cannot detect new failing matches. Add `bash tests/qa/pressure.sh --scan 173 176` to cover every pilot skill over an inclusive seed interval. It runs natively and replays each rejected case through the release, preserving a failing exit status. In the known-bad candidate it found the three stalls 175:0, 176:0 and 173:1 out of twelve matches. Every one repeated its last tick through ten retries. On 956c56e the same scan completed 1,139,027 ticks without rejection. Next run the broader interval 1–192 on revised opponent heads and compare against the clean baseline.
+
+### 6 · Reject invalid numbers and truncated records
+
+A deliberate infinity at pilot field 24 slipped through `b6f0d0b`. Its relative tolerance was also infinite and the JSON peak became null. Check every transported double for finiteness and reject nonfinite WASM observations. Split the reader into a tested module. The altered full match now fails at tick 1. Tests cover the 775 interior byte splits in a two-row sample, truncated fields, three invalid counts and nine nonfinite cases. Release QA passed 15/15 and the eight real matches retained zero peak difference. Next keep the regression seeds and search each revised opponent candidate for new rejections.

@@ -1104,3 +1104,208 @@ could damage those cases. A seed 0 reproducer uses first-tick aim
 double bounces. Both browser builds matched all 32 observed ball centres
 with peak projection difference under 2e-13 px. Next, check the newer
 over-table slice action separately for edge, net and grip clearance.
+
+## Boundary 1 · Descending plane
+
+A return with no subsequent table or net event lacked an impact
+location. Reintegrate the outgoing arc at 1,920 Hz and intersect
+y = 0.780 m on descent. Compare in-bounds crossings with the
+production event centre. Neither this projection nor the next sample
+is enough to reject a subsequent edge contact.
+
+The 54 vacuum fixtures passed native and Wasm. The inherited two
+serve grids on a079f7d yielded 694 comparable interior crossings.
+Staging native/engine 616ac6f with native/ai 5e761b6 yielded 2,005.
+Worst horizontal error across both releases was below 1e-11 m.
+The corrected slice returned 248/258 genuine double bounces. All ten
+misses were long. Six seed-0 centres crossed 431–1,220 mm past the end
+and four seed-2 centres 16.29–129.61 mm past it. All ten remained at
+least 392 mm inside the sidelines. Two of the misses had less than
+one ball radius of overhang. Next, compute continuous rim separation.
+
+After the Receive 1 adapter builds, run
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o build/ball-boundary
+node native/ball/tests/serves.mjs --boundary
+node native/ball/tests/serves.mjs --boundary --holdout
+```
+
+## Boundary 2 · Overhang and first contact
+
+A sphere can touch a rounded rim after crossing the nominal plane.
+For overhangs, search for a minimum of squared distance to the
+finite rectangle on each 1/1920 s interval from that crossing down
+to centre height 0.760 m. Bisect the first inward root on approach.
+This is independent of the production collision search, while sharing
+the free-flight law. The reported gap covers this height band only.
+
+Native and Wasm checks separated offsets 1 µm inside and outside
+one radius. Both release grids reproduced all three nominal edge hits
+(one on a079f7d and two in staging) to within 1.1 nm of event centres
+including the solver separation bias. The two 16.29 mm overhangs miss
+by 5.793 mm within the height band. Changing Cd to 0.44 and lift slope
+to 0.50 gives an inward contact at 428.026 ms for both. Their launch
+states and lag are identical. Next, group repeated states explicitly
+and compare with actual collision responses across all air scenarios.
+
+## Boundary 3 · Repeated inputs
+
+Separate distinct (launch state, remaining impact tick) pairs from
+command counts. Reproduce the fractional first step through the game
+solver for all five air models and compare its contact time, centre
+and normal with the fine rim search. Intervening net and own-side
+events invalidate the uninterrupted extrapolation.
+
+The two staged grids give 226 distinct double-bounce replies from
+258 commands, 8 distinct misses from 10 commands, and 1,092 target
+contacts from 1,130 distinct model scenarios. The two altered-air
+edge cases reduce to a single trajectory. Across both main and staged
+release comparisons the worst differences were below 4e-12 s,
+1.01 nm and 1.4e-9 in normal-vector length difference. The standalone
+fixtures passed native and Wasm. A separate 0.02 m/s inward rim probe
+then showed a restitution defect. At 2 m/s around the rim the solver
+discarded all rebound even though the free separation acceleration
+was +192.15 m/s². Next, isolate curved-surface release from settling.
+
+## Boundary 4 · Curved release
+
+For a 0.02 m/s approach at normal (0.6, 0.8, 0), the previous
+settling rule erased the entire outgoing normal velocity even at
+10 m/s around the edge. Evaluate free normal acceleration for a
+candidate tangent state, including squared velocity around the
+curvature divided by radius. Travel parallel to a straight rim adds
+no such term. Apply this to the table, net and tape.
+
+72 vacuum cases across both signs, two axial speeds, six transverse
+speeds and three surfaces passed GCC and Wasm to 8.1e-15 m/s.
+All 4,096 seam seeds retained event agreement. The two rebuilt
+releases agreed with native for 2,400 ticks each and both command
+grids passed the boundary probe. A related flat-face trial at
+5 m/s and 0.1 mm inside an edge still lost 17.94 mm/s compared
+with an escaping ballistic bounce. Next, bound travel before the
+earliest return to the face.
+
+## Boundary 5 · Departure before settling
+
+The settling shortcut formerly erased a weak bounce even 0.1 mm
+inside the table with 5 m/s outward travel. Bound airborne duration
+from below using maximum downward acceleration, then bound the
+horizontal displacement over that time. Preserve the impulse when
+the centre is guaranteed to clear the playing area before it lands.
+
+144 vacuum tests across directions, speeds, distances and impact
+strengths agreed within 1.1e-17 m/s of the analytic vertical velocity.
+Thirteen-way splits agreed within 1.8e-18 m/s. GCC and Wasm passed.
+Rebuilding both releases gave zero native–Wasm difference on 2,400
+ticks each and both grid pairs passed. A separate air probe found
+the bound too conservative. Of 412 outward cases with more than
+1 µm clearance at departure, 110 still lost rebound. Next, resolve
+marginal in-air departures under drag and spin.
+
+## Boundary 6 · Spin and drag
+
+When the conservative acceleration test is inconclusive near a rim,
+query up to four half-step arcs and the actual height where the ball
+would leave the face. Skip the query beyond two ticks of possible
+travel. This is a bounded numerical fallback, with no advance of
+the game's clock.
+
+A 600-case grid of speeds, spins, normal speeds and distances produced
+412 trajectories with at least 1 µm clearance in the 1/256-tick
+reference. All retained their upward impulse on GCC and Wasm,
+versus 302 before this change. Both releases passed native parity
+and boundary grids. Testing arbitrary impact phases exposed a defect
+in the Boundary 5 flat-normal check. Across 11,760 trials, 44 had
+velocity disagreement above 1 mm/s and two changed event counts.
+Next, remove dependence on the exact normalized vertical component.
+
+## Boundary 7 · Split stability
+
+One horizontal face produced normalized Y = 0.99999999999999989
+at full step and exactly 1 after a split. The settling decision must
+depend on the absence of lateral normal components. Check those
+components explicitly. Add a 23-way split test covering 11,760
+incoming phases, speeds, spin directions and edge distances.
+
+The peak velocity discrepancy fell from 0.028229 to 0.000385 m/s.
+Two event mismatches fell to zero, with maximum position difference
+10.15 µm. GCC, Wasm, both integrated builds and both pairs of serve
+grids passed. The phase grid approached from above the tabletop.
+An additional probe approaching from outside while rising found a
+missed early grazing contact. Next, bracket that first inward root
+even when the ball is already descending again by the end of the step.
+
+## Boundary 8 · Earlier rising contact
+
+Starting 0.5 mm outside the baseline and 2 µm below the plane for
+a flat contact, at 10 m/s inward and 0.015 m/s upward, the solver
+reported a late face hit at 2.919434 ms. The actual first contact
+was on the rim at 0.024414 ms. The original search assumed a single
+minimum. Split the query at the upward velocity reversal for possible
+entries from outside, preserving the clock and the original path.
+
+Independent vacuum distance roots cover both signs at the end,
+sideline and corner. All 36 early and 36 late cases agreed within
+1.57e-13 s on GCC and Wasm. Both release builds and grids passed.
+A related spinning trajectory into the tape makes a similar reversal
+perpendicular to the mesh, which still selected a late mesh contact
+at 2.355 ms instead of the tape at 0.055 ms. Next, cover net entry.
+
+## Boundary 9 · Curved net entries
+
+Use signed velocity away from the local face for both table and net.
+Query a potential earlier rim entry only when the flight reverses,
+starts within one radius of the plane, projects outside the face and
+overlaps the broad-phase region. In the 700 rad/s spin reproduction
+the 2.355 ms mesh event becomes the correct 0.054818 ms tape contact.
+
+24 high-spin trials covered tape and both lateral boundaries from
+both sides. Twelve clipped early and twelve reached the mesh later.
+GCC and Wasm agreed with 128-way splits within 1.15e-11 s. Instant
+outgoing velocities agreed within 1 µm/s. End-of-step velocity also
+includes sliding on late hits and differed by up to 4.31 µm/s.
+Both command grids passed on a079f7d and on the staged slice build.
+Native and Wasm agreed for 2,400 game ticks on each build. Next,
+verify which grazing outcomes remain stable under small launch errors.
+
+## Boundary 10 · Launch perturbations
+
+For each distinct launch and air-model pair crossing the target plane
+within ±20 mm of the outer lines, compare nine combinations of
+height (−1, 0, +1 mm) and pitch (−0.1°, 0, +0.1°). Hold speed,
+lateral velocity and spin fixed. These are conditional sensitivity
+probes. They do not estimate footage resolution or probability.
+
+The a079f7d grids gave 52 mixed outcomes in 81 selected pairs. The
+staged builds gave 171 mixed outcomes among 191 selected pairs summed
+over both grids. Height alone changed 39, pitch alone changed 147,
+with possible overlap. One of three selected genuine double-bounce
+pairs was sensitive to pitch, including the previously observed
+edge contact. Nominal launch identities and results across grids
+are counted separately. Native and Wasm rotation tests passed.
+Chromium on the preceding identical production physics rendered at
+960×540 and 390×844 and passed pause and restart. Across 31 active
+rally submissions the observed Three.js centre matched the Wasm
+packet exactly, with peak projection difference below 2e-13 px.
+Next, recheck the new integrated main after synchronization.
+
+## Boundary 11 · Full replay parity
+
+The Wasm checks previously covered analytic fixtures only. Run the
+entire calculation on identical launch records and compare all 17
+fields. Sending a 204,445-byte input through a synchronous Node pipe
+stopped early at 3,735 of 5,250 expected rows, while file input passed.
+Batches of 96 records produced complete reports with no field
+differences on all 10,370 staged rows and 10,355 rows on the new
+7e3f7e7 integration. The latter includes the updated paddle and
+movement. There, 64/70 primary and 188/188 held-out genuine short
+balls landed on the target first. All six remaining misses passed
+the end line. The scene matched the ball centre exactly across 31
+submissions. Next, distinguish positive-X long misses from stalls.
+
+```sh
+em++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o build/boundary.cjs
+node native/ball/tests/serves.mjs --boundary-parity
+node native/ball/tests/serves.mjs --boundary-parity --holdout
+```

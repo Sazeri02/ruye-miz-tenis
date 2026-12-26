@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 
 // Run offline against the native.cpp trace. Only the first playable return is sampled.
-const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 try {
   const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
   const { createModule, createPractice } = await server.ssrLoadModule('/src/design/index.ts')

@@ -2,8 +2,19 @@
 
 #include "contracts/studio.hpp"
 #include "match/match.hpp"
+#include <cmath>
 
 namespace tt::match {
+
+namespace detail {
+inline bool rawContact(const StudioEvent& raw, std::uint32_t tick) noexcept {
+    return raw.kind >= Kind::paddle && raw.kind <= Kind::serve &&
+           raw.tick == tick && raw.side >= 0 && raw.side <= 1 &&
+           std::isfinite(raw.speed) && raw.speed >= 0 &&
+           std::isfinite(raw.position.x) && std::isfinite(raw.position.y) &&
+           std::isfinite(raw.position.z);
+}
+} // namespace detail
 
 // Players retain their score identity when changing ends.
 inline Player occupant(const Match& rules, double z) {

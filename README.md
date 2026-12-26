@@ -67,3 +67,24 @@ bracket. The menu's **Exhibition** link leaves the desk.
 - The host binds the existing career module and installs one score overlay per appearance. The desk owns storage and match selection. The host queues a seeded engine reset at the next frame boundary. A career result cannot restart an exhibition.
 - A desk exporting `attachCareerHost` supplies the match and seed directly. Older desks use the `careerchange` event and the fixture ID. The two launch paths are mutually exclusive. Opponent tier selection still depends on native engine support.
 - `npm run test:career` uses a fresh browser profile. It checks setup, zero extra draws over 16 idle callbacks, rotation, pause, resume, a scored match and the record after a reload. Only the test display clock is accelerated during play. As with the tournament check, Space initiates serves and WASM decides the scores. Set `SEEDED=1` for a desk supporting seeded draws and `FROM_MENU=1` for a UI with a Career action.
+
+## Pause and recovery checks
+
+After a release build, run `npm run test:pause` to open the production preview,
+pause with Escape, count GPU submissions over 64 callbacks, change only the
+CSS height, and resume with a synthetic standard gamepad. The current tick
+must remain fixed until resume. The test reports callback timings without
+using machine-specific timing thresholds. Use `npm run test:recovery` to lose
+the WebGL context, rotate, recover at the same tick, and resume drawing.
+
+A paused match still services controls, audio, menus and session state.
+The renderer completes its still samples before the host skips unchanged
+scene work. Resize, context restoration and a new score overlay request
+a fresh camera layout on the next available GPU frame.
+
+After a lighting edit or to sample an unchanged paused court, dispatch
+`canvas.dispatchEvent(new Event('studio:request-frame'))`. This retires the
+previous still history and requests a frame on the next available GPU slot.
+Multiple requests coalesce. It leaves the clock, score, and viewport unchanged.
+Observe the next `data-presented` attribute write for submission, even if the
+tick value has stayed the same.

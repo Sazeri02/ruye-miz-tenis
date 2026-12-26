@@ -1,3 +1,4 @@
+import { eventTime } from './eventTime';
 import { PlayerInput, isShot, type Action } from './input';
 
 export type Bindings = Readonly<Record<string, Action>>;
@@ -25,7 +26,13 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (interactive(event)) cancel();
   }
   function onKey(event: KeyboardEvent) {
-    if (!enabled || !input.accepts(event.timeStamp) || !Object.hasOwn(keys, event.code)) return;
+    if (!enabled || !Object.hasOwn(keys, event.code)) return;
+    const received = target.performance.now();
+    const time = eventTime(event.timeStamp, target.performance, received);
+    if (!input.accepts(time)) {
+      if (!Number.isFinite(time) && event.type === 'keyup' && held.has(event.code)) cancel();
+      return;
+    }
     const action = keys[event.code];
     if (!action) return;
     const down = event.type === 'keydown';
@@ -36,7 +43,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (event.repeat) return;
     if (down) held.add(event.code);
     else held.delete(event.code);
-    input.button('keyboard', event.code, action, down, event.timeStamp, target.performance.now());
+    input.button('keyboard', event.code, action, down, time, received);
   }
   function cancel() {
     input.cancel('keyboard');

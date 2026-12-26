@@ -1,4 +1,4 @@
-import { createModule } from '../../src/controls';
+import { createModule, readInputTiming } from '../../src/controls';
 import type { InputCommand, Snapshot, StudioContext } from '../../src/contracts';
 import { HZ } from '../../src/contracts';
 
@@ -9,6 +9,11 @@ const control = createModule(ctx, {
   touch: params.has('auto') ? 'auto' : params.has('never') ? 'never' : 'always', leftHanded: params.has('left'),
   tuning: { trigger: params.has('press') ? 'press' : 'release' },
 });
+// Test-only, synchronous snapshots. Reading the UI alone can race the next poll.
+export function inspectControls() {
+  return { ...control.metrics(), timing: readInputTiming(ctx.canvas), count };
+}
+
 const state = { tick: 0, phase: 'rally', server: 0 } as Snapshot;
 const command = {} as InputCommand;
 let count = 0;

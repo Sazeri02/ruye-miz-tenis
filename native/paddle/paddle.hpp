@@ -41,6 +41,9 @@ struct Contact {
     Vec3 deltaVelocity{}, deltaOmega{}; // optional blade recoil in world space
     double normalImpulse{}; // compressive part of the reaction, N s
     bool frictionLimited{}; // Coulomb cap prevented the requested transfer
+    // Distance the overlap recovery displaced the centre along the blade
+    // normal. A simultaneous support may oppose that motion.
+    double separation{};
 };
 
 // First closing contact. Ball center travels at constant velocity; paddle

@@ -193,3 +193,81 @@ A drive at x = 0.927 m and 12 m/s beside a post brightened 70 samples on the pos
 ## Cycle 9 · Economy rendering
 
 In the keyboard-served WASM trial the live buffer fell from 640×360 to 512×288. Freezing the same 5.35 m/s sideline shot at the smaller size measured a shutter weight of 0.031 and zero changed samples. Use display height for the motion threshold during upscaling, limited to 1.6 times the buffer height. The 65–100% sweep now holds weight 0.694 and changes 1–5 samples. The economy tier changes four with a six-level peak. Inspected 65%, 85% and full renders. Twenty VFX tests and TypeScript passed including an extreme downscale cutoff. The cycle 8 release passed 401 tests with two skips, desktop/mobile entry and WebGL restoration at tick 288 followed by tick 400. Next check the same live rally from the portrait angle and repeat exact-head validation.
+
+# Broadcast detail and frame cost · fifth review
+
+## Cycle 1 · Dry athlete setup
+
+The first desktop frame eagerly scanned both match rigs and created four hidden skin meshes with 996 source triangles. Across 16 fresh VFX mounts this step measured a 5.2 ms median in Chromium. Gate binding on the exertion envelope and free inactive geometry at reset. Zero hidden meshes now exist before exertion and after reset. The first-update median fell below timer precision. Five browser captures covering dry, active, angled, rear and reset frames matched byte for byte. The active athlete still uses two draws without clearcoat. Twenty tests and TypeScript passed. Next check the first qualifying stroke while the subject is still distant.
+
+## Cycle 2 · First qualifying rally
+
+Cycle 1 still bound a skin in the distant master shot once the player had made two hard strokes. At 12 m, a 16-run test with three strikes measured a median 5.3 ms on first update. Project the actual head joint before scanning geometry. A 280 px/m preparation threshold leads the 360 px/m film onset. The median fell to 0.1 ms, dormant meshes went from two to zero and all five Chromium frames including the cut to oblique close-up matched byte for byte. Twenty tests and TypeScript passed. Next examine the cost of preparing an inactive athlete outside the frame during a close cut.
+
+## Cycle 3 · Off-screen close-ups
+
+A close-up with two exerted players prepared four meshes even when only one face entered the shot. Test a conservative head sphere against the actual camera frustum before binding. Repeated on the new match rig from f46b81c. The median off-camera preparation over 16 runs fell from 7.1 ms to 0.1 ms. The close shot processed two meshes and 498 source triangles, down from four and 996. Draw calls remained 14 and the five front, oblique, rear and reset captures matched byte for byte. Twenty tests and TypeScript passed. Next check retained resources after a long quiet interval.
+
+## Cycle 4 · Cooling
+
+After a 210-second simulation interval the film and droplets looked dry, yet both hidden meshes stayed attached. Calculate an upper bound on the last visible moment from the decaying effort envelope. Release the geometry once that bound passes while preserving effort for later strokes. Chromium now reports zero idle meshes instead of two and zero retained source triangles instead of 498. The five matching captures were byte-identical. Twenty VFX tests and TypeScript passed, including reactivation by a single strike after partial recovery. Next check GPU instance uploads during a held close-up.
+
+## Cycle 5 · Held close-ups
+
+Re-presenting tick 3000 twelve times incremented the matrix version twelve times and issued twelve WebGL bufferSubData calls on the 768-byte bead buffer. Preserve the last growing site's index and radius, restoring a full-size site only if it actually changed. A second twelve-frame run recorded zero version changes and zero matching uploads. The front and oblique renders showed the same reflections. Five inspected captures matched byte for byte. Twenty tests and TypeScript passed, including repeated sampling during partial growth. Next verify this against the fully integrated character, renderer and match build.
+
+## Cycle 6 · Real reaction camera
+
+In the native game the first point cut to the winner at tick 608 and resumed the court by tick 920. Reproduced the camera with a fully exerted athlete under high-quality lighting. At 720p on clearcoated skin, the bead pass issued one draw without changing a pixel. Wait until a typical 1.4 mm droplet reaches one pixel and broaden the smallest highlights. The 540p and 720p views now need zero extra draws. The inspected 1080p view changed three green samples by more than one level, peak ten and no dimming. No radii were enlarged. Twenty tests and TypeScript passed. Next measure the remaining hidden setup cost for coated skin at 540p.
+
+## Cycle 7 · Coated skin preparation
+
+Even with zero extra draws, both smaller reaction shots still allocated a bead mesh. Move coat detection ahead of binding, including in-place finish changes. A 12-run probe under high-quality lighting now reports no attachment at 540p or 720p. The previous first-update medians of 4.2 and 0.9 ms fell below timer resolution. All four captures matched byte for byte. Twenty tests and TypeScript passed. Repeated resets still rescan the high-resolution rig at 900p and 1080p, with measured medians of 3.6 and 3.8 ms in this run. Next determine whether stable head-local coordinates can be reused safely.
+
+## Cycle 8 · Re-entering a close-up
+
+A reset discarded the CPU projection even if the same geometry and pose returned. Weakly cache the twelve immutable sample matrices and vertex classification for each athlete, validating bind matrix, attribute identity and revision before reuse. GPU meshes still release. In a 24-preparation run, the first 900p shot read 40,581 indices. The following eleven and all twelve 1080p shots read zero indices. Repeated 1080p medians measured 0.2 ms. The 900p medians varied between 0.5 and 3.8 ms, so the tests check actual reads. All four captures matched. Twenty tests and TypeScript passed, including a zero-read rebind and a forced rescan after a 2 mm geometry edit. Next run the complete match, recovery and court suite on the combined work.
+
+## Cycle 9 · Updated neck weights
+
+The 956c56e character revision changed the face weights. The integrated front probe rendered zero layers. Of the fully head-bound vertices, 2,141 on the match mesh and 1,327 on compact now use the second slot. Sum all influences for the head before requiring 99.9% attachment. Both inspected close-ups recovered two layers and zero at reset. In the coated court probe 16 front and six oblique green samples increased by more than three levels, no samples dimmed and the rear view issued zero extra draws. TypeScript and 26 VFX tests passed, including match → compact → match with twelve attached sites throughout. The updated native review held 282 core pixels and added no contact fringe. Next run the complete release on the synchronized commit.
+
+# Replay continuity · sixth review
+
+Review measurements exercise the explicit VFX API. The main loop at a079f7d does not yet select a replay. Live play was checked separately on the preceding portrait work, with release passing 644 tests, seven skips, both entry sizes, recovery at tick 256 and resumption at tick 368. No review controls or UI are introduced here.
+
+## Cycle 1 · Holding a point
+
+A 3000 → 2800 → 2500 → 3000 tick review reset the live point. Crowd weight fell from 0.65 to zero and both athlete overlays vanished. Track the source and held live clocks separately. In Chromium the returned frame matched the original byte for byte, both layers returned and the weight recovered to 0.65. An ordinary live rewind still cleared it. Twenty-one tests and TypeScript passed. Next check early source frames for cues from later strikes.
+
+## Cycle 2 · Earlier strokes
+
+The first review step preserved live detail but showed eleven beads even after a single stroke at tick 360. Store the last 32 analytic effort envelopes per athlete. The first stroke now matches the dry image exactly, tick 1420 shows five beads and returning to tick 3000 restores all twelve. Inspected both earlier views. Twenty-one tests and TypeScript passed, including repeated growth after scrubbing. Next check individual replay contact ticks.
+
+## Cycle 3 · Contact memory
+
+With paddle, table, net and floor events recorded, only the final floor contact suppressed shutter exposure during review. The three preceding contact frames each changed eleven red samples in the controlled approach view. Remember 64 distinct impact ticks, including events between presented frames. After the change all four contact frames matched the sharp image and both adjacent paddle frames still changed eleven samples. Inspected the approach view. Twenty-two tests and TypeScript passed. Next exercise sub-tick playback rates and the actual broadcast review selector.
+
+## Cycle 4 · Broadcast edit speed
+
+Replayed the seed-zero WASM rally through the broadcast selector, arena, court light, match ball, materials and renderer in Chromium at 640×360. Applying a constant rate of one changed 113 red samples with a peak of 43 at tick 317 during the close slow-motion angle. The optional selectReviewFrame adapter selects the pose once and derives the local shutter speed from the edit, clearing it when the director resumes live. All five slow contact views now matched the sharp pass. Tick 338 still changed ten samples at peak eleven on the follow angle. No lost core samples. Inspected both angles. Twenty-three tests and TypeScript passed. Next compare the sub-tick clock with interpolated ball position.
+
+## Cycle 5 · Sub-tick detail
+
+Through the native review adapter the ball moved 33.50 mm along Z between ticks 314 and 315. A controlled three-droplet fixture stayed stationary through eight subframes and jumped 5.894 mm along X at tick 315. Accept the optional source timestamp only within the selected native tick. The same eight substeps now cover 0.737 mm each with the same final transform. Inspected the 640×360 contact frame, where the millimetre-scale drops remain barely perceptible. This measures transforms on an opt-in test emission, not detection of sweat from native strikes. Twenty-four tests and TypeScript passed. Next check repeats, discontinuities and resume through a durable native review test.
+
+## Cycle 6 · Frozen emissions
+
+Holding the native contact frame for nine presentations increased instance matrix version every frame even though no particle moved. Reuse the sample until source time changes or a new emission arrives. Nine version increments became one. All eighteen before and after captures matched byte for byte. Inspected the held angle. Twenty-five tests and TypeScript passed, including a 120-frame hold, a second emission at the same tick, expiry and a backwards seek. Next turn the native point sequence into a repeatable browser check.
+
+## Cycle 7 · Native regression
+
+The earlier timing checks depended on a scratch runner. After a WASM build, run `node tests/vfx/browser.mjs --review` to open the real entry, check both motion preferences, then isolate a separate engine in the same browser. Record a point, select the final stroke and read the rendered 48×48 region under court lighting. The contact and two holds at tick 314 showed zero changed samples, the 338 follow showed ten at peak eleven, and the repeated hold matched exactly. TypeScript and 25 VFX tests passed. The inspected approach, contact and follow views exposed the next gap, absent athlete and paddle occluders in this fixture. Add the host rig and equipment.
+
+## Cycle 8 · Real occluders
+
+Adding both rigged athletes and match paddles exposed a false positive. A red threshold counted 1,216 samples as ball at contact, including red rubber. Project the 20 mm sphere radius per shot, count only light RGB samples within 75% of that radius and test all three channels for dimming. The contact now measures 282 core samples with no loss and no added fringe. Visually inspected contact against the rubber and departure three ticks later as well as the assembled approach and follow views. Twenty-five tests and TypeScript passed. Next verify the release, live entry and recovery against the integration branch.
+
+### Host integration
+
+Import `selectReviewFrame` from `src/vfx`. Use `const pose = selectReviewFrame(director, fx, live, playback, paused)` once before rendering each review frame. Pass this pose to scene layers including the camera and VFX, keeping scores on the held native snapshot. Omit playback on resume. Only live events populate the effects timeline. The adapter reads the existing broadcast playback contract and leaves control of replay and native advancement with the host.

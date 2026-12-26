@@ -5,7 +5,7 @@ import init from '../../public/wasm/studio.mjs'
 
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom',
 })
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
@@ -25,8 +25,9 @@ try {
     right: practiceTarget('switch', 0, 'right'),
   }
 
+  const defaultHold = Math.round(0.06 * HZ)
   function receive(seed, option) {
-    let { key, aim, depth, offset } = option
+    let { key, aim, depth, offset, hold = defaultHold } = option
     let approach
     const player = new PlayerInput()
     const observer = createReturnObserver()
@@ -34,7 +35,6 @@ try {
     game._tt_reset(seed)
     let bounce = null, sample, due = Infinity
     const trace = []
-    const hold = Math.round(0.06 * HZ)
     for (let tick = 1; tick <= 900; tick++) {
       const time = tick * 1000 / HZ
       if (tick === due - hold) {
@@ -51,7 +51,7 @@ try {
         trace.push(event)
         if (event.kind === 'table' && event.position.z < 0 && !approach) {
           approach = event.position.x < 0 ? 'left' : 'right'
-          if (option[approach]) ({ key, aim, depth, offset } = option[approach])
+          if (option[approach]) ({ key, aim, depth, offset, hold = defaultHold } = option[approach])
         }
         if (event.kind === 'table' && event.position.z > 0 && !bounce) {
           bounce = event.position
@@ -81,13 +81,18 @@ try {
   for (const key of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
     for (const aim of ['ArrowLeft', null, 'ArrowRight']) {
       for (const depth of ['ArrowDown', null, 'ArrowUp']) {
-        for (let offset = 15; offset <= 55; offset += 5) options.push({ key, aim, depth, offset })
+        for (let offset = 10; offset <= 55; offset += 5) {
+          for (const hold of [8, defaultHold]) {
+            if (hold < offset) options.push({ key, aim, depth, offset, hold })
+          }
+        }
       }
     }
   }
-  const training = options.map(option => ({
+  const candidates = options.map(option => ({
     option, results: Array.from({ length: 16 }, (_, i) => receive(i * 2 + 1, option)),
   }))
+  const training = candidates.filter(row => row.option.hold === defaultHold)
   const outcomes = { miss: 0, fault: 0, outside: 0, target: 0, pending: 0 }
   for (const { results } of training) for (const result of results) outcomes[result?.score ?? 'pending']++
   console.info(outcomes)
@@ -111,8 +116,26 @@ try {
     }
     return session.read().practice
   }
+  // A 16-serve screen provides too few feeds from each side to rank tied
+  // strokes. Recheck the leading candidates on another 48 CPU serves.
+  const sides = ['left', 'right']
+  const scored = (goal, approach) => row =>
+    row.results.filter(r => r?.approach === approach && r.hits[goal]).length
+  const shortlist = new Set()
+  for (const goal of sides) {
+    for (const approach of sides) {
+      const count = scored(goal, approach)
+      const ranked = candidates.slice().sort((a, b) => count(b) - count(a))
+      for (const row of ranked.slice(0, 12)) shortlist.add(row)
+    }
+  }
+  const refined = Array.from(shortlist, ({ option, results }) => ({
+    option, results: results.concat(Array.from({ length: 48 }, (_, i) => receive(1001 + i * 2, option))),
+  }))
+  const switchTrials = policy => Array.from({ length: 320 }, (_, i) => receive(i * 2 + 3001, policy))
   const optionsForSwitch = { key: 'KeyU', aim: null, depth: 'ArrowDown', offset: 15 }
-  const passive = Array.from({ length: 320 }, (_, i) => receive(i * 2 + 33, optionsForSwitch)).filter(Boolean)
+  const passive = switchTrials(optionsForSwitch)
+  assert.ok(passive.every(Boolean))
   for (const hand of ['left', 'right']) {
     let passed = 0, consecutive = 0
     for (let i = 0; i + 20 <= passive.length; i++) {
@@ -130,11 +153,11 @@ try {
   for (const goal of ['left', 'right']) {
     const policy = {}
     for (const approach of ['left', 'right']) {
-      const count = row => row.results.filter(r => r?.approach === approach && r.hits[goal]).length
-      policy[approach] = training.reduce((a, b) => count(a) >= count(b) ? a : b).option
+      const count = scored(goal, approach)
+      policy[approach] = refined.reduce((a, b) => count(a) >= count(b) ? a : b).option
     }
     console.info({ goal, policy })
-    dynamic[goal] = Array.from({ length: 320 }, (_, i) => receive(i * 2 + 33, policy))
+    dynamic[goal] = switchTrials(policy)
   }
   for (const hand of ['left', 'right']) {
     let passed = 0, consecutive = 0

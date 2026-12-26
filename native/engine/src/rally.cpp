@@ -68,17 +68,35 @@ void stance(Snapshot& s) {
     s.ball = {{root.x - sign*.16, 1.02, sign*std::max(1.54, sign*root.z - .38)}, {}, {}};
 }
 
+constexpr double tossSpeed = 2.2;
+constexpr int strikeTick = 95;
+constexpr double strikeHeight = 1.105;
+constexpr double faceGap = .026; // ball radius plus a 6 mm half-blade
+
+// A vertical toss has the same free-flight speed at the planned
+// contact tick for every stationary release. Measure that once with
+// the production drag model. Never feed this probe back to the ball.
+const BallState& falling_toss() {
+    static const BallState sample = [] {
+        BallState toss{{0, 1.02, 1.54}, {0, tossSpeed, 0}, {}};
+        for (int i = 0; i < 2*strikeTick; ++i)
+            toss = ball::flight(toss, Dt*.5);
+        return toss;
+    }();
+    return sample;
+}
+
 bool release(Components& c, Snapshot& s, Events& out) {
     c.releaseTick = s.tick;
     c.release = s.ball.position;
     c.ready = s.players[s.server];
     c.service = c.command[s.server];
-    s.ball.velocity = {0, 2.2, 0};
+    s.ball.velocity = {0, tossSpeed, 0};
     if (!dispatch(c, s, out, Action::TossBall, c.rules.score().server)) return false;
     // Scripted release assumes an open, visible palm and cleared free arm.
     // Rise, descent and court boundaries are measured by the rules tracker.
     c.toss.emplace(c.rules.score(), s.tick, match::courtBall(c.rules, s.ball, view), match::Release{true, true, true, true});
-    out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, 2.2};
+    out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, tossSpeed};
     return true;
 }
 
@@ -93,34 +111,55 @@ void service_pose(const Components& c, Snapshot& s) {
     const double cut = std::max(0., -c.service.spin);
     // A hard backspin drive carries further. Taper the top third of
     // the power range while keeping speed monotone for every spin.
-    const double trim = .47*cut*std::max(0., c.service.power - .67);
+    const double reserve = 1. - std::abs(c.service.spin);
+    // Blend through a neutral pose between the two full trims.
+    const double faceCut = cut + reserve*.78;
+    const double trim = .47*faceCut*std::max(0., c.service.power - .67);
     // A gentle, short serve uses a slower forward stroke and a more
     // open face. The second bounce is entirely up to flight and friction.
     const double touch = std::clamp((-depth - .54)/.34, 0., 1.)
                        * std::clamp((.40 - c.service.power)/.23, 0., 1.);
-    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
+    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*faceCut - trim;
     const double top = std::max(0., c.service.spin);
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
-    const double soft = 2.2 + 1.2*cut*(1-cut) - .30*top + .2*cut*cross;
-    const double speed = drive + touch*(soft - drive);
-    const double brush = c.service.spin - 2*cut;
-    const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
+    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + (.2*faceCut + .15*reserve)*cross;
+    // The available sideline angle narrows from a wide stance.
+    // Preserve the full cross-court turn when aiming inward.
+    const double outward = std::max(0., offset*c.service.aimX);
+    const double turn = .09*c.service.aimX - (.08 + .12*outward)*offset;
+    const double speed = drive + touch*(soft - drive + soft*turn*turn*reserve);
+    const double face = -.14 + .08*faceCut;
+    const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
+    // The blade normal projected onto the vertical plane determines
+    // the brush speed that removes topspin without cancelling sidespin.
+    const auto& toss = falling_toss();
+    const double tilt2 = pitch0*pitch0 + turn*turn;
+    const double ny = 2*pitch0*std::sqrt(1-tilt2), nz = 1-2*tilt2;
+    const double slope = speed*ny/nz;
+    // A tilted face makes contact slightly before or after the
+    // planned instant. Project the gap and relative closing speed
+    // onto the normal to estimate the change in vertical velocity.
+    const double gap = ny*(toss.position.y-strikeHeight) + faceGap*(nz-1);
+    const double delay = gap/(speed*nz + slope*ny);
+    static const double verticalAcceleration = ball::acceleration(toss.velocity, {}, {}).y;
+    const double natural = toss.velocity.y + slope + verticalAcceleration*delay;
+    const double brush = natural + cut*(-3-natural) + top*(1-natural);
+    const double t = std::clamp((static_cast<double>(age) - strikeTick)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
     const auto& a = c.ready.paddle;
     player.paddle = {a.x + (c.release.x - a.x)*u,
-                     a.y + (1.105 - a.y + t*brush)*u,
-                     a.z + (c.release.z + sign*(.026 - t*speed) - a.z)*u};
+                     a.y + (strikeHeight - a.y + t*brush)*u,
+                     a.z + (c.release.z + sign*(faceGap - t*speed) - a.z)*u};
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
-    const double face = -.14 + .08*cut;
-    const double pitch = (face + touch*(.06 - .19*cut - .01*top - face))*u;
+    const double pitch = pitch0*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
-    const double yaw = (.09*c.service.aimX - .08*offset)*u;
+    const double yaw = turn*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }

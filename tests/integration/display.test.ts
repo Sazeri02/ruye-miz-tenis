@@ -67,3 +67,61 @@ test('coalesces orientation bursts while the GPU is busy and resizes before fram
     vi.unstubAllGlobals()
   }
 })
+
+test('a paused still settles after the last renderer sample or a single fallback frame', async () => {
+  const { stillPhase } = await import('../../src/app/display')
+  expect(stillPhase()).toBe('held')
+  for (let accumulated = 0; accumulated <= 8; ++accumulated) {
+    expect(stillPhase({ stats: () => ({ tier: 'high', accumulated }) }))
+      .toBe(accumulated === 0 || accumulated === 8 ? 'held' : 'sampling')
+  }
+})
+
+test('CSS-only size changes wake a still once and never resize from the observer', () => {
+  const sizes: number[] = []
+  const canvas = { clientWidth: 640, clientHeight: 360, dataset: {} }
+  const ctx = { canvas, camera: new PerspectiveCamera() } as unknown as StudioContext
+  const resize = (_: number, height: number) => { sizes.push(height) }
+  const screen = display(ctx, [{ resize }], { resize })
+  let notify!: () => void
+  const stop = vi.fn()
+  vi.stubGlobal('devicePixelRatio', 1)
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { notify = callback }
+    observe(target: unknown) { expect(target).toBe(canvas) }
+    disconnect = stop
+  })
+  try {
+    const controller = new AbortController()
+    screen.observe(controller.signal)
+    screen.resize()
+    notify()
+    expect(screen.invalidated).toBe(false)
+    canvas.clientHeight = 320
+    notify()
+    expect(screen.invalidated).toBe(true)
+    canvas.clientHeight = 300
+    notify()
+    expect(sizes).toEqual([360])
+    screen.resize()
+    notify()
+    expect(screen.invalidated).toBe(false)
+    expect(sizes).toEqual([360, 300])
+    controller.abort()
+    expect(stop).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('resolve a finished HDR exposure once before holding the paused image', async () => {
+  const { stillPhase } = await import('../../src/app/display')
+  const phase = (accumulated: number, calls: number, fallback?: string) =>
+    stillPhase({ stats: () => ({ tier: 'high', accumulated, calls, fallback }) })
+  expect(phase(7, 72)).toBe('sampling')
+  expect(phase(8, 72)).toBe('resolve')
+  expect(phase(8, 1)).toBe('held')
+  expect(phase(0, 95, 'no-history')).toBe('resolve')
+  expect(phase(0, 1, 'no-history')).toBe('held')
+  expect(phase(0, 95, 'no-hdr')).toBe('held')
+})

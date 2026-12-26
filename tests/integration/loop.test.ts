@@ -127,3 +127,22 @@ test('in-fixture restart uses the bound seed and leave restores exhibition', () 
   expect(restartSeed(api, root)).toBeUndefined()
   expect(restartSeed(undefined, root)).toBeUndefined()
 })
+
+test('only a settled pause may skip scene work, leaving controller navigation live', () => {
+  const trace: string[] = []
+  const menu = { frame() { trace.push('menu') } }
+  const scene = { frame() { trace.push('solve') } }
+  const loop = createLoop({
+    reset: () => decode(packet()).state,
+    step() { throw Error('pause accumulated simulation time') }
+  }, [scene, menu], 0)
+  loop.advance(0, [menu])
+  loop.setPaused(true)
+  loop.advance(100)
+  loop.advance(200, [menu])
+  loop.restart(42)
+  loop.advance(300, [menu])
+  loop.setPaused(false)
+  loop.advance(400, [menu])
+  expect(trace).toEqual(['solve', 'menu', 'solve', 'menu', 'menu', 'solve', 'menu', 'solve', 'menu'])
+})

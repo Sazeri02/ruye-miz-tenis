@@ -211,3 +211,20 @@ it('lays the neckline trim on the outside of the chest without a hidden return',
     player.dispose()
   }
 })
+
+it.each(['compact', 'match'] as const)(
+  'cuts all %s neck binding layers to the same rise',
+  (detail) => {
+    const athlete = createAthlete(0, detail)
+    const positions = athlete.meshes.jersey.geometry.attributes.position
+    const stride = detail === 'match' ? 25 : 17
+    for (let row = 21; row <= 26; row++) {
+      const rise = (col: number) =>
+        positions.getY(row * stride + col) -
+        positions.getY((row - 1) * stride + col)
+      for (let col = 1; col < stride; col++)
+        expect(Math.abs(rise(col) - rise(0))).toBeLessThan(2e-7)
+    }
+    athlete.dispose()
+  },
+)

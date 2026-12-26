@@ -630,3 +630,198 @@ normal velocity. All three invalid directions are rejected. In the final
 and no positive energy residual relative to the work performed by the
 paddle. Browser serve 161 led to point 685. The helper remains opt-in.
 Next, verify with the integrated engine after adoption.
+
+## Signed counter study
+
+The optional C++ helpers in `native/paddle/counter.hpp` require the ball
+solver. They use the existing contact law and equipment. The default game
+does not call them. The survey uses the integrated game at e3cf237,
+including its actual CPU, movement, stroke poses, ball and rules.
+
+Run `bash native/paddle/tests/engine_placement.sh` with a C++17 compiler,
+Emscripten and Node. The 360 service inputs match the reference survey.
+A low contact means the event point is at or below 0.9325 m. Starting in cycle 3, tests also
+rotate each predicted stroke by 180 degrees around Y to exercise the other
+end of the table. The second end is a rigidly transformed test case.
+Each cycle included release, 2,400 native/WASM replay frames with zero
+reported peak difference, and an unmodified Chromium Space-to-point run.
+The private controller trials below used separate builds.
+
+### Placement cycle 1 · Project return spin in the ball's horizontal travel frame
+
+Using only spin X and the sign of velocity Z misclassified 27 of 360 simulated returns. Project spin onto horizontal heading, transverse and vertical axes. 255 world X reversals and 78 sign changes in the travel frame. Peak error 1.42e-14 rad/s against vertical lift identity. Browser serve 177 led to point 702.
+Next, measure direct landing at the true contact phase.
+
+### Placement cycle 2 · Measure direct landing at the true contact phase
+
+A real strike did not imply clearance or a legal bounce. Continue from impact through the remaining tick and find the first surface. 187 direct, 104 net first, no low direct returns. Peak centre difference 6.61e-12 m against engine continuation. Browser serve 161 led to point 686.
+Next, sweep an elevation change about the actual face heading.
+
+### Placement cycle 3 · Sweep an elevation change about the actual face heading
+
+A world-axis rotation ignores yaw and face identity. Rotate both endpoint orientations around a horizontal axis transverse to the face. 360 mirrored poses agreed to 1.20e-13 rad/s. A fixed +0.08 rad helped 1 of 24 low contacts. Browser serve 161 led to point 685.
+Next, screen real blade pitches for direct half-table landings.
+
+### Placement cycle 4 · Screen real blade pitches for direct half-table landings
+
+One opening angle could not correct both short and long misses. Try signed elevations with a fresh closing face hit and a 5 cm table inset. 360 feasible poses including all 24 low. 77 still had incorrect spin signs. Browser serve 177 led to point 701.
+Next, select vertical brush using signed spin and physical traction.
+
+### Placement cycle 5 · Select vertical brush using signed spin and physical traction
+
+Four of 24 low candidates and 77 overall gave the wrong spin. Search vertical blade speeds anchored to predicted impact and require signed transfer. 62 brush changes. All 360 reached 10 rad/s in the requested direction. Browser serve 145 led to point 669.
+Next, reject counter poses vulnerable to a small angular error.
+
+### Placement cycle 6 · Reject counter poses vulnerable to a small angular error
+
+86 candidates failed at one or both 0.01 rad perturbations. Resweep at the two perturbed angles and enforce sign and landing. 360 feasible including 82 brush changes. All 720 perturbed flights passed. Browser serve 161 led to point 686.
+Next, shape counter adjustments across a committed stroke.
+
+### Placement cycle 7 · Shape counter adjustments across a committed stroke
+
+One-tick pose replacement would add up to 52.8 rad/s. Ease wrist orientation and brush around the planned impact. Peak added angular rate 6.539 rad/s and vertical speed change 1.0 m/s on the grid. Browser serve 177 led to point 701.
+Next, screen obvious misses before exact placement evaluation.
+
+### Placement cycle 8 · Screen obvious misses before exact placement evaluation
+
+Detailed landing checks cost a median 253–266 µs on local WASM. Add optional coarse rejection with exact verification of all accepted trials. Identical choices on 360. Median 212–240 µs across three runs. Tail improvement unproven. Browser serve 173 led to point 697.
+Next, validate a complete forecast path before stroke commitment.
+
+### Placement cycle 9 · Validate a complete forecast path before stroke commitment
+
+A single-tick solution ignored early collisions and motion limits. Resweep the approach and check the complete adjustment against a caller speed limit. Both ends accepted the 18th-tick case and rejected an early hit and speed violations. Staged game landed 355 of 360. Browser serve 161 led to point 685.
+Next, handle a clear table bounce during early stroke preparation.
+
+### Placement cycle 10 · Handle a clear table bounce during early stroke preparation
+
+A table bounce during the approach rejected four deep low counters. Accept isolated table bounces only beyond conservative blade reach. Both sides accepted distant bounces and rejected ambiguous ones. Staged game landed 359 of 360. Browser serve 177 led to point 702.
+Next, separate brush preparation from the initial reach.
+
+### Placement cycle 11 · Separate brush preparation from the initial reach
+
+One deep forecast required 8.647 m/s on the sixth tick. Delay the vertical brush independently from wrist opening. Staged game landed 360 of 360 at an unchanged 8.5 m/s cap. Three plans still fell back under the speed constraint. Browser serve 161 led to point 685.
+Next, reject invalid forecast inputs before collision prediction.
+
+### Placement cycle 12 · Reject invalid forecast inputs before collision prediction
+
+12 of 16 corrupt early or late rotations escaped validation. Check every forecast pose and the initial ball before predicting. All 16 degenerate or NaN quaternions rejected plus eight non-finite centres. Browser serve 161 led to point 687.
+Next, compare per-shot decisions and physical outcomes across native and WASM.
+
+### Placement cycle 13 · Compare per-shot decisions and physical outcomes across native and WASM
+
+Aggregate counts could hide platform-specific changes to individual shots. Compare candidate choices and actual tick results per actor using the same two half-steps as the game. 720 decisions aligned. Zero location or impulse difference. Peak spin difference 1.42e-14 rad/s. Browser serve 177 led to point 703.
+Next, fit vertical preparation within available stroke speed.
+
+### Placement cycle 14 · Fit vertical preparation within available stroke speed
+
+43 of 2,000 additional forecasts exceeded the speed cap with a fixed brush ramp. Fit an alternate smooth duration while keeping both impact poses and the 8.5 m/s cap. Staged 2,000-seed grid improved from 1,981 to 2,000 landings and 39 to zero sign errors. Two sign errors remained on the original 360. Browser serve 161 led to point 686.
+Next, bound planned adjustments to the caller's available motion.
+
+### Placement cycle 15 · Bound planned adjustments to the caller's available motion
+
+The planner offered a full correction even when the caller had less motion available. Accept explicit upper limits for face elevation and added brush speed. 312 of 360 feasible at 0.08 rad and 0.5 m/s, 95 with both locked and 360 at full range. Browser serve 145 led to point 671.
+Next, replay analog service inputs through the native and WASM receiver.
+
+### Placement cycle 16 · Replay analog service inputs through the native and WASM receiver
+
+Only discrete keyboard commands could be reproduced from the public fixture. Add deterministic analog inputs and measure the original command sign. 4,000 mirrored records matched on pose decisions, landing and impulse. Peak spin difference 1.42e-14 rad/s. Browser serve 161 led to point 686.
+Next, verify with the integrating controller after adoption.
+
+### How the engine and AI can use the result
+
+1. At swing commitment, forecast a base stroke at the game's fixed step.
+   Supply the starting pose followed by one pose per tick, with at least
+   12 ticks of preparation and recovery around the contact tick. Apply
+   existing movement, reach and skill constraints in the forecast.
+2. Call `planCounter(startBall, path, actor, goal, maxSpeed)` once. Actor 0
+   aims toward negative Z and actor 1 toward positive Z. A missing result
+   means keep the original stroke. A plan is advisory. Preserve its motion
+   and contact tick in the rollback state only if adopting it.
+3. Call `plan.sample(basePose, tickOffset)` on each original forecast pose.
+   Do not feed the adjusted pose back into the base motion. Enforce the
+   live reach, speed and stroke limits and let ordinary collision decide the
+   result. Do not assign the preview's outgoing ball to the game. The
+   lower-level `counter` studies a single tick without validating the whole
+   swing. Neither helper reads future player input.
+4. `spinFrame` reports transverse topspin from horizontal travel. Positive
+   top contributes downward lift, side is world Y, and axial is along the
+   horizontal heading. A vertical flight has no reliable horizontal heading.
+   `CounterGoal::signedTop` sets a signed threshold in rad/s. Zero leaves
+   spin unconstrained. The 10 rad/s threshold, 5 cm inset, two perturbations
+   of 0.01 rad and movement ranges are exploratory parameters. They are
+   neither calibrated human limits nor difficulty presets.
+
+The search considers elevations in alternating 0.02 rad steps up to 0.24
+rad and vertical speed changes of 0.5 m/s up to 2 m/s in the requested
+direction. It stops at the first qualifying face hit. A rim or grip impact,
+an earlier competing event or inadequate room can rule out a plan. Net and
+tape first contacts fall outside the direct-landing objective even when a
+later bounce would be legal. A two-second forecast ignores future player
+contacts. Optional coarse screening can discard feasible angles and defaults
+off. No estimate bypasses exact evaluation. Two sampled perturbations do
+not prove stability over the entire angular interval.
+
+### Controller experiments outside this branch
+
+A local engine copy projected the unadjusted 33-tick far-side stroke using
+the current stance at commitment. It stored only the adjustment, base pose
+and contact tick, then reapplied live reach and the 8.5 m/s limit. The
+ball solver and AI commands were unchanged. Native and WASM replays used
+the same inputs. This separates achievable transfer from decision quality.
+
+The reference sweep originally had 188 of 360 far-half landings, including
+one after a net touch. Of 24 low contacts, 20 landed on the receiver's own
+half and four missed. The baseline had 84 spin signs opposed to the swing
+command, measured on the packet immediately after the receiving tick.
+
+With coarse screening and full motion available, the local controller
+landed all 360. Two returns still had the opposite sign when plans were
+infeasible. The short and deep keyboard serves led to backspin of
+26.99 rad/s and topspin of 13.37 rad/s respectively. With the tighter
+0.08 rad and 0.5 m/s budget it landed 312 and recorded 33 opposite signs.
+These are placement experiments, not proposed win rates.
+
+An additional 2,000 analog trials used separate even seeds 16 through
+4014 and the same power law. Uniform disk aim up to 0.88, continuous
+charge and spin replaced the discrete grid. The original engine landed
+1,314 with 310 opposite signs. The full adjustment landed 2,000 with
+zero opposite signs in this set. A perfect result here would make a poor
+difficulty policy. The CPU owner should preserve errors in anticipation,
+choice and execution. The extra sample and controller integration are
+private controller experiments. Run the public fixture with
+`bash native/paddle/tests/engine_placement.sh --analog` to replay the
+additional inputs and mirrored pose tests on the current engine. The
+fixture measures first surface, which excludes post-net landings and
+subsequent blade contacts.
+
+## Sustained contact on eight held-out league seeds
+
+These fixtures are numerical gameplay states restored from the failing ticks of a prior AI league on a079f7d with 5e761b6, e78884f and 2ffe2fc. Club seeds were 117, 133, 175, 176 and 95, advanced 159 and 173, elite 39. Controller changes can move the matches away from these trajectories. Test the recorded inputs directly as well as replaying the seeds.
+
+Each round used a separate build of integrated main 956c56e with the support calls enabled. The release keyboard route ran in Chromium from Space to point. Replay matched across 2,400 frames and 8,192 paddle queries on native and WebAssembly for each round.
+
+|Round|Observed|Change|Result|Keyboard serve to point ticks|Next check|
+|---|---|---|---|---|---|
+|P1|Four of eight original ticks exhausted the earlier support loop|Detect repeated gap reductions greater than one third|All eight completed. 360/3,528 neighboring trials still exceeded budget|193 to 714|Investigate late returns|
+|P2|Near-equilibrium contacts consumed 16 passes|Permit 0.20 mm only after three repeated contractions|360 to 10 unresolved trials|177 to 701|Inspect remaining gap ratios|
+|P3|Some gaps shrank more slowly at shallow approach|Accept reductions greater than one quarter with the same actor and support normal|10 to 2 unresolved trials|161 to 681|Trace support motion|
+|P4|A rolling contact moved away from its original support point|Track the finite playing surface and release on positive-time impacts|2 to 0 unresolved trials, peak 15 events|161 to 683|Account for height change|
+|P5|428 of 512 low-speed overlaps gained potential energy|Require sufficient normal energy to project and measure distance to the finite table|No energy gains or suppressed later contacts, zero excess penetration on the grid|161 to 683|Reserve scoring events|
+|P6|19 trials used more than 13 of 16 event slots|Sweep 24 parameter sets and use 0.25 mm after three contractions|Peak 13 physical events, leaving three slots for scoring|161 to 682|Validate event adapters|
+|P7|The numerical replay did not audit emitted contacts or whole matches|Run ball and paddle event adapters plus eight seeded engine matches on native and WASM|Eight complete matches in both builds. Staged engine accepted 8/8 original ticks, main accepted 0/8|161 to 680|Check final state and order|
+|P8|A tick could succeed after losing its residual time or event order|Compare all emitted event fields and final position, velocity and spin to 1e-8|Staged engine matched 3,528/3,528, current main matched 124/3,528|161 to 680|Test airborne release|
+|P9|An airborne hit left an earlier pin active in 256 cases|Release the pin before evaluating each accepted blade response|Zero stale pins, lost contacts or changes to tangential motion|161 to 680|Bound stale height corrections|
+|P10|512 deep overlaps could be lifted by an old top contact|Bound top corrections, allowing only the measured normal displacement of a time-zero blade recovery|Zero excessive, off-table or lost contacts. Corrected four seed 175 regressions and 256 false recoveries, peak separation error 5.2e-18 m|161 to 680|Enable strict checks when integrated|
+The final boundary change took three trials. A symmetric depth limit restored four stalls on seed 175. Using the displacement from blade recovery cleared those stalls but initially misclassified 256 positive-time contacts. Reporting only the time-zero normal displacement fixed that and retained the correct depth even for centres starting inside the blade. All three builds reached a point from a keyboard serve at ticks 161 to 680, 161 to 681 and 161 to 680 respectively. The final 28,800 opposed blade and net cases had zero failures with support and 242 without.
+
+### Engine integration for sustained contacts
+
+One local `paddle::Support support{}` per call to `engine::contacts`. Include `paddle/support.hpp` with the paddle adapter. In the per-side sweep, skip a candidate only if `support.sustained(side, hit)` is true. Preserve the original ordering of all other candidates.
+
+Save the event count before the accepted surface prefix. On successful `ball::step`, use only the last **committed** contact. For the current one-event-per-surface adapter this is `surfaces.contacts[appended - 1]` with `0 < appended <= surfaces.count`. Use `support.observeTable(last.centre, last.normal, ball::halfWidth, ball::halfLength)` for a table and `support.observe(last.centre, last.normal)` otherwise. Do not observe the rest of the speculative flight.
+
+Retain the umpire approach sample and emit the selected blade event exactly once. Immediately after `paddle::apply`, call `support.settle(actor, earliest, end.ball)`. Advance elapsed time by the contact time and continue the existing loop. A pin does not end the tick. The helper neither emits events nor advances time.
+
+Run `bash native/paddle/tests/engine_pressure.sh` for native and WebAssembly coverage. By default the fixture enforces physical and event constraints on the supported replay, runs eight complete engine matches and reports direct engine agreement. Pass `--require-live` to additionally fail on any direct engine mismatch. On main 956c56e the controller completes all eight matches over 606,092 ticks, while the raw engine rejects all eight original inputs. The opt-in wiring in a separate build matched all eight inputs and all 3,528 perturbations on both targets. This wiring remains an engine-owner change.
+
+The grid varies both start and end blade height by up to 1 mm and the vertical speed by up to 0.20 m/s. Acceptance requires completion within one 240 Hz tick, at most 13 physical events, no more than 10 nm residual penetration into the finite playing surface and at most 1 nJ energy gain after subtracting prescribed blade work. The overlap and contraction envelopes are numerical policies. They do not measure rubber deformation.

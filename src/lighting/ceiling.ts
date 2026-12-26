@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
+  Float32BufferAttribute, LatheGeometry, Vector2, BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
   HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
 } from 'three'
@@ -15,7 +15,85 @@ const bankColors = [0xe1f0ff, 0xfff3e4]
 const width = 0.62
 const length = 1.54
 
-export function hangCeiling(parent: Group) {
+// Four outward-facing floods share the existing truss and diffuser batches.
+// Lens position and pitch also define the direction used on the seating.
+const pitchDown = Math.atan2(2.4, 7.35)
+const arm = 0.54
+const pivot = height + 0.29
+const face = 0.109
+export const washLens = {
+  x: railX + arm + face * Math.cos(pitchDown),
+  y: pivot - face * Math.sin(pitchDown),
+  z: 5 + arm + face * Math.cos(pitchDown),
+  pitch: pitchDown,
+}
+
+// Revolve one stepped reflector, convex lens and retaining ring. Group
+// the eight cells per flood so off-camera lamps are culled independently.
+function mountOptics(parent: Group, cells: Matrix4[]) {
+  const curve = [
+    [0.061, -0.006, 0.024], [0.061, 0.02, 0.04], [0.059, 0.022, 0.23],
+    [0.057, 0.022, 0.095], [0.055, 0.02, 0.038], [0.055, 0.019, 0.48],
+    [0.049, 0.013, 0.85], [0.044, 0.009, 0.47], [0.042, 0.008, 1.8],
+    [0.032, 0.011, 2.3], [0.02, 0.014, 3.4], [0, 0.015, 4.8],
+  ]
+  const surface = new LatheGeometry(curve.map(([r, depth]) => new Vector2(r, depth)), 24)
+  const colors: number[] = []
+  const tint = new Color(0xffefda)
+  for (let i = 0; i < surface.attributes.position.count; i++) {
+    const gain = curve[i % curve.length][2]
+    colors.push(tint.r * gain, tint.g * gain, tint.b * gain)
+  }
+  surface.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  surface.rotateX(Math.PI / 2)
+  const emitter = new MeshBasicMaterial({ vertexColors: true })
+  const groups = Array.from({ length: 4 }, (_, side) => {
+    const batch = new InstancedMesh(surface, emitter, 8)
+    batch.name = 'Gallery lamp ' + side
+    for (let i = 0; i < 8; i++) batch.setMatrixAt(i, cells[8 * side + i])
+    parent.add(batch)
+    return batch
+  })
+  return () => {
+    for (const group of groups) group.dispose()
+    surface.dispose()
+    emitter.dispose()
+  }
+}
+
+function mountFloods(hardware: Matrix4[], tints: Color[], emitters: Matrix4[]) {
+  const black = new Color(0x263346)
+  const steel = new Color(0x647286)
+  for (let side = 0; side < 4; side++) {
+    const mount = new Matrix4().makeRotationY(side * Math.PI / 2)
+      .multiply(new Matrix4().makeTranslation(0, pivot, (side % 2 ? railX : 5) + arm))
+    const housing = mount.clone().multiply(new Matrix4().makeRotationX(pitchDown))
+    const add = (frame: Matrix4, tint: Color | null, x: number, y: number, z: number,
+      width: number, h: number, d: number) => {
+      const transform = frame.clone().multiply(new Matrix4().makeTranslation(x, y, z))
+        .multiply(new Matrix4().makeScale(width, h, d))
+      if (tint) {
+        hardware.push(transform)
+        tints.push(tint)
+      } else emitters.push(transform)
+    }
+    add(mount, steel, 0, 0.27, -0.27, 0.073, 0.064, 0.62)
+    add(mount, steel, 0, 0.228, 0, 0.753, 0.04, 0.066)
+    add(housing, black, 0, 0, 0, 0.672, 0.304, 0.208)
+    for (const sign of [-1, 1]) {
+      add(mount, steel, 0.357 * sign, 0.095, 0, 0.03, 0.26, 0.068)
+      add(mount, black, 0.36 * sign, 0, 0, 0.067, 0.055, 0.055)
+      add(housing, steel, 0, sign * 0.147, 0.142, 0.671, 0.012, 0.097)
+      add(housing, steel, sign * 0.33, 0, 0.142, 0.012, 0.282, 0.097)
+      for (let col = 0; col < 4; col++) {
+        add(housing, null, (col - 1.5) * 0.158, sign * 0.067, face, 1, 1, 1)
+      }
+    }
+    for (let fin = -4; fin <= 4; fin++) add(housing, black, fin * 0.07, 0, -0.135, 0.015, 0.263, 0.082)
+  }
+}
+
+export function hangCeiling(parent: Group, gallery = false) {
   const box = new BoxGeometry()
   const graphite = new MeshStandardMaterial({
     color: 0x8293a6, metalness: 0.42, roughness: 0.39, emissive: 0x222837,
@@ -81,6 +159,9 @@ export function hangCeiling(parent: Group) {
       }
     }
   }
+  const cells: Matrix4[] = []
+  if (gallery) mountFloods(hardware, tints, cells)
+  const releaseOptics = gallery ? mountOptics(parent, cells) : undefined
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
@@ -92,6 +173,7 @@ export function hangCeiling(parent: Group) {
     return batch
   })
   return () => {
+    releaseOptics?.()
     batches.forEach(batch => batch.dispose())
     box.dispose()
     graphite.dispose()

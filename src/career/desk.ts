@@ -1,3 +1,5 @@
+import { seasonPanel } from './seasonPanel'
+import { rankingTable } from './rankingTable'
 import { drawService, type PreparedAppearance } from './appearance'
 import { careerHost } from './host'
 import type { CareerMatch } from './fixture'
@@ -50,7 +52,7 @@ function record(state: Career) {
   const totals = [count(state.wins, 'win'), count(state.losses, 'loss', 'losses'), count(state.titles, 'title')]
   record.append(node('h2', state.player.name), node('p', totals.join('   ·   ')),
     node('p', rankingPoints(state) + ' points   ·   Best rank ' + state.bestRank),
-    ratings(state.attributes), node('p', 'Achievements', 'caption'))
+    ratings(state.attributes), seasonPanel(state), node('p', 'Achievements', 'caption'))
   if (state.achievements.length) {
     for (const award of state.achievements) record.append(node('p', awardNames[award], 'award'))
   } else record.append(node('p', 'Win a match to earn your first achievement.'))
@@ -298,7 +300,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     }
     section.append(line, nav, storageNotice())
     desk.scrollTop = 0
-    if (page === 'Calendar') return section.append(rankPreview(state), schedule(state))
+    if (page === 'Calendar') return section.append(rankPreview(state), rankingTable(state), schedule(state))
     if (page === 'Record') {
       section.append(record(state))
       if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {

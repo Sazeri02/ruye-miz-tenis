@@ -1,3 +1,5 @@
+import { hangCeiling, washLens } from '../../src/lighting/ceiling'
+import { lightGallery } from '../../src/lighting/gallery'
 import { expect, it } from 'vitest'
 import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
@@ -82,7 +84,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(114)
+    expect(contacts.geometry.drawRange.count).toBe(138)
     rig.dispose!()
   }
 })
@@ -192,7 +194,10 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   expect(renderer.shadowMap.enabled).toBe(true)
   const probe = scene.getObjectByName('Gallery return') as LightProbe
   expect(probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z).toBeCloseTo(1.52, 2)
-  expect(probe.sh.getIrradianceAt(new Vector3(0, -1, 0), new Vector3()).z).toBeLessThan(0.01)
+  const floor = probe.sh.getIrradianceAt(new Vector3(0, -1, 0), new Vector3())
+  const bounce = venuePalette(scene).bounce
+  expect(floor.x).toBeCloseTo(0.64 * bounce.r, 2)
+  expect(floor.z).toBeCloseTo(0.64 * bounce.b, 2)
   rig.dispose!()
 })
 
@@ -387,7 +392,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   expect(chest.x).toBeCloseTo(-0.4125)
   expect(chest.y).toBeCloseTo(2.5)
   expect(chest.z).toBeCloseTo(1.25)
-  expect(chest.w).toBeCloseTo(0.1)
+  expect(chest.w).toBeCloseTo(0.088, 3)
   actor.visible = false
   contacts.sample(scene)
   expect(chest.length()).toBe(0)
@@ -396,7 +401,7 @@ it('retains a softer pose footprint under the mapped key', () => {
   expect(chest.x).toBeCloseTo(-0.4125)
   expect(chest.w).toBeCloseTo(0.052)
   contacts.sample(scene)
-  expect(chest.w).toBeCloseTo(0.1)
+  expect(chest.w).toBeCloseTo(0.088, 3)
 })
 
 it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
@@ -671,4 +676,121 @@ it('continues the bank projection onto the floor and softens the handoff at corn
   rig.frame!(state, 0, 0)
   expect(profile.getZ(16)).toBeCloseTo(2 * edge, 6)
   rig.dispose!()
+})
+
+it('restores audience batches after culling without replacing the arena material', () => {
+  const { scene } = fixture()
+  const arena = new Group()
+  arena.name = 'Arena'
+  const source = new MeshStandardMaterial()
+  const geometry = new BoxGeometry()
+  const head = new InstancedMesh(geometry, source, 4)
+  head.name = 'gallery-heads'
+  const prop = new InstancedMesh(geometry, source, 4)
+  prop.name = 'counter'
+  arena.add(head, prop)
+  scene.add(arena)
+  const release = lightGallery(scene)
+  expect(prop.material).toBe(source)
+  expect(head.material).not.toBe(source)
+  const compact = new InstancedMesh(geometry, head.material, 4)
+  arena.remove(head)
+  arena.add(compact)
+  let disposed = 0
+  head.material.addEventListener('dispose', () => disposed++)
+  release()
+  expect(disposed).toBe(1)
+  expect(head.material).toBe(source)
+  expect(compact.material).toBe(source)
+  head.dispose()
+  prop.dispose()
+  compact.dispose()
+  geometry.dispose()
+  source.dispose()
+})
+
+it('aligns the four lamp arrays to the incident rays used on seating', () => {
+  const group = new Group()
+  const release = hangCeiling(group, true)
+  const lens = group.getObjectByName('Strip diffusers') as InstancedMesh
+  expect(lens.count).toBe(40)
+  const transform = new Matrix4()
+  for (let i = 0; i < 4; i++) {
+    const lamp = group.getObjectByName('Gallery lamp ' + i) as InstancedMesh
+    expect(lamp.count).toBe(8)
+    expect(lamp.geometry.type).toBe('LatheGeometry')
+    const centre = new Vector3()
+    for (let j = 0; j < 8; j++) {
+      lamp.getMatrixAt(j, transform)
+      centre.add(new Vector3().setFromMatrixPosition(transform))
+    }
+    centre.multiplyScalar(1 / 8)
+    expect(centre.y).toBeCloseTo(washLens.y)
+    expect(Math.hypot(centre.x, centre.z)).toBeCloseTo(i % 2 ? washLens.x : washLens.z)
+    const normal = new Vector3().setFromMatrixColumn(transform, 2).normalize()
+    expect(normal.y).toBeCloseTo(-Math.sin(washLens.pitch))
+    expect(normal.x * centre.x + normal.z * centre.z).toBeGreaterThan(2)
+  }
+  release()
+})
+
+it('projects the calf between the ankle and knee and follows a bent leg', () => {
+  const scene = new Scene()
+  const root = new Group(), foot = new Bone(), knee = new Bone()
+  root.name = 'athlete-0'
+  knee.name = 'leftLowerLeg'
+  foot.name = 'leftFoot'
+  root.add(knee, foot)
+  scene.add(root)
+  knee.position.set(0.1, 0.48, 1.78)
+  foot.position.set(0, 0.09, 2.1)
+  const contacts = soleContacts()
+  const sample = (mapped = false) => {
+    scene.updateMatrixWorld()
+    contacts.sample(scene, mapped)
+    return contacts.calves[0].clone()
+  }
+  const planted = sample()
+  expect(planted.x).toBeLessThan(0)
+  expect(planted.y).toBeGreaterThan(knee.position.z)
+  expect(planted.y).toBeLessThan(foot.position.z)
+  expect(planted.w).toBeGreaterThan(0.09)
+  expect(sample(true).w).toBeLessThan(planted.w)
+  knee.position.x += 0.2
+  expect(sample().x - planted.x).toBeGreaterThan(0.08)
+  root.position.y += 0.3
+  const airborne = sample()
+  expect(airborne.z).toBeGreaterThan(planted.z)
+  expect(airborne.w).toBeLessThan(planted.w)
+  root.visible = false
+  expect(sample().length()).toBe(0)
+})
+
+it('aligns the broad axis to the projected shin and stays finite for a vertical projection', () => {
+  const scene = new Scene()
+  const root = new Group(), foot = new Bone(), knee = new Bone()
+  root.name = 'athlete-1'
+  knee.name = 'rightLowerLeg'
+  foot.name = 'rightFoot'
+  root.add(knee, foot)
+  scene.add(root)
+  foot.position.set(1.65, 0.1, 0)
+  const contacts = soleContacts()
+  const sample = (x: number, z: number) => {
+    knee.position.set(x, 0.49, z)
+    scene.updateMatrixWorld()
+    contacts.sample(scene)
+    const { x: a, y: b, z: c, w: d } = contacts.calfAxes[3]
+    expect(a * c + b * d).toBeCloseTo(0)
+    expect(a * d - b * c).toBeGreaterThan(0)
+    return [Math.abs(a), Math.abs(b), Math.hypot(c, d)]
+  }
+  const [alongX, y, width] = sample(1.4, 0)
+  expect(alongX).toBeGreaterThan(width)
+  expect(y).toBeCloseTo(0)
+  const [x, alongZ] = sample(1.65, 0.25)
+  expect(x).toBeCloseTo(0)
+  expect(alongZ).toBeCloseTo(alongX)
+  const [radius] = sample(1.65, 0)
+  expect(radius).toBeCloseTo(width)
 })

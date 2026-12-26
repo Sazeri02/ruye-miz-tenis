@@ -13,18 +13,33 @@ class Support {
     double previousGap_ = 0;
     double envelope_=0;
     int shrinking_ = 0;
+    double halfWidth_=0, halfLength_=0;
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
     }
     // Numerical contact envelope, not a measured deformation.
     static constexpr double tolerance = 1e-6;
     static constexpr double collapse = 5e-5;
+    // A fourth progressively closer blade return leaves little space
+    // for another resolved flight. Use a 0.25 mm envelope only after these
+    // contractions and require the same finite support.
+    static constexpr double persistent = 2.5e-4;
     bool opposed(const Contact& hit, double limit) const {
         if (!hit.hit || dot(normal_,hit.normal)>=0) return false;
         // A previous support plane extends beyond the net tape. Only
         // sustain pressure if the ball still covers its witness point.
         constexpr double r = .020;
         const auto p = hit.outgoing.position;
+        // While rolling across a finite tabletop the supported point
+        // follows the centre. Outside it, keep the original witness test.
+        if (halfWidth_>0 && std::abs(p.x)<=halfWidth_ && std::abs(p.z)<=halfLength_) {
+            // A blade starting in overlap can itself displace a supported
+            // centre below the top. Bound any additional correction by
+            // the downward component of that specific displacement.
+            const double depth=centre_.y-p.y;
+            const double displaced=hit.time==0 ? -hit.separation*hit.normal.y : 0;
+            return depth>=-limit && depth<=limit+displaced && depth<r;
+        }
         const Vec3 d{p.x-centre_.x+r*normal_.x,
                      p.y-centre_.y+r*normal_.y,
                      p.z-centre_.z+r*normal_.z};
@@ -42,19 +57,36 @@ public:
         }
         normal={normal.x/length,normal.y/length,normal.z/length};
         if (dot(normal_,normal)<.99) *this={};
+        halfWidth_=halfLength_=0;
         centre_=centre;
         normal_=normal;
         pinned_=-1;
         return true;
     }
+    // For the horizontal playing surface only. Finite boundaries and
+    // outward normal come from the caller's accepted surface result.
+    // Oblique edge normals receive ordinary point support.
+    bool observeTable(Vec3 centre, Vec3 normal, double halfWidth, double halfLength) {
+        if (!observe(centre,normal)) return false;
+        if (normal_.x==0 && normal_.z==0 && normal_.y>0 &&
+            std::abs(centre.x)<=halfWidth && std::abs(centre.z)<=halfLength &&
+            std::isfinite(halfWidth) && std::isfinite(halfLength)) {
+            halfWidth_=halfWidth;
+            halfLength_=halfLength;
+        }
+        return true;
+    }
     bool sustained(int player, const Contact& hit) const {
-        return player>=0 && pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
+        return hit.time==0 && player>=0 && pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
                opposed(hit,envelope_);
     }
     // After applying a blade impulse, cancel only the component pressing
     // into an opposing support. Avoid repeatedly applying restitution to
     // the trapped ball when there is no space for a free-flight segment.
     bool settle(int player, const Contact& hit, BallState& ball) {
+        // A newly accepted hit terminates the previous constraint, even
+        // if this contact is too far from the support to form another.
+        pinned_=-1;
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
         if (player<0 || player>1 || !hit.hit || !(dot(normal_,hit.normal)<0 && vn<0)) {
@@ -62,14 +94,21 @@ public:
             return false;
         }
         // Alternating impacts can converge to sustained contact. Require
-        // two successive halvings for the same actor and support normal.
-        if (player!=previous_ || gap>=previousGap_*.5) shrinking_=0;
-        else if (shrinking_<2) ++shrinking_;
+        // two reductions greater than one quarter for the same actor and
+        // support normal, three to use the extended envelope.
+        if (player!=previous_ || gap>=previousGap_*.75) shrinking_=0;
+        else if (shrinking_<3) ++shrinking_;
         previous_=player;
         previousGap_=gap;
-        if (!opposed(hit,shrinking_>=2 ? collapse : tolerance)) return false;
+        const double limit=shrinking_>=3 ? persistent : shrinking_>=2 ? collapse : tolerance;
+        if (!opposed(hit,limit)) return false;
+        // Projecting an overlap upward costs potential energy. A support
+        // may remove the normal kinetic energy, but cannot supply work.
+        // Leave infeasible corrections to the ordinary surface solver.
+        constexpr double gravity=9.80665;
+        if (!(.5*vn*vn >= -gravity*normal_.y*gap)) return false;
         pinned_=player;
-        envelope_=opposed(hit,tolerance) ? tolerance : collapse;
+        envelope_=opposed(hit,tolerance) ? tolerance : opposed(hit,collapse) ? collapse : limit;
         const auto project = [this](Vec3 v, double d) {
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};
         };

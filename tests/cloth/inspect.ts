@@ -1,11 +1,12 @@
 import {
-  Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer,
+  Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SkinnedMesh, WebGLRenderer,
 } from 'three'
 import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/contracts'
 import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
 import { rally } from './fixture'
 import { auditSurface } from './surface'
+import { neckline } from './neckline'
 
 // Vite resolves only the optional departments present in the checkout.
 interface Peer extends StudioModule {
@@ -54,6 +55,9 @@ if (close) {
   canvas.dataset.knit = map?.name || 'untextured'
 }
 const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
+const skin = scene.getObjectByName('athlete-0')?.getObjectByName('skin')
+const neck = args.has('collar') && shirt instanceof SkinnedMesh && skin instanceof SkinnedMesh
+  ? neckline(shirt, skin) : undefined
 const audits = args.has('audit') && athletes
   ? [shirt, shorts].filter((m): m is Mesh => m instanceof Mesh).map(mesh => ({
     name: mesh.name, audit: auditSurface(mesh),
@@ -83,6 +87,7 @@ function advance() {
     athletes?.frame?.(state, dt, 0)
     cloth.frame!(state, dt, 0)
   }
+  neck?.sample()
   for (const { audit } of audits) audit.sample()
   const v = (shirt as Mesh).geometry.getAttribute('position').array
   initial ??= Float32Array.from(v)
@@ -98,6 +103,13 @@ function draw() {
   const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)
+  if (neck && step) {
+    const { origin } = neck
+    const distance = 0.57 / Math.min(1, camera.aspect*1.4)
+    camera.position.set(origin.x + distance*Math.sin(angle), origin.y+0.16, origin.z-distance*Math.cos(angle))
+    camera.lookAt(origin)
+    canvas.dataset.neck = JSON.stringify(neck.report())
+  }
   renderer.render(scene, camera)
   const source = athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'

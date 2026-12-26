@@ -28,6 +28,10 @@ export function createMenu(
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
   mount.setAttribute('aria-haspopup', 'dialog')
+  mount.setAttribute('aria-keyshortcuts', 'Escape')
+  const launcher = element('span', 'tt-launch-label')
+  launcher.hidden = true
+  mount.append(launcher)
   mount.setAttribute('aria-label', actions.setPaused ? 'Pause match' : 'Match menu')
   mount.dataset.icon = actions.setPaused ? 'pause' : 'menu'
   mount.title = mount.getAttribute('aria-label') + ' (Esc)'
@@ -59,7 +63,7 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -252,6 +256,68 @@ export function createMenu(
     }
   }
 
+  function register(current: string) {
+    if (!season) return
+    page = 'registration'
+    label(kicker, 'Circuit entry')
+    const field = element('div', 'tt-registration')
+    const caption = element('label', '', 'Player name')
+    const input = element('input')
+    input.type = 'text'
+    input.value = current
+    input.dir = 'auto'
+    input.autocomplete = 'off'
+    input.maxLength = 56
+    input.enterKeyHint = 'done'
+    const help = 'Up to 28 characters. Once you start, the name applies to all three events.'
+    const note = element('span', '', help)
+    note.id = 'tt-entry-guidance'
+    input.id = 'tt-entry-name'
+    caption.htmlFor = input.id
+    input.setAttribute('aria-describedby', note.id)
+    field.append(caption, input, note)
+    input.oninput = () => {
+      if (!input.hasAttribute('aria-invalid')) return
+      input.removeAttribute('aria-invalid')
+      note.removeAttribute('role')
+      label(note, help)
+    }
+    const done = () => {
+      tournament()
+      list.querySelector<HTMLButtonElement>('.tt-edit')?.focus()
+    }
+    const save = () => {
+      const issue = season.rename(input.value)
+      if (issue) {
+        note.setAttribute('role', 'alert')
+        label(note, issue)
+        input.setAttribute('aria-invalid', 'true')
+        input.focus()
+        input.select()
+      } else done()
+    }
+    input.onkeydown = event => {
+      if (event.key !== 'Enter' || event.isComposing) return
+      event.preventDefault()
+      save()
+    }
+    const buttons = [button('Use name', save, 'tt-primary'), button('Cancel', done)]
+    const saved = career?.profile
+    if (saved) {
+      const copy = button('Use career name', () => {
+        input.value = saved.name
+        save()
+      }, 'tt-profile')
+      copy.title = saved.name
+      buttons.push(copy)
+    }
+    screen('Change name', field, buttons, controller && saved ? 2 : 0)
+    if (!controller) {
+      input.focus()
+      input.select()
+    }
+  }
+
   function tournament(failure = '') {
     if (!season) return
     page = 'circuit'
@@ -289,11 +355,15 @@ export function createMenu(
       }
     }
     if (start) buttons.push(button(start, () => launch(), 'tt-primary'))
+    if (view.fresh && !view.issue) {
+      buttons.push(button('Change name', () => register(view.player.name), 'tt-edit'))
+    }
     if (view.canReplace) buttons.push(button('New circuit', () => {
       page = 'replace'
       label(kicker, 'Tournament  /  Singles')
-      screen('Replace this circuit?', element('p', '',
-        'Starting a new circuit will replace all three events saved on this device and start a new match.'), [
+      const prompt = element('p', '', 'This replaces all three saved events and starts a new match as ')
+      prompt.append(element('bdi', '', view.player.name), '.')
+      screen('Replace this circuit?', prompt, [
         button('Keep results', back, 'tt-primary'),
         button('Replace circuit', () => { page = 'circuit'; void launch(true) }),
       ])
@@ -435,6 +505,10 @@ export function createMenu(
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
     else if (page === 'replace') tournament()
+    else if (page === 'registration') {
+      tournament()
+      list.querySelector<HTMLButtonElement>('.tt-edit')?.focus()
+    }
     else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
@@ -451,7 +525,7 @@ export function createMenu(
   }
 
   function move(direction: Direction, linear = false) {
-    const items = Array.from(list.querySelectorAll('button'))
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
     const paired = !linear && page === 'match' && items.length >= 5 &&
       items[0].offsetTop === items[1].offsetTop
@@ -488,6 +562,8 @@ export function createMenu(
       return
     }
     if (!dialog.open) return
+    if (page === 'registration' && event.target instanceof HTMLInputElement &&
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
     let direction: Direction | undefined
     if (event.key === 'ArrowUp') direction = 'previous'
     if (event.key === 'ArrowDown') direction = 'next'
@@ -508,7 +584,7 @@ export function createMenu(
   window.addEventListener('keydown', key)
   return {
     get controller() { return controller },
-    update(score: Score) {
+    update(score: Score, firstServe = false) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
@@ -525,6 +601,9 @@ export function createMenu(
         if (final) toggle()
       }
       poll(transition)
+      const discover = firstServe && !!actions.setPaused && !!(season || career?.available)
+      if (launcher.hidden === discover) launcher.hidden = !discover
+      if (discover) label(launcher, controller ? 'Menu · Start' : 'Menu · Esc')
     },
     dispose() {
       window.removeEventListener('keydown', key)

@@ -14,7 +14,8 @@ import type { SkinJoint as Joint } from './rig'
 
 export type Point = [number, number, number]
 export type Pigment = number | Color
-export type Weight = Joint | [Joint, Joint, number]
+export type Weight =
+  Joint | [Joint, Joint, number] | [Joint, Joint, number, Joint, number]
 type Sample = (u: number, v: number) => [Point, Weight, Pigment]
 // Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
 export type Ring = [number, number, number, number?, number?]
@@ -46,6 +47,22 @@ export class Surface {
     private unwrap = false,
   ) {
     this.boneIndices = new Map(skeleton.bones.map((b, i) => [b.name, i]))
+  }
+
+  /** Join closed rings of differing densities. Both share a phase and winding. */
+  stitch(lower: Uint32Array, upper: Uint32Array) {
+    const n = lower.length,
+      m = upper.length
+    let i = 0,
+      j = 0
+    while (i < n || j < m) {
+      const a = lower[i % n],
+        b = upper[j % m]
+      // Match angular midpoints to avoid long diagonals across the nape.
+      if ((2 * i + 1) * m <= (2 * j + 1) * n)
+        this.indices.push(a, lower[++i % n], b)
+      else this.indices.push(a, upper[++j % m], b)
+    }
   }
 
   grid(around: number, rows: number, sample: Sample, loop = true) {
@@ -89,15 +106,15 @@ export class Surface {
         this.positions.push(...point)
         const c = this.color.set(tint)
         this.colors.push(c.r, c.g, c.b)
-        const [a, b, t] =
+        const [a, b, t, cJoint, third = 0] =
           typeof weight === 'string' ? ([weight, weight, 0] as const) : weight
         this.joints.push(
           this.boneIndices.get(a)!,
           this.boneIndices.get(b)!,
-          0,
+          cJoint ? this.boneIndices.get(cJoint)! : 0,
           0,
         )
-        this.weights.push(1 - t, t, 0, 0)
+        this.weights.push(1 - t - third, t, third, 0)
       }
     for (let i = 0; i < rows; i++)
       for (let j = 0; j < around; j++) {
@@ -223,7 +240,7 @@ export class Surface {
       axis = new Vector3().crossVectors(x, t)
       return { x, z: axis }
     })
-    this.grid(n, points.length - 1, (u, v) => {
+    const { ids } = this.grid(n, points.length - 1, (u, v) => {
       const i = Math.round(v * (points.length - 1)),
         { x, z } = frames[i]!
       const a = 2 * Math.PI * u,
@@ -237,6 +254,29 @@ export class Surface {
         tint,
       ]
     })
+    // Sample the actual swept triangles for small surface details such as
+    // nails. Follow the diagonal used by grid, including its welded seam.
+    return (row: number, turn: number, offset: number): Point => {
+      const around = MathUtils.euclideanModulo(turn * n, n)
+      const i = Math.floor(row),
+        j = Math.floor(around)
+      const u = around - j,
+        v = row - i
+      const sample = (r: number, c: number) =>
+        new Vector3().fromArray(this.positions, 3 * ids[r * n + (c % n)])
+      const p = sample(i, j + 1)
+        .multiplyScalar(u)
+        .addScaledVector(sample(i + 1, j), v)
+      if (u + v <= 1) p.addScaledVector(sample(i, j), 1 - u - v)
+      else
+        p.copy(sample(i, j + 1))
+          .multiplyScalar(1 - v)
+          .addScaledVector(sample(i + 1, j), 1 - u)
+          .addScaledVector(sample(i + 1, j + 1), u + v - 1)
+      const center = points[i].clone().lerp(points[i + 1], v)
+      const radial = p.clone().sub(center).normalize()
+      return p.addScaledVector(radial, offset).toArray()
+    }
   }
 
   geometry() {

@@ -596,3 +596,211 @@ The isolated native, audio, contract and test files from unmodified
 a079f7d produced the same mismatch without design code. No audio files
 changed here. Next, measure attainable intermediate challenges between
 a first attempt and full mastery in normal match sequences.
+
+## Practice milestones 1 · Normal match sequences
+
+The receive tests show deliberate placements are possible, but ordinary
+rallies may offer little feedback on the way to a first pass. Replay all
+72 native CPU match traces separately for each drill. Start the next block
+at the point boundary. Out of 600 completed blocks per drill there were
+five depth passes, zero touch and one switch. Only 70 of 528 repeat touch
+blocks beat an earlier personal best. All counts and error partitions
+matched. These CPU policies do not aim for the drill. Treat the results
+as incidental performance. Next, test intermediate milestones without
+changing any pass or mastery threshold.
+
+## Practice milestones 2 · Separate short goals from passes
+
+Four failing tests exposed the absence of a smaller goal before a first
+pass. Add a per-level, per-drill target of three for depth, two for touch
+and one for switch. Advance with a new best and freeze the target for
+the entire block. Confirmation and mastery use the full criterion only.
+All 109 tests passed. In early seeds 65/266 depth, 54/295 touch and 61/254
+switch milestones were reached. A single exceptional score can leave the
+next milestone out of reach. Next, measure adaptation after several weak
+blocks while retaining personal best and mastery.
+
+## Practice milestones 3 · Recovery after a personal best
+
+One 6/10 depth result followed by two 1/10 blocks prevented a smaller
+milestone. Set the goal one above the median of the last three build
+scores, using the better score while fewer than three exist. Keep this
+small history local to the arena. A valid profile restore clears it and
+a failed restore changes nothing. Confirmation scores never affect a
+wider target. All 111 tests passed. Later-seed milestone reach rose to
+119/291 depth, 97/298 touch and 102/299 switch. Full pass counts held.
+Next, check whether incidental straight blocks earn switch milestones.
+
+## Practice milestones 4 · Demonstrate direction
+
+Thirteen of 200 switch milestones came entirely from straight replies.
+Require at least one measured redirection for a switch milestone too.
+Preserve the raw score and personal best but stop straight-only blocks
+from raising the next goal. A ten-hit straight block and a redirected
+first target both passed their new checks. Over 600 switch blocks, 205
+milestones were reached and none lacked a redirection. The one full
+pass remained intact. All 111 tests passed. Next, make this progress
+readable between points while respecting coaching visibility.
+
+## Practice milestones 5 · Between-point feedback
+
+The first four changes exposed progress only to telemetry. Add an optional
+progress line alongside the main coaching instruction between points.
+Quiet mode, rallies, full passes and urgent cues keep priority. Two new
+tests failed before wiring the line. TypeScript and 113 design tests
+passed. The 640×360 and 390×844 Vite workflows both preserved the first
+switch milestone across two unanswered keyboard serves following a menu
+restart and API drill selection. A further trace inspection found 946
+of 13,337 incomplete-block prompts displayed an unreachable milestone.
+Next, account for the exact remaining opportunities.
+
+## Practice milestones 6 · Reachability after a miss
+
+A perfect finish was already insufficient for 946 live prompts.
+Count remaining feeds, alternating lanes, possible links and pending
+redirection. Give a next-return cue after a milestone becomes impossible
+and suppress unreachable pass goals. The two new tests failed before the
+change. TypeScript and 115 design tests now pass. The switch calculation
+matched all 4,094 target/miss prefixes across both hands with redirected
+hits. All 946 observed prompts now give the remaining count. Next, check
+multiple blocks and profile restore in a single running WASM match.
+
+## Practice milestones 7 · Keep the live server between blocks
+
+Reconfiguring the module after a block temporarily hid readiness in 14
+cases over 16 native seeds. Add continuePractice for completed blocks
+between points. Preserve the last frame, settings and active match.
+Reject duplicate requests and requests during a rally or after the match.
+The same 606 points and 47 completed blocks gave identical scores and zero
+readiness errors. All 117 design tests passed. Both compact browser sizes
+also replayed three WASM blocks in 38 points and restored their records.
+Next, retest the current peer engine and opponent against the same probes.
+
+## Practice milestones 8 · Diagnose rejected native samples
+
+The longer match fixture stopped without identifying the pairing or tick
+on a combined candidate. Add failure diagnostics with seed, profiles,
+score, position and velocity. The baseline a079f7d rerun still produced
+byte-identical events over all 72 matches. Combining engine e78884f and
+AI 5e761b6 returned 402/432 close serves and passed the receiving benchmark.
+But a club/club seed 0 match rejected tick 56,373 at 10–7. Both compilers
+agreed. A detached diagnostic observed eight alternating paddle/table pairs
+in that tick. Adding paddle e3cf237 and then ball 2ffe2fc with match 4e87200
+reproduced the stop. Both individual branches alone completed that seed.
+Reported the combination in the integration review. Next, measure which
+third-ball options lead to sustained returns on the revised CPU.
+
+## Third-ball feedback 1 · Deliberate control comparison
+
+The previous service series probed one fixed block. Compare all five
+mapped strokes on three flat or backspin openings with four post-bounce
+delays and 16 seeds. All 960 openings resolved on both builds. Short
+and deep-cut taps gave no return against a079f7d in these seeds. On the
+engine e78884f plus AI 5e761b6 candidate, 260 playable short trials all
+faulted despite the change of stroke. The neutral opening gave five
+legal blocks and seven legal pushes out of 64 attempts each. Next,
+check whether apparent strokes were actually triggered before contact.
+
+## Third-ball feedback 2 · Contact order
+
+An apparent failure at a delayed trigger could be a prior passive
+contact. Count pre-command contacts and measure elapsed ticks from
+the receiving bounce and from the CPU stroke to the next player contact.
+On a079f7d all 160 neutral contacts followed the command. On the combined
+candidate all 260 short-service contacts followed it, landing 32 to 62
+ticks after the near bounce and 121 to 158 after the CPU stroke.
+Next, separate misses, net contacts and own-half landings before choosing
+a cue.
+
+## Third-ball feedback 3 · Separate the cause
+
+Repeated third-ball failures looked identical in the match review.
+Classify the failed stroke from observed contacts. Distinguish misses,
+own-side bounces, net clips and unresolved other cases. Require a strict
+majority to label a pattern. Four new cases failed before implementation,
+then all 38 match tests passed. All 20 full matches per build preserved
+the loss totals. On the combined candidate 209 of 260 failed short-serve
+follow-ups bounced on the player's own half without touching the net.
+Next, check whether changes to stroke, effort and timing can avoid it.
+
+## Third-ball feedback 4 · Vary depth, hold and delay
+
+Sweep 360 combinations on eight opening seeds. Keep another 80 seeds
+for comparison. The baseline offered no playable replies to a short
+tap. On the engine/AI candidate, a deeper block held for 120 ms and
+released 30 ticks after the near bounce landed one of seven calibration
+feeds. On 69 unseen playable feeds it landed 15 compared with zero
+for a neutral block held for 60 ms and released on tick 35. This
+comparison changes three variables together. Next, isolate them and
+check the real keyboard timing before offering advice.
+
+## Third-ball feedback 5 · Paired keyboard gestures
+
+The selected hold, depth and trigger were confounded. Test all eight
+combinations using a keyboard press and release on their actual simulation
+timeline across 80 new seeds. On the peer combination, 69 playable
+replies per setting produced zero early contacts. At 120 ms hold and a
+30-tick delay, deeper aim landed 18 returns versus zero with neutral aim.
+At the same depth and delay, a 60 ms hold landed 14. At deep aim and a
+120 ms hold, waiting another five ticks reduced the count to five. The
+baseline supplied no short feeds, so suppress selection if calibration
+gives no successes. Next, deliver the targeted cue and verify its limits.
+
+## Third-ball feedback 6 · Prompt only for observed losses
+
+The review still gave the same generic cue for net contacts and own-side
+bounces. Two tests failed before adding cause-specific feedback. Offer
+an earlier block with deeper aim for repeated own-side bounces. Distinguish
+net, miss and unclear patterns, and preserve receiving-side perspective.
+A tied net and own-side split stays general. A legal net clip remains a
+success. TypeScript, 122 design tests and both sets of 20 full WASM service
+matches passed. Next, inspect tactical pressure recommendations under
+different shot choices against identical incoming feeds.
+
+## Shot choice 1 · Matched openings
+
+The analytic opportunity test varied height and timing independently.
+Compare the same native opening with ten stroke and hold combinations.
+In 3,200 trials on each build, all 2,467 contact reviews on a079f7d
+recommended drive, as did all 2,345 on the combined engine and AI
+candidate. In the candidate, the block hit 70 central depth targets
+in 470 contacts and the drive hit 21 in 469. Next, inspect whether
+the contact geometry and incoming flight distinguish these opportunities.
+
+## Shot choice 2 · Inspect the actual contact range
+
+Add optional per-contact export under the ignored build directory.
+The observed contact height relative to the cord ranged from −4.9 to
+5.4 cm on a079f7d and 0.2 to 5.9 cm on the peer pair. All 683 contacts
+at least 200 ms past the bounce on a079f7d missed the central depth
+target. In the peer set below 3 cm the drive struck zero targets in
+208 contacts and blocks struck 22 in 233. These are recorded choices
+with different contact times, so avoid causal claims. Next, temper
+low-ball advice without turning ordinary exchanges into finishing chances.
+
+## Shot choice 3 · Allow extra clearance against topspin
+
+A low contact against measured topspin still returned the same drive
+advice as a high unladen contact. Scale the clearance needed for both
+attacking options by the observed topspin ratio, adding up to 9 cm.
+Keep the original model for missing data or light spin. The new test
+failed first and all six balance tests passed afterwards. On d6e9485
+the sweep now gave 794 contain and 1,615 drive observations. These
+are coaching categories rather than predicted outcomes. Next, check
+new openings and ensure snapshot ordering cannot contaminate the cue.
+
+## Shot choice 4 · Between-point coaching
+
+Players could not see the reason for extra caution on low returns. After a fault, provide a compact block cue only when measured topspin changes the tactical choice. Keep the cue out of live rallies, reviews and serve setup. The loaded case failed before the change. All 128 design tests and type checking now pass, including light, same-tick, stale and disabled cases. Next recheck switch reachability on the integrated serves.
+
+## Integrated serves 1 · Switch calibration
+
+At 956c56e the earlier keyboard comparison produced zero consecutive left passes in 301 windows. Keep the drill, target and gate unchanged. Include eight-tick taps alongside the original 14 ticks and break ties on 48 additional feeds. On 320 fresh seeds the adaptive policy achieved 30 and 31 two-pass windows out of 301 per hand, against zero for fixed play. Of 933 timing blocks, 11 alternating blocks received the expected correction and neither fixed timing produced one. Next verify that keyboard short aim actually lands close in the browser.
+
+## Integrated serves 2 · Parallel playtests
+
+Concurrent Vite test runners competed for port 24678. Turn off the unused WebSocket server in every design replay. Ran the challenge and rematch tests together. They produced identical numeric tables for 72 matches, 5,263 points and 2,970 practice blocks with no server error. All 12 difficulty suggestions followed the ordered pairing and none appeared for equal pairings. Next require real short service placement in Chromium.
+
+## Integrated serves 3 · Browser bounce check
+
+An Arrow Down tap on the wide app produced a longer bounce that the former either-band check accepted. Add topspin, which placed all 192 deliveries in the calibrated close band across held durations and lateral targets. Require an actual close opening bounce. Chromium at 640×360 and 390×844 recorded a close serve, a legal reply and a playable practice feed after keyboard restart. In each private engine replay the three depth scores were 2, 2 and 6 at points 8, 18 and 28 with zero stale readiness. Selection still uses the session API. Next check the release and the difficulty review after a one-sided loss.

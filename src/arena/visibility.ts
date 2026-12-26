@@ -1,5 +1,7 @@
 import {
   type Camera,
+  type Vector3,
+  type Sphere,
   DynamicDrawUsage,
   Frustum,
   InstancedBufferAttribute,
@@ -9,6 +11,31 @@ import {
   Matrix4,
 } from 'three'
 
+// Pose writers register the instances they can move before the first
+// render. Static chairs, clothes, structures and inactive arms need only
+// the margin for float32 matrix precision.
+const motion = new WeakMap<InstancedMesh, Float32Array>()
+export function allowMotion(mesh: InstancedMesh, index: number, clearance = 0.24) {
+  let margins = motion.get(mesh)
+  if (!margins) {
+    margins = new Float32Array(mesh.count)
+    motion.set(mesh, margins)
+  }
+  margins[index] = Math.max(margins[index]!, clearance)
+}
+
+// The sphere remains rigid under rotation. Only its centre can move
+// outside the bind sphere, by at most the chord of the maximum sweep.
+// Include the whole arc because a first render can start mid-replay.
+export function allowPivot(mesh: InstancedMesh, index: number, pivot: Vector3, arc: number) {
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+  const centre = mesh.geometry.boundingSphere!.center.clone()
+  const pose = new Matrix4()
+  mesh.getMatrixAt(index, pose)
+  const distance = centre.applyMatrix4(pose).distanceTo(pivot)
+  allowMotion(mesh, index, 0.0001 + 2 * distance * Math.sin(Math.min(Math.PI, arc) * 0.5))
+}
+
 function bank(source: InstancedMesh) {
   // Animation writes to stable indices in source. Only the visible prefix
   // of the corresponding render buffer is drawn. The two share geometry
@@ -17,47 +44,89 @@ function bank(source: InstancedMesh) {
   draw.name = source.name
   draw.receiveShadow = source.receiveShadow
   draw.instanceMatrix.setUsage(DynamicDrawUsage)
+  draw.instanceMatrix.onUpload(() => draw.instanceMatrix.clearUpdateRanges())
   draw.instanceColor = new InstancedBufferAttribute(new Float32Array(3 * source.count), 3).setUsage(
     DynamicDrawUsage,
   )
   draw.boundingSphere = source.boundingSphere!.clone()
-  const signal = new Set<number>(source.userData.signalIndices)
-  draw.boundingSphere.radius += signal.size ? 1.1 : 0.24
+  const margins = motion.get(source)
+  draw.boundingSphere.radius += margins ? Math.max(...margins) : 0.0001
   source.geometry.computeBoundingSphere()
   const matrix = new Matrix4()
   const bounds = Array.from({ length: source.count }, (_, i) => {
     source.getMatrixAt(i, matrix)
     const sphere = source.geometry.boundingSphere!.clone().applyMatrix4(matrix)
     // Extra clearance for elbow arcs, neck pivots and hair.
-    sphere.radius += signal.has(i) ? 1.1 : 0.24
+    sphere.radius += margins?.[i] || 0.0001
     return sphere
   })
+  // Keep dynamic entries contiguous in the opaque render stream. Stable
+  // order within each partition preserves spatial locality. Pose writers
+  // continue to address the original indices, even on a camera cut.
+  const order = new Uint32Array(source.count)
+  let n = 0
+  for (let i = 0; i < source.count; i++) if (!margins?.[i]) order[n++] = i
+  if (margins) for (let i = 0; i < source.count; i++) if (margins[i]) order[n++] = i
+  // Neighbours in the generation order usually sit together. A coarse
+  // sphere can reject an entire group without changing the draw order.
+  const stride = 8
+  const clusters: { sphere: Sphere; first: number; end: number }[] = []
+  for (let first = 0; first < bounds.length; first += stride) {
+    const sphere = bounds[order[first]!]!.clone()
+    const end = Math.min(first + stride, bounds.length)
+    for (let i = first + 1; i < end; i++) sphere.union(bounds[order[i]!]!)
+    clusters.push({ sphere, first, end })
+  }
   const indices = new Uint32Array(source.count)
   let version = -1
   function select(frustum: Frustum, moved: boolean) {
     let changed = false
     if (moved) {
       let n = 0
-      for (let i = 0; i < bounds.length; i++)
-        if (frustum.intersectsSphere(bounds[i]!)) {
-          if (indices[n] !== i) changed = true
-          indices[n++] = i
+      for (const { sphere, first, end } of clusters) {
+        if (!frustum.intersectsSphere(sphere)) continue
+        for (let j = first; j < end; j++) {
+          const i = order[j]!
+          if (frustum.intersectsSphere(bounds[i]!)) {
+            if (indices[n] !== i) changed = true
+            indices[n++] = i
+          }
         }
+      }
       changed ||= n !== draw.count || version === -1
       draw.count = n
     }
     if (!changed && version === source.instanceMatrix.version) return
     version = source.instanceMatrix.version
+    const dst = draw.instanceMatrix,
+      src = source.instanceMatrix
+    let first = draw.count,
+      last = -1
     for (let i = 0; i < draw.count; i++) {
       const index = indices[i]!
-      // BufferAttribute.copyAt respects the complete 16-component matrix.
-      draw.instanceMatrix.copyAt(i, source.instanceMatrix, index)
+      if (!changed) {
+        if (!margins?.[index]) continue
+        let k = 0
+        while (k < 16 && dst.array[16 * i + k] === src.array[16 * index + k]) k++
+        if (k === 16) continue
+      }
+      first = Math.min(first, i)
+      last = i
+      dst.copyAt(i, src, index)
       if (changed) draw.instanceColor!.copyAt(i, source.instanceColor!, index)
     }
-    if (!draw.count) return
-    draw.instanceMatrix.clearUpdateRanges()
-    draw.instanceMatrix.addUpdateRange(0, draw.count * 16)
-    draw.instanceMatrix.needsUpdate = true
+    if (last < 0) return
+    // One interval per batch avoids a bufferSubData call per spectator.
+    // A previous draw may have been culled before Three uploaded it.
+    let start = 16 * first,
+      end = 16 * (last + 1)
+    for (const range of dst.updateRanges) {
+      start = Math.min(start, range.start)
+      end = Math.max(end, range.start + range.count)
+    }
+    dst.clearUpdateRanges()
+    dst.addUpdateRange(start, end - start)
+    dst.needsUpdate = true
     if (changed) {
       draw.instanceColor!.clearUpdateRanges()
       draw.instanceColor!.addUpdateRange(0, draw.count * 3)
