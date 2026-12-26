@@ -820,3 +820,7 @@ The WASM block sweep contained no balanced opponents. Add a fixed-seed best-of-f
 ## Difficulty 4 · Corroborate promotion
 
 The previous rule only recognized short samples in one direction. Check both roles with a conservative margin. For promotion only count wins on serve after a legal reply and a legal third ball, against the total service count. Three tests failed before the change. All 57 match and pressure checks passed. The strong deficit pair now yielded 755 and 772 suggestions, up from 755 and 33, while the balanced pair stayed below 1.4% in both directions. Native results for the 72 matches did not change. Next check whether two distinct opening patterns can defeat each other’s guards.
+
+## Difficulty 5 · Paired opening bias
+
+A 33–5 result made of 16 unanswered serves and 17 failed third balls triggered a change for either winner. Each pattern was incorrectly supporting the other. Exclude the two disjoint groups of opening wins together. Both cases now retain practice advice and no level suggestion. The 148 design tests and the unchanged native rematch table passed. Next check the user-facing reasons for a change after a concentrated loss.

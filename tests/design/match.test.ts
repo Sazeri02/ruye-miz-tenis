@@ -515,3 +515,33 @@ test.each([0, 6, 12, 14, 15, 18])('opponent collapse requires productive serving
   send('match', 0)
   expect(read().suggestedDifficulty).toBe(count >= 15 ? 'elite' : null)
 })
+
+test.each([0, 1] as const)('two opening weaknesses cannot confirm each other for side %d', winner => {
+  const loser = winner ? 0 : 1
+  const z = winner ? -1 : 1
+  const { send, read } = match()
+  // Three games won 11–2, 11–1 and 11–2. Split the serve 20 to 18.
+  for (const [game, losses] of [2, 1, 2].entries()) {
+    for (let point = 0; point < 11 + losses; point++) {
+      const server = (game + Math.floor(point / 2)) % 2 ? loser : winner
+      const receiver = server ? 0 : 1
+      const depth = server === winner ? z : -z
+      send('serve', server)
+      send('table', server, depth)
+      send('table', receiver, -depth * (point % 2 ? 0.61 : 1.12))
+      if (server === loser && point >= losses) {
+        send('paddle', winner)
+        send('table', loser, -z)
+      } else if (server === winner && point < losses) {
+        send('paddle', loser)
+        send('table', winner, z)
+      }
+      send('point', point < losses ? loser : winner)
+    }
+    send('game', winner)
+  }
+  send('match', winner)
+  expect(read().fullMatch).toEqual({ played: 38, wins: winner === 0 ? 33 : 5 })
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice?.unreturnedWins).toBe(16)
+})
