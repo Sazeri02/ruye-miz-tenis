@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
     page = browser.new_page(has_touch=True)
     port = int(getenv("CONTROLS_FIXTURE_PORT", "5173"))
-    sizes = [(320, 320), (320, 439), (320, 440), (375, 740), (375, 741), (320, 568), (360, 640), (375, 667), (390, 844), (568, 320), (600, 360), (640, 360),
+    sizes = [(320, 320), (360, 360), (375, 410), (320, 439), (320, 440), (375, 740), (375, 741), (320, 568), (360, 640), (375, 667), (390, 844), (568, 320), (600, 360), (640, 360),
              (720, 360), (844, 390), (960, 540), (1280, 720)]
     for mode in ["", "?left", "?press", "?press&left"]:
         page.goto(f"http://127.0.0.1:{port}/tests/controls/fixture.html" + mode)
@@ -15,6 +15,7 @@ with sync_playwright() as pw:
             page.set_viewport_size({"width": w, "height": h})
             side = w <= h and 440 <= h <= 740
             page.wait_for_function("side => document.querySelector('.tt-touch').classList.contains('tt-touch-side') === side", arg=side)
+            page.wait_for_function("v => document.querySelector('.tt-touch').classList.contains('tt-touch-compact') === v", arg=w <= h < 440)
             faults = page.evaluate("""() => {
               const faults = []
               const controls = document.querySelectorAll('.tt-touch button,.tt-touch-move,.tt-touch-place')
@@ -29,6 +30,9 @@ with sync_playwright() as pw:
                     el.closest('.tt-touch-shots') &&
                     r.left < innerWidth * .80 && r.right > innerWidth * .20)
                   faults.push(el.textContent + ' near athlete')
+                if (innerWidth <= innerHeight && innerHeight < 440 &&
+                    r.left < innerWidth * .60 && r.right > innerWidth * .40)
+                  faults.push(el.textContent + ' square court')
                 if (!el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
                   faults.push(el.textContent + ' occluded')
               }

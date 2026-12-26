@@ -61,6 +61,20 @@
 }
 .tt-touch-side.tt-touch-left .tt-touch-spin { justify-self: start; }
 .tt-touch-side .tt-touch-place { height: clamp(52px, 10vh, 72px); }
+/* Split-screen and square surfaces have room for three rows on each side. */
+.tt-touch-compact {
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas: "spin aux . shots";
+}
+.tt-touch-compact.tt-touch-left {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas: "shots . aux spin";
+}
+.tt-touch-compact .tt-touch-spin { grid-template-columns: 44px; }
+.tt-touch-compact .tt-touch-move { width: 76px; }
+.tt-touch-compact .tt-touch-place { height: 60px; }
+.tt-touch-compact .tt-touch-shots { grid-template-columns: repeat(2, clamp(46px, 14vw, 54px)); }
+.tt-touch-compact .tt-touch-shots button { min-height: 44px; font-size: 12px; padding: 0; }
 .tt-touch-spin button {
   display: grid;
   align-content: center;

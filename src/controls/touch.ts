@@ -176,14 +176,20 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
   const side = doc.defaultView!.matchMedia(
     '(orientation: portrait) and (min-height: 440px) and (max-height: 740px)');
-  const layout = () => landscape.matches ? 'landscape' : side.matches ? 'side' : 'portrait';
+  const compact = doc.defaultView!.matchMedia('(orientation: portrait) and (max-height: 439px)');
+  const layout = () => landscape.matches ? 'landscape' :
+    side.matches ? 'side' : compact.matches ? 'compact' : 'portrait';
   let current = layout();
-  panel.classList.toggle('tt-touch-side', current === 'side');
+  function applyLayout() {
+    panel.classList.toggle('tt-touch-side', current === 'side');
+    panel.classList.toggle('tt-touch-compact', current === 'compact');
+  }
+  applyLayout();
   function checkLayout() {
     const next = layout();
     if (current === next) return;
     current = next;
-    panel.classList.toggle('tt-touch-side', current === 'side');
+    applyLayout();
     if (pressing === null && moving === null) return;
     input.cancel('touch');
     moving = null;
@@ -192,6 +198,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   }
   landscape.addEventListener('change', checkLayout);
   side.addEventListener('change', checkLayout);
+  compact.addEventListener('change', checkLayout);
   function position(e: PointerEvent) {
     if (e.pointerId === moving) {
       const rect = movePad.getBoundingClientRect();
@@ -333,6 +340,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     dispose() {
       landscape.removeEventListener('change', checkLayout);
       side.removeEventListener('change', checkLayout);
+      compact.removeEventListener('change', checkLayout);
       cancel();
       panel.remove();
     },

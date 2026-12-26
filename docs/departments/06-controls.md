@@ -333,3 +333,9 @@ Inspected 320×568 and 390×844 ready frames for standard hold and mirrored tap 
 At 7ad1ab5 a resize from 375×750 to 375×725 kept a captured Serve armed after the buttons moved. Releasing it entered a rally without a fresh gesture. A square 320×320 frame clipped the top shot by 16 px and covered Pause. Share one matchMedia decision for the side placement class and cancellation, including a 440 px lower bound. Keep deliberate spin selection. Check both breakpoints, square screens and rotation.
 
 In the real browser the resize cleared the held marker and release left the game waiting for Serve. The square grid moved to y=216 and cleared Pause. Inspection still showed it in front of the near player, so a separate compact arrangement is needed there. All 64 layout checks and 89 controls tests passed, as did the build. The first browser fixture run missed a Push. An unchanged rerun passed all cases, including the new resize and three-finger controls. Next improve square-screen clearance without reducing target size.
+
+### Iteration 61 · Touch availability, cycle 8
+
+At 320×320 the lower-right controls covered most of the near athlete. Split the controls into a two-column shot cluster on one edge, with spin and movement on the other. Match compact layout changes to the cancellation path. Add 360×360 and 375×410 checks and assert that the middle fifth remains clear of every control.
+
+Inspected the live 3D game at 320×320 and 375×410 in standard hold and mirrored tap modes. The central opening was 92 and 134 CSS px respectively. The torso and head were visible in all four frames. In mirrored tap at 320 the player's outer foot was still close to Move. The smallest target was 44 px. All 72 layout checks, 89 controls tests, production frontend build and browser fixture passed. Next verify the phase, focus and handoff paths in the integrated release.
