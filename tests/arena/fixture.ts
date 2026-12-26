@@ -73,14 +73,67 @@ switch (location.hash) {
     )
     break
   }
+  case '#game':
+  case '#fist':
+  case '#point0':
+  case '#point1': {
+    const side = location.hash === '#point0' || location.hash === '#fist' ? 0 : 1
+    camera.position.set(-1.55, 1.26, 0)
+    camera.lookAt(-3.7, 1.18, 0)
+    if (location.hash === '#fist') {
+      camera.position.set(-2.92, 1.674, 0.48)
+      camera.lookAt(-3.73, 1.674, 0.48)
+    }
+    const state = {
+      tick: 240,
+      phase: location.hash === '#game' ? 'game' : 'point',
+      score: location.hash === '#game' ? [6, 11] : [6, 4],
+      games: [1, 0],
+      server: 0,
+    } as import('../../src/contracts').Snapshot
+    arena.event?.({ tick: 120, side, kind: 'point' } as import('../../src/contracts').StudioEvent, state)
+    arena.frame?.(state, 1 / 60, 0)
+    break
+  }
+  case '#console':
+    arena.frame?.(
+      { score: [10, 8], games: [2, 1], server: 0 } as import('../../src/contracts').Snapshot,
+      0,
+      0,
+    )
+    camera.position.set(-3.816, 1.94, 0.08)
+    camera.lookAt(-3.69, 1.126, 0.01)
+    break
+  case '#desknear':
+  case '#deskfar':
   case '#desk':
     camera.position.set(-1.12, 1.46, 0.62)
     camera.lookAt(-3.7, 1.12, 0)
-    arena.frame?.({ score: [10, 8] } as import('../../src/contracts').Snapshot, 0, 0)
+    const z = location.hash === '#desknear' ? 1.68 : location.hash === '#deskfar' ? -1.68 : 0
+    arena.frame?.(
+      {
+        score: [10, 8],
+        games: [2, 1],
+        server: z < 0 ? 1 : 0,
+        tick: 144,
+        phase: 'rally',
+        ball: { position: { x: 0, y: 1, z } },
+      } as import('../../src/contracts').Snapshot,
+      0,
+      0,
+    )
     break
   case '#platform':
     camera.position.set(-1.36, 1.97, -6.59)
     camera.lookAt(0, 1.73, -10)
+    break
+  case '#aisle':
+    camera.position.set(-3.25, 1.53, -4.5)
+    camera.lookAt(-8.2, 1.83, -4.97)
+    break
+  case '#seats':
+    camera.position.set(-5.49, 1.87, -2.95)
+    camera.lookAt(-7.2, 1.16, -1.98)
     break
   case '#stand':
     camera.position.set(-2, 2.25, -5.6)
@@ -99,6 +152,7 @@ switch (location.hash) {
     camera.position.set(5.7, 5.9, 8.1)
     camera.lookAt(0, 1.25, 0)
     break
+  case '#shadow':
   case '#side':
     camera.position.set(3.85, 1.4, 1.8)
     camera.lookAt(0, 0.72, 0)
@@ -107,7 +161,17 @@ switch (location.hash) {
     camera.position.set(0.22, 2.9, 6.05)
     camera.lookAt(0, 0.66, 0)
 }
+const shadow: string[] = []
+if (location.hash === '#shadow') {
+  scene.traverse((node) => {
+    if (node.castShadow)
+      node.onBeforeShadow = () => {
+        shadow.push(node.name)
+      }
+  })
+}
 renderer.render(scene, camera)
+if (shadow.length) canvas.dataset.shadow = JSON.stringify(shadow)
 canvas.dataset.stats = JSON.stringify(renderer.info.render)
 window.addEventListener(
   'pagehide',

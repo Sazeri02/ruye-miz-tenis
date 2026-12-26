@@ -14,13 +14,21 @@ export function compareCuts(
 ) {
   const gl = renderer.getContext()
   const root = scene.getObjectByName('Arena') as LOD
-  const shots = ['broadcast', 'portrait', 'end', 'audience', 'broadcast']
+  const shots = ['broadcast', 'portrait', 'end', 'audience', 'fist', 'broadcast']
   function draw(shot: string, i: number) {
     camera.fov = 34
     camera.updateProjectionMatrix()
     switch (shot) {
       case 'broadcast':
         broadside(camera)
+        break
+      case 'fist':
+        camera.position.set(-2.92, 1.674, 0.48)
+        camera.lookAt(-3.73, 1.674, 0.48)
+        venue.event?.(
+          { kind: 'point', side: 0, tick: i * 63 } as import('../../src/contracts').StudioEvent,
+          {} as Snapshot,
+        )
         break
       case 'end':
         camera.position.set(0, 3, 6)
@@ -38,7 +46,7 @@ export function compareCuts(
     venue.frame?.(
       {
         score: [5 + i, 8],
-        phase: 'rally',
+        phase: shot === 'fist' ? 'point' : 'rally',
         tick: 110 + i * 63,
         ball: { position: { x: 0.28, y: 1, z: i % 2 ? -1.2 : 1.2 } },
       } as Snapshot,

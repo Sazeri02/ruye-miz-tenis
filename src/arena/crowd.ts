@@ -241,7 +241,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       if (!detailed) {
         p.solid(
           'jacket',
-          'fabric',
+          'wardrobe',
           tee,
           [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228],
           [width + 0.094, height + 0.086, 0.31],
@@ -280,7 +280,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       }
       p.solid(
         'shirt',
-        'fabric',
+        'wardrobe',
         tee,
         [x, y + 0.46 + height / 2, z - 0.04 + lean * 0.23],
         [width, height, 0.25],
