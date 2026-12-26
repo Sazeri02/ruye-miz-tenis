@@ -923,3 +923,39 @@ changed by 2.50–3.81 rad/s at those first samples. These are local
 sensitivity experiments. They omit the previous and next stroke ticks,
 player reach and command interpolation. Next, check transfer to a
 held-out service grid and measure the cost on already-successful shots.
+
+## Receive 12 · transfer and adverse effects
+
+Selected one comparison before running the second grid. Apply a 9°
+opening plus 1 m/s added upward blade translation, preserving the
+ball centre and collision time as in Receive 11. Re-run the unchanged
+control with the same clearance filter. Count a success only when all
+five air settings produce a clean opposite-table first contact. This
+stricter measure differs from a rules-legal landing after hitting tape.
+
+The held-out seed 2 grid combines four aimX values (±0.3 and ±0.9),
+four aimZ values (0.55, 0.70, 0.85 and 0.95), eight powers and
+eight odd eighths of spin from -7/8 through 7/8. All 1,024 met a
+receiving blade and carried long if left alone. The integrated game
+had 570 net-first, 253 own-half and 201 clean target-first contacts.
+Another 27 landed across after a net touch. Native replay matched all
+1,024 events within 3.61e-13 m and the correct tick.
+
+| Input group | Paired | Control success | Modified success | Kept | Lost | Gained |
+|---|---:|---:|---:|---:|---:|---:|
+| Original, aimZ ≥ 0.5, low | 18 | 0 | 18 | 0 | 0 | 18 |
+| Original, aimZ ≥ 0.5, higher | 402 | 129 | 54 | 0 | 129 | 54 |
+| Held out, low | 18 | 0 | 18 | 0 | 0 | 18 |
+| Held out, higher | 1,006 | 184 | 143 | 0 | 184 | 143 |
+
+The intervention recovered the low group but lost every previously
+successful higher case in both comparisons. Do not apply this offset
+globally. These are controlled, single-contact changes. Neither grid
+samples a genuine double bounce or validates an entire changed swing.
+
+```sh
+node native/ball/tests/serves.mjs --holdout
+```
+
+Next, quantify the reliability of identifying the low group when launch
+or crossing measurements carry timestamp uncertainty.

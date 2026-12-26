@@ -4,11 +4,12 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import init from '../../../dist/wasm/studio.mjs'
 
+const holdout = process.argv.includes('--holdout')
 const game = await init()
 assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
 
 function serve(x, z, power, spin) {
-  game._tt_reset(0)
+  game._tt_reset(holdout ? 2 : 0)
   const shot = { x, z, power, spin }
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
@@ -56,9 +57,17 @@ function serve(x, z, power, spin) {
 }
 
 const grid = []
-for (let x=-2; x<=2; ++x) for (let z=-2; z<=2; ++z)
-  for (let power=0; power<=5; ++power) for (let spin=-3; spin<=3; ++spin)
-    grid.push(serve(x/2,z/2,power/5,spin/3))
+if (holdout) {
+  // A separate near-side server seed and previously untested combinations.
+  // Focus on shallower commands, keeping both spin directions and misses.
+  for (const x of [-.9,-.3,.3,.9]) for (const z of [.55,.7,.85,.95])
+    for (const power of [.05,.15,.25,.35,.45,.6,.75,.9])
+      for (let spin=-7; spin<=7; spin+=2) grid.push(serve(x,z,power,spin/8))
+} else {
+  for (let x=-2; x<=2; ++x) for (let z=-2; z<=2; ++z)
+    for (let power=0; power<=5; ++power) for (let spin=-3; spin<=3; ++spin)
+      grid.push(serve(x/2,z/2,power/5,spin/3))
+}
 
 const isolated = grid.filter(s=>s.impact)
 assert.ok(isolated.length)
@@ -154,6 +163,30 @@ console.log(JSON.stringify([
     changes:measurable.filter(s=>low(s)!==(s.tickHeight<top)).length,
     quantizationMm:range(measurable.map(s=>Math.abs(s.height-s.tickHeight)*1000)) }
 ],null,2))
+
+// A fixed comparison selected on the seed-0 low sample, never optimized
+// here. Count losses among baseline successes as well as recovered cases.
+const forward = measurable.filter(s=>s.launchState && s.launchState[5]>0)
+if (forward.length) {
+  const paired = execFileSync('build/ball-strike',['--pair'], {
+    input:forward.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+  }).trim().split('\n')
+  assert.equal(paired.length,forward.length)
+  for (const [i,row] of paired.entries()) {
+    const [before,after] = row.trim().split(/\s+/).map(Number)
+    assert.ok([before,after].every(n=>Number.isInteger(n) && n>=-1 && n<=5))
+    Object.assign(forward[i],{before,after})
+  }
+  for (const below of [true,false]) {
+    const group = forward.filter(s=>s.z>=.5 && low(s)===below)
+    const pairs = group.filter(s=>s.before>=0 && s.after>=0)
+    const kept = pairs.filter(s=>s.before===5 && s.after===5).length
+    const lost = pairs.filter(s=>s.before===5 && s.after!==5).length
+    const gained = pairs.filter(s=>s.before!==5 && s.after===5).length
+    console.log({ holdout, below, cases:group.length, comparable:pairs.length,
+      baseline:kept+lost, modified:kept+gained, kept, lost, gained })
+  }
+}
 
 // Keep misses in the denominator. A sampled set may be disconnected.
 const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
