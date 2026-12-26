@@ -113,6 +113,10 @@ struct ContactMarker {
 inline std::optional<ContactMarker> focus(const Replay& rally, const Clip& cut) {
     if (cut.first >= cut.last || !cut.belongsTo(rally))
         return std::nullopt;
+    // For a disputed service the net contact explains the call even
+    // when the earlier strike still lies inside the highlight.
+    if ((rally.reason == Reason::NetServe || rally.reason == Reason::BadServe) &&
+        cut.contains(rally.lastNet)) return ContactMarker{*rally.lastNet, Kind::net};
     if (cut.contains(rally.lastStrike)) return ContactMarker{*rally.lastStrike, Kind::paddle};
     if (cut.contains(rally.lastNet)) return ContactMarker{*rally.lastNet, Kind::net};
     if (cut.contains(rally.lastBounce)) return ContactMarker{*rally.lastBounce, Kind::table};

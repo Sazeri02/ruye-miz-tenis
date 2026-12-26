@@ -523,3 +523,15 @@ practice mode and supply targets before players can access it through UI.
    restoring all 20 checkpoints and completing 351 scored rallies.
    Standalone checks passed 2,181,221 times on each target. Next, verify
    natural let handling via physical tape clips and test failed net serves.
+
+4. A let clip previously highlighted the service stroke even with a
+   retained net touch. Prefer the last actual net contact for net lets
+   and net-related service faults. Starting from real serves, a fixture
+   varied the final approach velocity and height in 72 controlled cases
+   across both ends. The ordinary solver and engine classified 68
+   net-affected service decisions, including 50 lets and 18 faults.
+   Every let retried under the same server, including the CPU. The
+   samples differ from the uninterrupted input-only matches, where
+   this script produced no net serves. Both targets passed 2,181,227
+   checks. Next, trace all points at or beyond deuce and test replay
+   restoration on a non-scoring intervention at match point.

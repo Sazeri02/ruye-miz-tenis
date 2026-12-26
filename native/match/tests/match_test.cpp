@@ -855,6 +855,19 @@ void finishingSequence() {
 }
 
 void contactsInClip() {
+    for (bool landed : {false, true}) {
+        Fixture net;
+        net.serve();
+        net.send(A::TopBounce, left);
+        net.send(A::Net);
+        const auto touch = net.tick;
+        if (landed) net.send(A::TopBounce, right);
+        else net.send(A::Out);
+        const auto& record = net.rules.lastRally();
+        const auto marker = focus(record, *clip(record, 0, net.tick));
+        CHECK(marker && marker->kind == tt::Kind::net && marker->tick == touch);
+        CHECK(!focus(record, *clip(record, net.tick, net.tick)));
+    }
     Fixture f;
     f.land();
     f.send(A::Strike, right);

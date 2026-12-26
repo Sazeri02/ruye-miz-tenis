@@ -82,7 +82,77 @@ void interrupted() {
     std::printf("interruptions=%u resumed_points=%u\n", interruptions, points);
 }
 
+// Start with a real serve and deliberately vary the approach just before
+// the net. All subsequent contacts, landing decisions and retries go through
+// the normal engine. Do not count these probes as ordinary player serves.
+void netServices() {
+    unsigned touched = 0, faults = 0, lets = 0, retries = 0;
+    for (unsigned seed = 0; seed < 2; ++seed) {
+        Snapshot state{};
+        engine::Components world;
+        engine::initialize(state, world, seed);
+        for (int i = 0; i < 500 && world.rules.phase() != match::Phase::ReceiverBounce; ++i) {
+            InputCommand c{};
+            c.serve = true;
+            Events events{};
+            REQUIRE(engine::tick(state, world, c, events));
+        }
+        REQUIRE(world.rules.phase() == match::Phase::ReceiverBounce);
+        for (const double speed : {3., 4., 5., 6.}) {
+            for (const double height : {.86, .926, .927, .928, .929, .930, .931, .932, .933}) {
+                auto test = world;
+                auto s = state;
+                const int sign = seed ? -1 : 1;
+                s.ball = {{0, height, sign*.05}, {0, 0, -sign*speed}, {}};
+                unsigned netTick = 0, awards = 0, replay = 0;
+                for (int i = 0; i < 900 && test.rules.live(); ++i) {
+                    Events events{};
+                    REQUIRE(engine::tick(s, test, {}, events));
+                    for (int j = 0; j < events.count; ++j) {
+                        const auto& e = events.items[j];
+                        if (e.kind == Kind::net) netTick = e.tick;
+                        awards += e.kind == Kind::point;
+                        replay += e.kind == Kind::let;
+                    }
+                }
+                const auto& r = test.rules.lastRally();
+                REQUIRE(!test.rules.live() && r.end == s.tick && r.serverBounce);
+                if (!netTick || r.strokes > 1) continue;
+                ++touched;
+                const auto cut = match::clip(r, 0, s.tick);
+                REQUIRE(cut);
+                const auto marker = match::focus(r, *cut);
+                REQUIRE(marker && marker->kind == Kind::net && marker->tick == netTick);
+                if (!r.receiverBounce && r.reason == match::Reason::BadServe) {
+                    REQUIRE(awards == 1 && !replay && s.score[1-seed] == 1);
+                    ++faults;
+                    continue;
+                }
+                REQUIRE(!awards && replay == 1 && r.reason == match::Reason::NetServe);
+                REQUIRE(s.score[0] == 0 && s.score[1] == 0 && s.server == int(seed));
+                REQUIRE(s.phase == Phase::point && test.pauseTicks == Hz);
+                ++lets;
+                for (int i = 0; i < 3*Hz && !test.rules.live(); ++i) {
+                    InputCommand c{};
+                    c.serve = s.phase == Phase::ready && !seed;
+                    Events events{};
+                    REQUIRE(engine::tick(s, test, c, events));
+                    for (int j = 0; j < events.count; ++j) {
+                        if (events.items[j].kind != Kind::serve) continue;
+                        REQUIRE(events.items[j].side == int(seed));
+                        ++retries;
+                    }
+                }
+                REQUIRE(test.rules.live() && test.rules.currentRally().id == 2);
+            }
+        }
+    }
+    if (!lets || !faults || lets != retries || touched != lets + faults) std::abort();
+    std::printf("service_net=%u lets=%u faults=%u retried=%u\n", touched, lets, faults, retries);
+}
+
 int main() {
+    netServices();
     interrupted();
     unsigned reviews = 0, frames = 0;
     unsigned serves = 0, landings = 0, total = 0;
