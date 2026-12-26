@@ -388,6 +388,8 @@ void calls() {
             const auto first = coin();
             auto near = coin();
             Fixture f({best, first, near});
+            Report<> report(f.rules);
+            unsigned gp[2]{}, mp[2]{}, saved[2]{}, survived[2]{};
             unsigned games[2]{};
             for (unsigned game = 0; game < best; ++game) {
                 const auto opener = game % 2 ? other(first) : first;
@@ -401,14 +403,34 @@ void calls() {
                     CHECK(before == ((i < 20 ? i / 2 : i) % 2 ? other(opener) : opener));
                     if (i % 9 == 0) {
                         const auto let = f.land(true);
+                        CHECK(report.record(f.rules));
                         const auto replay = cue(f.rules, let);
                         CHECK(replay.raiseHand && !replay.towelBreak && replay.first == before);
                     }
                     const auto winner = coin();
                     const int w = int(winner), l = 1 - w;
+                    for (int p = 0; p < 2; ++p) {
+                        if (score[p] + 1 < 11 || score[p] + 1 < score[1-p] + 2) continue;
+                        ++gp[p];
+                        if (w != p) ++saved[w];
+                        if ((games[p] + 1)*2 > best) {
+                            ++mp[p];
+                            if (w != p) ++survived[w];
+                        }
+                    }
                     ++score[w];
                     ++points;
                     const auto result = f.point(winner);
+                    CHECK(report.record(f.rules));
+                    const auto& t = report.totals();
+                    for (int p = 0; p < 2; ++p) {
+                        CHECK(t.gamePoints.chances.get(Player(p)) == gp[p]);
+                        CHECK(t.matchPoints.chances.get(Player(p)) == mp[p]);
+                        CHECK(t.gamePoints.saved.get(Player(p)) == saved[p]);
+                        CHECK(t.matchPoints.saved.get(Player(p)) == survived[p]);
+                        CHECK(t.gamePoints.converted.get(Player(p)) == games[p] + (result.gameWon && p == w));
+                        CHECK(t.matchPoints.converted.get(Player(p)) == (result.matchWon && p == w));
+                    }
                     const auto call = cue(f.rules, result);
                     if (game + 1 == best && !switched && score[w] == 5) {
                         near = other(near);

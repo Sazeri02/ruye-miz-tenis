@@ -12,7 +12,7 @@ using namespace tt;
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
 int main() {
-    for (unsigned seed = 0; seed < 4; ++seed) {
+    for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot state{};
         engine::Components components;
         engine::initialize(state, components, seed);
@@ -24,6 +24,7 @@ int main() {
         while (state.tick < 300000 && state.phase != Phase::match) {
             InputCommand command{};
             command.serve = state.phase == Phase::ready && state.server == 0;
+            command.swing = (state.tick + 1) % 43 == 0;
             command.power = 0.55;
             Events events{};
             REQUIRE(engine::tick(state, components, command, events));
@@ -73,6 +74,14 @@ int main() {
         REQUIRE(state.phase == Phase::match && (games[0] == 3 || games[1] == 3));
         REQUIRE(report.totals().points.total() == rallies);
         REQUIRE(report.winner() == (games[0] == 3 ? match::Player::A : match::Player::B));
+        const auto& gp = report.totals().gamePoints;
+        const auto& mp = report.totals().matchPoints;
+        REQUIRE(gp.converted.total() == report.games().total());
+        REQUIRE(mp.converted.total() == 1);
+        REQUIRE(gp.chances.total() == gp.converted.total() + gp.saved.total());
+        REQUIRE(mp.chances.total() == 1 + mp.saved.total());
+        std::printf("game_saves=%u match_saves=%u\n",
+                    unsigned(gp.saved.total()), unsigned(mp.saved.total()));
         std::printf("served=%u/%u held=%u/%u received=%u/%u\n",
                     served[0], served[1], held[0], held[1], received[0], received[1]);
         std::printf("seed=%u ticks=%u points=%u games=%d-%d\n",

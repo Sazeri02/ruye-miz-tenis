@@ -1,6 +1,6 @@
 #pragma once
 
-#include "match/match.hpp"
+#include "match/umpire.hpp"
 #include <array>
 #include <cstddef>
 
@@ -14,12 +14,25 @@ struct Counts {
     std::uint64_t total() const { return a + b; }
 };
 
+// Opportunities and conversions belong to the leader, saves to the
+// defending player. Only a scored point spends an opportunity.
+struct Opportunities {
+    Counts chances{}, converted{}, saved{};
+    void award(Player leader, Player winner) {
+        if (!valid(leader)) return;
+        chances.add(leader);
+        if (leader == winner) converted.add(winner);
+        else saved.add(winner);
+    }
+};
+
 struct Statistics {
+    Opportunities gamePoints{}, matchPoints{};
     Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
     Counts serviceFaults{}, serviceLets{}, warnings{};
     Tick lets = 0;
 
-    void include(const Replay& r) {
+    void include(const Replay& r, Pressure stakes) {
         const Player server = r.before.server;
         if (r.call == Call::Warning) {
             warnings.add(server);
@@ -31,6 +44,8 @@ struct Statistics {
             return;
         }
         if (r.call != Call::Point) return;
+        gamePoints.award(stakes.gamePoint, r.winner);
+        matchPoints.award(stakes.matchPoint, r.winner);
         points.add(r.winner);
         servicePoints.add(server);
         if (r.winner == server) serviceWon.add(server);
@@ -92,8 +107,9 @@ public:
             return false;
         auto& line = lines_[before.game - 1];
         if (line.points.a != before.points.a || line.points.b != before.points.b) return false;
-        line.include(r);
-        total_.include(r);
+        const auto stakes = pressure(before, c.bestOf);
+        line.include(r, stakes);
+        total_.include(r, stakes);
         count_ = before.game;
         games_ = r.after.games;
         if (r.matchWon) winner_ = r.winner;

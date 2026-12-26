@@ -404,3 +404,13 @@ practice mode and supply targets before players can access it through UI.
    wins and 66 receiving wins across four matches in both builds.
    This no-swing control saw only player B win. Both suites passed
    1,327,043 checks. Next, exercise live swings and match-point saves.
+
+3. Counting announcements would spend another opportunity after every
+   let. Use the same pressure calculation as the umpire and charge one
+   opportunity per actual point. The 1,024-match oracle checked each
+   player's chances, saves and conversions at all 64,310 points, with
+   2,171,773 checks per target. Timed swings in competition.cpp yielded
+   58 games in 16 engine matches, including two wins for A, 67 saved game
+   points and 15 saved match points. Native and Wasm traces agreed across
+   984,368 ticks. Next, distinguish physical contacts from actual strokes
+   and completed returns when selecting a longest exchange.

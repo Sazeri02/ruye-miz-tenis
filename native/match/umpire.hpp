@@ -17,6 +17,20 @@ struct Cue {
     bool raiseHand = false;
 };
 
+struct Pressure {
+    Player gamePoint = Player::None;
+    Player matchPoint = Player::None;
+};
+
+// Evaluate the next point from a live score, before the award. A tied
+// deuce score offers neither player an immediate chance to win.
+inline Pressure pressure(const Score& s, unsigned bestOf) {
+    const auto a = s.points.a, b = s.points.b;
+    if ((a < 10 && b < 10) || a == b) return {};
+    const auto leader = a > b ? Player::A : Player::B;
+    return {leader, s.games.get(leader) == bestOf / 2 ? leader : Player::None};
+}
+
 inline Cue cue(const Match& rules, const Decision& d) {
     Cue result{};
     if (rules.config().mode != Mode::Singles) return result;
@@ -36,11 +50,9 @@ inline Cue cue(const Match& rules, const Decision& d) {
     result.towelBreak = scorePoint && (d.changedEnds || s.points.total() % 6 == 0);
     const auto a = s.points.a, b = s.points.b;
     result.levelAtDeuce = a == b && a >= 10;
-    if ((a >= 10 || b >= 10) && a != b) {
-        result.gamePoint = a > b ? Player::A : Player::B;
-        if (s.games.get(result.gamePoint) == rules.config().bestOf / 2)
-            result.matchPoint = result.gamePoint;
-    }
+    const auto next = pressure(s, rules.config().bestOf);
+    result.gamePoint = next.gamePoint;
+    result.matchPoint = next.matchPoint;
     return result;
 }
 
