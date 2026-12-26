@@ -110,7 +110,7 @@ void service_pose(const Components& c, Snapshot& s) {
     // A hard backspin drive carries further. Taper the top third of
     // the power range while keeping speed monotone for every spin.
     const double reserve = 1. - std::abs(c.service.spin);
-    const double faceCut = cut + reserve*0.6;
+    const double faceCut = cut + reserve*0.78;
     const double trim = .47*faceCut*std::max(0., c.service.power - .67);
     // A gentle, short serve uses a slower forward stroke and a more
     // open face. The second bounce is entirely up to flight and friction.
@@ -122,7 +122,8 @@ void service_pose(const Components& c, Snapshot& s) {
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
     const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + (.2*faceCut + .15*reserve)*cross;
-    const double speed = drive + touch*(soft - drive);
+    const double turn = .09*c.service.aimX - .08*offset;
+    const double speed = drive + touch*(soft - drive + soft*turn*turn*reserve);
     const double face = -.14 + .08*faceCut;
     const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
     // Relative velocity along the up-axis vanishes at this brush speed.
@@ -142,7 +143,7 @@ void service_pose(const Components& c, Snapshot& s) {
     const double pitch = pitch0*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
-    const double yaw = (.09*c.service.aimX - .08*offset)*u;
+    const double yaw = turn*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }

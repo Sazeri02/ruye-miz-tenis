@@ -685,3 +685,8 @@ A fixed drag offset ignored the flight model. Use the measured descent of the fr
 
 Cross-court half-trim serves clipped the net. Add drive proportional to lateral travel and remaining brush range.
 945/945 moving serves reached the receiver and 911 came back cleanly. Check extreme inputs.
+
+## Analog cycle 5 — Preserve short placement through intermediate trigger pressure
+
+Broad stationary commands missed 97/6150 serves. Open the neutral blade and compensate for angled touch strokes.
+6150/6150 ordered and signed within 0.151 rad/s of neutral at zero input. Check mixed motion.
