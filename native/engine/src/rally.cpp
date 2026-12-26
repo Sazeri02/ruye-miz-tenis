@@ -59,7 +59,8 @@ bool release(Components& c, Snapshot& s, Events& out) {
 void service_pose(const Components& c, Snapshot& s) {
     const auto age = s.tick - c.releaseTick;
     const double sign = s.server ? -1 : 1;
-    const double speed = 3.55 + .55*c.service.power;
+    const double depth = -sign * c.service.aimZ;
+    const double speed = 3.55 + .55*c.service.power + .38*depth;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
@@ -99,11 +100,12 @@ void returns(Components& c, Snapshot& s) {
         if (stroke.age) {
             const auto& shot = stroke.command;
             const double dt = std::clamp((stroke.age - impact)*Dt, -.030, .044);
-            const double forward = 1.55 + 2.5*shot.power;
+            const double depth = -sign * shot.aimZ;
+            const double forward = 1.60 + 2.4*shot.power + .15*depth;
             target = stroke.target;
             target.z += sign*(.026 - dt*forward);
             target.y += dt*(.65 + shot.spin*1.8);
-            pitch = -.022 - .055*shot.spin + std::clamp((1.03 - target.y)*.19, -.04, .04);
+            pitch = -.027 + .002*depth - .050*shot.spin + std::clamp((1.03 - target.y)*.19, -.04, .04);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
         }

@@ -213,3 +213,23 @@ frames. Replay and Chromium passed at ticks 176/424. A Space-key serve
 at 101 ended at 601. For an ambiguous contact, direction currently uses
 the tick's incoming velocity. A prior impact in that tick may change it.
 Next, preserve the exact incoming segment through multi-impact ticks.
+
+## Cycle 12 — placement depth
+
+At 9d2f01a with fixed power .55 and neutral spin, every aimZ input
+from −1 to 1 landed the serve 0.885 m from the net. The controls module
+adjusted power, but native inputs alone had no depth effect. Use signed
+world Z to vary the prescribed blade speed and grip pitch. No impulses
+or ball velocities are synthesized for a return.
+
+Cycle 11 peers passed node tests/engine/depth.mjs. The 45 matched serve
+pairs all landed deeper on deep aim, with median separation 0.3443 m.
+For a fixed swing edge at tick 395, 18 of 45 pairs landed on both attempts.
+All 18 landed deeper, with median separation 0.1868 m. The other 27
+pairs include at least one miss and are excluded from that median.
+The controls team's own 45-pair test passed with 0.3915 m median separation.
+Native and WASM completed 356,000 stress ticks, 547 points, 48 games.
+The 2,400-frame parity check had 24 events, three points and zero peak
+difference. Replay passed, desktop/mobile reached ticks 176/444 and Space
+initiated one serve and one point. Next, inspect the 27 missed return pairs
+and preserve the incoming direction through multi-impact ticks.
