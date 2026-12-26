@@ -48,6 +48,12 @@ if (mode === 'side') {
   camera.fov = 55
   camera.updateProjectionMatrix()
 }
+if (mode === 'lamp') {
+  camera.position.set(3.75, 6.97, 0.56)
+  camera.lookAt(2.16, 7.33, 0)
+  camera.fov = 29
+  camera.updateProjectionMatrix()
+}
 if (mode === 'ceiling') {
   camera.position.set(0, 1.4, 5)
   camera.lookAt(0, 6.7, 0)

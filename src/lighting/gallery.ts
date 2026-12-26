@@ -1,5 +1,5 @@
 import { InstancedMesh, MeshStandardMaterial, type Scene } from 'three'
-import { height, railX } from './ceiling'
+import { washLens } from './ceiling'
 
 // Evaluate the wash at spectator vertices. Each row is lit from
 // the closest rail or end crossbar, directed away from the athletes.
@@ -17,11 +17,11 @@ function illuminated(source: MeshStandardMaterial, gain: number) {
       // turning along the aisle cannot jump between two separate beams.
       float rear = smoothstep(2.8, 4.2, abs(seat.z) - abs(seat.x));
       vec3 axis = vec3(sign(seat.x) * (1. - rear), 0., sign(seat.z) * rear);
-      vec3 lamp = vec3(axis.x * ${railX.toFixed(3)}, ${height.toFixed(3)}, axis.z * 5.);
+      vec3 lamp = vec3(axis.x * ${washLens.x.toFixed(4)}, ${washLens.y.toFixed(4)}, axis.z * ${washLens.z.toFixed(4)});
       vec3 lightRay = seat - lamp;
       float dist2 = max(1., dot(lightRay, lightRay));
       lightRay *= inversesqrt(dist2);
-      vec3 aim = normalize(axis * 7.35 - vec3(0., 2.4, 0.));
+      vec3 aim = normalize(axis - vec3(0., ${Math.tan(washLens.pitch).toFixed(5)}, 0.));
       float beam = .13 + .87 * smoothstep(cos(1.24), cos(.88), dot(aim, lightRay));
       vec3 worldNormal = inverseTransformDirection(transformedNormal, viewMatrix);
       float end = max(0., 1. - pow(dist2 / 400., 2.));

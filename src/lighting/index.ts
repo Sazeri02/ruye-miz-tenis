@@ -23,9 +23,9 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   const palette = venuePalette(scene)
   const rig = new Group()
   rig.name = 'Tournament lighting'
-  const releaseCeiling = hangCeiling(rig)
-  const releaseGallery = palette.ribbon
-    ? lightGallery(scene, palette.ribbon.color.b > palette.ribbon.color.r ? 2 : 0.25) : undefined
+  const wash = palette.ribbon
+  const releaseCeiling = hangCeiling(rig, !!wash)
+  const releaseGallery = wash ? lightGallery(scene, wash.color.b > wash.color.r ? 2 : 0.25) : undefined
   const contacts = contactShadows(rig)
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,

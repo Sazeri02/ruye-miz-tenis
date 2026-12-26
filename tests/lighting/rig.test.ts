@@ -1,3 +1,4 @@
+import { hangCeiling, washLens } from '../../src/lighting/ceiling'
 import { lightGallery } from '../../src/lighting/gallery'
 import { expect, it } from 'vitest'
 import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
@@ -703,4 +704,26 @@ it('restores audience batches after culling without replacing the arena material
   compact.dispose()
   geometry.dispose()
   source.dispose()
+})
+
+it('aligns the four lamp arrays to the incident rays used on seating', () => {
+  const group = new Group()
+  const release = hangCeiling(group, true)
+  const lens = group.getObjectByName('Strip diffusers') as InstancedMesh
+  expect(lens.count).toBe(72)
+  const transform = new Matrix4()
+  for (let i = 0; i < 4; i++) {
+    const centre = new Vector3()
+    for (let j = 0; j < 8; j++) {
+      lens.getMatrixAt(40 + i * 8 + j, transform)
+      centre.add(new Vector3().setFromMatrixPosition(transform))
+    }
+    centre.multiplyScalar(1 / 8)
+    expect(centre.y).toBeCloseTo(washLens.y)
+    expect(Math.hypot(centre.x, centre.z)).toBeCloseTo(i % 2 ? washLens.x : washLens.z)
+    const normal = new Vector3().setFromMatrixColumn(transform, 2).normalize()
+    expect(normal.y).toBeCloseTo(-Math.sin(washLens.pitch))
+    expect(normal.x * centre.x + normal.z * centre.z).toBeGreaterThan(2)
+  }
+  release()
 })

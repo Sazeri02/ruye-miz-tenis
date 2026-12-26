@@ -15,7 +15,52 @@ const bankColors = [0xe1f0ff, 0xfff3e4]
 const width = 0.62
 const length = 1.54
 
-export function hangCeiling(parent: Group) {
+// Four outward-facing floods share the existing truss and diffuser batches.
+// Lens position and pitch also define the direction used on the seating.
+const pitchDown = Math.atan2(2.4, 7.35)
+const arm = 0.54
+const pivot = height + 0.29
+const face = 0.109
+export const washLens = {
+  x: railX + arm + face * Math.cos(pitchDown),
+  y: pivot - face * Math.sin(pitchDown),
+  z: 5 + arm + face * Math.cos(pitchDown),
+  pitch: pitchDown,
+}
+
+function mountFloods(hardware: Matrix4[], tints: Color[], emitters: Matrix4[]) {
+  const black = new Color(0x263346)
+  const steel = new Color(0x647286)
+  for (let side = 0; side < 4; side++) {
+    const mount = new Matrix4().makeRotationY(side * Math.PI / 2)
+      .multiply(new Matrix4().makeTranslation(0, pivot, (side % 2 ? railX : 5) + arm))
+    const housing = mount.clone().multiply(new Matrix4().makeRotationX(pitchDown))
+    const add = (frame: Matrix4, tint: Color | null, x: number, y: number, z: number,
+      width: number, h: number, d: number) => {
+      const transform = frame.clone().multiply(new Matrix4().makeTranslation(x, y, z))
+        .multiply(new Matrix4().makeScale(width, h, d))
+      if (tint) {
+        hardware.push(transform)
+        tints.push(tint)
+      } else emitters.push(transform)
+    }
+    add(mount, steel, 0, 0.27, -0.27, 0.073, 0.064, 0.62)
+    add(mount, steel, 0, 0.228, 0, 0.753, 0.04, 0.066)
+    add(housing, black, 0, 0, 0, 0.672, 0.304, 0.208)
+    for (const sign of [-1, 1]) {
+      add(mount, steel, 0.357 * sign, 0.095, 0, 0.03, 0.26, 0.068)
+      add(mount, black, 0.36 * sign, 0, 0, 0.067, 0.055, 0.055)
+      add(housing, steel, 0, sign * 0.147, 0.142, 0.671, 0.012, 0.097)
+      add(housing, steel, sign * 0.33, 0, 0.142, 0.012, 0.282, 0.097)
+      for (let col = 0; col < 4; col++) {
+        add(housing, null, (col - 1.5) * 0.158, sign * 0.067, face, 0.145, 0.12, 0.011)
+      }
+    }
+    for (let fin = -4; fin <= 4; fin++) add(housing, black, fin * 0.07, 0, -0.135, 0.015, 0.263, 0.082)
+  }
+}
+
+export function hangCeiling(parent: Group, gallery = false) {
   const box = new BoxGeometry()
   const graphite = new MeshStandardMaterial({
     color: 0x8293a6, metalness: 0.42, roughness: 0.39, emissive: 0x222837,
@@ -81,12 +126,16 @@ export function hangCeiling(parent: Group) {
       }
     }
   }
+  const firstWash = emitters.length
+  const warm = new Color(0xffefda)
+  if (gallery) mountFloods(hardware, tints, emitters)
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
     parts.forEach((matrix, j) => {
       batch.setMatrixAt(j, matrix)
-      batch.setColorAt(j, i ? lenses[matrix.elements[12] < 0 ? 0 : 1] : tints[j])
+      const tint = j >= firstWash ? warm : lenses[matrix.elements[12] < 0 ? 0 : 1]
+      batch.setColorAt(j, i ? tint : tints[j])
     })
     parent.add(batch)
     return batch
