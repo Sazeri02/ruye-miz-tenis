@@ -3,6 +3,7 @@ import type { StudioContext, StudioModule } from '../contracts'
 import { innerLayer } from './waist'
 import type { SectionCache } from './thigh'
 import { fitKnit } from './knit'
+import { fitCollar } from './collar'
 import { motion } from './motion'
 import { createFabric, STEP, type Garment } from './fabric'
 
@@ -30,6 +31,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const scale = mesh.getWorldScale(new Vector3())
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
+  if (kind === 'jersey') fitCollar(mesh, geometry)
   fitKnit(mesh, geometry, scale)
   const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh, cache)
   for (const key of ['position', 'normal']) {

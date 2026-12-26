@@ -450,3 +450,16 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     and 1.3 vs 1.2 ms compact, with p95 5.2 vs 5.6 and 3.7 vs 3.7 ms
     respectively. This is browser CPU time without rendering. Next,
     inspect the V-neck profile from front and oblique angles.
+
+### Neckline
+
+38. The front piping turned 38.19° in one match-detail step and 50.67°
+    at compact detail. Fitted the closed, fully chest-weighted studio loft
+    on the private clone. A shared vertical press across the seven rows
+    reduced those to 28.62° and 42.15° while preserving every inter-row
+    width within 0.2 micrometres. Build, typecheck and 45 tests passed.
+    Three WebGL replay views showed the shallower front bend, with a
+    flattened notch and angular side profile still visible. All 9,120
+    outer-band ray samples cleared the neck by at least 8.73 mm and no
+    posed face reversed or collapsed. Next, distribute the remaining
+    bend across the coarse front arc.
