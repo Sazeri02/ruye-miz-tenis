@@ -812,3 +812,7 @@ PR #96 release validation passed on 37cd949 with 885 release QA tests and three 
 ## Difficulty 2 · Check the opposite role
 
 The opening guard blocked 21 strong receiving deficits because removing third-ball losses left fewer than 20 points. Require 16 or more official receiving points, a deficit larger than 2.576 times the square root of their count, and agreement between the current and pooled result. This can only offer one lower step. All 47 match tests passed after four failed before the change. Replaying 80 WASM matches gave 72 lower suggestions instead of 51 and none higher. All 25 broad deficits were recognized. The 72 native rematch results matched byte for byte. Next measure false suggestions with a controlled single weakness.
+
+## Difficulty 3 · Isolate service weakness
+
+The WASM block sweep contained no balanced opponents. Add a fixed-seed best-of-five stopping-rule test with official service alternation. One side always loses their service point before a legal third ball. With 50% chance on receive there were four lower and ten higher suggestions over 1,024 matches per side, below the 5% ceiling. With 15% chance on receive the counts were 755 lower and only 33 higher. All four tests passed with zero wrong directions. Next require evidence of productive exchanges before addressing the promotion gap.
