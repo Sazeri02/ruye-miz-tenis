@@ -563,3 +563,7 @@ In the closed pose, measuring the nearest support point of each hand against the
 ## Geometry 04 · Sampled applause
 
 The sinusoidal animation sampled at 24 Hz reached the common edge within 10 μm on only 294/1,118 compact and 198/768 desktop gallery closures in the fixture. Reserved one sample for contact and biased the remaining travel toward a faster closing stroke. All 1,118 and 768 closures now meet, including with an off-grid event at tick 123. Replaced one-sample participation inference with full-cycle counting because a correct closed pose otherwise hides active spectators. Inspected live compact, desktop, applause and gallery cameras. Typecheck, 51 tests and twelve cut comparisons passed. Compact celebration still transferred 12,544 bytes and paused 0. The front three desktop rows still have fist-like palms.
+
+## Geometry 05 · Front-row hands
+
+The front row showed round, forward-facing fists with about 0.35 mm overlap at rest. Extended and tilted the hand along the wrist or the clapping plane, setting width from the support edge of the existing icosahedron. Measured less than 1 μm projected gap in all 81 front-row applauding pairs. Inspected rest, applause and live graphite renders at 1280 and 640 pixels wide. The simplified hands read as paired palms and remain faceted in close-up. Typecheck, 51 tests and six matching camera cuts passed, with 60,859 graphite broadcast triangles and zero held uploads. Feature freeze. Hand off for review.

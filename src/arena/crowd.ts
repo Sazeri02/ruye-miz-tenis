@@ -568,7 +568,26 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           0.092,
           'limb',
         )
-        const palm = p.solid('oval', 'fabric', face, wrist, [0.078, 0.081, 0.134])
+        // In the near rows rotate the long hand axis out from each cuff.
+        // Mated palms meet at the most lateral edge of an icosahedron.
+        // Its support distance for unit diameter is cos(atan(1/phi))/2.
+        const grip = 0.066 * Math.hypot(1, 2 / (1 + Math.sqrt(5)))
+        const direction = new Vector3(...wrist).sub(new Vector3(...elbow)).normalize()
+        const pitch = 0.72 + 0.19 * shift
+        const rotation = together
+          ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -pitch)
+          : new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), direction)
+        const centre = new Vector3(...wrist).add(
+          new Vector3(0, 0, together ? 0.044 : 0.033).applyQuaternion(rotation),
+        )
+        const palm = p.solid(
+          'oval',
+          'fabric',
+          face,
+          centre.toArray(),
+          together ? [grip, 0.103, 0.186] : [0.087, 0.073, 0.161],
+          rotation,
+        )
         if (together) arms.push({ forearm, palm, actor: headIndex, side, sign: s })
         p.solid('leg', 'fabric', pants, [x + s * 0.113, y, z], [1, 1, 1], [0, s * 0.067, 0])
       }
