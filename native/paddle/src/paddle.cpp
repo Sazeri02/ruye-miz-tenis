@@ -129,6 +129,7 @@ Vec closestHandle(Vec q, const GripShape& geometry) {
 struct Sample {
     double t, gap, rate;
     Vec closestPoint, normal;
+    double faceDot{};
 };
 
 // Correction to the straight tangent trajectory. The acceleration of a
@@ -192,7 +193,12 @@ struct Sweep {
                                                : Vec{0,0,q.z<0 ? -1.0 : 1.0};
         const Vec n = rotate(axes.world(localNormal),blade.omega,t);
         const Vec point = length > 1e-14 ? p : q+localNormal*(blade.halfDepth-std::abs(q.z));
-        return {t,length-radius,dot(n,speed+arc.velocity(t)-cross(blade.omega,d)),point,n};
+        // Store the local face projection before any world rotations.
+        // A pure face must not inherit even a small amount of rim friction.
+        const double faceDot = localNormal.x==0 && localNormal.y==0
+            ? (localNormal.z<0 ? -1.0 : 1.0) : localNormal.z;
+        return {t,length-radius,dot(n,speed+arc.velocity(t)-cross(blade.omega,d)),
+                point,n,faceDot};
     }
 
     // In blade coordinates a supporting plane at the midpoint bounds the
@@ -293,8 +299,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     // Weight by the squared projection of the contact normal on the
     // blade axis. This blends face and rim response continuously as the
     // ball rolls around the sharp geometric corner.
-    const Vec axis = rotate(path.axes.z,blade.omega,hit.t);
-    const double projection = std::clamp(dot(n,axis),-1.0,1.0);
+    const double projection = std::clamp(hit.faceDot,-1.0,1.0);
     const double weight = path.handle ? 0 : projection*projection;
     const Surface side = path.handle ? Surface::Handle : weight<0.5 ? Surface::Edge :
                          (projection<0 ? Surface::Back : Surface::Front);
@@ -391,7 +396,7 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
             const double u = p.x/blade.halfWidth, v = p.y/blade.halfHeight;
             if (u*u+v*v<=1) {
                 p.z = side*blade.halfDepth;
-                return resolve(path,{time,0,-closing,p,z*side});
+                return resolve(path,{time,0,-closing,p,z*side,side});
             }
         }
     }

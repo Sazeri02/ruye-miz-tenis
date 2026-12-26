@@ -18,14 +18,13 @@ int main(){
         BallState incoming{p.paddle+n*(.026+speed*.001),Vec3{4.,0,0}-n*speed};
         paddle::Equipment rubber;
         rubber.front.friction=0;
-        rubber.rim.friction=0;
         rubber.effectiveMass=bladeMass;
         auto a=paddle::sweep(incoming,p,p,Dt,rubber);
         incoming.spin={-.65*(i%1000),-207.,170.};
         auto b=paddle::sweep(incoming,p,p,Dt,rubber);
         if(!a.hit||!b.hit) {++missed; continue;}
         ++events;
-        if (a.impulse.x!=b.impulse.x||a.impulse.y!=b.impulse.y||a.impulse.z!=b.impulse.z) ++drift;
+        if (a.faceWeight!=1 || b.faceWeight!=1 || a.impulse.x!=b.impulse.x||a.impulse.y!=b.impulse.y||a.impulse.z!=b.impulse.z) ++drift;
         peak=std::max(peak,norm(b.impulse-a.impulse)/norm(a.impulse));
     }
     printf("frictionless: %d pairs, %d misses, %d spin-dependent impulses, max fraction %.3g\n",events,missed,drift,peak);

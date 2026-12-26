@@ -392,3 +392,14 @@ the center normal velocity to the coupled solve and skip the tangential
 solve if the material transmits no traction. All 8,192 pairs now agree.
 The 4,096 finite-inertia energy, restitution and momentum cases passed.
 Browser serve 161 led to point 685. Next, restore the default rim.
+
+### Counter cycle 3 · Face identity
+
+With normal rim friction restored, 128 of 8,192 face pairs no longer
+had exact face weight and spin-independent frictionless response.
+World-space projection could mix a trace of wood into a flat rubber
+strike. Carry the local normal projection from the geometry calculation
+and set the exact sign on the face fast path. All pairs pass, with zero
+misses in the 8,192 rotating corner cases and zero wrong edge labels in
+the 364 rim samples. Browser serve 161 led to point 685. Next, inspect
+normal-only torque.
