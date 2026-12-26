@@ -22,3 +22,12 @@ playable positive control emitted a blade at displayed tick 608 with a
 0.272. As a negative control, the calibration release with `--play`
 correctly failed on missing contacts despite a 0.017 room peak. Next
 inspect the audio coverage between rendered frames under load.
+
+## 3 · Slow frames
+
+At 960 by 540 the fixed 8192-sample peak scan missed 7040 samples over
+the keyboard run, with a longest observed gap of 10112 samples. Use the
+Web Audio clock to size the peak scan up to 32768 samples and explicitly
+flag unobserved samples. Keep a short RMS window. The next run encountered
+the same maximum gap, missed zero samples and measured peak 0.276. Next
+probe actual menu gestures and pause audio.

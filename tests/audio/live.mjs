@@ -12,7 +12,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader']
   })
-  const page = await browser.newPage({ viewport: { width: 480, height: 270 } })
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
@@ -37,6 +37,7 @@ try {
       }
       return result
     }
+    const capacity = 32768
     const connect = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (...args) {
       const result = connect.apply(this, args)
@@ -46,23 +47,32 @@ try {
       connect.call(this, splitter)
       const ears = [0, 1].map(i => {
         const analyser = ctx.createAnalyser()
-        analyser.fftSize = 32768
+        analyser.fftSize = capacity
         splitter.connect(analyser, i)
         const data = new Float32Array(analyser.fftSize)
-        return () => {
+        return count => {
           analyser.getFloatTimeDomainData(data)
           let max = 0, sum = 0
-          for (let j = data.length - 8192; j < data.length; j++) {
+          for (let j = data.length - count; j < data.length; j++) {
             max = Math.max(max, Math.abs(data[j]))
-            sum += data[j] ** 2
+            if (j >= data.length - 8192) sum += data[j] ** 2
           }
           return { max, rms: Math.sqrt(sum / 8192) }
         }
       })
-      const stats = { peak: 0, left: 0, right: 0, frames: 0 }
+      const stats = { peak: 0, left: 0, right: 0, frames: 0, largestGap: 0, missed: 0 }
       window.meters.push(stats)
+      let previous = Math.round(ctx.currentTime * ctx.sampleRate)
       const read = () => {
-        const [l, r] = ears.map(f => f())
+        const samples = Math.round(ctx.currentTime * ctx.sampleRate)
+        const gap = samples - previous
+        stats.largestGap = Math.max(stats.largestGap, gap)
+        stats.missed += Math.max(0, gap - capacity)
+        previous = samples
+        // Include guard samples at render-quantum boundaries. Keep the
+        // RMS horizon short while covering the entire gap for peaks.
+        const count = Math.min(capacity, Math.max(8192, gap + 512))
+        const [l, r] = ears.map(f => f(count))
         stats.peak = Math.max(stats.peak, l.max, r.max)
         stats.left = l.rms
         stats.right = r.rms
@@ -77,7 +87,7 @@ try {
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
   await page.waitForFunction(() => +document.querySelector('canvas[data-tick]')?.dataset.tick > 8)
   assert.equal(await page.evaluate(() => window.meters.length), 0, 'Sound before gesture')
-  await page.mouse.click(242, 132)
+  await page.mouse.click(480, 270)
   await page.waitForFunction(() => window.meters.some(s => s.left > 0.002 && s.right > 0.002))
   const bed = await page.evaluate(() => window.meters)
   assert.equal(bed.length, 1)
@@ -99,6 +109,8 @@ try {
     assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
     assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
+  assert.equal(await page.evaluate(() => window.meters[0].missed), 0,
+    'Audio output was unobserved between slow presentation frames')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()
