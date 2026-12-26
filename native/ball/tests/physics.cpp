@@ -523,6 +523,109 @@ void risingEntry() {
     assert(early>0 && late>0 && peak<1e-10);
 }
 
+void slidingDistance() {
+    // Under constant Coulomb friction the centre decelerates uniformly
+    // until slip reaches zero. Stay safely inside the sliding interval.
+    Model m{};
+    m.air.density = m.air.spinDecay = 0;
+    const Vector origin{0,tableY+radius,.5};
+    double worst = 0;
+    for (const double angle : {0.,.25,.9,1.6,2.2,3.4,4.7,5.9}) {
+        const Vector direction{std::cos(angle),0,std::sin(angle)};
+        for (int parts : {1,3,8}) {
+            State b{origin,direction,{}};
+            for (int i=0; i<24*parts; ++i) {
+                const auto r = advance(b,m,fixedStep/parts);
+                assert(!r.exhausted && !r.count);
+                const double time = (i+1)*fixedStep/parts;
+                const double distance = time*(1-.5*gravity*m.table.friction*time);
+                worst = std::max(worst,norm(b.position-origin-direction*distance));
+            }
+        }
+    }
+    std::printf("Sliding centre error %.4g m\n",worst);
+    assert(worst<1e-12);
+}
+
+void slidingMesh() {
+    // Side spin maintains mesh pressure. The cases start with
+    // positive or zero slip along the direction of travel.
+    double peak = 0;
+    for (double side : {-1.,1.}) for (double sign : {-1.,1.})
+        for (double spin : {310.,600.}) {
+            auto run = [&](int parts) {
+                State b{{-.3*sign,.876,side*radius},{12*sign,0,0},
+                        {0,spin*sign*side,150*sign}};
+                for (int i=0; i<12*parts; ++i) {
+                    const auto before = mechanicalEnergy(b);
+                    const auto r = advance(b,{},fixedStep/parts);
+                    assert(!r.count && !r.exhausted);
+                    assert(std::abs(b.position.z-side*radius)<1e-10);
+                    assert(mechanicalEnergy(b)<=before+1e-12);
+                }
+                return b;
+            };
+            const auto actual = run(1), reference = run(256);
+            peak = std::max(peak,norm(actual.position-reference.position));
+        }
+    std::printf("Sliding mesh position difference %.4g m\n",peak);
+    assert(peak<2e-5);
+}
+
+void lateralPressure(bool joint) {
+    // Compare 50 ms of sustained side-spin pressure against a finer
+    // integration. Vary slip on each face independently.
+    double worst = 0, speedError = 0, spinError = 0;
+    for (double speed : {2.,5.,7.,9.,11.})
+        for (double yaw : {.3,.6,1.,1.2}) for (double roll : {-.5,0.,.5}) {
+            auto run = [&](int parts) {
+                State b{{-.4,joint ? tableY+radius : .87,radius},{speed,0,0},
+                        {0,yaw*speed/radius,roll*speed/radius}};
+                for (int j=0; j<12*parts; ++j) {
+                    const auto r = advance(b,{},fixedStep/parts);
+                    assert(!r.count && !r.exhausted);
+                    assert(std::abs(b.position.z-radius)<1e-10);
+                    if (joint) assert(detail::seam(b));
+                }
+                return b;
+            };
+            const auto coarse = run(1), fine = run(256);
+            worst = std::max(worst,norm(coarse.position-fine.position));
+            speedError = std::max(speedError,norm(coarse.velocity-fine.velocity));
+            spinError = std::max(spinError,norm(coarse.spin-fine.spin));
+        }
+    std::printf("Lateral %s %.4g m %.4g m/s %.4g rad/s\n",
+                joint ? "seam" : "mesh",worst,speedError,spinError);
+    assert(worst<(joint ? 2e-6 : 1e-5));
+    assert(speedError<3e-4 && spinError<.02);
+}
+
+void rollingThreshold() {
+    Model model{};
+    model.air.density = model.air.spinDecay = 0;
+    double worst = 0;
+    for (int i=0; i<128; ++i) for (double sign : {-1.,1.}) {
+        const double slip = sign*(i+.5)*.002;
+        const double transition = std::abs(slip)/(2.5*gravity*model.table.friction);
+        const double duration = 24*fixedStep;
+        assert(transition<duration);
+        // A thin shell removes 40% of signed slip from translation.
+        // Integrate the deceleration only up to onset of rolling.
+        const double expected = .8*duration-.4*slip*(duration-.5*transition);
+        for (int parts : {1,3,8}) {
+            State b{{0,tableY+radius,.5},{.8,0,0},{0,0,(slip-.8)/radius}};
+            for (int j=0; j<24*parts; ++j) {
+                const auto r = advance(b,model,fixedStep/parts);
+                assert(!r.count && !r.exhausted);
+            }
+            assert(std::abs(b.velocity.x+radius*b.spin.z)<1e-12);
+            worst = std::max(worst,std::abs(b.position.x-expected));
+        }
+    }
+    std::printf("Rolling threshold error %.4g m\n",worst);
+    assert(worst<1e-12);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -717,6 +820,11 @@ int main() {
     rimPhases();
     risingEntry();
     curvedNetEntry();
+    slidingDistance();
+    slidingMesh();
+    lateralPressure(true);
+    lateralPressure(false);
+    rollingThreshold();
     changingSlip();
     recapture();
     curvedSupport();

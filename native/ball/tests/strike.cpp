@@ -24,7 +24,7 @@ bool read(tt::PlayerState& p) {
 
 int main(int argc, char** argv) {
     const std::string_view mode = argc==2 ? argv[1] : "";
-    if (argc>2 || (argc==2 && mode!="--vertical" && mode!="--pitch" && mode!="--pair" && mode!="--margin")) return 1;
+    if (argc>2 || (argc==2 && mode!="--vertical" && mode!="--pitch" && mode!="--pair" && mode!="--margin" && mode!="--motion")) return 1;
     State from{}, packet{};
     Vector point{};
     tt::PlayerState p0{},p1{};
@@ -39,6 +39,26 @@ int main(int argc, char** argv) {
         if (r.count) end = flight(from,fixedStep);
         const auto c = tt::paddle::sweepFlight(from,end,p0,p1);
         if (!c.hit || (r.count && r.contacts[0].seconds<=c.time)) return 4;
+        if (mode=="--motion") {
+            double up{}, forward{};
+            if (std::scanf("%lf%lf",&up,&forward)!=2) return 2;
+            for (int mask=0; mask<4; ++mask) {
+                const Vector delta{0,mask&1 ? up-c.surfaceVelocity.y : 0,
+                                     mask&2 ? forward-c.surfaceVelocity.z : 0};
+                const auto trial = sensitivity::translate(from,end,p0,p1,c,delta);
+                if (!trial.hit) { std::printf("-1 "); continue; }
+                if (norm(trial.surfaceVelocity-c.surfaceVelocity-delta)>1e-6) return 7;
+                int hits = 0, i = 0;
+                for (const auto& model : calibration::variations()) {
+                    const auto g = calibration::margin(trial.outgoing,fixedStep-trial.time,model);
+                    if (g.target) hits |= 1<<i;
+                    ++i;
+                }
+                std::printf("%d ",hits);
+            }
+            std::puts("");
+            continue;
+        }
         if (mode=="--margin") {
             for (int up : {0,1}) {
                 const auto trial = up ? sensitivity::openFace(from,end,p0,p1,c,1,9) : c;

@@ -5,29 +5,58 @@ import { execFileSync } from 'node:child_process'
 import init from '../../../dist/wasm/studio.mjs'
 
 const holdout = process.argv.includes('--holdout')
+const paired = process.argv.includes('--paired')
+const outer = process.argv.includes('--outer')
+assert.ok(!outer || (paired && !holdout),'Use --outer only with --paired and without --holdout')
 const game = await init()
 assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
 
-function serve(x, z, power, spin) {
-  game._tt_reset(holdout ? 2 : 0)
-  const shot = { x, z, power, spin }
+function serve(x, z, power, spin, seed=holdout ? 2 : 0) {
+  const shot = { x, z, power, spin, seed }
+  game._tt_reset(shot.seed)
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
   const previous = new Float64Array(16)
-  for (let t=1; t<=600; ++t) {
+  // Preserve the receiver root and blade centre through contact. Use
+  // tick tags so an older swing cannot alias a newer ring entry.
+  if (paired) shot.path = new Float64Array(7*32)
+  let quiet = 0
+  const limit = paired ? 1440 : 600
+  for (let t=1; t<=limit; ++t) {
     const index = game._tt_step(0,0,t===1 ? x : 0,t===1 ? z : 0,t===1 ? power : 0,
       t===1 ? spin : 0,0,+(t===1))/8
     const p = game.HEAPF64
-    assert.equal(p[index+2], t)
+    assert.equal(p[index+2], t, `Clock stalled at ${t} for ${[x,z,power,spin]}`)
+    if (paired) {
+      if (!shot.returned) {
+        const offset = 7*(t%32)
+        shot.path[offset] = t
+        shot.path.set(p.subarray(index+28,index+34),offset+1)
+      }
+      const speed = Math.hypot(p[index+12],p[index+13],p[index+14])
+      assert.ok(Number.isFinite(speed))
+      quiet = p[index+3]===1 && speed<.05 ? quiet+1 : 0
+      shot.quiet = Math.max(shot.quiet||0,quiet)
+    }
     for (let j=0; j<p[index+38]; ++j) {
       const e = index+39+7*j
       const kind = p[e+1], side = p[e+2]
-      if (kind===0 && side===0 && !shot.launch) shot.launch = t
+      if (kind===0 && side===0 && !shot.launch) {
+        shot.launch = t
+        if (paired) shot.serveSpin = Math.hypot(p[index+15],p[index+16],p[index+17])
+      }
       if (kind===1 && !side && !shot.bounce) shot.bounce = t
       if (kind===1 && side && !shot.receive && !shot.returned) {
         shot.receive = t
         shot.depth = -p[e+5]
         shot.after = [...p.slice(index+9,index+18)]
+      }
+      // A second blade contact interrupts free flight. A later table or
+      // net centre cannot be tested against the first outgoing arc.
+      if (kind===0 && shot.returned && !shot.first) {
+        shot.first = 'blade'
+        shot.interruption = {tick:t,side}
+        if (shot.returned===t) delete shot.reply
       }
       if (kind===0 && side && !shot.returned) {
         shot.returned = t
@@ -46,19 +75,31 @@ function serve(x, z, power, spin) {
         }
       }
       if (kind===1 && !side && shot.returned) {
-        shot.landed = t
+        shot.landed ??= t
+        if (!paired) return shot
+      }
+      if (paired && kind===3 && shot.returned && !shot.first) shot.first = 'floor'
+      if (kind===5 || kind===6) {
+        shot.stop = kind===5 ? 'point' : 'let'
+        shot.done = t
         return shot
       }
-      if (kind===5 || kind===6) return shot
     }
     previous.set(p.subarray(index+9,index+18))
     previous.set(p.subarray(index+31,index+38),9)
   }
-  throw new Error('Unresolved serve at 600 ticks')
+  throw new Error(`Unresolved serve after ${limit} ticks for ${[x,z,power,spin]}`)
 }
 
 const grid = []
-if (holdout) {
+if (outer) {
+  // Deliberately stress lateral travel while changing both the seed and
+  // the command coordinates. Keep the same inputs across all seeds.
+  for (const seed of [4,6,8,10]) for (const x of [.625,.775,.875,.975])
+    for (const z of [-.375,.375,.625,.925]) for (const power of [.08,.42])
+      for (const spin of [-.72,-.22,.22,.72]) for (const side of [-1,1])
+        grid.push(serve(x*side,z,power,spin,seed))
+} else if (holdout) {
   // A separate near-side server seed and previously untested combinations.
   // Focus on shallower commands, keeping both spin directions and misses.
   for (const x of [-.9,-.3,.3,.9]) for (const z of [.55,.7,.85,.95])
@@ -118,6 +159,38 @@ if (process.argv.some(arg=>arg==='--boundary' || arg==='--boundary-parity')) {
   process.exit(0)
 }
 
+if (paired || process.argv.includes('--decisions')) {
+  const recorded = execFileSync('build/ball-decision',[], {
+    input:grid.map(s=>[s.seed,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
+    encoding:'utf8'
+  }).trim().split('\n')
+  assert.equal(recorded.length,grid.length)
+  for (const [i,row] of recorded.entries()) {
+    const [receive,hit,y,decision,latency,spin,power,aimX,aimZ] = row.split(' ').map(Number)
+    const s = grid[i]
+    assert.equal(receive,s.receive||0)
+    assert.equal(hit,s.returned||0)
+    assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
+    if (hit && receive && decision) {
+      assert.ok(decision<=hit)
+      assert.ok(Math.abs(spin)<=1 && power>=0 && power<=1)
+      assert.ok(Number.isFinite(aimX) && Number.isFinite(aimZ))
+      s.shotX = aimX
+      s.shotZ = aimZ
+      s.shotSpin = spin
+      s.shotPower = power
+      s.lead = hit-decision
+      s.available = decision-1-latency-receive+1
+    }
+  }
+}
+
+if (paired) {
+  const {audit} = await import('./paired.mjs')
+  audit(grid)
+  process.exit(0)
+}
+
 const top = .76+.1525+.020
 assert.ok(!valid.some(s=>s.first==='target' && s.inside && s.max<top))
 const measurable = valid.filter(s=>s.seconds>=0)
@@ -136,7 +209,7 @@ function report(name, shots) {
   }
   const reconstructed = shots.filter(s=>s.launchState)
   return { name, shots: shots.length, received: count('receive'), carry,
-    blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','other'].map(k=>
+    blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','blade','other'].map(k=>
       [k,shots.filter(s=>s.returned && (s.first || 'other')===k).length])),
     reconstructed:reconstructed.length,
     receding:reconstructed.filter(s=>s.surfaceVz<0).length,
@@ -174,26 +247,6 @@ console.log(JSON.stringify([
 
 // Optional native replay. Reject a mismatched build or command stream.
 if (process.argv.includes('--decisions')) {
-  const recorded = execFileSync('build/ball-decision',[], {
-    input:grid.map(s=>[holdout ? 2 : 0,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
-    encoding:'utf8'
-  }).trim().split('\n')
-  assert.equal(recorded.length,grid.length)
-  for (const [i,row] of recorded.entries()) {
-    const [receive,hit,y,decision,latency,spin,power] = row.split(' ').map(Number)
-    const s = grid[i]
-    assert.equal(receive,s.receive||0)
-    assert.equal(hit,s.returned||0)
-    assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
-    if (hit && receive && decision) {
-      assert.ok(decision<=hit)
-      assert.ok(Math.abs(spin)<=1 && power>=0 && power<=1)
-      s.shotSpin = spin
-      s.shotPower = power
-      s.lead = hit-decision
-      s.available = decision-1-latency-receive+1
-    }
-  }
   // Compare the same command across carry classes. The incoming ball
   // determines the class. Do not infer a short ball from a command.
   for (const carry of ['double','long']) {
@@ -220,7 +273,7 @@ if (process.argv.includes('--decisions')) {
 
 // A fixed comparison selected on the seed-0 low sample, never optimized
 // here. Count losses among baseline successes as well as recovered cases.
-const forward = measurable.filter(s=>s.launchState && s.launchState[5]>0)
+const forward = measurable.filter(s=>s.first!=='blade' && s.launchState && s.launchState[5]>0)
 if (forward.length) {
   const paired = execFileSync('build/ball-strike',['--pair'], {
     input:forward.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
@@ -262,7 +315,7 @@ if (forward.length) {
 }
 
 // Keep misses in the denominator. A sampled set may be disconnected.
-const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
+const chosen = measurable.filter(s=>s.first!=='blade' && s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
 if (chosen.length) {
   const angles = execFileSync('build/ball-carry',['--angles'], {
     input:chosen.map(s=>s.launchState.join(' ')).join('\n'),encoding:'utf8'
@@ -336,6 +389,7 @@ if (chosen.length) {
 // Report the actual reply before any change. For a changed contact,
 // withhold poses that fail conservative grip or blade clearance.
 function margins(group, name) {
+  group = group.filter(s=>s.first!=='blade')
   if (!group.length) return
   const data = execFileSync('build/ball-strike',['--margin'], {
     input:group.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'

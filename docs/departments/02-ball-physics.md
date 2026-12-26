@@ -1309,3 +1309,99 @@ em++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o
 node native/ball/tests/serves.mjs --boundary-parity
 node native/ball/tests/serves.mjs --boundary-parity --holdout
 ```
+
+## Return 1 · Full-point control
+
+The landing probe ended on first target contact and could not exclude subsequent stalls. Run `node native/ball/tests/serves.mjs --paired` and repeat with `--holdout` using release Wasm and the strike/carry binaries above. The server supplies a first-tick command only. Check every tick number and finite velocity, reject a full second below 0.05 m/s during a rally and require point/let by six seconds.
+
+Release main 956c56e resolved 1,050 + 1,024 points by tick 653 at 240 Hz, at most two consecutive low-speed ticks. Packet spin magnitude medians (linear interpolation) were 80.123 / 65.362 rad/s at serve and 47.129 / 69.719 at return. These are end-of-hit-tick simulation observations, separate from footage and from instantaneous contact. Of 210 matched commands at |X|=1, 13 hit floor first only at positive X. At |X|=.9, 26 of 256 behaved that way. One inner pair had own/floor, and central X is unpaired. Next distinguish end-line from sideline misses and compare launch states.
+
+## Return 2 · Directional discrepancy
+
+A floor event cannot separate wide and long shots. The paired probe now shares the `build/ball-boundary` crossing and upper rim checks, and compares isolated positive-floor / negative-target pairs. All 13 + 26 such misses were long, 68–666 / 9.6–933 mm, with ≥255 mm lateral room. Six primary and zero holdout misses in these pairs followed would-be double bounces. All 39 launch states differed. Median impact height differences were ≤0.03 mm but positive-minus-negative blade velocity medians were +0.681 / +2.147 m/s up and +0.902 / +1.270 m/s forward. Median outgoing forward differences reached +1.383 / +1.904 m/s. These are conditional differences, not causal estimates. Next replay the exact reflected motion to distinguish physical from input asymmetry.
+
+## Return 3 · Reflected impact control
+
+Changing the aim is not equivalent to reflecting the actual blade. For each isolated strike, mirror the incoming ball, both poses and the expected packet through X=0, including axial spin and quaternion signs. Re-sweep and propagate the fractional first tick before predicting the next contact. Across 2,074 mirrored strikes, all nine launch components matched the expected reflection exactly, event time differences were ≤1.12e-16 s and maximum contact centre discrepancy was 2.48e-13 m. All 41 floor-first cases still lacked an earlier table or net hit. No directional bias was detected in these paddle/flight computations. Next compare controller inputs before the divergent blade velocities.
+
+## Return 4 · Native command attribution
+
+Rebuild `build/ball-decision` with the current native game objects. Paired replay checks receive/hit ticks and impact height against Wasm before reporting native command inputs. In all 39 discordant long pairs, power, spin and swing lead were identical between directions. Median residual |aimX₊+aimX₋| was 0.15639 / 0.11606. Example seed 2, X=±.9, Z=.55, power .05, spin −.125 led to receiver aim −1 / +.883943 on tick 317, contact 334, end margin −184 / +263 mm.
+
+In a separate staged build of 956c56e with engine 9ee00e6 and AI 7a6b6f5, the same grids yielded zero positive-floor / negative-target pairs, four target/floor and one floor/floor. All resolved by tick 631. These peer revisions are neither included here nor proof of causation. Next isolate the lateral aim term from actual paddle approach using a controlled replay.
+
+## Return 5 · Aim intervention
+
+The decision replay now forks both directions of each discordant pair one tick after swing commitment. It keeps the first committed pose and incoming state, changes only the stored lateral aim to the reflected partner value and compares the held branch's contact tick, packet velocity and first surface to Wasm. All 39 baseline floor shots still hit floor and 39 controls still found the target. The median forward packet speed change for the floor group was +0.143 / +0.133 m/s. This specific aim swap after commitment did not remove the asymmetry. Next isolate how much of the observed difference follows the available blade approach velocity.
+
+## Return 6 · Local velocity intervention
+
+Pairwise aim barely changed the result. Translate the two blade poses during the contact tick to substitute the opposite command's impact surface velocity, with masks for neither component, Y, Z and both. Keep contact location/time fixed and require swept table clearance. Re-run the real paddle collision and preserve the fractional tick when computing the net and table margin.
+
+All 78 directions passed these geometric checks. Nominal targets among floor shots changed from 0 to 7 with Y alone, 20 with Z alone and 39 with both. The reverse change took all 39 controls off target. All 39 recovered shots landed in all five sampled air scenarios. This isolates local surface motion as sufficient to flip these cases. It does not show that these modified poses are biomechanically reachable or that either motion is an error. Next measure the pre-contact path without modifying any pose.
+
+## Return 7 · Approach path
+
+Impact-only replay could not identify how the divergent velocities formed. A timestamped history of receiver root and blade centres now covers the last 32 packets through contact. For the discordant floor/target comparisons on 956c56e, median travel relative to the moving root was 626 vs 389 mm primary, 635 vs 425 mm holdout. Median absolute lateral displacement was 542 vs 130 mm and 551 vs 148 mm. Both directions reached 8.5 m/s peak. With 18 ticks from the pose before commitment through impact, the 8.5 m/s travel budget is 637.5 mm. Thus the long holdout group was operating very near that budget. These are packet-based centre speeds, separate from contact point velocity. The staged peer build had only four discordant target/floor pairs and no changes of nominal outcome under either-direction velocity substitution. Next challenge the findings away from the two grids.
+
+## Return 8 · Off-grid challenge
+
+`node native/ball/tests/serves.mjs --paired --outer` adds 512 command pairs at four new X magnitudes and four seeds. Four positive-floor / negative-target pairs appeared, all at seed 8, with 183–281 mm end overrun. Median root-relative travel was 629 vs 440 mm. Again no aim swap changed the outcome, while the combined Y/Z surface swap recovered all four across all five sampled air scenarios. Across these 1,024 points, latest resolution was tick 702 and longest consecutive slow run two ticks. The staged engine/AI build had 512 target/target pairs and resolved by 631. The seed dependence precludes treating the discrepancy rate as a general failure probability. Next verify the complete audit on untouched main game binaries and check consistency with the integrated release.
+
+## Return 9 · Table slide control
+
+The complete three audits also ran on 956c56e's own Wasm and native game objects. Their results confirmed the findings above. A distinct directional problem did appear under sustained contact. In still air with density set to zero, a 1 m/s ball sliding for 100 ms travelled 0.258037 mm too far across the table compared with the same lengthwise slide. The support step corrected Z travel for friction but omitted X. Apply the same half-step tangential correction in X on the flat face. Across eight headings and three step partitions the peak analytic position error fell to 1.014e-14 m in native and Wasm. Integrated packet parity and release replay passed. This affects sliding, not the airborne return discrepancy. Next check lateral mesh pressure under spin.
+
+## Return 10 · Mesh motion
+
+A 12 m/s ball pressed against the mesh by side spin showed 162 μm lateral drift against 256 subdivisions after 50 ms. Include the X reaction displacement on the flat mesh, without adding it twice against shared table support. Over two slip regimes on both faces and both lateral directions, peak 3D position difference was 16.58 μm. Mechanical energy stayed nonincreasing with no extra impacts. Native and Wasm tests agreed and the integrated replay passed. Next check the separate coupled reaction at the mesh/table junction.
+
+## Return 11 · Coupled contact
+
+The mesh/table seam has a dedicated coupled solver. Over 60 combinations of speed and spin, a 50 ms slide showed up to 17.56 μm disagreement with 256 subdivisions. Correct X once from the converged joint impulse. Peak position disagreement fell to 1.871 μm. No extra impulses were reported in the 60 sustained cases or event-count differences in the existing 4,096-seed split check. Native, Wasm and release parity passed. Next apply this broader pressure test to the single mesh.
+
+## Return 12 · Single mesh convergence
+
+Extending to all 60 speed and spin combinations uncovered up to 33.49 μm position, 0.00117 m/s speed and 0.0743 rad/s spin discrepancy over 50 ms against 256 subdivisions. Limit only sustained net support to at most one eighth tick per update. The peaks became 8.159 μm, 0.000287 m/s and 0.01823 rad/s. No extra impacts or lost support in either native or Wasm. The integrated 2,400-frame comparison remained exact. Next resolve where a sliding reaction ends before a support interval is complete.
+
+## Return 13 · End of slip
+
+Even with equal travel along both axes, a sliding impulse distributed across the entire step overstated travel by up to 1.344 μm in the zero-density transition sweep. On a flat table away from joint support, limit a low-drift sliding interval to the estimated time to roll for a thin shell. Keep the separate changing-slip refinement for appreciable drift. The signed 256-condition test at three partitions now stays within 4.72e-16 m of analytic displacement in native and Wasm. All 2,400 integrated frames agreed exactly. Next verify the game-level commands remain unchanged and separate engine and opponent effects.
+
+## Return 14 · Isolated integrations
+
+The first-surface check failed in a staged engine-only build. Seed 0, X=0, Z=−1, power .8, spin −⅓ produced far-side paddle contacts at ticks 276 and 282 before table and net at tick 403. The second contact invalidates the predicted free flight from tick 276. Tag that intervening blade separately and exclude it from uninterrupted margin estimates. Both the paired and decision audits then passed.
+
+With the same ball code, main's game logic gave 13 / 26 / 4 positive-floor versus negative-target pairs on primary / holdout / outer, matching untouched main reports. Engine 9ee00e6 alone gave 10 / 19 / 1. AI 3ec2936 alone and both revisions combined each gave 0 / 0 / 0. These are staged public inputs, not recommendations to adjust physical constants. Next isolate the previously reported long-match rejected ticks separately from this return discrepancy.
+
+## Return 15 · Rejected tick diagnosis
+
+Replayed seven historical rejected ticks using main 956c56e with opponent 5e761b6 and a near pilot seeded by 881 × match seed. All exhausted the 16 event slots with eight alternating blade-edge and table contacts in one tick. First edge normals had Y between −.992 and −.829 and the blade surface was descending at 1.04–1.14 m/s. Direct ball advancement without the blade completed all seven with zero or one table hit. Translating both blade endpoints up by 80 mm recovered the isolated count in each. The optional `native/ball/tests/trap.cpp` fixture retains only the synthetic states. Link with the same objects as decision.cpp. In native and Wasm it reports seven coupled rejections. `--strict` exits 1 while any remain. The solver must not hide alternating paddle contacts by suppressing bounces.
+
+These states are a separate stress test. The same seven match seeds completed normally on unchanged main (452 points), this branch (452, identical tick counts), engine 9ee00e6 only (523), AI 3ec2936 only (515), and both (606). This excludes a stall for those inputs, not for every possible motion. Next bound the compression region independently of the historical match seed.
+
+## Return 16 · Compression range
+
+A single translated-blade control can avoid the paddle entirely. Now sample 41 vertical offsets from 0–10 mm and independently vary end height to add 0 / 0.5 / 1 m/s during the tick. Across 287 paths at each speed, 81 / 21 / 0 failed and 190 / 206 / 177 were accepted with blade contact. Every rejection was the same alternating eight-pair sequence. Removing most downward motion reduced trapping, but also lost some contacts. A speed override is not justified by this local test. The engine and paddle owners can use this fixture to compare a joint-contact treatment. The ball changes do not resolve those historical coupled rejections.
+
+Reproduce from the repository root after `npm run release` with the matching Emscripten environment active.
+
+```bash
+cmake -S . -B build/native
+cmake --build build/native
+flags=(-std=c++17 -O2 -ffp-contract=off -UNDEBUG -Inative)
+for name in decision trap; do
+  g++ "${flags[@]}" native/ball/tests/$name.cpp build/native/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-$name
+done
+g++ "${flags[@]}" native/ball/tests/strike.cpp native/paddle/src/paddle.cpp -o build/ball-strike
+g++ "${flags[@]}" native/ball/tests/boundary.cpp -o build/ball-boundary
+g++ "${flags[@]}" native/ball/calibration/carry.cpp -o build/ball-carry
+node native/ball/tests/serves.mjs --paired
+node native/ball/tests/serves.mjs --paired --holdout
+node native/ball/tests/serves.mjs --paired --outer
+em++ "${flags[@]}" native/ball/tests/trap.cpp build/wasm/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-trap.cjs
+build/ball-trap
+node build/ball-trap.cjs
+```
+
+Next recheck the same reports on the next assembled revision, especially any change in the blade approach or event admission.

@@ -7,37 +7,7 @@ export function boundary(grid) {
   const entries = grid.filter(s=>s.launchState && s.launchState[5]>0 &&
     (!s.first || s.first==='target'))
   if (!entries.length) return
-  const lines = entries.map(s=>[s.lag,...s.launchState].join(' '))
-  function replay(program,args,batch=lines.length) {
-    const result = []
-    for (let i=0; i<lines.length; i+=batch) {
-      const part = lines.slice(i,i+batch)
-      const input = part.join('\n')+'\n'
-      const rows = execFileSync(program,args,{input,encoding:'utf8',maxBuffer:4*1024*1024})
-        .trim().split('\n').map(line=>line.split(' ').map(Number))
-      assert.equal(rows.length,part.length*5)
-      result.push(...rows)
-    }
-    assert.ok(result.every(r=>r.length===17 && r.every(Number.isFinite)))
-    return result
-  }
-  const rows = replay('build/ball-boundary',[])
-  if (process.argv.includes('--boundary-parity')) {
-    // Independently run the analysis under Emscripten, including the
-    // non-default air coefficients and sub-tick impact phases.
-    // Emscripten's synchronous stdin can see an early end of input
-    // when the Node pipe fills. Use bounded, whole-record writes.
-    const wasm = replay(process.execPath,['build/boundary.cjs'],96)
-    let peak = 0
-    for (const [i,r] of rows.entries()) {
-      const other = wasm[i]
-      for (const j of [10,14,15,16]) assert.equal(other[j],r[j])
-      assert.equal(other[6]>0,r[6]>0)
-      for (const [j,v] of r.entries()) peak = Math.max(peak,Math.abs(v-other[j]))
-    }
-    console.log({scenarioParity:rows.length, peak})
-    assert.ok(peak<1e-8)
-  }
+  const rows = crossings(entries)
   let checked = 0, worst = 0, edges = 0, edgeError = 0
   for (const [i,s] of entries.entries()) {
     const [t,side,end,x,z] = rows[5*i]
@@ -93,4 +63,40 @@ export function boundary(grid) {
       endMm:span(descending.map(({row})=>row[2]*1000))})
   }
   console.log({checked,worst,edges,edgeError})
+}
+
+export function crossings(entries) {
+  if (!entries.length) return []
+  const lines = entries.map(s=>[s.lag,...s.launchState].join(' '))
+  function replay(program,args,batch=lines.length) {
+    const result = []
+    for (let i=0; i<lines.length; i+=batch) {
+      const part = lines.slice(i,i+batch)
+      const input = part.join('\n')+'\n'
+      const rows = execFileSync(program,args,{input,encoding:'utf8',maxBuffer:4*1024*1024})
+        .trim().split('\n').map(line=>line.split(' ').map(Number))
+      assert.equal(rows.length,part.length*5)
+      result.push(...rows)
+    }
+    assert.ok(result.every(r=>r.length===17 && r.every(Number.isFinite)))
+    return result
+  }
+  const rows = replay('build/ball-boundary',[])
+  if (process.argv.includes('--boundary-parity')) {
+    // Independently run the analysis under Emscripten, including the
+    // non-default air coefficients and sub-tick impact phases.
+    // Emscripten's synchronous stdin can see an early end of input
+    // when the Node pipe fills. Use bounded, whole-record writes.
+    const wasm = replay(process.execPath,['build/boundary.cjs'],96)
+    let peak = 0
+    for (const [i,r] of rows.entries()) {
+      const other = wasm[i]
+      for (const j of [10,14,15,16]) assert.equal(other[j],r[j])
+      assert.equal(other[6]>0,r[6]>0)
+      for (const [j,v] of r.entries()) peak = Math.max(peak,Math.abs(v-other[j]))
+    }
+    console.log({scenarioParity:rows.length, peak})
+    assert.ok(peak<1e-8)
+  }
+  return rows
 }

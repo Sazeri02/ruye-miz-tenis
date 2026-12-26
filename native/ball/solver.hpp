@@ -231,17 +231,28 @@ inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
 // Near rolling, drag and spin decay can reverse local slip during a
 // support step. Applying all friction at its end then uses the wrong
 // tangent. Refine only if the estimated slip change is appreciable.
-inline bool changingSlip(const State& b, const Rectangle& rect, double friction,
+inline double slipInterval(const State& b, const Rectangle& rect, double friction,
                          const Air& air, double dt) {
     const Vector n = (b.position-rect.nearest(b.position))*(1/radius);
     const Vector rim = cross(b.spin,n)*(-radius);
     const Vector slip = b.velocity + rim;
     const Vector a = acceleration(b.velocity,b.spin,air);
     const double normal = dot(a,n);
-    if (normal>=0 || friction<=0) return false;
+    if (normal>=0 || friction<=0) return dt;
     const double drift = norm(a-n*normal-rim*air.spinDecay);
-    const double change = (drift-2.5*friction*normal)*dt;
-    return drift*dt>1e-4 && change*4>norm(slip);
+    const double speed = norm(slip);
+    const double deceleration = -2.5*friction*normal;
+    if (drift*dt>1e-4 && (drift+deceleration)*dt*4>speed)
+        return std::min(dt,fixedStep/64);
+    // On a flat table with little external drift the rolling threshold
+    // can fall inside the step. End the sliding impulse there to avoid
+    // spreading its displacement over the subsequent no-slip interval.
+    if (rect.lo.y==rect.hi.y && !onRim(b.position,rect) && std::abs(b.position.z)>radius &&
+        speed>drift*dt && speed<deceleration*dt) {
+        const double stop = speed/deceleration;
+        if (stop>1e-9) return stop;
+    }
+    return dt;
 }
 
 // Resolve support up to the edge of a flat face. Otherwise a substep
@@ -361,6 +372,10 @@ inline void seamSupport(State& b, double dt, const Model& m) {
     }
     if (std::abs(b.velocity.y)<1e-10) b.velocity.y = 0;
     if (std::abs(b.velocity.z)<1e-10) b.velocity.z = 0;
+    // Both reactions contribute to the same lateral displacement. Use
+    // the converged impulse, never a sum of intermediate iterations.
+    const double x = free.position.x+(b.velocity.x-free.velocity.x)*dt*.5;
+    if (std::abs(x)<halfWidth) b.position.x = x;
     b.position.y = tableY+radius+std::max(0.,b.velocity.y)*dt*.5;
     b.position.z = side*(radius+std::max(0.,side*b.velocity.z)*dt*.5);
 }
@@ -386,15 +401,20 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         const bool seam = detail::seam(b);
         const bool rolling = seam || detail::supported(b,detail::table,m.air);
         const bool onNet = seam || detail::supported(b,detail::net,m.air);
+        // Under sustained spin pressure the mesh reaction changes
+        // slip and lift together. Resolve that coupling more frequently
+        // than a free flight. Only a supported ball takes this path.
+        if (onNet) step = std::min(step,fixedStep/8);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
         if ((rolling && detail::onRim(b.position,detail::table)) ||
             (onNet && detail::onRim(b.position,detail::net)))
             step = std::min(step,fixedStep/32);
-        constexpr double slipStep = fixedStep/64;
-        if (step>slipStep &&
-            ((rolling && detail::changingSlip(b,detail::table,m.table.friction,m.air,step)) ||
-             (onNet && detail::changingSlip(b,detail::net,netFriction,m.air,step))))
-            step = slipStep;
+        if (step>fixedStep/64) {
+            if (rolling)
+                step = detail::slipInterval(b,detail::table,m.table.friction,m.air,step);
+            if (onNet)
+                step = detail::slipInterval(b,detail::net,netFriction,m.air,step);
+        }
         const Vector origin = b.position;
         auto constrain = [&](State& at) {
             if (rolling) detail::support(at,origin,detail::table,m.table.friction);
@@ -407,12 +427,16 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             const auto v = at.velocity;
             constrain(at);
             const auto adjust = (at.velocity-v)*(.5*time);
-            if (rolling && !detail::onRim(at.position,detail::table)
-                && std::abs(at.position.z+adjust.z)<halfLength)
-                at.position.z += adjust.z;
-            if (onNet && !detail::onRim(at.position,detail::net)
-                && at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
-                at.position.y += adjust.y;
+            if (rolling && !detail::onRim(at.position,detail::table)) {
+                if (std::abs(at.position.x+adjust.x)<halfWidth) at.position.x += adjust.x;
+                if (std::abs(at.position.z+adjust.z)<halfLength) at.position.z += adjust.z;
+            }
+            if (onNet && !detail::onRim(at.position,detail::net)) {
+                // X is common to both faces. Apply its correction once.
+                if (!rolling && std::abs(at.position.x+adjust.x)<netX) at.position.x += adjust.x;
+                if (at.position.y+adjust.y>tableY && at.position.y+adjust.y<netY)
+                    at.position.y += adjust.y;
+            }
             return at;
         };
         auto path = [&](double time) { return constrained(flight(b,time,m.air),time); };
