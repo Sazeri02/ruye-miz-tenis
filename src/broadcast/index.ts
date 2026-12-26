@@ -61,7 +61,7 @@ export const createModule = ((ctx: StudioContext) => {
     const elapsed = (state.tick - pointTick) / HZ
     let cue: CameraCue = wide
     if (view === 'player') {
-      cue = { shot: 'player', player: state.players[0].position }
+      cue = { shot: 'player', player: state.players[0].position, dt: wide.dt }
     } else if (winner !== undefined && elapsed >= 0.55) {
       cue = { shot: 'reaction', player: state.players[winner].position, elapsed: elapsed - 0.55 }
     }

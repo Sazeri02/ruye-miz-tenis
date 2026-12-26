@@ -137,3 +137,24 @@ it('protects deep recoveries then eases back without breathing on normal returns
     expect(camera.fov).toBe(normal)
   }
 })
+
+it('smooths shoulder following in simulation time and reserves the strike zone', () => {
+  function track(hz: number) {
+    const rig = new BroadcastRig()
+    rig.frame({ shot: 'player', player: { ...zero, z: 2 } }, 16 / 9)
+    for (let i = 0; i < hz / 2; ++i) {
+      rig.frame({ shot: 'player', player: { x: 1, y: 0, z: 2 }, dt: 1 / hz }, 16 / 9)
+    }
+    return rig.camera.position.x
+  }
+  expect(track(30)).toBeCloseTo(track(120), 9)
+  for (const aspect of [0.5, 16 / 9]) for (const x of [-2.35, 0, 2.35]) {
+    const player = { x, y: 0, z: 3.9 }
+    const camera = new BroadcastRig().frame({ shot: 'player', player }, aspect)
+    for (const offset of [-0.56, 0.56]) {
+      const strike = new Vector3(x + offset, 0.86, 4.1).project(camera)
+      expect(Math.abs(strike.x)).toBeLessThanOrEqual(0.90001)
+      expect(strike.y).toBeGreaterThanOrEqual(-0.88001)
+    }
+  }
+})

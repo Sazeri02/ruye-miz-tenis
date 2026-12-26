@@ -5,7 +5,7 @@ export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
-  | { shot: 'player'; player: Anchor }
+  | { shot: 'player'; player: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
   | { shot: ReplayShot; impact: Anchor; ball: Anchor; relativeTime: number }
 
@@ -31,6 +31,7 @@ function box(x: number, low: number, high: number, z: number) {
 // for the lob than for the players near the ends.
 const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
 const body = box(0.46, 0, 2, 0.22)
+const strikeZone = box(0.56, 0.86, 1.9, 0.2)
 const compact = box(1.12, 0, 2.05, 2.55)
 const table = box(0.92, 0.76, 1.55, 1.37)
 
@@ -39,6 +40,8 @@ export class BroadcastRig {
   private readonly target = new Vector3()
   private readonly scratch = new Vector3()
 
+  private shoulder = new Vector3()
+  private following = false
   private previousAspect = 0
   private previousTangent = 0
 
@@ -59,6 +62,7 @@ export class BroadcastRig {
     const side = this.end
     let fov: number
     let bounds: readonly Vector3[] | undefined
+    if (cue.shot !== 'player') this.following = false
     switch (cue.shot) {
       case 'wide':
         eye.set(1.05 * side, 6.35, 9.4 * side)
@@ -67,10 +71,19 @@ export class BroadcastRig {
         bounds = cue.subjects && camera.aspect < 1 ? compact : court
         break
       case 'player': {
-        const x = MathUtils.clamp(cue.player.x, -1.8, 1.8)
-        eye.set(x * 0.78 + 0.62 * side, 2.17, 4.45 * side)
-        aim.set(x * 0.24, 0.99, 0)
-        fov = 35
+        // Mount to the hitting shoulder with a soft horizon. The player's
+        // retreat moves the camera back before their head can pass the lens.
+        const delta = cue.dt ?? -1
+        const blend = !this.following || delta < 0 ? 1 : -Math.expm1(-delta / 0.12)
+        this.following = true
+        this.shoulder.lerp(cue.player, blend)
+        const x = MathUtils.clamp(this.shoulder.x, -2.6, 2.6)
+        const depth = Math.max(1.8, side * this.shoulder.z, side * cue.player.z - 0.3)
+        const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.4)
+        eye.set(x * 0.92 + (1.14 - 0.5 * narrow) * side, 2.75 + 1.5 * narrow,
+          (depth + 2.68 + 1.2 * narrow) * side)
+        aim.set(x * (0.31 + 0.23 * narrow), 0.97, (0.44 + 0.48 * narrow) * side)
+        fov = 36
         bounds = table
         break
       }
@@ -110,6 +123,11 @@ export class BroadcastRig {
       }
     } else {
       tangent /= Math.min(camera.aspect, 1)
+    }
+    if (cue.shot === 'player') {
+      for (const point of strikeZone) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.player), safe))
+      }
     }
     if (cue.shot === 'wide' && cue.subjects) {
       // Normal play stays in a fixed dead zone. Expand immediately to protect

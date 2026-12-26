@@ -57,3 +57,15 @@ release time constant. Chromium WebGL now shows both shoes in the retreat
 at NDC centre y = −0.809 and a portrait FOV of 40.84° (formerly 58.36°).
 The 16:9 ordinary rally stayed at 29.08° over 199 synthetic ball positions.
 13 tests and type checks passed. Next, address the shoulder camera occlusion.
+
+## Iteration 4 · Player view
+
+The original player view put the near arm against the ball in the central
+test and left the camera behind on deep retreats. Elevated the shoulder,
+followed depth and lateral motion with 120 ms exponential smoothing, and
+protected the strike volume. A portrait trial required 109.18° vertical
+FOV. A higher, more distant portrait mount reduced that to 69.30° with
+the same left reach. Inspected Chromium WebGL at centre, wide reaches,
+deep recovery and portrait. 14 tests and type checks passed, including
+equal lateral convergence at 30 and 120 Hz. Next, keep the incoming ball
+inside the slow-motion replay.
