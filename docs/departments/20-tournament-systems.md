@@ -8,6 +8,41 @@ Render `matches` for the whole tree and use `next` for the current playable wave
 
 A separate engine can call `draw.record({matchId, games})` with terminal game scores in bracket order. A bye occupies no table and counts as no win. Save between matches with `draw.save()` and restore with `Tournament.load(json)`. This validates and replays results, including the original draw and schedule. It does not resume an engine rally.
 
+## Menu integration on cf14115
+
+Department 19 can use the two existing menu callbacks. When the full native engine and AI are available, create one session after the tournament observer has registered. An exhibition menu may omit either callback. Register the change listener once, render the loaded state immediately and remove the listener before disposal.
+
+```ts
+import { openTournament } from '../tournament'
+
+const { restart, setPaused } = actions
+if (restart && setPaused) {
+  const session = openTournament(ctx.root, { restart, setPaused })
+  const refresh = () => renderTournament(session.phase, session.active, session.lastResult, session.tour)
+  ctx.root.addEventListener('tournamentchange', refresh)
+  refresh()
+  // In UI teardown, remove refresh and call session.dispose().
+}
+```
+
+The UI supplies its own renderTournament. Show session.saveError for blocked saves. Use session.tour.current.matches and rankings for the bracket and standings. Do not mutate the exposed Tour from menu handlers. The session owns advancement and persistence.
+
+| Phase | UI behavior |
+| --- | --- |
+| empty | Await session.start(name) from a paused menu. |
+| ready | Await session.resume() to find the next local match or finish other tables. |
+| preparing | Keep the court paused while workers run. Disable duplicate actions. Offer session.leave() to cancel. |
+| playing | Use session.active.names, eventTitle and bestOf for both HUD and dialog. Closing the pause menu to continue the same rally needs only the normal host resume. Use session.leave() for abandonment. |
+| results | Show the event champion, awards and session.lastResult. Await session.nextEvent() on explicit confirmation. |
+| complete | Show the circuit leader. Offer session.newSeason(name) only on explicit replacement of the completed save. |
+| blocked | If a write failed, free space and call session.retrySave(). If another tab changed the save, preserve that slot. Reopen after resolving the conflict. For an invalid or inaccessible slot there is no automatic overwrite. |
+
+Handle rejected actions in the menu. Cancellation rejects with AbortError. A successful launch queues restart then unpauses the host. Close the dialog after a non-null launch and prevent an extra menu close from overriding the pause on cancellation. A null return means the event is settled. Keep the bracket visible. A completed local match clears active before dispatching tournamentchange. Use lastResult for its player-first names, games and scores after reload. Replace exhibition Play again with tournament continuation. Never use a generic rematch to advance the draw.
+
+Department 23 owns gating this flow to the full fixed best-of-five engine and native AI. Keep the tournament factory before UI, the same root, stable competitor indices, and a fresh engine reset between frames. Keep career, exhibition and tournament mutually exclusive. The app already passes restart and setPaused to UI. Route teardown through the UI disposer before disposing the observer. No new native callbacks are needed.
+
+After a release build run `node tests/tournament/menu.mjs` on the merged shell. Add `--native` with a complete engine and AI build. A test-only Vite plugin forwards the UI factory and accesses the actual private app loop. The fixture opens the pause dialog, invokes the adapter via the two menu actions and checks abort, reload and stale storage. Native mode drives serve-only input in 50 ms slices through that same loop, checks the actual result dialog and reloads after each final. It does not add a visible navigation item or update production HUD labels. The probe assumes the app imports ./loop and discovers the UI via its factory glob.
+
 ## Evidence
 
 1. Baseline 103eb86. Added the seeded elimination draw, match calendar, scoring adapter, settlement and versioned replay. `npm run build` passed. `npm test` passed four tests, including 127 field sizes from 2 to 128, n−1 decisions per field, no repeated table/time pair, reversed native sides and a six-player restart. The app baseline displays a toolchain label. Full browser navigation and a live native scoring feed remain unverified. Next, provide a player-focused path that advances external matches and resumes the circuit across reloads.
@@ -36,6 +71,7 @@ A separate engine can call `draw.record({matchId, games})` with terminal game sc
 23. Storage exceptions could escape menu installation and a failed checkpoint allowed a second launch. A blocked phase and retrySave preserve the committed in-memory score until a successful write. Type check and 36 tests passed. A quota test restored one exact result and the native Chromium entry probe detected a changed slot without overwriting it. Next, cancel during the host reset and check exclusive ownership.
 24. A synchronous exit during restart could unpause an abandoned match and matching fixture IDs could cancel a different mode. Track the exact binding by AbortSignal and block simultaneous launches before writing a slot. Type check and 38 tests passed. Native Chromium observed AbortError, ready, no active binding and a paused canvas, followed by successful recovery. Next, verify all three stops through the menu adapter and support a fresh season after completion.
 25. After the third final the slot was permanently occupied. Added explicit newSeason for completed circuits, preserving the last final if replacement fails. Type check and 39 tests passed. The Chromium menu probe matched native winners guest-1, guest-3 and guest-6 and restored byte-identical snapshots after 7, 14 and 21 decisions. It then launched a new season with a different local name. Next, drive the single visible host loop and inspect the real results dialog.
+26. The prior probe scored through a separate loop and cleared the active identities before the results dialog could read them. Added lastResult in player order and drove the visible app loop with serve-only input through a Vite test hook. Type check and 39 tests passed. The native winners, game totals and final-game points matched the real results dialog and persisted score across each of three reloads with no dropped steps in the accelerated sections. Next, verify release and production worker builds, then check interrupted other-table settlement.
 
 ## Host sequence
 

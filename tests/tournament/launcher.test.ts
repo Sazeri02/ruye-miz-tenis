@@ -80,6 +80,10 @@ test('elimination settles the event, exposes standings and advances only on requ
   }
   expect(session.phase).toBe('ready')
   expect(session.tour!.current.results[0].games[0]).toEqual([11, 7])
+  expect(session.lastResult).toMatchObject({
+    names: ['Hana', 'Dara Veil'], winner: 'guest-1', games: [0, 3],
+    scores: [[7, 11], [7, 11], [7, 11]],
+  })
   expect(await session.resume()).toBeNull()
   expect(session.phase).toBe('results')
   expect(session.tour!.current.results).toHaveLength(7)
@@ -88,6 +92,7 @@ test('elimination settles the event, exposes standings and advances only on requ
   expect(phases).toContain('preparing')
   expect((await session.nextEvent())!.eventTitle).toContain('Cinder Arch Masters')
   expect(session.tour!.events).toHaveLength(2)
+  expect(session.lastResult).toBeNull()
 })
 
 test('storage access failure and invalid saves leave the menu usable and block writes', async () => {

@@ -8,9 +8,38 @@ const probe = {
   name: 'tournament-menu-probe',
   enforce: 'pre',
   resolveId(id, importer) {
-    if (importer?.endsWith('/src/app/main.ts') && id.endsWith('/ui/index.ts')) return '\0test-menu'
+    if (!importer?.endsWith('/src/app/main.ts')) return
+    if (id === './loop') return '\0test-loop'
+    if (id.endsWith('/ui/index.ts')) return '\0test-menu'
   },
   load(id) {
+    if (id === '\0test-loop') return `
+      import { createLoop as install } from '/src/app/loop.ts'
+      export function createLoop(engine, modules, seed) {
+        const loop = install(engine, modules, seed)
+        window.finishFixture = () => {
+          let decision
+          const driver = {
+            input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
+            event(e, s) {
+              if (e.kind === 'match') decision = { side: e.side, games: s.games, points: s.score }
+            },
+          }
+          modules.push(driver)
+          loop.pause()
+          try {
+            for (let i = 0; i < 15000 && !decision; i++) {
+              if (loop.advance(i * 50).dropped) throw Error('Dropped simulation steps')
+            }
+            return decision
+          } finally {
+            modules.pop()
+            loop.pause()
+          }
+        }
+        return loop
+      }
+    `
     if (id === '\0test-menu') return `
       import { createModule as install } from '/src/ui/index.ts'
       export function createModule(ctx, options) {
@@ -76,35 +105,34 @@ try {
   assert.equal(resumed.id, opening.id)
   assert.deepEqual(resumed.names, ['Hana', 'Dara Veil'])
   if (process.argv.includes('--native')) {
-    // Keep the visible match paused while a second real WASM loop drives the
-    // same registered observer synchronously. No synthetic points or game scores.
+    // Drive the actual host loop in 50 ms slices with serve-only local input.
+    // Every game and match comes from the same WASM instance as the visible HUD.
     for (let stop = 1; stop <= 3; stop++) {
       const result = await page.evaluate(async () => {
-        const { loadEngine } = await import('/src/app/engine.ts')
-        const { createLoop } = await import('/src/app/loop.ts')
         const { tournamentModule } = await import('/src/tournament/index.ts')
         const observer = tournamentModule(document.getElementById('app'))
-        const engine = await loadEngine()
         const session = window.session
         const winners = []
         while (session.active) {
-          window.menuActions.setPaused(true)
           const fixture = session.active
-          let winner = null
-          const controls = {
-            input(c, s) { c.serve = s.phase === 'ready' && s.server === 0; c.power = 0.55 },
-            event(e) { if (e.kind === 'match') winner = fixture.ids[e.side] },
+          const decision = window.finishFixture()
+          if (!decision || observer.error || observer.notificationError) throw Error('No clean decision')
+          const winner = fixture.ids[decision.side]
+          const result = session.lastResult
+          const scores = [...document.querySelectorAll('dialog[open] tbody tr')].map(
+            row => [...row.querySelectorAll('td')].map(cell => Number(cell.textContent)))
+          const expected = decision.games.map((games, i) => [games, decision.points[i]])
+          if (JSON.stringify(scores) !== JSON.stringify(expected)) throw Error('Incorrect HUD score')
+          if (winner !== result?.winner || result.id !== fixture.id ||
+              JSON.stringify(decision.games) !== JSON.stringify(result.games) ||
+              JSON.stringify(decision.points) !== JSON.stringify(result.scores.at(-1))) {
+            throw Error('Incorrect score identity')
           }
-          const loop = createLoop(engine, [controls, observer], 0)
-          for (let i = 0; i < 15000 && !winner; i++) loop.advance(i * 50)
-          if (!winner || observer.error || observer.notificationError) throw Error('No clean decision')
-          const row = session.tour.current.matches.find(m => m.id === fixture.id)
-          if (winner !== row.winner.id) throw Error('Incorrect score identity')
           winners.push(winner)
           await session.resume()
         }
         return {
-          winners, phase: session.phase, saved: session.tour.save(),
+          winners, last: session.lastResult, phase: session.phase, saved: session.tour.save(),
           count: session.tour.events.reduce((sum, event) => sum + event.results.length, 0),
         }
       })
@@ -113,10 +141,11 @@ try {
       assert.equal(result.count, stop * 7)
       await page.reload()
       await page.waitForFunction(() => !!window.menuActions)
-      const next = await page.evaluate(async ({ saved, phase }) => {
+      const next = await page.evaluate(async ({ saved, phase, last }) => {
         const { openTournament } = await import('/src/tournament/index.ts')
         const session = window.session = openTournament(document.getElementById('app'), window.menuActions)
         if (session.phase !== phase || session.tour.save() !== saved) throw Error('Did not recover the final')
+        if (JSON.stringify(session.lastResult) !== JSON.stringify(last)) throw Error('Score lost on reload')
         if (phase === 'complete') return session.newSeason('Mina', Date.UTC(2028, 0, 1))
         return session.nextEvent()
       }, result)

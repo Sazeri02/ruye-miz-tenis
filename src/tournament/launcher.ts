@@ -1,5 +1,5 @@
 import { beginAppearance, tournamentModule, type PlayerMatch } from './module'
-import { advanceToPlayer, type OtherTable } from './player'
+import { advanceToPlayer, playerRoute, type OtherTable } from './player'
 import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
 
@@ -163,6 +163,23 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     },
     get tour() { return tour },
     get active() { return active },
+    /** Native player order for the most recent human result in this event, even after reload. */
+    get lastResult() {
+      if (!tour) return null
+      const route = playerRoute(tour.current, tour.playerId)
+      const row = route.slice().reverse().find(r => r.status === 'won' || r.status === 'lost')
+      if (!row) return null
+      const { match, nearIndex, scores } = row
+      const player = match.players[nearIndex]!
+      const opponent = row.opponents[0]
+      const wins = scores.filter(([a, b]) => a > b).length
+      return {
+        id: match.id, eventTitle: tour.current.event.name + ' · ' + match.round,
+        names: [player.name, opponent.name] as const,
+        ids: [player.id, opponent.id] as const,
+        winner: match.winner!.id, scores, games: [wins, scores.length - wins] as const,
+      }
+    },
     async start(name: string, startsAt = Date.now()) {
       idle()
       if (tour || loaded.status !== 'empty') throw new Error('Tournament slot occupied or unreadable')
