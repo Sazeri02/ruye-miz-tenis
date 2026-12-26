@@ -1,3 +1,4 @@
+import { summary } from './intervals.mjs'
 // Isolate a human return in the full release, with the original neutral
 // command from tests/engine/rally.cpp. Every attempt starts with a fresh reset.
 import assert from 'node:assert/strict'
@@ -48,4 +49,9 @@ function probe(seed, edge) {
 
 const trial = probe(0, 395)
 console.log(JSON.stringify(trial))
+if (process.argv.includes("--sweep")) {
+  const rows = []
+  for (let edge = trial.reply + 1; edge <= 650; ++edge) rows.push(probe(0, edge))
+  console.log(JSON.stringify(summary(rows)))
+}
 assert.ok(trial.hit && trial.hit <= 650, 'No human contact from tick 395 by tick 650')

@@ -369,3 +369,7 @@ A deliberate infinity at pilot field 24 slipped through `b6f0d0b`. Its relative 
 ### 1 · Replay the neutral human return through the release ABI
 
 The native assertion at tests/engine/rally.cpp:64 could identify a missed stroke without exposing which side moved. Run `node tests/qa/timing.mjs` after `npm run release`. On this main, the serve struck at tick 96, CPU replied at 286, bounce at 368 and a human swing at 395 contacted at 412 with a clean first surface. The held combination with opponent 3ec29360 had bounce 391 and no contact. Next measure the whole range of reachable releases.
+
+### 2 · Distinguish reachable input intervals from clean landings
+
+After `7eb63e3f`, one hit still said little about difficulty. Added `node tests/qa/timing.mjs --sweep`, replaying every edge from the tick after the first opponent strike through 650 from an independent reset. Main gave 364 trials, 301 misses, two own-half contacts, 51 clean and ten floor-first. Contact spanned 352–414 but only 354–404 landed cleanly. Next check how keyboard profiles alter these intervals.
