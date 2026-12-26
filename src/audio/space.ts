@@ -13,12 +13,21 @@ function* reflection(rate: number, seed: number): Generator<void, Float32Array> 
   let low = 0
   const pole = Math.exp(-8 / rate)
   const tone = 1 - Math.exp(-19900 / rate)
+  // Successive wall and seat reflections absorb high frequencies more
+  // quickly than the low body of the attack. The balance changes smoothly
+  // as propagation distance increases, at the device sample rate.
+  const shade = 1 - Math.exp(-2 * Math.PI * 980 / rate)
+  const damping = Math.exp(-6.5 / rate)
+  let body = 0
+  let clarity = 1
   const first = Math.round(0.033 * rate)
   let amplitude = 0.027 * Math.exp(-8 * first / rate) * Math.sqrt(48000 / rate)
   for (let i = first; i < data.length; i++) {
     if ((i & 4095) === 4095) yield
     low += (random() - low) * tone
-    data[i] = low * amplitude
+    body += (low - body) * shade
+    data[i] = (body + (low - body) * clarity) * amplitude
+    clarity *= damping
     amplitude *= pole
   }
   for (const t of [0.014, 0.022, 0.035, 0.051]) {

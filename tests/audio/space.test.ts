@@ -57,3 +57,26 @@ it('matches sustained response level across the four independent applause seeds'
     expect(channel.every(v => Math.abs(v) <= 1)).toBe(true)
   }
 })
+
+it('damps the bright part of the diffuse tail faster than the body of the hit', () => {
+  for (const rate of [24000, 44100, 48000, 96000]) {
+    for (const signal of renderSpace(rate).ir) {
+      function measure(start: number, end: number) {
+        const range = signal.subarray(Math.round(start * rate), Math.round(end * rate))
+        let body = 0, power = 0, treble = 0
+        const mix = 1 - Math.exp(-2 * Math.PI * 1300 / rate)
+        for (const sample of range) {
+          body += (sample - body) * mix
+          power += body * body
+          treble += (sample - body) ** 2
+        }
+        return { level: 10 * Math.log10(power / range.length), colour: 10 * Math.log10(treble / power) }
+      }
+      const early = measure(0.065, 0.12)
+      const late = measure(0.27, 0.38)
+      expect(early.colour - late.colour).toBeGreaterThan(3)
+      expect(early.level - late.level).toBeGreaterThan(12)
+      expect(early.level - late.level).toBeLessThan(22)
+    }
+  }
+})
