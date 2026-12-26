@@ -109,3 +109,15 @@
 .tt-career .session-editor td span { font-size:12px }
 .tt-career .session-editor th,.tt-career .session-editor td { width:22% }
 .tt-career .session-editor th:first-child { width:34% }
+.tt-career .session-editor :is(button,table) { scroll-margin-block:8px 66px }
+@media (max-height:700px) {
+  .tt-career:has(.session-editor) h1 { font-size:26px;margin:9px 0 0 }
+  .tt-career:has(.session-editor) h1 + .meta { display:none }
+  .tt-career:has(.session-editor) nav { margin-top:3px }
+  .tt-career .session-editor .step { margin:6px 0 }
+  .tt-career .session-editor .caption { margin:12px 0 4px }
+  .tt-career .session-editor :is(th,td) { padding-block:5px }
+  .tt-career .session-editor table { margin-top:4px }
+  .tt-career .session-editor .hint { margin-top:8px }
+  .tt-career .session-editor .actions { margin-top:14px }
+}

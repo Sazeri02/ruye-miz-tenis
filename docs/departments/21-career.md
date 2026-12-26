@@ -151,3 +151,9 @@ The production build and 33 career tests passed. An invalid second drill left bo
 The preview previously used the same green for a loss and a gain. Added signed deltas, distinct warning tones, intermediate energy values and a reason for fatigue and form changes. Swap order appears only for a different legal sequence and shows its final energy before activation.
 
 The production build and 34 career tests passed after correcting the energy path argument in the recursive preview. Across four starting energy levels, all legal plans satisfied match rating + fatigue + lost form = trained rating for all four skills. The 390×844 WebGL scene showed three amber −1 deltas at 74 energy, with a clear warning. Swapping drills removed the losses and increased the Power gain from +2 to +3. The hidden Swap control may still consume directional navigation. Next, test keyboard-only and gamepad-only interaction before and after toggling it.
+
+### Planning pass 4
+
+Reproduced directional focus getting stuck on Next drill for session 2. The arrow handler still considered a hidden Swap button. Filtered hidden ancestors, focused the first enabled control, and made Escape return without spending sessions. An early sticky footer obscured the fatigue warning at 360×640. Removed it and condensed the editor heading for shorter displays.
+
+The updated production keyboard test passed cancel via Escape and via button, swap, commit and reload. A browser hit test confirmed the fatigue warning receives input at its center and the rendered 360×640 arena showed all four rows plus both buttons. Synthetic controller navigation reached Cancel with Swap hidden, preserved both sessions and completed setup through launch. Next, verify rolling year-on-year ranking scenarios and make points at risk easy to see.

@@ -275,7 +275,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
         navActive()
       })
       section.append(editor)
-      editor.querySelector('button')?.focus({ preventScroll: true })
+      editor.querySelector<HTMLButtonElement>('button:enabled:not([hidden])')?.focus({ preventScroll: true })
       return
     }
     const info = node('div', '', 'meta')
@@ -304,7 +304,13 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   root.append(desk, summary)
   root.addEventListener('careerchange', afterMatch)
   render()
-  desk.oncancel = e => e.preventDefault()
+  desk.oncancel = e => {
+    e.preventDefault()
+    if (!planning) return
+    planning = false
+    render()
+    section.querySelector<HTMLElement>('button.plan')?.focus()
+  }
   const frame = bindNavigation(desk, summary)
   desk.showModal()
   navActive()
