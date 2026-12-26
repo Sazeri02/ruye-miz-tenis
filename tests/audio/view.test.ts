@@ -106,3 +106,39 @@ it('bounds distance colour and leaves a close strike clear', () => {
   expect(treble(0, 40)).toBeCloseTo(-1.36)
   expect(treble(-50, 60)).toBeCloseTo(-4.08)
 })
+
+it('projects both planted feet while scheduling a single landing', () => {
+  const court = new Court()
+  const camera = lens(0, 6)
+  court.listen(camera)
+  const players = [2, -2].map(z => ({ position: { x: 0, y: 0, z } }))
+  const heard: number[][] = []
+  for (let tick = 0; tick < 60; tick++) {
+    const state = { tick, players, phase: 'rally' } as Snapshot
+    if (tick === 1) court.event({ ...strike, tick, side: 1 }, state)
+    court.step(state, sound => heard.push(sound.feet ?? []))
+  }
+  expect(heard).toHaveLength(1)
+  expect(heard[0]).toHaveLength(2)
+  for (const i of [0, 1]) {
+    const projected = new Vector3(i ? 0.285 : -0.285, 0, 2).project(camera)
+    expect(heard[0][i]).toBeCloseTo(projected.x, 6)
+  }
+})
+
+it('keeps the stereo split-step energy at one landing across variants', async () => {
+  const { splitSoles } = await import('../../src/audio/mix')
+  const { synthesize } = await import('../../src/audio/synthesis')
+  const energy = (x: Float32Array) => x.reduce((s, v) => s + v * v, 0)
+  for (let i = 0; i < 5; i++) {
+    const a = synthesize('shoe', 3659 + i * 4232)
+    const b = synthesize('shoe', 3659 + (i + 2) % 5 * 4232)
+    const left = new Float32Array(a.length)
+    const right = new Float32Array(a.length)
+    splitSoles(a, b, -0.2, 0.2, left, right)
+    expect((energy(left) + energy(right)) / energy(a)).toBeCloseTo(1, 6)
+    const mono = left.map((v, j) => (v + right[j]) * Math.SQRT1_2)
+    expect(energy(mono) / energy(a)).toBeGreaterThan(0.87)
+    expect(energy(mono) / energy(a)).toBeLessThan(0.999)
+  }
+})

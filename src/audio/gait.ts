@@ -117,7 +117,7 @@ export class Gait {
       this.supportX = 0
       // First grounded tick after the 16-tick split flight. The V1
       // observer still cannot disambiguate stationary rejected takeoffs.
-      if (landed) return { speed: 1.5, lateral: 0, loaded: false, slip: 0, plant: true }
+      if (landed) return { speed: 1.5, lateral: 0, loaded: false, slip: 0, plant: true as const, halfWidth: this.halfWidth }
       return
     }
     if (!Number.isFinite(speed) || speed < 0.15 || speed > 10) {
@@ -151,6 +151,6 @@ export class Gait {
     const stop = Math.min(1, Math.max(0, -along / 14)) * Math.max(0, (speed - 0.55) / 1.45)
     const force = Math.min(1, Math.max(transfer, stop))
     const slip = force * force * (3 - 2 * force)
-    return { speed, lateral: this.supportX * this.halfWidth, plant: false, loaded: slip >= 0.5, slip }
+    return { speed, lateral: this.supportX * this.halfWidth, plant: false as const, loaded: slip >= 0.5, slip }
   }
 }

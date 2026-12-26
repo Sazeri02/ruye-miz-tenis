@@ -16,6 +16,7 @@ export interface Sound {
   hardness?: number
   edge?: number
   brush?: number
+  feet?: [number, number]
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -243,7 +244,13 @@ export class Court {
       const { speed, loaded, slip } = landing
       const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
       const { level, pan, room, trebleDb } = location(foot, this.view)
-      play({ cue: 'shoe', tick, room, trebleDb, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+      // Keep one logical landing and one scheduling timestamp for a
+      // simultaneous plant. Both feet can still occupy different angles.
+      const feet: Sound['feet'] = landing.plant ? [
+        location({ ...foot, x: p.x - landing.halfWidth }, this.view).pan,
+        location({ ...foot, x: p.x + landing.halfWidth }, this.view).pan,
+      ] : undefined
+      play({ cue: 'shoe', tick, room, trebleDb, feet, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         hardness: slip, gain: level * Math.min(0.176, speed * (0.03 + 0.013 * slip)) })
     }
   }

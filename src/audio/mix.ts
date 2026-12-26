@@ -12,6 +12,32 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
   return buffer
 }
 
+// Two decorrelated soles share one voice. Project each separately before
+// the direct path, and match the energy of the original centred landing.
+export function splitSoles(first: Float32Array, second: Float32Array, a: number, b: number,
+                           left: Float32Array, right: Float32Array) {
+  const u = (a + 1) * Math.PI / 4
+  const v = (b + 1) * Math.PI / 4
+  const l1 = Math.cos(u), r1 = Math.sin(u)
+  const l2 = Math.cos(v), r2 = Math.sin(v)
+  const delay = Math.round(0.006 * BANK_RATE)
+  let source = 0, total = 0
+  for (let i = 0; i < first.length; i++) {
+    const x = first[i]
+    const y = i >= delay ? second[i - delay] * 0.92 : 0
+    left[i] = x * l1 + y * l2
+    right[i] = x * r1 + y * r2
+    source += x * x
+    total += left[i] ** 2 + right[i] ** 2
+  }
+  if (!total) return
+  const scale = Math.sqrt(source / total)
+  for (let i = 0; i < first.length; i++) {
+    left[i] *= scale
+    right[i] *= scale
+  }
+}
+
 export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
                           background = false, initial: Partial<Record<Channel, number>> = {}) {
   let clock = new EventClock()
@@ -132,6 +158,17 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   // the modal frequencies in phase and avoids extra voices or a quantized
   // bank of static intermediate layers.
   function impactLayer(sound: Sound, variant: number) {
+    if (sound.cue === 'shoe' && sound.feet) {
+      const first = clip('shoe', false, variant).getChannelData(0)
+      const second = clip('shoe', false, (variant + 2) % 5).getChannelData(0)
+      const pair = ctx.createBuffer(2, first.length, BANK_RATE)
+      // Subtle stagger within a single estimated two-foot support tick.
+      // Vary which sole leads without moving the body or the overall cue.
+      const [a, b] = sound.feet
+      splitSoles(first, second, variant % 2 ? b : a, variant % 2 ? a : b,
+        pair.getChannelData(0), pair.getChannelData(1))
+      return pair
+    }
     const { cue, hard, hardness } = sound
     if (hardness === undefined || (cue !== 'racket' && cue !== 'table' && cue !== 'floor' && cue !== 'net' && cue !== 'shoe')) {
       return clip(cue, hard, variant)
@@ -182,7 +219,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     if (cue === 'applause') reactions.add(fader)
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
-    stereoPan.pan.value = pan
+    stereoPan.pan.value = sound.feet ? 0 : pan
     source.connect(fader)
     // Shape the direct path only. The venue impulse already includes
     // wall absorption, and the menu and audience bypass this stage.

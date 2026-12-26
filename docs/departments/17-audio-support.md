@@ -49,3 +49,18 @@ audio tests and the Vite drive route passed with seven physical cues,
 three shoes and one reaction. A centred split landing still gave a
 perfectly correlated attack from one foot. Next separate the two
 contact positions without doubling scheduled sources.
+
+## 5 · Split landing
+
+A split-step used to produce one centred mono attack. Project two
+contact points, combine separate sole seeds with a 6 ms source stagger,
+and normalize their energy within the same scheduled voice. The stagger
+is a sound design choice, not a measured difference in foot timing.
+In the browser A/B the first 12 ms correlation changed from 1.000 to
+0.884 while 120 ms RMS changed from −45.53 to −45.54 dBFS. Folding to
+mono cost 0.265 dB. All 52 audio checks and build passed. A production
+player-camera exchange had three shoe cues, two blade strikes, three
+bounces, one floor sound and one reaction without browser errors.
+The split uses pre-panned channels, so its downstream pan control reads
+zero. Next verify the combined release and compare hall decay across
+sample rates.
