@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { createModule, measureReceive } from '../../src/design'
+import { createModule, measureReceive, spinFamily } from '../../src/design'
 import type { Snapshot, StudioContext, StudioEvent, Vec3 } from '../../src/contracts'
 
 const event: StudioEvent = {
@@ -79,4 +79,34 @@ test('cancelled serves and missing snapshots cannot contaminate a subsequent fee
   emit('paddle', 0, 1.5)
   emit('table', 0, -1)
   expect(reading()?.topRadPerSec).toBe(-80)
+})
+
+test('reports contact, placement and measured sample count separately after a complete block', () => {
+  const { api, emit } = practice()
+  for (let i = 0; i < 10; i++) {
+    expect(api.read().practice!.receiveSplits).toBeNull()
+    emit('paddle', 1, -1.6)
+    emit('table', 1, 0.75, i < 5 ? 120 : i < 9 ? -110 : undefined)
+    if (i < 7) {
+      emit('paddle', 0, 1.5)
+      emit('table', 0, i < 3 ? -1 : -0.3)
+    } else emit('point', 1, 0.6)
+  }
+  const splits = api.read().practice!.receiveSplits!
+  expect(splits).toEqual([
+    { family: 'topspin', attempts: 5, landed: 5, targets: 3 },
+    { family: 'backspin', attempts: 4, landed: 2, targets: 0 },
+  ])
+  splits[0].targets = 500
+  expect(api.read().practice!.receiveSplits![0].targets).toBe(3)
+})
+
+test('spin bands compare rotation with speed, retaining slanted axes as mixed', () => {
+  for (const [x, y, expected] of [
+    [20, 25, 'light'], [100, 25, 'topspin'], [-130, 40, 'backspin'],
+    [20, -80, 'sidespin'], [-90, -95, 'mixed'],
+  ] as const) {
+    const reading = measureReceive(event, state({ x: 0, y: 3, z: 4 }, { x, y, z: 5 }))!
+    expect(spinFamily(reading)).toBe(expected)
+  }
 })

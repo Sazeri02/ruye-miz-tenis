@@ -1,4 +1,4 @@
-import type { ReceiveReading } from './reception'
+import { createReceiveSummary, type ReceiveReading } from './reception'
 import { createPlacementReview } from './placement'
 import { createReturnObserver, shortZoneM } from './return'
 import { TABLE, type Snapshot, type StudioEvent } from '../contracts'
@@ -50,6 +50,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   } | null = null
   const observer = createReturnObserver()
   const placement = createPlacementReview()
+  const received = createReceiveSummary()
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
   const target = () => practiceTarget(drill, results.length, hand, challenge)
 
@@ -80,6 +81,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       corners[zone.minX > 0 ? 'right' : 'left']++
       if (results.at(-1) === 'target') corners.changes++
     }
+    if (lastReceive) received.record(lastReceive, result)
     results.push(result)
     return result
   }
@@ -101,6 +103,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue,
+      receiveSplits: complete ? received.read() : null,
       lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },
     }

@@ -29,3 +29,37 @@ export function measureReceive(event: StudioEvent, state?: Snapshot): ReceiveRea
     sideRatio: TABLE.ballRadius * w.y / speedMps,
   }
 }
+
+export type SpinFamily = 'light' | 'topspin' | 'backspin' | 'sidespin' | 'mixed'
+export interface ReceiveSplit {
+  family: SpinFamily
+  attempts: number
+  landed: number
+  targets: number
+}
+
+/** Ratios are descriptive coaching bands. They never alter native contact. */
+export function spinFamily(reading: ReceiveReading): SpinFamily {
+  const top = Math.abs(reading.topRatio)
+  const side = Math.abs(reading.sideRatio)
+  if (Math.max(top, side) < 0.15) return 'light'
+  if (Math.min(top, side) >= Math.max(top, side) * 0.7) return 'mixed'
+  if (side > top) return 'sidespin'
+  return reading.topRatio > 0 ? 'topspin' : 'backspin'
+}
+
+export function createReceiveSummary() {
+  const splits = new Map<SpinFamily, ReceiveSplit>()
+  function record(reading: ReceiveReading, result: 'miss' | 'fault' | 'target' | 'outside') {
+    const family = spinFamily(reading)
+    const entry = splits.get(family) ?? { family, attempts: 0, landed: 0, targets: 0 }
+    entry.attempts++
+    if (result === 'target' || result === 'outside') entry.landed++
+    if (result === 'target') entry.targets++
+    splits.set(family, entry)
+  }
+  function read() {
+    return Array.from(splits.values(), entry => ({ ...entry }))
+  }
+  return { record, read }
+}

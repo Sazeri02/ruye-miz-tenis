@@ -211,3 +211,14 @@ second near bounce cannot replace the first. New tests verified retained
 All 56 tests and build passed. The 2,232-attempt integrated keyboard sweep
 produced a final receive reading for every trial with unchanged outcomes.
 Next, present a concise post-block breakdown without projecting spin during play.
+
+## Receive analysis 3 · Distinguish a miss from imprecise placement
+
+Last-attempt readings could not explain patterns across the block. Added a
+post-block split by measured rotation relative to speed. Count attempts,
+landed returns and targets separately. A ten-ball fixture with one missing
+snapshot reported five topspin and four backspin attempts. A Chromium WASM
+replay correctly ignored all mismatched event timestamps. On a consistent
+clock it reported ten measured topspin feeds and ten targets. All 58 tests
+and build passed. Next, test whether realistic openings support useful advice
+without drawing conclusions from one or two samples.
