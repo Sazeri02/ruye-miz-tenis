@@ -127,3 +127,22 @@ if (query.has('switch')) {
   draw();
   canvas.dataset.trace = JSON.stringify(trace);
 }
+
+// Match the host's frame order. A paused tick may repeat. A live tick may also
+// repeat between physics steps, so it must never implicitly reuse the image.
+if (query.has('pause')) {
+  const trace: ReturnType<typeof stack.stats>[] = [];
+  function submit(paused: boolean, dt: number) {
+    canvas.dataset.paused = String(paused);
+    stack.frame?.(pose, dt, 0);
+    stack.present();
+    trace.push(stack.stats());
+  }
+  submit(false, 0);
+  submit(true, .01);
+  for (let i = 0; i < 9; i++) submit(true, 0);
+  pose.tick++;
+  submit(true, 0);
+  submit(false, 0);
+  canvas.dataset.trace = JSON.stringify(trace);
+}

@@ -115,7 +115,7 @@ export class Optics {
 
   get accumulated() { return this.sequence.count; }
 
-  constructor(readonly samples: number, readonly temporal: boolean) {
+  constructor(readonly samples: number) {
     this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
     this.quad.frustumCulled = false;
   }
@@ -151,7 +151,7 @@ export class Optics {
 
   private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
     const { width, height } = this.image;
-    if (!this.temporal || stillId === undefined) {
+    if (stillId === undefined) {
       if (this.history) this.releaseHistory();
       this.bind(renderer, this.image);
       renderer.render(scene, camera);

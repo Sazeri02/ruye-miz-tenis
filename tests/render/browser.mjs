@@ -42,7 +42,7 @@ try {
     ['medium', 960, 540, ''], ['medium', 960, 540, 'renderDpr=1.5'], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
-    ['high', 640, 360, 'shot=end&switch'],
+    ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
     ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
@@ -86,6 +86,14 @@ try {
       assert.equal(report.accumulated, report.hdr ? 8 : 0);
       assert.equal(after.accumulated, after.hdr ? 1 : 0);
       assert.ok(after.triangles > 1000, 'Restored draw must contain court geometry');
+    }
+    if (params.includes('pause') && report.hdr) {
+      const trace = JSON.parse(await canvas.getAttribute('data-trace'));
+      assert.deepEqual(trace.map(t => t.accumulated), [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 1, 0]);
+      assert.equal(trace[10].calls, 4);
+      assert.ok(trace[10].triangles < 10);
+      assert.equal(trace[10].targetBytes - trace[0].targetBytes, 16 * width * height);
+      assert.deepEqual(trace[12], trace[0]);
     }
     if (params.includes('switch')) {
       const trace = JSON.parse(await canvas.getAttribute('data-trace'));

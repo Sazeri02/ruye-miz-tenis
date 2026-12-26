@@ -114,3 +114,14 @@ it('limits display exposure overrides to two stops either side of the rig', () =
   for (const value of ['', '-2.1', '2.1', 'Infinity', 'wrong'])
     expect(requestedEV('?renderEV=' + value)).toBeUndefined();
 });
+
+it('uses spare memory for pause AA only on high, without reserving it during play', () => {
+  const p = settings({ tier: 'high' });
+  expect(p.pausedAA).toBe(true);
+  expect(p.temporal).toBe(false);
+  expect(settings({ tier: 'high', pausedAA: false }).pausedAA).toBe(false);
+  expect(settings({ tier: 'medium' }).pausedAA).toBe(false);
+  const v = viewport(1920, 1080, 1, 8192, p, 4);
+  expect(v.bufferWidth).toBe(1920);
+  expect(targetBytes(v.bufferWidth, v.bufferHeight, 4, true, true)).toBeGreaterThan(p.targetBytes);
+});

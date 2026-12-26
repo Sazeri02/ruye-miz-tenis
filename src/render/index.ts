@@ -53,6 +53,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let fallback: RenderFallback = null;
   let calls = 0, triangles = 0;
   let exposure = original.exposure;
+  let pausedTick: number | undefined;
   function capabilities() {
     const gl = renderer.getContext() as WebGL2RenderingContext;
     const limit = Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
@@ -108,12 +109,26 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
     }
     const needsHDR = !fallback && requested;
-    if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
+    if (!needsHDR || optics?.samples !== samples) {
       optics?.dispose();
-      optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
+      optics = needsHDR ? new Optics(samples) : undefined;
     }
     if (profile.glare === 0 && previous.glare > 0) optics?.releaseGlare();
     if (size) resize(...size);
+  }
+
+  // A repeated tick while a match is running does not imply a static scene.
+  // Require both the host pause signal and the paused simulation's zero delta.
+  const frame: NonNullable<StudioModule['frame']> = (state, dt) => {
+    pausedTick = dt === 0 && canvas.dataset.paused === 'true' ? state.tick : undefined;
+  };
+
+  function captureId(samples: number, stillId?: StillId) {
+    if (stillId !== undefined) return profile.temporal ? stillId : undefined;
+    if (!profile.pausedAA || pausedTick === undefined || canvas.dataset.paused !== 'true') return;
+    // Never reduce live resolution or exceed the budget to accumulate a pause.
+    const bytes = targetBytes(canvas.width, canvas.height, samples, profile.glare > 0, true);
+    return bytes <= profile.targetBytes ? 'pause-' + pausedTick : undefined;
   }
 
   function present(stillId?: StillId) {
@@ -131,7 +146,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     try {
       if (optics) {
         try {
-          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, stillId);
+          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, captureId(optics.samples, stillId));
         } catch (error) {
           if (!(error instanceof IncompleteTarget)) throw error;
           optics.dispose();
@@ -200,5 +215,5 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   reports.set(canvas, stats);
   canvas.addEventListener('webglcontextlost', lost);
   canvas.addEventListener('webglcontextrestored', restore);
-  return { resize, configure, present, stats, dispose };
+  return { frame, resize, configure, present, stats, dispose };
 }

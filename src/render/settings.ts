@@ -20,6 +20,8 @@ export interface RenderOptions {
   smoothing?: number;
   /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
   temporal?: boolean;
+  /** Converge on paused matches only when spare attachment space is available. */
+  pausedAA?: boolean;
 }
 
 const presets = {
@@ -62,6 +64,7 @@ export function settings(options: RenderOptions) {
     shadows: options.shadows ?? defaults.shadows,
     samples: options.samples ?? defaults.samples,
     temporal: options.temporal ?? false,
+    pausedAA: options.pausedAA ?? tier === 'high',
     smoothing: bounded(options.smoothing, tier === 'high' ? .65 : 0, 0, 1),
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };
