@@ -17,6 +17,7 @@ const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.g
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
 const stack = createModule(ctx, {
+  targetMiB: query.has('limited') ? 14 : undefined,
   tier: query.has('render') ? undefined : tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
 });
 
@@ -154,4 +155,13 @@ if (query.has('pause')) {
   submit(true, 0);
   submit(false, 0);
   canvas.dataset.trace = JSON.stringify(trace);
+}
+
+if (query.has('limited')) {
+  canvas.dataset.paused = 'true';
+  stack.frame?.(pose, 0, 0);
+  stack.present();
+  const first = stack.stats();
+  stack.present();
+  canvas.dataset.limited = JSON.stringify([first, stack.stats()]);
 }

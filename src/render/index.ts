@@ -123,12 +123,10 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     pausedTick = dt === 0 && canvas.dataset.paused === 'true' ? state.tick : undefined;
   };
 
-  function captureId(samples: number, stillId?: StillId) {
+  function captureId(stillId?: StillId) {
     if (stillId !== undefined) return profile.temporal ? stillId : undefined;
     if (!profile.pausedAA || pausedTick === undefined || canvas.dataset.paused !== 'true') return;
-    // Never reduce live resolution or exceed the budget to accumulate a pause.
-    const bytes = targetBytes(canvas.width, canvas.height, samples, profile.glare > 0, true);
-    return bytes <= profile.targetBytes ? 'pause-' + pausedTick : undefined;
+    return 'pause-' + pausedTick;
   }
 
   function present(stillId?: StillId) {
@@ -146,7 +144,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     try {
       if (optics) {
         try {
-          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, captureId(optics.samples, stillId));
+          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, captureId(stillId), profile.targetBytes);
         } catch (error) {
           if (!(error instanceof IncompleteTarget)) throw error;
           optics.dispose();

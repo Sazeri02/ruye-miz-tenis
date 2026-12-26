@@ -3,6 +3,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
+import { targetBytes } from './settings';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -116,7 +117,7 @@ export class Optics {
   private history?: WebGLRenderTarget;
   private next?: WebGLRenderTarget;
 
-  get accumulated() { return this.sequence.count; }
+  get accumulated() { return this.history ? this.sequence.count : 0; }
 
   constructor(readonly samples: number) {
     this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
@@ -153,13 +154,22 @@ export class Optics {
     this.validated.set(target, { width: target.width, height: target.height });
   }
 
-  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean) {
     const { width, height } = this.image;
     if (stillId === undefined) {
-      if (this.history) this.releaseHistory();
+      if (this.history || this.sequence.count) this.releaseHistory();
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
+      return this.image;
+    }
+    if (!accumulate) {
+      if (this.history) this.releaseHistory();
+      this.sequence.sample(camera, stillId, width, height, () => {
+        this.haloExposure = undefined;
+        this.bind(renderer, this.image);
+        renderer.render(scene, camera);
+      }, false);
       return this.image;
     }
     this.history ??= this.a.clone();
@@ -180,11 +190,12 @@ export class Optics {
     return this.history;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId?: StillId) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId: StillId | undefined, budget: number) {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
-      const source = this.capture(renderer, scene, camera, stillId);
+      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
+      const source = this.capture(renderer, scene, camera, stillId, fits);
       if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
@@ -201,7 +212,7 @@ export class Optics {
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
-      this.display.uniforms.smoothing!.value = this.sequence.count ? 0 : smoothing;
+      this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;
       this.draw(renderer, this.display, source, null);
     } finally {
       renderer.setRenderTarget(null);

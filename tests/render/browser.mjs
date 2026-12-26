@@ -44,7 +44,7 @@ try {
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
-    ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'shot=broadside'],
+    ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
     ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
     ['high', 640, 360, 'shot=broadside&fault=incomplete-target'],
   ]) {
@@ -109,10 +109,20 @@ try {
       assert.equal(direct.width, 480);
     }
     const png = await page.screenshot();
+    if (params.includes('limited') && report.hdr && report.samples === 4) {
+      const [first, next] = JSON.parse(await canvas.getAttribute('data-limited'));
+      assert.equal(first.calls, report.calls);
+      assert.equal(first.width, width);
+      assert.equal(first.targetBytes, report.targetBytes);
+      assert.equal(next.accumulated, 0);
+      assert.equal(next.calls, 1);
+      assert.equal(next.targetBytes, report.targetBytes);
+      assert.ok(png.toString('base64') === comparisons[1], 'Centred hold must match the original live image');
+    }
     if (params.includes('reuse') && report.hdr) {
       const trace = JSON.parse(await canvas.getAttribute('data-reuse'));
       assert.deepEqual(trace.slice(1), [1, 4, 1, 1, 4, 1]);
-      assert.equal(png.toString('base64'), comparisons[2], 'Cached and fresh glare must be identical');
+      assert.ok(png.toString('base64') === comparisons[2], 'Cached and fresh glare must be identical');
     }
     if (params.includes('compare') && report.hdr) comparisons.push(png.toString('base64'));
     const metrics = await page.evaluate(async ({ data, ballX, ballY }) => {
