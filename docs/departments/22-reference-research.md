@@ -236,3 +236,14 @@ lateral excursions were 0.421 and 0.400 m. Depth excursions were just 0.037
 and 0.029 m. The reviewed shot shows a retreat without a measured distance.
 Next, check rarity across independent matches and avoid counting overlapping
 windows as independent evidence.
+
+## Exchange comparison 05 · Match weighting and browser check
+
+Added match identity checks, a duplicate trace rejection and one-best-window
+statistics per match. All five comparison tests pass. The 24 independent
+seed/skill combinations each contributed at least one window, and median
+best expansion was 63.54 ms. The browser fixture measured 47 live frames
+with actual skinned meshes. Full silhouettes were larger than the root-based
+estimate by several percentage points. See the comparison report for the
+sample selection and revisions. Next, repeat against merged modules and
+validate the effect of purposeful depth changes on recovery cadence.

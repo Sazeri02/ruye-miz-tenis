@@ -158,3 +158,5 @@ plane. This implies about 2.94 px per 40 mm ball at that depth. Perspective
 changes with depth and a diagonal view invalidates the scale. A `thin` value
 of 1 flags a footprint occupying only a single row or column. Such a dot
 provides especially weak evidence. No contour can establish its spin.
+
+[Compare integrated native matches and camera measurements](comparison.md) when the gameplay dependencies are available.

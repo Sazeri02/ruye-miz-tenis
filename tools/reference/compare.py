@@ -11,10 +11,19 @@ import numpy as np
 from scenario import HZ, OBSERVATIONS
 
 
-def read(path):
+def read(path, seen):
+    run = None
     last_serve = previous = -1
     with path.open(newline="") as stream:
         for row in csv.DictReader(stream):
+            key = int(row["seed"]), int(row["level"])
+            if run is None:
+                if key in seen:
+                    raise ValueError("Duplicate seed and skill")
+                seen.add(key)
+                run = key
+            if key != run or not 0 <= key[0] <= 2**32 - 1 or key[1] not in range(3):
+                raise ValueError("Invalid or mixed match identity")
             hit = {name: int(row[name]) for name in ("serve_tick", "hit_tick", "side")}
             serve, tick, side = hit["serve_tick"], hit["hit_tick"], hit["side"]
             if not (last_serve <= serve < tick and previous < tick and side in (0, 1)):
@@ -61,8 +70,11 @@ def compare(paths):
     slack = []
     movement = {key: [] for key in ("x0", "z0", "x1", "z1")}
     total = 0
+    runs = set()
+    best = []
     for path in paths:
-        for _, events in groupby(read(path), key=lambda r: r["serve_tick"]):
+        start_index = len(slack)
+        for _, events in groupby(read(path, runs), key=lambda r: r["serve_tick"]):
             rally = list(events)
             total += len(rally)
             for start in range(1, len(rally) - len(bounds) + 1):
@@ -78,7 +90,12 @@ def compare(paths):
             for a, b in pairwise(rally[1:]):
                 if a["side"] != b["side"]:
                     gaps.append(b["hit_tick"] - a["hit_tick"])
+        if len(slack) > start_index:
+            best.append(min(slack[start_index:]))
     return {
+        "matches_with_windows": len(best),
+        "matches_with_fit": best.count(0),
+        "match_best_ms_p05_p50_p95": percentiles(best),
         "matches": len(paths),
         "root_excursion_m_p05_p50_p95": {
             k: percentiles(v) for k, v in movement.items()

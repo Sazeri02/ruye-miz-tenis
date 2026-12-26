@@ -42,3 +42,47 @@ from the preceding event to the current event, inclusive, across every tick.
 Four-stroke windows pool only the last three intervals. Values describe
 positional range, not distance travelled or which foot was planted. X means
 cross-court, Z means depth at both ends. Screen side depends on camera choice.
+
+Each file must have a unique seed and skill pair within one run. To limit the
+influence of matches with long exchanges, the program also reports the best
+alignment per match and counts matches with at least one eligible window.
+
+## Integrated snapshot results
+
+The following figures are from separate departments staged together in a
+temporary checkout. The revisions tested were engine 879b147, AI 89c5e1c,
+biomechanics eafbaf2, ball f211bfe, paddle ee23263, rules c8f9f24 and contracts
+48e0af8. We used seeds 1 through 8 for each skill and the program above.
+These are properties of this build and these opponents.
+
+* All 24 matches produced eligible windows. Of 5,252 paddle events, 2,252
+  alternating gaps met the comparison rule. The 5th, 50th and 95th percentiles
+  were 87, 111 and 121 ticks (363, 463 and 504 ms rounded).
+* No match had a common offset covering all four reported phases. The best
+  of the 274 overlapping sequences required 56.25 ms of expansion at each end.
+  Taking just the best in each match gave a median of 63.54 ms. The reviewed
+  exchange begins with a longer gap than many of these simulated strokes.
+* Median X excursions were 0.421 m and 0.400 m for the two players. Median Z
+  excursions were 0.037 m and 0.029 m. Even the 95th percentile Z excursions
+  were only 0.061 m and 0.050 m. For movement and AI review, try a deliberate
+  deep defensive return and check whether the retreat, plant and recovery
+  can occur. The source provides no numerical target for this distance.
+
+## Browser measurement cross-check
+
+A temporary Vite fixture fed the elite seed-1 native trace to animation
+04511f6, characters 16f066b and broadcast fa3865e with the architecture
+calibration table, paddle geometry and fallback lights from 48e0af8.
+It used a 60 Hz pose update and sampled 80 frames at nominal 25 Hz from tick
+63,990, rounded to nearby presentation frames. We inspected the Chromium
+WebGL rendering and compared projected skinned vertices against a 640 × 360
+depth-tested object mask. This bypassed the WebAssembly bridge and final arena.
+
+Only 47 samples were live sideline shots. For those frames median visible
+height was 31.94% and 32.78% respectively, above the rough 25–30% estimate.
+The two athletes' median ground-root to head-joint-plus-14-cm projections
+were 27.36% and 27.57%. The nearest shoe extends below the root's screen
+position. Projected mesh bounds differed from the mask by under 1 px in
+vertical extent. Compare equivalent landmarks before changing the lens.
+The ball covered 4–9 mask pixels per frame. A mask establishes geometric
+coverage only. Lighting, background contrast and motion blur affect visibility.

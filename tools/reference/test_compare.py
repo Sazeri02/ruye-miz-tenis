@@ -9,14 +9,25 @@ from test_reference import run_cli
 
 
 class ExchangeTest(unittest.TestCase):
-    def trace(self, rows):
+    def trace(self, rows, seed=1):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         path = Path(tmp.name) / "match.csv"
         with path.open("w") as stream:
             writer = csv.writer(stream)
             writer.writerow(
-                ["serve_tick", "hit_tick", "side", "speed_m_s", "x0", "z0", "x1", "z1"]
+                [
+                    "seed",
+                    "level",
+                    "serve_tick",
+                    "hit_tick",
+                    "side",
+                    "speed_m_s",
+                    "x0",
+                    "z0",
+                    "x1",
+                    "z1",
+                ]
                 + [
                     key + suffix
                     for key in ("x0", "z0", "x1", "z1")
@@ -26,6 +37,8 @@ class ExchangeTest(unittest.TestCase):
             for serve, tick, side in rows:
                 writer.writerow(
                     [
+                        seed,
+                        2,
                         serve,
                         tick,
                         side,
@@ -57,7 +70,7 @@ class ExchangeTest(unittest.TestCase):
                 (900, 1100, 0),
             ]
         )
-        path2 = self.trace([(1, 5, 1), (1, 220, 0), (1, 340, 1)])
+        path2 = self.trace([(1, 5, 1), (1, 220, 0), (1, 340, 1)], seed=2)
         out = json.loads(run_cli("compare.py", path, path2))
         self.assertEqual(out["contacts"], 9)
         self.assertEqual(out["alternating_gaps"], 3)
@@ -93,6 +106,16 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(movement["z0"], [0.1, 0.1, 0.1])
         self.assertEqual(movement["z1"], [0.5, 0.5, 0.5])
         self.assertEqual(movement["x0"], [0, 0, 0])
+
+    def test_match_identity(self):
+        p = self.trace([(2, 10, 0), (2, 200, 1), (2, 363, 0), (2, 464, 1), (2, 579, 0)])
+        q = self.trace([(1, 2, 0)], seed=2)
+        out = compare([p, q])
+        self.assertEqual(out["matches"], 2)
+        self.assertEqual(out["matches_with_windows"], 1)
+        self.assertEqual(out["matches_with_fit"], 1)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            compare([p, q, p])
 
     def test_bad_order(self):
         for rows in [[(2, 8, 1), (2, 7, 0)], [(2, 8, 1), (5, 10, 0)], []]:

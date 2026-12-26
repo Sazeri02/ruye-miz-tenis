@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
     engine::Components world;
     engine::initialize(s, world, seed);
     ai::Opponent pilot(seed * 881, ai::Skill(level), 0);
-    std::puts("serve_tick,hit_tick,side,speed_m_s,x0,z0,x1,z1,x0_min,x0_max,z0_min,z0_max,x1_min,x1_max,z1_min,z1_max");
+    std::puts("seed,level,serve_tick,hit_tick,side,speed_m_s,x0,z0,x1,z1,x0_min,x0_max,z0_min,z0_max,x1_min,x1_max,z1_min,z1_max");
     unsigned serve = 0;
     Extent spans[4]{};
     auto reset = [&] {
@@ -59,8 +59,8 @@ int main(int argc, char** argv) {
             if (e.kind != Kind::paddle) continue;
             const auto& a = s.players[0].position;
             const auto& b = s.players[1].position;
-            std::printf("%u,%u,%d,%.8g,%.8g,%.8g,%.8g,%.8g",
-                        serve, s.tick, e.side, e.speed, a.x, a.z, b.x, b.z);
+            std::printf("%u,%u,%u,%u,%d,%.8g,%.8g,%.8g,%.8g,%.8g",
+                        seed, level, serve, s.tick, e.side, e.speed, a.x, a.z, b.x, b.z);
             for (auto span : spans) std::printf(",%.8g,%.8g", span.lo, span.hi);
             std::putchar('\n');
             reset();
