@@ -292,3 +292,29 @@ Wasm matched the earliest and latest starts from brute-force enumeration.
 The midpoint spacings 0.68, 0.42, 0.48 s allow first-stroke times in
 [0.48, 0.56] s. Next, construct simulated three-leg sequences that also
 share their physical contact positions.
+
+## Timing 3 · feasible connected returns
+
+Independently resetting every leg to 1.05 m would teleport the ball.
+`calibration::simulate` now carries the simulated centre from one leg
+into the next and applies a prescribed outbound velocity and spin at the
+receiver plane. These assumed impulses are outside the paddle solver.
+
+For each depth, a local search considered longitudinal speed 5–20 m/s
+by 1, vertical speed −1.25–3.50 m/s by 0.25 and transverse spin −400 to
+800 rad/s by 100 relative to the direction of travel. It selected the
+clean return closest in time to each successive midpoint, requiring
+receiver height 0.85–1.25 m. X was held at zero. The selected numeric
+cases are in `tests/returns.hpp`.
+
+| Assumed depth at each end | Maximum deviation from midpoint | Shared start interval |
+| --- | --- | --- |
+| 1.60 m | 0.978 ms | 0.4800–0.5590 s |
+| 1.80 m | 1.473 ms | 0.4815–0.5600 s |
+| 2.00 m | 1.675 ms | 0.4817–0.5600 s |
+
+Native and Wasm both accepted the three distinct simulated series and
+rejected a miss and a late final stroke. The midpoint errors measure
+fit to assumed summary targets. They do not imply millisecond accuracy
+in 40 ms source frames. A physically reachable racket pose is unverified.
+Next, measure which hypotheses a calibrated camera can distinguish.

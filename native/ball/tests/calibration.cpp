@@ -1,5 +1,6 @@
 #include "ball/calibration/pass.hpp"
 #include "ball/calibration/timing.hpp"
+#include "returns.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -47,6 +48,33 @@ void timing() {
     std::printf("Consistent integer-frame sequences %d of %d\n",possible,total);
 }
 
+void linkedReturns() {
+    constexpr double targets[]{.68,.42,.48};
+    for (const auto& example : returns::examples) {
+        const Vector start{0,1.05,example.depth};
+        const auto series = simulate(start,example.strokes,windows,240);
+        assert(series.completed==3 && series.alignment.result==Match::possible);
+        double peak = 0;
+        for (std::size_t i=0;i<3;++i) {
+            const auto& p = series.legs[i];
+            assert(p.receiver.position.y>=.85 && p.receiver.position.y<=1.25);
+            assert(p.bounce.centre.z*p.receiver.position.z>0);
+            peak = std::max(peak,std::abs(p.seconds-targets[i]));
+        }
+        assert(peak < .002);
+        std::printf("Depth %.2f m, max midpoint error %.3f ms, start [%.6f,%.6f] s\n",
+                    example.depth,peak*1000,series.alignment.first.earliest,
+                    series.alignment.first.latest);
+
+        auto miss = example.strokes;
+        miss[1].velocity = {0,-10,1};
+        assert(simulate(start,miss,windows,240).completed==1);
+        auto late = windows;
+        late[3] = {2.5,2.6};
+        assert(simulate(start,example.strokes,late,240).alignment.result==Match::incompatible);
+    }
+}
+
 void planeCrossing() {
     Model vacuum{};
     vacuum.air.density = 0;
@@ -82,6 +110,7 @@ void exclusions() {
 
 int main() {
     timing();
+    linkedReturns();
     planeCrossing();
     exclusions();
 }
