@@ -287,18 +287,19 @@ export class PlayerRig {
     // Make space ahead of the sternum when the grip crosses the
     // body on a close backhand or cut. Face the loaded shoulder
     // toward the table and carry weight back over the stance.
-    const acrossBody = Math.max(0, Math.min(1, (direction * (player.position.x - player.paddle.x) + 0.01) / 0.32))
-    const short = Math.max(0, Math.min(1, (0.47 - depthGap) / 0.42))
-    const cross = action.stroke === 'serve' ? 0 :
-      acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
+    const lane = direction * (player.position.x - player.paddle.x)
+    const acrossBody = Math.max(0, Math.min(1, (lane + 0.16) / 0.47))
+    const short = Math.max(0, Math.min(1, (0.6 - depthGap) / 0.55))
+    const space = acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
+    const cross = action.stroke === 'serve' ? 0 : space
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.16 * cross
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * cross
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.185 * cross,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * cross,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
