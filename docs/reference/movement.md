@@ -109,3 +109,19 @@ respectively. There were six detected swing starts for each foot.
 Both flags were active in 11 samples. A flag can start before the ankle
 leaves its rest height. Check geometric clearance separately. A fixed
 ankle joint alone does not establish a fixed shoe sole or weight transfer.
+
+## Ankle clearance and stance
+
+Measure ankle height relative to each foot's median height while marked
+planted. The 5 mm threshold separates clearly raised samples from tiny
+departures near the beginning or end of a swing. If either foot has no
+planted samples, the result is unknown. Signed stance is right minus left
+ankle X with the sign reversed for the far player. Negative values indicate
+reversal of the feet's lateral order relative to the table.
+
+Of the 90 updates, six showed both ankles more than 5 mm above their
+respective rest heights. The near player's stance ranged from 0.406 to
+0.826 m with no reversal of lateral order. The staged animation shows a
+shuffle. This diagonal input did not reproduce the reviewed crossover.
+Test separate crossover animation on large side changes, keeping short
+close-table steps distinct. Ankle position cannot establish sole clearance.

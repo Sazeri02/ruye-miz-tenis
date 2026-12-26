@@ -5,6 +5,7 @@ import json
 from itertools import pairwise
 from math import dist
 from pathlib import Path
+from statistics import median
 
 from compare import live_bounds, minimum_slack, same_side_pairs
 from scenario import HZ
@@ -84,7 +85,11 @@ def footwork(frames, side):
     """Report animated ankle displacement between samples marked as planted."""
     poses = [f["players"][side] for f in frames]
     paths = []
+    rests = []
     for i in (0, 1):
+        resting = [p["feet"][i][1] for p in poses if not p["swinging"][i]]
+        if resting:
+            rests.append(median(resting))
         planted = [
             1000 * dist(a["feet"][i], b["feet"][i])
             for a, b in pairwise(poses)
@@ -101,11 +106,23 @@ def footwork(frames, side):
             }
         )
     x, _, z = zip(*(p["root"] for p in poses), strict=True)
+    # The far player faces the opposite way in court coordinates.
+    widths = [
+        (p["feet"][1][0] - p["feet"][0][0]) * (1 if side == 0 else -1) for p in poses
+    ]
+    lifted = None
+    if len(rests) == 2:
+        lifted = sum(
+            all(ankle[1] - y > 0.005 for ankle, y in zip(p["feet"], rests, strict=True))
+            for p in poses
+        )
     return {
         "root_range_xz_m": [max(x) - min(x), max(z) - min(z)],
         "hip_min_m": min(p["hipHeight"] for p in poses),
         "feet": paths,
         "both_swing_samples": sum(all(p["swinging"]) for p in poses),
+        "both_ankles_raised_over_5mm_samples": lifted,
+        "signed_stance_min_max_m": [min(widths), max(widths)],
     }
 
 

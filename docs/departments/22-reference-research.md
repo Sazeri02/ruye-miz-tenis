@@ -385,3 +385,12 @@ keyboard root spanned 1.158 m laterally and 1.947 m in depth. The camera
 widened from 31.50% to 27.03% table coverage. Each ankle stayed within
 0.01 mm between samples marked planted. Both feet had active swing flags
 in 11 of 90 samples. Next, inspect actual clearance and foot order.
+
+## Movement 05 · Validate ankle clearance independently
+
+Added a rest-relative clearance and signed stance calculation. Seven
+focused pose tests pass. Of 90 updates, six had both ankles raised by
+more than 5 mm. Stance ranged from 0.406 to 0.826 m without a crossover.
+During visual review a dark triangle hid the far player's shoes at
+ticks 364 and 393. The production route reproduced it. Next, isolate
+the arena geometry and automate detection on real captures.
