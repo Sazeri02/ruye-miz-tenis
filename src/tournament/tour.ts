@@ -112,8 +112,10 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
       }
       if (!replace && canonical && data !== canonical && !extendsHistory(canonical, data)) return 'conflict'
       if (previous !== data) {
-        storage.setItem(key, data)
         unconfirmed = data
+        // A storage wrapper may throw after the underlying write. The same
+        // readback distinguishes that case from quota failure or interference.
+        try { storage.setItem(key, data) } catch { /* verify below */ }
         const observed = storage.getItem(key)
         unconfirmed = undefined
         if (observed !== data) return observed === previous ? 'unavailable' : 'conflict'

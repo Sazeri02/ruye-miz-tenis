@@ -16,7 +16,8 @@ try {
   page.setDefaultTimeout(90_000)
   const key = 'rmt.tournament.v1'
   const unconfirmed = process.argv.includes('--unconfirmed')
-  await page.addInitScript(({ key, unconfirmed }) => {
+  const committed = process.argv.includes('--committed')
+  await page.addInitScript(({ key, unconfirmed, committed }) => {
     const write = Storage.prototype.setItem
     const read = Storage.prototype.getItem
     let miss = false
@@ -30,12 +31,16 @@ try {
     window.attempts = 0
     Storage.prototype.setItem = function (name, value) {
       if (name === key && ++window.attempts === 1) {
+        if (committed) {
+          write.call(this, name, value)
+          throw Error('Post-write listener failed')
+        }
         if (!unconfirmed) return
         miss = true
       }
       write.call(this, name, value)
     }
-  }, { key, unconfirmed })
+  }, { key, unconfirmed, committed })
   const button = name => page.getByRole('button', { name, exact: true })
   const saved = () => page.evaluate(key => localStorage.getItem(key), key)
   const menu = async () => {
@@ -47,18 +52,23 @@ try {
   await menu()
   await button('Start circuit').click()
   await page.waitForFunction(() => window.attempts > 0)
-  assert.equal(await button('Retry save').count(), 1)
   const previous = await saved()
-  if (unconfirmed) assert.deepEqual(JSON.parse(previous).events, [[]])
-  else assert.equal(previous, null)
-  assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
-  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'unsaved.png' })
-  await button('Retry save').click()
-  await button('Resume circuit').waitFor()
+  if (committed) {
+    await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
+    assert.equal(await button('Retry save').count(), 0)
+  } else {
+    assert.equal(await button('Retry save').count(), 1)
+    if (unconfirmed) assert.deepEqual(JSON.parse(previous).events, [[]])
+    else assert.equal(previous, null)
+    assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'unsaved.png' })
+    await button('Retry save').click()
+    await button('Resume circuit').waitFor()
+  }
   const checkpoint = await saved()
   assert.deepEqual(JSON.parse(checkpoint).events, [[]])
-  if (unconfirmed) assert.equal(previous, checkpoint)
-  assert.equal(await page.evaluate(() => window.attempts), unconfirmed ? 1 : 2)
+  if (previous) assert.equal(previous, checkpoint)
+  assert.equal(await page.evaluate(() => window.attempts), unconfirmed || committed ? 1 : 2)
   await page.reload()
   await menu()
   await button('Resume circuit').click()
@@ -66,7 +76,7 @@ try {
   assert.equal(await saved(), checkpoint)
   assert.equal(await page.evaluate(() => window.attempts), 0)
   assert.deepEqual(errors, [])
-  console.log(unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'guarded retry and native reload passed')
+  console.log(committed ? 'Post-write error' : unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'verified save and reload passed')
 } finally {
   await browser?.close()
   await server.close()

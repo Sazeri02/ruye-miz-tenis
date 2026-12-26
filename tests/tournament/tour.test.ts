@@ -192,3 +192,23 @@ test('an unreadable write acknowledgement retries the same bytes without a dupli
   expect(slot.write(tour)).toBe('conflict')
   expect(writes).toBe(2)
 })
+
+test('a storage adapter reporting an error after commit can prove success by exact readback', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let writes = 0
+  const slot = tourSlot({
+    getItem: () => raw,
+    setItem(_key, data) {
+      writes++
+      raw = data
+      throw Error('Post-write observer failed')
+    },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('saved')
+  expect(slot.write(tour)).toBe('saved')
+  expect(raw).toBe(tour.save())
+  expect(writes).toBe(1)
+  expect(slot.awaitingConfirmation).toBe(false)
+})
