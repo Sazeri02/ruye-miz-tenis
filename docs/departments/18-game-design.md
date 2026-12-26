@@ -447,3 +447,13 @@ Over 301 overlapping windows per hand, this strategy earned paired
 passes 49 times starting left and 51 starting right. A fixed block earned
 none. 84 tests and build passed. Next, prevent repeated unanswered serves
 from leaving the player without practice feedback.
+
+## Practice calibration 4 · Explain a point without a feed
+
+Winning with a short serve left the target unchanged without explaining
+why. A measured serve with no legal reply now explains that the target
+remains live. A repeated unanswered short delivery suggests a deeper
+serve to start the rally. Lets and opposing service faults do not qualify.
+Two regression tests initially failed, then all 86 tests and build passed.
+Verified the practice and match hooks together on 1,728 keyboard openings.
+Next, test the practice session at the page entry point after a restart.

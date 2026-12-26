@@ -13,6 +13,7 @@ try {
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
   const coach = createModule({ root: {} })
+  const practice = createModule({ root: {} })
   const ready = { phase: 'ready', server: 0 }
   const idle = commandFor(new PlayerInput().sample(0), ready)
 
@@ -46,6 +47,7 @@ try {
     assert.ok(serve.serve && !serve.swing)
     game._tt_reset(seed)
     coach.configure({})
+    practice.configure({}, 'switch')
     let bounce = null, contact = false, returned = false
     for (let tick = 1; tick <= 1200; tick++) {
       const c = tick === 1 ? serve : idle
@@ -54,6 +56,7 @@ try {
       assert.equal(state.tick, tick)
       for (const event of events) {
         coach.event(event, state)
+        practice.event(event, state)
         if (event.kind === 'let') return { kind: 'let' }
         if (event.kind === 'paddle' && event.side === 1 && bounce !== null) contact = true
         if (event.kind === 'table') {
@@ -67,6 +70,12 @@ try {
           const band = bounce <= 0.68 ? 'close' : 'beyond'
           const report = coach.read().match.servicePatterns.serving
           assert.deepEqual(report[band], { played: 1, returned: +returned, won: +won })
+          const drill = practice.read().practice
+          if (won && !returned) {
+            assert.equal(drill.unanswered, 1)
+            assert.equal(drill.results.length, 0)
+            assert.ok(drill.feedCue)
+          } else assert.equal(drill.feedCue, null)
           return { kind: 'played', bounce, returned, contact, won }
         }
       }
@@ -163,6 +172,7 @@ try {
     }
     console.table(matches)
   }
+  practice.dispose()
   coach.dispose()
 } finally {
   await server.close()

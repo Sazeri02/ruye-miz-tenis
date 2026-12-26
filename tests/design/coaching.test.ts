@@ -93,3 +93,41 @@ test.each([
   api.event({ ...hit, kind: 'point', side, tick })
   expect(api.read().practice).toMatchObject({ earlyContacts: 0, earlyCue: null, results: [] })
 })
+
+test('unanswered close serves explain repetition without earning a placement attempt', () => {
+  const { api, emit, frame } = coach('between-points')
+  const target = api.read().practice?.target
+  for (let i = 0; i < 2; i++) {
+    emit('serve', 0, 1.54)
+    emit('paddle', 0, 1.54)
+    emit('table', 0, 0.9)
+    emit('table', 1, -0.53)
+    emit('paddle', 1, -1.5)
+    emit('net', 1, 0)
+    emit('table', 1, -0.3)
+    emit('point', 0, -0.3)
+    expect(api.read().practice).toMatchObject({ target, hits: 0, results: [] })
+    expect(api.coaching()?.text).toContain(i === 0 ? 'No return' : 'deeper serve')
+  }
+  expect(frame('ready', 1)?.text).not.toContain('deeper serve')
+  emit('serve', 1, -1.54)
+  emit('table', 1, -1.1)
+  emit('table', 0, 0.8)
+  emit('paddle', 0, 1.35)
+  emit('table', 1, -0.83, 0.52)
+  emit('point', 0, -0.83)
+  expect(api.read().practice).toMatchObject({ hits: 1, unanswered: 0 })
+  expect(api.coaching()?.text).not.toContain('deeper serve')
+})
+
+test('a let or an opponent service error cannot trigger the no-return suggestion', () => {
+  const { api, emit } = coach('practice')
+  emit('serve', 0, 1.54)
+  emit('table', 0, 1)
+  emit('table', 1, -0.4)
+  emit('let', 0, 0)
+  emit('serve', 1, -1.54)
+  emit('floor', 1, -1)
+  emit('point', 0, -1)
+  expect(api.read().practice).toMatchObject({ unanswered: 0, feedCue: null })
+})

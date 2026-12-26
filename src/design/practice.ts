@@ -1,4 +1,4 @@
-import { closeZoneM } from './service'
+import { closeZoneM, createServiceTracker } from './service'
 import { createReceiveSummary, type ReceiveReading } from './reception'
 import { createPlacementReview } from './placement'
 import { createReturnObserver, shortZoneM } from './return'
@@ -45,6 +45,9 @@ export function insideTarget(target: Target, x: number, z: number) {
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
 export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
   const results: Result[] = []
+  const services = createServiceTracker()
+  let unanswered = 0
+  let feedCue: string | null = null
   let earlyContacts = 0
   let earlyCue: string | null = null
   let lastReceive: ReceiveReading | null = null
@@ -59,6 +62,14 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
 
   function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
     if (results.length >= blockSize) return
+    const service = services.observe(event)
+    if (event.kind === 'serve' || event.kind === 'let') feedCue = null
+    if (service?.server === 0 && !service.returned && event.side === 0) {
+      unanswered++
+      feedCue = unanswered >= 2 && service.band === 'close'
+        ? 'Try a deeper serve to start a rally. The target stays the same.'
+        : 'No return to practise against. Your target stays the same.'
+    }
     const outcome = observer.observe(event, state)
     if (event.kind === 'serve' || event.kind === 'paddle' || event.kind === 'let') earlyCue = null
     if (observer.earlyLoss()) {
@@ -66,6 +77,8 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       earlyCue = 'Wait for the bounce on your side before meeting the ball.'
     }
     if (!outcome) return
+    unanswered = 0
+    feedCue = null
     lastReceive = outcome.reading
     const zone = target()
     lastOpportunity = null
@@ -125,7 +138,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
-      target: next, challenge, openingCue, earlyContacts, earlyCue,
+      target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue,
       receiveSplits: complete ? received.read() : null,
       lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },

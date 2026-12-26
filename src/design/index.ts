@@ -83,7 +83,8 @@ export function createModule(ctx: StudioContext) {
       if (phase === 'rally' && (review || settings.guidance !== 'practice')) return null
       if (review) return { kind: 'review', text: review.cue, target: null }
       const block = practice.read()
-      if (block.earlyCue && phase === 'point') return { kind: 'instruction', text: block.earlyCue, target: null }
+      const issue = block.earlyCue ?? block.feedCue
+      if (issue && phase === 'point') return { kind: 'instruction', text: issue, target: null }
       const setup = phase === 'ready' && server === 0 && settings.guidance === 'practice'
       return {
         kind: 'instruction',
