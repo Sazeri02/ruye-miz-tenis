@@ -86,7 +86,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
-  function guide(index: number) {
+  function guide(index: number, touch = matchMedia('(any-pointer: coarse)').matches) {
     page = 'guide'
     const sections = [
       ['First serve', 'The bright ball marks the server. Hold to build power, then release to serve.',
@@ -98,19 +98,40 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       ['Read the score', 'Games appear first, then points. At deuce, service changes every point. Win by two.',
         ['Menu', 'Esc', 'Start'], ['Select', 'Enter', 'A'], ['Back', 'Esc', 'B']],
     ] as const
+    const gestures = [
+      ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
+        ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
+      ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
+        ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
+      ['Select spin before your shot. Choose Base to return to the standard spin for that shot.',
+        ['Backspin', 'Tap Back'], ['Topspin', 'Tap Top']],
+      ['Read games first, then points. The bright ball marks the server. At deuce, win by two.',
+        ['Match menu', 'Top right button'], ['Select', 'Tap an option']],
+    ] as const
     const [name, tip, ...controls] = sections[index]
     label(kicker, 'How to play  /  ' + (index + 1) + ' of ' + sections.length)
     const content = element('div', 'tt-guide')
-    content.append(element('p', '', tip))
-    for (const [term, keyboard, pad] of controls) {
-      const row = element('div', 'tt-bind')
-      row.append(element('span', '', term), element('kbd', '', keyboard), element('kbd', '', pad))
-      content.append(row)
+    if (touch) {
+      const [instruction, ...bindings] = gestures[index]
+      content.append(element('p', '', instruction))
+      for (const [term, action] of bindings) {
+        const row = element('div', 'tt-bind tt-gesture')
+        row.append(element('span', '', term), element('kbd', '', action))
+        content.append(row)
+      }
+    } else {
+      content.append(element('p', '', tip))
+      for (const [term, keyboard, pad] of controls) {
+        const row = element('div', 'tt-bind')
+        row.append(element('span', '', term), element('kbd', '', keyboard), element('kbd', '', pad))
+        content.append(row)
+      }
     }
     const last = index === sections.length - 1
     screen(name, content, [
-      button(last ? 'Done' : 'Next', () => last ? back() : guide(index + 1), 'tt-primary'),
-      button(index ? 'Previous' : 'Back', () => index ? guide(index - 1) : back()),
+      button(last ? 'Done' : 'Next', () => last ? back() : guide(index + 1, touch), 'tt-primary'),
+      button(index ? 'Previous' : 'Back', () => index ? guide(index - 1, touch) : back()),
+      button(touch ? 'Keys and gamepad' : 'Touch controls', () => guide(index, !touch)),
     ])
   }
 

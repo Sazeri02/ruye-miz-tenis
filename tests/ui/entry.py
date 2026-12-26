@@ -26,6 +26,11 @@ with sync_playwright() as api:
     page.keyboard.press('Escape')
     page.get_by_role('button', name='Resume').wait_for()
     start = tick()
+    page.get_by_role('button', name='How to play').tap()
+    for label in ('Hold Serve','Slide on Move','Tap Top','Top right button'):
+        assert label in page.locator('.tt-guide').text_content()
+        page.get_by_role('button', name='Done' if label == 'Top right button' else 'Next').tap()
+    assert page.get_by_role('button', name='Resume').is_visible()
     page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))')
     assert tick() == start
     if os.getenv('CAPTURE'):

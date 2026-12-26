@@ -304,3 +304,4 @@
   .tt-hud:not(.tt-large) .tt-board { font-size: 12px; bottom: max(10px, env(safe-area-inset-bottom)); }
   .tt-heading { padding-block: .32em; }
 }
+.tt-gesture { grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); }
