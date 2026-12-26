@@ -145,3 +145,24 @@ an artificial change in angular speed inside the sample, but bypasses
 the grip preparation and any change to muscle effort. Validate proposed
 stroke changes through the full engine with real commands. The low
 group is defined retrospectively and cannot be used as a live trigger.
+
+## Check the user entry path
+
+After capturing the keyboard traces using [the browser routes](service.md),
+run the test from the same release checkout.
+
+```sh
+node tools/reference/check-response.mjs "$PRIVATE/response" "$PRIVATE/short.json" "$PRIVATE/deep.json"
+```
+
+The optional last input field on each native row overrides the default
+release tick 29. The check uses the actual sampled commands, verifies the
+first point through production WASM and compares the unmodified native
+shot and zero-tilt replay. It checks grid sizes and rejects a shifted
+hit tick, changed point, zero or shifted release tick, and extra field.
+
+The fresh Chromium runs released at ticks 29 and 116, hit at 360 and 382
+and reached own side or floor at 407 and 575 respectively. Both groups
+of seven events matched exactly. The nearest buffered samples remained
++10° and −6° at those release times. These offsets were applied only
+in the diagnostic solver, never in the displayed game.

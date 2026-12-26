@@ -19,7 +19,7 @@ struct World {
 
 struct Trial {
     int id{};
-    unsigned seed{}, tick{};
+    unsigned seed{}, tick{}, release{29};
     InputCommand serve{};
     Vec3 point{};
     BallState exit{};
@@ -37,8 +37,12 @@ Trial read(const std::string& line, int last) {
     std::string extra;
     if (!(in >> t.id >> t.seed >> t.serve.aimX >> t.serve.aimZ >> t.serve.power
              >> t.serve.spin >> t.tick >> t.point >> t.exit.position
-             >> t.exit.velocity >> t.exit.spin) || in >> extra || t.id <= last ||
-        t.tick <= 29 || t.tick > 1200 || t.seed % 2 ||
+             >> t.exit.velocity >> t.exit.spin)) throw std::runtime_error("Missing fields");
+    in >> std::ws;
+    if (!in.eof() && (!(in >> t.release) || in >> extra))
+        throw std::runtime_error("Invalid release field");
+    if (t.id <= last || t.release < 1 ||
+        t.tick <= t.release || t.tick > 1200 || t.seed % 2 ||
         std::abs(t.serve.aimX) > 1 || std::abs(t.serve.aimZ) > 1 ||
         std::abs(t.serve.spin) > 1 || t.serve.power < 0 || t.serve.power > 1)
         throw std::runtime_error("Invalid trial");
@@ -63,7 +67,7 @@ World prepare(const Trial& t) {
     engine::initialize(w.state, w.components, t.seed);
     while (w.state.tick < t.tick) {
         auto probe = w;
-        const auto emitted = step(probe, w.state.tick == 28 ? t.serve : InputCommand{});
+        const auto emitted = step(probe, w.state.tick + 1 == t.release ? t.serve : InputCommand{});
         if (probe.components.command[1].swing) {
             if (emitted.count || probe.state.phase != Phase::rally ||
                 probe.state.tick <= probe.components.releaseTick + 103 ||
@@ -178,9 +182,9 @@ void earlier(const Trial& t, const World& original, bool grid) {
     const auto shot = original.components.command[1];
     World start;
     engine::initialize(start.state, start.components, t.seed);
-    if (tick <= 29 + 103 + 12) throw std::runtime_error("Shift reaches service");
+    if (tick <= t.release + 103 + 12) throw std::runtime_error("Shift reaches service");
     while (start.state.tick < tick - 13)
-        step(start, start.state.tick == 28 ? t.serve : InputCommand{});
+        step(start, start.state.tick + 1 == t.release ? t.serve : InputCommand{});
     const InputCommand cancel{};
     const auto replay = [&](double power, double spin) {
         auto variant = start;

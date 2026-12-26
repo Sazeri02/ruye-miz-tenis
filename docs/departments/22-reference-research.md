@@ -538,3 +538,12 @@ offsets matched the native first event and position. The closest tested
 offsets had median +7° short and −5.5° deep. Every case admitted a
 buffered landing at some tested tilt. Next, exercise replay checks at
 the actual browser release ticks and automate negative controls.
+
+## Response test 07 · Verify actual browser release times
+
+The grid used tick 29 even for a long hold. Added release ticks to the
+native reader and a browser-to-WASM-to-native test. Two new Chromium
+runs gave seven events each with zero position error. All five altered
+inputs per route were rejected. The 116-tick deep release confirmed
+the same −6° sample as the fixed-clock grid. Next, retest the two user
+routes when the candidate engine or opponent changes.
