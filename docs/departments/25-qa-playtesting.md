@@ -51,3 +51,47 @@ Applied each PR diff to a separate working copy of the base, without changing an
 * PR 1 at `e747aab` fails `g++ -std=c++17 tests/engine/clock.cpp` at clock.hpp line 14. Defaulted equality requires C++20. C++20 test passed. This is a consumer incompatibility even though the seed CMake target does not yet include that header.
 * PR 2 at `e22478a` produces TS5097 at design/index.ts line 1 under `npm run build`. The project compiler disallows explicit .ts endings in imports.
 * PR 3 at `9296229` declares synthetic timing evidence only. Real calibration remains unverified.
+
+## Cycle 2 · Reproducible candidate checks
+
+The seed native build passed even with the incompatible clock header. Introduced an independent include check for each header, followed by the project CMake target. Replaying the three heads above reproduced the C++17 failure with exit 1 despite a successful link. The candidate assembler also rejected an intentionally overlapping pair before writing the destination.
+
+Use fetched branch refs or commit IDs. The assembler writes a fresh sibling directory and prints a JSON manifest of every resolved SHA and path. It rejects overlap instead of choosing a winner. Inspect changes and run the checks from the new directory. Never use the candidate as a push source.
+
+```sh
+git fetch origin
+python3 tests/qa/candidate.py ../candidate origin/studio/25-qa-playtesting origin/studio/01-core-engine > ../candidate.json
+cd ../candidate
+npm ci && npm test && npm run build
+bash tests/qa/compile.sh
+```
+
+On base `103eb86`, the following candidate passed 90 Vitest tests across 19 files, the frontend build, all 13 header probes and the native executable. Engine clock also passed under C++17 and engine native replay, history and clock tests passed. The TS5097 and equality failures no longer reproduced.
+
+| Department | Head in candidate |
+| --- | --- |
+| 01-core-engine | `49411e3c1910b3025e2991cf6b4d8d5bb93be6ed` |
+| 02-ball-physics | `072f9def36dfb621168eddf2a954c4a25f35c87c` |
+| 03-paddle-contact | `afe243d6760bb0a7607d15a8f2819cd01e9ca81c` |
+| 04-player-biomechanics | `3c35b68f4f08687a7d3d4be9cbfa47be800c2754` |
+| 05-skeletal-animation | `967b92824bf1c820431d32abcee2199e8cbe9a25` |
+| 06-controls | `e0f591b9c5db96d0d8debe6968f552e93873bcce` |
+| 07-opponent-ai | `b785ecc8d1f972018f14315a2653115253fa8c47` |
+| 08-match-rules | `89c4db9bfd2d7238f1966bb35fa69bcbccd3ecee` |
+| 09-rendering | `c18b1ba7f377150a05de7d5302826e2a43cb3d7c` |
+| 10-lighting | `96645a5cbe6ed768ec37cca7bfcc761873d88e71` |
+| 11-arena-modeling | `c9f76eef1c67e86f950d5fc0872f9a4b057ced0e` |
+| 13-materials | `1483e6f8d6ba13fc07058dc18b4b9243a716141a` |
+| 14-cloth-simulation | `3612d7e5d400dc58426074b2e9f1634c077974c3` |
+| 15-broadcast-cinematography | `b0f0b693776d69d801dd036af4af6e60884bacc5` |
+| 16-visual-effects | `d93c7cca50c63d0d108a36bff596a7384f7ac192` |
+| 18-game-design | `915365f2988af72bedba19508ae41275a8a0e3b8` |
+| 19-ui-ux | `f78dddc8657c3f6119b36d51d68b9de71d11adda` |
+| 20-tournament-systems | `13753c6b9535ec606754caf88e72755bd8c2bbb0` |
+| 21-career-mode | `0a55ee2fd99efcd335e9c9967aa1fcddafd1a3f8` |
+| 22-reference-research | `22e904dce4d7c60859de75c25f16b98bb6170d8f` |
+| 23-architecture-integration | `b4e87b444d927758266d239725998172e6991000` |
+| 24-performance | `89d310a1f1a954692cce2aabfb2187a4c3732df7` |
+| 25-qa-playtesting | `43bdec2bd1bf09173db5387867142d9ca6636444` |
+
+Next, compare the integration entry with gameplay signals and verify that advances in tick numbers produce physical movement.
