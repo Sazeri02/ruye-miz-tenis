@@ -21,6 +21,28 @@
     const state = { tick: 0, games:[1, 0], score:[10, 9], server:0, phase:'ready' }
     const paint = () => ui.frame(state, 1/60, 0)
     paint()
-    window.fixture = { ui, state, paint, calls }
+    function rally(server, winner, speeds) {
+      const emit = (kind, side, speed = 0) => ui.event({
+        kind, side, speed, tick: ++state.tick, position: {x: 0, y: 1, z: 0},
+      }, state)
+      emit('serve', server)
+      speeds.forEach((speed,i) => emit('paddle',(server+i)%2,speed))
+      state.score[winner]++
+      state.phase = 'point'
+      emit('point',winner)
+      paint()
+    }
+    function game(points) {
+      state.score = [...points]
+      const side = points[0] > points[1] ? 0 : 1
+      state.games[side]++
+      state.phase = 'game'
+      ui.event({ tick:++state.tick, kind:'game', side }, state)
+      paint()
+      state.phase = 'ready'
+      state.score = [0,0]
+      paint()
+    }
+    window.fixture = { ui, state, paint, calls, rally, game }
   </script>
 </html>
