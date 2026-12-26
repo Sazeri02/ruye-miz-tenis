@@ -2,6 +2,7 @@
 // complete public score stream without assuming who wins a particular point.
 #include "engine/engine.hpp"
 #include "match/report.hpp"
+#include "match/review.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
         engine::Components components;
         engine::initialize(state, components, seed);
         match::Report<> report(components.rules);
+        match::RecentRallies<2> recent;
         int games[2]{}, points[2]{};
         unsigned rallies = 0, served[2]{}, held[2]{}, received[2]{};
         int server = -1;
@@ -53,6 +55,11 @@ int main(int argc, char** argv) {
                 const auto& r = components.rules.lastRally();
                 const auto call = match::archivedCue(r);
                 REQUIRE(call);
+                REQUIRE(recent.record(r));
+                REQUIRE(match::rulingMatches(r, state, events));
+                const auto cut = recent.select(0, 0, state.tick, 3 * Hz);
+                REQUIRE(cut && cut->belongsTo(r));
+                if (const auto* previous = recent.at(1)) REQUIRE(!cut->contains(previous->end));
                 std::printf("call %u %u %u %u %u %u %u %u %u %u %u %u %u %u %u\n",
                             seed, state.tick, r.after.game, r.bestOf, unsigned(r.after.server),
                             unsigned(call->first), call->firstPoints, call->secondPoints,

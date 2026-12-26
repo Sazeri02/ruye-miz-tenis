@@ -119,12 +119,14 @@ struct Clip {
     Mode mode;
     Tick release;
     unsigned bestOf;
+    Player firstServer;
     Score opening;
 
     bool belongsTo(const Replay& r) const {
         return completed(r) && decision == r.end && contains(decision) &&
                attempt == r.id && seed == r.seed && winner == r.winner &&
                reason == r.reason && mode == r.mode && release == r.begin && bestOf == r.bestOf &&
+               firstServer == r.firstServer &&
                opening.game == r.before.game && opening.server == r.before.server &&
                opening.nearEnd == r.before.nearEnd && opening.expedite == r.before.expedite &&
                opening.points.a == r.before.points.a && opening.points.b == r.before.points.b &&
@@ -145,14 +147,15 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
     const auto end = rally.end + std::min(tail, newest - rally.end);
     return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest,
                 rally.id, rally.seed, rally.winner, rally.reason, rally.mode,
-                rally.begin, rally.bestOf, rally.before};
+                rally.begin, rally.bestOf, rally.firstServer, rally.before};
 }
 
 // Two valid rulings can still represent incompatible branches after
 // restoring a checkpoint. Check the scoreboard on both sides of the gap.
 inline bool follows(const Replay& previous, const Replay& next) {
     if (previous.seed != next.seed || previous.mode != next.mode ||
-        previous.bestOf != next.bestOf || previous.id + 1 != next.id ||
+        previous.bestOf != next.bestOf || previous.firstServer != next.firstServer ||
+        previous.id + 1 != next.id ||
         previous.end >= next.begin || previous.matchWon) return false;
     if (previous.mode != Mode::Singles) return true;
     const auto& a = previous.after;
@@ -160,7 +163,8 @@ inline bool follows(const Replay& previous, const Replay& next) {
     if (a.games.a != b.games.a || a.games.b != b.games.b ||
         (a.expedite && !b.expedite)) return false;
     if (previous.gameWon)
-        return b.game == a.game + 1 && !b.points.total() && b.nearEnd == other(a.nearEnd);
+        return b.game == a.game + 1 && !b.points.total() && b.nearEnd == other(a.nearEnd) &&
+               (!valid(next.firstServer) || b.server == gameOpener(next.firstServer, b.game));
     if (a.game != b.game || a.points.a != b.points.a || a.points.b != b.points.b ||
         a.nearEnd != b.nearEnd) return false;
     // Expedite may be requested between rallies. The previous

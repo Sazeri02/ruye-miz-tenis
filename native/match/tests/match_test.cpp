@@ -940,6 +940,25 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void reviewServiceOrder() {
+    for (auto server : {left, right}) for (bool expedite : {false, true}) {
+        Fixture f({3, server});
+        if (expedite) CHECK(f.send(A::RequestExpedite).expediteStarted);
+        for (unsigned i = 0; i < 11; ++i) f.point(server);
+        const auto won = f.rules.lastRally();
+        CHECK(f.send(A::NextGame).accepted());
+        CHECK(f.land(true).call == Call::Let);
+        auto retry = f.rules.lastRally();
+        CHECK(retry.firstServer == server && follows(won, retry));
+        retry.before.server = retry.after.server = server;
+        CHECK(!follows(won, retry));
+        if (!expedite) CHECK(!archivedCue(retry));
+        auto draw = f.rules.lastRally();
+        draw.firstServer = other(server);
+        CHECK(!follows(won, draw));
+    }
+}
+
 void reviewFrameEvents() {
     Fixture f;
     const auto result = f.point(left);
@@ -1629,6 +1648,7 @@ void corruptCall() {
 }
 
 int main() {
+    reviewServiceOrder();
     reviewFrameEvents();
     forkedClip();
     reviewContactOrder();

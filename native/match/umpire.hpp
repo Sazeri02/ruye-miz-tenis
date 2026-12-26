@@ -77,6 +77,17 @@ inline std::optional<Cue> archivedCue(const Replay& r) {
     const auto& after = r.after;
     if (before.games.total() + 1 != before.game || valid(gameWinner(before.points)) ||
         before.games.a > r.bestOf / 2 || before.games.b > r.bestOf / 2) return std::nullopt;
+    // With ordinary service the opening draw and score determine
+    // the turn. Expedite can start between points or after a let,
+    // so its turn also needs the preceding record.
+    if (r.firstServer != Player::None) {
+        if (!valid(r.firstServer)) return std::nullopt;
+        const auto n = before.points.total();
+        const auto changes = before.deuce() ? 10 + (n - 20) : n / 2;
+        const auto opener = gameOpener(r.firstServer, before.game);
+        if (!before.expedite &&
+            before.server != (changes % 2 ? other(opener) : opener)) return std::nullopt;
+    }
     for (Player side : {Player::A, Player::B}) {
         const auto scored = r.winner == side;
         if (std::uint64_t{before.points.get(side)} + scored != after.points.get(side) ||

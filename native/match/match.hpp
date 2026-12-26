@@ -142,9 +142,14 @@ inline bool changesEnds(const Score& s, unsigned bestOf, Player winner) {
     return s.game == bestOf && s.points.get(winner) == 5 && s.points.get(other(winner)) < 5;
 }
 
+constexpr Player gameOpener(Player firstServer, unsigned game) {
+    return game % 2 ? firstServer : other(firstServer);
+}
+
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     Mode mode = Mode::Singles;
+    Player firstServer = Player::None; // Original draw, absent on older records.
     unsigned bestOf = 0; // Unknown on legacy records. Required for match-point calls.
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
     std::uint32_t receiverReturns = 0;
@@ -280,6 +285,7 @@ private:
         if (e.action != (drill ? Action::Feed : Action::TossBall) || !valid(e.player)) return {};
         current_.id = last_.id + 1;
         current_.mode = config_.mode;
+        current_.firstServer = config_.firstServer;
         current_.bestOf = config_.bestOf;
         current_.seed = config_.seed;
         current_.begin = e.tick;
@@ -415,7 +421,7 @@ private:
             score_.points = {};
             activeTicks_ = 0;
             ++score_.game;
-            score_.server = score_.game % 2 ? config_.firstServer : other(config_.firstServer);
+            score_.server = gameOpener(config_.firstServer, score_.game);
             score_.nearEnd = other(score_.nearEnd);
             return {Call::GameStarted, Reason::None, Player::None, false, false, true};
         }
