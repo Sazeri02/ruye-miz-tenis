@@ -271,3 +271,9 @@ Type checking and all 52 career tests passed. Restored a synthetic 24–0 season
 The archived list had no focus targets for the off-screen entries. Each event now opens its deciding score and any saved game card, with prior-season comparison when available. The heading avoids repeating the selected year. Only one match is expanded at a time.
 
 52 tests and type checking passed. `node tests/career/season.mjs` on the combined host with ded20ee, 4df6234 and 89f4c17 showed the 1–3 quarterfinal loss and the previous title worth 80 points, for a 70-point decline. Inspected the 1060×760 full court and phone layout. Eight keyboard advances then opened the archived 3–1 Tour Finals win within the phone viewport. Next, verify gamepad input while the newer shared host pauses the court under the desk.
+
+### Standings pass 7
+
+The controller acceptance script timed out after 30 seconds on its first press with the paused career desk from ded20ee. A simulation tick cannot be the input polling clock while paused. A shared synthetic standard gamepad driver now presents distinct presses and releases across browser input frames. The season archive accepts the same test through GAMEPAD=1.
+
+On the combined production browser build the revised controller test completed creation, plan cancellation, both drills and match launch. The gamepad archive test traversed the previous season, compared the 70-point decline and opened the eighth historical result. Inspected the 360×640 comparison and 390×844 match launch, including focus on the selected controls. No physical gamepad was tested. Next, verify release integration and address the pre-match view of seeded opponents.
