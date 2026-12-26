@@ -1,3 +1,4 @@
+import { height, railX } from './ceiling'
 import { Group, MathUtils, Mesh, CircleGeometry, Quaternion, ShaderMaterial, SRGBColorSpace, Vector3, Vector4 } from 'three'
 import { TABLE, type Snapshot } from '../contracts'
 
@@ -7,12 +8,16 @@ import { TABLE, type Snapshot } from '../contracts'
 export function ballOcclusion(root: Group) {
   const point = new Vector3()
   const inverse = new Quaternion()
+  const key = new Vector3(), fill = new Vector3()
   const contactZone = new Vector4()
   // Match the 48-sided rubber. Keep a tight physical bound even
   // during unlit ID and depth passes that replace the shader.
   const geometry = new CircleGeometry(1, 48).scale(0.0748, 0.0788, 1).translate(0, 0, 0.006)
   const material = new ShaderMaterial({
-    uniforms: { contactZone: { value: contactZone }, centreHeight: { value: 0 }, linear: { value: false } },
+    uniforms: {
+      contactZone: { value: contactZone }, centreHeight: { value: 0 }, linear: { value: false },
+      key: { value: key }, fill: { value: fill }, keyGain: { value: 1 },
+    },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
@@ -23,7 +28,18 @@ export function ballOcclusion(root: Group) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform vec3 key;
+      uniform vec3 fill;
+      uniform float keyGain;
       uniform float centreHeight;
+      // Ray to the bank in paddle space. The finite bank width
+      // broadens the silhouette with distance from the receiver.
+      float bank(vec3 ray, vec3 toBall) {
+        float reach = max(0., dot(toBall, ray));
+        float miss = length(toBall - reach * ray);
+        float soft = .003 + .30 * reach;
+        return max(ray.z, 0.) * (1. - smoothstep(.02 - soft, .02 + soft, miss));
+      }
       uniform bool linear;
       uniform vec4 contactZone;
       varying vec2 radius;
@@ -35,7 +51,9 @@ export function ballOcclusion(root: Group) {
         if (q >= 1.) discard;
         float cosine = inversesqrt(1. + q * pow(contactZone.z / centreHeight, 2.));
         float weight = cosine * cosine * cosine * (1. - smoothstep(.49, 1., q));
-        float depth = contactZone.w * weight;
+        vec3 toBall = vec3(-radius * contactZone.z, centreHeight);
+        float direct = keyGain * bank(key, toBall) + .54 * bank(fill, toBall);
+        float depth = contactZone.w * (weight + direct * .68 * (1. - smoothstep(.64, 1., q)));
         // The optics pass blends radiance before tone mapping and output
         // transfer. Match the direct path on the red midtone of the sheet.
         if (linear) depth = 1. - pow(1. - depth, 1.8);
@@ -46,6 +64,7 @@ export function ballOcclusion(root: Group) {
   contact.name = 'Ball on rubber'
   contact.visible = false
   contact.onBeforeRender = renderer => {
+    material.uniforms.keyGain.value = renderer.shadowMap.enabled ? 0.7 : 1
     const target = renderer.getRenderTarget()
     material.uniforms.linear.value = !!target && target.texture.colorSpace !== SRGBColorSpace
   }
@@ -70,6 +89,9 @@ export function ballOcclusion(root: Group) {
         contact.position.copy(paddle)
         contact.quaternion.copy(rotation).normalize()
         if (point.z < 0) contact.rotateY(Math.PI)
+        inverse.copy(contact.quaternion).invert()
+        key.set(railX, height, 0).sub(paddle).normalize().applyQuaternion(inverse)
+        fill.set(-railX, height, 0).sub(paddle).normalize().applyQuaternion(inverse)
         contactZone.set(point.z < 0 ? -point.x : point.x, point.y, radius, depth)
         contact.visible = true
         break
