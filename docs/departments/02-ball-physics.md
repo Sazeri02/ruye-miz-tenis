@@ -1130,3 +1130,21 @@ g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o 
 node native/ball/tests/serves.mjs --boundary
 node native/ball/tests/serves.mjs --boundary --holdout
 ```
+
+## Boundary 2 · Overhang and first contact
+
+A sphere can touch a rounded rim after crossing the nominal plane.
+For overhangs, search for a minimum of squared distance to the
+finite rectangle on each 1/1920 s interval from that crossing down
+to centre height 0.760 m. Bisect the first inward root on approach.
+This is independent of the production collision search, while sharing
+the free-flight law. The reported gap covers this height band only.
+
+Native and Wasm checks separated offsets 1 µm inside and outside
+one radius. Both release grids reproduced all three nominal edge hits
+(one on a079f7d and two in staging) to within 1.1 nm of event centres
+including the solver separation bias. The two 16.29 mm overhangs miss
+by 5.793 mm within the height band. Changing Cd to 0.44 and lift slope
+to 0.50 gives an inward contact at 428.026 ms for both. Their launch
+states and lag are identical. Next, group repeated states explicitly
+and compare with actual collision responses across all air scenarios.
