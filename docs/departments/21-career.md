@@ -67,3 +67,9 @@ In a local run of architecture's actual `createLoop` from `cd4afabaf98e3349f9f74
 Cycle 7 commit `9efba9b56d1befbec4ff64c674e35af303d04cc7`. In a scripted run with a balanced player, training the weakest skill and resting once at each stop produced all 99s at season 14 week 1. Only rest/rest remained. Advanced skills (85+) now lose one effective level per skipped stop up to four, with no permanent loss. A drill restores that discipline's form. UI can query `formPenalty(state, skill)` and `canTrain(state, practice)`.
 
 The same 104-stop run yielded 13 legal plans at 94 energy, retaining all four 99 ratings. Tests cover the 21 legal sequences for a fully rested, out-of-form veteran and the season boundary. `npm test` passed 23/23. Build and native-stream Chromium recovery passed. Next, stress-test multi-season saves and invalid inputs, particularly imported scores and stability when storage is unavailable.
+
+## Cycle 9 · Storage reconnect
+
+Cycle 8 commit `78168615d6ef375a1da064f13dcd853bf94a6b65`. With an initial storage read exception followed by healthy storage, the same create/train/rest script returned unavailable/empty before this change and saved/loaded afterward. On a later action the module reopens the store and checks the complete prior action prefix before writing. Use `career.retryStorage()` to retry a pending result without spending another session or to resume a profile after an initial read failure. A conflicting offline profile remains exportable.
+
+`npm test` passed 26/26 including a cross-player conflict after reconnection, `npm run build` and native-stream Chromium recovery passed. Next, inspect score import validation with malformed records and long multi-season histories.

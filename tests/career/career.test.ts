@@ -190,3 +190,50 @@ it('exports offline progress and protects a different player created during reco
   expect(receiver.state).toBeNull()
   expect(loadCareer(storage).save?.state.player.name).toBe('Lina')
 })
+
+it('reconnects after storage was unreadable at startup, retaining offline actions', () => {
+  const storage = memory()
+  const read = storage.getItem
+  storage.getItem = () => { throw new Error('offline') }
+  const career = createModule({} as StudioContext, storage)
+  career.start(player)
+  career.train('spin')
+  expect(career.status).toBe('unavailable')
+  storage.getItem = read
+  career.train('rest')
+  expect(career.status).toBe('saved')
+  expect(loadCareer(storage).save?.actions).toEqual(['spin', 'rest'])
+  expect(loadCareer(storage).save?.state).toEqual(career.state)
+})
+
+it('retries reads without creating a career or replacing a different offline player', () => {
+  const storage = memory()
+  saveCareer(storage, startCareer(player))
+  const read = storage.getItem
+  storage.getItem = () => { throw new Error('offline') }
+  const ctx = {} as StudioContext
+  const occupied = createModule(ctx, storage)
+  const waiting = createModule(ctx, storage)
+  occupied.start({ ...player, name: 'Another' })
+  storage.getItem = read
+  expect(occupied.retryStorage()).toBe('conflict')
+  expect(waiting.retryStorage()).toBe('loaded')
+  expect(waiting.state?.player.name).toBe('Ana')
+  expect(occupied.state?.player.name).toBe('Another')
+})
+
+it('flushes a pending result without requiring the next training choice', () => {
+  const storage = memory()
+  const career = createModule({} as StudioContext, storage)
+  career.start(player)
+  career.train('rest')
+  career.train('rest')
+  career.beginMatch()
+  const write = storage.setItem
+  storage.setItem = () => { throw Error('quota') }
+  career.event!({ kind: 'match', side: 0 } as StudioEvent, { phase: 'match', games: [3, 0] } as Snapshot)
+  expect(career.status).toBe('unavailable')
+  storage.setItem = write
+  expect(career.retryStorage()).toBe('saved')
+  expect(loadCareer(storage).save?.state.wins).toBe(1)
+})

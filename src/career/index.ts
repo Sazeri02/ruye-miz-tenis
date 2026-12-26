@@ -4,8 +4,8 @@ import type { CareerDraw } from './draw'
 import { captureScorecard } from './scorecard'
 import { nextMatch } from './progression'
 import type { Career, Player, Practice } from './progression'
-import { advance, exportCareer, importCareer, openJournal, startCareer } from './save'
-import type { CareerSave, LoadResult, SaveStorage, saveCareer } from './save'
+import { advance, exportCareer, importCareer, openJournal, saveCareer, startCareer } from './save'
+import type { CareerSave, LoadResult, SaveStorage } from './save'
 
 export * from './progression'
 export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCareer } from './save'
@@ -20,6 +20,7 @@ export interface CareerModule extends StudioModule {
   readonly active: Fixture | null
   readonly status: StorageStatus
   readonly scoringError: string | null
+  retryStorage(): StorageStatus
   backup(): string
   recover(encoded: string): void
   start(player: Player): void
@@ -62,7 +63,7 @@ function browserStorage(ctx: StudioContext) {
 
 /** Opt in via beginMatch immediately before resetting the near-side player's match. */
 export function createModule(ctx: StudioContext, storage: SaveStorage | undefined = browserStorage(ctx)): CareerModule {
-  const journal = openJournal(storage)
+  let journal = openJournal(storage)
   const loaded = journal?.loaded
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
@@ -78,9 +79,30 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   }
   let scoringError: string | null = null
   let capture = captureScorecard()
+  function retry(): StorageStatus {
+    storage ??= browserStorage(ctx)
+    if (!storage) return 'unavailable'
+    if (!save) {
+      journal = openJournal(storage)
+      if (!journal) return 'unavailable'
+      save = journal.loaded.save
+      return journal.loaded.status
+    }
+    // Reconnecting to a store may expose a different player or a newer history.
+    // Use full prefix verification before attaching the fast live writer.
+    const result = saveCareer(storage, save)
+    if (result !== 'saved') return result
+    journal = openJournal(storage)
+    if (!journal) return 'unavailable'
+    if (!journal.loaded.save || exportCareer(journal.loaded.save) !== exportCareer(save)) {
+      journal = null
+      return 'conflict'
+    }
+    return 'saved'
+  }
   function update(next: CareerSave) {
     save = next
-    status = journal?.checkpoint(next) ?? 'unavailable'
+    status = journal?.checkpoint(next) ?? retry()
     notify()
   }
   const module: CareerModule = {
@@ -88,6 +110,12 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     get active() { return active },
     get status() { return status },
     get scoringError() { return scoringError },
+    retryStorage() {
+      ensureMounted()
+      status = retry()
+      notify()
+      return status
+    },
     backup() {
       if (!save) throw new Error('No career to export')
       return exportCareer(save)
