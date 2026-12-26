@@ -731,3 +731,33 @@ both sides. All 64 neutral swings still connected in either build.
 A wider sweep with signed spin and lateral aim reached 3,166/3,168
 and 3,162/3,168 CPU landings, respectively. Next, protect the human
 return and pace response in automated coverage.
+
+### Deep receive cycle 5 — guard human third-ball access
+
+The engine's standard rally check covers a single neutral seed. It
+could not detect the largest pace discontinuity on the partial trims
+of the 956c56e build. Add tests/ai/third_ball.cpp to the integrated
+AI fixture set. It measures the human response across 64 seeds and
+checks 672 more CPU replies at neighbouring powers. It never supplies
+an incoming ball or changes the original test.
+
+Before the change the paired experiment with 9ee00e63 returned
+39/64 contacts. On 956c56e the largest consecutive median speed
+change across the additional grid was 2.170 m/s. After the change
+both builds reached 64 contacts and 672 clean CPU landings.
+The peak differences were 0.163 m/s with the revised engine and
+0.416 m/s with 956c56e. The revised engine also passed the original
+rally test, three live keyboard trials, the 4,608 mapped openings and
+all 45 spin pairs. The independent nine-match pressure comparison
+across native and WASM gave 880,990 ticks, 9,654 events and zero
+peak difference. Next, check the synchronized release and the full
+skill order. These measurements concern specific engine revisions.
+
+Native sweeps on the two builds completed all 1,152 matches. Against
+advanced, the near pilot in club/advanced/elite won 9/55/73 per 96
+then 8/49/77 on 956c56e. With the engine at 9ee00e63 the corresponding
+wins were 8/48/84 and 6/54/67. The command sweep from paddle
+ce52c8e still found opposite signed spin on 37/360 returns with the
+first build and 48/360 with the second. The 2,000 analog inputs found
+143 and 261 respectively. Each build landed every first reply on
+these two samples. No contact assistance was enabled.
