@@ -738,3 +738,8 @@ Zero net failures, one of seven historical WASM stalls recovered. Table pressure
 
 A narrowing table gap could generate more impacts than packet slots. Separate the integration budget from published alternating contact pairs.
 All 57,600 standard paths resolved. Seven rejected ticks replayed successfully in WASM. Inspect smaller gaps.
+
+## Pressure cycle 3 — Retain an opposing witness through a continuing zero-time reaction
+
+The compressed blade reappeared at zero time after a tape reaction. Keep the previous compression witness for a continuing zero-time hit.
+Thin net failures fell from 14 to 8 in 28,800. Inspect consecutive hits on one blade.

@@ -21,7 +21,10 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
 #ifdef TT_ENGINE_PADDLE
     const auto capacity = static_cast<int>(std::size(events.items));
     if (events.count < 0 || events.count > capacity) return false;
-    paddle::Support support;
+    paddle::Support support, held;
+    // Retain the last compressed contact through a surface reaction.
+    // Release it on any genuine gap or change of actor.
+    bool compressed = false;
     // The event packet is a presentation boundary. A blade can
     // squeeze a ball against the same surface many times in one
     // tick. Keep the first three complete alternating pairs, then
@@ -53,7 +56,9 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         for (int side = 0; side < 2; ++side) {
             auto hit = paddle::sweepFlight(end.ball, freeEnd, from.players[side],
                                            end.players[side], remaining);
-            if (hit.hit && !support.sustained(side,hit) && (!earliest.hit || hit.time < earliest.time)) {
+            if (!hit.hit || support.sustained(side,hit)) continue;
+            if (compressed && hit.time == 0 && held.sustained(side,hit)) continue;
+            if ((!earliest.hit || hit.time < earliest.time)) {
                 earliest = hit;
                 actor = side;
             }
@@ -92,7 +97,8 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         if (approach)
             approach->velocity[events.count] = ball::flight(end.ball, earliest.time).velocity;
         events.items[events.count++] = paddle::apply(end.ball, earliest, actor, end.tick);
-        support.settle(actor, earliest, end.ball);
+        compressed = support.settle(actor, earliest, end.ball);
+        if (compressed) held = support;
         elapsed += earliest.time;
     }
     return elapsed >= Dt;
