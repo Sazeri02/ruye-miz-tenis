@@ -22,6 +22,7 @@ struct Trial {
     int events{}, blades{}, settled{};
     double excess{}, penetration{};
     BallState final{};
+    Events packet{};
 };
 
 Snapshot setup(const Scenario& c, bool end) {
@@ -91,7 +92,26 @@ Trial trace(const Scenario& c, bool enable) {
     const Vec3 closest{std::clamp(centre.x,-halfWidth,halfWidth),tableY,
                        std::clamp(centre.z,-halfLength,halfLength)};
     return {elapsed>=Dt,events.count,hits,settles,energy(state.ball)-energy(before.ball)-work,
-            radius-norm(centre-closest),state.ball};
+            radius-norm(centre-closest),state.ball,events};
+}
+
+// Check the engine's accepted events and integrated residual state against
+// the supported replay. An early exit after the last impact fails this check.
+bool agrees(const Scenario& c, const Trial& expected) {
+    auto end=setup(c,true);
+    Events actual{};
+    if (!engine::contacts(setup(c,false),end,actual) ||
+        !engine::valid_events(actual,c.tick) || actual.count!=expected.events) return false;
+    for (int i=0;i<actual.count;++i) {
+        const auto& a=actual.items[i];
+        const auto& b=expected.packet.items[i];
+        if (a.kind!=b.kind || a.side!=b.side || a.tick!=b.tick ||
+            !(norm(a.position-b.position)<=1e-8 && std::abs(a.speed-b.speed)<=1e-8))
+            return false;
+    }
+    return norm(end.ball.position-expected.final.position)<=1e-8 &&
+           norm(end.ball.velocity-expected.final.velocity)<=1e-8 &&
+           norm(end.ball.spin-expected.final.spin)<=1e-8;
 }
 
 // Exercise the same public engine reset and step as the WebAssembly bridge.
@@ -126,16 +146,11 @@ int main(int argc,char** argv) {
     static_assert(engine::Features==31);
     const bool requireLive=argc==2 && std::strcmp(argv[1],"--require-live")==0;
     if (argc!=1 && !requireLive) return 2;
-    int total=0, failed=0, baseline=0, peak=0, live=0;
+    int total=0, failed=0, baseline=0, peak=0, live=0, matched=0;
     for (const auto& scenario:cases) {
-        auto end=setup(scenario,true);
-        Events events{};
-        if (engine::contacts(setup(scenario,false),end,events)) {
-            if (!engine::valid_events(events,scenario.tick)) return 3;
-            ++live;
-        }
         const auto r=trace(scenario,true);
         if (!r.complete || !r.settled || !r.blades || r.events<2) return 4;
+        live+=agrees(scenario,r);
         baseline+=!trace(scenario,false).complete;
         // Vary blade height by +/- 1 mm and vertical velocity by +/- 0.20 m/s.
         for (int k=-10;k<=10;++k) for (int j=-10;j<=10;++j) {
@@ -145,6 +160,7 @@ int main(int argc,char** argv) {
                 pose.to[actor].paddle.y+=k*.0001+j*.02*Dt;
             }
             const auto test=trace(pose,true);
+            matched+=agrees(pose,test);
             ++total;
             peak=std::max(peak,test.events);
             if (!test.complete || test.events>13 || !(test.excess<=1e-9) ||
@@ -152,7 +168,12 @@ int main(int argc,char** argv) {
         }
         if (!play(scenario.seed)) return 5;
     }
-    std::printf("pressure: %d unassisted stalls, %d live ticks accepted, %d perturbed, "
-                "%d violations, peak %d events\n",baseline,live,total,failed,peak);
-    return failed || (requireLive && live!=8);
+    std::printf("pressure: %d unassisted stalls, %d/8 engine ticks matched, "
+                "%d/%d engine perturbations matched, %d support violations, peak %d events\n",
+                baseline,live,matched,total,failed,peak);
+    if (matched!=total || live!=8) {
+        std::fprintf(stderr,"Engine and support replay differ. Use --require-live to enforce parity.\n");
+        if (requireLive) return 6;
+    }
+    return failed!=0;
 }
