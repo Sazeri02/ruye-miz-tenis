@@ -31,6 +31,8 @@ WASM=1 bash tests/ai/run.sh
 # After the engine, biomechanics, paddle, ball and match modules land
 INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh
 node tests/ai/entry.mjs
+# Optional extended skill-order test on a complete native build
+build/ai/matches --league
 ```
 
 The launcher compares native and WASM summaries. For separate peer snapshots
@@ -395,3 +397,24 @@ that separate set. All 24 matches finished. The skill order in this small
 sample was inverted (6/3/1 wins of 8), so a larger sample is needed.
 Chromium Space at 127 produced CPU contact at 427 and landing at 506.
 Next investigate court rotation and skill balance on this newer engine.
+
+### Cycle 22 · Separate tactical risk from skill and mirror the court
+
+With the newer cycle 21 peers (5026727 and 6b0e1d7), the previous head
+passed 15 native/WASM comparisons but showed an inversion in a longer
+physical series. Club/advanced/elite won 66/46/26 of 96 matches each
+against advanced. The pilot occupied the near-side input. Alternating
+the initial server and changing one skill parameter at a time implicated
+excess routine attack risk. A separate test rotated a service and rally
+180° with the same seed. None of the 360 pairs matched, because random
+lane, elbow, read and aim offsets stayed fixed in world coordinates.
+
+Rotate offsets with the player, keep a shared risk budget on contested
+returns and leave high-ball finishing and service tactics skill-dependent.
+All 360 mirrored service and rally pairs now match command for command.
+The new extended matches test played 1,165 games and 22,205 points.
+Wins were 24/46/62 of 96, with 111/112/112 ticks between alternating
+rally contacts at the median. This checks the order for those seeds and
+that opponent only. Chromium Space produced a strike at 424 and return at
+507. A disjoint run on seeds 97–192 gave 22/41/58 wins of 96 over
+22,645 points. Next check updated engine peers and replay continuity.

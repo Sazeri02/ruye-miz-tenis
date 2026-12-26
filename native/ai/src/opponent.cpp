@@ -92,16 +92,19 @@ void Opponent::move(float dx, float dz) {
 void Opponent::prepareServe(float rivalX, bool pressure) {
     // Mix placement into space with occasional balls towards the body.
     // The service clock and target depend on the seed, never wall time.
+    // Draw errors in the player's frame so rotating the court mirrors
+    // the whole command stream, including random target offsets.
+    const float direction = side ? 1.f : -1.f;
     float draw = noise();
     bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
     float lane = open ? -std::copysign(.72f, rivalX) :
-                 std::abs(rivalX) > .14f ? rivalX : std::copysign(.55f, draw);
+                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(.55f, draw);
     bool shortServe = noise() < (pressure ? .51f : .23f);
     int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
-    servicePlan.aimX = axis(lane + noise() * ability.aimError);
-    servicePlan.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .20f : .68f) + noise() * .06f);
+    servicePlan.aimX = axis(lane + direction * noise() * ability.aimError);
+    servicePlan.aimZ = direction * ((shortServe ? .20f : .68f) + noise() * .06f);
     servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
     servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
     // The shared service pose now contributes 0.38 m/s per unit of
@@ -113,7 +116,11 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
 }
 
 void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
-    float attack = ability.attack - (pressure ? .13f : 0.f);
+    // Routine exchanges have the same risk budget at every level.
+    // Stronger players convert attackable high balls more often without
+    // forcing low loops into the net through excess aggression.
+    const float attack = .61f - (pressure ? .13f : 0.f);
+    const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
     if (hit.speed >= 5.7f && hit.ball.y < .20f) {
@@ -131,7 +138,7 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         shot = Stroke::block;
         output.power = .42;
         output.spin = .25;
-    } else if (hit.ball.y > .33f && draw < attack) {
+    } else if (hit.ball.y > .33f && draw < finish) {
         shot = Stroke::smash;
         output.power = .90;
         output.spin = .26;
@@ -141,10 +148,11 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         output.spin = .73f - .06 * attack + .06f * choice;
     }
     // Vary a wide angle into open space with a jam at the playing elbow.
-    const float line = std::abs(rivalX) > .12f ? -rivalX : -hit.ball.x;
-    const float wide = std::copysign(.57f + .26f * attack, line);
-    const float lane = choice < -.57f ? rivalX / .76f + .1f : wide;
     const float direction = side ? 1.f : -1.f;
+    const float line = std::abs(rivalX) > .12f ? -rivalX :
+                       std::abs(hit.ball.x) > .001f ? -hit.ball.x : direction;
+    const float wide = std::copysign(.57f + .26f * attack, line);
+    const float lane = choice < -.57f ? rivalX / .76f + direction * .1f : wide;
     laneX = .76f * axis(lane);
     // The blade turns about the contact point. From observed return
     // landings, a unit of yaw control gives about .64 m of lateral
@@ -232,10 +240,10 @@ InputCommand Opponent::step(const Snapshot& state) {
             if (reversal > 0) {
                 // Error stays correlated throughout this stroke.
                 const float strain = std::max(0.f, load - .65f);
-                error = noise() * ability.readError * (1.f + .30f * strain);
+                error = -sign * noise() * ability.readError * (1.f + .30f * strain);
                 jitter = noise() * ability.timingError * (1.f + .53f * strain);
                 choice = noise();
-                targetError = noise() * ability.aimError * (1.f + .35f * strain);
+                targetError = -sign * noise() * ability.aimError * (1.f + .35f * strain);
             }
         }
         // Once moving in the exchange, take the counter near the table.
