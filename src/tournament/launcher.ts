@@ -42,9 +42,22 @@ export async function launchCareerDraw(
   const step = playerStep(entry.current, entry.playerId)
   if (step.kind !== 'play') throw new Error('No player fixture ready')
   const binding = career.beginDrawMatch(entry.current)
+  const exit = new AbortController()
+  const operation = signal ? AbortSignal.any([signal, exit.signal]) : exit.signal
   let playing = false
-  function release() {
+  function cleanup() {
+    root.removeEventListener('careerchange', careerChanged)
     signal?.removeEventListener('abort', release)
+  }
+  function careerChanged() {
+    if (career.active === binding.fixture) return
+    cleanup()
+    exit.abort()
+    if (playing && !career.active && !observer!.activeMatchId) actions.setPaused(true)
+    playing = false
+  }
+  function release() {
+    cleanup()
     if (career.active !== binding.fixture) return
     const pause = playing && !observer!.lifetime.aborted &&
       (!observer!.activeMatchId || observer!.activeMatchId === binding.matchId)
@@ -59,12 +72,14 @@ export async function launchCareerDraw(
       throw new Error('Career fixture mismatch')
     }
     signal?.throwIfAborted()
+    root.addEventListener('careerchange', careerChanged)
     signal?.addEventListener('abort', release, { once: true })
     const request = await launch(root, actions, entry, () => {
       playing = false
+      cleanup()
       try { binding.onRecorded() } finally { release() }
-    }, signal, release)
-    signal?.throwIfAborted()
+    }, operation, release)
+    operation.throwIfAborted()
     playing = true
     return request
   } catch (error) {

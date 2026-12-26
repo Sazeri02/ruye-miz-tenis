@@ -311,8 +311,12 @@ try {
       if (error !== 'Host reset rejected' || career.active || tournamentModule(root).activeMatchId) {
         throw Error('Career still bound after reset failure')
       }
+      const original = await launchCareerDraw(root, window.menuActions, career, { current, playerId })
+      career.leaveMatch()
+      if (tournamentModule(root).activeMatchId) throw Error('Stale career binding')
       const stop = new AbortController()
       const match = await launchCareerDraw(root, window.menuActions, career, { current, playerId }, stop.signal)
+      if (original.id !== match.id) throw Error('Career fixture changed')
       const armed = tournamentModule(root).activeMatchId
       const opponent = career.active.opponent
       stop.abort()

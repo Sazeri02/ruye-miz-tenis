@@ -46,3 +46,12 @@ test('cancelling a live career draw pauses the orphaned court only once', async 
   await Promise.resolve()
   expect(changes).toEqual([false, true])
 })
+
+test('leaving through the career host releases the tournament observer', async () => {
+  const { root, career, entry, actions, observer } = setup()
+  const match = await launchCareerDraw(root, actions, career, entry)
+  career.leaveMatch()
+  expect(observer.activeMatchId).toBeNull()
+  expect(entry.current.results).toHaveLength(0)
+  await expect(launchCareerDraw(root, actions, career, entry)).resolves.toEqual(match)
+})
