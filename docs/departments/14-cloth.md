@@ -285,3 +285,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     Twenty-nine tests and build passed. Sleeve columns still averaged
     only 1.398 mm compared with 2.625 mm on the torso. Next, align
     horizontal pitch without introducing a phase jump at the seam.
+
+22. Selected an integer number of horizontal texture repeats using
+    median panel circumference. On match-detail rows 4 through 10,
+    the sleeve/torso mean column width difference fell from 1.227
+    to 0.296 mm. Compact detail had a 0.179 mm difference. The
+    17°/164° views showed more distinct sleeve loops and continuous
+    piping. Build and 30 tests passed. Elliptic torso columns still
+    ranged from 1.936 to 3.137 mm. Next, account for arc length
+    without shearing the cloth across thin rows.

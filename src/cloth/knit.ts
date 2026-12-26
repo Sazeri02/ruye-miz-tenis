@@ -9,7 +9,8 @@ export function fitKnit(mesh: Mesh, geometry: BufferGeometry, scale: Vector3) {
   const { material } = mesh
   if (!(material instanceof MeshStandardMaterial) || !material.vertexColors) return
   const map = material.map
-  if (!map || map.name !== 'textile/albedo' || map.wrapT !== RepeatWrapping || map.repeat.y <= 0) return
+  if (!map || map.name !== 'textile/albedo' || map.wrapT !== RepeatWrapping || map.wrapS !== RepeatWrapping ||
+    Math.min(map.repeat.x, map.repeat.y) <= 0) return
   const { uv, position } = geometry.attributes
   if (!uv || uv.count !== position.count) return
 
@@ -39,12 +40,30 @@ export function fitKnit(mesh: Mesh, geometry: BufferGeometry, scale: Vector3) {
       i += stride
     }
     if (!valid || heights.length < 3 || uv.getY(i-1) !== 1) continue
+    // Keep a whole number of repeats around the panel. The opposing
+    // seam vertices must sample the same yarn, including the bump map.
+    // A median excludes tiny cap rings and flared hems from the gauge.
+    const lengths: number[] = []
+    for (let row = start; row < i; row += stride) {
+      let length = 0
+      for (let v = row; v < row+stride-1; v++) {
+        a.fromBufferAttribute(position,v)
+        b.fromBufferAttribute(position,v+1)
+        length += a.sub(b).multiply(scale).length()
+      }
+      lengths.push(length)
+    }
+    lengths.sort((x,y) => x-y)
+    const turns = Math.max(1, Math.round(lengths[Math.floor(lengths.length/2)] / 0.042))
+    const width = turns / map.repeat.x
     for (let v = start; v < i; v++) {
+      uv.setX(v, uv.getX(v) * width)
       uv.setY(v, heights[Math.floor((v-start)/stride)] / pitch)
     }
     // A capped sleeve has one centre UV per wedge above the final row.
     const top = heights[heights.length-1] / pitch
     while (i < uv.count && uv.getY(i) > 1) {
+      uv.setX(i, uv.getX(i) * width)
       uv.setY(i, top + uv.getY(i) - 1)
       i++
     }

@@ -45,3 +45,19 @@ it('retains authored UVs for other albedo maps', () => {
   expect(m.geometry.getAttribute('uv').array).toEqual(original)
   kit.dispose()
 })
+
+it('fits an integer number of repeats around each sewn circumference', () => {
+  for (const scale of [0.42, 1, 1.4]) {
+    const m = panel()
+    m.scale.set(scale, 1, scale)
+    const kit = bindGarment(m, 'sleeve')
+    const uv = m.geometry.getAttribute('uv')
+    const circumference = 32 * 0.13 * scale * Math.sin(Math.PI/16)
+    for (let i = 0; i < uv.count; i += 17) {
+      const turns = (uv.getX(i+16) - uv.getX(i)) * m.material.map!.repeat.x
+      expect(turns).toBeCloseTo(Math.round(circumference/0.042), 5)
+      expect(Math.abs(turns*0.042-circumference)).toBeLessThanOrEqual(0.021)
+    }
+    kit.dispose()
+  }
+})
