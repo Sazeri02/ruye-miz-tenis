@@ -1,3 +1,4 @@
+#include "match/practice.hpp"
 #include "match/review.hpp"
 #include "match/umpire.hpp"
 #include "match/toss.hpp"
@@ -914,7 +915,49 @@ void measuredPlacements() {
     CHECK(r.returns == 2);
 }
 
+void targets() {
+    const Target target{{200, 700}, 50};
+    Fixture f({1, right, left, Mode::ServePractice});
+    CHECK(f.land(true).call == Call::Let);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Retry);
+    CHECK(f.land().call == Call::Drill);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Unmeasured);
+    auto fault = legal;
+    fault.riseMm = 159;
+    CHECK(f.serve(fault).call == Call::Drill);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Fault);
+    for (int x : {230, 231}) {
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::TopBounce, right).accepted());
+        CHECK(f.rules.apply({++f.tick, A::TopBounce, left, {}, 0,
+                             Placement{static_cast<std::int16_t>(x), 740}}).call == Call::Drill);
+        auto grade = assess(f.rules.lastRally(), target);
+        CHECK(grade.measured() && grade.trainee == right);
+        CHECK((grade.outcome == Outcome::OnTarget) == (x == 230));
+        CHECK(grade.depthMm == 40 && grade.lateralMm == x - 200);
+        CHECK(assess(f.rules.lastRally(), {{0, 0}, 65535}).outcome == Outcome::OnTarget);
+        CHECK(assess(f.rules.lastRally(), {{900, 0}, 5}).outcome == Outcome::Unavailable);
+    }
+    Fixture r({1, right, left, Mode::RallyPractice});
+    CHECK(r.send(A::Feed, right).accepted());
+    CHECK(r.send(A::Out).call == Call::RetryFeed);
+    CHECK(assess(r.rules.lastRally(), target).outcome == Outcome::Retry);
+    CHECK(r.send(A::Feed, right).accepted());
+    CHECK(r.send(A::TopBounce, left).accepted());
+    CHECK(r.send(A::Strike, left).accepted());
+    CHECK(r.rules.apply({++r.tick, A::TopBounce, right, {}, 0, target.centre}).accepted());
+    CHECK(r.send(A::Strike, right).accepted());
+    CHECK(r.send(A::TopBounce, left).accepted());
+    CHECK(r.send(A::Out).winner == right);
+    auto grade = assess(r.rules.lastRally(), target);
+    CHECK(grade.outcome == Outcome::OnTarget && grade.trainee == left);
+    Fixture match;
+    match.point(right);
+    CHECK(assess(match.rules.lastRally(), target).outcome == Outcome::Unavailable);
+}
+
 int main() {
+    targets();
     measuredPlacements();
     clipIdentity();
     contactsInClip();

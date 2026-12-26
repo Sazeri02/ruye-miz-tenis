@@ -330,3 +330,19 @@ node build/match/test.cjs
    error across the 152 legal feeds with zero false wins. The standalone
    suite passed 1,326,221 checks. Next, evaluate a called target without
    crediting an unmeasured landing or a replayed serve.
+
+3. A session could tell that a serve landed, but could not distinguish
+   accuracy from legality. Added `match/practice.hpp` with assess(replay,
+   target). Evaluate the serve or trainee's first legal return. A later
+   rally loss does not erase the measured return. Treat an unknown landing
+   as unmeasured. Repeat lets and bad feeds without awarding credit.
+   The mirrored paddle and ball sweep produced 42 target hits and 79 misses
+   at each end with a 125 mm radius, measured on 242 actual trajectories.
+   Both builds passed 1,326,272 checks, including exact radius, one mm
+   outside, unmeasured serve and retry cases. Next, aggregate drills while
+   preserving retries and streaks across repeated UI frames.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/serves.cpp native/{match/src/studio,ball/src/ball,paddle/src/paddle}.cpp -o build/match/serves
+   build/match/serves
+   ```
