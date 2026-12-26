@@ -31,11 +31,14 @@ try {
     // The longest one-shots and looping background cannot stand in for
     // an actual service impact, even if they produce a louder peak.
     let roomStarted = Infinity
+    let fullRoom = Infinity
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args)
-      if (this.loop) roomStarted = Math.min(roomStarted, this.context.currentTime)
-      else if (this.buffer) {
+      if (this.loop) {
+        roomStarted = Math.min(roomStarted, this.context.currentTime)
+        if (this.buffer.duration > 3) fullRoom = this.context.currentTime
+      } else if (this.buffer) {
         window.cues.push({
           ms: Math.round(1000 * this.buffer.duration),
           tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
@@ -48,6 +51,12 @@ try {
     // on the audio thread keeps coverage independent of WebGL frame time.
     const meterCode = `
       registerProcessor('court-meter', class extends AudioWorkletProcessor {
+        constructor(options) {
+          super()
+          this.attachment = options.processorOptions.attachment
+        }
+        preAttachment = 0
+        firstFrame = -1
         frames = 0
         peak = 0
         left = 0
@@ -57,7 +66,15 @@ try {
         previous = -1
         lastGap = 0
         process([input]) {
+          // Chromium can label the first callback with a frame from
+          // module compilation, before this node existed. Report such a
+          // block separately. Once observation starts, check every gap.
+          if (this.firstFrame < 0 && currentFrame < this.attachment) {
+            this.preAttachment++
+            return true
+          }
           if (input.length === 0) return true
+          if (this.firstFrame < 0) this.firstFrame = currentFrame
           const [l, r] = input
           if (this.previous >= 0 && currentFrame > this.previous) {
             this.missed += currentFrame - this.previous
@@ -76,7 +93,8 @@ try {
             this.port.postMessage({
               time: this.previous / sampleRate, peak: this.peak,
               left: Math.sqrt(this.left / this.count), right: Math.sqrt(this.right / this.count),
-              frames: this.frames, missed: this.missed, lastGap: this.lastGap
+              attachedAt: this.attachment / sampleRate, firstAt: this.firstFrame / sampleRate,
+              preAttachment: this.preAttachment, frames: this.frames, missed: this.missed, lastGap: this.lastGap
             })
             this.left = this.right = this.count = 0
           }
@@ -93,13 +111,16 @@ try {
       window.meters.push(stats)
       const url = URL.createObjectURL(new Blob([meterCode], { type: 'text/javascript' }))
       ctx.audioWorklet.addModule(url).then(() => {
-        const meter = new AudioWorkletNode(ctx, 'court-meter', { numberOfOutputs: 0 })
+        const meter = new AudioWorkletNode(ctx, 'court-meter', {
+          numberOfOutputs: 0, processorOptions: { attachment: Math.round(ctx.currentTime * ctx.sampleRate) }
+        })
         meter.port.onmessage = ({ data }) => {
           // Chromium can leave the worklet idle after a menu click
           // and before room installation. Report the uncovered span and
           // fail for any gap overlapping continuous venue playback.
           Object.assign(stats, data, {
             roomAge: Math.max(0, data.time - roomStarted),
+            roomStarted, fullRoom, fullAge: Math.max(0, data.time - fullRoom),
             gapInRoom: data.lastGap > roomStarted
           })
         }
@@ -139,6 +160,11 @@ try {
   if (noWorker) {
     const blocked = await page.evaluate(() => window.audioBlocked)
     assert.equal(blocked, 1, 'Expected exactly one blocked venue worker')
+    assert(bed[0].roomStarted < 0.5, 'Blocked worker left the hall silent')
+    await page.waitForFunction(() => window.meters[0]?.fullAge > 0.65)
+    const complete = await page.evaluate(() => window.meters[0])
+    console.log({ complete })
+    assert(complete.left > 0.001 && complete.right > 0.001, 'Lost the room after handoff')
   }
   assert.equal(bed.length, 1)
   assert(bed[0].left > 0.001 && bed[0].right > 0.001)

@@ -37,3 +37,14 @@ tests passed. Live measurement still failed. Instrumentation showed
 a quantum labelled frame 3584 (81 ms) before meter attachment at
 392 ms, then frame 17408 at 395 ms. Next isolate pre-attachment
 timestamps and keep testing for gaps after observation starts.
+
+## 4 · Meter attachment
+
+Record the creation frame in processorOptions and separately count
+quanta labelled before this frame. Retain gap detection from the first
+observable block. The blocked-worker entry now requires both the prompt
+temporary bed and confirmed output after handoff. The initial bed
+started at 20.3 ms. With one pre-attachment block, coverage began at
+223 ms, within 3 ms of attachment. No gaps followed through 4832
+quanta and both UI checks passed. Complete handoff still took 13.14 s
+on that software-rendering run. Next shorten full room preparation.
