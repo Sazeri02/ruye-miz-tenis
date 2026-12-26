@@ -36,10 +36,15 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   const serve = element('span', 'tt-cue')
   heading.append(serve)
   const rows = [scoreRow(), scoreRow()] as const
-  for (const side of [0, 1] as const) {
-    rows[side].name.textContent = shortNames[side].trim() || names[side]
-    rows[side].name.title = names[side]
+  let previous: Score | undefined
+  function rename() {
+    previous = undefined
+    for (const side of [0, 1] as const) {
+      rows[side].name.textContent = shortNames[side].trim() || names[side]
+      rows[side].name.title = names[side]
+    }
   }
+  rename()
   const live = element('div', 'tt-sr')
   live.setAttribute('role', 'status')
   live.setAttribute('aria-atomic', 'true')
@@ -47,7 +52,6 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   board.append(display, live)
 
   // The host may mutate its frame object. Cache the values, never the reference.
-  let previous: Score | undefined
   function update(score: Score) {
     const { server, games, points, winner, bestOf, target } = score
     if (previous && previous.server === server && previous.winner === winner &&
@@ -74,5 +78,5 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
     cue = value
     label(serve, value)
   }
-  return { board, update, prompt }
+  return { board, update, prompt, rename }
 }

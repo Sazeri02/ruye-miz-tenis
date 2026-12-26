@@ -1,3 +1,4 @@
+import { circuit } from './circuit'
 import { MatchStatistics } from './statistics'
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
@@ -17,15 +18,18 @@ export interface UIOptions {
 }
 
 export function createModule(ctx: StudioContext, options: UIOptions = {}): StudioModule {
-  const names = options.names ?? ['Player 1', 'Player 2']
+  const names: [string, string] = [...(options.names ?? ['Player 1', 'Player 2'])]
+  const labels: [string, string] = [...(options.shortNames ?? names)]
   const hud = element('div', 'tt-hud')
-  const board = createBoard(names, options.shortNames)
+  const board = createBoard(names, labels)
   const eventBug = element('div', 'tt-event')
   const mark = element('span', 'tt-mark', 'RMT')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')
   const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
   eventBug.append(mark, eventTitle)
-  if (options.bestOf) eventBug.append(element('span', 'tt-format', 'Best of ' + options.bestOf))
+  const format = element('span', 'tt-format', options.bestOf ? 'Best of ' + options.bestOf : '')
+  format.hidden = !options.bestOf
+  eventBug.append(format)
   const flash = element('div', 'tt-flash')
   flash.setAttribute('role', 'status')
   flash.hidden = true
@@ -33,7 +37,17 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   hud.append(element('style', '', css), eventBug, board.board, flash)
   ctx.root.append(hud)
   const stats = new MatchStatistics()
-  const menu = createMenu(hud, names, options.actions ?? {}, stats, options.shortNames)
+  const actions = options.actions ?? {}
+  const season = circuit(ctx.root, actions, match => {
+    names.splice(0, 2, ...match.names)
+    labels.splice(0, 2, ...match.names)
+    board.rename()
+    score.bestOf = match.bestOf
+    label(eventTitle, match.eventTitle)
+    label(format, 'Best of ' + match.bestOf)
+    format.hidden = false
+  })
+  const menu = createMenu(hud, names, actions, stats, labels, season)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
@@ -92,6 +106,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       }
     },
     dispose() {
+      season?.dispose()
       menu.dispose()
       hud.remove()
     },

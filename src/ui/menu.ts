@@ -1,3 +1,4 @@
+import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
 import { navigation } from './navigation'
@@ -17,7 +18,7 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string> = names) {
+export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string>, season?: Circuit) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -42,9 +43,10 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     const row = scores.insertRow()
     const player = element('th')
     player.scope = 'row'
-    player.append(element('bdi', '', name))
+    const identity = element('bdi', '', name)
+    player.append(identity)
     row.append(player)
-    return { games: row.insertCell(), points: row.insertCell() }
+    return { identity, games: row.insertCell(), points: row.insertCell() }
   })
   dialog.append(kicker, title, body, list)
   hud.append(mount, dialog)
@@ -52,7 +54,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -135,13 +137,73 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     }
   }
 
+  let circuitIndex = 0
+  let request = 0
+  function addCircuit(buttons: HTMLButtonElement[]) {
+    if (!season || season.active) return
+    circuitIndex = buttons.length
+    buttons.push(button('Tournament', () => tournament()))
+  }
+
+  function tournament(failure = '') {
+    if (!season) return
+    page = 'circuit'
+    const view = season.read()
+    label(kicker, view.number ? 'Circuit  /  Stop ' + view.number + ' of 3' : 'Tournament  /  Singles')
+    const content = element('div', 'tt-guide')
+    const buttons: HTMLButtonElement[] = []
+    const action = (text: string, play = false) => buttons.push(button(text, async () => {
+      const ticket = ++request
+      screen('Preparing tables', element('p', '', 'Recording completed matches on this device.'), [
+        button('Cancel', back),
+      ])
+      try {
+        if (play) {
+          await season.play()
+          if (request !== ticket) return
+          paused = false
+          close()
+        } else {
+          await season.advance()
+          if (request === ticket) tournament()
+        }
+      } catch {
+        if (request === ticket) tournament('The next fixture could not be prepared. Try again.')
+      }
+    }, 'tt-primary'))
+
+    if (view.issue) content.append(element('p', '', view.issue))
+    else if (!view.step) {
+      content.append(element('p', '', 'Eight players. Three events. Win three games to take the match. Results save on this device.'))
+      action('Start circuit')
+    } else if (view.step.kind === 'play') {
+      const { match, opponent } = view.step.appearance
+      content.append(element('strong', '', match.round + ' · Table ' + match.table),
+        element('p', '', 'You vs ' + opponent.name),
+        element('p', '', 'Starting this fixture replaces the current match.'))
+      action('Play fixture', true)
+    } else if (view.step.kind === 'otherTables') {
+      content.append(element('p', '', view.results + ' matches complete. Finish the other tables to see the next fixture.'))
+      action('Finish other tables')
+    } else {
+      content.append(element('strong', '', view.step.champion.name + ' wins the event'),
+        element('p', '', view.complete ? 'Circuit complete.' : 'Continue to your next event.'))
+      if (!view.complete) action('Next event')
+    }
+    if (failure && !view.issue) content.append(element('p', '', failure))
+    buttons.push(button('Back', back))
+    screen(view.event ?? 'Singles circuit', content, buttons)
+  }
+
   function home(focus = 0) {
+    rows.forEach((row, i) => label(row.identity, names[i]))
     page = 'match'
     if (result !== undefined) {
       label(kicker, 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
-      if (actions.restart) buttons.push(button('Play again', () => {
+      addCircuit(buttons)
+      if (actions.restart && !season?.participating) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
       }, stats.hasPoints ? '' : 'tt-primary'))
@@ -157,6 +219,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     addReview(buttons)
+    addCircuit(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
@@ -250,6 +313,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function close() {
     if (!dialog.open) return
+    if (page === 'circuit') { request++; season?.cancel() }
     dialog.close()
     if (paused) actions.setPaused?.(false)
     paused = false
@@ -259,6 +323,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function back() {
     if (page === 'match') close()
+    else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
