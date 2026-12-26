@@ -256,3 +256,9 @@ Checked the winner, both studio athletes and 800×450 entry at ticks 112 → 256
 Read the two iris landmarks once per bound skeleton from the existing character joints. Gaze no longer requires a static projected iris, and the authored glint stays separate from the colour treatment. No geometry or skeleton changes. At the same native reaction, peak glint green returned to 236. Green deviation in the iris at (632,351), 10×27, rose 3.27 → 4.92 while central pupil mean green stayed 0.2. The macro view revealed regular spoke spacing. Next check the pattern against different pixel footprints.
 
 Inspected both athlete reactions and the narrower eye view. Type checking and 45 material tests passed, including a moving iris and switching to an unrigged object. Entry ticks 112 → 256 passed.
+
+## Eyes 3 · pigment filtering
+
+The first radial pattern made regular spokes and used only the radius to estimate the pixel footprint. Compute the angle derivative from both screen axes and filter three irregular bands independently. On a 64-point green-channel ring centered at (653,366), radii 21 and 16 pixels at tick 511, the fraction of non-DC spectral energy in bins 24–32 fell 15.8% → 3.5%. Adjacent sample differences fell from 4.53 to 3.28. Mean green held 27.44 → 27.56. This is a single-frame spatial diagnostic.
+
+Inspected the winner's iris under both lighting setups and the second athlete. Type check, 45 tests and the 800×450 game at ticks 112 → 256 passed. Next check the reflection of the light bank on the curved eye.

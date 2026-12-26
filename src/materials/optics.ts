@@ -240,7 +240,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
 export function applyPaintedEye(material: MeshStandardMaterial) {
   const varying = 'varying float lidSlope; varying vec3 irisPoint;\n';
   const { left, right } = trackIrises(material);
-  material.customProgramCacheKey = () => 'studio.eye.painted.v2';
+  material.customProgramCacheKey = () => 'studio.eye.painted.v3';
   material.onBeforeCompile = shader => {
     shader.uniforms.leftIris = { value: left };
     shader.uniforms.rightIris = { value: right };
@@ -267,11 +267,18 @@ export function applyPaintedEye(material: MeshStandardMaterial) {
       float radius = length(irisPoint.xy);
       float theta = radius > 0.001 ? atan(irisPoint.y, irisPoint.x) : 0.0;
       float mask = smoothstep(0.39, 0.48, radius) * (1.0 - smoothstep(0.8, 1.0, radius));
-      float pigment = 0.26 * sin(29.0 * theta + sin(theta * 7.0 + radius * 5.0))
-                    + 0.19 * sin(47.0 * theta + radius * 6.0);
-      float footprint = fwidth(radius);
-      float detail = 1.0 - smoothstep(0.024, 0.075, footprint);
-      diffuseColor.rgb *= 1.0 + mask * (0.26 + detail * pigment) * (1.0 - glint);
+      // A radial derivative misses foreshortening along the other axis.
+      // Filter each angular band before it reaches half the sampling rate.
+      vec2 tangent = vec2(-irisPoint.y, irisPoint.x) / max(radius * radius, 0.01);
+      vec2 span = vec2(dot(tangent, dFdx(irisPoint.xy)), dot(tangent, dFdy(irisPoint.xy)));
+      float footprint = abs(span.x) + abs(span.y);
+      vec3 visible = 1.0 - smoothstep(vec3(0.95), vec3(PI), footprint * vec3(11.0, 22.0, 39.0));
+      float angle = theta + 0.032 * sin(8.0 * theta - 6.0 * radius);
+      float pigment = dot(visible, vec3(
+        0.13 * sin(11.0 * angle + sin(5.0 * theta + 9.0 * radius)),
+        0.18 * sin(22.0 * angle + 2.0 * sin(theta * 4.0 + radius * 3.0)),
+        0.14 * sin(39.0 * theta - radius * 8.0)));
+      diffuseColor.rgb *= 1.0 + mask * (0.26 + pigment) * (1.0 - glint);
     `);
   };
 }
