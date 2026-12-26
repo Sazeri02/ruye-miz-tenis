@@ -1,0 +1,110 @@
+import { expect, it } from 'vitest'
+import type { Snapshot, StudioContext, StudioEvent } from '../../src/contracts'
+import {
+  advance, createCareer, createModule, exportCareer, importCareer, loadCareer,
+  nextMatch, prepare, rankingPoints, recordResult, saveCareer, startCareer
+} from '../../src/career'
+import type { Career, Games } from '../../src/career'
+
+const player = { name: '  Ana  ', hand: 'left', style: 'attack' } as const
+const fresh = () => createCareer(player)
+const ready = (state: Career) => prepare(prepare(state, 'spin'), 'rest')
+function result(c: Career, games: Games = [3, 0]) {
+  return recordResult(c, { id: nextMatch(c)!.id, games })
+}
+function memory() {
+  const slots = new Map<string, string>()
+  return {
+    slots, getItem: (k: string) => slots.get(k) ?? null,
+    setItem: (k: string, v: string) => { slots.set(k, v) }
+  }
+}
+
+it('validates profile and balances training against tournament fatigue', () => {
+  expect(fresh().player.name).toBe('Ana')
+  for (const name of [' ', 'a'.repeat(29), 'a\u202eb']) expect(() => createCareer({ ...player, name })).toThrow()
+  expect(nextMatch(fresh())).toBeNull()
+  const tired = prepare(prepare(fresh(), 'power'), 'power')
+  expect(tired.attributes.power).toBe(69)
+  expect(nextMatch(tired)!.attributes.power).toBeLessThan(nextMatch(prepare(prepare(fresh(), 'power'), 'rest'))!.attributes.power)
+  expect(() => prepare(tired, 'rest')).toThrow()
+  expect(fresh().attributes.power).toBe(63)
+})
+
+it('rejects stale and unfinished results, awards points once on elimination', () => {
+  const q = ready(fresh())
+  for (const games of [[2, 2], [3, 3], [-1, 3], [3, 1.5], [4, 2]] as const) {
+    expect(() => result(q, games)).toThrow()
+  }
+  const semi = result(q)
+  expect(() => recordResult(semi, { id: nextMatch(q)!.id, games: [3, 0] })).toThrow()
+  expect(rankingPoints(semi)).toBe(0)
+  const loss = result(semi, [2, 3])
+  expect(loss).toMatchObject({ week: 2, sessions: 2, wins: 1, losses: 1, titles: 0, points: [20] })
+})
+
+it('rolls seasons forward, retains records and replaces expired points', () => {
+  let c = fresh()
+  for (let week = 0; week < 8; week++) c = result(result(result(ready(c))))
+  expect(c).toMatchObject({ wins: 24, titles: 8, season: 2, week: 1, rank: 1 })
+  expect(rankingPoints(c)).toBe(960)
+  expect(c.achievements).toEqual(['first-win', 'first-title', 'clean-sweep', 'top-ten', 'number-one'])
+  c = result(ready(c), [0, 3])
+  expect(rankingPoints(c)).toBe(880)
+  expect(c.rank).toBeGreaterThan(c.bestRank)
+  expect(c.results).toHaveLength(24)
+})
+
+it('replays history, recovers from damaged latest writes and rejects stale tabs', () => {
+  const storage = memory()
+  const first = startCareer(player)
+  const next = advance(first, 'power')
+  expect(saveCareer(storage, first)).toBe('saved')
+  expect(saveCareer(storage, next)).toBe('saved')
+  expect(saveCareer(storage, first)).toBe('conflict')
+  expect(saveCareer(storage, advance(first, 'rest'))).toBe('conflict')
+  expect(importCareer(exportCareer(next))).toEqual(next)
+  expect(() => importCareer(exportCareer(next).replace('power', 'rest'))).toThrow()
+  for (const [k, v] of storage.slots) if (v === exportCareer(next)) storage.setItem(k, '{')
+  expect(loadCareer(storage)).toEqual({ status: 'recovered', save: first })
+  expect(saveCareer(storage, next)).toBe('saved')
+  expect(loadCareer(storage)).toEqual({ status: 'loaded', save: next })
+})
+
+it('survives a rejected storage write without losing the previous save', () => {
+  const storage = memory()
+  const first = startCareer(player)
+  saveCareer(storage, first)
+  storage.setItem = () => { throw new Error('quota') }
+  expect(saveCareer(storage, advance(first, 'rest'))).toBe('unavailable')
+  expect(loadCareer(storage).save).toEqual(first)
+})
+
+it('runs the studio lifecycle and counts only the active fixture once across reloads', () => {
+  const storage = memory()
+  const ctx = {} as StudioContext
+  const career = createModule(ctx, storage)
+  const snapshot = { phase: 'match', games: [3, 2] } as Snapshot
+  const event = { kind: 'match', side: 0 } as StudioEvent
+  const command = { power: 1, spin: -1, moveX: 1, moveZ: 0, aimX: 1, aimZ: 1, swing: true, serve: false }
+  career.start(player)
+  career.train('power')
+  career.train('rest')
+  career.event!(event, snapshot)
+  career.input!(command, snapshot)
+  expect(command.power).toBe(1)
+  expect(career.beginMatch().round).toBe('Quarterfinal')
+  career.input!(command, snapshot)
+  expect(command.power).toBeCloseTo(0.9)
+  expect(command.spin).toBeLessThan(0)
+  career.event!({ ...event, side: 1 }, snapshot)
+  expect(career.state?.wins).toBe(0)
+  career.event!(event, snapshot)
+  career.event!(event, snapshot)
+  expect(career.state?.wins).toBe(1)
+  const restored = createModule(ctx, storage)
+  expect(restored.state).toEqual(career.state)
+  expect(restored.beginMatch().round).toBe('Semifinal')
+  restored.dispose!()
+  expect(restored.active).toBeNull()
+})

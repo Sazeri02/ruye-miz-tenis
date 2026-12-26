@@ -1,0 +1,100 @@
+import { createCareer, prepare, recordResult } from './progression'
+import type { Career, MatchResult, Player, Practice } from './progression'
+
+export interface CareerSave {
+  readonly state: Career
+  readonly actions: readonly (Practice | MatchResult)[]
+}
+export function startCareer(player: Player): CareerSave {
+  return { state: createCareer(player), actions: [] }
+}
+export function advance(save: CareerSave, input: Practice | MatchResult): CareerSave {
+  if (typeof input === 'string') {
+    return { state: prepare(save.state, input), actions: [...save.actions, input] }
+  }
+  const state = recordResult(save.state, input)
+  const { id, games } = state.results[state.results.length - 1]!
+  return { state, actions: [...save.actions, { id, games }] }
+}
+
+// Accidental corruption detection only. Local career data is never authoritative online.
+function checksum(data: string): string {
+  let value = 0x811c9dc5
+  for (let i = 0; i < data.length; i++) value = Math.imul(value ^ data.charCodeAt(i), 0x01000193)
+  return (value >>> 0).toString(16)
+}
+
+export function exportCareer(save: CareerSave): string {
+  const data = JSON.stringify({ player: save.state.player, actions: save.actions })
+  return JSON.stringify({ version: 1, data, checksum: checksum(data) })
+}
+
+export function importCareer(encoded: string): CareerSave {
+  const envelope = JSON.parse(encoded)
+  if (envelope.version !== 1 || typeof envelope.data !== 'string' || checksum(envelope.data) !== envelope.checksum) {
+    throw new Error('Damaged or unsupported career')
+  }
+  const { player, actions } = JSON.parse(envelope.data)
+  if (!Array.isArray(actions)) throw new Error('Invalid career history')
+  let state = createCareer(player)
+  for (const action of actions) {
+    state = typeof action === 'string' ? prepare(state, action as Practice) : recordResult(state, action)
+  }
+  const save = { state, actions }
+  if (exportCareer(save) !== encoded) throw new Error('Unexpected career data')
+  return save
+}
+
+export interface SaveStorage {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+export type LoadResult =
+  | { status: 'loaded' | 'recovered', save: CareerSave }
+  | { status: 'empty' | 'corrupt' | 'unavailable', save: null }
+
+const key = 'ruye-miz-tenis.career.v1'
+const slots = [key + '.a', key + '.b'] as const
+function readSlots(storage: SaveStorage) {
+  return slots.map(slot => {
+    const raw = storage.getItem(slot)
+    let save: CareerSave | null = null
+    if (raw !== null) {
+      try { save = importCareer(raw) } catch { /* Keep the other slot intact. */ }
+    }
+    return { slot, raw, save }
+  }).sort((a, b) => (b.save?.actions.length ?? -1) - (a.save?.actions.length ?? -1))
+}
+
+export function loadCareer(storage: SaveStorage): LoadResult {
+  try {
+    const entries = readSlots(storage)
+    const save = entries[0]!.save
+    const damaged = entries.some(e => e.raw !== null && !e.save)
+    if (save) return { status: damaged ? 'recovered' : 'loaded', save }
+    return { status: damaged ? 'corrupt' : 'empty', save: null }
+  } catch {
+    return { status: 'unavailable', save: null }
+  }
+}
+
+/** Replace only the older slot. Refuse stale tabs, divergent histories or two damaged saves. */
+export function saveCareer(storage: SaveStorage, save: CareerSave): 'saved' | 'conflict' | 'unavailable' {
+  const encoded = exportCareer(save)
+  const verified = importCareer(encoded)
+  try {
+    const entries = readSlots(storage)
+    const current = entries[0]!
+    if (!current.save && entries.some(e => e.raw !== null)) return 'conflict'
+    if (current.save) {
+      if (current.raw === encoded) return 'saved'
+      const prefix = verified.actions.slice(0, current.save.actions.length)
+      if (current.raw !== exportCareer({ state: verified.state, actions: prefix })) return 'conflict'
+    }
+    const target = entries[1]!.slot
+    storage.setItem(target, encoded)
+    return storage.getItem(target) === encoded ? 'saved' : 'unavailable'
+  } catch {
+    return 'unavailable'
+  }
+}
