@@ -158,7 +158,7 @@ void report(const Trial& t, const World& w, const Outcome& a, const char* mode) 
               << std::hypot(horizontal, v.y) << ',' << top << '\n';
 }
 
-void run(const Trial& t, bool axes) {
+void run(const Trial& t, const std::string& mode) {
     const auto checkpoint = prepare(t);
     auto branch = checkpoint;
     auto original = branch;
@@ -171,7 +171,17 @@ void run(const Trial& t, bool axes) {
         check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
         throw std::runtime_error("Control difference");
     report(t, branch, check, "control");
-    if (!axes) return;
+    if (mode == "--grid") {
+        for (int i = 0; i <= 10; ++i) {
+            for (int j = -10; j <= 10; ++j) {
+                auto w = checkpoint;
+                commit(w, i / 10., j / 10.);
+                report(t, w, observe(w), "grid");
+            }
+        }
+        return;
+    }
+    if (mode != "--axes") return;
     for (int i = 0; i <= 10; ++i) {
         auto w = checkpoint;
         commit(w, i / 10.);
@@ -186,8 +196,8 @@ void run(const Trial& t, bool axes) {
 } // namespace
 
 int main(int argc, char** argv) {
-    const bool axes = argc == 2 && std::string(argv[1]) == "--axes";
-    if (argc > 1 && !axes) return 2;
+    const std::string mode = argc == 2 ? argv[1] : "";
+    if (argc > 1 && mode != "--axes" && mode != "--grid") return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
     std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top\n";
     std::string line;
@@ -196,7 +206,7 @@ int main(int argc, char** argv) {
         while (std::getline(std::cin, line)) {
             const auto t = read(line, last);
             last = t.id;
-            run(t, axes);
+            run(t, mode);
         }
     } catch (const std::exception& e) {
         std::cerr << "At or after " << last << ": " << e.what() << '\n';

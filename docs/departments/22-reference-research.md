@@ -505,3 +505,11 @@ At least one power or spin value gave a buffered landing in 302 control
 or varied trials combined, but none of the 25 low-centre trials. Trial
 312 still had negative top at every spin setting. Next, measure whether
 varying both controls together removes these limitations.
+
+## Response test 03 · Check for interactions
+
+The single-axis scans could miss jointly necessary changes. Tested 83,160
+power/spin combinations. Buffered coverage rose to 323 of 360, including
+all four deep low trials at power zero and spin −1, −0.9 or −0.8. All
+4,851 low short shots met net or own side first. Next, isolate earlier
+timing on those same shots with unchanged original power and spin.

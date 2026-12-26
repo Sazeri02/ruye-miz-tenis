@@ -57,3 +57,23 @@ bounced back on the receiver's half. All 32 variants of 312 went to the
 floor. For trial 312, varying spin alone produced −172.3 to −27.4 rad/s
 of top despite covering the entire command range. The incoming ball
 and the prescribed face motion matter even at opposite spin inputs.
+
+## Interaction of the two controls
+
+Run with `--grid` in place of `--axes` for the Cartesian product of the
+same settings. In 323 of 360 trials at least one of 231 combinations
+produced a buffered landing. This still holds when considering the
+original control and both single-axis sweeps as additional options.
+
+| Group selected by original centre Y ≤ 0.9325 m | Trials | Own side first | Net first | Floor first | Opposite side first |
+|---|---|---|---|---|---|
+| Short | 21 | 3,829 | 1,022 | 0 | 0 |
+| Deep | 4 | 0 | 0 | 879 | 45 |
+
+All four deep cases reached the buffered area with power zero and spin
+command −1, −0.9 or −0.8. In trial 312 at (0, −1) the ball left at
+5.81 m/s and +27.43° with −171.57 rad/s top. The original was 9.45 m/s,
++14.68° and −51.85 rad/s. Slowing the blade changed several launch
+variables together, allowing a higher angle to land despite the original
+overshoot. No combination in the 0.1 grid solved a low short case. This
+does not rule out a narrow interval between samples or different aim.
