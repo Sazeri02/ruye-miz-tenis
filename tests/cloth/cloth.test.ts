@@ -202,3 +202,15 @@ it.each(['full', 'distant'] as const)('damps direction changes with %s detail', 
   expect(peak).toBeGreaterThan(0.018)
   kit.dispose()
 })
+
+it('avoids all initial idle buffer uploads and wakes on acceleration', () => {
+  const { root, shirt, frame } = rally()
+  const attr = shirt.geometry.getAttribute('position')
+  const revision = () => 'version' in attr ? attr.version : attr.data.version
+  const start = revision()
+  for (let i = 0; i < 90; i++) frame(1/60)
+  expect(revision()).toBe(start)
+  root.position.x += 0.004
+  frame(1/60)
+  expect(revision()).toBe(start + 1)
+})

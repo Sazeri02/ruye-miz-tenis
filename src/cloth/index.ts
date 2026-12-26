@@ -53,13 +53,16 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   let interval = 0
   let remainder = 0
   let disposed = false
-  let quiet = 0
+  let quiet = 1
+  const lastBend = drive.bend.clone()
 
   function reset() {
     if (disposed) return
     mesh.getWorldPosition(lastPosition)
     drive.reset()
-    interval = remainder = quiet = 0
+    interval = remainder = 0
+    quiet = 1
+    lastBend.copy(drive.bend)
     average.fill(0)
     fabric.reset(drive.bend)
   }
@@ -72,24 +75,28 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     lastPosition.copy(position)
     const moving = drive.advance(dt, interval)
     interval = dt
-    const wasAsleep = quiet >= 1
-    quiet = moving ? 0 : quiet + dt
-    if (quiet >= 1) {
-      if (!wasAsleep) {
-        fabric.reset(drive.bend)
-        average.fill(0)
-      }
-      remainder = 0
-      return
-    }
-    // Integrate the acceleration over each solver interval. A 240 Hz
-    // display can otherwise lose half the impulses before a 120 Hz tick.
-    const passes = quality === 'full' ? 2 : 1
     const nextStep = quality === 'distant' ? 2*STEP : STEP
     if (nextStep !== stepSize) {
       remainder *= nextStep / stepSize
       stepSize = nextStep
     }
+    const wasAsleep = quiet >= 1
+    quiet = moving ? 0 : quiet + dt
+    if (quiet >= 1) {
+      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10) {
+        lastBend.copy(drive.bend)
+        fabric.reset(drive.bend)
+        average.fill(0)
+      }
+      // A sleeping garment still shares the simulation phase, so an
+      // impulse on the next display frame lands in the correct tick.
+      remainder = (remainder + dt) % stepSize
+      if (stepSize - remainder < 1e-10) remainder = 0
+      return
+    }
+    // Integrate the acceleration over each solver interval. A 240 Hz
+    // display can otherwise lose half the impulses before a 120 Hz tick.
+    const passes = quality === 'full' ? 2 : 1
     let available = Math.min(dt, 4*STEP - remainder)
     let steps = 0
     while (available > 1e-10) {

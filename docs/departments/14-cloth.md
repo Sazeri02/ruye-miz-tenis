@@ -189,3 +189,14 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     shorts line appeared only with multisampling enabled in the isolated
     software renderer at the tested angle. No app renderer changes.
     Next, audit the folded cuff and seam vertices on compact-detail kits.
+
+14. Four stationary garments marked their position buffers dirty 240
+    times in the first 60 updates. Start at equilibrium, preserve tick
+    phase during sleep and rebuild the fit only when the held pose
+    changes. The same Chromium two-player check now records zero such
+    revisions and about 2.84 mm peak jersey motion on the first 4 mm
+    lateral input. The 30° view stayed fitted at frame 0, moved at
+    frame 4 and the 164° view kept the rear hem attached at frame 105.
+    Twenty department tests and build passed. The preceding c8d7fb2
+    composite also passed 27 tests, WASM release and desktop/portrait
+    entry checks. Next, repeat fit checks with the latest character rig.
