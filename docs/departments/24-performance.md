@@ -526,3 +526,17 @@ two pixels of difference in the lit count, so this does not establish exact
 equivalence across boots. Readbacks deliberately stall the GPU and exclude
 timing claims. Type checking and 35 performance tests passed. Next compare
 a fresh shadow render with the cache in the same paused scene.
+
+## Cycle 29 | Paused map invalidation and equivalence
+
+An external lighting edit while paused had no explicit invalidation API,
+and separate browser boots did not establish pixel equivalence. Added
+invalidatePausedShadows(canvas), plus a lifecycle test covering lost contexts
+during simultaneous pass capture and map reuse.
+
+The real #1/#18 page at tick 64 and 960×540 produced exactly zero differing
+RGB pixels across 518,400 samples comparing a cached frame to a fresh
+27-call shadow update in the same stopped scene. The five intervening
+frames still needed zero shadow draws and the game resumed. Inspected the
+paused scene after refresh. Type checking and all 36 performance tests
+passed. Next reduce time spent at excessive pixel density after launch.

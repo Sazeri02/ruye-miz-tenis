@@ -206,6 +206,7 @@ interface ActiveCapture {
   scene: StudioContext['scene'];
   renderer: StudioContext['renderer'];
   passes?: ReturnType<typeof capturePasses>;
+  invalidateShadows(): void;
   manual: boolean;
   window?: FrameProfiler;
 }
@@ -227,6 +228,11 @@ export function beginCaptureWindow(canvas: HTMLCanvasElement, target: Target, ca
     active.window = undefined;
     return windowProfiler.report();
   };
+}
+
+/** Call after editing a light or moving a caster while the simulation is paused. */
+export function invalidatePausedShadows(canvas: HTMLCanvasElement) {
+  captures.get(canvas)?.invalidateShadows();
 }
 
 /** Start an opt-in pass census. Stop before taking timing measurements. */
@@ -262,12 +268,15 @@ export function createModule(ctx: StudioContext, options: {
   target?: Target; manual?: boolean; capacity?: number;
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
-  const active: ActiveCapture = { profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false };
+  const shadows = pausedShadows(ctx);
+  const active: ActiveCapture = {
+    profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
+    invalidateShadows: shadows.clear,
+  };
   captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
   let lastRender = ctx.renderer.info.render.frame;
   let disposed = false;
-  const shadows = pausedShadows(ctx);
   let applyTier: ReturnType<typeof presentationAdapter> | undefined;
   let batchStart = NaN;
   function interrupt() {

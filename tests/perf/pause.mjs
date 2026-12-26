@@ -22,7 +22,7 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor();
   const result = await court.evaluate(async canvas => {
-    const { beginPassCapture } = await import('/src/perf/index.ts');
+    const { beginPassCapture, invalidatePausedShadows } = await import('/src/perf/index.ts');
     const gl = canvas.getContext('webgl2');
     const tick = canvas.dataset.tick;
     const next = () => new Promise((resolve, reject) => {
@@ -53,15 +53,24 @@ try {
       rows = stop();
     } finally { stop(); }
     const last = read();
+    const refresh = beginPassCapture(canvas);
+    invalidatePausedShadows(canvas);
+    await next();
+    const refreshed = read();
+    const refreshedCalls = refresh().filter(r => r.pass === 'shadow').reduce((n, r) => n + r.calls, 0);
+    if (first.length !== last.length || last.length !== refreshed.length)
+      throw Error('Drawing buffer changed during comparison');
     let changed = 0;
+    let refreshDelta = 0;
     let lit = 0;
     for (let i = 0; i < first.length; i += 4) {
       if (first[i] + first[i+1] + first[i+2] > 40) lit++;
+      if (last[i] !== refreshed[i] || last[i+1] !== refreshed[i+1] || last[i+2] !== refreshed[i+2]) refreshDelta++;
       if (first[i] !== last[i] || first[i+1] !== last[i+1] || first[i+2] !== last[i+2]) changed++;
     }
     const shadow = rows.filter(r => r.pass === 'shadow');
     return {
-      tick, width: canvas.width, height: canvas.height, changed, lit,
+      tick, width: canvas.width, height: canvas.height, changed, lit, refreshDelta, refreshedCalls,
       shadowCalls: shadow.reduce((n, r) => n + r.calls, 0),
       shadowTriangles: shadow.reduce((n, r) => n + r.triangles, 0),
       calls: rows.reduce((n, r) => n + r.calls, 0),
@@ -72,6 +81,8 @@ try {
   assert.equal(result.changed, 0);
   assert.equal(result.shadowCalls, 0);
   assert.equal(result.shadowTriangles, 0);
+  assert.ok(result.refreshedCalls > 0);
+  assert.equal(result.refreshDelta, 0, 'Shadow cache did not match a live re-render');
   if (process.env.PERF_CAPTURE) await page.screenshot({ path: process.env.PERF_CAPTURE });
   await page.keyboard.press('Escape');
   await page.waitForFunction(tick => Number(document.querySelector('canvas[data-presented]').dataset.presented) > Number(tick), result.tick);
