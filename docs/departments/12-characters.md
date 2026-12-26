@@ -335,3 +335,13 @@ The two kit designs are original. The director measured athlete height at about 
    tick 392 from behind too. The existing 17 animation joints, cuff
    weights and garment buffers remain in place. Next, measure exposed
    upper arm area and the sharp peak under extreme flexion.
+4. Service tick 80 still had a pointed sleeve on the lifted arm. Captured
+   its joint transform in the browser and measured the direction change
+   across the outer panel. Removed the hidden skin extension above the
+   biceps and distributed the support over a longer section of cloth.
+   Peak bend dropped from 69.17° to 46.38°. At least 5.60 mm covered all
+   22 outward rays at the upper skin edge in the skinned serve pose before
+   cloth simulation. Minimum diameter across the wider stress test is
+   now 85.9% of rest. Inspected the live solver at ticks 80 and 212. No
+   exposed patch in those views. The new red shirt still has a hard
+   transition inside the collar. Next, improve the ribbed neck binding.

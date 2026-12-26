@@ -108,3 +108,78 @@ it('supports sleeve volume through a raised and internally rotated upper arm', (
     player.dispose()
   }
 })
+
+it('follows the free shoulder in the seed-zero tick 80 service without a peaked panel', () => {
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(0, detail)
+    const arm = player.bones.leftUpperArm
+    arm.position.x = 0.192
+    arm.quaternion
+      .set(-0.5418834671, -0.1829581827, 0.3302535683, 0.7508802781)
+      .normalize()
+    player.root.updateMatrixWorld(true)
+    const jersey = player.meshes.jersey
+    const columns = detail === 'match' ? 24 : 16
+    const sample = (i: number, j: number) =>
+      jersey.getVertexPosition((27 + i) * (columns + 1) + j, new Vector3())
+    const angles = []
+    for (let i = 7; i <= 10; i++) {
+      let peak = 0
+      for (let j = 0; j <= columns / 2; j++) {
+        const p = sample(i, j)
+        const v = p.clone().sub(sample(i - 1, j)),
+          w = sample(i + 1, j).sub(p)
+        peak = Math.max(peak, (v.angleTo(w) * 180) / Math.PI)
+      }
+      angles.push(peak)
+    }
+    console.info('bend', detail, angles.map((n) => n.toFixed(2)).join(','))
+    expect.soft(Math.max(...angles)).toBeLessThan(58)
+    player.dispose()
+  }
+})
+
+it('covers the last upper arm ring during the serve', () => {
+  for (const detail of ['match', 'compact'] as const) {
+    const player = createAthlete(0, detail)
+    const arm = player.bones.leftUpperArm
+    arm.position.x = 0.192
+    arm.quaternion
+      .set(-0.5418834671, -0.1829581827, 0.3302535683, 0.7508802781)
+      .normalize()
+    player.root.updateMatrixWorld(true)
+    const { skin, jersey } = player.meshes
+    const points = skin.geometry.attributes.position
+    const armIndex = player.skeleton.bones.indexOf(arm)
+    const ids = skin.geometry.attributes.skinIndex
+    const ray = new Raycaster()
+    let covered = 0,
+      gap = Infinity
+    jersey.computeBoundingSphere()
+    for (let i = 0; i < points.count; i++) {
+      if (
+        Math.abs(points.getY(i) - 1.302) > 0.0001 ||
+        ids.getY(i) !== armIndex ||
+        points.getX(i) < 0.224
+      )
+        continue
+      skin.getVertexPosition(i, ray.ray.origin)
+      ray.ray.direction
+        .set(points.getX(i) - 0.224, 0, points.getZ(i))
+        .normalize()
+        .applyQuaternion(arm.quaternion)
+      ray.far = 0.04
+      const side = jersey.material.side
+      jersey.material.side = DoubleSide
+      const [hit] = ray.intersectObject(jersey, false)
+      jersey.material.side = side
+      if (!hit) throw Error('Upper arm protrudes through sleeve')
+      gap = Math.min(gap, hit.distance)
+      covered++
+    }
+    console.info('clearance', detail, covered, gap)
+    expect(covered).toBeGreaterThanOrEqual(8)
+    expect(gap).toBeGreaterThan(0.001)
+    player.dispose()
+  }
+})

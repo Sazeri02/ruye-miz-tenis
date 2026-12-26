@@ -156,7 +156,6 @@ export function body(
         [1.203, 0.047, 0.057, 0.25, -0.003],
         [1.25, 0.052, 0.06, 0.237, 0],
         [1.302, 0.053, 0.059, 0.224, 0],
-        [1.353, 0.059, 0.062, 0.211, 0],
       ]),
       arm,
       k.tone,
@@ -201,7 +200,7 @@ export function body(
         [1.468, 0.002, 0.004, 0.16],
       ]),
       (y) => {
-        const t = 2 * MathUtils.smoothstep(y, 1.351, 1.484)
+        const t = 2 * MathUtils.smoothstep(y, 1.285, 1.49)
         const helper: SkinJoint = `${side}Deltoid`
         return t < 1 ? [upper, helper, t] : [helper, 'chest', t - 1]
       },
