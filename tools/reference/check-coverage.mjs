@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {coverage,due} from './coverage.mjs'
+import {ending} from './ending.mjs'
+import {flexion,pose,summarize} from './posture.mjs'
 import {validateFit} from './pilot.mjs'
 
 const fit = {level:1, seed:12, serve_tick:10, first_side:1,
@@ -15,7 +17,7 @@ test('bracket first submission at or beyond each tick, not nearest simulation ti
   assert.deepEqual(result.map(r=>r.waitTicks),[0,15,7,11])
   assert.deepEqual(result.map(r=>r.before),[116,299,389,397])
   assert.deepEqual(result.map(r=>r.screen),['left','right','left','right'])
-  frames[4+1].players = [left,left]
+  frames[5].players = [left,left]
   assert.equal(coverage(frames,fit)[1].screen,null)
 })
 
@@ -38,7 +40,6 @@ test('reject missing, nonfinite or unordered native fit data',()=>{
     assert.throws(()=>validateFit({...fit,...patch}))
 })
 
-import {flexion,pose,summarize} from './posture.mjs'
 
 function rig(depth,forward=1) {
   return {hips:[0,.9,depth],chest:[0,1.2,depth-.3*forward],
@@ -69,4 +70,22 @@ test('largest retreat excludes preroll and is distinct from total range',()=>{
     assert.equal(p.net_depth_m,-.875)
     assert.equal(p.max_retreat_m,.25)
   }
+})
+
+const resultAt = (rows,end=800) => ending({fit,end,
+  events:[{tick:510,kind:0},...rows.map(([tick,kind])=>({tick,kind}))]})
+
+test('event clock bounds keep uncertainty and stop at the first point',()=>{
+  assert.equal(resultAt([[510,5]]).phase,'before')
+  assert.equal(resultAt([[576,5]]).phase,'overlap')
+  assert.equal(resultAt([[578,5]]).phase,'after')
+  assert.equal(resultAt([]).phase,'unresolved')
+  const result = resultAt([[600,0],[600,5],[650,4],[700,0]])
+  assert.deepEqual(result.extra,[result.point])
+  assert.ok(result.point[0]<result.point[1])
+})
+test('reject unbracketed rally endings, interrupted serves and backward time',()=>{
+  assert.throws(()=>resultAt([],700))
+  assert.throws(()=>resultAt([[650,4]]))
+  assert.throws(()=>resultAt([[560,1],[540,5]]))
 })

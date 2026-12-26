@@ -105,3 +105,28 @@ gave right-side hip depth change of −.265 m and maximum retreat of
 .908 m versus .163 m on the right. There is a clear step in on the
 right, unlike the retreat in the reviewed exchange. Keep this case for
 timing and close-table checks. Avoid labeling it a retreat test.
+
+## Check the rest of the rally
+
+```sh
+node tools/reference/ending.mjs "$PRIVATE/fits.json"
+```
+
+For every fit, map the last hit, any additional paddle events and the
+first point into local 25 Hz frame intervals. Use the whole feasible
+origin interval, without rounding the midpoint to a game tick. Compare
+the point with the approximate relaxation landmark at frame 60 only
+as context. A scoring event and the visible relaxation of both players
+are different phenomena.
+
+The six right-first candidates all scored before frame 60. In both
+left-first candidates the point came later. Seed 6 included a further
+paddle event and point in the same tick at frames 60.98–61.29. Seed 5
+at level 1 had no further hit and scored at frames 73.38–73.69.
+In Chromium, the second sequence (fit index 7 in this run) reproduced
+eleven events exactly. Both players were still in a ready stance with
+the ball in flight at the frame-60 capture. Across 78 draws between
+the selected contacts, the right athlete showed .474 m lateral hip
+range, .238 m peak retreat and −.022 m net depth change. This is a
+better case for inspecting a step in and recovery than seed 6. Neither
+sequence establishes an exact reconstruction of movement or timing.

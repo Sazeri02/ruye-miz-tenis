@@ -680,3 +680,15 @@ knee analysis. Seven tests passed. Across 71 Chromium poses, right hip
 depth decreased by .265 m, maximum retreat .026 m. This timing match
 fails the qualitative retreat comparison. Next, check both left-first
 cases at the apparent relaxation phase and isolate extra contacts.
+
+## Alignment test 06 · Check alternate endings
+
+The four-hit fit could conceal a fifth paddle event or delayed score.
+Added event bounds over every feasible source origin and stopped at the
+first point. Nine coverage and movement tests passed. Six of eight
+scores came before the relaxation landmark. Of the two left-first
+sequences, one had an extra paddle event and the other scored around
+frame 73.5. In Chromium, the latter matched all eleven events with
+zero position error and both players remained ready at frame 60.
+Next, rerun the probes after engine integration and check if apparent
+recovery matches native movement between events.
