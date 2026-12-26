@@ -58,6 +58,8 @@ export class BroadcastRig {
   private up = 0
   private down = 0
   private extraTilt = 0
+  private focusZ = 0
+  private retreat = 0
   private previousShot?: CameraCue['shot']
   private previousAspect = 0
   private previousTangent = 0
@@ -99,6 +101,21 @@ export class BroadcastRig {
         // the same side of the action axis as the replay cameras.
         eye.set(12 * side * along, 7.2, 12 * side * across)
         fov = 21.416
+        // Pan toward the space opened by a retreat, never after the ball.
+        // A dead zone holds the table still through ordinary exchanges.
+        let offset = 0
+        let distance = 0
+        for (const subject of cue.subjects ?? []) {
+          const z = subject.position.z
+          const depth = MathUtils.smoothstep(Math.abs(z), 2.18, 3.65)
+          distance = Math.max(distance, depth)
+          offset += Math.sign(z) * depth * 0.33
+        }
+        const dt = cue.dt
+        const take = this.previousAspect === camera.aspect && dt !== undefined && dt >= 0
+          ? -Math.expm1(-dt / 0.23) : 1
+        this.focusZ += (offset - this.focusZ) * take
+        this.retreat += (distance - this.retreat) * take
         const normal = Math.atan2(eye.y - 1.31, 12)
         const tangent = Math.tan(MathUtils.degToRad(fov / 2))
         let tilt = 0
@@ -134,7 +151,8 @@ export class BroadcastRig {
           }
         }
         this.extraTilt = tilt
-        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), 0)
+        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), this.focusZ)
+        fov += this.retreat * 1.35
         bounds = sideline
         break
       }

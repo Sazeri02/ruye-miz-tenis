@@ -299,3 +299,7 @@ In the native point-break sequence, the upper edge of the eye mesh varied from r
 ## Direction 2 · Portrait face clearance
 
 At 390×844 the first face crop retained almost the whole athlete, with 125 pixels of unused space under the point banner. Limit the portrait lens expansion and use the measured score and point-title bounds to protect the crown. The 390×844 tick-611 reaction now shows a head about 153 pixels tall with roughly 62 pixels between title and hair. A second native browser run at 390×480 and large text placed hair at row 184 under a title ending at 167. All 67 broadcast tests passed. Arms and paddle can extend outside a tight portrait insert. Next refine tracking during an actual retreat without adding motion to routine exchanges.
+
+## Direction 3 · Sideline tracking
+
+The fixed axis left both athletes weighted toward the left during a deep diagonal retreat. Use a 2.18 m neutral zone, then ease the aim toward the retreating end by at most 0.33 m, adding up to 1.35° lens width before existing safety framing. The reference observation was a gentle widening on retreat. These bounds are authored. In the Chromium D+S sequence the net stayed near centre at tick 94, then moved about 8 pixels right at 188. The toe remained above the score. At a sustained 3.5 m retreat the synthetic net displacement matched at 30 and 120 Hz to eight decimals in NDC. All 68 broadcast tests passed. Next join the point cut, replay timeline and live return in one browser fixture.

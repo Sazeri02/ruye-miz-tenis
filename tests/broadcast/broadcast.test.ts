@@ -678,3 +678,28 @@ it.each([[390, 844, 182], [390, 480, 172], [568, 320, 102]])(
     expect((crown.y - chin.y) / 2).toBeGreaterThan(0.19)
     expect(Math.abs(crown.x)).toBeLessThan(0.4)
   })
+
+it('holds the net in normal play and follows a retreat with a limited pan and zoom', () => {
+  const follow = (fps: number) => {
+    const rig = new BroadcastRig()
+    const subjects = state(0).players
+    const cue = { shot: 'sideline' as const, subjects, dt: 1 / fps }
+    const camera = rig.frame(cue, 16 / 9)
+    const base = camera.matrixWorld.clone()
+    const lens = camera.fov
+    for (let i = 0; i < fps; i++) {
+      subjects[0].position.z = 1.9 + 0.25 * Math.sin(12 * i / fps)
+      rig.frame(cue, 16 / 9)
+      expect(camera.matrixWorld.equals(base)).toBe(true)
+    }
+    subjects[0].position.z = 3.5
+    for (let i = 0; i < fps; i++) rig.frame(cue, 16 / 9)
+    const centre = new Vector3(0, 0.76, 0).project(camera).x
+    expect(centre).toBeGreaterThan(0.05)
+    expect(centre).toBeLessThan(0.09)
+    expect(camera.fov - lens).toBeGreaterThan(0.8)
+    expect(camera.fov - lens).toBeLessThan(1.5)
+    return centre
+  }
+  expect(follow(30)).toBeCloseTo(follow(120), 8)
+})
