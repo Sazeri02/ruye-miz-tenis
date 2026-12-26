@@ -274,3 +274,9 @@ Both venues, winner and second athlete, type checking, 45 tests and the 800×450
 The underlayer used a full air-to-cornea index even though the outer film already reflected light. Set its relative index to 1.376 / 1.333 and place the film intensity on the physical material. The combined normal-incidence reflectance estimate fell from about 4.5% to about 2.06%. The new unit check bounds this estimate below 2.1%. In the same pupil region, mean green changed from 2.04 to 1.07 with blue lighting. The artist's glint peak stayed 236. Graphite retained a distinct response (1.58 mean). The UV globe retains its previous index.
 
 Checked the winner in both venues and the second athlete. Type checking, 46 tests and 800×450 entry at ticks 112 → 256 passed. The compact tiers still execute angular filtering intended for large close-ups. Next move their lid response to vertex shading.
+
+## Eyes 6 · quality tiers
+
+Mobile and low-quality instances still evaluated angular frequencies that disappear in the wide shot. Keep the high path and move the compact lid and pigment response to the vertex stage with no iris uniforms or extra maps. Compare tiers in the fixture with `winner&detail&eyes&materialTier=low`. In the iris sample, low and medium green averaged 29.7 against high 30.6. The central sclera sample measured 152.3 against 151.2, and glint peak green was 236 in all three. The high capture stayed byte-identical. The low reaction retained both gaze and eyelid definition.
+
+Type checking and 48 material tests passed. The 800×450 game advanced 112 → 256 without browser errors. Added all three eye views to the automatic fixture checks. Next review broader skin colour variation on the same actor under both venues.

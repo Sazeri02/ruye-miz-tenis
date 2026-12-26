@@ -35,6 +35,8 @@ try {
       return { lit: lit / (width * height), clipped: bright / (width * height), skin, tier: canvas.dataset.ready, reactionTick: Number(canvas.dataset.reactionTick || 0) };
     });
     console.log(query, data);
+    const requested = new URLSearchParams('shot=' + query).get('materialTier');
+    if (requested) assert.equal(data.tier, requested);
     if (query.startsWith('winner')) assert.ok(data.reactionTick > 12, 'Missing native winner reaction');
     assert.ok(data.lit > 0.1 && data.clipped < 0.05, 'Studio exposure outside inspection range');
     assert.ok(data.skin > 250, 'No warm skin visible in the frame');
@@ -47,6 +49,7 @@ try {
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
     'winner', 'winner&detail', 'winner&detail&moisture=1',
+    'winner&detail&eyes', 'winner&detail&eyes&materialTier=medium', 'winner&detail&eyes&materialTier=low',
     'reaction&detail', 'reaction&detail&moisture=1', 'reaction&side=1&detail&moisture=1',
   ]) await inspect(view);
 } finally {

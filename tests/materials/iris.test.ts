@@ -30,3 +30,18 @@ it('keeps landmarks in bind space while the gaze moves and clears them on an unr
   plain.geometry.dispose();
   athlete.dispose();
 });
+
+it.each(['low', 'medium'] as const)('leaves the %s eye fragment shader and texture budget unchanged', async quality => {
+  const { ShaderLib } = await import('three');
+  const { createMaterialLibrary } = await import('../../src/materials');
+  const lib = createMaterialLibrary({ quality });
+  const eye = lib.instantiate('eye', { vertexColors: true, uv: false });
+  const shader = { ...ShaderLib.standard, uniforms: {} };
+  eye.onBeforeCompile(shader as Parameters<typeof eye.onBeforeCompile>[0], {} as WebGLRenderer);
+  expect(shader.fragmentShader).toBe(ShaderLib.standard.fragmentShader);
+  expect(shader.vertexShader).not.toBe(ShaderLib.standard.vertexShader);
+  expect(shader.uniforms).toEqual({});
+  expect(eye.map).toBeNull();
+  eye.dispose();
+  lib.dispose();
+});

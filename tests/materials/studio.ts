@@ -23,7 +23,10 @@ const aspect = innerWidth / innerHeight;
 const camera = new PerspectiveCamera(34, aspect, 0.04, 120);
 const ctx = { root, canvas, renderer, scene, camera };
 const render = createRender(ctx);
-const library = createLibrary(ctx);
+const tier = params.get('materialTier');
+const library = createLibrary(ctx, {
+  quality: tier === 'medium' || tier === 'low' || tier === 'high' ? tier : undefined,
+});
 const ball = matchBall(ctx, library);
 const arena = createArena(ctx);
 const lighting = createLighting(ctx);
