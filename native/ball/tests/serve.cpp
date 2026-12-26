@@ -1,5 +1,6 @@
 #include "ball/calibration/serve.hpp"
 #include "ball/calibration/bounds.hpp"
+#include "ball/calibration/angles.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -54,6 +55,21 @@ void checkBounds() {
 
 int main() {
     checkBounds();
+    const State start{{0,.86,-1.48},{.3,.35,5.9},{100,0,0}};
+    const auto floor = planeBounds(start);
+    const auto sample = search(start);
+    assert(sample.valid && floor.bounded);
+    assert(sample.nominal.count>0 && sample.common.count<=sample.nominal.count);
+    const auto earliest = elevated(start,sample.nominal.first);
+    assert(std::abs(norm(start.velocity)-norm(earliest.velocity))<1e-12);
+    assert(earliest.velocity.x==start.velocity.x && norm(start.spin-earliest.spin)==0);
+    assert(earliest.velocity.y/earliest.velocity.z>floor.slopeFloor);
+    Grid g;
+    for (int q : {0,1,3,6,7}) g.record(q);
+    assert(g.first==0 && g.last==7 && g.runs==3 && g.count==5);
+    assert(!search({}).valid);
+    std::printf("Grid launch first %d count %d common %d\n",
+                sample.nominal.first,sample.nominal.count,sample.common.count);
     Model vacuum{};
     vacuum.air.density = 0;
     for (double sign : {-1.,1.}) {

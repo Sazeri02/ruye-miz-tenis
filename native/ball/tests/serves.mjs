@@ -103,3 +103,25 @@ console.log(JSON.stringify([
     changes:measurable.filter(s=>low(s)!==(s.tickHeight<top)).length,
     quantizationMm:range(measurable.map(s=>Math.abs(s.height-s.tickHeight)*1000)) }
 ],null,2))
+
+// Keep misses in the denominator. A sampled set may be disconnected.
+const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.reply)
+if (chosen.length) {
+  const angles = execFileSync('build/ball-carry',['--angles'], {
+    input:chosen.map(s=>s.reply.join(' ')).join('\n'),encoding:'utf8'
+  }).trim().split('\n').map(r=>r.trim().split(/\s+/).map(Number))
+  assert.equal(angles.length,chosen.length)
+  for (const [i,r] of angles.entries()) {
+    assert.equal(r.length,9)
+    assert.ok(r[6]<=r[2])
+    if (r[2] && r[8]) assert.ok(r[0]*.25>=Math.atan(chosen[i].slope)*180/Math.PI)
+  }
+  for (const offset of [0,4]) {
+    const passing = angles.filter(r=>r[offset+2]>0)
+    console.log({ models:offset ? 5 : 1, tested:angles.length, any:passing.length,
+      disconnected:passing.filter(r=>r[offset+3]>1).length,
+      firstDegrees:range(passing.map(r=>r[offset]*.25)),
+      lastDegrees:range(passing.map(r=>r[offset+1]*.25)),
+      samples:range(passing.map(r=>r[offset+2])) })
+  }
+}

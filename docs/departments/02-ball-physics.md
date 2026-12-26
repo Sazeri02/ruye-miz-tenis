@@ -758,3 +758,30 @@ The vacuum slope formula matched all 216 fixtures within 3e-9 and
 the 176 fine-step crossings remained enclosed on native and Wasm.
 Next, compare the lower bounds with actual simulated first contacts
 under fixed-speed elevation changes and coefficient uncertainty.
+
+## Receive 5 · landing feasibility and ambiguity
+
+The necessary angle bound leaves a gap before the ball clears the cord
+and lands. For each of the 18 low shorter-command replies, vary only the
+post-tick y/z elevation over 0–45° in 0.25° steps, keeping speed, lateral
+velocity, starting position and spin fixed. Count only a first physical
+impact with the opposite table. Report the number of contiguous sampled
+runs to avoid implying all values between endpoints are feasible.
+
+All 18 had a nominal first success between 17° and 18.25°, compared with
+the 12.87–13.29° necessary lower bounds. Requiring that same shot to
+work at four additional combinations of drag 0.44 or 0.50 and lift
+slope 0.50 or 0.70 raised the range to 17.25–18.5°. Each case had one
+sampled run under both tests. Some reached the 45° search limit. No
+continuous interval between samples or beyond the limit is certified.
+The perturbations are sensitivity checks, not confidence intervals.
+The native and Wasm synthetic control first landed at 19.75° with
+102 nominal samples and 100 common across all five models.
+
+For engine and opponent integration, inspect outgoing blade velocity,
+face angle and readiness on these commands. The numerical intervention
+preserves energy but does not model the paddle movement required.
+It provides no basis for changing drag globally or forcing a trajectory.
+The group had no genuinely double-bouncing serves. Next, test independent
+legal short-service launch examples, ball interception windows and
+sensitivity to measurement time before proposing an impact target.

@@ -2,7 +2,9 @@
 // game. Emit one classification per input, preserving order.
 #include "ball/calibration/serve.hpp"
 #include "ball/calibration/bounds.hpp"
+#include "ball/calibration/angles.hpp"
 #include <cstdio>
+#include <string_view>
 
 using namespace tt::ball;
 using namespace tt::ball::calibration;
@@ -13,11 +15,23 @@ int read(State& b) {
                          &b.spin.x,&b.spin.y,&b.spin.z);
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc>2 || (argc==2 && std::string_view(argv[1])!="--angles")) return 2;
     State b{}, reply{};
     int n;
     while ((n=read(b))!=EOF) {
-        if (n!=9 || read(reply)!=9) return 2;
+        if (n!=9) return 2;
+        if (argc==2) {
+            const auto s = search(b);
+            if (!s.valid) return 2;
+            for (const auto& g : {s.nominal,s.common})
+                std::printf("%d %d %d %d ",g.first,g.last,g.count,g.runs);
+            const auto first = s.nominal.first<0 ? PlaneBounds{} :
+                planeBounds(elevated(b,s.nominal.first));
+            std::printf("%d\n",first.bounded && first.maxAbsX<netX);
+            continue;
+        }
+        if (read(reply)!=9) return 2;
         const auto plane = planeBounds(reply);
         const auto r = receive(b);
         const char* name = "invalid";
