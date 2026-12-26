@@ -36,7 +36,7 @@ inline Vec rotate(Vec v, Vec omega, double t) {
     const double w = norm(omega);
     if (w == 0 || t == 0) return v;
     const Vec axis = omega*(1/w);
-    const double c = std::cos(w*t), s = std::sin(w*t);
+    const auto [s,c] = detail::sinCos(w*t);
     return v*c + cross(axis,v)*s + axis*(dot(axis,v)*(1-c));
 }
 

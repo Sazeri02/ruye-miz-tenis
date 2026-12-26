@@ -23,4 +23,23 @@ inline double arcTangent(double y, double x) {
     const double result = w*term+(reduce ? pi/4 : 0);
     return flip ? pi/2-result : result;
 }
+// Only |x| <= pi is needed for a shortest rotation arc. Reflect into
+// [0,pi/4] before evaluating the sine and cosine series.
+struct SinCos { double sin, cos; };
+inline SinCos sinCos(double x) {
+    double t = std::abs(x);
+    const bool opposite=t>pi/2;
+    if(opposite) t=pi-t;
+    const bool reverse=t>pi/4;
+    if(reverse) t=pi/2-t;
+    const double t2=t*t;
+    double sn=1, cs=1;
+    for(int i=16; i>=2; i-=2) {
+        sn=1-t2*sn/(i*(i+1));
+        cs=1-t2*cs/(i*(i-1));
+    }
+    sn*=t;
+    if(reverse) std::swap(sn,cs);
+    return {x<0?-sn:sn,opposite?-cs:cs};
+}
 } // namespace tt::paddle::detail

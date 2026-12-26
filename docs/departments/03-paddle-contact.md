@@ -213,3 +213,13 @@ to at most tan(π/8) in magnitude, then evaluated the alternating series
 through degree 45. Only 59 records still differed. The rotated rim suite
 retained zero misses. In the Chromium keyboard test the serve at 77 led
 to three contacts and a point at 575. Next, unify per-sample rotations.
+
+### Replay cycle 3 · Pose interpolation
+
+Reflected shortest-arc rotations to [0,π/4] for bounded sine and cosine
+series. All 8,192 contact records now match byte for byte with
+`bash native/paddle/tests/compare.sh`, including impulse and recoil.
+Across 1,000,001 angular samples, maximum absolute differences from each
+target's sine, cosine and inverse tangent were 2.22e-16. Integrated keyboard
+serve 81 led to three contacts and point 579. Next, check the cost of
+runtime divisions in the polynomial loops.
