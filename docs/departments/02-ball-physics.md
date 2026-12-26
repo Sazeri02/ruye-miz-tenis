@@ -1363,3 +1363,7 @@ The mesh/table seam has a dedicated coupled solver. Over 60 combinations of spee
 ## Return 12 · Single mesh convergence
 
 Extending to all 60 speed and spin combinations uncovered up to 33.49 μm position, 0.00117 m/s speed and 0.0743 rad/s spin discrepancy over 50 ms against 256 subdivisions. Limit only sustained net support to at most one eighth tick per update. The peaks became 8.159 μm, 0.000287 m/s and 0.01823 rad/s. No extra impacts or lost support in either native or Wasm. The integrated 2,400-frame comparison remained exact. Next resolve where a sliding reaction ends before a support interval is complete.
+
+## Return 13 · End of slip
+
+Even with equal travel along both axes, a sliding impulse distributed across the entire step overstated travel by up to 1.344 μm in the zero-density transition sweep. On a flat table away from joint support, limit a low-drift sliding interval to the estimated time to roll for a thin shell. Keep the separate changing-slip refinement for appreciable drift. The signed 256-condition test at three partitions now stays within 4.72e-16 m of analytic displacement in native and Wasm. All 2,400 integrated frames agreed exactly. Next verify the game-level commands remain unchanged and separate engine and opponent effects.

@@ -231,17 +231,28 @@ inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
 // Near rolling, drag and spin decay can reverse local slip during a
 // support step. Applying all friction at its end then uses the wrong
 // tangent. Refine only if the estimated slip change is appreciable.
-inline bool changingSlip(const State& b, const Rectangle& rect, double friction,
+inline double slipInterval(const State& b, const Rectangle& rect, double friction,
                          const Air& air, double dt) {
     const Vector n = (b.position-rect.nearest(b.position))*(1/radius);
     const Vector rim = cross(b.spin,n)*(-radius);
     const Vector slip = b.velocity + rim;
     const Vector a = acceleration(b.velocity,b.spin,air);
     const double normal = dot(a,n);
-    if (normal>=0 || friction<=0) return false;
+    if (normal>=0 || friction<=0) return dt;
     const double drift = norm(a-n*normal-rim*air.spinDecay);
-    const double change = (drift-2.5*friction*normal)*dt;
-    return drift*dt>1e-4 && change*4>norm(slip);
+    const double speed = norm(slip);
+    const double deceleration = -2.5*friction*normal;
+    if (drift*dt>1e-4 && (drift+deceleration)*dt*4>speed)
+        return std::min(dt,fixedStep/64);
+    // On a flat table with little external drift the rolling threshold
+    // can fall inside the step. End the sliding impulse there to avoid
+    // spreading its displacement over the subsequent no-slip interval.
+    if (rect.lo.y==rect.hi.y && !onRim(b.position,rect) && std::abs(b.position.z)>radius &&
+        speed>drift*dt && speed<deceleration*dt) {
+        const double stop = speed/deceleration;
+        if (stop>1e-9) return stop;
+    }
+    return dt;
 }
 
 // Resolve support up to the edge of a flat face. Otherwise a substep
@@ -398,11 +409,12 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         if ((rolling && detail::onRim(b.position,detail::table)) ||
             (onNet && detail::onRim(b.position,detail::net)))
             step = std::min(step,fixedStep/32);
-        constexpr double slipStep = fixedStep/64;
-        if (step>slipStep &&
-            ((rolling && detail::changingSlip(b,detail::table,m.table.friction,m.air,step)) ||
-             (onNet && detail::changingSlip(b,detail::net,netFriction,m.air,step))))
-            step = slipStep;
+        if (step>fixedStep/64) {
+            if (rolling)
+                step = detail::slipInterval(b,detail::table,m.table.friction,m.air,step);
+            if (onNet)
+                step = detail::slipInterval(b,detail::net,netFriction,m.air,step);
+        }
         const Vector origin = b.position;
         auto constrain = [&](State& at) {
             if (rolling) detail::support(at,origin,detail::table,m.table.friction);

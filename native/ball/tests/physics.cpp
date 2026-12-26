@@ -600,6 +600,32 @@ void lateralPressure(bool joint) {
     assert(speedError<3e-4 && spinError<.02);
 }
 
+void rollingThreshold() {
+    Model model{};
+    model.air.density = model.air.spinDecay = 0;
+    double worst = 0;
+    for (int i=0; i<128; ++i) for (double sign : {-1.,1.}) {
+        const double slip = sign*(i+.5)*.002;
+        const double transition = std::abs(slip)/(2.5*gravity*model.table.friction);
+        const double duration = 24*fixedStep;
+        assert(transition<duration);
+        // A thin shell removes 40% of signed slip from translation.
+        // Integrate the deceleration only up to onset of rolling.
+        const double expected = .8*duration-.4*slip*(duration-.5*transition);
+        for (int parts : {1,3,8}) {
+            State b{{0,tableY+radius,.5},{.8,0,0},{0,0,(slip-.8)/radius}};
+            for (int j=0; j<24*parts; ++j) {
+                const auto r = advance(b,model,fixedStep/parts);
+                assert(!r.count && !r.exhausted);
+            }
+            assert(std::abs(b.velocity.x+radius*b.spin.z)<1e-12);
+            worst = std::max(worst,std::abs(b.position.x-expected));
+        }
+    }
+    std::printf("Rolling threshold error %.4g m\n",worst);
+    assert(worst<1e-12);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -798,6 +824,7 @@ int main() {
     slidingMesh();
     lateralPressure(true);
     lateralPressure(false);
+    rollingThreshold();
     changingSlip();
     recapture();
     curvedSupport();
