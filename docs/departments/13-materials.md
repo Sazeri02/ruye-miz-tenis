@@ -298,3 +298,9 @@ Tested the three levels and the second actor's damp pose. Type check, 49 materia
 The ear rim had the same reflection as opaque skin on the jaw. Use a soft mask around the outer ear, redirecting part of the normalized diffuse lobe to the far side with higher transmission in red. This depends on the existing direct lighting. No emissive term or extra light is used. In the 36×80 winner ear crop at (327,286), the red channel gained up to 13 levels at back-facing edges and lost up to 10 on front-lit skin. Mean red changed by −2.62. The other athlete showed the same limits with mean −2.73.
 
 Compared the winner on both courts and the second player. Type checking, 49 tests and the 800×450 entry passed at ticks 112 → 256. Next address the smooth lip surface in reaction framing.
+
+## Portrait 4 · lip surface
+
+The lip inherited uniform cheek pores. A soft local mask now reduces the pore strength, modifies roughness and resolves fine furrows with a footprint filter in close-up shots. Across the winner's lip at (573,455), 44×9, mean absolute red deviation from horizontal neighbours' average rose 0.602 → 1.690 and mean red moved from 123.78 to 122.93. The second athlete at (367,403), 21×10, moved 0.924 → 1.424 with mean red changing by 0.57.
+
+Type check, 49 tests and the 800×450 browser at ticks 96 → 240 passed. Rechecked winner, damp close-up and second player. Next improve film retention where skin was still nearly unchanged under moisture.

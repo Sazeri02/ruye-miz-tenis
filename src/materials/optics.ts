@@ -102,9 +102,9 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
   const varying = /* glsl */ `
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
-    varying vec3 faceZones;
+    varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v9';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v10';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -136,6 +136,15 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         float exertion = smoothstep(0.06, 0.88, studioMoisture);
         float warmth = faceZones.y * exertion * (0.88 + variation);
         diffuseColor.rgb *= 1.0 + vec3(0.048, -0.105, -0.076) * warmth;
+        // The lip vermilion has a softer microrelief and fine vertical
+        // furrows. Smooth them away when a pixel covers the spacing.
+        float period = fwidth(skinBindPosition.x) * 103.0;
+        if (faceZones.w > 0.0) {
+          float phase = skinBindPosition.x * 103.0 + 1.3 * sin(skinBindPosition.x * 35.0 + skinBindPosition.y * 7.0);
+          float fold = pow(max(0.0, sin(phase)), 4.0) * (1.0 - smoothstep(1.1, 3.0, period));
+          roughnessFactor *= 1.0 + faceZones.w * (-0.18 + 0.22 * fold);
+          diffuseColor.rgb *= 1.0 - 0.13 * fold * faceZones.w;
+        }
         float poreHeight = relief.r - 0.5;
         diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
                             vec3(0.15, 0.56, 0.72) * variation;
@@ -145,7 +154,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         vec3 screenY = dFdy(skinBindPosition);
         vec2 gradient = vec2(dot(slope, screenX), dot(slope, screenY))
                       / max(vec2(length(screenX), length(screenY)), vec2(1e-7));
-        normal = perturbNormalArb(-vViewPosition, normal, bumpScale * gradient, faceDirection);
+        normal = perturbNormalArb(-vViewPosition, normal, bumpScale * (1.0 - 0.55 * faceZones.w) * gradient, faceDirection);
       `);
   };
 }
