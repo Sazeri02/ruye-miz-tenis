@@ -45,6 +45,9 @@ const body = box(0.46, 0, 2, 0.22)
 const strikeZone = box(0.56, 0.86, 1.9, 0.2)
 const sideline = box(1.04, 0, 2.26, 3.07)
 const compact = box(1.08, 0, 2.02, 2.27)
+// A broad service lane keeps both sidelines and the incoming toss in
+// view. The players' moving bounds are fitted independently below.
+const lane = box(0.95, 0.76, 1.66, 1.6)
 const table = box(0.92, 0.76, 1.55, 1.37)
 
 /** Reuses one unparented camera. No timers, input handlers or simulation writes. */
@@ -180,7 +183,7 @@ export class BroadcastRig {
         else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
         fov = 24
-        bounds = cue.subjects ? compact : court
+        bounds = cue.subjects ? (this.lateral ? lane : compact) : court
         break
       case 'player': {
         // Mount above the serving hand with a soft horizon. The player’s
@@ -255,6 +258,11 @@ export class BroadcastRig {
     } else {
       const face = cue.shot === 'reaction' && cue.head
       tangent /= Math.min(face ? Math.max(0.71, camera.aspect) : camera.aspect, 1)
+    }
+    if (this.lateral) {
+      // Keep the service lane centred until a player reaches beyond it.
+      tangent = Math.max(tangent, this.left / (camera.aspect * (1 - 2 * left)),
+        this.right / (camera.aspect * (1 - 2 * right)))
     }
     if (cue.shot === 'reaction') {
       for (const sign of [-1, 1]) {

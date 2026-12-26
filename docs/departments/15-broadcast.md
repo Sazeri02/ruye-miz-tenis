@@ -341,3 +341,7 @@ Live snapshot copying duplicated the engine's history. Added createReviewReplay 
 ## Portrait 1 · Down-table scale
 
 At 390×844 the near table edge measured 130.44 pixels despite substantial unused vertical space. A ray check from the opposite shoulder hid the toss, so the camera stayed on its original side. Reduced lateral displacement and used a horizontal optical shift for portrait coverage. In Chromium at 0, 47, 94 and 188 the toss and net crossing read more clearly. The table now spans 175.24 pixels at the near edge. In a sampled native serve the character no longer blocked the ball centre at tick 112. The blade still crosses it from ticks 94 to 105. All 79 tests passed. The net now sits 34 pixels left of centre. Next rebalance this composition.
+
+## Portrait 2 · Service balance
+
+A single full-height court box shifted the centre of the net to x=161 on a 390 pixel phone. Replaced it on portrait displays with a centred service lane and separate moving player limits. The centre is now at x=192, the near edge spans 200.40 pixels and the lens held through a 25-sample toss. Verified 0, 47, 94 and 188 in the browser. The ball separates from the shoulder on the toss, with a natural obstruction at the stroke itself. All 80 tests passed. In an additional native retreat sweep a 0.999→1 aspect change moved the net by 115 pixels. Next remove the abrupt square-display transition.

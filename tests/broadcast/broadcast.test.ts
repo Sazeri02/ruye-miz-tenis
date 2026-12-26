@@ -841,3 +841,16 @@ it.each([[0, 170], [-1.6, 130], [1.6, 100]])('retains a readable phone table at 
     }
   }
 })
+
+it('centres a phone service lane and holds the lens through the toss', () => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const score = { top: 0.04, bottom: 0.14, right: 0.57 }
+  for (let i = 0; i <= 24; ++i) {
+    const ball = { x: -0.16, y: 1.02 + 0.27 * Math.sin(Math.PI * i / 24), z: 1.54 }
+    const camera = rig.frame({ shot: 'wide', subjects, ball, score, dt: 1 / 60 }, 390 / 844)
+    const centre = new Vector3(0, 0.76, 0).project(camera)
+    expect(Math.abs(centre.x) * 195).toBeLessThan(4)
+    expect(camera.fov).toBeCloseTo(45.62, 2)
+  }
+})
