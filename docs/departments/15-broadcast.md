@@ -385,3 +385,7 @@ The tick-684 ball projected on screen but intersected the foreground barrier. So
 ## Flight 5 · Landing pace
 
 At 800×450 the abrupt zoom at the floor call hid much of the action's scale. Start a small tilt and lens move only 1.55 m out on the near side. Across the same native return the peak 16:9 opening rate fell from 72.38 to 12.33°/s. The browser render retained 25.30% table width at landing, up from 20.43%. Inspected peak and descent with the actual HUD, and all 91 tests passed. A subsequent 568×320 upper-board stress case still peaks at 72.54°/s. Next account for that layout.
+
+## Flight 6 · Short landscapes
+
+The high left score in short landscape limits downward tilt. Allow more lens lead as this constraint tightens. At 568×320 with a conservative top score, worst optical speed over the same native return dropped from 72.54 to 24.73°/s. Actual Chromium compact HUD at 513, 684, 750 and 925 showed the white ball just above the barrier before the point, both heads clear of the score in play, then an unobstructed winner face above the bottom point title. Zero misses or board overlaps. 92 broadcast tests passed. Next address player mode’s rapid zoom.

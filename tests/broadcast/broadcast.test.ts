@@ -979,3 +979,19 @@ it('opens the lens gradually on a wide native descent without moving for routine
   const edge = (z: number) => new Vector3(0.7625, 0.76, z).project(rig.camera).x
   expect((edge(-1.37) - edge(1.37)) / 2).toBeGreaterThan(0.247)
 })
+
+it('compensates a limited tilt when the compact landscape score sits above the near player', () => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const score = { top: 0.04, bottom: 0.31, right: 0.41 }
+  let last = 0
+  for (let tick = 0; tick <= 180; tick++) {
+    const t = tick / 180
+    const ball = { x: 1.68 + 1.65 * t, y: 2.01 - 1.98 * t * t, z: -0.31 - 1.77 * t }
+    const camera = rig.frame({ shot: 'sideline', subjects, score, ball, dt: 1 / HZ }, 568 / 320)
+    const head = new Vector3(-0.46, 1.9, 2.12).project(camera)
+    expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0119)
+    if (last) expect(Math.abs(last - camera.fov) * HZ).toBeLessThan(28)
+    last = camera.fov
+  }
+})

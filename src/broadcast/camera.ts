@@ -143,7 +143,8 @@ export class BroadcastRig {
         // before the ball reaches the bottom edge. Lead with a small tilt
         // and a matching lens move, leaving ordinary table play untouched.
         const reach = cue.ball ? MathUtils.smoothstep(side * cue.ball.x, 1.55, 3.32) : 0
-        let tilt = MathUtils.degToRad(3.8) * reach
+        const desiredTilt = MathUtils.degToRad(3.8) * reach
+        let tilt = desiredTilt
         if (cue.subjects) {
           // The scoreboard sits below the left end. Protect the shoe closest
           // to the camera, even for a wide split step toward the sideline.
@@ -164,7 +165,7 @@ export class BroadcastRig {
               const far = (side * position.x - 0.46) * along + (side * position.z + 0.22) * across
               const crown = Math.atan2(eye.y - position.y - 1.9, throwDistance - far)
               const top = Math.min(0.44, cue.score.bottom + 0.012)
-              const room = Math.atan((1 - 2 * top) * tangent)
+              const room = Math.atan((1 - 2 * top) * Math.tan(MathUtils.degToRad((fov + reach * 6.25) / 2)))
               tilt = Math.min(tilt, crown + room - normal)
             }
           }
@@ -177,7 +178,10 @@ export class BroadcastRig {
         }
         this.extraTilt = tilt
         aim.set(0, eye.y - throwDistance * Math.tan(normal + tilt), this.focusZ)
-        fov += this.retreat * 1.35 + reach * 6.25
+        // An upper scoreboard limits the tilt to protect the near face.
+        // Replace any lost downward field with an equivalent wider lens.
+        const missing = Math.max(0, desiredTilt - Math.max(0, tilt))
+        fov += this.retreat * 1.35 + reach * 6.25 + MathUtils.radToDeg(missing) * 2.4
         bounds = sideline
         break
       }

@@ -14,7 +14,9 @@ try {
   })
   const views = process.env.VIEW ? [process.env.VIEW] : ['broadcast', 'court', 'player']
   for (const view of views) {
-    const viewport = view === 'broadcast' ? { width: 800, height: 450 } : { width: 390, height: 844 }
+    const viewport = view === 'broadcast'
+      ? (process.env.SMALL ? { width: 568, height: 320 } : { width: 800, height: 450 })
+      : { width: 390, height: 844 }
     const page = await browser.newPage({ viewport })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
