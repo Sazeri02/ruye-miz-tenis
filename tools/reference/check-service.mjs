@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classify, commands, topspin } from './service.mjs'
+import { classify, commands, summary, topspin } from './service.mjs'
 
 test('topspin follows travel direction, even on a diagonal', () => {
   assert.equal(topspin(0, -4, -80, 0), 80)
@@ -34,4 +34,19 @@ test('table contact after a net touch can be playable', () => {
   assert.equal(classify([...service, event('table', 1)]), 'no_reception')
   assert.equal(classify([...service, event('let', 0)]), 'let')
   assert.equal(classify([...service.slice(0, 3), event('net', 0)]), 'serve_miss')
+})
+
+test('angle and spin summaries omit ambiguous event brackets', () => {
+  const a = { ...event('paddle', 1), y: .90, tick: 301,
+    bracket: { before: {top: 45}, after: {vx: 3, vy: 5, vz: 4} } }
+  const b = { ...a, y: 1, bracket: null }
+  const group = summary([a, b].map(hit => ({
+    events: [...service, hit, event('net', 1)], outcome: 'own_half',
+  })))
+  assert.equal(group.netFirst, 2)
+  assert.equal(group.bracketed, 1)
+  assert.equal(group.medians.contactY, .95)
+  assert.equal(group.medians.incomingTop, 45)
+  assert.equal(group.medians.returnElevationDeg, 45)
+  assert.equal(summary([]).medians.returnElevationDeg, null)
 })

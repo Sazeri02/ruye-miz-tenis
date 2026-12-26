@@ -432,3 +432,12 @@ intent −1, 0 and +1 the modeled median topspin at service exit was +51.55,
 +80.34 and +109.13 rad/s. All 360 remained positive through reception.
 The private source supplies no calibrated axis. Next, measure return launch
 angles and contact height against the net and table limits.
+
+## Service study 04 · Separate low-contact failure modes
+
+Added a reproducible summary and a test for ambiguous brackets. Four
+service tests pass. The 20 short low contacts all returned onto the
+receiver's half at median +3.37° elevation. The four deep low contacts
+all missed the table at median +14.52°. Next, independently replay
+the outgoing packets through the native flight solver to test the
+clearance and depth limits.

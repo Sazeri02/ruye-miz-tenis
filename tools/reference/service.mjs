@@ -36,8 +36,48 @@ export function topspin(vx, vz, wx, wz) {
 }
 
 function flight(packet) {
+  const [x, y, z] = packet.slice(9, 12)
   const [vx, vy, vz, wx, wy, wz] = packet.slice(12, 18)
-  return { vx, vy, vz, wx, wy, wz, top: topspin(vx, vz, wx, wz) }
+  return { x, y, z, vx, vy, vz, wx, wy, wz, top: topspin(vx, vz, wx, wz) }
+}
+
+function median(values) {
+  if (!values.length || !values.every(Number.isFinite)) return null
+  values.sort((a, b) => a - b)
+  const mid = Math.floor(values.length / 2)
+  return (values[mid] + values[values.length - mid - 1]) / 2
+}
+
+function reception(row) {
+  return row.events.find(e => e.kind === 'paddle' && e.side === 1)
+}
+
+export function summary(rows) {
+  const outcome = {}
+  const angles = [], depths = [], heights = [], exits = [], incoming = []
+  let netFirst = 0
+  for (const row of rows) {
+    outcome[row.outcome] = (outcome[row.outcome] ?? 0) + 1
+    const serve = row.events.find(e => e.kind === 'paddle' && e.side === 0)
+    if (serve?.bracket) exits.push(serve.bracket.after.top)
+    const bounce = row.events.find(e => e.kind === 'table' && e.side === 1)
+    const hit = reception(row)
+    if (!hit) continue
+    if (bounce && bounce.tick < hit.tick) depths.push(bounce.z)
+    heights.push(hit.y)
+    if (row.events[row.events.indexOf(hit)+1]?.kind === 'net') netFirst++
+    if (!hit.bracket) continue
+    const { vx, vy, vz } = hit.bracket.after
+    angles.push(Math.atan2(vy, Math.hypot(vx, vz)) * 180 / Math.PI)
+    incoming.push(hit.bracket.before.top)
+  }
+  return {
+    trials: rows.length, receptions: heights.length, bracketed: angles.length,
+    outcome, netFirst, medians: {
+      farBounceZ: median(depths), contactY: median(heights),
+      returnElevationDeg: median(angles), serveTop: median(exits), incomingTop: median(incoming),
+    },
+  }
 }
 
 export function run(wasm, seed, input) {
@@ -74,5 +114,15 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   for (const input of commands()) {
     for (let seed = 0; seed < 16; seed += 2) samples.push(run(wasm, seed, input))
   }
-  console.log(JSON.stringify(samples))
+  const low = r => reception(r)?.y <= .76 + .1525 + .02
+  if (process.argv.includes('--summary')) {
+    const report = { all: summary(samples), low: summary(samples.filter(low)) }
+    for (const z of [.88, 0, -.88]) {
+      const group = samples.filter(r => r.aimZ === z)
+      report['aimZ=' + z] = summary(group)
+      report['low,aimZ=' + z] = summary(group.filter(low))
+    }
+    for (const spin of [-1, 0, 1]) report['spin=' + spin] = summary(samples.filter(r => r.spin === spin))
+    console.log(JSON.stringify(report, null, 2))
+  } else console.log(JSON.stringify(samples))
 }

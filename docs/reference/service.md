@@ -69,3 +69,25 @@ in this grid. For the centred tap at seed zero, the −1 exit had
 in the travel frame. The same trial's return exit was −8.82 rad/s.
 Review actual blade-relative slip before assigning a backspin animation
 or inferring incoming spin from the opponent's command.
+
+## Low contact and launch direction
+
+Run `node tools/reference/service.mjs --summary`. The low group uses a
+ball centre at or below 0.9325 m on the receiving hit, equal to the net
+top plus one radius. This groups similar contact heights. The ball may
+still rise to clear the net. We measure the elevation of the outgoing
+velocity on the first completed tick, positive upward. Net first counts
+the next physical event even if the ball subsequently lands.
+
+| Serve aim | Low contacts | Median contact Y | Median launch elevation | Net first | Landed |
+|---|---|---|---|---|---|
+| Short | 20 | 0.892 m | +3.37° | 2 | 0 |
+| Deep | 4 | 0.930 m | +14.52° | 0 | 0 |
+
+No centre or lateral serve reached this low group. Eighteen of the
+20 short cases bounced back on the receiver's half without touching
+the net first. The other two clipped the net first and also fell back.
+All four deep cases reached the floor first. Adjusting all low contacts
+toward a higher angle could compound the deep misses. Review the outgoing
+speed, elevation and remaining distance together. These cases were
+selected by commands and contact height and do not establish causation.
