@@ -428,3 +428,17 @@ With the new probe, PERF_SAMPLES=20 PERF_TARGET=mobile PERF_SERVE=1
 REQUIRE_RALLY=1 node tests/perf/browser.mjs observed the engine accept Space
 at tick 1041 after 2.5 ms. Submission at tick 1060 arrived 21.9 ms later.
 These measurements require unmerged peers. Next compare repeated inputs.
+
+## Cycle 23 | Repeated serve delivery
+
+A successful engine event alone could hide a missed submission on rematch.
+Wrap each input with the same observer, tear it down before the endurance
+window and check timing order, elapsed components, count and tick lag per
+accepted release. PERF_ROUNDS=4 PERF_WARMUP=1 PERF_SAMPLES=30 on the same
+local integration accepted all four exactly once. Keyboard maximum measured
+5.1 ms engine and 28.2 ms submission. Synthetic pad reached 185.2 ms and
+188.3 ms respectively. Some rounds overlapped the baseline build so these
+are validation samples under load, unsuitable for device rankings. All
+29 performance tests passed, including mismatched timestamps and stale ticks.
+Next force the pacer to skip submissions and verify that updates alone cannot
+satisfy this test.
