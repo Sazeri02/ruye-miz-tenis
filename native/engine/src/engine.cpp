@@ -148,7 +148,12 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
 #ifdef TT_ENGINE_MOVEMENT
     for (const auto& motion : c.motion) {
         if (!finite(motion.velocity) || !finite(motion.acceleration) ||
-            !(motion.balance >= 0 && motion.balance <= 1) ||
+            !finite(motion.driveRequest) || !std::isfinite(motion.strokeLoad) ||
+            !std::isfinite(motion.lift) || !std::isfinite(motion.stanceWidth) ||
+            !(motion.stepPhase >= 0 && motion.stepPhase < 1) ||
+            motion.gait < biomech::Gait::ready || motion.gait > biomech::Gait::brake ||
+            motion.support < biomech::Support::both || motion.support > biomech::Support::flight ||
+            motion.plantTicks < 0 || !(motion.balance >= 0 && motion.balance <= 1) ||
             !(motion.rightLoad >= 0 && motion.rightLoad <= 1) ||
             !std::isfinite(motion.compression) || motion.splitTicks < 0 ||
             motion.strokeTicks < 0) return false;
@@ -157,6 +162,15 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
 #ifdef TT_ENGINE_MATCH
     const auto& s = cp.current;
     const auto& score = c.rules.score();
+    // The rules return to Ready as soon as the point is awarded.
+    // The presentation still holds the point for one second. A let
+    // also leaves Ready with a positive timer before the next serve.
+    const auto phase = c.rules.phase();
+    if ((phase == match::Phase::Complete) != (s.phase == Phase::match) ||
+        (phase == match::Phase::BetweenGames) != (s.phase == Phase::game) ||
+        (phase == match::Phase::Ready) != (s.phase == Phase::ready || s.phase == Phase::point) ||
+        ((s.phase == Phase::point || s.phase == Phase::game) && !c.pauseTicks) ||
+        (s.phase == Phase::rally && c.pauseTicks)) return false;
     if (score.points.a != static_cast<unsigned>(s.score[0]) ||
         score.points.b != static_cast<unsigned>(s.score[1]) ||
         score.games.a != static_cast<unsigned>(s.games[0]) ||
@@ -168,7 +182,8 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
         !finite(c.release) || !finite(c.ready.paddle) || !valid_input(c.service))
         return false;
     for (const auto& stroke : c.stroke) {
-        if (stroke.age < 0 || stroke.age > 33 || !finite(stroke.target) ||
+        if ((stroke.age && s.phase != Phase::rally) ||
+            stroke.age < 0 || stroke.age > 33 || !finite(stroke.target) ||
             !valid_input(stroke.command)) return false;
     }
 #endif

@@ -117,7 +117,32 @@ int main() {
     broken = unrelated.save();
     broken.features ^= 1u;
     assert(!unrelated.restore(broken));
+#ifdef TT_ENGINE_MOVEMENT
+    for (auto field : {&biomech::Motion::stepPhase, &biomech::Motion::lift,
+                       &biomech::Motion::stanceWidth, &biomech::Motion::strokeLoad}) {
+        broken = unrelated.save();
+        broken.components.motion[0].*field = NAN;
+        assert(!unrelated.restore(broken));
+    }
+    broken = unrelated.save();
+    broken.components.motion[0].driveRequest.x = NAN;
+    assert(!unrelated.restore(broken));
+    broken = unrelated.save();
+    broken.components.motion[1].plantTicks = -1;
+    assert(!unrelated.restore(broken));
+    broken = unrelated.save();
+    broken.components.motion[0].support = static_cast<biomech::Support>(77);
+    assert(!unrelated.restore(broken));
+#endif
 #ifdef TT_ENGINE_MATCH
+    for (const auto phase : {Phase::point, Phase::game, Phase::match}) {
+        broken = unrelated.save();
+        broken.current.phase = phase;
+        assert(!unrelated.restore(broken) && unrelated.current().phase == Phase::ready);
+    }
+    broken = unrelated.save();
+    broken.components.stroke[1].age = 7;
+    assert(!unrelated.restore(broken));
     broken = unrelated.save();
     broken.current.score[0] = 5;
     assert(!unrelated.restore(broken));

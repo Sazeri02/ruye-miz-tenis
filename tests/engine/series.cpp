@@ -8,7 +8,8 @@ using namespace tt;
 
 int main() {
 #if defined(TT_ENGINE_MATCH) && defined(TT_ENGINE_CPU) && defined(TT_ENGINE_MOVEMENT)
-    unsigned ticks = 0, games = 0, points = 0;
+    unsigned ticks = 0, games = 0, points = 0, restores = 0;
+    engine::Simulation restored;
     double maxReach = 0, minHeight = 2;
     for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot s;
@@ -29,7 +30,17 @@ int main() {
                 command = {draw()*2-1, draw()*2-1, draw()*2-1, draw()*2-1, draw(), draw()*2-1};
             command.serve = s.phase == Phase::ready && s.server == 0;
             command.swing = s.phase == Phase::rally && t % 41 == 0;
+            const auto previous = s;
             assert(engine::tick(s, c, command, events));
+            if (previous.phase != s.phase || s.tick % 79 == 0) {
+                engine::Checkpoint checkpoint;
+                checkpoint.clock.tick = s.tick;
+                checkpoint.previous = previous;
+                checkpoint.current = s;
+                checkpoint.components = c;
+                assert(restored.restore(checkpoint));
+                ++restores;
+            }
             ++ticks;
             ++sincePoint;
             assert(s.tick == t + 1 && engine::valid(s));
@@ -63,6 +74,8 @@ int main() {
         }
     }
     assert(maxReach < 1.15 && minHeight >= .02);
+    assert(restores > points);
+    std::printf("series: %u phase boundary and periodic restores passed\n", restores);
     std::printf("series: 16 matches, %u games, %u points, %u ticks, max horizontal reach %.3f m, "
                 "minimum height %.4f m\n", games, points, ticks, maxReach, minHeight);
 #else

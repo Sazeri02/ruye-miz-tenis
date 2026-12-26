@@ -356,3 +356,22 @@ stress runs at 348,136 ticks and WebGL at ticks 160/432 passed. A keyboard
 serve ran from 181 through point 670. Branch tests passed 155 with one
 peer test skipped. Next, reject inconsistent terminal checkpoints that
 can leave a restored active game permanently stopped.
+
+## Cycle 19 — checkpoint phase integrity
+
+Changing a fresh checkpoint to match, game or point bypassed the rules
+and could permanently stop the restored game. Motion fields also accepted
+invalid values. A native probe accepted nine such mutations. Check
+presentation phase against rules state with explicit handling of the
+post-point hold and lets. Validate motion drive, step phase, support,
+gait, plant, stance, lift, stroke and active swing state on restore.
+
+The same nine probes were rejected. Added corrupt restore cases to
+simulation.cpp and checked valid checkpoints at every phase transition
+and every 79th tick. Both targets passed 5,993 restores in 348,136 ticks
+with cycle 15 peers. The release matched 2,400 packets and passed all
+eight joint QA tests. Desktop/mobile reached 160/432. Space generated a
+serve at 177 and point at 669. Branch npm test passed 155, skipped one
+peer test. A second Chromium run at 5026727 observed zero grip misses
+across 218 rally samples per width at 1280, 844 and 390 px. Next, detect
+a stale release whose exported adapters disagree with the native tree.
