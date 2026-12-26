@@ -240,3 +240,9 @@ The serve clip included a ready pose before the first live tick and could contin
 ## Replay 5 · Contact precision
 
 Over 144,000 240 Hz ticks, repeatedly adding the fixed time step produced 28,329 later timestamps than direct tick division. The old floor lookup could land one tick early and reject a valid hit. Match within 10 ns on either side, verify the integer tick and return its exact recorded time for the contact frame. All 41 tests passed including first-order drift at 600 s and contact at the recording edge. In a Chromium run with a deliberate 1 ns offset, inspected the full-body approach, centred blade and ball at tick 96 (0.400000001 s), then the ball crossing toward the net with both athletes in shot. Next make the replay browser check reproducible.
+
+## Replay 6 · Browser reproduction
+
+The unit suite alone could miss a broken engine-to-camera path. With the shared app, native engine and Playwright installed, run `npm run release` and `node tests/broadcast/replay.mjs` from the repository root. Set CHROME for a custom Chromium binary or CAPTURE to an external path prefix for inspection. This requires a real engine with paddle events. The fallback static calibration engine cannot supply them. The script presents one Vite root frame then swaps in a separate replay scene using the app's ball and paddles plus the available court, light and player modules. It does not add replay controls to the app.
+
+The combined build rendered 165,006 triangles on approach at tick 1, 164,322 at contact at tick 96 and 164,994 in the follow shot at tick 324. The ball centre returned to (0.04113, −0.02714) NDC after scrubbing back to contact. Inspected all three 720×405 views. The approach and follow frame both players and the contact insert isolates the blade. The local 41-test suite and production build passed. Next check overlay clearance with the integrated UI on narrow devices.
