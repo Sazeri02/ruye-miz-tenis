@@ -19,6 +19,12 @@ BallState turn(BallState b) {
 
 int total=0, low=0, wrong=0, world=0, travel=0;
 int direct=0, lowDirect=0, blocked=0;
+PlayerState turn(PlayerState p) {
+    const auto q=p.rotation;
+    return {turn(p.position),turn(p.paddle),{q.z,q.w,-q.x,-q.y}};
+}
+int noHit=0,boundary=0,openedLow=0;
+double mirrorPeak=0;
 double distance=0, peak=0;
 void measure(const Snapshot& before, const Snapshot& after) {
     const auto hit=paddle::sweepFlight(before.ball,flight(before.ball,Dt),
@@ -67,6 +73,28 @@ void measure(const Snapshot& before, const Snapshot& after) {
     direct+=far;
     blocked+=land.first==paddle::Landing::Net;
     lowDirect+=far && hit.point.y<=netY+radius;
+    const auto opened=paddle::elevation(hit.normal,.08);
+    check(opened.has_value());
+    const auto from=paddle::reorient(before.players[1],*opened);
+    const auto to=paddle::reorient(after.players[1],*opened);
+    auto free=before.ball;
+    const auto surfaces=advance(free);
+    if (surfaces.count) free=flight(before.ball,Dt);
+    const auto adjusted=paddle::sweepFlight(before.ball,free,from,to);
+    if (!adjusted.hit) { ++noHit; return; }
+    boundary+=adjusted.time==0;
+    const auto mirror=paddle::elevation(turn(hit.normal),.08);
+    check(mirror.has_value());
+    const auto mirrored=paddle::sweepFlight(turn(before.ball),turn(free),
+        paddle::reorient(turn(before.players[1]),*mirror),
+        paddle::reorient(turn(after.players[1]),*mirror));
+    check(mirrored.hit && mirrored.surface==adjusted.surface);
+    const auto err=norm(turn(adjusted.outgoing.spin)-mirrored.outgoing.spin);
+    mirrorPeak=std::max(mirrorPeak,err);
+    check(err<1e-7 && std::abs(adjusted.normalImpulse-mirrored.normalImpulse)<1e-10);
+    const auto preview=paddle::placement(adjusted);
+    openedLow+=hit.point.y<=netY+radius && preview.first==paddle::Landing::Table && preview.centre.z>0;
+
 
 }
 } // namespace
@@ -103,5 +131,7 @@ int main() {
     std::printf("receptions %d low %d heading errors %d world X reversals %d travel reversals %d peak %.3g rad/s\n",
                 total,low,wrong,world,travel,peak);
     std::printf("direct %d low direct %d net %d max location error %.3g m\n",direct,lowDirect,blocked,distance);
+    std::printf("opening 0.08 rad missing %d initial %d direct low %d mirror %.3g rad/s\n",
+                noHit,boundary,openedLow,mirrorPeak);
     check(total>0 && peak<1e-8);
 }

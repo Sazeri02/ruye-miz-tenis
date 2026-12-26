@@ -1,6 +1,7 @@
 #pragma once
 #include "paddle/paddle.hpp"
 #include "ball/solver.hpp"
+#include "paddle/src/rotation_math.hpp"
 #include <cmath>
 #include <optional>
 
@@ -53,6 +54,27 @@ inline Placement placement(const Contact& strike, const ball::Model& model = {})
             return {Landing::BelowTable,state.position,elapsed};
     }
     return {};
+}
+
+// Rigid rotation about a horizontal axis perpendicular to the reference
+// normal. Positive radians open the chosen face. Use the SAME rotation on
+// every pose in the window so there is no added wrist angular speed.
+inline std::optional<Quat> elevation(Vec3 normal, double radians) {
+    const double r=detail::norm2(normal.x,normal.z);
+    if (!(r>1e-8 && std::isfinite(r) && std::isfinite(normal.y) &&
+          std::abs(radians)<=detail::pi)) return std::nullopt;
+    const auto sc=detail::sinCos(.5*radians);
+    return Quat{-normal.z/r*sc.sin,0,normal.x/r*sc.sin,sc.cos};
+}
+
+inline PlayerState reorient(PlayerState pose, Quat rotation) {
+    const auto a=rotation, b=pose.rotation;
+    pose.rotation={
+        a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
+        a.w*b.y+a.y*b.w+a.z*b.x-a.x*b.z,
+        a.w*b.z+a.z*b.w+a.x*b.y-a.y*b.x,
+        a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z};
+    return pose;
 }
 
 } // namespace tt::paddle

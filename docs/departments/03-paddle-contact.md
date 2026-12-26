@@ -656,3 +656,8 @@ Next, measure direct landing at the true contact phase.
 
 A real strike did not imply clearance or a legal bounce. Continue from impact through the remaining tick and find the first surface. 187 direct, 104 net first, no low direct returns. Peak centre difference 6.61e-12 m against engine continuation. Browser serve 161 led to point 686.
 Next, sweep an elevation change about the actual face heading.
+
+### Placement cycle 3 · Sweep an elevation change about the actual face heading
+
+A world-axis rotation ignores yaw and face identity. Rotate both endpoint orientations around a horizontal axis transverse to the face. 360 mirrored poses agreed to 1.20e-13 rad/s. A fixed +0.08 rad helped 1 of 24 low contacts. Browser serve 161 led to point 685.
+Next, screen real blade pitches for direct half-table landings.
