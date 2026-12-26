@@ -520,3 +520,21 @@ were 707/1,022. The 2,400-frame parity test covered 29 events, three
 points and zero error. Grip passed at all three widths and real Space
 served at 177, point 703. The first-reply service grid exposed a weak
 soft push, 33/34 reaching the hitter's half first. Inspect separately.
+
+## Service cycle 8 — soft underspin replies
+
+An independent 1,050-serve matrix on PR #1 with opponent 32eb579
+reproduced the ball team's issue, with and without ball 5022c20.
+All 25 initial soft pushes came down on the hitter's half, 3.51–5.30
+degrees elevation. Stage 7 increased elevation but bled too much
+forward speed. Tested 36 combinations of face opening and forward
+drive. Blend an open face and retain more travel on low power,
+slightly negative spin commands. Full chops are unchanged.
+
+32 of the 34 pushes in the expanded service matrix now landed cleanly,
+against 1/34 for stage 7. The 12-match low-return sample measured
+2,087/2,810 clean on both targets. Own-side bounces fell from 80
+to 15 while other misses rose from 359 to 479, so the gain did not
+extend to every rally type. Parity passed at 2,400 frames and the
+three QA widths showed zero grip misses. Real Space served at 161,
+point 686. Next, test an over-table stroke with the palm clear.

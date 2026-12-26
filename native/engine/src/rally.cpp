@@ -159,7 +159,11 @@ void returns(Components& c, Snapshot& s) {
             // brush. Keep the deliberate chop and high strokes intact.
             const double low = std::clamp((1.015 - stroke.target.y)/.095, 0., 1.)
                              * std::clamp((shot.spin + .72)/.52, 0., 1.);
-            const double forward = 1.60 + 2.4*shot.power + .15*depth - 1.20*low;
+            // A low, soft underspin touch still needs forward travel
+            // and an open face. Blend continuously into the normal drive.
+            const double push = low * std::clamp((.45 - shot.power)/.18, 0., 1.)
+                                    * std::clamp((.10 - shot.spin)/.28, 0., 1.);
+            const double forward = 1.60 + 2.4*shot.power + .15*depth - 1.20*low + .45*push;
             target = stroke.target;
             target.z += sign*(.026 - dt*forward);
             // A ball still rising off the table needs less help than
@@ -171,7 +175,7 @@ void returns(Components& c, Snapshot& s) {
             // Deeper contact positions need a more open face for clearance.
             const double reach = std::clamp((sign*stroke.target.z - 1.50)*.085
                                             - .020*(shot.power - .4), -.025, .033);
-            pitch = -.027 + .002*depth - .050*shot.spin + reach
+            pitch = .08*push - .027 + .002*depth - .050*shot.spin + reach
                     + std::clamp((1.03 - target.y)*.19, -.04, .04);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
