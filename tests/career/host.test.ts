@@ -1,0 +1,70 @@
+import { expect, it } from 'vitest'
+import type { InputCommand, Snapshot, StudioContext, StudioEvent } from '../../src/contracts'
+import { careerFor, createModule, launchCareerMatch } from '../../src/career'
+
+function setup() {
+  const root = new EventTarget() as HTMLElement
+  const ctx = { root } as StudioContext
+  const module = createModule(ctx)
+  const career = careerFor(root)!
+  career.start({ name: 'Eva', hand: 'left', style: 'balanced' })
+  career.train('spin')
+  career.train('rest')
+  return { root, ctx, module, career }
+}
+
+it('reuses the registered host module, limits notifications and scopes disposal to one root', () => {
+  const a = setup()
+  const b = setup()
+  expect(a.module).toBe(a.career)
+  const actions: unknown[] = []
+  let changes = 0
+  a.root.addEventListener('careerchange', () => changes++)
+  launchCareerMatch(a.root, { restart: () => actions.push('restart'), setPaused: v => actions.push(v) })
+  expect(actions).toEqual(['restart', false])
+  expect(a.module.active).not.toBeNull()
+  expect(b.module.active).toBeNull()
+  for (let tick = 0; tick < 240; tick++) {
+    a.module.input!({ power: 1 } as InputCommand, { tick } as Snapshot)
+  }
+  expect(changes).toBe(1)
+  a.module.event!({ kind: 'match', tick: 240, side: 0 } as StudioEvent,
+    { phase: 'match', games: [3, 1], tick: 240 } as Snapshot)
+  expect(changes).toBe(2)
+  const replacement = createModule(a.ctx)
+  expect(() => a.career.beginMatch()).toThrow('disposed')
+  a.module.dispose!()
+  expect(careerFor(a.root)).toBe(replacement)
+  replacement.dispose!()
+  expect(careerFor(a.root)).toBeUndefined()
+  expect(careerFor(b.root)).toBe(b.module)
+})
+
+it('rolls back the active binding when the host refuses a match reset', () => {
+  const { root, career } = setup()
+  const saved = career.backup()
+  expect(() => launchCareerMatch(root, {
+    restart() { throw Error('reset failed') }, setPaused() {}
+  })).toThrow('reset failed')
+  expect(career.active).toBeNull()
+  expect(career.backup()).toBe(saved)
+})
+
+it('drops partial game scores when a host reset rewinds simulation tick', () => {
+  const { career } = setup()
+  career.beginMatch()
+  function game(n: number) {
+    const state = { tick: n * 100, phase: n === 3 ? 'match' : 'game', games: [n, 0], score: [11, n] } as Snapshot
+    career.input!({} as InputCommand, state)
+    career.event!({ kind: 'game', tick: state.tick, side: 0 } as StudioEvent, state)
+    if (n === 3) career.event!({ kind: 'match', tick: state.tick, side: 0 } as StudioEvent, state)
+  }
+  game(1)
+  game(2)
+  career.input!({} as InputCommand, { tick: 0 } as Snapshot)
+  game(1)
+  game(2)
+  game(3)
+  expect(career.state?.wins).toBe(1)
+  expect(career.state?.results[0]?.card).toHaveLength(3)
+})

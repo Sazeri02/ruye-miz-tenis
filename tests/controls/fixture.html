@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player input command monitor</title>
+<style>
+  body {background:#101820;color:#fff;font:16px system-ui}
+  canvas {width:1px;height:1px}
+  pre {font:14px monospace}
+</style>
+<main id="app">
+  <canvas></canvas>
+  <label>Phase <select><option>rally</option><option>ready</option><option>point</option></select></label>
+  <label>Text entry <input></label>
+  <dialog><button onclick="this.closest('dialog').close()">Return</button></dialog>
+  <pre></pre>
+  <output aria-live="polite">0 strokes</output>
+</main>
+<script type="module" src="./fixture.ts"></script>
+</html>

@@ -1,0 +1,95 @@
+import { athleteDetail } from './skin';
+import type { Scene } from 'three';
+import { DT, type StudioContext, type StudioModule } from '../contracts';
+import { createEffects, type EffectsFrame, type Emission } from './layer';
+
+export { createEffects, type EffectsFrame, type Emission } from './layer';
+
+export interface VisualEffects extends StudioModule {
+  /** Arena can sample this once per frame. Zero is the resting crowd. */
+  readonly crowd: number;
+  emit(event: Emission, tick: number): void;
+  /** Pass undefined after the replay. */
+  replay(rate?: number, dipProgress?: number): void;
+  reset(): void;
+}
+
+const scenes = new WeakMap<Scene, VisualEffects>();
+
+export function effectsFor(scene: Scene) {
+  return scenes.get(scene);
+}
+
+export function createModule(ctx: StudioContext): VisualEffects {
+  const effects = createEffects();
+  const athletes = [athleteDetail(ctx.scene, 0), athleteDetail(ctx.scene, 1)];
+  const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const frame: EffectsFrame = { time: 0 };
+  let lastContact = -Infinity;
+  let lastTick = -Infinity;
+  let disposed = false;
+  ctx.scene.add(effects.root);
+
+  function reset() {
+    lastContact = lastTick = -Infinity;
+    frame.playbackRate = frame.dip = undefined;
+    effects.reset();
+    for (const athlete of athletes) athlete.reset();
+  }
+
+  function observe(tick: number) {
+    if (tick < lastTick) {
+      // Replay controls describe the incoming shot. Only the previous
+      // timeline's simulation-derived effects should disappear on a seek.
+      lastContact = -Infinity;
+      effects.reset();
+      for (const athlete of athletes) athlete.reset();
+    }
+    lastTick = tick;
+  }
+
+  const module: VisualEffects = {
+    get crowd() { return effects.crowd; },
+    emit(event, tick) { effects.emit(event, tick * DT); },
+    replay(rate, dipProgress) {
+      frame.playbackRate = rate;
+      frame.dip = dipProgress;
+    },
+    reset,
+    event(event) {
+      observe(event.tick);
+      switch (event.kind) {
+        case 'point': case 'game': case 'match':
+          effects.point(event.tick * DT, event.kind === 'point' ? 0.65 : 1);
+          break;
+        default:
+          lastContact = event.tick;
+          if (event.kind === 'paddle') athletes[event.side].strike(event.tick * DT, event.speed);
+      }
+    },
+    frame(state) {
+      if (disposed) return;
+      observe(state.tick);
+      frame.time = state.tick * DT;
+      frame.camera = ctx.camera;
+      frame.height = ctx.canvas?.height;
+      frame.reducedMotion = motion?.matches;
+      // The shutter must not project the post-contact vector into a paddle or table.
+      frame.ball = state.phase === 'rally' && state.tick > lastContact ? state.ball : undefined;
+      effects.update(frame);
+      for (const athlete of athletes) athlete.update(frame);
+    },
+    resize(width, height) {
+      frame.lowPower = Math.min(width, height) < 480;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (scenes.get(ctx.scene) === module) scenes.delete(ctx.scene);
+      for (const athlete of athletes) athlete.dispose();
+      effects.dispose();
+    },
+  };
+  scenes.set(ctx.scene, module);
+  return module;
+}

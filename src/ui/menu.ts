@@ -1,0 +1,271 @@
+import { preferences } from './preferences'
+import { navigation } from './navigation'
+import { element, label } from './board'
+import type { Pair, Score } from './score'
+
+/** Only the host can suspend stepping or reset the engine. */
+export interface MatchActions {
+  setPaused?(paused: boolean): void
+  restart?(): void
+}
+
+function button(text: string, action: () => void, className = '') {
+  const node = element('button', className, text)
+  node.type = 'button'
+  node.onclick = action
+  return node
+}
+
+export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions) {
+  const prefs = preferences(hud)
+  const dialog = element('dialog', 'tt-menu')
+  const mount = button('', toggle, 'tt-open')
+  mount.setAttribute('aria-haspopup', 'dialog')
+  mount.setAttribute('aria-label', actions.setPaused ? 'Pause match' : 'Match menu')
+  mount.dataset.icon = actions.setPaused ? 'pause' : 'menu'
+  mount.title = mount.getAttribute('aria-label') + ' (Esc)'
+  const kicker = element('div', 'tt-kicker')
+  const title = element('h2')
+  const body = element('div', 'tt-body')
+  const list = element('div', 'tt-actions')
+  const summary = element('table', 'tt-summary')
+  summary.setAttribute('aria-label', 'Match score')
+  const header = summary.createTHead().insertRow()
+  for (const name of ['Player', 'Games', 'Points']) {
+    const column = element('th', '', name)
+    column.scope = 'col'
+    header.append(column)
+  }
+  const scores = summary.createTBody()
+  const rows = names.map(name => {
+    const row = scores.insertRow()
+    const player = element('th')
+    player.scope = 'row'
+    player.append(element('bdi', '', name))
+    row.append(player)
+    return { games: row.insertCell(), points: row.insertCell() }
+  })
+  dialog.append(kicker, title, body, list)
+  hud.append(mount, dialog)
+
+  let result: Score['winner']
+  let paused = false
+  let previous: HTMLElement | null = null
+  let page: 'match' | 'restart' | 'guide' | 'settings' = 'match'
+
+  function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
+    label(title, name)
+    dialog.dataset.page = page
+    dialog.setAttribute('aria-label', name)
+    body.replaceChildren(content)
+    list.replaceChildren(...buttons)
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
+    buttons[focus].focus()
+  }
+
+  function home(focus = 0) {
+    page = 'match'
+    if (result !== undefined) {
+      label(kicker, 'Match complete  /  Singles')
+      const buttons = [button('View court', close)]
+      if (actions.restart) buttons.unshift(button('Play again', () => {
+        actions.restart?.()
+        close()
+      }, 'tt-primary'))
+      screen(names[result] + ' wins', summary, buttons)
+      return
+    }
+    label(kicker, 'Ruye Miz Tenis  /  Singles')
+    const buttons = [
+      button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
+      button('How to play', () => guide(0)),
+      button('Display settings', settings),
+    ]
+    if (actions.restart) buttons.push(button('Restart match', confirm))
+    screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
+  }
+
+  function guide(index: number, touch = matchMedia('(any-pointer: coarse)').matches) {
+    page = 'guide'
+    const sections = [
+      ['First serve', 'The bright ball marks the server. Hold to build power, then release to serve.',
+        ['Serve', 'Space', 'RB'], ['Aim', 'Arrows', 'Right stick']],
+      ['Play a return', 'Move into position and release your shot after the first bounce.',
+        ['Move', 'WASD', 'Left stick'], ['Drive', 'J', 'A'], ['Loop', 'K', 'X']],
+      ['Vary the spin', 'Push low with backspin or block a fast shot. Smash a high ball.',
+        ['Push', 'L', 'B'], ['Block', 'U', 'LB'], ['Smash', 'I', 'Y']],
+      ['Read the score', 'Games appear first, then points. At deuce, service changes every point. Win by two.',
+        ['Menu', 'Esc', 'Start'], ['Select', 'Enter', 'A'], ['Back', 'Esc', 'B']],
+    ] as const
+    const gestures = [
+      ['Hold Serve to build power. Drag to aim and lift your finger to serve.',
+        ['Power', 'Hold Serve'], ['Aim', 'Drag before lifting']],
+      ['Move with one thumb. Hold a shot with the other, then lift after the bounce.',
+        ['Move', 'Slide on Move'], ['Drive or loop', 'Hold and lift']],
+      ['Select spin before your shot. Choose Base to return to the standard spin for that shot.',
+        ['Backspin', 'Tap Back'], ['Topspin', 'Tap Top']],
+      ['Read games first, then points. The bright ball marks the server. At deuce, win by two.',
+        ['Match menu', 'Top right button'], ['Select', 'Tap an option']],
+    ] as const
+    const [name, tip, ...controls] = sections[index]
+    label(kicker, 'How to play  /  ' + (index + 1) + ' of ' + sections.length)
+    const content = element('div', 'tt-guide')
+    if (touch) {
+      const [instruction, ...bindings] = gestures[index]
+      content.append(element('p', '', instruction))
+      for (const [term, action] of bindings) {
+        const row = element('div', 'tt-bind tt-gesture')
+        row.append(element('span', '', term), element('kbd', '', action))
+        content.append(row)
+      }
+    } else {
+      content.append(element('p', '', tip))
+      for (const [term, keyboard, pad] of controls) {
+        const row = element('div', 'tt-bind')
+        row.append(element('span', '', term), element('kbd', '', keyboard), element('kbd', '', pad))
+        content.append(row)
+      }
+    }
+    const last = index === sections.length - 1
+    screen(name, content, [
+      button(last ? 'Done' : 'Next', () => last ? back() : guide(index + 1, touch), 'tt-primary'),
+      button(index ? 'Previous' : 'Back', () => index ? guide(index - 1, touch) : back()),
+      button(touch ? 'Keys and gamepad' : 'Touch controls', () => guide(index, !touch)),
+    ])
+  }
+
+  function settings() {
+    page = 'settings'
+    label(kicker, 'Preferences')
+    const controls = ([
+      ['large', 'Large score'],
+      ['contrast', 'High contrast'],
+      ['announcements', 'Point banners'],
+    ] as const).map(([key, name]) => {
+      const control = button('', () => {
+        prefs.toggle(key)
+        sync()
+      }, 'tt-switch')
+      const value = element('span')
+      value.setAttribute('aria-hidden', 'true')
+      function sync() {
+        control.setAttribute('aria-checked', String(prefs.values[key]))
+        label(value, prefs.values[key] ? 'On' : 'Off')
+      }
+      control.setAttribute('role', 'switch')
+      control.append(element('span', '', name), value)
+      sync()
+      return control
+    })
+    const help = element('p', '', 'Point banners briefly name the player who won the rally. The score stays visible during play.')
+    screen('Display settings', help, [...controls, button('Done', back, 'tt-primary')])
+  }
+
+  function confirm() {
+    page = 'restart'
+    label(kicker, 'Match options')
+    screen('Restart match?', element('p', '', 'The score and all games in this match will be cleared.'), [
+      button('Keep playing', back, 'tt-primary'),
+      button('Restart match', () => {
+        actions.restart?.()
+        close()
+      }),
+    ])
+  }
+
+  function close() {
+    if (!dialog.open) return
+    dialog.close()
+    if (paused) actions.setPaused?.(false)
+    paused = false
+    if (previous?.isConnected && previous !== mount) previous.focus({ preventScroll: true })
+    else mount.blur()
+  }
+
+  function back() {
+    if (page === 'match') close()
+    else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
+  }
+
+  function toggle() {
+    if (dialog.open) return close()
+    previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    paused = result === undefined && !!actions.setPaused
+    if (paused) actions.setPaused?.(true)
+    home()
+  }
+
+  function move(step: number) {
+    const items = Array.from(list.querySelectorAll('button'))
+    const i = items.findIndex(item => item === document.activeElement)
+    items[(i + step + items.length) % items.length].focus()
+  }
+
+  let controller = false
+  const navigate = navigation()
+  function poll() {
+    let pad: Gamepad | null | undefined
+    try {
+      pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
+    } catch { /* Gamepad access can be unavailable in embedded players. */ }
+    controller = !!pad
+    const key = navigate(pad)
+    if (!key) return
+    dialog.classList.add('tt-pad')
+    if (key === 'toggle') return toggle()
+    if (!dialog.open) return
+    if (key === 'back') back()
+    if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
+        list.contains(document.activeElement)) document.activeElement.click()
+    if (key === 'next' || key === 'previous') move(key === 'next' ? 1 : -1)
+  }
+
+  function key(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      if (!event.repeat) dialog.open ? back() : toggle()
+      return
+    }
+    if (!dialog.open) return
+    let step = 0
+    if (event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey)) step = -1
+    if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey)) step = 1
+    if (step) {
+      event.preventDefault()
+      move(step)
+    }
+  }
+
+  dialog.oncancel = event => {
+    event.preventDefault()
+    back()
+  }
+  dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
+  window.addEventListener('keydown', key)
+  return {
+    get controller() { return controller },
+    update(score: Score) {
+      for (let i = 0; i < 2; ++i) {
+        label(rows[i].games, String(score.games[i]))
+        label(rows[i].points, String(score.points[i]))
+      }
+      if (result !== score.winner) {
+        result = score.winner
+        if (dialog.open) close()
+        const final = result !== undefined
+        mount.dataset.icon = final || !actions.setPaused ? 'menu' : 'pause'
+        const text = final ? 'Match result' : actions.setPaused ? 'Pause match' : 'Match menu'
+        mount.setAttribute('aria-label', text)
+        mount.title = text + ' (Esc)'
+        if (final) toggle()
+      }
+      poll()
+    },
+    dispose() {
+      window.removeEventListener('keydown', key)
+      close()
+    },
+  }
+}
