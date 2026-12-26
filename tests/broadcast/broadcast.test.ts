@@ -1066,3 +1066,16 @@ it('uses the long axis of the phone for the pre-contact replay', () => {
     }
   }
 })
+
+it('looks into the opening service on a phone and keeps the approach continuous through square', () => {
+  const rig = new BroadcastRig()
+  const previous = new Vector3()
+  for (let i = 0; i <= 60; ++i) {
+    const camera = rig.frame({
+      shot: 'approach', ball: event.position, impact: event.position, relativeTime: -1,
+    }, 0.48 + i * 0.01)
+    if (i === 0) expect(camera.position.z).toBeLessThan(-6)
+    else expect(camera.position.distanceTo(previous)).toBeLessThan(0.35)
+    previous.copy(camera.position)
+  }
+})

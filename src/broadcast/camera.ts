@@ -242,14 +242,19 @@ export class BroadcastRig {
         fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
         break
       }
-      case 'approach':
+      case 'approach': {
         // Look down the long dimension of a phone. A sideline lens
         // spends most of this frame on the ceiling and a near barrier.
-        eye.set((5.65 - 3.15 * portrait) * side, 2.88 + 1.15 * portrait, side * (3.9 + 2.35 * portrait))
+        // Look toward the server for the portrait opening. Interpolate
+        // around the table to avoid flipping ends on a narrow resize.
+        const angle = MathUtils.lerp(Math.atan2(3.9, 5.65), Math.atan2(-6.25, 2.5), portrait)
+        const radius = MathUtils.lerp(Math.hypot(5.65, 3.9), Math.hypot(2.5, 6.25), portrait)
+        eye.set(side * radius * Math.cos(angle), 2.88 + 1.15 * portrait, side * radius * Math.sin(angle))
         aim.set(0, 0.9, 0)
         fov = 28
         bounds = table
         break
+      }
       case 'contact': {
         const { x, y, z } = cue.impact
         eye.set(4.4 * side, 1.63, -z * 0.24)

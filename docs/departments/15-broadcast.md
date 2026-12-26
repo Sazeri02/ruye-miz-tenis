@@ -409,3 +409,7 @@ The low follow camera projected the landing inside the frame, but the near court
 ## Phone review 1 · Approach
 
 PORTRAIT=1 HIGH=1 node tests/broadcast/replay.mjs now checks replay at 390×844 and the actual wide master on exit. The baseline approach included ceiling lights and a near barrier. Changed the approach mount only as the screen narrows. Browser inspection of the native replay at tick 99 shows the near board and lights out of shot. The near and far 1.9 m vertical markers increased from 156 and 118 px to 215 and 152 px. Vertical FOV decreased from 77.7 to 57.9°. 97 tests passed. At the opening instant the ball is hard to distinguish from the near athlete. Check direct line of sight next.
+
+## Phone review 2 · Opening sightline
+
+A view over the near back concealed the service at tick 99. Orbit to the other end along an arc as aspect narrows to portrait. At the same 390×844 native opening the white ball is just ahead of the blade. The browser fixture now casts a ray through the actual skinned meshes. Neither player blocked the opening ball centre. This checks player geometry only, not blade occlusion. A resize sweep in 0.01 aspect increments keeps the position change below 0.35 m. 98 tests passed. Next remove the large ceiling area and excessive lens width in follow.

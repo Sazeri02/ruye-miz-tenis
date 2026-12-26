@@ -1,4 +1,4 @@
-import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
+import { Scene, PerspectiveCamera, WebGLRenderer, Raycaster, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
 import { createLoop } from '../../src/app/loop'
 import { HZ } from '../../src/contracts'
@@ -74,9 +74,17 @@ export async function mount(root, high = false) {
     hud.frame(held, shot === 'approach' ? 1.4 : 0, 0)
     if (shot === 'contact' && camera.view?.enabled) throw Error('Live optical offset leaked into replay')
     renderer.render(scene, camera)
+    const direction = new Vector3().copy(state.ball.position).sub(camera.position)
+    const ray = new Raycaster(camera.position, direction.clone().normalize(), 0, direction.length() - 0.02)
+    const hiddenBy = [0, 1].filter(i => {
+      const actor = scene.getObjectByName('athlete-' + i)
+      if (!actor) return false
+      actor.traverse(node => { if (node.isSkinnedMesh) node.computeBoundingSphere() })
+      return ray.intersectObject(actor, true).length > 0
+    })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }

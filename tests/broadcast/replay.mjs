@@ -47,6 +47,7 @@ try {
     assert.equal(result.last, result.point - 1, 'Point replay lost the end of the rally')
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
+    if (portrait && process.env.HIGH && shot === 'approach') assert.deepEqual(result.hiddenBy, [])
     if (shot === 'follow' || shot === 'approach') {
       const [top, bottom] = result.board
       const y = (1 - result.ndc[1]) / 2
