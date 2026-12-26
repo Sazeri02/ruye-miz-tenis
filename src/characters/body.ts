@@ -356,8 +356,8 @@ function freeHand(surface: Surface, k: Kit) {
     0.02 + z,
   ]
   surface.oval(
-    point(0.004, -0.044, 0.005),
-    [0.023, 0.061, 0.045],
+    point(-0.0001, -0.048, 0.002),
+    [0.0255, 0.061, 0.045],
     joint,
     k.tone,
     16,

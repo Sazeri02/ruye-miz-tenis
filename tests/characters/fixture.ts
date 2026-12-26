@@ -8,6 +8,7 @@ import {
   Mesh,
   PlaneGeometry,
   CylinderGeometry,
+  SphereGeometry,
   MeshStandardMaterial,
   ACESFilmicToneMapping,
 } from 'three'
@@ -42,6 +43,8 @@ if (query.has('materials')) {
 const module = createModule(context)
 canvas.dataset.material = module.athletes[0].meshes.jersey.material.type
 module.resize?.(query.has('compact') ? 390 : 1100, innerHeight, 1)
+const palm = query.has('palm')
+const side = query.get('side') === '0' ? 0 : 1
 const players = [0, 1].map((i) => ({
   position: { x: 0, y: 0, z: i === 0 ? 1.95 : -1.95 },
   paddle: { x: i === 0 ? 0.35 : -0.35, y: 1.18, z: i === 0 ? 1.48 : -1.48 },
@@ -57,6 +60,22 @@ const state = {
     spin: { x: 0, y: 0, z: 0 },
   },
 } as Snapshot
+if (palm) {
+  state.phase = 'ready'
+  state.server = side
+  state.ball.position = {
+    x: side === 0 ? -0.16 : 0.16,
+    y: 1.02,
+    z: side === 0 ? 1.57 : -1.57,
+  }
+  const ball = new Mesh(
+    new SphereGeometry(0.02, 24, 16),
+    new MeshStandardMaterial({ color: 0xfdfaf1 }),
+  )
+  ball.position.copy(state.ball.position)
+  ball.castShadow = true
+  scene.add(ball)
+}
 const plugins = import.meta.glob<{ createModule: CreateModule }>(
   ['../../src/animation/index.ts', '../../src/cloth/index.ts'],
   { eager: true },
@@ -83,7 +102,6 @@ const ground = new Mesh(
 ground.rotation.x = -Math.PI / 2
 ground.receiveShadow = true
 scene.add(ground, key, rim, new HemisphereLight(0xf4f8ff, 0xaf9385, 1.6))
-const side = query.get('side') === '0' ? 0 : 1
 const athlete = module.athletes[side]
 const controls = new OrbitControls(camera, canvas)
 const foot = query.has('foot')
@@ -108,13 +126,14 @@ if (grip) {
 const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
-const radius = foot ? 1.15 : grip ? 0.72 : face ? 0.84 : 4.1
+const radius = palm ? 0.64 : foot ? 1.15 : grip ? 0.72 : face ? 0.84 : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)
 } else {
   module.athletes[1 - side].root.visible = false
-  if (foot) athlete.bones.leftFoot.getWorldPosition(controls.target)
+  if (palm) controls.target.copy(state.ball.position)
+  else if (foot) athlete.bones.leftFoot.getWorldPosition(controls.target)
   else if (grip)
     athlete.bones.rightHand.getWorldPosition(controls.target).y += 0.05
   else if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
@@ -122,7 +141,7 @@ if (match) {
   camera.position.copy(controls.target)
   camera.position.x += radius * Math.sin(angle)
   camera.position.z += radius * Math.cos(angle)
-  camera.position.y += foot ? 0.32 : face || grip ? 0 : 0.14
+  camera.position.y += palm ? 0.04 : foot ? 0.32 : face || grip ? 0 : 0.14
 }
 function render() {
   renderer.render(scene, camera)

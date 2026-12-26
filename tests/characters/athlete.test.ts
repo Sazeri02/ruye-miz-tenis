@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Bone, Group, Box3, Quaternion, Scene, Vector3 } from 'three'
+import { Triangle, Bone, Group, Box3, Quaternion, Scene, Vector3 } from 'three'
 import type { Snapshot, StudioContext } from '../../src/contracts'
 import {
   createAthlete,
@@ -217,4 +217,32 @@ it('joins cylindrical knit panels with equal normals and a clean UV wrap', () =>
     }
   }
   athlete.dispose()
+})
+
+it('supports the 40 mm service ball on an open palm within 1 mm', () => {
+  for (const level of ['match', 'compact'] as const) {
+    const athlete = createAthlete(0, level)
+    const g = athlete.meshes.skin.geometry
+    // Invert the presentation pose at the animation adapter. The ball centre
+    // is 44 mm above and 68 mm in front of the free wrist.
+    const centre = new Vector3(0.305 - 0.044, 0.887 - 0.068, 0.02)
+    const finger = athlete.skeleton.bones.indexOf(athlete.bones.leftHand)
+    const { skinIndex, position } = g.attributes
+    const tri = new Triangle(),
+      point = new Vector3()
+    const indices = g.index!.array
+    let nearest = Infinity
+    for (let i = 0; i < indices.length; i += 3) {
+      if (skinIndex.getX(indices[i]) !== finger) continue
+      tri.a.fromBufferAttribute(position, indices[i])
+      tri.b.fromBufferAttribute(position, indices[i + 1])
+      tri.c.fromBufferAttribute(position, indices[i + 2])
+      if (tri.getArea() < 1e-12) continue
+      tri.closestPointToPoint(centre, point)
+      nearest = Math.min(nearest, point.distanceTo(centre))
+    }
+    console.info(level, 'ball clearance in mm', 1000 * (nearest - 0.02))
+    expect(Math.abs(nearest - 0.02)).toBeLessThan(0.001)
+    athlete.dispose()
+  }
 })

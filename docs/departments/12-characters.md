@@ -114,3 +114,14 @@ The two kit designs are original. Source frame measurements are unavailable.
     from eight to zero. In the crown region (225,91)–(295,114), the 95th
     percentile of pixel mean RGB fell from 227 to 142 on a 0–255 scale.
     Next, check high-rotation shoulder volume and arm anatomy.
+12. The cycle 11 production smoke test timed out while other Chromium renders ran. The
+    isolated rerun on f4901b0 passed 960 × 540 and 390 × 844, ticks 176 and
+    448. Combining animation 04511f6, cloth 67f8731 and materials 53479a1
+    passed 79 tests. The WASM replay at tick 29 and an 80° close inspection
+    exposed a 7.13 mm ball-to-palm gap. Recontoured the free palm to fit
+    the 44 mm up and 68 mm forward presentation offset. Triangle-distance
+    checks now measure under 0.01 mm absolute clearance in both detail
+    presets, without moving the simulated ball. Rechecked both athletes in
+    Chromium using `?rig&palm&angle=80` and `?rig&palm&angle=-70&side=0`.
+    Fingertips remain curled and a few tip apertures show through. Next,
+    remove degenerate poles and close exposed fingertip geometry.
