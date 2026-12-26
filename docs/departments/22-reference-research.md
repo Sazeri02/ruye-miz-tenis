@@ -358,3 +358,12 @@ focused tests pass. The median of lateral medians fell from 0.608 m to
 0.183 m across 24 matches per snapshot. Median lateral maxima fell from
 1.009 m to 0.564 m. Next, isolate the contributions of the four changed
 native components without altering their source.
+
+## Movement 02 · Matched component comparisons
+
+The baseline comparison changed four components at once. Added matched
+seed and skill comparisons, with eight passing focused tests. Built all 16
+component combinations. The 384 matches reproduced both endpoint datasets.
+Opponent replacement reduced median X range in 24 of 24 earlier-engine
+pairs and 23 of 24 later-engine pairs. Next, identify where the shift
+arose and whether longer rallies explain the smaller medians.

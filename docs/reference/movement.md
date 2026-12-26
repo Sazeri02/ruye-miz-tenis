@@ -24,3 +24,40 @@ These are ranges over the full time between the four contacts. They
 exclude the service flight and ambiguous same-side contacts. X measures
 lateral extent, Z measures in-and-out extent. The sign and order of the
 steps cannot be reconstructed from a range alone.
+
+## Separate the four changing components
+
+Rebuild the [native sampler](comparison.md) for each combination below.
+Use the same 24 seed and skill pairs. Compare sets by seed and skill
+using `python -B tools/reference/compare.py --baseline "$BEFORE"/*.csv -- "$AFTER"/*.csv`.
+The paired difference is the later match median minus the earlier one.
+A pair without an eligible window on either side is excluded and counted
+separately from the eligible pairs. The two sets must have matching keys.
+
+| Directory | Earlier | Later |
+|---|---|---|
+| native/ai | 89c5e1c | 993d3d4 |
+| native/engine | 879b147 | 82f5164 |
+| native/ball | f211bfe | 1d85306 |
+| native/biomech | eafbaf2 | 1d85306 |
+
+Contracts, paddle and rules were held at 1d85306. The 16 combinations
+produced 384 completed matches. All 48 endpoint files reproduced the two
+previous sets byte for byte. Swapping the ball or movement code alone
+did not change any sampled CSV in these runs. That is a result for the
+selected traces, not a general claim of equivalent implementations.
+
+The four distinct sets give the following changes in median X range
+within a match. Each row compares 24 seed and skill pairs. Changes in
+one configuration can change which rallies lasted long enough to count.
+
+| Change | Other component fixed | Matches with a decrease | Median paired change |
+|---|---|---|---|
+| Opponent | Earlier engine | 24 | −0.386 m |
+| Opponent | Later engine | 23 | −0.396 m |
+| Engine | Earlier opponent | 13 | −0.021 m |
+| Engine | Later opponent | 15 | −0.027 m |
+
+The largest shift here follows opponent selection. Both players use this
+code in the sampler. Check response to wide placements before tuning global
+locomotion speed or moving the camera closer to compensate.

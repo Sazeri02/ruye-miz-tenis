@@ -4,11 +4,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare import compare
+from compare import compare, paired
 from test_reference import run_cli
 
 
 class ExchangeTest(unittest.TestCase):
+    def test_pairs(self):
+        a = self.trace([(1, 10, 0), (1, 110, 1), (1, 200, 0), (1, 310, 1), (1, 410, 0)])
+        b = self.trace([(1, 10, 0), (1, 110, 1), (1, 205, 0), (1, 310, 1), (1, 410, 0)])
+        c = self.trace([(1, 10, 0)], seed=2)
+        data = json.loads(run_cli("compare.py", "--baseline", a, c, "--", c, b))
+        self.assertEqual((data["pairs"], data["eligible"]), (2, 1))
+        self.assertEqual(data["x"]["unchanged"], 1)
+        self.assertEqual(data["z"]["decreased"], 1)
+        self.assertEqual(data["z"]["median_range_delta_m_p05_p50_p95"][1], -0.2)
+        with self.assertRaises(ValueError):
+            paired([a], [c])
+
     def trace(self, rows, seed=1):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
