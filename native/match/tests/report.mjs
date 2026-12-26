@@ -85,7 +85,8 @@ try {
     }
   }
   assert.equal(points, decisions.length)
-  console.log({ matches: expected.length, games, points, ui: !!ui, contactDifferences })
+  const summary = { matches: expected.length, games, points, ui: !!ui, contactDifferences }
+  console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
 } finally {
   await server.close()
 }

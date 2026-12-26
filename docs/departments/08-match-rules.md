@@ -632,3 +632,13 @@ practice mode and supply targets before players can access it through UI.
    player 1 to player 2. This does not establish consistent timing on
    other devices. Next, test the published Wasm decoder and career card
    via the standard release-enabled test path.
+
+4. Native results alone could miss a decoder, career or HUD regression.
+   With QA_RELEASE=1, npm test now exercises the actual compiled module
+   and checks every completed line via the app decoder and career
+   scorecard against the native trace. The JSON summary on the step 2
+   build showed 16 matches, 60 games and 1,191 points with complete score
+   and service agreement. Four HUD maxima (seeds 2, 4, 6 and 11) still
+   counted an extra shot. This remains visible in the test log as a
+   separate consumer diagnostic. Next, run the same automatic comparisons
+   across verified replay clips and broadcast timing.

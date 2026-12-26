@@ -87,3 +87,21 @@ test.skipIf(!available(live))('service review, umpire interventions and deuce re
   expect(+reviewed).toBeGreaterThan(0)
   expect(+samples).toBeGreaterThan(+reviewed)
 }, 180000)
+
+// A browser-only calibration build cannot play matches. Enable this
+// comparison in release verification once the live dependencies exist.
+// An explicitly requested release must contain a built Wasm module.
+const app = [...live, 'src/app/engine.ts', 'src/career/scorecard.ts']
+test.skipIf(process.env.QA_RELEASE !== '1' || !available(app))(
+  'the release decoder and career scorecard match all native game lines', () => {
+    expect(existsSync(join(root, 'dist/wasm/studio.mjs'))).toBe(true)
+    const trace = runSuite(compiler, false, 'competition', liveSources())
+    const result = execFileSync(process.execPath, ['native/match/tests/report.mjs', '--json'], {
+      cwd: root, input: trace, encoding: 'utf8', timeout: 90000
+    })
+    const summary = JSON.parse(result)
+    expect(summary.matches).toBe(16)
+    expect(summary.games).toBeGreaterThanOrEqual(summary.matches * 3)
+    expect(summary.points).toBe(trace.match(/^shots /gm).length)
+    console.info('Match verification', summary)
+  }, 160000)
