@@ -1,0 +1,59 @@
+import type { Difficulty } from './balance'
+import { drills, type Drill, type Result } from './practice'
+
+interface RecordCard {
+  blocks: number
+  best: number
+  consecutivePasses: number
+  mastered: boolean
+}
+
+function freshCard(): RecordCard {
+  return { blocks: 0, best: 0, consecutivePasses: 0, mastered: false }
+}
+
+const tips: Record<Exclude<Result, 'target'>, string> = {
+  miss: 'Start your recovery earlier and meet the bounce in front.',
+  fault: 'Shorten the swing and clear the net before adding pace.',
+  outside: 'Aim through the centre of the marked area.',
+}
+
+interface CompletedBlock {
+  drill: Drill
+  hits: number
+  passed: boolean
+  results: readonly Result[]
+}
+
+/** Compare like with like. A tour block cannot promote or erase a club record. */
+export function createProgression() {
+  const cards = new Map<string, RecordCard>()
+  function card(level: Difficulty, drill: Drill) {
+    return cards.get(level + '/' + drill) ?? freshCard()
+  }
+  function record(level: Difficulty, block: CompletedBlock) {
+    const { drill, hits, passed, results } = block
+    const previous = card(level, drill)
+    const consecutivePasses = passed ? previous.consecutivePasses + 1 : 0
+    const mastered = previous.mastered || consecutivePasses >= 2
+    cards.set(level + '/' + drill, {
+      blocks: previous.blocks + 1, best: Math.max(previous.best, hits),
+      consecutivePasses, mastered,
+    })
+    const errors = { miss: 0, fault: 0, outside: 0 }
+    for (const result of results) if (result !== 'target') errors[result]++
+    const mainError = (['miss', 'fault', 'outside'] as const)
+      .reduce((a, b) => errors[a] >= errors[b] ? a : b)
+    const next = drills.find(item => !card(level, item).mastered)
+    const recommendation = !passed || !mastered ? drill : next ?? null
+    const cue = !passed ? tips[mainError]
+      : !mastered ? 'Repeat the block to confirm consistency.'
+      : next ? 'Take the same control into the next drill.'
+      : 'Try a match to test all three placements under pressure.'
+    return { recommendation, cue, masteredNow: mastered && !previous.mastered, errors }
+  }
+  function read(level: Difficulty) {
+    return drills.map(drill => ({ drill, ...card(level, drill) }))
+  }
+  return { read, record }
+}

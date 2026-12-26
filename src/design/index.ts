@@ -1,5 +1,6 @@
 import type { StudioContext, StudioEvent, StudioModule } from '../contracts'
 import { opponentTuning, resolveSettings } from './balance'
+import { createProgression } from './progression'
 import { createPractice, drills, type Drill } from './practice'
 
 export * from './balance'
@@ -12,24 +13,33 @@ export function designFor(root: HTMLElement) {
 }
 
 export function createModule(ctx: StudioContext) {
+  const progression = createProgression()
+  let review: ReturnType<typeof progression.record> | null = null
   let settings = resolveSettings()
   let practice: ReturnType<typeof createPractice> | undefined
   const api = {
     configure(raw: unknown, drill?: Drill) {
       if (drill !== undefined && !drills.includes(drill)) throw new RangeError('Unknown practice drill')
+      review = null
       settings = resolveSettings(raw, drill !== undefined)
       practice = drill ? createPractice(drill, settings.handedness) : undefined
     },
     event(event: StudioEvent) {
-      practice?.observe(event)
+      if (!practice?.observe(event)) return
+      const block = practice.read()
+      if (block.complete) review = progression.record(settings.difficulty, block)
     },
     read() {
       return {
         settings: { ...settings }, opponent: opponentTuning(settings.difficulty),
         practice: practice?.read() ?? null,
+        progress: progression.read(settings.difficulty),
+        review: review && settings.guidance !== 'off'
+          ? { ...review, errors: { ...review.errors } } : null,
       }
     },
     dispose() {
+      review = null
       practice = undefined
       if (sessions.get(ctx.root) === api) sessions.delete(ctx.root)
     },

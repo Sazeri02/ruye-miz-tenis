@@ -40,3 +40,17 @@ Each block has ten chances. Depth needs seven hits in the deep central zone.
 Touch needs six first bounces within 48 cm of the net. Switch needs five deep
 alternating corners and mirrors the starting side for left-handed players.
 A switch miss still advances the target. These drills test placement only.
+
+## A practice session
+
+The `progress` in `read()` tracks best results and completion counts for the current
+difficulty. Two consecutive passes earn mastery. Missing a later target cannot erase
+a skill already shown. Changing difficulty brings up the separate records for that
+opponent level. Leaving a block early gives no credit. Records live in the arena
+session and confer no physical or scoring advantage.
+
+The block `review` recommends repeating the drill, moving to another one or testing
+the skills in a match (a null recommendation in a completed review). Use the cue
+after play stops. The largest failure category determines whether to work on
+recovery, safe contact or placement, with ties resolved in that order. Turning off
+guidance suppresses the review while retaining the result.

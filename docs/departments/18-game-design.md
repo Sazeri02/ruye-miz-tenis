@@ -27,3 +27,13 @@ root page dynamically imported the module, used its real DOM root and delivered
 30 scripted on-target returns. Each drill scored 10/10. No page errors. The app
 itself still only shows the startup banner, so this is an adapter check, not a
 live engine run. Next, close the gap between a block result and a coaching plan.
+
+## 3 · Reward repeatable skill
+
+At 915365f a single ten-ball result disappeared at the next block. Added separate
+records per drill and difficulty, two-pass mastery and error-specific reviews.
+All 14 tests, production build and the 30-return Chromium adapter check passed.
+A 7/6/8/7/3 depth sequence promoted only on the fourth block and kept its
+8/10 best after a setback. Six consecutive perfect blocks recommended match play.
+Dropping a nine-attempt block awarded zero completions. Next, measure performance
+under match pressure without intervening during the point.

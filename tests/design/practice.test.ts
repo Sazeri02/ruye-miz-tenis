@@ -101,3 +101,67 @@ test('switch alternates after misses and mirrors for left-handed players', () =>
   send('point', 1)
   expect(read().target).toEqual(practiceTarget('switch', 0, 'right'))
 })
+
+test('promotion needs consecutive passes, survives a setback and stays at the same difficulty', () => {
+  const { api, returnBall, send } = session()
+  function depth(hits: number) {
+    api.configure({}, 'depth')
+    for (let i = 0; i < 10; i++) returnBall(i < hits ? -1 : -0.2, 0)
+    return api.read()
+  }
+  expect(depth(7).review?.recommendation).toBe('depth')
+  expect(depth(6).progress[0].consecutivePasses).toBe(0)
+  expect(depth(8).progress[0].mastered).toBe(false)
+  const promoted = depth(7)
+  expect(promoted.review).toMatchObject({ masteredNow: true, recommendation: 'touch' })
+  send('point', 1)
+  send('game', 1)
+  expect(api.read().progress[0].blocks).toBe(4)
+  expect(depth(3).progress[0]).toEqual({
+    drill: 'depth', blocks: 5, best: 8, consecutivePasses: 0, mastered: true,
+  })
+  api.configure({ difficulty: 'tour' }, 'depth')
+  expect(api.read().progress[0].blocks).toBe(0)
+  api.configure({}, 'depth')
+  expect(api.read().progress[0].mastered).toBe(true)
+})
+
+test('review addresses the most frequent error and never awards partial blocks', () => {
+  const { api, send, returnBall } = session()
+  for (let i = 0; i < 9; i++) returnBall(-1, 0)
+  api.configure({}, 'depth')
+  expect(api.read().progress[0].blocks).toBe(0)
+  for (let i = 0; i < 5; i++) {
+    send('paddle', 1)
+    send('table', 1, 0.5)
+    send('point', 1)
+  }
+  returnBall(1, 0)
+  returnBall(-0.5, 0)
+  for (let i = 0; i < 3; i++) returnBall(-1, 0)
+  const { review, progress } = api.read()
+  expect(review?.errors).toEqual({ miss: 5, fault: 1, outside: 1 })
+  expect(review?.cue).toMatch(/recovery/)
+  review!.errors.miss = 0
+  progress[0].best = 100
+  expect(api.read().review?.errors.miss).toBe(5)
+  expect(api.read().progress[0].best).toBe(3)
+})
+
+test('six successful blocks lead to match recommendation without input or score effects', () => {
+  const { api, read, returnBall } = session()
+  for (const drill of drills) for (let block = 0; block < 2; block++) {
+    api.configure({}, drill)
+    for (let i = 0; i < 10; i++) {
+      const { minX, maxX, minZ, maxZ } = read().target!
+      returnBall((minZ + maxZ) / 2, (minX + maxX) / 2)
+    }
+  }
+  expect(api.read().review?.recommendation).toBeNull()
+  expect(api.read().review?.cue).toMatch(/match/)
+  expect(api.read().progress.every(card => card.mastered)).toBe(true)
+  api.configure({ guidance: 'off' }, 'depth')
+  for (let i = 0; i < 10; i++) returnBall(-1, 0)
+  expect(api.read().review).toBeNull()
+  expect(api.read().progress[0].blocks).toBe(3)
+})
