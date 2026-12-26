@@ -142,3 +142,34 @@ it('keeps detail stable near camera thresholds and limits travel through cuts', 
   expect(jump).toBeLessThan(0.005)
   kit.dispose()
 })
+
+it.each([25, 60, 144])('recovers after a four-stroke sequence at %i Hz', hz => {
+  // Approximate exchange windows from a 25 fps sideline sample. Angles
+  // and translations here are stress-test inputs, not recovered 3D poses.
+  const windows = [0.52, 1.2, 1.64, 2.08]
+  const { root, arm, frame, shirt } = rally()
+  const fit = positions(shirt).array.slice()
+  let peak = 0, recovery = 0
+  for (let k = 0; k <= Math.ceil(3.2*hz); k++) {
+    const t = k/hz
+    let turn = 0, plant = 0
+    for (let i = 0; i < windows.length; i++) {
+      const u = (t - windows[i]) / 0.22
+      if (Math.abs(u) >= 1) continue
+      const side = i%2 ? 1 : -1
+      const pulse = (1-u*u)**3
+      turn += pulse * side
+      plant += pulse
+    }
+    root.position.set(0.15*turn, -0.055*plant, 0.03*plant)
+    shirt.rotation.set(0.22*plant, 0.52*turn, 0)
+    arm.rotation.x = -1.2*plant
+    frame(1/hz)
+    const d = displacement(shirt, fit, 300).length()
+    peak = Math.max(d, peak)
+    if (t > 3) recovery = Math.max(d, recovery)
+  }
+  expect(peak).toBeGreaterThan(0.008)
+  expect(peak).toBeLessThan(0.03301)
+  expect(recovery).toBeLessThan(0.001)
+})

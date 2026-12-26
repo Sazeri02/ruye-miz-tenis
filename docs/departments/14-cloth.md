@@ -114,3 +114,18 @@ observations, not portable frame budgets. No external assets were used.
    intact kits at 960 × 540 (tick 176) and 390 × 844 (tick 448). This
    does not measure physical mobile performance. Next, address retarget
    latency and rapid sequences with forward lean and lateral recovery.
+
+9. On eecfbfc the character adapter sampled its final pose only during
+   traversal, leaving garment forces a frame behind. Updated each athlete
+   root before reading the joints, and reset on tick rewind. A 4 mm root
+   impulse now moves the hem in the same frame. Pause and restart checks
+   preserve and clear displacement respectively. For a timing stress case,
+   a studio-reviewed 25 fps excerpt showed four apparent alternate strokes
+   about 0.4–0.7 s apart. The frame spacing is 40 ms and some contacts were
+   obscured. Used approximate windows with synthetic lean, turn and lateral
+   inputs. At 25, 60 and 144 Hz the hem moved over 8 mm, stayed within
+   33.01 mm and recovered to within 1 mm after the sequence. Fifteen tests
+   and build passed. With characters 5da6e9e and animation a5204f8, front
+   and rear Chromium views showed continuous shoulder trim at the third
+   stroke and its follow-through. Next, guard against the residual 33 mm
+   travel saturation under strong direction changes.

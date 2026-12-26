@@ -129,3 +129,44 @@ it('forms lasting compression creases on the inside of a held torso bend', () =>
   expect(change).toBeLessThan(1e-6)
   studio.dispose!()
 })
+
+it('reads the retargeted pose in the same frame and resets when the match clock rewinds', () => {
+  const hips = new Bone()
+  let offset = 0
+  class Rig extends Bone {
+    override updateMatrixWorld(force?: boolean) {
+      hips.position.x = offset
+      super.updateMatrixWorld(force)
+    }
+  }
+  const rig = new Rig()
+  rig.name = 'athlete-0'
+  const g = new CylinderGeometry(0.16, 0.14, 0.5, 24, 12, true)
+  const n = g.getAttribute('position').count
+  g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(4*n), 4))
+  const weights = new Float32Array(4*n)
+  for (let i = 0; i < weights.length; i += 4) weights[i] = 1
+  g.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+  const mesh = new SkinnedMesh(g)
+  mesh.name = 'jersey'
+  rig.add(hips, mesh)
+  mesh.bind(new Skeleton([hips]))
+  const scene = new Scene()
+  scene.add(rig)
+  const studio = createModule({ scene } as StudioContext)
+  const frame = (tick: number, dt: number) => studio.frame!({ tick } as Snapshot, dt, 0)
+  frame(0, 0)
+  const live = mesh.geometry.getAttribute('position').array
+  const neutral = live.slice()
+  frame(4, 1/60)
+  offset = 0.004
+  frame(8, 1/60)
+  expect(live[900]).toBeLessThan(neutral[900]-0.001)
+  const paused = live.slice()
+  frame(8, 0)
+  expect(live).toEqual(paused)
+  offset = 0
+  frame(0, 0)
+  expect(live).toEqual(neutral)
+  studio.dispose!()
+})

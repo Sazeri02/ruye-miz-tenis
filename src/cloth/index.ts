@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type PerspectiveCamera } from 'three'
+import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
 import { innerLayer } from './waist'
 import { motion } from './motion'
@@ -129,8 +129,12 @@ export function createModule(ctx: StudioContext): StudioModule {
   let mobile = false
   let height = 0
   let rescan = 0
+  let lastTick = -1
+  const athletes = new Set<Object3D>()
   function discover() {
+    athletes.clear()
     ctx.scene.traverse(object => {
+      if (object.name === 'athlete-0' || object.name === 'athlete-1') athletes.add(object)
       if (!(object instanceof Mesh) || active.has(object)) return
       const tag = object.userData.cloth ?? (object instanceof SkinnedMesh ? object.name : null)
       if (tag !== 'jersey' && tag !== 'shorts' && tag !== 'sleeve') return
@@ -146,13 +150,22 @@ export function createModule(ctx: StudioContext): StudioModule {
     }
   }
   return {
-    frame(_state, dt) {
-      rescan -= dt
+    frame(state, dt) {
+      const rewind = state.tick < lastTick
+      lastTick = state.tick
+      rescan -= Number.isFinite(dt) ? dt : 0
       if (rescan <= 0) {
         discover()
         rescan = 0.5
       }
+      // The character adapter retargets in updateMatrixWorld. Run that
+      // callback once per athlete before differencing its joint transforms.
+      for (const root of athletes) if (root.parent) root.updateMatrixWorld(true)
       for (const fabric of active.values()) {
+        if (rewind) {
+          fabric.reset()
+          continue
+        }
         const quality = ctx.camera && height ? fabric.select(ctx.camera, height) : 'full'
         fabric.update(dt, mobile && quality === 'full' ? 'reduced' : quality)
       }
@@ -164,6 +177,7 @@ export function createModule(ctx: StudioContext): StudioModule {
     dispose() {
       for (const fabric of active.values()) fabric.dispose()
       active.clear()
+      athletes.clear()
     },
   }
 }
