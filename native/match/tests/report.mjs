@@ -21,9 +21,12 @@ try {
   const { captureScorecard } = await server.ssrLoadModule('/src/career/scorecard.ts')
   const ui = existsSync('src/ui/statistics.ts')
     ? await server.ssrLoadModule('/src/ui/statistics.ts') : null
+  const display = existsSync('src/ui/score.ts')
+    ? await server.ssrLoadModule('/src/ui/score.ts') : null
   const wasm = await init()
   let games = 0, points = 0
   const contactDifferences = []
+  let labels = 0, formatSensitive = 0
   let announced = 0, signals = 0, lets = 0, extended = 0, matchPoints = 0
   for (const [seed, row] of expected.entries()) {
     const [id, tick, shots, pa, pb, sa, sb, wa, wb, a, b, ...scores] = row.slice(5).split(' ').map(Number)
@@ -80,6 +83,25 @@ try {
           assert.equal(tied, +deuce)
           assert.equal(gamePoint, chance ? leader : 2)
           assert.equal(matchPoint, chance && games[leader] * 2 + 1 === format ? leader : 2)
+          if (display) {
+            const state = { points: score, games, server, bestOf: format,
+              betweenGames: phase === 'game', winner: final ? event.side : undefined }
+            const expected = final ? 'Final' : over ? 'Game over' : tied ? 'Deuce'
+              : matchPoint !== 2 ? 'Match point' : gamePoint !== 2 ? 'Game point' : ''
+            assert.equal(display.gameNumber(state), game)
+            assert.equal(display.stakes(state), expected)
+            const names = ['Player 1', 'Player 2']
+            const spoken = display.spokenScore(state, names)
+            assert(spoken.includes('Game ' + game + '.'))
+            for (const [index, name] of names.entries()) assert(spoken.includes(name + ' ' + score[index]))
+            if (final) assert(spoken.includes(names[first] + ' wins the match'))
+            else if (!over) assert(spoken.includes(names[next] + ' to serve'))
+            if (expected && !final) assert(spoken.includes(expected))
+            // An exhibition host can omit the format. Measure the effect
+            // independently from verifying a fully specified scoreboard.
+            if (display.stakes({ ...state, bestOf: undefined }) !== expected) ++formatSensitive
+            ++labels
+          }
           signals += +(signal !== 2)
           lets += hand
           extended += tied
@@ -116,7 +138,8 @@ try {
   }
   assert.equal(points, decisions.length)
   assert.equal(announced, calls.length)
-  const summary = { announced, signals, lets, extended, matchPoints, matches: expected.length, games, points, ui: !!ui, contactDifferences }
+  if (display) assert.equal(labels, calls.length)
+  const summary = { labels, formatSensitive, announced, signals, lets, extended, matchPoints, matches: expected.length, games, points, ui: !!ui, contactDifferences }
   console.log(process.argv.includes('--json') ? JSON.stringify(summary) : summary)
 } finally {
   await server.close()
