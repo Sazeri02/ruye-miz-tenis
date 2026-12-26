@@ -20,16 +20,17 @@ class Support {
     int slowing_ = 0;
     double halfWidth_=0, halfLength_=0;
     double rimWidth_=0, rimLength_=0;
-    void followRim(Vec3 p) {
-        if (!(rimWidth_>0 && rimLength_>0)) return;
+    bool followRim(Vec3 p) {
+        if (!(rimWidth_>0 && rimLength_>0)) return true;
         constexpr double radius=.020;
         const Vec3 q{std::clamp(p.x,-rimWidth_,rimWidth_),
                      centre_.y-radius*normal_.y,std::clamp(p.z,-rimLength_,rimLength_)};
         const Vec3 d{p.x-q.x,p.y-q.y,p.z-q.z};
         const double length=std::sqrt(dot(d,d));
-        if (!(length>0 && d.y>0 && dot(d,normal_)>.99*length)) return;
+        if (!(length>0 && d.y>0 && dot(d,normal_)>.99*length)) return false;
         normal_={d.x/length,d.y/length,d.z/length};
         centre_={q.x+radius*normal_.x,q.y+radius*normal_.y,q.z+radius*normal_.z};
+        return true;
     }
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
@@ -60,6 +61,11 @@ class Support {
         const Vec3 d{p.x-centre_.x+r*normal_.x,
                      p.y-centre_.y+r*normal_.y,
                      p.z-centre_.z+r*normal_.z};
+        if (rimWidth_>0) {
+            const double depth=r-dot(d,normal_);
+            const double displaced=hit.time==0 ? -hit.separation*dot(hit.normal,normal_) : 0;
+            if (depth>=r || depth>limit+displaced) return false;
+        }
         return dot(d,d)<=(r+limit)*(r+limit);
     }
 public:
@@ -108,7 +114,10 @@ public:
         // A newly accepted hit terminates the previous constraint, even
         // if this contact is too far from the support to form another.
         pinned_=-1;
-        followRim(ball.position);
+        if (!followRim(ball.position)) {
+            *this={};
+            return false;
+        }
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
         if (player<0 || player>1 || !hit.hit || !(dot(normal_,hit.normal)<0 && vn<0)) {
