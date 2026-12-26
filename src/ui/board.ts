@@ -33,6 +33,8 @@ export function createBoard(names: Pair<string>) {
   const game = element('span', 'tt-game')
   const status = element('span', 'tt-stakes')
   heading.append(game, status)
+  const serve = element('span', 'tt-cue')
+  heading.append(serve)
   const rows = [scoreRow(), scoreRow()] as const
   for (const side of [0, 1] as const) {
     rows[side].name.textContent = names[side]
@@ -66,5 +68,11 @@ export function createBoard(names: Pair<string>) {
     label(live, spokenScore(score, names))
     previous = { ...score, games: [...games], points: [...points] }
   }
-  return { board, update }
+  let cue = ''
+  function prompt(value: string) {
+    if (cue === value) return
+    cue = value
+    label(serve, value)
+  }
+  return { board, update, prompt }
 }

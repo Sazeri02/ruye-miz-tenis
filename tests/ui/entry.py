@@ -45,6 +45,11 @@ with sync_playwright() as api:
     restart.click()
     page.wait_for_function('resetTicks.includes(0)')
     assert page.locator('.tt-points').all_text_contents() == ['0','0']
+    assert page.locator('.tt-cue').text_content() == 'Your serve'
+    page.keyboard.down('Space')
+    page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
+    page.keyboard.up('Space')
+    page.wait_for_function('document.querySelector(".tt-cue").textContent === ""')
     assert not errors, errors
     print('Move pad clearance', round(gap,1), 'paused tick', start, 'restart tick 0')
     browser.close()

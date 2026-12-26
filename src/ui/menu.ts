@@ -176,12 +176,14 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     items[(i + step + items.length) % items.length].focus()
   }
 
+  let controller = false
   const navigate = navigation()
   function poll() {
     let pad: Gamepad | null | undefined
     try {
       pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
     } catch { /* Gamepad access can be unavailable in embedded players. */ }
+    controller = !!pad
     const key = navigate(pad)
     if (!key) return
     dialog.classList.add('tt-pad')
@@ -217,6 +219,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
   window.addEventListener('keydown', key)
   return {
+    get controller() { return controller },
     update(score: Score) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))

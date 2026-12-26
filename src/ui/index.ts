@@ -1,7 +1,7 @@
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { createBoard, element, label } from './board'
-import type { Pair, Score } from './score'
+import { stakes, type Pair, type Score } from './score'
 import css from './hud.css?inline'
 
 export interface UIOptions {
@@ -23,6 +23,8 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   ctx.root.append(hud)
   const menu = createMenu(hud, names, options.actions ?? {})
 
+  const coarse = matchMedia('(any-pointer: coarse)')
+  let charging = false
   let remaining = 0
   let winner: Side | undefined
   let previousTick = -1
@@ -32,6 +34,10 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   }
 
   return {
+    input(command, state) {
+      // Run after controls. The UI must never consume or rewrite a serve.
+      charging = state.phase === 'ready' && command.power > 0 && !command.serve
+    },
     event(event) {
       if (event.kind === 'match') winner = event.side
       if (event.kind !== 'let' && event.kind !== 'point' && event.kind !== 'game') return
@@ -55,6 +61,11 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.winner = winner
       board.update(score)
       menu.update(score)
+      const canServe = state.phase === 'ready' && state.server === 0 && !stakes(score)
+      const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
+        menu.controller ? 'Serve · RB' : 'Serve · Space'
+      board.prompt(canServe ? serve : '')
+
       if (board.board.hidden) board.board.hidden = false
       if (winner !== undefined) {
         remaining = 0

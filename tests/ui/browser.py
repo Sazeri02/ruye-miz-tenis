@@ -121,6 +121,11 @@ with sync_playwright() as api:
     }''')
     assert page.locator('.tt-serving').count() == 1
     assert page.locator('.tt-flash').is_hidden()
+    assert page.locator('.tt-cue').text_content() == 'Serve · RB'
+    page.evaluate('navigator.getGamepads = () => []; fixture.paint()')
+    assert page.locator('.tt-cue').text_content() == 'Serve · Space'
+    page.evaluate('fixture.state.phase="rally"; fixture.paint()')
+    assert page.locator('.tt-cue').text_content() == ''
     press('Escape')
     page.evaluate("fixture.ui.dispose()")
     assert page.evaluate("fixture.calls.slice(-2)") == [True,False]

@@ -259,3 +259,5 @@
     padding-inline: .75em;
   }
 }
+.tt-stakes:empty, .tt-cue:empty { display: none; }
+.tt-cue { color: var(--signal); text-align: right; letter-spacing: .04em; }
