@@ -63,7 +63,7 @@ export function createMenu(
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' | 'career' | 'registration' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -256,6 +256,44 @@ export function createMenu(
     }
   }
 
+  function register(current: string) {
+    if (!season) return
+    page = 'registration'
+    label(kicker, 'Circuit entry')
+    const field = element('label', 'tt-registration')
+    const input = element('input')
+    input.type = 'text'
+    input.value = current
+    input.dir = 'auto'
+    input.autocomplete = 'off'
+    input.maxLength = 56
+    input.enterKeyHint = 'done'
+    const note = element('span', '', 'Up to 28 characters. Entering the draw locks the name for all three events.')
+    note.setAttribute('role', 'alert')
+    field.append(element('span', '', 'Player name'), input, note)
+    const done = () => {
+      tournament()
+      list.querySelector<HTMLButtonElement>('.tt-edit')?.focus()
+    }
+    const save = () => {
+      const issue = season.rename(input.value)
+      if (issue) {
+        label(note, issue)
+        input.setAttribute('aria-invalid', 'true')
+        input.focus()
+        input.select()
+      } else done()
+    }
+    input.onkeydown = event => {
+      if (event.key !== 'Enter' || event.isComposing) return
+      event.preventDefault()
+      save()
+    }
+    screen('Enter the draw', field, [button('Use name', save, 'tt-primary'), button('Cancel', done)])
+    input.focus()
+    input.select()
+  }
+
   function tournament(failure = '') {
     if (!season) return
     page = 'circuit'
@@ -293,6 +331,9 @@ export function createMenu(
       }
     }
     if (start) buttons.push(button(start, () => launch(), 'tt-primary'))
+    if (view.fresh && !view.issue) {
+      buttons.push(button('Change name', () => register(view.player.name), 'tt-edit'))
+    }
     if (view.canReplace) buttons.push(button('New circuit', () => {
       page = 'replace'
       label(kicker, 'Tournament  /  Singles')
@@ -439,6 +480,10 @@ export function createMenu(
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
     else if (page === 'replace') tournament()
+    else if (page === 'registration') {
+      tournament()
+      list.querySelector<HTMLButtonElement>('.tt-edit')?.focus()
+    }
     else if (page === 'career') home(careerIndex)
     else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
@@ -455,7 +500,7 @@ export function createMenu(
   }
 
   function move(direction: Direction, linear = false) {
-    const items = Array.from(list.querySelectorAll('button'))
+    const items = Array.from(dialog.querySelectorAll<HTMLElement>('.tt-registration input, .tt-actions button'))
     const i = items.findIndex(item => item === document.activeElement)
     const paired = !linear && page === 'match' && items.length >= 5 &&
       items[0].offsetTop === items[1].offsetTop
@@ -492,6 +537,8 @@ export function createMenu(
       return
     }
     if (!dialog.open) return
+    if (page === 'registration' && event.target instanceof HTMLInputElement &&
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return
     let direction: Direction | undefined
     if (event.key === 'ArrowUp') direction = 'previous'
     if (event.key === 'ArrowDown') direction = 'next'

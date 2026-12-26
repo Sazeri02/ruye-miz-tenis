@@ -458,3 +458,19 @@
     letter-spacing: .015em;
   }
 }
+
+.tt-registration { display: grid; gap: .6em; font-weight: 700; }
+.tt-registration input {
+  min-height: 44px;
+  width: 100%;
+  padding: .5em .7em;
+  background: #0f2035;
+  color: var(--ice);
+  font: 600 max(1em, 16px) system-ui;
+  border-radius: .3em;
+  border: 1px solid #839bb1;
+  user-select: text;
+}
+.tt-registration input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+.tt-registration [role=alert] { font-weight: 500; color: #c5d5e7; }
+.tt-registration input[aria-invalid=true] + [role=alert] { color: #ffb59b; }
