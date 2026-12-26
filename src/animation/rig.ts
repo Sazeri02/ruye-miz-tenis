@@ -59,6 +59,7 @@ export class PlayerRig {
   #released = -Infinity
   #serviceClear = 0
   #passed = 0
+  #trailing = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -191,6 +192,7 @@ export class PlayerRig {
     this.#released = -Infinity
     this.#serviceClear = 0
     this.#passed = 0
+    this.#trailing = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -264,26 +266,42 @@ export class PlayerRig {
     // the authoritative paddle on the trailing side of the body.
     const past = direction * (state.ball.position.z - player.position.z)
     const miss = Math.max(0, Math.min(1, (past + 0.22) / 0.94))
-    if (seek || !action.forward) this.#passed = 0
+    if (seek || !action.forward) {
+      this.#passed = 0
+      this.#trailing = 0
+    }
     if (state.phase === 'rally' && action.forward)
       this.#passed = Math.max(this.#passed, miss * miss * (3 - 2 * miss))
     const preload = action.forward * (1 - effort) * (1 - this.#passed)
+    // A ball already past the racket side leaves room to lower the
+    // shoulder and fold the elbow behind an upright, trailing blade.
+    // Carry the side bend through point end until the swing releases.
+    if (state.phase === 'rally' && action.forward) {
+      const side = direction * (state.ball.position.x - player.position.x)
+      const outside = Math.max(0, Math.min(1, (side - 0.21) / 0.42))
+      const trailing = Math.max(0, Math.min(1, (past - 0.45) / 0.74))
+      this.#trailing = Math.max(this.#trailing, outside * trailing * trailing * (3 - 2 * trailing))
+    }
+    const reachFactor = Math.min(1, action.forward / 0.6)
+    const chase = reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
-    const lean = 0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax
+    const lean =
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
       0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through,
     )
-    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through
+    this.hips.position.y +=
+      this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw * (1 - 1.22 * room)
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive - 0.37 * chase, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
@@ -346,7 +364,11 @@ export class PlayerRig {
     // If the wrist drops behind the shoulder, bias the elbow outward.
     // Keep the usual pole on strokes reaching forward over the table.
     const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
-    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48 - 2 * room)
+    this.#pole.set(
+      0.63 + rear * 0.52 - 0.9 * chase,
+      -1,
+      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase,
+    )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
     // toward that line slightly ahead of the blade so the guide wrist

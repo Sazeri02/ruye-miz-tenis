@@ -5,6 +5,7 @@ import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
 import { lateReturn } from './late'
+import { lowReplay } from './lowReplay'
 import { retreat, serveVariant } from './serve'
 
 interface Engine {
@@ -284,6 +285,51 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     expect(peakReturn).toBeLessThan(2.2)
     expect(grip).toBeLessThan(1e-5)
     expect(rig.motion.forward).toBe(0)
+    animation.dispose!()
+  },
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'folds the racket elbow clear of a low trailing blade on a missed return',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const animation = createModule({ scene: new Scene() } as StudioContext)
+    const rig = animation.rigs[0]
+    let { state } = packet(wasm._tt_reset(2))
+    animation.frame!(state, 0, 0)
+    const wrist = new Vector3(), elbow = new Vector3(), point = new Vector3()
+    const inverse = new Quaternion()
+    let bladeGap = Infinity, grip = 0, low = Infinity
+    for (let tick = 1; tick <= 516; tick++) {
+      const c = lowReplay(tick)
+      animation.input!(c, state)
+      const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve))
+      state = step.state
+      for (const e of step.events) animation.event!(e, state)
+      animation.frame!(state, 1 / HZ, 0)
+      if (tick < 488) continue
+      const player = state.players[0]
+      rig.rightArm.end.getWorldPosition(wrist)
+      rig.rightArm.middle.getWorldPosition(elbow)
+      inverse.copy(player.rotation).invert()
+      low = Math.min(low, wrist.y)
+      grip = Math.max(grip, rig.gripError)
+      // Centreline against a conservative blade proxy in local paddle space.
+      for (let j = 0; j <= 40; j++) {
+        point.lerpVectors(wrist, elbow, j / 40).sub(player.paddle).applyQuaternion(inverse)
+        const radial = Math.max(0, Math.hypot(point.x, point.y) - 0.079)
+        const axial = Math.max(0, Math.abs(point.z) - 0.006)
+        bladeGap = Math.min(bladeGap, Math.hypot(radial, axial))
+      }
+    }
+    console.info({ bladeGap, low, grip })
+    expect(low).toBeLessThan(0.65)
+    expect(bladeGap).toBeGreaterThan(0.025)
+    expect(grip).toBeLessThan(1e-5)
     animation.dispose!()
   },
 )
