@@ -1,3 +1,4 @@
+import { lightGallery } from '../../src/lighting/gallery'
 import { expect, it } from 'vitest'
 import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
@@ -671,4 +672,35 @@ it('continues the bank projection onto the floor and softens the handoff at corn
   rig.frame!(state, 0, 0)
   expect(profile.getZ(16)).toBeCloseTo(2 * edge, 6)
   rig.dispose!()
+})
+
+it('restores audience batches after culling without replacing the arena material', () => {
+  const { scene } = fixture()
+  const arena = new Group()
+  arena.name = 'Arena'
+  const source = new MeshStandardMaterial()
+  const geometry = new BoxGeometry()
+  const head = new InstancedMesh(geometry, source, 4)
+  head.name = 'gallery-heads'
+  const prop = new InstancedMesh(geometry, source, 4)
+  prop.name = 'counter'
+  arena.add(head, prop)
+  scene.add(arena)
+  const release = lightGallery(scene)
+  expect(prop.material).toBe(source)
+  expect(head.material).not.toBe(source)
+  const compact = new InstancedMesh(geometry, head.material, 4)
+  arena.remove(head)
+  arena.add(compact)
+  let disposed = 0
+  head.material.addEventListener('dispose', () => disposed++)
+  release()
+  expect(disposed).toBe(1)
+  expect(head.material).toBe(source)
+  expect(compact.material).toBe(source)
+  head.dispose()
+  prop.dispose()
+  compact.dispose()
+  geometry.dispose()
+  source.dispose()
 })
