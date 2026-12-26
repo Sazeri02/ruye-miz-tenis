@@ -665,3 +665,16 @@ it.each([0, 1] as const)('keeps the animated head of winner %i near the upper th
     expect((winner === 0 ? -1 : 1) * mark.x).toBeGreaterThan(0.14)
   }
 })
+
+it.each([[390, 844, 182], [390, 480, 172], [568, 320, 102]])(
+  'keeps a readable face clear of upper graphics at %i×%i', (w, h, panel) => {
+    const rig = new BroadcastRig()
+    const player = { ...zero, z: 1.9 }
+    const head = { ...player, y: 1.59 }
+    const camera = rig.frame({ shot: 'reaction', player, head, elapsed: 0.2, titleBottom: panel / h }, w / h)
+    const crown = new Vector3(0, 1.77, 1.9).project(camera)
+    const chin = new Vector3(0, 1.47, 1.9).project(camera)
+    expect((1 - crown.y) * h / 2).toBeGreaterThan(panel + 0.021 * h)
+    expect((crown.y - chin.y) / 2).toBeGreaterThan(0.19)
+    expect(Math.abs(crown.x)).toBeLessThan(0.4)
+  })

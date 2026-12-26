@@ -295,3 +295,7 @@ With a fixed width of 640, heights 550, 557 and 554 produced two unwanted camera
 ## Direction 1 · Eye line
 
 In the native point-break sequence, the upper edge of the eye mesh varied from rows 198 to 233 at 960×540 as the player relaxed. The profile angle also hid the far eye. Follow the optional animation head joint from a three-quarter camera and retain a root-only fallback when no rig exists. Nine skinned-mesh samples between ticks 576 and 764 now span rows 186–194 and the projected eyes are 38–44 pixels wide instead of 24–28. In Chromium after Space, both eyes read at ticks 611 and 721 and the master returned by 783. All 64 broadcast tests passed, including both winners over 45 poses each. The three-quarter crop is authored from the director's qualitative close-up findings. Next check small-screen score and point graphics around the winner.
+
+## Direction 2 · Portrait face clearance
+
+At 390×844 the first face crop retained almost the whole athlete, with 125 pixels of unused space under the point banner. Limit the portrait lens expansion and use the measured score and point-title bounds to protect the crown. The 390×844 tick-611 reaction now shows a head about 153 pixels tall with roughly 62 pixels between title and hair. A second native browser run at 390×480 and large text placed hair at row 184 under a title ending at 167. All 67 broadcast tests passed. Arms and paddle can extend outside a tight portrait insert. Next refine tracking during an actual retreat without adding motion to routine exchanges.

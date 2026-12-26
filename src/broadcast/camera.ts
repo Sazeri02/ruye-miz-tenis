@@ -7,7 +7,7 @@ export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
-  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor }
+  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
   | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
@@ -214,7 +214,8 @@ export class BroadcastRig {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(point), safe))
       }
     } else {
-      tangent /= Math.min(camera.aspect, 1)
+      const face = cue.shot === 'reaction' && cue.head
+      tangent /= Math.min(face ? Math.max(0.71, camera.aspect) : camera.aspect, 1)
     }
     if (cue.shot === 'reaction') {
       for (const sign of [-1, 1]) {
@@ -280,8 +281,16 @@ export class BroadcastRig {
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
     // Recompute the allowable shift after the lens release. Prefer the
     // unshifted camera whenever both subject bounds already fit.
-    const rise = this.crop ? MathUtils.clamp(0,
+    let rise = this.crop ? MathUtils.clamp(0,
       this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
+    if (cue.shot === 'reaction' && cue.head && cue.titleBottom) {
+      // A portrait point banner can run across the subject's hairline.
+      // Move the lens centre down only as far as the crown requires.
+      const { x, y, z } = cue.head
+      this.scratch.set(x, y + 0.18, z).applyMatrix4(camera.matrixWorldInverse)
+      const crown = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
+      rise = Math.min(0, crown - Math.min(0.47, cue.titleBottom + 0.022))
+    }
     if (rise) {
       camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
       shifted.add(camera)

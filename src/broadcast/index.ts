@@ -84,8 +84,11 @@ export const createModule = ((ctx: StudioContext) => {
     } else if (winner !== undefined && elapsed >= hold) {
       const player = state.players[winner].position
       const anchor = head?.getWorldPosition(face)
+      const panel = overlay.rect
+      const nearPanel = panel && panel.bottom < 0.5 && panel.right > (winner ? 0.47 : 0.31)
       cue = {
         shot: 'reaction', player, elapsed: elapsed - hold,
+        titleBottom: Math.max(overlay.titleBottom, nearPanel ? panel.bottom : 0),
         head: anchor && anchor.y > player.y + 0.8 && anchor.y < player.y + 2.2 ? anchor : undefined,
       }
     }
