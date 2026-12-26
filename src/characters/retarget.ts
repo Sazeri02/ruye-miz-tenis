@@ -1,5 +1,5 @@
 import { Bone, Group, Matrix4, Object3D, Quaternion, Vector3 } from 'three'
-import type { AthleteBones, Joint } from './rig'
+import { sides, type AthleteBones, type Joint } from './rig'
 
 const sourceNames: Record<Joint, string> = {
   hips: 'Hips',
@@ -73,6 +73,14 @@ export function retarget(source: Object3D, bones: AthleteBones) {
       .setPosition(offset)
     samples.push({ ref, target, bind })
   }
+  const wrists = sides.map((side) => ({
+    helper: bones[`${side}LowerArm`].getObjectByName(side + 'Wrist')!,
+    hand: bones[`${side}Hand`],
+    base:
+      side === 'right'
+        ? new Vector3(-0.032, 0, -0.013)
+        : new Vector3(0.002, -0.016, 0.003),
+  }))
   return {
     source,
     sample() {
@@ -90,6 +98,14 @@ export function retarget(source: Object3D, bones: AthleteBones) {
           .multiply(world)
         local.decompose(target.position, target.quaternion, scale)
         target.matrixWorld.copy(world)
+      }
+      // In forearm space, move the end of the sleeve of skin to the base
+      // of the palm. The final forearm ring must not rotate with the blade.
+      for (const { helper, hand, base } of wrists) {
+        helper.position
+          .copy(base)
+          .applyQuaternion(hand.quaternion)
+          .add(hand.position)
       }
     },
   }

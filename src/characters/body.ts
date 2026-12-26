@@ -1,5 +1,5 @@
 import { Color } from 'three'
-import { sides, type Joint } from './rig'
+import { sides, type Joint, type SkinJoint } from './rig'
 import {
   mix,
   type Point,
@@ -128,7 +128,7 @@ export function body(
     const s = side === 'left' ? 1 : -1
     const upper: Joint = `${side}UpperArm`,
       lower: Joint = `${side}LowerArm`,
-      wrist: Joint = `${side}Hand`
+      wrist: SkinJoint = `${side}Wrist`
     const thigh: Joint = `${side}UpperLeg`,
       shin: Joint = `${side}LowerLeg`,
       foot: Joint = `${side}Foot`
@@ -138,10 +138,11 @@ export function body(
     const arm = (y: number) =>
       y > 1.022
         ? mix(lower, upper, y, 1.09, 1.18)
-        : mix(wrist, lower, y, 0.868, 0.912)
+        : mix(wrist, lower, y, 0.885, 1.04)
     skin.loft(
       mirror([
-        [0.861, 0.024, 0.028, 0.307, 0.022],
+        [0.868, 0.003, 0.003, 0.307, 0.022],
+        [0.874, 0.019, 0.021, 0.306, 0.021],
         [0.89, 0.026, 0.031, 0.304, 0.019],
         [0.932, 0.03, 0.035, 0.298, 0.013],
         [0.986, 0.039, 0.043, 0.29, 0.006],
@@ -157,13 +158,6 @@ export function body(
       ]),
       arm,
       k.tone,
-      (p, a, i) => {
-        if (side === 'right' && i < 3) {
-          p[0] -= [0.032, 0.026, 0.012][i]
-          p[2] -= [0.026, 0.02, 0.009][i]
-        }
-        return undefined
-      },
     )
     jersey.loft(
       mirror([

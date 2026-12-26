@@ -135,6 +135,25 @@ it('samples world-space IK after the character frame and keeps cloth tags', () =
       .getWorldQuaternion(new Quaternion())
       .angleTo(ref.getWorldQuaternion(new Quaternion())),
   ).toBeLessThan(1e-6)
+  // Measure opposite samples on the wrist cross-section at 15-degree
+  // paddle-roll intervals. A direct arm-to-hand blend can collapse to a line.
+  const skin = player.meshes.skin
+  const pos = skin.geometry.attributes.position
+  const ring: number[] = []
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(pos.getY(i) - 0.89) < 1e-5 && pos.getX(i) < -0.26) ring.push(i)
+  }
+  expect(ring.length).toBe(24)
+  for (let i = 0; i <= 24; i++) {
+    ref.rotation.z = (i * Math.PI) / 12
+    source.updateMatrixWorld(true)
+    scene.updateMatrixWorld(true)
+    for (let j = 0; j < 12; j++) {
+      const a = skin.getVertexPosition(ring[j], new Vector3())
+      const b = skin.getVertexPosition(ring[j + 12], new Vector3())
+      expect(a.distanceTo(b)).toBeGreaterThan(0.051)
+    }
+  }
   expect(player.meshes.jersey.userData.cloth).toBe('jersey')
   expect(player.meshes.shorts.userData.cloth).toBe('shorts')
   characters.dispose!()

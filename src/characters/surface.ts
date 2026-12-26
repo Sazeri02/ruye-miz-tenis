@@ -9,7 +9,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from 'three'
-import type { Joint } from './rig'
+import type { SkinJoint as Joint } from './rig'
 
 export type Point = [number, number, number]
 export type Pigment = number | Color

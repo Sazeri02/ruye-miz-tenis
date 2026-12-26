@@ -5,6 +5,7 @@ type Side = (typeof sides)[number]
 type Limb = 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'LowerLeg' | 'Foot'
 export type Joint =
   'hips' | 'spine' | 'chest' | 'neck' | 'head' | `${Side}${Limb}`
+export type SkinJoint = Joint | `${Side}Wrist`
 export type AthleteBones = Record<Joint, Bone>
 
 /** Bind in metres, +Z forward. All local bind rotations are identity. */
@@ -38,7 +39,15 @@ export function bindRig(root: Group) {
     joint(`${side}LowerLeg`, `${side}UpperLeg`, s * 0.031, -0.409, 0.01)
     joint(`${side}Foot`, `${side}LowerLeg`, s * 0.019, -0.419, -0.01)
   }
+  // Translation-only helpers preserve forearm volume through grip twists.
+  const wrists = sides.map((side) => {
+    const helper = new Bone()
+    helper.name = side + 'Wrist'
+    helper.position.copy(bones[`${side}Hand`].position)
+    bones[`${side}LowerArm`].add(helper)
+    return helper
+  })
   root.updateMatrixWorld(true)
-  const skeleton = new Skeleton(Object.values(bones))
+  const skeleton = new Skeleton([...Object.values(bones), ...wrists])
   return { bones, skeleton }
 }

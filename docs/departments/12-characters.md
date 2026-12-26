@@ -84,3 +84,13 @@ The two kit designs are original. Source frame measurements are unavailable.
    retains desktop cloth resolution to preserve live simulation. Inspected
    front, rear and face views with the compact fixture. Fine locks disappear
    on close-ups. Next, examine the posture and silhouettes at contact.
+9. At a7ac58c the overhead swing showed a pinched wrist. A regression test
+   on that revision reproduced a 12.60 mm cross-section. Added two skin-only
+   wrist helpers to the 17 animation joints, attaching the forearms to the
+   palms while preserving their twist independently of the blade. All 300
+   opposite-point measurements now exceed 51 mm over 25 paddle orientations.
+   Inspected the animation branch's shuffle smash (tick 208), forehand (212)
+   and serve (203) in Chromium. The visible pinch is gone. All three showed
+   0.0 mm control-rig residual at display precision. The arm extends from a
+   loaded, wide stance as in the qualitative reference observations. No direct
+   motion capture is claimed. Next, check shoulders and sleeve shading.
