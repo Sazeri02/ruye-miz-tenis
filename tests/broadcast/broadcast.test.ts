@@ -909,3 +909,18 @@ it('keeps the net in the middle third during a long diagonal mobile recovery', (
   }, 390 / 844)
   expect(Math.abs(new Vector3(0, 0.76, 0).project(camera).y)).toBeLessThan(1 / 3)
 })
+
+it.each([['sideline', 800 / 450], ['wide', 390 / 844]] as const)(
+  'tracks the descent to a wide floor call from the %s mount', (shot, aspect) => {
+    const rig = new BroadcastRig()
+    const subjects = state(0).players
+    const score = { top: 0.04, bottom: 0.15, right: 0.54 }
+    for (let i = 0; i <= 170; ++i) {
+      const t = i / 170
+      const ball = { x: 1.78 + 1.56 * t, y: 2.01 - 1.99 * t * t, z: -0.38 - 1.6 * t }
+      const camera = rig.frame({ shot, subjects, score, dt: 1 / HZ, ball }, aspect)
+      const p = new Vector3().copy(ball).project(camera)
+      expect(Math.abs(p.x)).toBeLessThan(0.901)
+      expect(Math.abs(p.y)).toBeLessThan(0.881)
+    }
+  })

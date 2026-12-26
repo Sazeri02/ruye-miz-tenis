@@ -312,7 +312,9 @@ export class BroadcastRig {
         }
       }
       const b = cue.ball
-      if (b && Math.abs(b.z) < 4.5 && Math.abs(b.x) < 3.5 && b.y > 0.72 && b.y < 4.5) {
+      // Stay on a live return down to the floor. A wide miss can remain
+      // in play for dozens of ticks after dropping below the table.
+      if (b && Math.abs(b.z) < 5.5 && Math.abs(b.x) < 4 && b.y >= 0 && b.y < 5.5) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
       }
     }

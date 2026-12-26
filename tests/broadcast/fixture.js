@@ -1,5 +1,6 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
+import { createLoop } from '../../src/app/loop'
 import { HZ } from '../../src/contracts'
 import { decode, loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
@@ -47,25 +48,10 @@ export async function mount(root) {
     throw Error('Review changed the next live packet')
   }
 
-  const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
-  const scene = new Scene()
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-  renderer.setSize(innerWidth, innerHeight)
-  const canvas = renderer.domElement
-  root.replaceChildren(canvas)
-  const ctx = { root, scene, camera, renderer, canvas }
-  const layers = []
-  const fallback = { arena: calibration, lighting: fallbackLights }
-  for (const name of ['arena', 'lighting', 'animation', 'characters']) {
-    const create = modules['../../src/' + name + '/index.ts']?.createModule ?? fallback[name]
-    if (create) layers.push(create(ctx))
-  }
-  layers.push(matchBall(ctx), paddles(ctx))
-  const hud = createHUD(ctx)
+  const { scene, camera, renderer, layers, hud, director } = court(root)
   hud.event(point, held)
   hud.frame(held, (held.tick - point.tick) / HZ, 0)
   const score = root.querySelector('.tt-board').getBoundingClientRect()
-  const director = createModule(ctx)
   director.resize(innerWidth, innerHeight)
   director.event(point)
   // Prime the actual shared camera with a live court offset. A separate
@@ -91,5 +77,71 @@ export async function mount(root) {
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
+  }
+}
+
+function court(root) {
+  const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
+  const scene = new Scene()
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  renderer.setSize(innerWidth, innerHeight)
+  const canvas = renderer.domElement
+  root.replaceChildren(canvas)
+  const ctx = { root, scene, camera, renderer, canvas }
+  const layers = []
+  const fallback = { arena: calibration, lighting: fallbackLights }
+  for (const name of ['arena', 'lighting', 'animation', 'characters']) {
+    const create = modules['../../src/' + name + '/index.ts']?.createModule ?? fallback[name]
+    if (create) layers.push(create(ctx))
+  }
+  layers.push(matchBall(ctx), paddles(ctx))
+  const hud = createHUD(ctx)
+  return { camera, renderer, scene, layers, hud, director: createModule(ctx) }
+}
+
+// Feed commands, never positions, into the actual host loop. The C++
+// engine resolves the high return, landing, winner and restart.
+export async function mountFlight(root) {
+  const engine = await loadEngine()
+  const { scene, camera, renderer, layers, hud, director } = court(root)
+  let misses = 0
+  let blocked = 0
+  let calls = 0
+  let peak = 0
+  let state
+  let board
+  const measure = {
+    input(command, pose) {
+      command.serve = pose.tick === 0
+      command.swing = pose.tick === 371
+      command.power = command.swing ? 1 : 0.45
+      if (command.swing) {
+        command.aimZ = -1
+        command.spin = -0.75
+      }
+    },
+    event(event) {
+      if (event.kind === 'point') calls++
+    },
+    frame(pose) {
+      state = pose
+      if (pose.phase !== 'rally') return
+      const ball = new Vector3().copy(pose.ball.position).project(camera)
+      peak = Math.max(peak, pose.ball.position.y)
+      const x = (1 + ball.x) * innerWidth / 2
+      const y = (1 - ball.y) * innerHeight / 2
+      if (x < 2 || x > innerWidth - 2 || y < 2 || y > innerHeight - 2 || Math.abs(ball.z) >= 1) misses++
+      if (x >= board.left && x <= board.right && y >= board.top && y <= board.bottom) blocked++
+    },
+  }
+  const loop = createLoop(engine, [...layers, director, hud, measure], 0)
+  loop.advance(0)
+  director.resize(innerWidth, innerHeight)
+  board = root.querySelector('.tt-board').getBoundingClientRect()
+  return tick => {
+    while (state.tick < tick) loop.advance((state.tick + 1.1) * 1000 / HZ)
+    renderer.render(scene, camera)
+    return { tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
+      ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
 }

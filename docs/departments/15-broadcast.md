@@ -365,3 +365,7 @@ The longer mount admitted the 7 m lighting housing during a deep diagonal retrea
 ## Portrait 7 · Foreground balance
 
 At native tick 235 the net sat around row 260 of 844, leaving the lower court empty. Lowered the mount to 7.14 m at phone aspect and used the end of the low lighting housing to constrain the lift. Inspected start, retreat and the late recovery at 390×844 in Chromium. The tick-235 net now sits near row 380. The opening near edge measures 207.23 pixels, its centre within 3 pixels of screen centre at net depth. All 60 instrumented lighting cases still excluded the banks, and 84 tests passed. A ready-state body obstruction was absent in the centre-ray check. The brief blade crossing remains. Next rerun the full browser checks with the newly merged engine, lighting, player, and arena modules.
+
+## Flight 1 · Wide landing
+
+A command sweep found a native 2.011 m return, with a strike at tick 399, peak 513, floor call 685 and ready at 925. At 800×450 the master lost 25 centre samples with a two-pixel margin. Follow live returns through their descent below table height. A Chromium fixture drives the app loop with commands, the real HUD and a second native instance. The sideline and down-table shots each kept every projected rally sample on screen. Inspected peak, descent, reaction at 750 and ready in both modes. At 684 a sliver of white still coincides with the near board in the sideline angle. All 86 tests passed. Next fix the optional player view which missed 206 centre samples at 390×844.
