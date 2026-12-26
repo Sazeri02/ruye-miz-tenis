@@ -42,6 +42,8 @@ function observe(modules, canvas, scene) {
   })
 }
 
+const route = process.argv[2] ?? 'drive'
+if (!['drive', 'block'].includes(route)) throw Error('Choose drive or block')
 const server = await createServer({
   configFile: false, logLevel: 'error', server: { host: '127.0.0.1' },
   plugins: [{
@@ -71,9 +73,11 @@ try {
   if (!await page.evaluate(() => window.referenceTrace != null)) {
     throw Error('Unavailable integrated app. Check the WASM build, camera and animation modules')
   }
-  // Trigger real keyboard events after 120, 1720 and 2560 ms of simulation.
+  // Trigger real keyboard events at fixed offsets on the controlled clock.
   await page.clock.fastForward(20)
-  const keys = new Map([[120, 'Space'], [1720, 'j'], [2560, 'j']])
+  const keys = route === 'drive'
+    ? new Map([[120, 'Space'], [1720, 'j'], [2560, 'j']])
+    : new Map([[120, 'Space'], [1720, 'u'], [2600, 'j']])
   for (let ms = 0; ms < 3840; ms += 20) {
     if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
     await page.clock.fastForward(20)

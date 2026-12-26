@@ -84,19 +84,31 @@ def summarize(trace):
     frames = trace["frames"]
     shown = presentations(frames)
     events = trace["events"]
-    if sum(e["kind"] == "serve" for e in events) != 1:
+    serves = [e for e in events if e["kind"] == "serve"]
+    if len(serves) != 1:
         raise ValueError("Require exactly one service")
     hits = [e for e in events if e["kind"] == "paddle"]
-    if not hits or any(
-        b["tick"] <= a["tick"] or a["side"] == b["side"] for a, b in pairwise(hits)
+    if (
+        not hits
+        or hits[0]["side"] != serves[0]["side"]
+        or hits[0]["tick"] <= serves[0]["tick"]
+        or any(hit["side"] not in (0, 1) for hit in hits)
+        or any(b["tick"] <= a["tick"] for a, b in pairwise(hits))
     ):
-        raise ValueError("Require alternating physical contacts")
+        raise ValueError("Invalid contact order or actor")
+    # Two physical taps can belong to one stroke. Keep the markers, but
+    # exclude every gap or comparison touching either uncertain endpoint.
+    repeated = [
+        [a["tick"], b["tick"]] for a, b in pairwise(hits) if a["side"] == b["side"]
+    ]
+    uncertain = {tick for pair in repeated for tick in pair}
     post_service = [e["tick"] for e in hits[1:]]
     bounds = live_bounds()
     count = len(bounds)
     slack = [
         minimum_slack(bounds, post_service[i : i + count])
         for i in range(len(post_service) - count + 1)
+        if uncertain.isdisjoint(post_service[i : i + count])
     ]
     rows = []
     for hit in hits:
@@ -106,6 +118,7 @@ def summarize(trace):
             {
                 "tick": t,
                 "side": side,
+                "ambiguous_stroke": t in uncertain,
                 "first_shown_delay_ticks": first["tick"] - t if first else None,
                 "first_stage": first["players"][side]["stage"] if first else None,
                 "updated": phases(frames, t, side),
@@ -116,7 +129,12 @@ def summarize(trace):
     return {
         "updates": len(frames),
         "confirmed_presentations": len(shown),
-        "post_service_gap_ticks": [b - a for a, b in pairwise(post_service)],
+        "same_side_pairs": repeated,
+        "post_service_gap_ticks": [
+            b - a
+            for a, b in pairwise(post_service)
+            if a not in uncertain and b not in uncertain
+        ],
         "window_expansion_ms": slack,
         "hz": HZ,
         "contacts": rows,

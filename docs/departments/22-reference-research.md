@@ -331,3 +331,12 @@ Grip error stayed under 0.01 mm. From ticks 436 to 441 the blade moved
 46.4 mm and the hand 45.4 mm, with no sampled reversal in blade Z.
 Four tests pass, including unequal time intervals. Next, test adjacent
 physical contacts by the same side and avoid counting them as a rally.
+
+## Exchange 05 · Distinguish contact pairs from distinct strokes
+
+The alternative U then J route produced adjacent side-0 paddle events
+at 642 and 643. Verified matching event sequences on two browser runs.
+Kept both markers, excluded incident gaps and flagged both as uncertain.
+The CLI kept two gaps of 104 and 111 ticks. Five focused tests pass. An
+independent set of 24 newer native matches contained three same-side
+pairs. Next, check how the exclusions affect whole-match comparisons.

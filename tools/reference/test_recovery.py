@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from recovery import motion, phases, presentations
+from recovery import motion, phases, presentations, summarize
 from test_reference import run_cli
 
 
@@ -18,6 +18,25 @@ def frame(t, presented, stage="ready"):
 
 
 class RecoveryTest(unittest.TestCase):
+    def test_accidental_adjacent_contacts(self):
+        hits = [
+            {"tick": t, "kind": "paddle", "side": side}
+            for t, side in [(124, 0), (335, 1), (439, 0), (550, 1), (642, 0), (643, 0)]
+        ]
+        trace = {
+            "frames": [frame(0, -1), frame(645, 0), frame(650, 645)],
+            "events": [{"tick": 29, "kind": "serve", "side": 0}, *hits],
+        }
+        data = summarize(trace)
+        self.assertEqual(data["same_side_pairs"], [[642, 643]])
+        self.assertEqual(data["post_service_gap_ticks"], [104, 111])
+        self.assertFalse(data["window_expansion_ms"])
+        self.assertEqual(len(data["contacts"]), 6)
+        self.assertEqual(sum(h["ambiguous_stroke"] for h in data["contacts"]), 2)
+        hits[-1]["tick"] = 642
+        with self.assertRaises(ValueError):
+            summarize(trace)
+
     def test_world_speeds(self):
         frames = [frame(0, -1), frame(6, 0), frame(11, 6), frame(40, 11)]
         for f in frames:

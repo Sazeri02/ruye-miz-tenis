@@ -86,3 +86,15 @@ the stage reversal at 436–441 the blade moved 46.4 mm and the hand moved
 the cue change. Inspect the recovery before changing animation timing.
 The 14.2 m/s annotated counter-loop describes a different shot, so it
 provides no speed target for this short block.
+
+## Preserve ambiguous physical events
+
+`node tools/reference/exchange.mjs block` uses U at 1720 ms and J at
+2600 ms. On the second staging, two runs yielded the same contacts at 124,
+335, 439, 550, 642 and 643. The last two are physical paddle events for
+the same player, one tick apart. A table bounce and point followed at 718.
+The pair alone cannot establish separate intentional strokes or a rule
+violation. Retain the observations for blade inspection. Exclude both
+endpoints and every overlapping comparison from cadence estimates.
+The two retained gaps are 104 and 111 ticks. No complete four-hit
+comparison survives. No rule or score decisions come from this tool.
