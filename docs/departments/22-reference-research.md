@@ -295,3 +295,12 @@ with horizontal centre error below 0.1 px. The fallback returned missing.
 The suite passed 39 offline tests and 154 frontend tests with one skipped.
 The build passed with a chunk size warning. Next, inspect a controlled
 multi-contact rally for recovery and paddle timing relative to contact.
+
+## Exchange 01 · Reach post-service play in the browser
+
+The retreat test ended after reception. Used a controlled keyboard clock
+and two J taps through the app to reach six paddle contacts at ticks 124,
+335, 438, 541, 632 and 741. The repeated instrumented run produced the same
+contacts. The test uses the staged snapshot in screen.md. The engine kept
+full control of player motion and outcomes. Next, check which animation
+updates were actually presented near each contact.
