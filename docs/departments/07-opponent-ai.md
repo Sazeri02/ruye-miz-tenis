@@ -698,3 +698,13 @@ serve. Human contact rose to 64/64, with 62/64 third balls landing in
 the paired experiment. The original engine retained 64/64 contacts
 and 29 landings. Next, check powers and spins on each side of the new
 decision boundary. No swing timing or test threshold changed.
+
+### Deep receive cycle 2 — smooth pace selection
+
+Varying command power from 0.15 to 1 by 0.05 and spin from −0.3 to
++0.3 by 0.1 over 32 new seeds revealed a sharp change. The largest
+difference between consecutive mean depth exit speeds was 1.79 m/s
+on 9ee00e63 and 1.50 m/s on 956c56e. Blend the brush and power by
+estimated incoming pace. Both builds returned all 4,032 openings.
+Largest changes fell to 0.62 and 0.64 m/s, respectively. Next, check
+whether the switch in planned depth still creates a sudden pace change.

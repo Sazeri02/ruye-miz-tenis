@@ -144,12 +144,14 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         shot = Stroke::loop;
         output.power = .64f + .08f * choice;
         output.spin = .30f + .08f * choice;
-    } else if (flight.receiving() && hit.ball.z > 1.625f && hit.speed > 3.15f) {
-        // Let a long serve supply the pace. Vary the block with the
-        // per-stroke decision, without looking at the server's command.
-        shot = Stroke::block;
-        output.power = .22f + .09f * choice;
-        output.spin = .52f + .12f * choice;
+    } else if (flight.receiving() && hit.ball.z > 1.625f) {
+        // A deep contact does not imply a fast serve. Carry the
+        // ball on a compact loop when it arrives gently and take
+        // pace off the blade as more speed comes from the bounce.
+        const float absorb = std::clamp((hit.speed - 3.f) * 2.5f, 0.f, 1.f);
+        shot = absorb < .5f ? Stroke::loop : Stroke::block;
+        output.power = .77f + absorb * (-.55f + .09f * choice);
+        output.spin = .69f + .06f * choice + absorb * (-.17f + .06f * choice);
     } else if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
         // Open the face to lift a falling serve. The shared action
         // couples blade pitch and brush direction through spin.
