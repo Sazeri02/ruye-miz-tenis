@@ -92,7 +92,7 @@ export function body(
         const drop = i === 16 ? 0.12 : i === 17 ? 0.46 : i === 18 ? 0.84 : 1
         p[1] -= cut * drop * 0.036
         if (i === 19 || i === 20) p[2] += cut * (i === 19 ? 0.004 : 0.002)
-        if (i === 23 || i === 24) p[1] += 0.0015 * cut
+        // Preserve a constant binding rise along the full cut for cloth.
       }
       if (i > 10 && i < 18) {
         const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2
@@ -136,7 +136,6 @@ export function body(
   for (const side of sides) {
     const s = side === 'left' ? 1 : -1
     const upper: Joint = `${side}UpperArm`,
-      lower: Joint = `${side}LowerArm`,
       wrist: SkinJoint = `${side}Wrist`
     const thigh: Joint = `${side}UpperLeg`,
       shin: Joint = `${side}LowerLeg`,
@@ -144,10 +143,22 @@ export function body(
     function mirror(rings: Ring[]): Ring[] {
       return rings.map(([y, w, d, x = 0, z]) => [y, w, d, x * s, z])
     }
-    const arm = (y: number) =>
-      y > 1.022
-        ? mix(lower, upper, y, 1.09, 1.18)
-        : mix(wrist, lower, y, 0.885, 1.04)
+    const tissue: SkinJoint = `${side}ForearmSkin`
+    const bend: SkinJoint[] = [
+      tissue,
+      `${side}ElbowLower`,
+      `${side}Elbow`,
+      `${side}ElbowUpper`,
+      upper,
+    ]
+    const arm = (y: number): Weight => {
+      if (y < 1.04) return mix(wrist, tissue, y, 0.885, 1.04)
+      // Keep the bend wide enough to separate the flexor surfaces,
+      // but complete it below the sleeve and above the wrist blend.
+      const t = 4 * MathUtils.smoothstep(y, 1.024, 1.25)
+      const i = Math.min(Math.floor(t), 3)
+      return [bend[i], bend[i + 1], t - i]
+    }
     skin.loft(
       mirror([
         [0.862, 0.00008, 0.00008, 0.308, 0.023],
@@ -159,15 +170,43 @@ export function body(
         [0.986, 0.039, 0.043, 0.29, 0.006],
         [1.04, 0.047, 0.051, 0.283, 0],
         [1.08, 0.044, 0.048, 0.275, -0.006],
-        [1.116, 0.036, 0.041, 0.27, -0.012],
-        [1.137, 0.038, 0.044, 0.267, -0.012],
-        [1.161, 0.037, 0.042, 0.261, -0.007],
+        [1.099, 0.0415, 0.046, 0.2725, -0.009],
+        [1.116, 0.039, 0.044, 0.27, -0.012],
+        [1.127, 0.037, 0.042, 0.268, -0.013],
+        [1.137, 0.036, 0.041, 0.267, -0.012],
+        [1.149, 0.037, 0.042, 0.264, -0.01],
+        [1.161, 0.039, 0.044, 0.261, -0.007],
         [1.203, 0.047, 0.057, 0.25, -0.003],
         [1.25, 0.052, 0.06, 0.237, 0],
         [1.302, 0.053, 0.059, 0.224, 0],
       ]),
       arm,
       k.tone,
+      (p, a) => {
+        const y = p[1],
+          outer = s * Math.sin(a),
+          front = Math.cos(a)
+        const band = (centre: number, width: number) =>
+          Math.exp(-(((y - centre) / width) ** 2))
+        // Follow the lateral extensor mass and medial flexors. Separate
+        // the biceps and triceps profiles above the elbow.
+        const extensors =
+          band(1.053, 0.048) * Math.max(0, outer - 0.28 * front) ** 3
+        const flexors =
+          band(1.016, 0.058) * Math.max(0, 0.68 * front - 0.7 * outer) ** 4
+        const biceps = band(1.225, 0.041) * Math.max(0, front) ** 4
+        const triceps =
+          band(1.213, 0.035) * Math.max(0, -front + 0.17 * outer) ** 3
+        const relief =
+          (0.004 * extensors + 0.003 * flexors) *
+            MathUtils.smoothstep(y, 0.935, 0.986) *
+            (1 - MathUtils.smoothstep(y, 1.05, 1.095)) +
+          (0.002 * biceps + 0.003 * triceps) *
+            MathUtils.smoothstep(y, 1.16, 1.205)
+        p[0] += relief * Math.sin(a)
+        p[2] += relief * front
+        return undefined
+      },
     )
     if (side === 'right') {
       // A turned tubular cuff. Follow the same wrist/forearm weights and
@@ -185,11 +224,17 @@ export function body(
         [0.932, 0.033, 0.038, 0.298, 0.013],
         [0.931, 0.029, 0.034, 0.2981, 0.0131],
       ]
-      shoes.loft(mirror(cuff), arm, ivory, (_p, _a, i) => {
-        if (i < 2 || i > 8) return k.ink
-        if (i === 4 || i === 5) return k.trim
-        return i === 3 || i === 6 ? k.ink : ivory
-      })
+      shoes.loft(
+        mirror(cuff),
+        arm,
+        ivory,
+        (_p, _a, i) => {
+          if (i < 2 || i > 8) return k.ink
+          if (i === 4 || i === 5) return k.trim
+          return i === 3 || i === 6 ? k.ink : ivory
+        },
+        Math.min(shoes.detail, 18),
+      )
     }
     jersey.loft(
       mirror([
@@ -209,9 +254,13 @@ export function body(
         [1.468, 0.002, 0.004, 0.16],
       ]),
       (y) => {
-        const t = 2 * MathUtils.smoothstep(y, 1.285, 1.49)
+        const f = MathUtils.smoothstep(y, 1.285, 1.49)
         const helper: SkinJoint = `${side}Deltoid`
-        return t < 1 ? [upper, helper, t] : [helper, 'chest', t - 1]
+        // Keep a direct arm-to-chest contribution across the cap. This
+        // lets the whole sleeve follow shoulder roll and receive the
+        // garment's posed normal correction, including the upper rows.
+        const support = 1.88 * Math.min(f, 1 - f)
+        return [upper, helper, support, 'chest', f - 0.5 * support]
       },
       k.shirt,
       (p, a, i) => {
@@ -450,49 +499,87 @@ function gripHand(surface: Surface, k: Kit) {
     0.02 + z / 1000,
   ]
   const joint = 'rightHand'
-  const tip = new Color(k.tone).multiply(new Color(0xffede3))
-  surface.oval(point(-32, -3, -8), [0.021, 0.047, 0.029], joint, k.tone, 18)
-  surface.oval(point(-26, 16, -14), [0.022, 0.029, 0.024], joint, k.tone, 14)
+
+  // One continuous section through the thenar and hypothenar pads.
+  // y, centre x/z and radii in the handle frame, in millimetres.
+  const palm = [
+    [-49, -32, -7, 0, 0],
+    [-46, -32, -7, 8, 11],
+    [-40, -32, -7, 14, 19],
+    [-31, -32, -8, 17, 24],
+    [-21, -32, -9, 19, 26],
+    [-8, -32, -9, 20.5, 28],
+    [4, -31, -10, 21, 29],
+    [15, -29, -10, 21, 28],
+    [24, -27, -11, 19, 26],
+    [32, -26, -10, 15, 21],
+    [38, -25, -8, 10, 13],
+    [41, -25, -6, 0, 0],
+  ]
+  surface.grid(20, palm.length - 1, (u, v) => {
+    const [y, cx, cz, w, d] = palm[Math.round(v * (palm.length - 1))]
+    const a = u * 2 * Math.PI
+    const z = cz + d * Math.cos(a)
+    // Palm contacts two facets on the side of the flared handle.
+    const handle = 18 - (5 * (y + 56)) / 120
+    const limit =
+      -handle + Math.min(5, Math.max(0, Math.abs(z) - 1.3) * 0.34) - 0.15
+    const x = Math.min(cx + w * Math.sin(a), limit)
+    return [point(x, y, z), joint, k.tone]
+  })
   for (let i = 0; i < 3; i++) {
-    const y = 16 - 20 * i
+    const y = [16, -4, -22.5][i]
+    const scale = [1, 0.925, 0.815][i]
+    const shortening = [0, 1.5, 4.5][i]
     const path = [
-      point(-33, y, -3),
-      point(-27, y, 13),
-      point(-14, y, 21),
-      point(2, y, 22),
-      point(16, y - 1, 16),
-      point(21, y - 1, 5),
-      point(21, y - 2, -5),
-      point(16, y - 2, -13 + i * 3),
-      point(12, y - 2, -15 + i * 3),
-      point(10, y - 2, -16 + i * 3),
+      point(-33, y + 1, -3),
+      point(-28, y + 1, 13),
+      point(-16, y, 21),
+      point(1, y - 0.6, 22),
+      point(15, y - 1, 17),
+      point(23, y - 2, 8),
+      point(24.4, y - 2.5, -3),
+      point(20.5 + (i === 2 ? 0.65 : 0), y - 2.6, -11 + shortening),
+      point(15.5 + (i === 2 ? 0.85 : 0), y - 2.2, -15 + shortening),
+      point(11.5 + shortening, y - 2, -16 + shortening),
     ]
-    surface.cord(
+    const finger = [
+      0.013, 0.0114, 0.0106, 0.0096, 0.0102, 0.0094, 0.0091, 0.008, 0.0057,
+      0.0004,
+    ]
+    const digit = surface.cord(
       path,
-      [0.013, 0.011, 0.0105, 0.01, 0.0098, 0.0092, 0.008, 0.007, 0.004, 0.0004],
+      finger.map((r) => r * scale),
       joint,
       k.tone,
       10,
     )
     surface.closeTop(10)
-    surface.oval(
-      point(23, y - 1, -6 + i * 2),
-      [0.0058, 0.006, 0.006],
-      joint,
-      tip,
-      8,
+    const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.42)
+    const edge = nail.clone().lerp(new Color(0xf8dfc9), 0.38)
+    surface.grid(
+      6,
+      6,
+      (u, v) => {
+        const arc = 2 * u - 1
+        const row = 6.03 + 1.87 * v
+        const width = 0.094 * Math.sqrt(1 - (2 * v - 1) ** 6)
+        const rise = 0.00018 + 0.00037 * (1 - arc * arc) * Math.sin(Math.PI * v)
+        return [digit(row, width * arc, rise), joint, v > 0.86 ? edge : nail]
+      },
+      false,
     )
   }
   surface.cord(
     [
       point(-34, 21, 0),
       point(-28, 32, 12),
-      point(-16, 42, 18),
-      point(7, 52, 18),
-      point(27, 59, 17),
-      point(45, 66, 16),
-      point(49, 67, 16),
-      point(51, 68, 16),
+      point(-16, 42, 20.5),
+      point(7, 52, 20.2),
+      point(29, 65, 15.3),
+      point(43, 72, 13.2),
+      point(48, 73, 13.1),
+      point(51, 74, 13),
     ],
     [0.016, 0.013, 0.011, 0.01, 0.009, 0.007, 0.005, 0.0002],
     joint,
@@ -500,20 +587,40 @@ function gripHand(surface: Surface, k: Kit) {
     10,
   )
   surface.closeTop(10)
-  surface.cord(
+  const thumb = surface.cord(
     [
-      point(-32, -4, -17),
-      point(-21, 10, -26),
-      point(-9, 27, -23),
-      point(4, 41, -19),
-      point(10, 52, -17),
-      point(11, 57, -16),
+      point(-32, -5, -11),
+      point(-27, 6, -21),
+      point(-18, 15, -23.3),
+      point(-8, 27, -24.8),
+      point(1, 38, -22.4),
+      point(10, 48, -19.5),
+      point(17, 55, -14.8),
+      point(21, 58, -12.7),
+      point(23, 59, -12),
     ],
-    [0.019, 0.018, 0.014, 0.011, 0.009, 0.0002],
+    [0.012, 0.014, 0.0155, 0.0135, 0.012, 0.0105, 0.009, 0.0065, 0.0003],
     joint,
     k.tone,
     10,
   )
   surface.closeTop(10)
-  surface.oval(point(7, 47, -26), [0.006, 0.008, 0.002], joint, tip, 8)
+  const nail = new Color(k.tone).lerp(new Color(0xf8c6bc), 0.41)
+  surface.grid(
+    6,
+    6,
+    (u, v) => {
+      const offset = (2 * u - 1) * Math.sqrt(1 - (2 * v - 1) ** 6)
+      return [
+        thumb(
+          5.22 + 1.68 * v,
+          0.5 + 0.095 * offset,
+          0.00024 + 0.00028 * (1 - offset ** 2) * Math.sin(Math.PI * v),
+        ),
+        joint,
+        nail,
+      ]
+    },
+    false,
+  )
 }

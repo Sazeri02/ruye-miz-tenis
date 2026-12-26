@@ -1,0 +1,92 @@
+import { it, expect } from 'vitest'
+import { Matrix4, Vector3 } from 'three'
+import { createAthlete } from '../../src/characters'
+import { bindGarment } from '../../src/cloth'
+
+it.each([
+  ['match','cut'], ['compact','cut'], ['match','240Hz'], ['compact','240Hz'],
+] as const)('aligns %s normals with the posed sleeve at %s', (level, cadence) => {
+  const actor = createAthlete(0,level)
+  const mesh = actor.meshes.jersey
+  const cloth = bindGarment(mesh,'jersey')
+  actor.bones.rightUpperArm.rotation.set(-0.87,0.27,-0.44)
+  actor.root.rotation.y = 1.36
+  actor.root.position.set(0.25,0,1.2)
+  actor.root.updateMatrixWorld(true)
+  cloth.reset()
+  if (cadence === '240Hz') {
+    cloth.update(1/240)
+    actor.bones.rightUpperArm.rotation.x -= 0.06
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    const position = mesh.geometry.getAttribute('position')
+    const before = position.array.slice()
+    actor.bones.rightUpperArm.rotation.x -= 0.06
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    expect(position.array).toEqual(before)
+  }
+  const n = level === 'match' ? 24 : 16
+  const stride = n+1, right = stride*(27+14)+n
+  const tri = mesh.geometry.index!.array
+  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes
+  const points = Array.from({length:position.count},(_,i) => mesh.getVertexPosition(i,new Vector3()))
+  const vectors = points.map(() => new Vector3())
+  const a = new Vector3(), b = new Vector3()
+  for (let i = 0; i < tri.length; i += 3) {
+    const x = tri[i], y = tri[i+1], z = tri[i+2]
+    a.subVectors(points[y], points[x]).cross(b.subVectors(points[z],points[x]))
+    for (const j of [x,y,z]) vectors[j].add(a)
+  }
+  const mat = new Matrix4()
+  const s = mesh.skeleton
+  let worst = 0
+  for (let v = right+8*stride; v < right+13*stride; v++) {
+    if ((v-right)%stride === 0 || (v-right)%stride === n) continue
+    const direction = new Vector3()
+    const base = new Vector3().fromBufferAttribute(normal,v)
+    for (let c = 0; c < 4; c++) {
+      const w = skinWeight.getComponent(v,c)
+      if (!w) continue
+      const j = skinIndex.getComponent(v,c)
+      mat.multiplyMatrices(s.bones[j].matrixWorld,s.boneInverses[j])
+      direction.addScaledVector(base.clone().transformDirection(mat),w)
+    }
+    direction.transformDirection(mesh.bindMatrixInverse)
+    worst = Math.max(worst, direction.angleTo(vectors[v]))
+  }
+  expect(worst).toBeLessThan(0.001)
+  cloth.dispose()
+  actor.dispose()
+})
+
+it.each(['match','compact'] as const)('retains %s panel motion when helper weights come first', detail => {
+  const original = createAthlete(0,detail)
+  const reordered = createAthlete(0,detail)
+  const { skinIndex, skinWeight } = reordered.meshes.jersey.geometry.attributes
+  const bones = reordered.meshes.jersey.skeleton.bones
+  let swapped = 0
+  for (let i = 0; i < skinIndex.count; i++) {
+    if (!bones[skinIndex.getY(i)].name.endsWith('Deltoid')) continue
+    skinIndex.setXY(i,skinIndex.getY(i),skinIndex.getX(i))
+    skinWeight.setXY(i,skinWeight.getY(i),skinWeight.getX(i))
+    swapped++
+  }
+  expect(swapped).toBeGreaterThan(0)
+  const samples = [original,reordered].map(actor => {
+    const mesh = actor.meshes.jersey
+    const cloth = bindGarment(mesh,'jersey')
+    actor.bones.rightUpperArm.rotation.set(-1.24,0.67,-0.42)
+    actor.root.updateMatrixWorld(true)
+    cloth.reset()
+    const sample = mesh.geometry.attributes.position.array.slice()
+    cloth.dispose()
+    actor.dispose()
+    return sample
+  })
+  let worst = 0
+  for (let i = 0; i < samples[0].length; i++) {
+    worst = Math.max(worst,Math.abs(samples[0][i]-samples[1][i]))
+  }
+  expect(worst).toBeLessThan(1e-7)
+})

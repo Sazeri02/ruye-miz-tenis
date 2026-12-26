@@ -1,6 +1,8 @@
+import { allowPivot } from './visibility'
 import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 
+const amplitude = 0.194
 export type Arm = { forearm: number; palm?: number; actor: number; side: number; sign: number }
 
 // Precompute an elbow pivot and outward hinge direction per arm. Rotating the
@@ -18,6 +20,8 @@ export function bindApplause(root: Group, actors: Arm[], compact = false) {
     // In the gallery the hand is part of the sleeve geometry.
     const tip = new Vector3(0, 0.5, 0).applyMatrix4(arm)
     const elbow = new Vector3().setFromMatrixPosition(arm).multiplyScalar(2).sub(tip)
+    allowPivot(sleeves, forearm, elbow, 2 * amplitude)
+    if (palm !== undefined) allowPivot(hands, palm, elbow, 2 * amplitude)
     const outward = new Vector3(sign, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), (side * Math.PI) / 2)
     const axis = tip.sub(elbow).cross(outward).normalize()
     const delay = 0.14 + 0.046 * (actor % 9)
@@ -54,7 +58,7 @@ export function bindApplause(root: Group, actors: Arm[], compact = false) {
         if (palm !== undefined) hands.setMatrixAt(palm, hand)
         continue
       }
-      const angle = 0.194 * (1 - Math.cos(2 * Math.PI * cycle))
+      const angle = amplitude * (1 - Math.cos(2 * Math.PI * cycle))
       rotation.makeRotationAxis(axis, angle)
       offset.copy(elbow).applyMatrix4(rotation).negate().add(elbow)
       rotation.setPosition(offset)

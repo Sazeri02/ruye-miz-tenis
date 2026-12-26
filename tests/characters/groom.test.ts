@@ -221,3 +221,76 @@ it('retains the throat relief and symmetric clavicle ridges in the lower-detail 
   }
   material.dispose()
 })
+
+it.each(['compact', 'match'] as const)(
+  'eases the %s nape into the occiput without a shelf',
+  (detail) => {
+    const actor = createAthlete(1, detail)
+    const p = actor.meshes.skin.geometry.attributes.position
+    const profile: Vector3[] = []
+    for (let i = 0; i < p.count; i++) {
+      if (
+        Math.abs(p.getX(i)) < 1e-6 &&
+        p.getZ(i) < -0.05 &&
+        p.getY(i) > 1.494 &&
+        p.getY(i) < 1.581
+      )
+        profile.push(new Vector3().fromBufferAttribute(p, i))
+    }
+    expect(profile.length).toBeGreaterThanOrEqual(9)
+    let peak = 0
+    for (let i = 2; i < profile.length; i++) {
+      const a = profile[i - 1].clone().sub(profile[i - 2]),
+        b = profile[i].clone().sub(profile[i - 1])
+      peak = Math.max(peak, a.angleTo(b))
+    }
+    console.info(detail, 'nape turn', peak)
+    expect(peak).toBeLessThan(0.2)
+    actor.dispose()
+  },
+)
+
+it.each(['compact', 'match'] as const)(
+  'anchors the %s lower neck to the shirt while the jaw turns with the head',
+  (detail) => {
+    const actor = createAthlete(1, detail)
+    const mesh = actor.meshes.skin,
+      p = mesh.geometry.attributes.position
+    const base: number[] = [],
+      jaw: number[] = []
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(p.getY(i) - 1.46) < 1e-5 && Math.abs(p.getX(i)) < 0.1)
+        base.push(i)
+      if (
+        p.getY(i) > 1.545 &&
+        p.getY(i) < 1.553 &&
+        p.getZ(i) > 0.085 &&
+        Math.abs(p.getX(i)) < 0.025
+      )
+        jaw.push(i)
+    }
+    expect(base.length).toBe(detail === 'match' ? 24 : 16)
+    expect(jaw.length).toBeGreaterThan(3)
+    const { neck, head } = actor.bones
+    const rest = jaw.map((i) =>
+      head.worldToLocal(new Vector3().fromBufferAttribute(p, i)),
+    )
+    const point = new Vector3()
+    for (const yaw of [-0.8, 0.8]) {
+      neck.rotation.set(-0.36, yaw, 0.22)
+      head.rotation.x = 0.52
+      actor.root.updateMatrixWorld(true)
+      for (const i of base) {
+        mesh.getVertexPosition(i, point)
+        expect(
+          point.distanceTo(new Vector3().fromBufferAttribute(p, i)),
+        ).toBeLessThan(1e-6)
+      }
+      jaw.forEach((i, j) => {
+        mesh.getVertexPosition(i, point)
+        expect(head.worldToLocal(point).distanceTo(rest[j])).toBeLessThan(1e-6)
+      })
+    }
+    actor.dispose()
+  },
+)

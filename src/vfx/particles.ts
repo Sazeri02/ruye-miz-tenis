@@ -34,9 +34,11 @@ export function createEmitter(kind: Emission['kind']) {
   const direction = new Vector3();
   let cursor = 0;
   let expires = -Infinity;
+  let sampled = NaN;
 
   function reset() {
     if (expires !== -Infinity) for (const p of particles) p.start = -Infinity;
+    sampled = NaN;
     expires = -Infinity;
     mesh.visible = false;
     mesh.count = cursor = 0;
@@ -49,6 +51,7 @@ export function createEmitter(kind: Emission['kind']) {
     const speed = Math.hypot(velocity.x, sweat ? velocity.y : 0, velocity.z);
     if (!Number.isFinite(origin.x + origin.y + origin.z + speed + time + strength)
       || strength < 0.45 || speed < 1.3 || (!sweat && Math.abs(origin.y) > 0.04)) return;
+    sampled = NaN;
     let seed = event.seed | 0;
     function random() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -83,6 +86,10 @@ export function createEmitter(kind: Emission['kind']) {
   }
 
   function update(time: number) {
+    // A held frame can be redrawn at display rate. World transforms stay
+    // constant even if the viewer moves the camera around this sample.
+    if (sampled === time) return;
+    sampled = time;
     if (time >= expires) {
       if (mesh.count) {
         mesh.count = 0;

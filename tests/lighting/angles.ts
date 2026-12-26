@@ -1,3 +1,4 @@
+import { motion } from './sequence'
 import {
   Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3, Scene, WebGLRenderer, WebGLRenderTarget,
   type Material,
@@ -51,21 +52,48 @@ const black = unlit(0)
 const labels = actors.athletes.flatMap(({ meshes }, side) => [
   { mesh: meshes.skin, name: 'skin' + side }, { mesh: meshes.jersey, name: 'jersey' + side },
 ]).map((tag, i) => ({ ...tag, id: 48 * (i + 1), material: unlit(48 * (i + 1)) }))
+// The venue LOD replaces its batches on first presentation. Label the
+// active heads by name, stripping per-instance tints only in the ID pass.
+const audience = unlit(240)
+audience.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '')
+}
+const arms = unlit(224)
+arms.onBeforeCompile = audience.onBeforeCompile
 const original = new Map<Mesh, Material | Material[]>()
 const pixels = new Uint8Array(canvas.width * canvas.height * 4)
 const ids = new Uint8Array(pixels.length)
 const gl = renderer.getContext()
-function inspect(view: string) {
-  director.frame(cues[view], camera.aspect)
-  for (const m of modules) m.frame?.(state, 0, 0)
+let lensDraws = 0
+scene.traverse(item => {
+  if (item.name.startsWith('Gallery lamp ')) item.onBeforeRender = () => { lensDraws++ }
+})
+let review: ReturnType<typeof motion> | undefined
+function inspect(view: string, gallery = false, moving = false) {
+  const cut = moving ? (review ??= motion(engine, modules))(view) : undefined
+  lensDraws = 0
+  if (cut) director.frame(cut.cue, camera.aspect)
+  else if (view === 'end') {
+    // Calibration from the playing end, across the net toward the rear seats.
+    camera.position.set(0.4, 1.56, 1.8)
+    camera.lookAt(0, 2.1, -12)
+    camera.fov = 15
+    camera.updateProjectionMatrix()
+  } else director.frame(cues[view], camera.aspect)
+  const snapshot = cut?.state ?? state
+  canvas.dataset.tick = String(snapshot.tick)
+  for (const m of modules) m.frame?.(snapshot, 0, 0)
   presenter.present()
+  canvas.dataset.lensDraws = String(lensDraws)
   gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
   const shadows = renderer.shadowMap.enabled
   try {
     scene.traverse(mesh => {
       if (!(mesh instanceof Mesh)) return
       original.set(mesh, mesh.material)
-      mesh.material = labels.find(t => t.mesh === mesh)?.material ?? black
+      mesh.material = gallery && (mesh.name === 'gallery-heads' || mesh.name === 'crowd-heads')
+        ? audience : gallery && (mesh.name === 'fabric-limb' || mesh.name === 'fabric-forearm')
+          ? arms : labels.find(t => t.mesh === mesh)?.material ?? black
     })
     renderer.shadowMap.enabled = false
     renderer.setRenderTarget(mask)
@@ -78,7 +106,8 @@ function inspect(view: string) {
     original.clear()
   }
   const row = canvas.width * 4
-  return labels.map(({ name, id }) => {
+  const regions = gallery ? [{ name: 'crowd', id: 240 }, { name: 'arms', id: 224 }, ...labels] : labels
+  return regions.map(({ name, id }) => {
     const samples: number[] = []
     let clipped = 0
     for (let i = row + 4; i < ids.length - row - 4; i += 4) {
@@ -90,7 +119,8 @@ function inspect(view: string) {
     }
     samples.sort((a, b) => a - b)
     const y = samples.length ? [0.1, 0.5, 0.9].map(q => Math.round(samples[Math.floor(samples.length * q)])) : []
-    return { name, n: samples.length, y, clipped }
+    const p99 = Math.round(samples[Math.floor(samples.length * 0.99)] ?? 0)
+    return { name, n: samples.length, y, clipped, p99 }
   })
 }
 Object.assign(window, { inspectLighting: inspect })
@@ -184,3 +214,11 @@ function shadowContrast() {
   ]
 }
 Object.assign(window, { shadowContrast })
+
+Object.assign(window, {
+  shadowMode: (enabled: boolean) => {
+    renderer.shadowMap.enabled = enabled
+    inspect('wide', false, true)
+    return shadowContrast()
+  },
+})
