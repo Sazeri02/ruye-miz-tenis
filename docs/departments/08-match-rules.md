@@ -508,3 +508,18 @@ practice mode and supply targets before players can access it through UI.
    Both builds passed 2,181,208 checks. Next, commit interruptions
    atomically to the match, score and umpire event buffer and verify
    continuation from live engine checkpoints.
+
+3. Interrupting the CPU toss in seed 1 at tick 173 reproduced a stall.
+   The command at tick 355 was lost with 58 recovery ticks left, and
+   play never resumed through tick 120,000. Publish the v1 dead-ball
+   phase (point) while the engine holds a singles let or warning.
+   The sole ruling event is still Kind::let. No point, service change
+   or game event occurs. The engine returns to ready at recovery end.
+   interruptPlay atomically issues an interruption or unready-receiver
+   ruling and refuses stale scores, illegal calls and overflow.
+   The integration fixture clears transient strokes and toss state and
+   applies the engine's one-second recovery. Across four full matches
+   both compilers resumed after 20 interventions in five different phases,
+   restoring all 20 checkpoints and completing 351 scored rallies.
+   Standalone checks passed 2,181,221 times on each target. Next, verify
+   natural let handling via physical tape clips and test failed net serves.

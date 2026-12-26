@@ -198,7 +198,8 @@ void integration() {
         CHECK(publish(f.rules, serve, snapshot, events));
         if (i == 0) {
             CHECK(events.items[0].kind == tt::Kind::let && events.count == 1);
-            CHECK(snapshot.phase == tt::Phase::ready);
+            CHECK(snapshot.phase == tt::Phase::point);
+            CHECK(snapshot.score[0] == 0 && snapshot.score[1] == 0);
             CHECK(f.land().call == Call::Continue);
         } else CHECK(snapshot.phase == tt::Phase::rally);
         if (f.server() == right) {
@@ -1226,7 +1227,35 @@ void serviceEvidenceChecks() {
     CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, stale));
 }
 
+void interruptedService() {
+    Fixture f;
+    CHECK(f.serve().accepted());
+    tt::Snapshot state{};
+    state.phase = tt::Phase::rally;
+    state.tick = unsigned(f.tick);
+    tt::Events batch{};
+    batch.count = int(std::size(batch.items));
+    auto result = interruptPlay(f.rules, state, batch);
+    CHECK(result.status == Status::Overflow && f.rules.live());
+    CHECK(state.phase == tt::Phase::rally && !f.rules.lastRally().id);
+    batch.count = 0;
+    state.server = 1;
+    CHECK(interruptPlay(f.rules, state, batch).status == Status::InvalidSequence);
+    state.server = 0;
+    state.tick = 0;
+    CHECK(!interruptPlay(f.rules, state, batch).ok());
+    state.tick = unsigned(f.tick);
+    CHECK(!interruptPlay(f.rules, state, batch, left).ok());
+    CHECK(batch.count == 0 && f.rules.live());
+    result = interruptPlay(f.rules, state, batch, right);
+    CHECK(result.ok() && result.last.reason == Reason::Unready);
+    CHECK(batch.count == 1 && batch.items[0].kind == tt::Kind::let);
+    CHECK(state.phase == tt::Phase::point && f.rules.score().points.total() == 0);
+    CHECK(!interruptPlay(f.rules, state, batch).ok() && batch.count == 1);
+}
+
 int main() {
+    interruptedService();
     serviceEvidenceChecks();
     serviceReviews();
     reportRuns();

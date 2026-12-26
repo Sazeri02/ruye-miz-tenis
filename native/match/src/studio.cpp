@@ -26,7 +26,11 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
     state.games[1] = static_cast<int>(score.games.b);
     state.server = static_cast<int>(score.server);
     state.phase = rules.live() ? tt::Phase::rally : tt::Phase::ready;
-    if (result.call == Call::Point) state.phase = tt::Phase::point;
+    // The engine holds every singles decision during recovery. Advertising
+    // ready here can consume the CPU's only serve command during that hold.
+    // Kind::let remains the only award event for an unscored replay.
+    if (result.rallyEnded() && rules.config().mode == Mode::Singles)
+        state.phase = tt::Phase::point;
     if (result.gameWon) state.phase = tt::Phase::game;
     if (result.matchWon) state.phase = tt::Phase::match;
 
@@ -48,6 +52,28 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
         append(Kind::let, score.server);
     }
     return true;
+}
+
+TickResult interruptPlay(Match& rules, Snapshot& state, Events& events, Player unready) noexcept {
+    const auto& score = rules.score();
+    if (!rules.live() || state.phase != tt::Phase::rally ||
+        state.server != static_cast<int>(score.server) ||
+        state.score[0] != static_cast<int>(score.points.a) ||
+        state.score[1] != static_cast<int>(score.points.b) ||
+        state.games[0] != static_cast<int>(score.games.a) ||
+        state.games[1] != static_cast<int>(score.games.b)) return {Status::InvalidSequence};
+    if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)) ||
+        !std::isfinite(state.ball.position.x) || !std::isfinite(state.ball.position.y) ||
+        !std::isfinite(state.ball.position.z)) return {Status::BadContact};
+    auto candidate = rules;
+    const auto action = unready == Player::None ? Action::Interrupt : Action::ReceiverUnready;
+    const auto call = candidate.apply({state.tick, action, unready});
+    if (!call.accepted()) return {Status::InvalidSequence};
+    auto next = state;
+    if (!publish(candidate, call, next, events)) return {Status::Overflow};
+    rules = candidate;
+    state = next;
+    return {Status::Ok, call};
 }
 
 TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
