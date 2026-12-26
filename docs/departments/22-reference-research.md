@@ -521,3 +521,11 @@ same movement instructions. No early variant alone landed cleanly in
 the low group. The earliest shot moved trial 112's bounce 0.354 m closer
 to the net, while trial 312 overshot farther. Next, combine an earlier
 swing with different commands and test how many low short cases remain.
+
+## Response test 05 · Test jointly earlier, stronger and softer strokes
+
+Added two earlier decision times to the 231-command grid. Of 11,550
+replays across 25 low trials, 50 ms advance yielded at least one buffered
+landing in four short trials and none of the deep trials. A 25 ms advance
+helped one short and three deep. Trial 112 remained unsolved. Next, use
+recorded paddle paths to measure face-angle sensitivity independently.

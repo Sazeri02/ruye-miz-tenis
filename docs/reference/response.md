@@ -95,3 +95,23 @@ trial 112 by 50 ms moved the bounce from Z −0.431 m to −0.077 m.
 Advancing 312 by the same amount moved the floor crossing farther away
 from the table, from Z +3.474 m to +3.897 m. The stroke-to-contact
 interval remained 17 ticks in 112 but grew from 17 to 19 ticks in 312.
+
+## Combine timing and commands
+
+Filter the same exported input by original centre Y from the native
+contact observer in [the service study](service.md). Both files must
+come from the same build. The two extra times are 6 and 12 ticks early.
+
+```sh
+awk -F, 'NR > 1 && $4 <= 0.9325 {print $1}' "$PRIVATE/contact.csv" > "$PRIVATE/ids.txt"
+awk 'NR==FNR {ids[$1]=1; next} $1 in ids' "$PRIVATE/ids.txt" "$PRIVATE/input.txt" > "$PRIVATE/low.txt"
+"$PRIVATE/response" --early-grid < "$PRIVATE/low.txt" > "$PRIVATE/early.csv"
+```
+
+Among these 11,550 variants, the 25 ms advance gave a buffered landing
+in one short and three deep cases. The 50 ms advance gave four short
+and zero deep. All four short successes were attainable at power 1,
+spin input −1 and 50 ms advance, including the single case recovered at
+25 ms. The other 17 of 21 short cases still lacked a buffered landing.
+For 112 all 462 variants hit net or own half first. Earlier commitment
+is insufficient on its own and can make some deep cases worse.

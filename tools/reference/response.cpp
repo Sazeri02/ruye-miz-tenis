@@ -171,7 +171,7 @@ void report(const Trial& t, const World& w, const Outcome& a, const char* mode) 
 
 // Borrow the recorded choice for a timing sensitivity test only. It may
 // depend on future observations, so cannot be used as a live AI policy.
-void earlier(const Trial& t, const World& original) {
+void earlier(const Trial& t, const World& original, bool grid) {
     const auto tick = original.state.tick;
     const auto shot = original.components.command[1];
     World start;
@@ -180,9 +180,9 @@ void earlier(const Trial& t, const World& original) {
     while (start.state.tick < tick - 13)
         step(start, start.state.tick == 28 ? t.serve : InputCommand{});
     const InputCommand cancel{};
-    while (start.state.tick + 1 < tick) {
+    const auto replay = [&](double power, double spin) {
         auto variant = start;
-        commit(variant, -1, -2, &shot);
+        commit(variant, power, spin, &shot);
         auto w = variant;
         while (w.state.tick + 1 < tick) {
             const auto events = step(w);
@@ -193,7 +193,15 @@ void earlier(const Trial& t, const World& original) {
         // Cancel the physical swing at its old time. The virtual opponent
         // keeps its original decision clock and its movement instructions.
         commit(w, -1, -2, &cancel);
-        report(t, variant, observe(w), "earlier");
+        report(t, variant, observe(w), grid ? "early_grid" : "earlier");
+    };
+    while (start.state.tick + 1 < tick) {
+        const auto shift = tick - 1 - start.state.tick;
+        if (!grid) replay(-1, -2);
+        else if (shift == 6 || shift == 12) {
+            for (int i = 0; i <= 10; ++i)
+                for (int j = -10; j <= 10; ++j) replay(i / 10., j / 10.);
+        }
         step(start);
     }
 }
@@ -211,7 +219,8 @@ void run(const Trial& t, const std::string& mode) {
         check.first.side != baseline.first.side || !near(check.first.position, baseline.first.position))
         throw std::runtime_error("Control difference");
     report(t, branch, check, "control");
-    if (mode == "--earlier") return earlier(t, branch);
+    if (mode == "--earlier" || mode == "--early-grid")
+        return earlier(t, branch, mode == "--early-grid");
     if (mode == "--grid") {
         for (int i = 0; i <= 10; ++i) {
             for (int j = -10; j <= 10; ++j) {
@@ -238,7 +247,8 @@ void run(const Trial& t, const std::string& mode) {
 
 int main(int argc, char** argv) {
     const std::string mode = argc == 2 ? argv[1] : "";
-    if (argc > 1 && mode != "--axes" && mode != "--grid" && mode != "--earlier") return 2;
+    if (argc > 1 && mode != "--axes" && mode != "--grid" && mode != "--earlier" &&
+        mode != "--early-grid") return 2;
     static_assert(engine::Features == 31, "Requires all gameplay adapters");
     std::cout << std::setprecision(12) << "id,decision,power,spin,hit,first,event_tick,mode,x,z,elevation_deg,speed,top\n";
     std::string line;
