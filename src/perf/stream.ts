@@ -1,5 +1,5 @@
 import type { StudioContext } from '../contracts';
-import type { InstancedMesh } from 'three';
+import type { InstancedMesh, SkinnedMesh } from 'three';
 
 interface Volume {
   source: string; writes: number; bytes: number;
@@ -61,12 +61,13 @@ export function uploadedBytes(source: ArrayBufferView | ArrayBuffer, offset = 0,
 
 /**
  * Diagnostic only. Attribute bufferSubData calls to the actual attribute
- * views present at capture start. No interception of initialization, textures,
- * uniforms or driver transfers. Unmapped sources remain explicit.
+ * views present at capture start. Count registered full RGBA32F bone texture
+ * updates separately. Excludes initial allocations, other textures and uniforms. Unmapped sources remain explicit.
  */
 export function captureStream(scene: StudioContext['scene'], gl: WebGL2RenderingContext, compare = false) {
   const inspect = compare ? comparisons() : undefined;
   const names = new WeakMap<object, string>();
+  const bones = new WeakSet<object>();
   const rows = new Map<string, Volume>();
   const identify = (view: object, name: string) => {
     const previous = names.get(view);
@@ -78,6 +79,8 @@ export function captureStream(scene: StudioContext['scene'], gl: WebGL2Rendering
       if (!mesh.isMesh) return;
       const name = mesh.userData.cloth ? 'cloth/' + mesh.userData.cloth :
         root.name.startsWith('athlete-') ? 'characters/' + mesh.name : root.name || root.type;
+      const texture = (node as SkinnedMesh).skeleton?.boneTexture;
+      if (texture?.image.data) bones.add(texture.image.data);
       if (mesh.geometry.index) identify(mesh.geometry.index.array, name + '/index');
       for (const [kind, attr] of Object.entries(mesh.geometry.attributes)) identify(attr.array, name + '/' + kind);
       if (mesh.isInstancedMesh) {
@@ -85,6 +88,17 @@ export function captureStream(scene: StudioContext['scene'], gl: WebGL2Rendering
         if (mesh.instanceColor) identify(mesh.instanceColor.array, name + '/instanceColor');
       }
     });
+  }
+  function record(source: string, length: number, view: ArrayBufferView, offset: number,
+      target: number, destination: number) {
+    let row = rows.get(source);
+    if (!row) {
+      row = { source, writes: 0, bytes: 0 };
+      rows.set(source, row);
+    }
+    row.writes++;
+    row.bytes += length;
+    inspect?.(row, view, offset, length, target, destination);
   }
   const descriptor = Object.getOwnPropertyDescriptor(gl, 'bufferSubData');
   const original = gl.bufferSubData;
@@ -95,25 +109,36 @@ export function captureStream(scene: StudioContext['scene'], gl: WebGL2Rendering
       if (closed || receiver !== gl) return result;
       const view = args[2];
       const source = names.get(view) ?? 'unmapped';
-      let row = rows.get(source);
-      if (!row) {
-        row = { source, writes: 0, bytes: 0 };
-        rows.set(source, row);
-      }
-      row.writes++;
       const length = uploadedBytes(view, args[3], args[4]);
-      row.bytes += length;
-      inspect?.(row, view, args[3] ?? 0, length, args[0], args[1]);
+      record(source, length, view, args[3] ?? 0, args[0], args[1]);
       return result;
     },
   });
   Object.defineProperty(gl, 'bufferSubData', { configurable: true, writable: true, value: wrap });
+  const textureDescriptor = Object.getOwnPropertyDescriptor(gl, 'texSubImage2D');
+  const upload = gl.texSubImage2D;
+  const texWrap = upload && new Proxy(upload, {
+    apply(target, receiver, args) {
+      const result = Reflect.apply(target, receiver, args);
+      if (!closed && receiver === gl && args.length === 9 && bones.has(args[8]) &&
+          args[0] === gl.TEXTURE_2D && args[1] === 0 && args[2] === 0 && args[3] === 0 &&
+          args[6] === gl.RGBA && args[7] === gl.FLOAT && args[4] * args[5] * 16 === args[8].byteLength) {
+        record('characters/boneTexture', args[8].byteLength, args[8], 0, args[0], 0);
+      }
+      return result;
+    },
+  });
+  if (texWrap) Object.defineProperty(gl, 'texSubImage2D', { configurable: true, writable: true, value: texWrap });
   return () => {
     if (closed) return null;
     closed = true;
     if (gl.bufferSubData === wrap) {
       if (descriptor) Object.defineProperty(gl, 'bufferSubData', descriptor);
       else Reflect.deleteProperty(gl, 'bufferSubData');
+    }
+    if (texWrap && gl.texSubImage2D === texWrap) {
+      if (textureDescriptor) Object.defineProperty(gl, 'texSubImage2D', textureDescriptor);
+      else Reflect.deleteProperty(gl, 'texSubImage2D');
     }
     const report = [...rows.values()].sort((a, b) => b.bytes - a.bytes);
     rows.clear();

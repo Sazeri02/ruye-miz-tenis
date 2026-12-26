@@ -689,3 +689,16 @@ matrix bytes the corresponding estimate was 8,480. This is an opportunity
 for range tracking, not a measured time saving. Paused geometry traffic
 remained zero. Type checking and 46 tests passed. Next measure bone texture
 traffic because skinning uses a different WebGL path.
+
+## Cycle 37 | Skinning uploads
+
+A paused geometry count of zero omitted the texture path. Track only full
+registered skeleton RGBA32F texture uploads via texSubImage2D, restoring both
+WebGL methods after collection. Unrelated textures are explicitly excluded.
+
+In the same real 640×360 trial each mode sent 32 skeleton updates over
+16 submitted frames, totaling 73,728 bytes. Of 69,120 comparable bytes,
+all were identical while paused and none repeated as whole textures in
+active play. The captured paused image showed both players behind the
+menu. All 47 performance tests and type checking passed. Next suppress
+only unchanged bone texture refreshes during an explicit pause.

@@ -24,6 +24,7 @@ try {
     const next = () => new Promise(requestAnimationFrame);
     const gl = canvas.getContext('webgl2');
     const original = gl.bufferSubData;
+    const texture = gl.texSubImage2D;
     const pad = {
       index: 0, mapping: 'standard', connected: true, id: 'Transfer profiling pad', timestamp: 0,
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
@@ -48,7 +49,7 @@ try {
         }
         const rows = stop();
         return {
-          mode, frames, restored: gl.bufferSubData === original,
+          mode, frames, restored: gl.bufferSubData === original && gl.texSubImage2D === texture,
           serves: (readLocalServe(canvas)?.count ?? 0) - before,
           bytes: rows.reduce((n, r) => n + r.bytes, 0),
           writes: rows.reduce((n, r) => n + r.writes, 0), rows,
@@ -73,6 +74,7 @@ try {
       assert.ok(row.comparableBytes <= row.bytes);
     }
     assert.equal(result.serves, mode === 'active' ? 1 : 0);
+    if (mode === 'active') assert.ok(result.rows.some(r => r.source === 'characters/boneTexture'));
     if (mode === 'active') assert.ok(result.rows.some(r => r.source.startsWith('cloth/')));
     if (mode === 'paused' && process.env.PERF_CAPTURE)
       await page.screenshot({ path: process.env.PERF_CAPTURE });

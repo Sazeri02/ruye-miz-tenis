@@ -49,3 +49,28 @@ test('only compares successive matching source views and ranges, including parti
     source: 'unmapped', writes: 4, bytes: 128, comparableBytes: 64, repeatedBytes: 32, changedSpanBytes: 12,
   }]);
 });
+
+test('isolates full skeleton texture updates and restores both entry points', async () => {
+  const { SkinnedMesh, Skeleton, Bone } = await import('three');
+  const scene = new Scene();
+  const mesh = new SkinnedMesh();
+  const bone = new Bone();
+  const skeleton = new Skeleton([bone]);
+  mesh.bind(skeleton);
+  skeleton.computeBoneTexture();
+  scene.add(mesh);
+  const image = skeleton.boneTexture!.image;
+  const upload = () => {};
+  const gl = { TEXTURE_2D: 3553, RGBA: 6408, FLOAT: 5126, texSubImage2D: upload,
+    bufferSubData() {} } as unknown as WebGL2RenderingContext;
+  const finish = captureStream(scene, gl, true);
+  for (const data of [image.data, new Float32Array(image.width * image.height * 4), image.data])
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, image.width, image.height, gl.RGBA, gl.FLOAT, data);
+  const bytes = image.data.byteLength;
+  expect(finish()).toEqual([{
+    source: 'characters/boneTexture', writes: 2, bytes: bytes * 2,
+    comparableBytes: bytes, repeatedBytes: bytes, changedSpanBytes: 0,
+  }]);
+  expect(gl.texSubImage2D).toBe(upload);
+  skeleton.dispose();
+});
