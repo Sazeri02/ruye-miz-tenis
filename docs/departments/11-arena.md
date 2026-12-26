@@ -541,3 +541,9 @@ Inspected #face and compact graphite. In the 177×74 crop at (548,118), the stan
 The official used a spectator shirt and six rectangular trims. Built one 18-sample seated jacket profile with a shirt insert, pocket welt, separate notched lapels, turned collar and a two-face tie knot. It takes the place of the former shirt batch.
 
 Inspected #uniform and #desknear. Total blue triangles 249,491. Graphite broadside 61,447 in 47 colour submissions. All twelve camera comparisons, 48 tests and typecheck passed. A central gap remains between the tie knot and neck and the blade ends before the lapels close. Next, anchor those ends against the jacket surface.
+
+## Official portrait 08 · Collar fit
+
+The upper jacket interrupted the shirt above the knot. The tie blade ended square above the bottom of the notch. Added a closing station at the neck and lower placket, raised the split knot and tapered the blade into the V.
+
+In #uniform, dark interruptions below luma 55 in the 9×403 central strip at (601,154) fell from 695 pixels to zero. Inspected the compact graphite game. Typecheck, 48 tests and twelve camera comparisons passed. The full blue venue is at 249,497 triangles and graphite broadside at 61,453 desktop or 41,060 compact. Next, exercise the full production build and reassess the remaining triangle allowance.
