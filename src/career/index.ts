@@ -252,14 +252,17 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       const drive = 0.7 + 0.3 * power / 99
       // Preserve control of a touch serve. Native stance and brush use
       // the requested service depth and a 0.40 power transition.
-      if (command.serve) {
+      // The exact release can follow a held preview in the same frame.
+      // While receiving, keep normal stroke and movement ratings.
+      const serving = command.serve || (state.phase === 'ready' && state.server === 0)
+      if (serving) {
         if (command.power > .40) command.power = .40 + (command.power - .40) * drive
       } else command.power *= drive
       command.spin *= 0.7 + 0.3 * spin / 99
       command.moveX *= 0.8 + 0.2 * footwork / 99
       command.moveZ *= 0.8 + 0.2 * footwork / 99
       command.aimX *= 0.85 + 0.15 * precision / 99
-      if (!command.serve) command.aimZ *= 0.85 + 0.15 * precision / 99
+      if (!serving) command.aimZ *= 0.85 + 0.15 * precision / 99
     },
     event(event, snapshot) {
       if (drawBound || !active || !save) return

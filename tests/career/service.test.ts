@@ -35,3 +35,33 @@ it.each(['attack', 'control', 'balanced'] as const)('maintains touch-serve inten
   expect(hard).toBeGreaterThan(0)
   career.dispose!()
 })
+
+it('a held serve has the same target and charge as its release in the same frame', () => {
+  const career = createModule({} as StudioContext)
+  career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
+  career.trainPlan(['precision', 'rest'])
+  career.beginMatch()
+  let jumps = 0
+  let deltaPower = 0
+  let deltaDepth = 0
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+    for (const trim of [-1, 0, 1]) for (let ms = 0; ms <= 360; ms += 30) {
+      const pad = new PlayerInput()
+      pad.analog('gamepad', { x: 0, y: 0 }, { x, y }, trim, 0)
+      pad.button('gamepad', 'serve', 'serve', true, 0)
+      const held = commandFor(pad.sample(ms), ready)
+      pad.button('gamepad', 'serve', 'serve', false, ms)
+      const released = commandFor(pad.sample(ms), ready)
+      expect(held.serve).toBe(false)
+      expect(released.serve).toBe(true)
+      career.input!(held, ready)
+      career.input!(released, ready)
+      if (held.aimX !== released.aimX || held.aimZ !== released.aimZ ||
+          held.power !== released.power || held.spin !== released.spin) jumps++
+      deltaPower = Math.max(deltaPower, Math.abs(held.power - released.power))
+      deltaDepth = Math.max(deltaDepth, Math.abs(held.aimZ - released.aimZ))
+    }
+  }
+  expect({ jumps, deltaPower, deltaDepth }).toEqual({ jumps: 0, deltaPower: 0, deltaDepth: 0 })
+  career.dispose!()
+})
