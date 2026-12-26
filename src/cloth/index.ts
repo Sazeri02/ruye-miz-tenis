@@ -33,6 +33,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   const drive = motion(mesh, fabric.rest, fabric.particle)
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
+  const average = new Float32Array(fabric.rest.length)
   let interval = 0
   let remainder = 0
   let disposed = false
@@ -43,6 +44,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     mesh.getWorldPosition(lastPosition)
     drive.reset()
     interval = remainder = quiet = 0
+    average.fill(0)
     fabric.reset()
   }
 
@@ -57,15 +59,36 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     const wasAsleep = quiet >= 1
     quiet = moving ? 0 : quiet + dt
     if (quiet >= 1) {
-      if (!wasAsleep) fabric.reset()
+      if (!wasAsleep) {
+        fabric.reset()
+        average.fill(0)
+      }
       remainder = 0
       return
     }
-    // Limit work after hitches. Two simulation ticks per 60 Hz render.
-    remainder = Math.min(4*STEP, remainder + dt)
-    const steps = Math.floor((remainder + 1e-10) / STEP)
-    remainder -= steps * STEP
-    for (let i = 0; i < steps; i++) fabric.step(drive.accelerations, quality === 'full' ? 2 : 1)
+    // Integrate the acceleration over each solver interval. A 240 Hz
+    // display can otherwise lose half the impulses before a 120 Hz tick.
+    const passes = quality === 'full' ? 2 : 1
+    let available = Math.min(dt, 4*STEP - remainder)
+    let steps = 0
+    while (available > 1e-10) {
+      const slice = Math.min(STEP - remainder, available)
+      if (slice >= STEP - 1e-10 && remainder === 0) {
+        fabric.step(drive.accelerations, passes)
+        steps++
+      } else {
+        const ratio = slice / STEP
+        for (let i = 0; i < average.length; i++) average[i] += ratio * drive.accelerations[i]
+        remainder += slice
+        if (remainder >= STEP - 1e-10) {
+          fabric.step(average, passes)
+          average.fill(0)
+          remainder = 0
+          steps++
+        }
+      }
+      available -= slice
+    }
     if (steps) fabric.publish()
   }
 

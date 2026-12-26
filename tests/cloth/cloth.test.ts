@@ -95,3 +95,26 @@ it('preserves area-weighted normals across the contoured shirt and both sleeves'
     expect(minAgreement).toBeGreaterThan(0.99999)
   }
 })
+
+it('retains motion impulses arriving between 120 Hz solver steps', () => {
+  const a = rally()
+  const b = rally()
+  const dt = 1/240
+  for (const rig of [a,b]) {
+    rig.frame(dt)
+    rig.frame(dt)
+  }
+  // Same velocity change at opposite ends of a two-sample solver interval.
+  // Sampling only the final acceleration would discard the first impulse.
+  a.root.position.x += 20*dt*dt
+  a.frame(dt)
+  b.frame(dt)
+  a.root.position.x += 20*dt*dt
+  b.root.position.x += 20*dt*dt
+  a.frame(dt)
+  b.frame(dt)
+  const hem = 12*25
+  const dxA = positions(a.shirt).getX(hem)
+  const dxB = positions(b.shirt).getX(hem)
+  expect(dxA).toBeCloseTo(dxB, 6)
+})

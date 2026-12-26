@@ -80,3 +80,14 @@ leg crossings. Dispose cloth before the character resources. Simulation
 uses a 120 Hz timestep capped at four steps per render and one projection
 pass below 768 CSS pixels, two otherwise. The CPU figures above are fixture
 observations, not portable frame budgets. No external assets were used.
+
+6. At 240 Hz, a velocity change on the first display frame of a cloth step
+   was discarded on a4d3e2b. Moving the pulse by one display frame changed
+   a hem vertex by 1.386 mm. Integrated accelerations by the time they
+   occupy in each step. The residual was below 0.5 µm. Build and nine tests
+   passed. A local assembly with architecture f2385f6, characters 1d1e3e7
+   and animation 931d7eb passed the release build with Emscripten 4.0.10
+   and the entry check at desktop tick 176 and portrait tick 448. Both
+   WebGL2 views showed uninterrupted rear trim. The back panel still reads
+   mostly flat from the court camera. Next, improve dynamic crease definition.
+   This assembly used the architecture calibration fixture for engine state.
