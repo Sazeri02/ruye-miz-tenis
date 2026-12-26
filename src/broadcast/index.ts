@@ -1,6 +1,9 @@
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
+import { replayPose } from './pose'
+
+export { replayPose }
 
 export * from './camera'
 export * from './replay'
@@ -22,17 +25,13 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
     frame(elapsed: number) {
       const edit = plan.at(elapsed)
       const sample = clip.sample(edit.sourceTime)!
-      const a = sample.before.ball.position
-      const b = sample.after.ball.position
-      const ball = {
-        x: a.x + (b.x - a.x) * sample.mix,
-        y: a.y + (b.y - a.y) * sample.mix,
-        z: a.z + (b.z - a.z) * sample.mix,
-      }
+      const state = replayPose(sample)
+      const ball = state.ball.position
       const cue: CameraCue = {
-        shot: edit.shot, halfSpan: plan.halfSpan, athletes: sample.before.players, impact: centre, ball, relativeTime: edit.sourceTime - impact,
+        shot: edit.shot, halfSpan: plan.halfSpan, athletes: state.players,
+        impact: centre, ball, relativeTime: edit.sourceTime - impact,
       }
-      return { ...sample, cue, done: edit.done, ball }
+      return { ...sample, state, cue, done: edit.done, ball }
     },
   }
 }

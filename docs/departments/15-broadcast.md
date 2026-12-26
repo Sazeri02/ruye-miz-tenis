@@ -15,10 +15,10 @@ Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
 
 To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
-structuredClone)` and `record(state.tick / HZ, state)`. Recording may continue after
+structuredClone)` and `record(state.tick / HZ, state)` on each tick. Recording may continue after
 pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
-exposes duration, impactTime and `frame(elapsedSeconds)`. Use its before/after
-and mix to pose the scene and `new BroadcastRig(1, ctx.camera)` once, then
+exposes duration, impactTime and `frame(elapsedSeconds)`. Pass the detached `sample.state` to scene modules, leaving simulation and
+scoring untouched. Construct `new BroadcastRig(1, ctx.camera)` once, then
 `rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
 Resume live rendering on skip or done. Replay is opt-in so it cannot advance or
 overwrite the authoritative state. The integration fixture lives in
@@ -220,3 +220,15 @@ Across 5.2, 6.25, 12 and 17.33 m/s straight returns the FOV now spans
 Chromium before, during and after contact and at the follow cut on
 the real WASM serve. 36 broadcast tests and type checks passed.
 Next, interpolate player and blade poses during very slow playback.
+
+## Replay 3 · In-between poses
+
+Only 14 unique blade positions appeared over 83 sampled display frames
+of a fast 17.33 m/s synthetic replay when the caller selected the
+previous pose. Added a detached display snapshot that interpolates both
+players, uses shortest-path quaternion interpolation for paddles, and
+does not blend across restarts, score changes or missing ticks. The
+same sweep produced 83 distinct blade positions. The Chromium fixture
+rendered the WASM service paddle at −25, 0 and +25 ms of presentation
+time with a constant 6.55° lens. 39 tests and type checks passed.
+Next, trim replay edits that cross a previous or following point.

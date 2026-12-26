@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
-import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay } from '../../src/broadcast'
+import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
 
 const zero = { x: 0, y: 0, z: 0 }
 function state(tick: number, phase: Snapshot['phase'] = 'rally'): Snapshot {
@@ -379,4 +379,46 @@ it.each([5.2, 6.25, 12, 17.33])('avoids a replay zoom surge at %f m/s', speed =>
     expect(Math.abs(new Vector3().copy(ball).project(camera).x)).toBeLessThan(0.9)
   }
   expect(Math.max(...angles) - Math.min(...angles)).toBeLessThan(0.3)
+})
+
+describe('display-only replay poses', () => {
+  it('interpolates the blade and body together and preserves shortest-path unit rotations', () => {
+    const before = state(34)
+    const after = state(35)
+    after.players[0].rotation = { x: 0, y: -Math.SQRT1_2, z: 0, w: -Math.SQRT1_2 }
+    after.players[0].position.x = 0.04
+    after.players[0].paddle = { x: 0.06, y: 0, z: 0 }
+    const pose = replayPose({ before, after, mix: 0.5, sourceTime: 34.5 / HZ })
+    expect(pose.players[0].position.x).toBeCloseTo(0.02)
+    expect(pose.players[0].paddle.x).toBeCloseTo(0.03)
+    expect(pose.players[0].rotation.y).toBeCloseTo(Math.sin(Math.PI / 8))
+    expect(pose.players[0].rotation.w).toBeCloseTo(Math.cos(Math.PI / 8))
+    pose.players[0].paddle.x = 1000
+    pose.score[0] = 20
+    expect(before.players[0].paddle.x).toBe(0)
+    expect(before.score[0]).toBe(0)
+  })
+  it('does not glide across a serve reset, packet gap or change of score', () => {
+    const before = state(34)
+    const scored = state(35)
+    scored.score[0] = 1
+    for (const after of [state(35, 'ready'), scored, state(80)]) {
+      after.ball.position.z = 50
+      expect(replayPose({ before, after, mix: 0.99, sourceTime: 0 })).toEqual(before)
+      expect(replayPose({ before, after, mix: 1, sourceTime: 0 })).toEqual(after)
+    }
+  })
+})
+
+it('resolves one distinct blade position per display frame in a fast slow-motion edit', () => {
+  const history = new ReplayBuffer<Snapshot>(2 * HZ, structuredClone)
+  for (let tick = 1; tick <= 2 * HZ; tick++) {
+    const snapshot = state(tick)
+    snapshot.players[0].paddle = { ...zero, z: (tick - HZ) * 0.01 }
+    history.record(tick / HZ, snapshot)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle', speed: 17.33 })!
+  const poses = Array.from({ length: 83 }, (_, i) => clip.frame(clip.impactTime + (i - 41) / 60))
+  expect(new Set(poses.map(p => p.before.players[0].paddle.z)).size).toBe(14)
+  expect(new Set(poses.map(p => p.state.players[0].paddle.z)).size).toBe(83)
 })
