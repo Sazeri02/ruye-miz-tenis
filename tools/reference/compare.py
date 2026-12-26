@@ -14,6 +14,7 @@ from scenario import HZ, OBSERVATIONS
 def read(path, seen):
     run = None
     last_serve = previous = -1
+    prior = None
     with path.open(newline="") as stream:
         for row in csv.DictReader(stream):
             key = int(row["seed"]), int(row["level"])
@@ -27,11 +28,13 @@ def read(path, seen):
             hit = {name: int(row[name]) for name in ("serve_tick", "hit_tick", "side")}
             hit["run"] = run
             serve, tick, side = hit["serve_tick"], hit["hit_tick"], hit["side"]
-            if not (last_serve <= serve < tick and previous < tick and side in (0, 1)):
+            if not (last_serve <= serve < tick and previous <= tick and side in (0, 1)):
                 raise ValueError("Invalid match event order or actor")
             if serve != last_serve and serve <= previous:
                 raise ValueError("Serve boundary crosses an earlier contact")
-            last_serve, previous = serve, tick
+            hit["speed"] = float(row["speed_m_s"])
+            if not 0 <= hit["speed"] < np.inf:
+                raise ValueError("Invalid contact speed")
             for key in ("x0", "z0", "x1", "z1"):
                 x, lo, hi = (
                     float(row[key + suffix]) for suffix in ("", "_min", "_max")
@@ -39,6 +42,16 @@ def read(path, seen):
                 if not -np.inf < lo <= x <= hi < np.inf:
                     raise ValueError("Position outside sampled root excursion")
                 hit[key] = (x, lo, hi)
+            # The native probe resets spans after each paddle event.
+            # Distinct impulses in one tick have identical ending roots.
+            if tick == previous and (
+                prior is None
+                or side != prior["side"]
+                or hit["speed"] == prior["speed"]
+                or any(hit[k] != (prior[k][0],) * 3 for k in ("x0", "z0", "x1", "z1"))
+            ):
+                raise ValueError("Ambiguous same-tick record")
+            last_serve, previous, prior = serve, tick, hit
             yield hit
     if previous < 0:
         raise ValueError("Empty match sample")
@@ -76,7 +89,7 @@ def compare(paths, *, records=None, opening=False, fits=False):
     bounds = live_bounds()
     slack = []
     movement = {key: [] for key in ("x0", "z0", "x1", "z1")}
-    total = repeated_count = 0
+    total = repeated_count = simultaneous = 0
     runs = set()
     best = []
     match_medians = {"x": [], "z": []}
@@ -88,6 +101,7 @@ def compare(paths, *, records=None, opening=False, fits=False):
             total += len(rally)
             repeated = same_side_pairs(rally, "hit_tick")
             repeated_count += len(repeated)
+            simultaneous += sum(a == b for a, b in repeated)
             ambiguous = {t for pair in repeated for t in pair}
             end = len(rally) - len(bounds) + 1
             for start in range(1, min(2, end) if opening else end):
@@ -159,6 +173,7 @@ def compare(paths, *, records=None, opening=False, fits=False):
         },
         "contacts": total,
         "same_side_pairs": repeated_count,
+        "same_tick_pairs": simultaneous,
         "windows": len(slack),
         "shared_offset_matches": slack.count(0),
         "best_expansion_ms": round(min(slack), 4) if slack else None,

@@ -187,6 +187,31 @@ class ExchangeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             compare([p, q, p])
 
+    def test_multiple_native_impulses(self):
+        path = self.trace([(1, 20, 0), (1, 150, 1), (1, 150, 1), (1, 300, 0)])
+        with self.assertRaisesRegex(ValueError, "same-tick"):
+            compare([path])
+        rows = list(csv.reader(path.read_text().splitlines()))
+        second = rows[3]
+        second[5] = "12"
+        second[10:] = [v for x in second[6:10] for v in (x, x)]
+
+        def replay():
+            with path.open("w") as stream:
+                csv.writer(stream).writerows(rows)
+            return compare([path])
+
+        report = replay()
+        self.assertEqual(report["same_tick_pairs"], 1)
+        self.assertEqual(report["contacts"], 4)
+        self.assertEqual(report["alternating_gaps"], 0)
+        for field, value in [(4, "0"), (5, "8"), (13, "2")]:
+            original = second[field]
+            second[field] = value
+            with self.assertRaisesRegex(ValueError, "same-tick"):
+                replay()
+            second[field] = original
+
     def test_bad_order(self):
         for rows in [[(2, 8, 1), (2, 7, 0)], [(2, 8, 1), (5, 10, 0)], []]:
             with self.assertRaises(ValueError):

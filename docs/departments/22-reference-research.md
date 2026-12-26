@@ -692,3 +692,12 @@ frame 73.5. In Chromium, the latter matched all eleven events with
 zero position error and both players remained ready at frame 60.
 Next, rerun the probes after engine integration and check if apparent
 recovery matches native movement between events.
+
+## Alignment test 07 · Preserve native same-tick events
+
+The integrated sampler failed on two paddle events sharing tick 13537.
+Added checks for speed, side, root identity and resets of all movement
+ranges, retaining the raw events but excluding the ambiguous pairs
+from timing. Eleven comparison tests and Ruff passed. All 24 matches
+at 7e3f7e7 now parse with four same-tick pairs. Next, verify integrated
+WASM and presentation for the selected matches.

@@ -130,3 +130,16 @@ the selected contacts, the right athlete showed .474 m lateral hip
 range, .238 m peak retreat and −.022 m net depth change. This is a
 better case for inspecting a step in and recovery than seed 6. Neither
 sequence establishes an exact reconstruction of movement or timing.
+
+## Integrated engine check
+
+The native sources at 7e3f7e7 yielded 9,087 events, 5,611 gaps (105,
+118, 155 ticks at p05, median and p95) and 39 fits in 2,771 windows.
+Thirteen began with side 0. Four of 15 same-side pairs were within
+one tick in the sense of an identical tick index. One example in seed 4
+at level 0 is tick 13537 with reported speeds 6.178 and 11.209 m/s.
+The parser retains both when the speeds differ and the second row has
+zero new excursion at exactly the first row's root positions. Other
+equal-tick records are rejected. As for staggered same-side pairs,
+neither event contributes to a timing gap or four-hit window. Do not
+interpret these as two distinct player stroke gestures.
