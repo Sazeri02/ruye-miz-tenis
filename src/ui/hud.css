@@ -389,3 +389,28 @@
   color: var(--ice);
   text-align: left;
 }
+/* With stats and tournament enabled, a sixth control must remain reachable at SD. */
+@media (max-height: 650px) {
+  .tt-menu[data-page=match] .tt-actions { gap: .4em; }
+  .tt-menu[data-page=match] .tt-body { margin-block: .65em; }
+}
+@media (min-width: 520px) and (max-height: 650px) {
+  .tt-menu[data-page=match][open] {
+    display: grid;
+    width: min(40em, calc(100% - 2 * var(--inset-x)));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.13fr);
+    grid-template-rows: auto auto auto;
+    column-gap: 1.25em;
+    align-content: center;
+    align-items: center;
+  }
+  .tt-menu[data-page=match] .tt-actions { grid-column: 2; grid-row: 1 / 4; }
+}
+@media (min-width: 520px) and (max-height: 380px) {
+  .tt-menu[data-page=match] .tt-actions:has(button:nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6em;
+    font-size: .92em;
+  }
+  .tt-menu[data-page=match] .tt-actions button:last-child:nth-child(5) { grid-column: 1 / -1; }
+}
