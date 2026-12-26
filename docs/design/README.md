@@ -24,3 +24,19 @@ The highest value is the suggested action. These are original coaching heuristic
 They never determine whether a shot lands or change a player's inputs. The native engine
 retains authority over outcomes. Validate the coefficients in play before treating
 the model as representative of human decisions.
+
+## Session API
+
+The app registers `createModule(ctx)` once. A menu or coach can retrieve the same
+instance via `designFor(ctx.root)`. Call `configure(saved, drill)` at the start of a
+block and `configure(saved)` to return to a match. Use `read()` for a detached view
+of settings, opponent targets and practice status. No DOM, renderer or input ownership
+is required. The adapter listens to the ordinary studio event stream.
+
+A playable feed begins when a far serve or stroke bounces on the near half. Evaluate
+the first bounce after the near player's stroke. Use world coordinates in metres
+for the returned target. No visible target is necessary if guidance is off.
+Each block has ten chances. Depth needs seven hits in the deep central zone.
+Touch needs six first bounces within 48 cm of the net. Switch needs five deep
+alternating corners and mirrors the starting side for left-handed players.
+A switch miss still advances the target. These drills test placement only.

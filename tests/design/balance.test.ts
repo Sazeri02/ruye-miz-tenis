@@ -1,6 +1,6 @@
-import test from 'node:test'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { difficulties, opponentTuning, resolveSettings, reviewOpportunity } from '../index.ts'
+import { difficulties, opponentTuning, resolveSettings, reviewOpportunity } from '../../src/design'
 
 test('match defaults suppress live prompts and ignore corrupt preferences', () => {
   for (const raw of [null, 3, undefined, { difficulty: '__proto__', guidance: 'practice', skill: NaN }]) {
@@ -26,13 +26,13 @@ test('shot selection changes with the opportunity and the available margin', () 
   for (const [heightM, setupMs, marginM, expected] of [
     [-0.08, 120, 0.23, 'contain'], [0.01, 225, 0.23, 'drive'],
     [0.18, 350, 0.25, 'finish'], [0.18, 350, 0.13, 'drive'],
-  ]) assert.equal(reviewOpportunity({ heightM, setupMs, marginM }).recommended, expected)
+  ] as const) assert.equal(reviewOpportunity({ heightM, setupMs, marginM }).recommended, expected)
   for (const bad of [NaN, Infinity, -1]) {
     assert.throws(() => reviewOpportunity({ heightM: 0, setupMs: bad, marginM: 0 }), RangeError)
   }
 })
 
-test('more time never increases risk, aggressive choices always cost recovery', t => {
+test('more time never increases risk, aggressive choices always cost recovery', () => {
   const totals = { contain: 0, drive: 0, finish: 0 }
   for (let h = -12; h <= 24; h += 2) for (let m = 0; m <= 32; m += 2) {
     let previous = [1, 1, 1]
@@ -49,6 +49,6 @@ test('more time never increases risk, aggressive choices always cost recovery', 
       })
     }
   }
-  t.diagnostic(JSON.stringify(totals))
+  assert.equal(Object.values(totals).reduce((a, b) => a + b), 14858)
   assert.ok(Object.values(totals).every(n => n > 500))
 })

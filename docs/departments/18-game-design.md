@@ -1,6 +1,6 @@
 # 18 · Game design
 
-Use `node --test src/design/tests/*.test.mjs` with Node 24. Tests exercise the public
+Use `npm test -- tests/design` and `npm run build` after npm ci. Tests exercise the public
 `src/design/index.ts` entry point. The department does not change physics, score or bindings.
 
 ## 1 · Establish tradeoffs
@@ -14,3 +14,16 @@ opportunities selected contain 10,015 times, drive 3,962 and finish 881. Each ex
 the 500-case minimum. Added preparation never raised risk. This grid includes impossible
 or desperate contacts and does not estimate real shot frequency. The baseline had no game
 entry point yet. Next, score bounded practice blocks against engine-reported outcomes.
+
+## 2 · Make the module usable through the studio contract
+
+The first revision (e22478a) lacked the new entry hook. Aligned to 103eb86,
+moved tests to Vitest, and attached a three-drill observer to studio events.
+Ten playable feeds close each block. A let cancels the feed, a net clip stays live,
+and a double bounce counts once. A left-handed player starts on the mirrored corner.
+
+All 11 Vitest tests and the production build passed. A Chromium check on the Vite
+root page dynamically imported the module, used its real DOM root and delivered
+30 scripted on-target returns. Each drill scored 10/10. No page errors. The app
+itself still only shows the startup banner, so this is an adapter check, not a
+live engine run. Next, close the gap between a block result and a coaching plan.
