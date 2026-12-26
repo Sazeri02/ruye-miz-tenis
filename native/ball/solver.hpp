@@ -45,6 +45,12 @@ struct Result {
 
 namespace detail {
 
+inline bool valid(const BallState& b) {
+    return std::isfinite(dot(b.position,b.position))
+        && std::isfinite(dot(b.velocity,b.velocity))
+        && std::isfinite(dot(b.spin,b.spin));
+}
+
 struct Rectangle {
     Vector lo, hi;
 

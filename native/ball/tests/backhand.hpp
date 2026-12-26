@@ -37,7 +37,50 @@ inline double clearance(State start) {
     return at.position.y-netY-radius;
 }
 
+inline bool clears(Annotation a, double z, double h) {
+    auto b = launch(a,1,-1,1,h);
+    b.position.z = z;
+    const auto p = predictFirst(b,120);
+    assert(p.outcome != Outcome::failure);
+    return p.outcome == Outcome::contact && p.first.kind == Impact::Table && p.first.centre.z < 0;
+}
+
+// Local clearance transition only. These launch heights bracket the
+// low threshold of the descending topspin scenario, below an overshoot.
+inline double threshold(Annotation a, double z) {
+    double lo=1.2, hi=1.55;
+    assert(!clears(a,z,lo) && clears(a,z,hi));
+    for (int k=0;k<20;++k) {
+        const double mid=(lo+hi)/2;
+        if (clears(a,z,mid)) hi=mid;
+        else lo=mid;
+    }
+    return hi;
+}
+
+inline void sensitivity() {
+    const double base=threshold(outgoing,1.65);
+    std::printf("Minimum launch height %.7f m\n",base);
+    assert(base>1.3757 && base<1.3759);
+    double previous = 0;
+    for(double dz:{0.,0.03,0.10}) {
+        double lo=2.,hi=0.;
+        for(int sign:{-1,1}) for(int s:{-1,1}) for(int a:{-1,1}) for(int r:{-1,1}) {
+            const double h=threshold({outgoing.speed+s*0.005,outgoing.elevationDegrees+a*0.05,
+                outgoing.rpm+r*0.5},1.65+dz*sign);
+            lo=std::min(lo,h);
+            hi=std::max(hi,h);
+        }
+        assert(lo<base && hi>base && hi-lo>previous);
+        if (dz==0) assert(hi-lo < 0.004);
+        if (dz==0.10) assert(lo<1.40 && hi>1.40);
+        previous = hi-lo;
+        std::printf("Depth perturbation %.2f m: %.7f to %.7f m\n",dz,lo,hi);
+    }
+}
+
 inline void evaluate() {
+    sensitivity();
     int landed = 0;
     double minGap = 1;
     for (int end : {-1,1}) for (int angle : {-1,1}) for (int spin : {-1,1}) {

@@ -191,3 +191,37 @@ GCC, Node and Chromium Wasm agreed. These outcomes depend on assumed
 geometry and do not establish the source angle convention, actual contact
 height or spin axis. Next, examine launch measurement sensitivity near the
 net threshold without assigning false precision to the annotations.
+
+## Cycle 9 · clearance sensitivity
+
+The 0.10 m launch-height grid could not resolve the local net threshold.
+Added `tt::ball::predictFirst(state, horizonTicks)`, which integrates a
+copy and returns a contact with elapsed seconds, no contact before the
+horizon or floor, or numerical failure. The sampler and prediction entry
+points now reject nonfinite states. A bracketed search in 1.20–1.55 m
+for the descending topspin hypothesis found the local launch-height
+threshold for a clean far bounce at 1.3758 m for 1.65 m initial depth.
+
+Tested the corners of a hypothetical last-digit rounding box (±0.005 m/s,
+±0.05° and ±0.5 rpm) and independently changed launch depth.
+
+| Depth perturbation | Sampled lower and upper clearance thresholds |
+| --- | --- |
+| 0 | 1.3742–1.3774 m |
+| ±0.03 m | 1.3625–1.3894 m |
+| ±0.10 m | 1.3358–1.4178 m |
+
+These are sensitivity scenarios, not confidence limits. Geometry dominates
+display rounding in this setup. Source depth and angle convention are
+unresolved. Avoid fitting coefficients from this launch alone.
+GCC, ASan/UBSan and Node Wasm tests passed.
+
+Isolated peer integration used architecture 09a1d75, engine 01166a0,
+controls 0dfea3a, paddle 8a59597, movement 1201df6, AI b71a4e4 and match
+5fd4213. Native tests completed 16 matches, 48 games and 551 points over
+355,146 ticks. The 2,400-tick native/Wasm trace had 25 events, three points
+and zero peak difference. All 801 out-of-order replay packets agreed.
+Desktop and mobile Chromium entry tests passed. A real Space press started
+a serve at tick 161, followed by contacts at 256, 285, 408, 467, 545, 596
+and 660 and one point at 660. Next, check integration convergence and
+energy conservation across realistic spin and speed ranges.

@@ -140,11 +140,18 @@ void transaction() {
     stream = {};
     s.ball.spin.y = std::numeric_limits<double>::quiet_NaN();
     assert(!step(s,stream) && !stream.count);
+    assert(predictFirst(s.ball,1).outcome == Outcome::failure);
+    Trajectory invalid(s.ball,1);
+    State output{};
+    assert(!invalid.sample(0,output) && output.position.y == 0);
 }
 
 void sampleTimes() {
     State b{{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
     Trajectory sparse(b,75), dense(b,75);
+    const auto p = predictFirst(b,75);
+    assert(p.outcome == Outcome::contact && p.first.kind == Impact::Table);
+    assert(predictFirst(b,59).outcome == Outcome::horizon);
     double worst = 0;
     int crossings = 0;
     for (unsigned tick=0; tick<75; ++tick) {
@@ -154,6 +161,7 @@ void sampleTimes() {
         if (r.count) {
             auto hit = r.contacts[0];
             auto seconds = tick*tt::Dt+hit.seconds;
+            assert(seconds == p.first.seconds);
             assert(dense.sample(seconds,observed));
             worst = std::max(worst,norm(observed.position-hit.centre));
             assert(norm(observed.velocity-hit.outgoing)<1e-8);
