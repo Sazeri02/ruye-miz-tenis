@@ -352,9 +352,10 @@ After the match, first check for unanswered winning deliveries in both
 bands together, then individually. Next check for the losing server
 repeatedly losing before landing the third shot on a playable reply.
 Each pattern requires at least eight wins for the match winner and at
-least 80% of deliveries in the relevant sample. Exclude these wins
-and check whether the remaining lead exceeds 1.96 times the square
-root of the remaining point count with at least 20 points left.
+least 80% of deliveries in the relevant sample. For unanswered serves
+exclude opening wins and require the remaining lead to exceed 1.96
+times the square root of at least 20 remaining points. For a third-ball
+weakness use the opposite service role as described below.
 If evidence elsewhere is insufficient, show `serviceAdvice.cue` for
 unanswered serves or `thirdBallAdvice.cue` for a follow-up weakness
 and break rematch pooling. Keep the official outcome unchanged.
@@ -530,9 +531,9 @@ player always loses their service point on the third ball.
 
 When both concentrated opening patterns occur, subtract both sets of
 winning points together before testing for a wider advantage. The points
-come from different servers. For a third-ball weakness alone, a short
-match can leave fewer than 20 other points. Allow a suggestion if the
-opposite service role has at least 16 points with a margin above 2.576
+come from different servers. For a third-ball weakness alone, apply the
+same rule to short and long matches. Allow a suggestion if the opposite
+service role has at least 16 points with a margin above 2.576
 times the square root of the count. A lower option uses the player's
 deficit on receive. A higher option counts only service wins after a
 legal reply and third ball against all points served. Both require the

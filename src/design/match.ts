@@ -130,10 +130,10 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     // both the official result and this match's points to support the change.
     const serviceAdvice = complete ? openings.read(wonMatch ? 0 : 1, played, winsTotal) : null
     const followUpIssue = complete && !serviceAdvice
-      ? openings.thirdBallAdvice(wonMatch ? 0 : 1, played, winsTotal) : null
-    // A 3–0 result may leave fewer than 20 points after removing a service
-    // pattern. Require a strong margin in the other role. For promotion,
-    // count only wins after a legal third ball against all serves.
+      ? openings.thirdBallAdvice(wonMatch ? 0 : 1) : null
+    // Use the same margin for short and long matches. A service weakness
+    // cannot support a change without evidence in the opposite role.
+    // For promotion, count only legal third-ball wins against all serves.
     const otherRole = wonMatch ? served : received
     const margin = wonMatch ? 2 * rallyWinsOnServe - served : received - 2 * receivedWins
     const corroborated = otherRole >= 16 && margin > confidenceZ * Math.sqrt(otherRole) &&

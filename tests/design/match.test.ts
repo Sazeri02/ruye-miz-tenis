@@ -576,3 +576,14 @@ test('explain a pooled step with its own sample without changing the active leve
   send('serve', 0)
   expect(read().difficultyReview).toBeNull()
 })
+
+test('a twentieth receive cannot turn a weaker deficit into stronger evidence', () => {
+  for (const [points, wins] of [[18, 4], [19, 4], [20, 5], [21, 5]]) {
+    const report = serviceCollapse(points, wins)
+    expect(report.suggestedDifficulty).toBeNull()
+    expect(report.thirdBallAdvice?.server).toBe(0)
+  }
+  const strong = serviceCollapse(20, 4)
+  expect(strong.suggestedDifficulty).toBe('club')
+  expect(strong.difficultyReview).toMatchObject({ basis: 'receive', played: 20, wins: 4 })
+})

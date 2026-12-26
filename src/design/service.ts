@@ -117,12 +117,12 @@ export function createOpeningReview() {
     return row.thirdBallLosses >= Math.max(8, deliveries * 0.8) ? row.thirdBallLosses : 0
   }
 
-  function thirdBallAdvice(winner: Side, played: number, nearWins: number) {
+  function thirdBallAdvice(winner: Side) {
     const server: Side = winner === 0 ? 1 : 0
     const row = sides[server]
     const { thirdBallLosses } = row
     const deliveries = row.close.played + row.beyond.played
-    if (!concentratedThirdBalls(server) || supportedElsewhere(winner, played, nearWins, thirdBallLosses)) return null
+    if (!concentratedThirdBalls(server)) return null
     const losses = { ...row.losses }
     const cause = (Object.keys(losses) as ThirdBallLoss[]).find(kind => losses[kind] * 2 > thirdBallLosses) ?? null
     const cue = server === 1

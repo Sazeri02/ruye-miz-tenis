@@ -844,3 +844,7 @@ The old service sweep played isolated command packets with no preparation frames
 ## Difficulty 10 · Separate hold duration
 
 The continuous and replay fixtures differed in hold time and preparation at once. Add a matched-duration command, assert physical release equality and compare every match record. With 14 ticks the two 80-match runs matched byte for byte at 377 wins in 3,017 points. Against the 60 ms replay 57 summaries and seven level prompts differed. One comparison withheld an option at 4/18 while granting it at 5/20. Next assess the discontinuity across 19 and 20 observations without changing the full-match confidence standard.
+
+## Difficulty 11 · Consistent evidence across match lengths
+
+A twentieth receive changed the rule even though performance had improved from 4/18 to 5/20. Apply the same 2.576 margin to the opposite role for all third-ball recommendations. The boundary regression now passes. All 151 design tests passed. At balanced receive the controlled trials went from 4 and 14 suggestions to 0 and 4 per 1,024. Severe deficits still yielded 729 and 745. All 288 native review rows stayed unchanged. The 80-match replays offered 71 lower options for 60 ms and 74 for 14 ticks without any higher. Next validate the release and recheck browser behavior before synchronization.
