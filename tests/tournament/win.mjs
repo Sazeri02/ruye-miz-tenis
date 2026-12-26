@@ -28,7 +28,10 @@ try {
     await page.keyboard.press('Escape')
     await button('Tournament').click()
   }
-  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1)))
+  const long = process.argv.includes('--long')
+  // This edition produced a full five games including deuce on the
+  // integrated release. Only the reset seed is selected, never a score.
+  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1) + (long ? 74 : 0)))
   await page.goto(server.resolvedUrls.local[0])
   await menu()
   await button('Start circuit').click()
@@ -62,13 +65,25 @@ try {
       write.call(this, key, bytes)
     }
   })
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async long => {
+    if (long) {
+      const { driver } = await import('/tests/qa/intent.mjs')
+      const { PlayerInput } = await import('/src/controls/input.ts')
+      const { commandFor } = await import('/src/controls/commands.ts')
+      window.localOpponent = { command: driver(window.lastReset % 8, PlayerInput, commandFor) }
+      return window.finishFixture()
+    }
     const { createModule } = await import('/src/ai/index.ts')
     const { default: init } = await import('/wasm/studio.mjs')
     const ai = window.localOpponent = createModule({})
     ai.bind(await init(), 87321, 'elite', 0)
     return window.finishFixture()
-  })
+  }, long)
+  if (long) {
+    console.log('Gamepad fixture', abandoned.seed, result)
+    assert.equal(result.card.length, 5)
+    assert.ok(result.card.some(([a, b]) => Math.min(a, b) >= 10))
+  }
   assert.equal(result.side, 0)
   assert.equal(result.games[0], 3)
   await page.getByRole('dialog', { name: /^You wins?$/ }).waitFor()

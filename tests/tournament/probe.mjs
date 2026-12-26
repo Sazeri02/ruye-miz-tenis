@@ -30,7 +30,7 @@ export const probe = {
             },
             event(e, s) {
               if (e.kind === 'game') card.push([...s.score])
-              if (e.kind === until) decision = { side: e.side, games: s.games, points: s.score, card }
+              if (e.kind === until) decision = { tick: s.tick, side: e.side, games: s.games, points: s.score, card }
             },
           }
           modules.push(driver)
