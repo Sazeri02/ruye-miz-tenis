@@ -239,7 +239,11 @@ export class PlayerRig {
     const room = fold * fold * (3 - 2 * fold)
     // Preserve the hip hinge during a retreat. In the observed wide
     // exchanges a planted, low stance precedes the next return.
-    const lean = 0.09 * depth - 0.34 - 0.13 * load - action.compression * 1.4 + 0.245 * relax
+    // Hold the forward hinge through the end of the drive so the
+    // retracting blade does not pull the chest back in a single frame.
+    const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
+    const hinge = 0.124 * action.forward * uncoil * uncoil * (3 - 2 * uncoil)
+    const lean = 0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),

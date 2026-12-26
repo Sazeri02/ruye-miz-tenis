@@ -261,7 +261,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     console.info({ peakLoad, peakReturn, grip })
     expect(hit).toBe(true)
     expect(peakLoad).toBeLessThan(2.5)
-    expect(peakReturn).toBeLessThan(4)
+    expect(peakReturn).toBeLessThan(2.2)
     expect(grip).toBeLessThan(1e-5)
     expect(rig.motion.forward).toBe(0)
     animation.dispose!()
