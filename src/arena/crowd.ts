@@ -1,3 +1,4 @@
+import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
@@ -64,11 +65,11 @@ export function head() {
     if (row === 4 && u === 0) relief = 0.06
     if (row === 4 && u === 2) {
       relief = -0.009
-      tone = 0.325
+      tone = 0.82
     }
     if (row === 5 && u === 2) {
       relief = 0.01
-      tone = 0.48
+      tone = 0.875
     }
     if (row === 2 && u <= 1) {
       tone = 0.805
@@ -80,14 +81,16 @@ export function head() {
     colors.set([tone, row === 2 && u <= 1 ? tone * 0.849 : tone, tone], i * 3)
   }
   mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  mesh.computeVertexNormals()
-  return mesh
+  return faceDetails(mesh, false)
 }
 // At match distance, spend the same 20 triangles as the original
 // icosahedron on two rings at the cheek and brow. Include a tapered chin,
 // a forehead and a neck-facing lower pole. Smooth normals remove facets.
 export function galleryHead() {
-  return roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.51, 0.5, 0], [0.5, -0.02])
+  return faceDetails(
+    roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.51, 0.5, 0], [0.5, -0.02]),
+    true,
+  )
 }
 
 // Both pivots stay at ±0.5. The domes extend a little past them so the
@@ -241,7 +244,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         )
         p.solid(
           'gallery',
-          'fabric',
+          'face',
           face,
           [chinX, crest - 0.018, chinZ + 0.014],
           [0.182 + 0.014 * Math.cos(x * 5), 0.257, 0.211],

@@ -91,3 +91,9 @@ The 95th percentile of display luma in the broadside audience region x = [240,57
 Close crowd views showed flat shoulder caps, separate elbow balls and squared-off sleeve transitions. Replaced the capped straight sleeves with domed tapered profiles that extend past each fixed pivot, removed the extra spheres and adjusted shoulder and wrist placement. Inspected applause and combined broadside. In the compact path, arms start further inside each torso. A manifold test checks all 30 edges on a limb and both end normals.
 
 Typecheck and 16 tests passed. Total broadside geometry fell from 249,262 to 239,462 triangles, saving 9,800. Visible geometry fell from 64,978 to 62,478, all five #cuts comparisons matched, and #clap used 29,816 triangles. Faces still read as soft patches on the close camera. Next, spend part of the freed budget on facial contours.
+
+## Graphite 06 · Faces at match distance
+
+The previous close check showed featureless rear faces. Integrated shallow geometry for eyes, brows and lips on the front models and smaller eyes and lips on the compact models. Each vertex samples local skin depth at build time, so the existing neck poses and culling apply to all facial geometry. Inspected #rest and the combined compact view. These remain stylized foreground close-ups. At close range, some eyebrows look darker or less symmetric than intended.
+
+Typecheck and 16 tests passed. #cuts matched across all five views, with 63,962 visible of 247,280 triangles on broadside and 38 calls. The close #rest view now uses 30,646 triangles. Next, soften the eyes and address repeated hairlines.
