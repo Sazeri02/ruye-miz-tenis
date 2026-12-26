@@ -5,10 +5,11 @@
 int main() {
   using namespace tt;
   using biomech::Support;
+  for (int side = 0; side < 2; ++side)
   for (int split = 0; split <= 1; ++split) {
     for (int scenario = 0; scenario < 5; ++scenario) {
       PlayerState player{};
-      player.position = {0, 0, 2.15};
+      player.position = {0, 0, side == 0 ? 2.15 : -2.15};
       biomech::Motion motion{};
       for (int tick = 0; tick <= 960; ++tick) {
         InputCommand command{};
@@ -24,12 +25,14 @@ int main() {
             break;
         }
         const auto old = motion.support;
-        if (tick) biomech::step(motion, player, 0, command, split && phase == 1);
+        if (side) command.moveZ *= -1;
+        if (tick) biomech::step(motion, player, side, command, split && phase == 1);
         const bool alternating = (old == Support::left && motion.support == Support::right)
                               || (old == Support::right && motion.support == Support::left);
         const bool plant = old == Support::flight && motion.support == Support::both;
-        std::printf("%d,%d,%d,%.16g,%.16g,%d\n", split, scenario, tick,
-                    player.position.x, player.position.z, plant ? 2 : alternating ? 1 : 0);
+        std::printf("%d,%d,%d,%.16g,%.16g,%d,%d,%.12g\n", split, scenario, tick,
+                    player.position.x, player.position.z, plant ? 2 : alternating ? 1 : 0, side,
+                    (side == 0 ? 1 : -1) * (motion.support == Support::left ? -1 : 1) * motion.stanceWidth / 2);
       }
     }
   }
