@@ -259,3 +259,9 @@ The full arena rerun of pass 3 on a079f7d passed as well. Both 1060×760 and 360
 A season's earned points and the points still counting toward rank diverge at rollover. Added seasonReport, sharing the tally used when archiving the final event. Match and game totals include the current appearance as soon as it is recorded. Only completed events add to the season score.
 
 52 tests passed. A second-season semifinal exit earned 20 season points while 900 counted for rank. The prior 960-point season remained intact. The native browser fixture compared each of its 24 results with the running season report, including all 78 games, then checked that the season closed and the new total was zero. Next, make the archive available from Record.
+
+### Standings pass 5
+
+Record did not show the past seasons already preserved by the career. Added Season records with current and archived matches, games, titles, points, starting and closing rank and all completed event finishes. The arrow controls retain focus when reaching either end of the archive.
+
+Type checking and all 52 career tests passed. Restored a synthetic 24–0 season followed by a single first-round loss. `node tests/career/season.mjs` switched between 960 and 10 season points, confirming the archived game count of 72–24 and all eight titles. Inspected 1060×760 and 360×640, including the shared paused-desk route on ded20ee with UI 4df6234. The last stop was below the phone viewport and had no directional focus target. Next, make each archived match reachable without a pointer, show the score and compare last season.

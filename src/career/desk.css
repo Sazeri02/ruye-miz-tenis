@@ -154,3 +154,12 @@
 }
 .tt-career .history .breakdown strong { font-size:16px }
 .tt-career .history .breakdown p { margin:5px 0 0 }
+.tt-career .season-panel { margin:10px 0 20px }
+.tt-career .season-toggle { display:flex;justify-content:space-between;text-transform:none;font-weight:650 }
+.tt-career .season-toggle::after { content:'+';color:#c3f75a }
+.tt-career .season-toggle[aria-expanded=true]::after { content:'−' }
+.tt-career .season-panel [hidden] { display:none }
+.tt-career .season-content { padding-block:4px 12px;border-bottom:1px solid #49617b }
+.tt-career .season-content .caption { margin-top:6px }
+.tt-career .season-content .skills strong { font-size:20px }
+.tt-career .season-content .meta { flex-wrap:wrap }
