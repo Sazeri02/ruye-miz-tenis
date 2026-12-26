@@ -16,8 +16,16 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install()
   await page.addInitScript(() => {
+    const terminate = Worker.prototype.terminate
+    const tables = new Set()
+    window.tableCount = () => tables.size
+    Worker.prototype.terminate = function () {
+      tables.delete(this)
+      terminate.call(this)
+    }
     const send = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (data, ...rest) {
+      if (data?.check && data.wasmUrl) tables.add(this)
       if (data?.check && data.wasmUrl && !window.dropped) {
         window.dropped = true
         return
@@ -39,6 +47,11 @@ try {
   await button('Retry').click()
   await button('Start circuit').waitFor()
   assert.ok(await empty())
+  assert.equal(await page.evaluate(() => window.tableCount()), 1)
+  await button('Back').click()
+  await page.clock.fastForward(30_001)
+  assert.equal(await page.evaluate(() => window.tableCount()), 0)
+  await button('Tournament').click()
   await button('Start circuit').click()
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1')).events), [[]])

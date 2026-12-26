@@ -202,14 +202,30 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (hostError) throw new Error('Check tournament host before launching')
   }
 
+  // Previewing a draw does not enter it. Back may leave a verified worker
+  // attached to the exhibition for an entire play session.
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  function releaseTables() {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
+    worker?.release()
+    second?.release()
+    verified = !worker
+  }
+
   function reserve() {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
     const operation = pending = new AbortController()
     preparing.set(observer!, operation)
     return operation
   }
 
   function release(operation: AbortController) {
-    if (pending === operation) pending = null
+    if (pending === operation) {
+      pending = null
+      if (worker && !disposed) idleTimer = setTimeout(releaseTables, 30_000)
+    }
     if (preparing.get(observer!) === operation) preparing.delete(observer!)
   }
 
@@ -309,9 +325,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (ownsMatch && !observer?.activeMatchId) actions.setPaused(true)
     }
     active = null
-    worker?.release()
-    second?.release()
-    verified = !worker
+    releaseTables()
     notify()
   }
 
