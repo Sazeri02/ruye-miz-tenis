@@ -3,6 +3,13 @@ import { fitCourt } from './framing'
 
 export interface Presenter extends StudioModule {
   present?(): void
+  stats?(): { tier: string; accumulated?: number }
+}
+
+/** Zero samples means the renderer used its single-pass fallback. */
+export function stillComplete(render?: Presenter) {
+  const samples = render?.stats?.().accumulated ?? 0
+  return samples === 0 || samples >= 8
 }
 
 export function display(ctx: StudioContext, modules: StudioModule[], render?: Presenter, directed = false) {

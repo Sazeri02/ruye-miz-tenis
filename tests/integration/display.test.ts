@@ -67,3 +67,12 @@ test('coalesces orientation bursts while the GPU is busy and resizes before fram
     vi.unstubAllGlobals()
   }
 })
+
+test('a paused still settles after the last renderer sample or a single fallback frame', async () => {
+  const { stillComplete } = await import('../../src/app/display')
+  expect(stillComplete()).toBe(true)
+  for (let accumulated = 0; accumulated <= 8; ++accumulated) {
+    expect(stillComplete({ stats: () => ({ tier: 'high', accumulated }) }))
+      .toBe(accumulated === 0 || accumulated === 8)
+  }
+})

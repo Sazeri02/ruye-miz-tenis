@@ -6,7 +6,7 @@ import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
-import { display, type Presenter } from './display'
+import { display, stillComplete, type Presenter } from './display'
 import { paddles } from './paddles'
 import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
@@ -42,12 +42,17 @@ async function boot() {
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
   const tournament = factories['../tournament/index.ts']
+  let settled = false
   const actions = {
     setPaused(paused: boolean) {
+      settled = false
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
-    restart(seed?: number) { loop.restart(restartSeed(tournament, root, seed)) }
+    restart(seed?: number) {
+      settled = false
+      loop.restart(restartSeed(tournament, root, seed))
+    }
   }
   let raf = 0
   const controller = new AbortController()
@@ -110,14 +115,18 @@ async function boot() {
     }
     function draw(now: number) {
       try {
-        // Keep polling career navigation on every frame. The untouched desk
-        // background only needs a new draw after mounting, resize or recovery.
-        const hold = desk?.open && canvas.dataset.paused === 'true' &&
-          canvas.dataset.presented !== undefined && !screen.invalidated
+        // Poll input and menus even when the paused court needs no GPU work.
+        const paused = canvas.dataset.paused === 'true'
+        const hold = paused && settled && !screen.invalidated
         const ready = !hold && pacer.ready()
         if (ready) screen.resize()
         const result = loop.advance(now)
         if (ready && pacer.present(present)) {
+          // A controller can open a menu inside advance(). Submit the first
+          // zero-delta frame before holding a still. High quality needs a
+          // complete accumulation sequence when the renderer supports it.
+          settled = paused && canvas.dataset.paused === 'true' &&
+            (!!desk?.open || stillComplete(presenter))
           canvas.dataset.presented = String(result.tick)
           if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
         }
