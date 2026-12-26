@@ -404,3 +404,13 @@ clean controls. At tick 384 temporarily shortening only the X span of the
 arena underfloor cleared the image. Resetting it reproduced the original
 defect byte for byte. No runtime code was changed. Next, rerun with the
 current integrated renderer and exact engine and opponent candidates.
+
+## Service study 01 · Establish the current candidate
+
+On 0b0176b with engine a7753ba and opponent 32eb579 the camera angle
+caused the framing detector to reject all ten diagonal captures. Revised
+the taper check and added an off-axis negative control. Seven screen
+tests pass. Table width measured 31.52–27.02% and the earlier triangle
+was absent. Entry and parity passed. The first J return landed on the
+hitter's side at 505 after a physical hit at 442. Next, separate service
+quality, opponent contact and legal return placement.

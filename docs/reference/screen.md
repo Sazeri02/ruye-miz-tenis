@@ -20,7 +20,7 @@ width. `top` and `bottom` use fractions of viewport height from the top.
 
 Both sides must taper toward the far edge. `far_width` estimates that
 edge separately. The default acceptance window allows 0.8–16% inward
-shift on either side, differing by no more than four percentage points.
+shift on either side, differing by no more than 5.5 percentage points.
 These are detector limits for the game's sideline camera. A valid overhead
 or heavily offset view can fail this check.
 
@@ -138,3 +138,27 @@ bad instances during isolation. It did not flag the seven other samples
 or the two temporary clean controls. Use this only for the blue court
 on this route. A different palette, shadow or camera can invalidate it.
 The tabletop can still have the right dimensions during this defect.
+
+## Integrated candidate check
+
+On 0b0176b with engine a7753ba and opponent 32eb579, the slightly angled
+sideline view exceeded the previous four-point taper difference limit.
+The observed difference was roughly 4.1–4.3 percentage points. The new
+5.5-point limit admits it and still rejects the more skewed control.
+At 960 × 540, the ready edge measured 31.55% with vertical bounds
+53.0–66.9%. Projecting the authored near corners gave 31.50%.
+The 390 × 844 portrait view switched to the down-table camera as intended.
+
+The ten 800 × 450 low-quality diagonal captures went from 31.52% to
+27.02%. The earlier triangle did not appear in this sample. The new
+camera angle and renderer changed together. This does not establish a
+fix at the earlier exact pose. Native and WASM parity ran 2,400 ticks
+with 24 events, three points and zero peak difference. The same base
+without the engine and opponent produced zero events.
+
+The keyboard drive route served at 124, received at 335 and made a third
+contact at 442. That shot landed on the hitter's side at 505. Across 24
+seeded matches with this build, 6,273 paddle contacts yielded 2,517
+post-service gaps with median 112 ticks (467 ms). The best of 299
+four-contact windows still required 47.92 ms of symmetric expansion
+to include the reviewed phase intervals.

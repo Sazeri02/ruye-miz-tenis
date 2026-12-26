@@ -53,7 +53,7 @@ def bounds(image, paint, x, y, width, height):
     shrink = [(far_left - near_left) / width, (near_right - far_right) / width]
     if (
         not all(0.008 < value < 0.16 for value in shrink)
-        or abs(shrink[0] - shrink[1]) > 0.04
+        or abs(shrink[0] - shrink[1]) > 0.055
     ):
         return None
     return near_left, near_right, y0 + top, y0 + bottom, far_right - far_left

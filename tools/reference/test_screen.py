@@ -24,6 +24,18 @@ def pattern():
 
 
 class ScreenTest(unittest.TestCase):
+    def test_off_axis_sideline(self):
+        im = np.zeros_like(pattern())
+
+        def draw(offset):
+            im.fill(0)
+            corners = [[220, 240], [420, 244], [415, 194], [220 + offset, 190]]
+            cv2.fillConvexPoly(im, np.int32(corners), (170, 99, 23))
+            return measure(im)
+
+        self.assertAlmostEqual(draw(14)["width"], 201 / 640, delta=2 / 640)
+        self.assertEqual(draw(27)["status"], "missing")
+
     def test_floor_wedge(self):
         im = pattern()
         self.assertFalse(floor_wedge(im))
