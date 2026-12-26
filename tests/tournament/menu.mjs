@@ -238,6 +238,19 @@ try {
       assert.ok(scoresSeen.size >= 2)
     }
   }
+  if (process.argv.includes('--partial')) {
+    // Fault injection on the calibration build only. Do not synthesize points.
+    const retry = await page.evaluate(async () => {
+      const { tournamentModule } = await import('/src/tournament/index.ts')
+      const observer = tournamentModule(document.getElementById('app'))
+      observer.event({ kind: 'game', side: 0, tick: 12 }, { tick: 11 })
+      await Promise.resolve()
+      const state = [window.session.phase, window.session.matchError,
+        document.querySelector('canvas').dataset.paused, window.session.tour.current.results.length]
+      return [...state, (await window.session.resume()).id]
+    })
+    assert.deepEqual(retry, ['interrupted', 'Invalid scoring tick', 'true', 0, opening.id])
+  }
   const conflict = await page.evaluate(async () => {
     const { openTournament } = await import('/src/tournament/index.ts')
     window.session.leave()

@@ -18,7 +18,7 @@ export function launchTournament(
 
 function launch(
   root: HTMLElement, actions: TournamentActions, tour: Tour, onRecorded?: () => void,
-  operation?: AbortSignal, onInterrupted?: () => void,
+  operation?: AbortSignal, onInterrupted?: (reason: string | null) => void,
 ) {
   const observer = tournamentModule(root)
   return beginAppearance(root, tour, (match, binding) => {
@@ -29,7 +29,10 @@ function launch(
       operation?.removeEventListener('abort', cancel)
       // On settlement the observer calls onRecorded synchronously after aborting.
       // Wait for it to distinguish a result from an interrupted stream.
-      if (!operation?.aborted && onInterrupted) queueMicrotask(onInterrupted)
+      if (!operation?.aborted && onInterrupted) {
+        const reason = observer?.error ?? null
+        queueMicrotask(() => onInterrupted(reason))
+      }
     }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
     actions.restart(match.engineSeed)
@@ -77,6 +80,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
   let active: PlayerMatch | null = null
+  let matchError: string | null = null
   let playing: AbortController | null = null
   let disposed = false
   let pending: AbortController | null = null
@@ -134,13 +138,16 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         playing = null
         active = null
         try { checkpoint() } finally { notify() }
-      }, operation.signal, () => {
+      }, operation.signal, reason => {
         if (playing !== operation) return
         active = null
         playing = null
+        matchError = reason
+        if (reason && !observer?.activeMatchId) actions.setPaused(true)
         notify()
       })
       operation.signal.throwIfAborted()
+      matchError = null
       playing = operation
       active = request
       return request
@@ -180,6 +187,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (saveError) return 'blocked'
       if (pending) return 'preparing'
       if (active) return 'playing'
+      if (matchError) return 'interrupted'
       if (!tour) return 'empty'
       if (tour.complete) return 'complete'
       return tour.current.champion ? 'results' : 'ready'
@@ -201,6 +209,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         notify()
       }
     },
+    get matchError() { return matchError },
     get saveError() { return saveError },
     retrySave() {
       live()

@@ -279,3 +279,21 @@ test('disposing the registered observer aborts a table job before any stale resu
   expect(session.tour!.current.results).toHaveLength(0)
   expect(calls).toEqual([])
 })
+
+test('a rejected scoring stream pauses the orphaned court and offers the same fixture', async () => {
+  const { root, observer, actions, calls } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage })
+  const fixture = await session.start('Hana', spec.startsAt)
+  const saved = session.tour!.save()
+  // A game awarded at the wrong simulation tick must never settle the bracket.
+  observer.event!({ kind: 'game', side: 0, tick: 112 } as never, { tick: 111 } as never)
+  await Promise.resolve()
+  expect(calls).toEqual(['reset', 'resume', 'pause'])
+  expect(session.matchError).toBe('Invalid scoring tick')
+  expect(session.phase).toBe('interrupted')
+  expect(session.tour!.save()).toBe(saved)
+  expect(await session.resume()).toEqual(fixture)
+  expect(session.matchError).toBeNull()
+  expect(session.phase).toBe('playing')
+})
