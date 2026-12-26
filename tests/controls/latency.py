@@ -197,7 +197,9 @@ with sync_playwright() as pw:
     if fixture:
         p.goto(f"http://127.0.0.1:{int(fixture)}/tests/controls/fixture.html")
         drive = p.get_by_role("button", name="Drive").bounding_box()
-        p.evaluate("""() => {
+        p.evaluate("""async () => {
+          const {inspectControls} = await import('/tests/controls/fixture.ts')
+          window.inspectControls = inspectControls
           window.dispatches = []
           addEventListener('pointerup', e => {
             if (e.isTrusted) dispatches.push(performance.now() - e.timeStamp)
@@ -205,10 +207,21 @@ with sync_playwright() as pw:
         }""")
         for i in range(10):
             p.touchscreen.tap(drive["x"] + drive["width"]/2, drive["y"] + drive["height"]/2)
-            p.wait_for_function("n => dispatches.length === n", arg=i + 1)
-        p.wait_for_function("() => new Promise(resolve => requestAnimationFrame(() => resolve(true)))")
+            p.wait_for_function("""n => {
+              const {delivered, expired, superseded} = inspectControls()
+              return delivered + expired + superseded >= n
+            }""", arg=i+1, timeout=3000)
+            result = p.evaluate("inspectControls()")
+            assert result["count"] == result["delivered"] and not result["superseded"], result
+            assert result["delivered"] + result["expired"] == i + 1, result
+            timing = result["timing"]
+            assert timing["source"] == "touch" and timing["shot"] == "drive", result
+            expired = timing["dispatchMs"] + timing["pollMs"] > timing["budgetMs"]
+            assert expired == (timing["outcome"] == "expired"), result
+            if expired:
+                print("fixture late tap", timing)
         delays = p.evaluate("dispatches")
-        count = p.locator("output").inner_text()
-        print("fixture touch", count, "median dispatch ms", round(median(delays), 1))
+        print("fixture touch delivered", result["delivered"], "expired", result["expired"],
+              "median dispatch ms", round(median(delays), 1))
         assert len(delays) == 10 and not errors, errors
     browser.close()

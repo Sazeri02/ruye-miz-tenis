@@ -22,6 +22,16 @@ Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerat
 During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
 With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
 
+## Diagnosing late input
+
+Use `readInputTiming(canvas)` from `src/controls` inside the app to read the most recent stroke evaluated at a simulation poll. The result is null before the first stroke or after disposal. A delivered stroke means the command was accepted at input sampling. The solver decides when and whether contact occurs. Cancelled, superseded and phase-ineligible commands do not replace this reading. Use `control.metrics()` for aggregate counts. No telemetry is sent.
+
+- `dispatchMs` runs from the DOM timestamp or available controller sample to the device adapter. When the controller provides no reliable timestamp its first observation supplies the start time.
+- `pollMs` measures the remaining wait until sampling. Neither duration includes the simulation step or time until display.
+- `budgetMs` is the applied deadline. The sum of dispatch and poll age determines expiry.
+- `CONTROLS_PORT=4199 python tests/controls/latency.py` observes trusted input through the release ABI with local preview on port 4199. Optionally set `CONTROLS_FIXTURE_PORT=5173` with a Vite development server on 5173 for a separate touch control sample. Use `CONTROLS_DEV=1 CONTROLS_PORT=5173` to compare the module's own results against the ABI on that development server.
+- `CONTROLS_PORT=4199 python tests/controls/clocks.py` injects synthetic clock domains for compatibility. Keep this separate from latency tests.
+
 ## Verification
 
 Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. Controller tests use synthetic readings. Physical controller latency remains unmeasured.
@@ -259,3 +269,7 @@ The synthetic clock regression CONTROLS_PORT=4599 python tests/controls/clocks.p
 Long tasks alone cannot attribute software delays to rendering code. The probe now separately intersects long animation frames, their reported requestAnimationFrame scripts and long tasks with the dispatch interval. Set CONTROLS_FIXTURE_PORT=5174 to finish the actual release test with the same touch path on a Vite fixture without WebGL.
 
 On the 676cafb release eight of eight rally taps expired, with a median 523.5 ms dispatch wait and 0.8 ms subsequent poll wait. Of 4,737.4 total ms spent in dispatch, 4,661.3 ms overlapped long tasks but just 64.2 ms overlapped reported long animation frames, with no measured animation callback overlap. Six of eight keyboard rally releases reached Wasm. The fixture recorded nine of ten strokes at a median dispatch of 26.7 ms. These browser entries are partial and do not prove where the delay originated. Next isolate the missing fixture event and distinguish a time budget expiry from an event dropped before reaching the handler.
+
+### Iteration 50 · Browser timing, cycle 7
+
+In four fixture runs 118/120 taps reached the displayed count. Two dispatch plus poll waits totalled 94 and 75.6 ms, over the 75 ms deadline. Some earlier DOM reads had also raced valid pending strokes. The probe now waits on the fixture's actual delivered, expired and superseded counts, matches every individual deadline decision and verifies the UI count against deliveries. The follow-up fixture accounted for all ten taps, all delivered, with median dispatch 14.4 ms. On the release seven of seven touch returns expired, while eight of ten keyboard returns reached Wasm. The type check and 89 controls tests passed. Added reproduction instructions and measurement boundaries. Next remove synchronous layout from tap-mode activation and measure adapter receipt before gesture handling.
