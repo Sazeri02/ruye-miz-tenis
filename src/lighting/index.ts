@@ -65,7 +65,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   key.shadow.normalBias = 0.003
   // Keep the broad floor component in the contact pass. A concentrated
   // depth silhouette alone gives the banks a hard point-source edge.
-  key.shadow.intensity = 0.56
+  key.shadow.intensity = 0.30
   // Warm return from the matte boards fills the shadowed half of faces
   // without changing upward-facing paint. Mix the same absolute contribution
   // into the fallback, which also replaces the overhead probe.
@@ -105,7 +105,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     key.shadow.map = null
     const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
     key.shadow.mapSize.set(size, size)
-    key.shadow.radius = 2.1 * size / 1024
+    key.shadow.radius = 3.35 * size / 1024
     renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
     contacts.setMapped(key.castShadow)
 
