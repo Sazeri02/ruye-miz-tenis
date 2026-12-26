@@ -29,6 +29,7 @@ it.runIf(process.env.AUDIO_NATIVE === '1')('agrees with the native contact ticks
       const id = [side, split, scenario, tick].join('/')
       if (event === 1 && sound) {
         expect(Math.sign(sound.lateral), id).toEqual(Math.sign(lateral))
+        expect(Math.abs(sound.lateral - lateral), id).toBeLessThan(0.006)
       }
       if (event) expected.push(id + '/' + event)
       if (sound) observed.push(id + '/' + (sound.plant ? 2 : 1))

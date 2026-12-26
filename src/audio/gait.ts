@@ -13,6 +13,9 @@ export class Gait {
   private crossing = false
   private supportX = 0
   private lateralLoad = 0
+  private halfWidth = 0.285
+  private brace = 0
+  private depthBrace = 0
 
   private cue = -Infinity
   private splitUntil = -Infinity
@@ -25,6 +28,29 @@ export class Gait {
   stroke(tick: number) {
     this.strokeUntil = tick + 56
     if (this.splitUntil - tick > 26) this.splitUntil = -Infinity
+  }
+
+  // Native snapshots expose the root, but no foot transform. Follow
+  // changes in the target stance rather than claiming a precise IK pose.
+  private stance(vx: number, vz: number, dt: number, braking: boolean, airborne: boolean) {
+    if (braking && Math.abs(this.vx) >= 2.15 && Math.abs(vx) < 2.15) this.brace = 0.2
+    if (this.tick <= this.splitUntil || (!braking && Math.abs(vx) > 0.65)) this.brace = 0
+    const az = (vz - this.vz) / dt
+    if (this.tick <= this.splitUntil) this.depthBrace = 0
+    else if (this.vz * az < 0 && Math.abs(az) > 7) {
+      this.depthBrace = Math.min(1, Math.max(this.depthBrace, (Math.abs(this.vz) - 0.5) / 1.65))
+    } else {
+      const decay = Math.hypot(this.vx, this.vz) > 0.2 ? 0.055 : 0.16
+      this.depthBrace = Math.max(0, this.depthBrace - dt / decay)
+    }
+    const retreat = Math.max(0, Math.sign(this.z) * vz) / 2.65
+    const extra = Math.max(0.08 * Math.min(1, this.brace * 15), 0.03 * this.depthBrace)
+    const target = 0.285 + extra + 0.03 * retreat
+    this.brace = Math.max(0, this.brace - dt)
+    if (!airborne) {
+      const time = target > this.halfWidth ? 0.05 : 0.115
+      this.halfWidth += (target - this.halfWidth) * Math.min(1, dt / time)
+    }
   }
 
   observe(tick: number, p: Vec3, rally: boolean) {
@@ -64,6 +90,11 @@ export class Gait {
     // from successive velocities before replacing the old sample.
     const settling = speed >= 0.15 && dt > 0 &&
       speed + 0.03 * ((vx - this.vx) * vx + (vz - this.vz) * vz) / (dt * speed) < 0.15
+    if (tracking && speed <= 10) this.stance(vx, vz, dt, braking, flight)
+    else {
+      this.halfWidth = 0.285
+      this.brace = this.depthBrace = 0
+    }
     this.vx = vx
     this.vz = vz
     // Approximate the native pressure bias in world X, so no side
@@ -113,6 +144,6 @@ export class Gait {
     this.phase %= 1
     this.supportX *= -1
     if (preparing) return
-    return { speed, lateral: this.supportX * 0.285, plant: false, loaded: (braking && speed > 1.15) || this.crossing }
+    return { speed, lateral: this.supportX * this.halfWidth, plant: false, loaded: (braking && speed > 1.15) || this.crossing }
   }
 }

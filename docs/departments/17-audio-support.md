@@ -25,3 +25,15 @@ blade hits (−4.96 and +4.65 dB right/left). The new Vite tape route
 matched all eight physical cues, three shoes and one reaction. Type
 check and 49 audio tests passed. Fixed stance width left up to 75 mm
 of lateral error. Next measure pressure changes in a wider stance.
+
+## 3 · Stance width
+
+A constant 285 mm half-width missed the native stance by 12.64 mm on
+average. Track transient lateral and depth bracing, retreat velocity,
+and the slower relaxation of the stance. Across the same 192 transfers
+the mean absolute error fell to 0.163 mm and maximum to 4.70 mm. These
+are offsets against the native stance target, not actual shoe vertices.
+All 49 checks, type check and the Vite skim exchange passed. Tick 494
+gave the grazing tape contact, with three shoe sounds in this point.
+A separate six-speed audition had a 12.3 dB jump in the slip window
+from 2.74 to 2.76 m/s. Next remove the binary grip change.
