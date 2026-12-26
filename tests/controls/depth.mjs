@@ -104,7 +104,9 @@ try {
   console.log('Matched late service commands', comparisons)
   console.log('Spin pairs with opposite rotation', reversed, 'of', spin.length)
   if (!reversed) console.warn('Native service changes spin intensity only in this starting stance')
-  if (process.env.CONTROLS_REQUIRE_REVERSAL) assert(reversed > 0, 'no service spin reversal')
+  if (process.env.CONTROLS_REQUIRE_REVERSAL) {
+    assert.equal(reversed, 45, 'every matched stance and hold must reverse service spin')
+  }
 } finally {
   await server.close()
 }
