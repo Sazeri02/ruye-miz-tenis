@@ -11,19 +11,28 @@ using match::Action;
 using match::Player;
 
 
-// Match uses stable competitor identities. The v1 packet uses court ends.
+// V1 keeps the local athlete (A) at +Z. View coordinates rotate with
+// the local athlete after each change of ends. Convert only court-space
+// observations back to the match's absolute frame. Scores keep their IDs.
+Player screen_player(const match::Match& rules, double screenZ) {
+    const double courtZ = rules.score().nearEnd == Player::A ? screenZ : -screenZ;
+    return match::occupant(rules, courtZ);
+}
+BallState court_ball(const match::Match& rules, BallState ball) {
+    if (rules.score().nearEnd == Player::B) {
+        for (auto value : {&ball.position, &ball.velocity, &ball.spin}) {
+            value->x = -value->x;
+            value->z = -value->z;
+        }
+    }
+    return ball;
+}
+
 bool dispatch(Components& c, Snapshot& s, Events& out, Action action,
               Player actor = Player::None, match::Toss facts = {}) {
     auto result = c.rules.apply({s.tick, action, actor, facts});
     if (!result.accepted()) return false;
-    const int first = out.count;
     if (!match::publish(c.rules, result, s, out)) return false;
-    if (c.rules.score().nearEnd == Player::B) {
-        std::swap(s.score[0], s.score[1]);
-        std::swap(s.games[0], s.games[1]);
-        s.server = 1 - s.server;
-        for (int i = first; i < out.count; ++i) out.items[i].side = 1 - out.items[i].side;
-    }
     if (result.rallyEnded()) {
         c.toss.reset();
         for (auto& stroke : c.stroke) stroke = {};
@@ -53,7 +62,7 @@ bool release(Components& c, Snapshot& s, Events& out) {
     if (!dispatch(c, s, out, Action::TossBall, c.rules.score().server)) return false;
     // Scripted release assumes an open, visible palm and cleared free arm.
     // Rise, descent and court boundaries are measured by the rules tracker.
-    c.toss.emplace(c.rules.score(), s.tick, s.ball, match::Release{true, true, true, true});
+    c.toss.emplace(c.rules.score(), s.tick, court_ball(c.rules, s.ball), match::Release{true, true, true, true});
     out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, 2.2};
     return true;
 }
@@ -70,6 +79,9 @@ void service_pose(const Components& c, Snapshot& s) {
     player.paddle = {a.x + (c.release.x - a.x)*u,
                      a.y + (1.105 - a.y + t*c.service.spin)*u,
                      a.z + (c.release.z + sign*(.026 - t*speed) - a.z)*u};
+#ifdef TT_ENGINE_MOVEMENT
+    player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
+#endif
     const double pitch = -.14*u;
     const double yaw = .09*c.service.aimX*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
@@ -122,17 +134,25 @@ void returns(Components& c, Snapshot& s) {
     }
 }
 
-bool judge(Components& c, Snapshot& s, Events& out) {
+bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out) {
+    // The flight adapter ends at the tick boundary. Publish the terminal
+    // sample at the floor crossing, without inventing a rebound.
+    if (s.ball.position.y < ball::radius && start.ball.position.y > ball::radius) {
+        const double fraction = (start.ball.position.y - ball::radius) /
+                                (start.ball.position.y - s.ball.position.y);
+        s.ball = interpolate(start, s, fraction).ball;
+        s.ball.position.y = ball::radius;
+    }
     const int physicalCount = out.count;
     for (int i = 0; i < physicalCount && c.rules.live(); ++i) {
         const auto e = out.items[i];
         if (e.kind == Kind::table) {
-            if (!dispatch(c, s, out, Action::TopBounce, match::occupant(c.rules, e.position.z)))
+            if (!dispatch(c, s, out, Action::TopBounce, screen_player(c.rules, e.position.z)))
                 return false;
         } else if (e.kind == Kind::net) {
             if (!dispatch(c, s, out, Action::Net)) return false;
         } else if (e.kind == Kind::paddle) {
-            const auto actor = match::occupant(c.rules, e.side ? -1 : 1);
+            const auto actor = e.side ? Player::B : Player::A;
             match::Toss facts{};
             if (c.toss) {
                 if (!c.toss->read(facts)) return false;
@@ -146,12 +166,12 @@ bool judge(Components& c, Snapshot& s, Events& out) {
         }
     }
     if (!c.rules.live()) return true;
-    if (s.ball.position.y <= .02 || std::abs(s.ball.position.z) > 6 ||
+    if (s.ball.position.y <= ball::radius || std::abs(s.ball.position.z) > 6 ||
         std::abs(s.ball.position.x) > 4) {
         if (out.count >= static_cast<int>(std::size(out.items))) return false;
-        if (s.ball.position.y <= .02)
+        if (s.ball.position.y <= ball::radius)
             out.items[out.count++] = {s.tick, Kind::floor, s.ball.position.z < 0 ? 1 : 0,
-                                      s.ball.position, std::abs(s.ball.velocity.y)};
+                                      s.ball.position, ball::norm(s.ball.velocity)};
         return dispatch(c, s, out, Action::Out);
     }
     return true;
@@ -178,8 +198,8 @@ bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexc
     if (s.tick - c.releaseTick <= 103) service_pose(c, s);
     else returns(c, s);
     if (!contacts(start, s, out)) return false;
-    if (c.toss && !c.toss->sample(s.tick, s.ball, true, true)) return false;
-    return judge(c, s, out);
+    if (c.toss && !c.toss->sample(s.tick, court_ball(c.rules, s.ball), true, true)) return false;
+    return judge(start, c, s, out);
 }
 
 } // namespace tt::engine

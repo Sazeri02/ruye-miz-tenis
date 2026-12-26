@@ -10,7 +10,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader']
   })
-  const page = await browser.newPage({ viewport: { width: 800, height: 480 } })
+  const page = await browser.newPage({ viewport: { width: 480, height: 270 } })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   // Observe the public packet immediately after the real bridge runs. Keep
@@ -39,9 +39,16 @@ try {
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('canvas[data-tick]', { timeout: 15000 })
   assert.ok(await page.evaluate(() => window.features & 16))
+  await page.waitForFunction(() => Number(document.querySelector('canvas').dataset.tick) >= 64)
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.events.some(e => e[1] === 5), undefined,
-    { timeout: 20000 })
+    { timeout: 30000 }).catch(async error => {
+      console.error(await page.evaluate(() => ({
+        tick: document.querySelector('canvas')?.dataset.tick,
+        events: window.events, focused: document.hasFocus()
+      })), errors)
+      throw error
+    })
   const events = await page.evaluate(() => window.events)
   assert.deepEqual(errors, [])
   assert.deepEqual(events.slice(0, 2).map(e => e.slice(1)), [[4, 0], [0, 0]])

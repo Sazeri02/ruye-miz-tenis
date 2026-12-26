@@ -16,6 +16,10 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
           Events& events) noexcept {
     auto next = state;
     if (!advance_tick(next, input, events)) return false;
+    if (next.phase == Phase::match) {
+        state = next;
+        return true;
+    }
     auto candidate = components;
     candidate.command[0] = sanitize(input);
 #ifdef TT_ENGINE_CPU
@@ -25,7 +29,16 @@ bool tick(Snapshot& state, Components& components, const InputCommand& input,
     for (int side = 0; side < 2; ++side) {
         auto& player = next.players[side];
         const auto start = player.position;
-        biomech::step(candidate.motion[side], player, side, candidate.command[side],
+        auto movement = candidate.command[side];
+#ifdef TT_ENGINE_MATCH
+        // Plant during the scripted service action. Biomechanics still
+        // controls deceleration, balance and any residual movement.
+        if (side == next.server && (movement.serve ||
+            (next.phase == Phase::rally && next.tick - candidate.releaseTick <= 103))) {
+            movement.moveX = movement.moveZ = 0;
+        }
+#endif
+        biomech::step(candidate.motion[side], player, side, movement,
                       candidate.split[side]);
         candidate.split[side] = false;
         // Maintain the ready grip relative to the feet until stroke poses

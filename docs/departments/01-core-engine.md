@@ -107,3 +107,26 @@ the real entry. Space generated one serve at 145, strikes at 240/442,
 three table bounces and one point at 676. This is a headless keyboard
 check. Physical controller feel and full character animation remain unverified.
 Next, stress long matches and reset stability across the latest peer builds.
+
+## Cycle 7 — match identity and terminal state
+
+In 16 seeded stress matches every match went five games. Scores appeared
+under the opposite player after the end change. The service grip also
+extended 1.957 m horizontally and the minimum ball centre was −8.9 mm.
+Keep local player A at +Z and rotate observations for match court coordinates,
+including toss tracking. Plant the server, apply reach constraints, stop the
+terminal sample at the floor crossing and hold terminal poses.
+
+With architecture f2385f6, ball c132d71, paddle 8ac7375, biomechanics b5911dd,
+AI 4252015, match c0eea4b and controls 9ca3274, GCC and Emscripten agreed on
+16 matches, 48 games, 546 points and 354,777 ticks. No stalled or rejected
+ticks. Every tick matched the rules scores and server. Peak horizontal
+service-side reach was 1.004 m, minimum centre height 20 mm. This seeded
+stress input is intentionally unskilled and is not a balance test.
+
+Both builds passed. The integrated release repeated 1,201 packets. Desktop
+and mobile reached ticks 176/428. One software-rendered keyboard run timed
+out without diagnostics. Added diagnostics, waited for 64 warmup ticks and
+used a 480×270 keyboard viewport. Space then triggered one serve at tick 85
+and one point at 614. Further keyboard reliability checks are warranted.
+Next, exercise replay with full-state comparisons and rollback corrections.
