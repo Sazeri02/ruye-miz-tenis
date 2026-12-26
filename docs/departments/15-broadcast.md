@@ -232,3 +232,7 @@ same sweep produced 83 distinct blade positions. The Chromium fixture
 rendered the WASM service paddle at −25, 0 and +25 ms of presentation
 time with a constant 6.55° lens. 39 tests and type checks passed.
 Next, trim replay edits that cross a previous or following point.
+
+## Replay 4 · Source boundaries
+
+The serve clip included a ready pose before the first live tick and could continue into another score or over missing samples. Bound each edit to a contiguous rally around the actual recorded contact. A deliberately broken 240 Hz stream trims to ticks 211–276 and rejects all three absent or invalid hits. All 40 local tests passed. Inspected Chromium/WebGL start, contact and end in the combined native serve fixture. The new start shows the ball by the serving hand with both players visible, the contact clearly shows blade and ball and the last pose holds the court. Next check timestamp arithmetic at edit boundaries.

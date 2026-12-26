@@ -66,6 +66,18 @@ export class ReplayBuffer<T> {
     return this.at(hi).time <= time ? hi : lo
   }
 
+  /** Find the uninterrupted source segment around a recorded event. */
+  segmentAt(time: number, adjacent: (a: T, b: T) => boolean) {
+    if (!this.count || !Number.isFinite(time)) return
+    const index = this.floor(time)
+    if (Math.abs(this.at(index).time - time) > 1e-8) return
+    let lo = index
+    let hi = index
+    while (lo > 0 && adjacent(this.at(lo - 1).frame, this.at(lo).frame)) --lo
+    while (hi + 1 < this.count && adjacent(this.at(hi).frame, this.at(hi + 1).frame)) ++hi
+    return { first: this.at(lo).time, last: this.at(hi).time, frame: this.at(index).frame }
+  }
+
   /**
    * Pin just the frames bracketing a clip. Recording replaces whole slots,
    * so a short index of immutable references survives a wrap or restart

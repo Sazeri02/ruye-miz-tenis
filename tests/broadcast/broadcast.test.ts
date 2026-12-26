@@ -422,3 +422,21 @@ it('resolves one distinct blade position per display frame in a fast slow-motion
   expect(new Set(poses.map(p => p.before.players[0].paddle.z)).size).toBe(14)
   expect(new Set(poses.map(p => p.state.players[0].paddle.z)).size).toBe(83)
 })
+
+it('trims the clip to one rally and rejects missing hit ticks', () => {
+  const history = new ReplayBuffer<Snapshot>(300, structuredClone)
+  for (let tick = HZ - 120; tick <= HZ + 120; ++tick) {
+    if (tick === HZ + 50) continue
+    const phase = tick === HZ - 30 ? 'ready' : 'rally'
+    const recorded = state(tick, phase)
+    if (tick > HZ + 36) recorded.score[1] = 1
+    history.record(tick / HZ, recorded)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle' })!
+  expect(clip.start).toBe((HZ - 29) / HZ)
+  expect(clip.end).toBe((HZ + 36) / HZ)
+  expect(clip.frame(clip.duration).state.score).toEqual([0, 0])
+  for (const tick of [HZ + 50, HZ - 30, HZ + 200]) {
+    expect(createReplay(history, { ...event, tick, kind: 'paddle' })).toBeUndefined()
+  }
+})

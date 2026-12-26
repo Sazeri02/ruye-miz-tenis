@@ -1,7 +1,7 @@
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
-import { replayPose } from './pose'
+import { adjacentPoses, replayPose } from './pose'
 
 export { replayPose }
 
@@ -12,12 +12,12 @@ export type View = 'broadcast' | 'player' | 'court'
 
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
 export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) {
-  const first = history.oldest
-  const last = history.newest
+  if (hit.kind !== 'paddle') return
   const impact = hit.tick / HZ
-  if (hit.kind !== 'paddle' || first === undefined || last === undefined || first >= last ||
-      impact < first || impact > last) return
-  const plan = planReplay(first, impact, last, hit.speed)
+  const segment = history.segmentAt(impact, adjacentPoses)
+  if (!segment || segment.first >= segment.last || segment.frame.phase !== 'rally' ||
+      segment.frame.tick !== hit.tick) return
+  const plan = planReplay(segment.first, impact, segment.last, hit.speed)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
   return {

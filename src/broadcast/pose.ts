@@ -25,15 +25,18 @@ function interpolatePlayer(a: PlayerState, b: PlayerState, t: number): PlayerSta
   }
 }
 
+export function adjacentPoses(a: Snapshot, b: Snapshot) {
+  return a.tick + 1 === b.tick && a.phase === b.phase && a.server === b.server &&
+    a.score[0] === b.score[0] && a.score[1] === b.score[1] &&
+    a.games[0] === b.games[0] && a.games[1] === b.games[1]
+}
+
 /** Build a detached, display-only pose. Never feed this back to the engine. */
 export function replayPose({ before, after, mix: fraction }: ReplayFrame<Snapshot>): Snapshot {
   const a = fraction >= 1 ? after : before
   const b = after
   // No interpolation across point boundaries or gaps in a per-tick recording.
-  const continuous = a.tick + 1 === b.tick && a.phase === b.phase && a.server === b.server &&
-    a.score[0] === b.score[0] && a.score[1] === b.score[1] &&
-    a.games[0] === b.games[0] && a.games[1] === b.games[1]
-  const t = continuous ? fraction : 0
+  const t = adjacentPoses(a, b) ? fraction : 0
   return {
     tick: a.tick, phase: a.phase, server: a.server, games: [...a.games], score: [...a.score],
     ball: {
