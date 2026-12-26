@@ -35,6 +35,7 @@ The UI supplies its own renderTournament. Show session.saveError for blocked sav
 | ready | Await session.resume() to find the next local match or finish other tables. |
 | preparing | Keep the court paused while workers run. Disable duplicate actions. Offer session.leave() to cancel. |
 | playing | Use session.active.names, eventTitle and bestOf for both HUD and dialog. Closing the pause menu to continue the same rally needs only the normal host resume. Use session.leave() for abandonment. |
+| unsupported | Keep the existing save available for inspection. Its current or next event needs a match length unavailable on v1. |
 | interrupted | Show session.matchError, keep the orphaned court paused and offer session.resume() for a fresh attempt at the same fixture. |
 | results | Show the event champion, awards and session.lastResult. Await session.nextEvent() on explicit confirmation. |
 | complete | Show the circuit leader. Offer session.newSeason(name) only on explicit replacement of the completed save. |
@@ -87,6 +88,7 @@ After a release build run `node tests/tournament/menu.mjs` on the merged shell. 
 34. Unmounting the registered observer while a rival result was pending allowed a late write before a detached-menu exception. Link menu disposal and cancellation to observer lifetime. Type check and 49 tests passed, including an ignored late job with unchanged storage after a remount. Chromium aborted a host check on observer teardown. Next, isolate native stream errors so the UI can offer the same fixture for retry.
 35. A rejected scoring stream left the court running without a binding or a visible reason for retry. Pause an orphaned match and expose the error and interrupted phase. Type check and 50 tests passed. A calibration-only Chromium fault injection rejected an invalid tick, paused at zero recorded matches and restarted the original fixture. Next, recover access to a previously unreadable slot without losing unsaved progress.
 36. If browser storage was unavailable at installation, a recovered permission still left the menu permanently blocked. Add retryLoad only when there is no local tournament. Type check and 52 tests passed. Chromium recovered the same saved tournament after simulated access denial without writing. A conflicting local save could not be discarded. Next, reject unsupported match lengths before any rival work or checkpoint.
+37. An incompatible best-of-three save produced two rival decisions before the best-of-five host refused launch. Expose unsupported for the next playable event and check before simulation or writes. Type check and 53 tests passed. The same save ran zero jobs and Chromium retained an identical transcript. Next, exercise all local fixes against a complete integrated build and retest the native worker.
 
 ## Host sequence
 

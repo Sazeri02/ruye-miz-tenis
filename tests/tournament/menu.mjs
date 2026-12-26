@@ -281,6 +281,19 @@ try {
     return [before, status, same]
   })
   assert.deepEqual(access, ['unavailable', 'loaded', true])
+  const rejected = await page.evaluate(async () => {
+    const { Tour, openTournament } = await import('/src/tournament/index.ts')
+    const key = 'unsupported'
+    const source = window.session.tour
+    const data = new Tour(source.playerId, source.current.seeds, source.schedule[0].startsAt, 3).save()
+    localStorage.setItem(key, data)
+    const other = openTournament(document.getElementById('app'), window.menuActions, { key })
+    const failure = await other.resume().catch(error => error.message)
+    const report = [other.phase, failure, localStorage.getItem(key) === data]
+    other.dispose()
+    return report
+  })
+  assert.deepEqual(rejected, ['unsupported', 'This host requires best of five', true])
   const teardown = await page.evaluate(async () => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')

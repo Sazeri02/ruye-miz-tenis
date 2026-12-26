@@ -119,10 +119,17 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (preparing.get(observer!) === operation) preparing.delete(observer!)
   }
 
+  function unsupported() {
+    if (!tour || tour.complete) return false
+    const upcoming = tour.current.champion ? tour.schedule[tour.events.length] : tour.current.event
+    return upcoming.bestOf !== 5
+  }
+
   async function resume() {
     idle()
     if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
+    if (unsupported()) throw new Error('This host requires best of five')
     checkpoint() // Confirm another tab has not progressed before starting a match.
     const operation = reserve()
     notify()
@@ -190,6 +197,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (matchError) return 'interrupted'
       if (!tour) return 'empty'
       if (tour.complete) return 'complete'
+      if (unsupported()) return 'unsupported'
       return tour.current.champion ? 'results' : 'ready'
     },
     /** Warm and verify the isolated native table before enabling the menu action. */
@@ -267,6 +275,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     async nextEvent() {
       idle()
       if (!tour || saveError) throw new Error('No settled event')
+      if (unsupported()) throw new Error('This host requires best of five')
       tour.nextEvent()
       checkpoint()
       return resume()

@@ -329,3 +329,22 @@ test('retrying a read cannot discard an unsaved match or replace another tab', a
   expect(session.tour!.save()).toBe(inMemory)
   expect(storage.getItem('write')).toBe(prior.save())
 })
+
+test('an unsupported match format never runs rival tables or rewrites a saved bracket', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const original = new Tour('p1', field(6), spec.startsAt, 3).save()
+  storage.setItem('foreign', original)
+  let jobs = 0
+  const session = openTournament(root, actions, {
+    storage, key: 'foreign', otherTable: () => {
+      jobs++
+      return [[11, 8], [12, 10]]
+    },
+  })
+  await expect(session.resume()).rejects.toThrow('best of five')
+  expect(jobs).toBe(0)
+  expect(storage.getItem('foreign')).toBe(original)
+  expect(session.phase).toBe('unsupported')
+  expect(calls).toEqual([])
+})
