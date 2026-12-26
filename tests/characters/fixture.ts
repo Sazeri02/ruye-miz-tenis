@@ -30,7 +30,9 @@ const context = {
   canvas,
   root: document.body,
 }
+canvas.style.width = '100vw'
 const module = createModule(context)
+module.resize?.(query.has('compact') ? 390 : 1100, innerHeight, 1)
 const players = [0, 1].map((i) => ({
   position: { x: 0, y: 0, z: i === 0 ? 1.95 : -1.95 },
   paddle: { x: i === 0 ? 0.35 : -0.35, y: 1.18, z: i === 0 ? 1.48 : -1.48 },

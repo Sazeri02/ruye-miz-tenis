@@ -133,7 +133,7 @@ export class Surface {
     })
   }
 
-  finish(name: string, roughness: number) {
+  geometry() {
     const g = new BufferGeometry()
     g.setIndex(this.indices)
     g.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
@@ -141,6 +141,11 @@ export class Surface {
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     g.computeVertexNormals()
+    return g
+  }
+
+  finish(name: string, roughness: number) {
+    const g = this.geometry()
     const m = new MeshStandardMaterial({ vertexColors: true, roughness })
     m.name = name
     const mesh = new SkinnedMesh(g, m)

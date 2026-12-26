@@ -4,25 +4,27 @@ import { body, kits } from './body'
 import { head } from './head'
 import { bindRig, sides } from './rig'
 import { Surface } from './surface'
+export type Detail = 'match' | 'compact'
 export type { AthleteBones, Joint } from './rig'
 
 /** Neutral bind rig for external animation, modelling and validation. */
-export function createAthlete(
-  side: Side,
-  quality: 'match' | 'compact' = 'match',
-) {
+export function createAthlete(side: Side, quality: Detail = 'match') {
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
   const { bones, skeleton } = bindRig(root)
-  const layer = () => new Surface(skeleton, quality === 'match' ? 24 : 16)
-  const skin = layer(),
-    jersey = layer(),
-    shorts = layer(),
-    shoes = layer(),
-    hair = layer(),
-    eyes = layer()
-  body(skin, jersey, shorts, shoes, kits[side])
-  head(skin, hair, eyes, kits[side])
+  function model(detail: Detail) {
+    const layer = () => new Surface(skeleton, detail === 'match' ? 24 : 16)
+    const skin = layer(),
+      jersey = layer(),
+      shorts = layer(),
+      shoes = layer(),
+      hair = layer(),
+      eyes = layer()
+    body(skin, jersey, shorts, shoes, kits[side])
+    head(skin, hair, eyes, kits[side])
+    return { skin, jersey, shorts, shoes, hair, eyes }
+  }
+  const { skin, jersey, shorts, shoes, hair, eyes } = model(quality)
   const meshes = {
     skin: skin.finish('skin', 0.54),
     jersey: jersey.finish('jersey', 0.77),
@@ -35,6 +37,27 @@ export function createAthlete(
   meshes.shorts.userData.cloth = 'shorts'
   root.add(...Object.values(meshes))
   let disposed = false
+  // Keep the garment topology stable for the lifetime of the cloth solver.
+  // Swap buffers only. Rebinding a live skeleton would reset its inverse pose.
+  const parts = ['skin', 'shoes', 'hair', 'eyes'] as const
+
+  let alternate: Array<typeof meshes.skin.geometry> | undefined
+  function setDetail(next: Detail) {
+    if (disposed || next === quality) return
+    if (!alternate) {
+      const replacement = model(next)
+      alternate = parts.map((name) => replacement[name].geometry())
+    }
+    quality = next
+    for (let i = 0; i < parts.length; i++) {
+      const mesh = meshes[parts[i]]
+      const old = mesh.geometry
+      mesh.geometry = alternate[i]
+      alternate[i] = old
+      if (mesh.boundingBox) mesh.computeBoundingBox()
+      if (mesh.boundingSphere) mesh.computeBoundingSphere()
+    }
+  }
   function dispose() {
     if (disposed) return
     disposed = true
@@ -44,9 +67,20 @@ export function createAthlete(
       m.geometry.dispose()
       m.material.dispose()
     }
+    if (alternate) for (const g of alternate) g.dispose()
     skeleton.dispose()
   }
-  return { root, bones, meshes, skeleton, dispose }
+  return {
+    root,
+    bones,
+    meshes,
+    skeleton,
+    dispose,
+    setDetail,
+    get detail() {
+      return quality
+    },
+  }
 }
 export type Athlete = ReturnType<typeof createAthlete>
 
@@ -73,7 +107,12 @@ export interface CharacterModule extends StudioModule {
   athletes: readonly [Athlete, Athlete]
 }
 export function createModule(ctx: StudioContext): CharacterModule {
-  const athletes = [createAthlete(0), createAthlete(1)] as const
+  const width = ctx.canvas?.clientWidth
+  const initial = width && width < 768 ? 'compact' : 'match'
+  const athletes = [
+    createAthlete(0, initial),
+    createAthlete(1, initial),
+  ] as const
   for (const [side, athlete] of athletes.entries()) {
     readyPose(athlete)
     athlete.root.rotation.y = side === 0 ? Math.PI : 0
@@ -81,6 +120,12 @@ export function createModule(ctx: StudioContext): CharacterModule {
   }
   return {
     athletes,
+    resize(width) {
+      // Hysteresis prevents repeated buffer changes near the breakpoint.
+      if (width <= 0 || (width > 735 && width < 800)) return
+      for (const athlete of athletes)
+        athlete.setDetail(width < 768 ? 'compact' : 'match')
+    },
     frame(state) {
       for (const side of [0, 1] as const) {
         const { root, bones } = athletes[side]

@@ -246,7 +246,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     ]
   }
   const count = hair.detail * (hair.detail < 20 ? 2 : 3)
-  hair.grid(count, 23, (u, v) => {
+  hair.grid(count, hair.detail < 20 ? 14 : 23, (u, v) => {
     const a = 2 * Math.PI * u
     return [
       strand(a, v),
@@ -254,6 +254,7 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
       v < 0.1 ? shade : Math.sin(31 * a + v * 7) > 0.7 ? shine : k.hair,
     ]
   })
+  if (hair.detail < 20) return
   for (let i = 0; i < count; i++) {
     const a = (i / count) * Math.PI * 2
     const path: Point[] = []

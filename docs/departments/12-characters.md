@@ -73,3 +73,14 @@ The two kit designs are original. Source frame measurements are unavailable.
    after the first views. Six draws per athlete, 31,060 match or 19,380
    compact triangles. The heel view shows some sock rim faceting. Next,
    check motion, compact rendering and shoulder compression through contact.
+8. At 5da6e9e the mobile athlete used the same 31,060 triangles as desktop.
+   A separate assembly with architecture cd4afab, engine cb1ad35, animation
+   c2619b3, arena c62c30d, rendering d1712b4, lighting 7d70487, broadcast
+   8884517 and cloth a4d3e2b passed Emscripten 4.0.10 release and Chromium
+   entry checks at 960 × 540 and 390 × 844. The 30-test animation, character
+   and cloth assembly also passed. Added responsive buffer swaps with stable
+   garment topology, a smaller mobile scalp and a resize stress test. Compact
+   startup now uses 15,924 triangles per athlete. A desktop-to-phone resize
+   retains desktop cloth resolution to preserve live simulation. Inspected
+   front, rear and face views with the compact fixture. Fine locks disappear
+   on close-ups. Next, examine the posture and silhouettes at contact.

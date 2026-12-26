@@ -139,3 +139,29 @@ it('samples world-space IK after the character frame and keeps cloth tags', () =
   expect(player.meshes.shorts.userData.cloth).toBe('shorts')
   characters.dispose!()
 })
+
+it('switches mobile detail with stable cloth topology and no rebinding or leaks', () => {
+  const mod = createModule({ scene: new Scene() } as StudioContext)
+  const player = mod.athletes[0]
+  const { jersey, shorts, hair } = player.meshes
+  const fabric = [jersey.geometry, shorts.geometry]
+  const inverse = player.skeleton.boneInverses.map((m) => m.clone())
+  const full = hair.geometry
+  let disposed = 0
+  full.addEventListener('dispose', () => disposed++)
+  mod.resize!(390, 844, 1)
+  const reduced = hair.geometry
+  reduced.addEventListener('dispose', () => disposed++)
+  expect(reduced.index!.count).toBeLessThan(full.index!.count * 0.25)
+  mod.resize!(760, 844, 1)
+  expect(hair.geometry).toBe(reduced)
+  mod.resize!(1100, 680, 1)
+  expect(hair.geometry).toBe(full)
+  mod.resize!(390, 844, 1)
+  expect(hair.geometry).toBe(reduced)
+  expect(jersey.geometry).toBe(fabric[0])
+  expect(shorts.geometry).toBe(fabric[1])
+  expect(player.skeleton.boneInverses).toEqual(inverse)
+  mod.dispose!()
+  expect(disposed).toBe(2)
+})
