@@ -698,3 +698,7 @@ practice mode and supply targets before players can access it through UI.
    All 216 missed tosses correctly yielded no strike review. Next,
    evaluate service-footage availability at late return and replay-window
    boundaries without reconstructing missing contact data.
+
+## Service and first return analysis on main a079f7d
+
+1. The report could count a serve win but could not tell an untouched ball from an accepted return strike which then failed. A preliminary live sweep found CPU strikes on all 288 short tap returns with zero successful landings. Added opening classifications and receiver-indexed counts to the read-only match report. Sanctions, lets and interrupted attempts cannot create missed returns. Both serving orders, through-net shots before and after the service landing, an interruption and a subsequent server win passed the match test entry and 2,183,735 checks each under GCC ASan/UBSan and Emscripten. Next, exercise those classifications directly against the engine.

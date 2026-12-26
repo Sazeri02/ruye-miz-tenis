@@ -34,6 +34,31 @@ struct Exchange {
     Player winner;
 };
 
+// Classify the first return independently of who eventually won. Only
+// committed singles points count. An attempted swing without a legal
+// strike is unreturned. Obstruction and sanctions have separate rulings.
+enum class Opening { Other, ServiceFault, Unreturned, Failed, Returned };
+
+inline Opening opening(const Replay& r) {
+    if (r.mode != Mode::Singles || r.call != Call::Point) return Opening::Other;
+    if (r.receiverBounce) {
+        if (r.returns) return Opening::Returned;
+        if (r.strokes == 1 && r.reason == Reason::NoReturn) return Opening::Unreturned;
+        if (r.strokes == 2 && (r.reason == Reason::BadReturn || r.reason == Reason::ThroughNet))
+            return Opening::Failed;
+    } else {
+        switch (r.reason) {
+        case Reason::ThroughNet: case Reason::BadPalm: case Reason::TossLow:
+        case Reason::TossDirection: case Reason::TossSpin: case Reason::TossPosition:
+        case Reason::Hidden: case Reason::FreeArm: case Reason::NotFalling:
+        case Reason::Doubtful: case Reason::MissedToss: case Reason::BadServe:
+            return Opening::ServiceFault;
+        default: break;
+        }
+    }
+    return Opening::Other;
+}
+
 struct Statistics {
     // Runs span consecutive points within a game. Lets and warnings
     // preserve the run. A new game always starts at zero.
@@ -46,6 +71,9 @@ struct Statistics {
     Opportunities gamePoints{}, matchPoints{};
     Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
     Counts serviceFaults{}, serviceLets{}, warnings{};
+    // Receiver identity. These exclude service faults and sanctions which
+    // ended the opening before its result was known.
+    Counts unreturned{}, failedReturns{}, returned{};
     Tick lets = 0, deuceTies = 0;
     Counts extendedPoints{}, extendedGames{};
 
@@ -84,19 +112,13 @@ struct Statistics {
         servicePoints.add(server);
         if (r.winner == server) serviceWon.add(server);
         else receiveWon.add(r.winner);
-        // A through-net return is not a service fault. Other player
-        // sanctions (e.g. touching the net) are separate rulings.
-        switch (r.reason) {
-        case Reason::ThroughNet:
-            if (r.receiverBounce) break;
-            [[fallthrough]];
-        case Reason::BadPalm: case Reason::TossLow: case Reason::TossDirection:
-        case Reason::TossSpin: case Reason::TossPosition: case Reason::Hidden:
-        case Reason::FreeArm: case Reason::NotFalling: case Reason::Doubtful:
-        case Reason::MissedToss: case Reason::BadServe:
-            serviceFaults.add(server);
-            break;
-        default: break;
+        const auto receiver = other(server);
+        switch (opening(r)) {
+        case Opening::ServiceFault: serviceFaults.add(server); break;
+        case Opening::Unreturned: unreturned.add(receiver); break;
+        case Opening::Failed: failedReturns.add(receiver); break;
+        case Opening::Returned: returned.add(receiver); break;
+        case Opening::Other: break;
         }
     }
 };

@@ -1343,7 +1343,57 @@ void deuceReviews() {
     CHECK(stats.lets == 100 && pressure(f.rules.score(), 1).gamePoint == Player::None);
 }
 
+void firstReturns() {
+    for (auto server : {left, right}) {
+        const auto receiver = other(server);
+        Fixture f({3, server});
+        Report<> report(f.rules);
+        const auto check = [&](Opening result) {
+            CHECK(report.record(f.rules));
+            CHECK(opening(f.rules.lastRally()) == result);
+        };
+        CHECK(f.land(true).call == Call::Let);
+        check(Opening::Other);
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::Strike, receiver).accepted());
+        CHECK(f.send(A::Interrupt).call == Call::Let);
+        check(Opening::Other);
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::Strike, receiver).accepted());
+        CHECK(f.send(A::Net).accepted());
+        CHECK(f.send(A::TopBounce, receiver).reason == Reason::BadReturn);
+        check(Opening::Failed);
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::TopBounce, receiver).reason == Reason::NoReturn);
+        check(Opening::Unreturned);
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::ThroughNet).reason == Reason::ThroughNet);
+        check(Opening::ServiceFault);
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::Strike, server).accepted());
+        CHECK(f.send(A::ThroughNet).reason == Reason::ThroughNet);
+        check(Opening::Failed);
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::Obstruction, receiver).accepted());
+        check(Opening::Other);
+        CHECK(f.land().accepted());
+        CHECK(f.send(A::Strike, receiver).accepted());
+        CHECK(f.send(A::TopBounce, server).accepted());
+        CHECK(f.send(A::Strike, server).accepted());
+        CHECK(f.send(A::TopBounce, receiver).accepted());
+        CHECK(f.send(A::Out).winner == server);
+        check(Opening::Returned);
+        const auto& totals = report.totals();
+        CHECK(totals.serviceFaults.get(receiver) == 1);
+        CHECK(totals.failedReturns.get(receiver) == 1 && totals.failedReturns.get(server) == 1);
+        CHECK(totals.unreturned.total() == 1 && totals.unreturned.get(receiver) == 1);
+        CHECK(totals.returned.total() == 1 && totals.returned.get(receiver) == 1);
+        CHECK(report.game(1)->points.total() == 6 && totals.lets == 2);
+    }
+}
+
 int main() {
+    firstReturns();
     deuceReviews();
     interruptedService();
     serviceEvidenceChecks();
