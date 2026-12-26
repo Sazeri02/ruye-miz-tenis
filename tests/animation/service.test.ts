@@ -87,3 +87,19 @@ it('lifts the hand from rest without a hard stop at the top', () => {
   }
   expect(y).toBeGreaterThan(1.13)
 })
+
+it('builds trunk rotation during the rising toss and reaches full load before contact', () => {
+  const { animation, frame } = fixture()
+  const { chest, motion } = animation.rigs[0]
+  frame(0)
+  animation.cue(0, 'serve', 125, 30)
+  const last = new Vector3()
+  const current = new Vector3()
+  for (let tick = 30; tick <= 90; tick++) {
+    frame(tick)
+    chest.getWorldPosition(current)
+    if (tick > 30) expect(current.distanceTo(last) * 240).toBeLessThan(2)
+    last.copy(current)
+  }
+  expect(motion.yaw).toBeGreaterThan(0.71)
+})
