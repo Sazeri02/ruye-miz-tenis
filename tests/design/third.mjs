@@ -74,9 +74,9 @@ try {
         if (event.kind === 'let') return { result: 'let' }
       }
       if (!events.length) continue
-      const { results } = coach.read().practice
+      const { results, lastOpportunity } = coach.read().practice
       if (results.length) return {
-        result: results[0],
+        result: results[0], opportunity: lastOpportunity,
         detail: results[0] === 'fault' ? net ? 'net' : own ? 'own' : 'other' : null,
         before: contactTick !== null && contactTick < due,
         afterBounce: contactTick !== null ? contactTick - (due - delay) : null,
@@ -176,6 +176,37 @@ try {
     }
     console.table(trials)
     assert.ok(trials.every(row => row.fed === trials[0].fed), 'Gestures affected the feed selection')
+  }
+  if (process.argv.includes('--tactics')) {
+    const summary = {}
+    let groups = 0, disagree = 0
+    for (const charge of [0, 120, 240, 360]) {
+      const serve = shot('Space', [], charge, 'ready')
+      for (let i = 0; i < 16; i++) {
+        for (const delay of [10, 20, 30, 40, 50]) {
+          const views = new Set()
+          for (const code of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
+            for (const hold of [60, 240]) {
+              const strike = shot(code, [], hold, 'rally')
+              const t = run(i * 2, serve, strike, delay)
+              if (!t.opportunity) continue
+              const { recommended } = t.opportunity
+              views.add(recommended)
+              const label = recommended + '/' + keyboardLayout[code]
+              const row = summary[label] ??= { contacts: 0, landed: 0, deep: 0, net: 0 }
+              row.contacts++
+              if (t.result === 'target' || t.result === 'outside') row.landed++
+              if (t.result === 'target') row.deep++
+              if (t.detail === 'net') row.net++
+            }
+          }
+          if (views.size) groups++
+          if (views.size > 1) disagree++
+        }
+      }
+    }
+    console.table(summary)
+    console.info({ groups, disagree })
   }
   coach.dispose()
 } finally {

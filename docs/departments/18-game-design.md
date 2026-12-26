@@ -756,3 +756,13 @@ A tied net and own-side split stays general. A legal net clip remains a
 success. TypeScript, 122 design tests and both sets of 20 full WASM service
 matches passed. Next, inspect tactical pressure recommendations under
 different shot choices against identical incoming feeds.
+
+## Shot choice 1 · Matched openings
+
+The analytic opportunity test varied height and timing independently.
+Compare the same native opening with ten stroke and hold combinations.
+In 3,200 trials on each build, all 2,467 contact reviews on a079f7d
+recommended drive, as did all 2,345 on the combined engine and AI
+candidate. In the candidate, the block hit 70 central depth targets
+in 470 contacts and the drive hit 21 in 469. Next, inspect whether
+the contact geometry and incoming flight distinguish these opportunities.
