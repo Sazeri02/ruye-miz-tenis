@@ -159,3 +159,38 @@ it('gives exposed yarn crowns a lower roughness than recessed interlocks', () =>
   expect(high / highCount).toBeLessThan(low / lowCount - 15);
   lib.dispose();
 });
+
+it('slices map generation without exposing partially initialized textures', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const reference = createMaterialLibrary({ quality: 'high' });
+  let time = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time++);
+  try {
+    expect(lib.prepare(['eye'], 3)).toBe(false);
+    const eye = lib.get('eye');
+    expect(lib.prepare(['eye'], 3)).toBe(true);
+    expect(lib.get('eye')).toBe(eye);
+    let slices = 0;
+    while (!lib.prepare(['wood', 'ball'], 5) && slices < 100) slices++;
+    expect(slices).toBeGreaterThan(1);
+    expect(slices).toBeLessThan(100);
+    expect(lib.prepare(['skin'], 3)).toBe(false);
+  } finally {
+    clock.mockRestore();
+  }
+  for (const kind of ['eye', 'wood', 'ball'] as const) {
+    const actual = (lib.get(kind).map as DataTexture).image.data;
+    const expected = (reference.get(kind).map as DataTexture).image.data;
+    expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+  }
+  lib.dispose();
+  reference.dispose();
+  expect(() => lib.prepare()).toThrow(/disposed/);
+});
+
+it('prepares only requested and enabled maps and rejects invalid budgets', () => {
+  const lib = createMaterialLibrary({ quality: 'low' });
+  expect(lib.prepare(['sweat', 'table', 'floor'])).toBe(true);
+  expect(() => lib.prepare(['eye'], 0)).toThrow(RangeError);
+  lib.dispose();
+});

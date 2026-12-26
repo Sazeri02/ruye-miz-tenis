@@ -82,12 +82,14 @@ function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number
   out[i + 2] = byte(blue);
 }
 
-export function bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
+/** Yields between short row groups, before creating any Three resources. */
+export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
   const color = new Uint8Array(width * size * 4);
   const relief = kind === 'eye' ? null : new Uint8Array(width * size * 2);
   for (let y = 0; y < size; y++) {
+    if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;

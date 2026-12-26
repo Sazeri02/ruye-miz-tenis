@@ -1,7 +1,6 @@
 import { applyBeadOptics, applySkinDiffusion } from './optics';
 import type { StudioContext, StudioModule } from '../contracts';
-import type { Scene } from 'three';
-import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation } from 'three';
+import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
 
 export type { Surface };
@@ -68,8 +67,49 @@ function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
 /** One library per scene. Returned materials and maps are borrowed and shared until disposal. */
 export function createMaterialLibrary({ quality = 'medium', seed = 13 }: MaterialOptions = {}) {
   const materials = new Map<string, MeshStandardMaterial>();
-  const textures = new Map<Surface, ReturnType<typeof bakeSurface>>();
+  type Bake = ReturnType<typeof bakeSurface>;
+  const jobs = new Map<Surface, Bake>();
+  const textures = new Map<Surface, { map: DataTexture; relief: DataTexture | null }>();
   let disposed = false;
+
+  function textured(kind: Surface) {
+    return kind !== 'sweat' && (quality !== 'low' || kind === 'eye');
+  }
+
+  // A synchronous request can finish a partially prepared job. Only completed
+  // maps reach meshes, so an early render never samples uninitialized rows.
+  function advance(kind: Surface, deadline: number): boolean {
+    if (!textured(kind) || textures.has(kind)) return true;
+    let job = jobs.get(kind);
+    if (!job) {
+      const size = kind === 'eye' || kind === 'ball'
+        ? { low: 64, medium: 128, high: 256 }[quality]
+        : quality === 'high' ? 128 : 64;
+      job = bakeSurface(kind, size, seed, recipes[kind].repeat);
+      jobs.set(kind, job);
+    }
+    do {
+      const step = job.next();
+      if (step.done) {
+        textures.set(kind, step.value);
+        jobs.delete(kind);
+        return true;
+      }
+    } while (deadline === Infinity || performance.now() < deadline);
+    return false;
+  }
+
+  /** Call once per loading frame until true. Budget is a soft limit in ms. */
+  function prepare(requested: readonly Surface[] = surfaces, budgetMs = 3): boolean {
+    if (disposed) throw new Error('Material library disposed');
+    if (!Number.isFinite(budgetMs) || budgetMs <= 0) throw new RangeError('Expected a positive finite budget');
+    const deadline = performance.now() + budgetMs;
+    for (const kind of requested) {
+      if (!textured(kind) || textures.has(kind)) continue;
+      if (performance.now() >= deadline || !advance(kind, deadline)) return false;
+    }
+    return true;
+  }
 
   function get(kind: Surface, tint?: ColorRepresentation): MeshStandardMaterial {
     if (disposed) throw new Error('Material library disposed');
@@ -89,15 +129,9 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
-    } else if (quality !== 'low' || kind === 'eye') {
-      let maps = textures.get(kind);
-      if (!maps) {
-        const size = kind === 'eye' || kind === 'ball'
-          ? { low: 64, medium: 128, high: 256 }[quality]
-          : quality === 'high' ? 128 : 64;
-        maps = bakeSurface(kind, size, seed, recipe.repeat);
-        textures.set(kind, maps);
-      }
+    } else if (textured(kind)) {
+      advance(kind, Infinity);
+      const maps = textures.get(kind)!;
       material.map = maps.map;
       material.roughnessMap = maps.relief;
       if (quality === 'high') {
@@ -119,9 +153,10 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     }
     materials.clear();
     textures.clear();
+    jobs.clear();
   }
 
-  return { get, dispose, quality };
+  return { get, prepare, dispose, quality };
 }
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;

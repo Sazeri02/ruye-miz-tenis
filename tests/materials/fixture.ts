@@ -25,6 +25,17 @@ const rim = new DirectionalLight(0xc0e3ff, 3.5);
 rim.position.set(2, 3, -4);
 scene.add(key, rim, new HemisphereLight(0xe6f1ff, 0xd6aea0, 1.17));
 const module = createModule({ canvas, root, scene, camera, renderer }, { quality });
+if (params.has('prepare')) {
+  const costs: number[] = [];
+  let ready = false;
+  while (!ready) {
+    await new Promise(requestAnimationFrame);
+    const start = performance.now();
+    ready = module.prepare(surfaces, 3);
+    costs.push(performance.now() - start);
+  }
+  canvas.dataset.slices = JSON.stringify(costs);
+}
 const sphere = new SphereGeometry(0.93, 96, 64);
 const view = params.get('view') ?? 'swatches';
 if (['gear', 'play', 'replay'].includes(view)) {

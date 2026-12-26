@@ -44,3 +44,9 @@ On 9bfee0b the magnified textile read as a square checkerboard. Replaced crossed
 ## Iteration 7 · map bandwidth
 
 On a149141 the two unused channels of each linear map wasted 491,520 high-tier bytes. Switched these maps to RG8 and gated unnecessary field evaluations outside the iris, sclera vessels and ball print. A local bytewise comparison against a149141 matched every active map channel at all tiers. The high-tier browser capture matched byte-for-byte, including the sweat, iris and ball. The exact base totals are now 32,768 / 499,712 / 1,998,848 bytes. A local Node 24 run constructing all ten materials 11 times per tier showed high median 62.52 → 47.53 ms and medium 16.86 → 11.07 ms. Timing varies with the host. Thirteen tests, build, root and all 30 WebGL samples passed. Next, address the cold-start spike for consumers preparing a full scene.
+
+## Iteration 8 · amortized loading
+
+The first complete high-tier map bake could stall a loading frame. Call `library.prepare(['ball', 'table'], 3)` once per loading frame until it returns true, or omit both arguments to prepare all surfaces. The budget in milliseconds is soft. CPU map generation yields every four rows. A synchronous `get` can finish a partially prepared map. GPU upload and shader compilation remain renderer responsibilities. No extra render loop, timer or worker is started by the library.
+
+In Chromium, `?quality=high&prepare` distributed 90.5 ms of observed work over 27 slices (median 3.1 ms, maximum 10.4 ms). The rendered capture matched the synchronous path byte-for-byte. Medium used 13 slices and low two in this run. Fifteen tests, build, root and 30/30 WebGL samples passed. Next, verify custom shader preservation for per-player material copies and ensure cache keys keep distinct colours separate.
