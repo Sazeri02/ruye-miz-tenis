@@ -29,6 +29,15 @@ try {
         return Array.from(data.subarray(p, p + 3));
       };
       const view = new URLSearchParams(location.search).get('view');
+      if (view === 'portrait') {
+        let peak = 0, bright = 0;
+        for (let y = 0; y < height; y++) for (let x = 350; x < 750; x++) {
+          const green = data[4 * (y * width + x) + 1];
+          peak = Math.max(peak, green);
+          if (green > 225) bright++;
+        }
+        return { peak, bright };
+      }
       if (view === 'translation') return JSON.parse(canvas.dataset.translation);
       if (view === 'replay') {
         // Within the white ball, the dark printed pixels should follow its rotation.
@@ -68,6 +77,10 @@ try {
       assert.deepEqual(prepared.centres, result.centres);
     }
   }
+  const dry = await inspect('view=portrait&moisture=0');
+  const wet = await inspect('view=portrait&moisture=1');
+  assert.ok(wet.bright > dry.bright, 'A wet surface has no additional glints');
+  assert.ok(wet.bright < 4400, 'Film highlights swamp the surface');
   for (const key of ['front', 'side']) {
     const motion = await inspect('view=translation&key=' + key);
     assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');

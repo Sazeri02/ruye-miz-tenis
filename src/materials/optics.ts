@@ -16,16 +16,28 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
     vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
-  material.customProgramCacheKey = () => 'studio.skin.diffusion.v2';
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v3';
   material.onBeforeCompile = shader => {
     shader.uniforms.studioMoisture = moisture;
     shader.fragmentShader = 'uniform float studioMoisture;\n' + shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', modified)
+      .replace('#include <clearcoat_normal_fragment_begin>', /* glsl */ `
+        #include <clearcoat_normal_fragment_begin>
+        #ifdef USE_CLEARCOAT
+          clearcoatNormal = normalize(mix(clearcoatNormal, normal, 0.58 * studioMoisture));
+        #endif
+      `)
       .replace('#include <lights_physical_fragment>', /* glsl */ `
         #include <lights_physical_fragment>
         #ifdef USE_CLEARCOAT
-          material.clearcoat = mix(material.clearcoat, 0.50, studioMoisture);
-          material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.17, studioMoisture);
+          // Break up the film with the local roughness. Water at an
+          // air interface has F0 = ((1.333 - 1) / (1.333 + 1))^2.
+          float grain = smoothstep(0.46, 0.58, roughnessFactor);
+          float spread = studioMoisture * (1.0 - 0.34 * grain);
+          material.clearcoat = mix(material.clearcoat, 0.46, spread);
+          material.clearcoatF0 = mix(material.clearcoatF0, vec3(0.02037), spread);
+          float filmRoughness = min(1.0, 0.205 + 0.055 * grain + geometryRoughness);
+          material.clearcoatRoughness = mix(material.clearcoatRoughness, filmRoughness, spread);
         #endif
       `);
   };
@@ -74,7 +86,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v3';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v4';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
