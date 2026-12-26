@@ -353,8 +353,12 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const comb = Math.cos(
       a * (hair.detail < 20 ? 13 : 23) - (swept ? 8 : -6) * v,
     )
-    const margin = (v === 0 ? -0.004 : lift + comb * 0.0014) * (1 - v ** 10)
     const tilt = (swept ? 0.021 : -0.008) * v * v
+    // Retain coverage on the trailing side of the part as the crown shifts.
+    const support = Math.max(0, -tilt * side - 0.01 * v * v * front)
+    const margin =
+      (v === 0 ? -0.004 : lift + support * 0.56 + comb * 0.00064) *
+      (1 - v ** 10)
     return [
       side * (w0 + (w1 - w0) * t + margin) + tilt,
       level + loft * v ** 2,
@@ -378,27 +382,44 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     ]
   })
   hair.closeTop(count)
-  if (hair.detail < 20) return
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2
-    const path: Point[] = []
-    const radii: number[] = []
+  // Bow each lock over the crown and tuck both edges beneath the scalp.
+  // Vary its starting line, arc length and taper so the parting does not
+  // read as parallel round cords in replay.
+  const compact = hair.detail < 20
+  const locks = compact ? 32 : 82
+  for (let i = 0; i < locks; i++) {
+    const jitter = Math.sin(i * 71.39 + 1.7)
+    const azimuth = ((i + 0.26 * jitter) * 2 * Math.PI) / locks
     const bias = 0.5 + 0.5 * Math.sin(i * 43)
-    for (let j = 0; j <= 9; j++) {
-      const v = 0.018 + j * (0.103 + 0.004 * bias)
-      const angle =
-        a + (swept ? 0.51 : -0.22) * v + 0.019 * Math.sin(i * 45 + 7 * v)
-      path.push(strand(angle, v))
-      radii.push(
-        0.00012 + (0.002 + bias * 0.0025) * Math.sin((j / 9) * Math.PI) ** 0.6,
-      )
-    }
-    hair.cord(
-      path,
-      radii,
-      'head',
-      bias > 0.75 ? shine : bias < 0.3 ? shade : k.hair,
-      5,
+    const length = (compact ? 0.56 : 0.66) + 0.26 * bias
+    const root = 0.025 + 0.049 * (0.5 + 0.5 * Math.cos(i * 29))
+    const sweep = (swept ? 0.51 : -0.26) * (0.82 + 0.16 * jitter)
+    const pigment = new Color(k.hair).multiplyScalar(0.68 + 1.04 * bias)
+    hair.grid(
+      compact ? 2 : 4,
+      compact ? 6 : 9,
+      (u, t) => {
+        const v = root + length * t
+        const ridge = Math.sin(t * Math.PI) ** 0.52
+        const width =
+          (0.24 + 0.76 * ridge) * (0.7 + 0.22 * bias) * ((Math.PI * 2) / locks)
+        const a =
+          azimuth +
+          sweep * v +
+          0.032 * Math.sin(i * 45 + 6 * v) +
+          (u - 0.5) * width
+        const p = strand(a, v)
+        const bump =
+          (0.0017 + 0.0018 * bias) * Math.sin(u * Math.PI) * ridge - 0.00072
+        p[0] += bump * Math.sin(a) * (1 - v * v)
+        p[1] += bump * v * v
+        p[2] += bump * Math.cos(a) * (1 - v * v)
+        const shade = pigment
+          .clone()
+          .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
+        return [p, 'head', shade]
+      },
+      false,
     )
   }
 }

@@ -243,3 +243,16 @@ The two kit designs are original. The director measured athlete height at about 
    sampled separation below 1.64 mm. 31,857 triangles in match and
    16,237 in compact, six material draws. Next, improve the hairline,
    ear silhouette and shading in broadcast profile views.
+
+## Hair and head silhouette
+
+1. The original round cords repeated at regular intervals, with a bright
+   speck on the rear crown. Replaced the cords with tapered bowed strips
+   and fitted the shifted part to the trailing side of the skull. A first
+   strip pass worsened the exposed patch. In the same 35 × 35 rear crop at
+   165°, warm pixels rose from 3 to 26, then dropped to zero after the
+   coverage correction. A separate downward ray grid over the crown had
+   one exposed sample at −3.67 mm before adjustment and none across 718
+   samples afterwards, minimum vertical margin 4.05 mm. Inspected 54°,
+   117°, 147° and 165° in Chromium. Match dropped to 31,281 triangles,
+   compact rose to 17,005. Next, align highlights to the two cuts.
