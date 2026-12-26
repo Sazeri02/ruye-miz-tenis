@@ -151,3 +151,9 @@ Inspected #console, #desk and the combined game view. Tablet bounds fit within �
 The official stayed motionless on point calls. The match publisher identifies the winner in the point event. Added a timed shoulder and elbow signal with the corresponding hand, restoring the original pose before the next rally. A sampled right-wrist sweep came within about 9 mm of the original microphone stalk. Moved the base outward and routed the arm of the microphone ahead of the signal arc.
 
 Inspected #point0 and #point1 and the combined game. Sampled both arms at 241 ticks, testing 25 points per stem segment and the microphone capsule centre. The smallest tested centreline clearance exceeded 140 mm, and joint separation and length error stayed below 0.001 mm. This is a sampled test, not a full collision proof. Both signals returned exactly to rest. Typecheck and 21 tests passed. All five #cuts matched at 65,646 visible of 248,964 triangles for graphite broadside. Next, consolidate equipment batches and synchronize the tablet with the front indicators.
+
+## Courtside 06 · Tablet readout
+
+The tablet still held decorative bars while the public display changed. Added four mirrored-layout point digits and service lamps facing the operator. Digits use the same masks and the same instanced draw as the front. Moved the microphone bend caps into the existing fabric batch, freeing a call.
+
+Inspected #console and confirmed correct orientation at 10–8 from the opposite side. All 28 tablet segments and both lamps match the public display in tests, including server switches, match end and rewind. Typecheck and 21 tests passed. The broadside fell from 43 to 42 calls, with 65,934 visible triangles of 249,252, and all five #cuts matched. The limit on digits is unchanged. Next, exercise the latest integrated host, check end-to-end event delivery and audit the compact rendering budget.

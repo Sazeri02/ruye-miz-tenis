@@ -113,6 +113,16 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
   p.box('alloy', steel, [0, 0.449, 0.342], [0.041, 0.032, 0.284])
 }
 
+const segments = [
+  [0, 1],
+  [1, 0.5],
+  [1, -0.5],
+  [0, -1],
+  [-1, -0.5],
+  [-1, 0.5],
+  [0, 0],
+] as const
+
 // Panel pitched towards the official, between the two hand contact patches.
 // Local z increases from the seat towards the playing surface.
 function consoleTop(p: Parts) {
@@ -136,14 +146,6 @@ function consoleTop(p: Parts) {
       [0.049, 0.002, 0.012],
       [-pitch, 0, 0],
     )
-    for (let i = 0; i < 3; i++)
-      p.box(
-        'display',
-        0x415269,
-        panel(s * 0.03, 0.047 - i * 0.025, 0.015),
-        [0.047, 0.002, 0.003],
-        [-pitch, 0, 0],
-      )
     p.box(
       'lacquer',
       s < 0 ? 0x22758f : 0xb4703e,
@@ -152,6 +154,30 @@ function consoleTop(p: Parts) {
       [-pitch, 0, 0],
     )
   }
+  // Same hardware masks as the audience display. The operator sees the
+  // opposite face of the desk, so increasing screen X goes towards -X.
+  for (let digit = 0; digit < 4; digit++) {
+    const x = (digit < 2 ? -0.031 : 0.031) + (digit % 2 === 0 ? 0.011 : -0.011)
+    for (const [dx, dy] of segments) {
+      p.box(
+        'display',
+        0x0d141c,
+        panel(x - dx * 0.0078, 0.014 + dy * 0.017, 0.016),
+        dx === 0 ? [0.014, 0.002, 0.003] : [0.003, 0.002, 0.014],
+        [-pitch, 0, 0],
+        'score-digits',
+      )
+    }
+  }
+  for (const sign of [-1, 1])
+    p.box(
+      'display',
+      0x17212d,
+      panel(sign * 0.031, -0.036, 0.016),
+      [0.037, 0.002, 0.007],
+      [-pitch, 0, 0],
+      'score-digits',
+    )
   p.box('lacquer', black, [0.363, 1.095, 0.608], [0.082, 0.026, 0.108])
   p.box('display', 0x689b8a, [0.363, 1.109, 0.572], [0.016, 0.003, 0.004])
   p.solid('round', 'alloy', steel, [0.363, 1.12, 0.629], [0.026, 0.032, 0.026])
@@ -161,13 +187,12 @@ function consoleTop(p: Parts) {
   p.span('lacquer', black, [0.363, 1.128, 0.629], bend, 0.009, 0.009, 'wire')
   p.span('lacquer', black, bend, sweep, 0.009, 0.009, 'wire')
   p.span('lacquer', black, sweep, tip, 0.009, 0.009, 'wire')
-  p.solid('oval', 'lacquer', black, sweep, [0.013, 0.013, 0.013])
-  p.solid('oval', 'lacquer', black, bend, [0.013, 0.013, 0.013])
+  p.solid('oval', 'fabric', black, sweep, [0.013, 0.013, 0.013])
+  p.solid('oval', 'fabric', black, bend, [0.013, 0.013, 0.013])
   p.solid('oval', 'fabric', 0x141821, tip, [0.036, 0.075, 0.037], [-0.62, 0, 0.665], 'desk-mic')
 }
 
 function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
-  consoleTop(p)
   official(p, head, arms)
   p.box('lacquer', black, [0, 1.06, 0.493], [0.921, 0.044, 0.355])
   p.box('lacquer', 0x192d42, [0, 0.519, 0.616], [0.898, 1.038, 0.072], undefined, 'umpire-desk')
@@ -188,15 +213,7 @@ function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
     const scale = small ? 0.45 : 1
     const x = small ? (d === 4 ? -0.064 : 0.064) : (d - 1.5) * 0.141 + (d < 2 ? -0.035 : 0.035)
     const y = small ? 0.65 : 0.845
-    for (const [dx, dy] of [
-      [0, 1],
-      [1, 0.5],
-      [1, -0.5],
-      [0, -1],
-      [-1, -0.5],
-      [-1, 0.5],
-      [0, 0],
-    ]) {
+    for (const [dx, dy] of segments) {
       p.box(
         'display',
         0x121b28,
@@ -207,7 +224,7 @@ function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
       )
     }
   }
-  // The last two lamps are a separate, persistent cue for the server.
+  // The next two lamps are a separate, persistent cue for the server.
   for (const sign of [-1, 1]) {
     p.box('lacquer', 0x1b2733, [sign * 0.232, 0.649, 0.679], [0.165, 0.045, 0.003])
     p.box(
@@ -219,6 +236,7 @@ function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
       'score-digits',
     )
   }
+  consoleTop(p)
 }
 
 function towelBoxes(p: Parts) {
@@ -281,14 +299,17 @@ export function bindScore(mesh: InstancedMesh) {
       for (let i = 0; i < 7; i++) {
         const tint = mask & (1 << i) ? (side === 0 ? 0x94e3de : 0xe6ae75) : 0x0d141c
         mesh.setColorAt(d * 7 + i, color.setHex(tint))
+        if (d < 4) mesh.setColorAt(44 + d * 7 + i, color)
       }
     }
     const active = phase === 'match' || (server !== 0 && server !== 1) ? -1 : server
     if (active !== previousServer) {
       previousServer = active
       changed = true
-      for (let i = 0; i < 2; i++)
+      for (let i = 0; i < 2; i++) {
         mesh.setColorAt(42 + i, color.setHex(active === i ? 0xe1ee94 : 0x17212d))
+        mesh.setColorAt(72 + i, color)
+      }
     }
     if (changed) mesh.instanceColor!.needsUpdate = true
   }

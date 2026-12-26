@@ -147,7 +147,7 @@ describe('tournament venue', () => {
   it('synchronizes games and service lamps across end-of-match and replay seeks', () => {
     const { arena, batch } = mount()
     const digits = batch('score-digits')
-    expect(digits.count).toBe(44)
+    expect(digits.count).toBe(74)
     function display(server: 0 | 1, phase: 'ready' | 'match', games: [number, number]) {
       arena.frame!({ tick: 42, phase, score: [10, 8], games, server } as Snapshot, 1 / 60, 0)
       const tint = new Color()
@@ -157,6 +157,8 @@ describe('tournament venue', () => {
       }
       const segments = (first: number) =>
         Array.from({ length: 7 }, (_, i) => on(first + i)).filter(Boolean).length
+      for (let i = 0; i < 28; i++) expect(on(44 + i)).toBe(on(i))
+      for (let i = 0; i < 2; i++) expect(on(72 + i)).toBe(on(42 + i))
       return [segments(28), segments(35), on(42), on(43)]
     }
     expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])

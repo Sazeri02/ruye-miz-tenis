@@ -90,6 +90,11 @@ switch (location.hash) {
     break
   }
   case '#console':
+    arena.frame?.(
+      { score: [10, 8], games: [2, 1], server: 0 } as import('../../src/contracts').Snapshot,
+      0,
+      0,
+    )
     camera.position.set(-3.816, 1.94, 0.08)
     camera.lookAt(-3.69, 1.126, 0.01)
     break
