@@ -1,3 +1,4 @@
+import { pausedPalettes } from './pose';
 import { captureStream } from './stream';
 import { contactFallback } from './overload';
 import { pausedShadows } from './pause';
@@ -302,14 +303,16 @@ export function createModule(ctx: StudioContext, options: {
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
   const shadows = pausedShadows(ctx);
+  const palettes = pausedPalettes(ctx);
   const contacts = contactFallback(ctx);
   function releasePresentation() {
     shadows.clear();
+    palettes.clear();
     contacts.restore();
   }
   const active: ActiveCapture = {
     profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
-    invalidateShadows: shadows.clear,
+    invalidateShadows() { shadows.clear(); palettes.clear(); },
   };
   captures.set(ctx.canvas, active);
   const doc = ctx.canvas.ownerDocument;
@@ -368,6 +371,7 @@ export function createModule(ctx: StudioContext, options: {
       if (applyTier) {
         contacts.frame(profiler.preferContacts, state.phase);
         shadows.frame(state.tick, dt);
+        palettes.frame(state.tick, dt);
         applyTier(profiler.recommendedTier);
       }
     },

@@ -702,3 +702,21 @@ all were identical while paused and none repeated as whole textures in
 active play. The captured paused image showed both players behind the
 menu. All 47 performance tests and type checking passed. Next suppress
 only unchanged bone texture refreshes during an explicit pause.
+
+## Cycle 38 | Stationary pose texture reuse
+
+Three r180 marks a skeleton texture dirty even when a paused actor has
+identical world and inverse bone matrices. Retain only standard,
+visible, already allocated skeleton palettes at an explicit confirmed
+pause. Compare every authoritative matrix. Any changed world transform,
+inverse, replacement texture or external texture version invalidates the
+retained palette. Resume, teardown, interruption, explicit invalidation and
+resize restore normal updates. No changes to live rig, input or simulation.
+
+Type checking and 49 performance tests passed. On the same real 640×360
+entry, node tests/perf/stream.mjs counted 32 palette writes and 73,728 bytes
+each in ready, active and resumed 16-frame windows. The paused window
+went from 32 writes to zero. The medium renderer pause fixture compared
+230,400 pixels after a forced redraw, with zero differing RGB pixels and
+25 refreshed shadow draws. This proves a traffic reduction, not an FPS gain.
+Next test context restoration and rotation while both caches are engaged.

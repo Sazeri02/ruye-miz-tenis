@@ -60,10 +60,14 @@ try {
       }
     };
   });
-  for (const mode of ['ready', 'active', 'paused']) {
+  for (const mode of ['ready', 'active', 'paused', 'resumed']) {
     if (mode === 'paused') {
       await page.keyboard.press('Escape');
       await page.getByRole('dialog', { name: 'Match paused' }).waitFor();
+    }
+    if (mode === 'resumed') {
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog', { name: 'Match paused' }).waitFor({ state: 'hidden' });
     }
     const result = await measure.evaluate((sample, mode) => sample(mode), mode);
     console.log(JSON.stringify(result));
@@ -74,7 +78,8 @@ try {
       assert.ok(row.comparableBytes <= row.bytes);
     }
     assert.equal(result.serves, mode === 'active' ? 1 : 0);
-    if (mode === 'active') assert.ok(result.rows.some(r => r.source === 'characters/boneTexture'));
+    if (mode === 'paused') assert.ok(!result.rows.some(r => r.source === 'characters/boneTexture'));
+    else assert.ok(result.rows.some(r => r.source === 'characters/boneTexture'));
     if (mode === 'active') assert.ok(result.rows.some(r => r.source.startsWith('cloth/')));
     if (mode === 'paused' && process.env.PERF_CAPTURE)
       await page.screenshot({ path: process.env.PERF_CAPTURE });
