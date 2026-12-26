@@ -534,3 +534,22 @@ still matched 2,400 native and Wasm ticks exactly. All three release
 tracks passed and Space led to a point at tick 653.
 
 Next, account for brief lift-off and re-contact within a single substep.
+
+## Contact 3 · same-step return
+
+A separating ball starting exactly against the net reported its next
+impact at 2,083 microseconds. Sampling in smaller intervals put it at
+560 microseconds. Another shot briefly lifted from the table under
+backspin and returned before crossing the rim, with no event on the
+coarse path. Require inward or neutral acceleration for support and
+keep the separating start at the lower end of the search interval.
+
+A repeat of 30,000 near-contact states found no event count differences
+against 16 splits, down from six. The two reproductions return once at
+559.84 and 618.14 microseconds. Across 1–256 subdivisions the worst
+timing difference was below 0.61 ns on GCC and Wasm. These are numerical
+edge cases, not claims about sub-micrometre real surface behaviour.
+The integrated release passed the three serve tracks, 2,400 ticks of
+parity and the Chromium serve-to-point check (tick 586).
+
+Next, measure spurious energy loss while sliding off a curved rim.

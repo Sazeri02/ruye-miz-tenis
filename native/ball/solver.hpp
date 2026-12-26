@@ -88,7 +88,9 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     auto gap = [&](State b) { const auto d = delta(b); return dot(d,d)-radius*radius; };
     double t = 0;
     State at = start;
-    if (gap(start) > 0) {
+    // A separating or tangent start is not an incoming impact, but
+    // gravity or lift can bring the ball back within this same interval.
+    if (gap(start) > 0 || dot(delta(start),start.velocity)>=0) {
         double hi = dt;
         // The root may be reported a fraction of a picometre outside
         // the surface. Reintegrating precisely to that time must include
@@ -122,7 +124,7 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
             const double length = norm(d);
             const double approach = -dot(d,at.velocity);
             if (approach > 0 && std::abs(length-radius) < 1e-13) break;
-            if (length > radius) lo = t;
+            if (t == 0 || length > radius) lo = t;
             else hi = t;
             const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
             t = (i<10 && trial > lo && trial <= hi) ? trial : (lo+hi)*0.5;
@@ -165,11 +167,12 @@ inline void resolve(State& b, Vector n, Surface surface) {
 // Impacts that would rebound less than ~46 micrometres transition to
 // sustained support. Do not report resting reaction forces as new bounces.
 inline constexpr double settleSpeed = 0.03;
-inline bool supported(const State& b, const Rectangle& rect) {
+inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
     const auto d = b.position - rect.nearest(b.position);
     if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
     // Roundoff from a curved rim projection can leave a residual velocity.
-    return std::abs(dot(b.velocity,d)) < radius*1e-10;
+    return std::abs(dot(b.velocity,d)) < radius*1e-10
+        && dot(d,acceleration(b.velocity,b.spin,air))<=0;
 }
 
 // Near rolling, drag and spin decay can reverse local slip during a
@@ -229,8 +232,8 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     double elapsed = 0;
     while (elapsed < dt) {
         double step = std::min(dt-elapsed, fixedStep*0.5);
-        const bool rolling = detail::supported(b,detail::table);
-        const bool onNet = detail::supported(b,detail::net);
+        const bool rolling = detail::supported(b,detail::table,m.air);
+        const bool onNet = detail::supported(b,detail::net,m.air);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
         constexpr double slipStep = fixedStep/64;
         if (step>slipStep &&

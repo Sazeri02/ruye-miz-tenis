@@ -333,6 +333,37 @@ void changingSlip() {
     assert(speed<3e-4 && spin<.025);
 }
 
+void recapture() {
+    // The first shot lifts under backspin, then returns to the table
+    // before leaving its width. The second briefly separates from the net.
+    const State tableLift{{.74441460908438684,.78,.45},{22.103281629,0,-14.044203959},
+                          {-944.746073962,539.350263088,757.273165069}};
+    const State netLift{{0,.86,radius},{16,0,.006},{0,600,0}};
+    for (auto seed : {tableLift,netLift}) {
+        auto time = [&](int n) {
+            auto b = seed;
+            double first = -1;
+            for (int j=0; j<n; ++j) {
+                auto r = advance(b,{},fixedStep/n);
+                assert(!r.exhausted);
+                if (r.count) {
+                    assert(r.count==1 && first<0);
+                    assert(r.contacts[0].kind==(seed.position.z==radius ? Impact::Net : Impact::Table));
+                    first = j*(fixedStep/n)+r.contacts[0].seconds;
+                }
+            }
+            assert(first>0 && first<fixedStep/4);
+            return first;
+        };
+        const auto fine = time(256);
+        double worst = 0;
+        for (int n=1; n<=128; n*=2)
+            worst = std::max(worst,std::abs(time(n)-fine));
+        std::printf("Recapture %.8g s peak split error %.4g s\n",fine,worst);
+        assert(worst<2e-8);
+    }
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -385,6 +416,7 @@ int main() {
     splitPressure();
     rimRelease();
     changingSlip();
+    recapture();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
