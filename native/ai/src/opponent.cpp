@@ -122,10 +122,11 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
 
 InputCommand Opponent::step(const Snapshot& state) {
     if (active && state.tick == lastTick) return output;
-    // A skipped input sample must not arm a second serve. In a rally,
-    // discard stale flight data on a discontinuity before re-acquiring.
-    const bool gap = active && state.tick != lastTick + 1;
-    if (!active || state.phase != phase || (gap && phase != Phase::ready)) clearPoint();
+    // Keep short delivery gaps on the original observation clock.
+    // Longer discontinuities require fresh samples before rally decisions.
+    const auto elapsed = active && phase == state.phase ? state.tick - lastTick : 1u;
+    const bool lostTrack = elapsed > 4u && phase != Phase::ready;
+    if (!active || state.phase != phase || lostTrack) clearPoint();
     active = true;
     lastTick = state.tick;
     phase = state.phase;
@@ -163,17 +164,19 @@ InputCommand Opponent::step(const Snapshot& state) {
     load = std::clamp(load + (.72f * drive - .11f) / Hz, 0.f, 3.f);
     const auto& ball = state.ball.position;
     const int size = ability.latencyTicks + 1;
-    const int slot = samples % size;
+    const int slot = int(state.tick % unsigned(size));
     delay[slot] = {state.tick * Dt,
         {float(ball.x), float(ball.y - .76), float(ball.z * sign)},
         rivalX};
-    ++samples;
+    samples = std::min(size, samples + (lostTrack ? 1 : int(elapsed)));
     if (samples >= size) {
         const auto& seen = delay[(slot + 1) % size];
         // Apply visibility checks only when the sample reaches the head
         // of the delayed stream. An occlusion cannot reveal live ball state.
         const auto& p = seen.ball;
-        const bool visible = std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z);
+        const double expected = (state.tick - unsigned(ability.latencyTicks)) * Dt;
+        const bool visible = seen.seconds == expected && std::isfinite(p.x) &&
+                             std::isfinite(p.y) && std::isfinite(p.z);
         const int reversal = visible ? flight.observe(seen) : 0;
         if (reversal) {
             sampled = committed = false;

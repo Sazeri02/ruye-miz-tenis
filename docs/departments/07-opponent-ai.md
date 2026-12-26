@@ -231,3 +231,22 @@ recovered movement ticks and one return on a feed with two hidden samples.
 The release and TS/WASM smoke passed, including real skipped deliveries and
 recovery. Next validate longer interruptions and missing direction reversals
 against the engine replay path.
+
+### Cycle 12 · Interrupted flights
+
+Clearing the entire observation history after one missing tick lost swings
+on 168 of 990 interrupted flights. Index delayed samples by absolute tick,
+reject mismatched timestamps and use the last clean history for gaps up to
+three ticks. Disable curvature measurement across uneven sample intervals.
+All 990 feeds now produced one swing with no duplicates across native and
+WASM. The standalone release and TS adapter checks passed.
+
+In a separate combined release of cycle 11 (82d7f39), all ten fixture
+summaries agreed across native and WASM. Chromium desktop/mobile advanced
+to 172/424 ticks and keyboard Space served at 88, produced a CPU return
+at 394, its bounce at 471 and a point at 586. Peer versions were
+architecture 48e0af8, engine 9d2f01a, ball 3fbc483, paddle ee23263,
+biomechanics b0eceb1, match c8f9f24 and controls c3059a5. Cycle 12 native
+matched those production scores, 0/7/5 wins out of eight each over 101
+games and 1,887 points. Next compare skill separation on a larger sample
+with paired seeds. Eight matches cannot establish a general ranking.

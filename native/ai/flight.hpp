@@ -51,6 +51,8 @@ class Flight {
         const auto& b = history[count - 7];
         const auto& c = history[count - 4];
         const auto& d = history[count - 1];
+        // A delivery gap distorts unequal slope baselines.
+        if (d.seconds - a.seconds > .040) return 0.f;
         float early = (b.ball.y - a.ball.y) / float(b.seconds - a.seconds);
         float late = (d.ball.y - c.ball.y) / float(d.seconds - c.seconds);
         float slope = (late - early) / float(c.seconds - a.seconds);
