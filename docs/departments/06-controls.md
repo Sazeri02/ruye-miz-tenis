@@ -69,3 +69,9 @@ With engine 5343ce6 and UI 5a2ee3a, the same signed aimZ inputs still left serve
 ### Iteration 10
 
 Lifting the two diagonal aim buttons 10 and 4 ms before Drive at 0dfea3a produced centre placement. Remember the released chord for one stroke with configurable hold time. Preserve live movement, allow immediate reversal and add an explicit cancel action. Verified (-0.88, 0.88) at the same timing, one-handed aim at 755 ms with 1,000 ms configured, strict mode and a cancelled Push in Chromium. 33 controls and 39 composite tests passed, both builds passed, 45/45 depth pairs still ordered, integrated Chromium paused and resumed before one legal service command. Next examine touch cancellation and interference with the HUD in landscape.
+
+### Iteration 11
+
+On the assembled 3D court at a4facae the shot panel covered the right side of the table and the red athlete. Moved the spin row to the movement side in landscape, narrowed the shot grid and respected horizontal safe areas. Inspected Chromium at 568×320, 640×360 and 390×844. In the two landscape views the first shot column now starts at X 446 and 504 respectively, previously 304 and 376. Table and players were visible at ready. The 24 layout checks in `python tests/controls/layout.py` passed including left-handed and single-press modes, minimum 44 px targets and a clear centre 40% strip in landscape. 33 tests and build passed. A concurrent browser smoke missed a Push during software rendering, the isolated rerun passed. Next improve spin legibility and cues without expanding touch bounds.
+
+Local review overlay used architecture 09a1d75, UI 21611aa, engine 5343ce6 and the current animation, render, lighting, arena, character, material, cloth and broadcast modules. No screenshots or third-party assets are included here.

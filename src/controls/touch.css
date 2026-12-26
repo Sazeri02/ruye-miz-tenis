@@ -1,0 +1,51 @@
+.tt-touch {
+  --gap: 4px;
+  --key: clamp(54px, 16vw, 84px);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "aux . spin" "aux . shots";
+  align-items: end;
+  gap: var(--gap);
+  padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+.tt-touch-left { grid-template-areas: "spin . aux" "shots . aux"; }
+.tt-touch-aux { grid-area: aux; display: grid; gap: var(--gap); justify-items: center; }
+.tt-touch-spin { grid-area: spin; }
+.tt-touch-shots { grid-area: shots; }
+.tt-touch-spin, .tt-touch-shots {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, var(--key));
+}
+.tt-touch button, .tt-touch-move, .tt-touch-place {
+  touch-action: none;
+  pointer-events: auto;
+  color: white;
+  background: rgba(12, 26, 40, .84);
+  border: 1px solid #94a9bc;
+  box-sizing: border-box;
+  font: 600 13px system-ui;
+  border-radius: 10px;
+  padding: 2px;
+}
+.tt-touch button { min-height: 48px; }
+.tt-touch-spin button { min-height: 44px; }
+.tt-touch button[aria-pressed=true], .tt-touch button.tt-touch-held { background: #17665c; }
+.tt-touch-move, .tt-touch-place { display: grid; place-items: center; position: relative; }
+.tt-touch-move { width: clamp(76px, 26vw, 140px); aspect-ratio: 1; border-radius: 50%; }
+.tt-touch-place { width: 100%; height: 76px; }
+.tt-touch-marker { position: absolute; border-radius: 50%; width: 30%; height: 30%; background: #cbe2fe55; }
+@media (orientation: landscape) {
+  .tt-touch {
+    --key: clamp(54px, 10vw, 76px);
+    grid-template-areas: "spin . shots" "aux . shots";
+  }
+  .tt-touch-left { grid-template-areas: "shots . spin" "shots . aux"; }
+  .tt-touch-shots { grid-template-columns: repeat(2, var(--key)); }
+  .tt-touch-spin { grid-template-columns: repeat(3, clamp(44px, 8vw, 62px)); }
+  .tt-touch-move { width: clamp(76px, 28vh, 118px); }
+  .tt-touch-place { height: clamp(44px, 16vh, 76px); }
+}

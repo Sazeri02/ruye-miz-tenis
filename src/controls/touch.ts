@@ -1,3 +1,4 @@
+import styles from './touch.css?inline';
 import type { PlayerInput, Shot, Stick } from './input';
 
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
@@ -6,30 +7,27 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const panel = doc.createElement('div');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', 'Table tennis controls');
-  panel.style.cssText = `
-    display:flex;justify-content:space-between;align-items:end;gap:6px;
-    flex-direction:${leftHanded ? 'row-reverse' : 'row'};
-    user-select:none;pointer-events:none;padding:4px;
-    padding-bottom:max(4px,env(safe-area-inset-bottom));
-  `;
+  const style = doc.createElement('style');
+  style.textContent = styles;
+  panel.className = 'tt-touch';
+  panel.classList.toggle('tt-touch-left', leftHanded);
+  panel.append(style);
   const movePad = doc.createElement('div');
   movePad.setAttribute('role', 'img');
   movePad.setAttribute('aria-label', 'Drag to move');
   movePad.textContent = 'Move';
-  const surface = `touch-action:none;pointer-events:auto;color:white;background:rgba(12,26,40,.84);
-    border:1px solid #94a9bc;font:600 13px system-ui;box-sizing:border-box;`;
-  movePad.style.cssText = surface + `
-    width:clamp(76px,26vw,140px);aspect-ratio:1;display:grid;
-    place-items:center;border-radius:50%;position:relative;`;
+  movePad.className = 'tt-touch-move';
   const marker = doc.createElement('span');
-  marker.style.cssText = 'position:absolute;border-radius:50%;width:30%;height:30%;background:#cbe2fe55';
+  marker.className = 'tt-touch-marker';
   movePad.append(marker);
   const shots = doc.createElement('div');
-  shots.style.cssText = 'display:grid;gap:4px;grid-template-columns:repeat(3,clamp(54px,16vw,84px))';
+  shots.className = 'tt-touch-shots';
   const auxiliary = doc.createElement('div');
-  auxiliary.style.cssText = 'display:grid;gap:4px;justify-items:center';
+  auxiliary.className = 'tt-touch-aux';
+  const spin = doc.createElement('div');
+  spin.className = 'tt-touch-spin';
   auxiliary.append(movePad);
-  panel.append(auxiliary, shots);
+  panel.append(auxiliary, spin, shots);
   host.append(panel);
   const neutral = () => ({ x: 0, y: 0 });
   let move = neutral(), aim = neutral();
@@ -43,7 +41,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const tap = input.tuning.trigger === 'press';
   const aimPad = doc.createElement('div');
   if (tap) {
-    aimPad.style.cssText = surface + 'width:100%;height:76px;border-radius:6px;display:grid;place-items:center';
+    aimPad.className = 'tt-touch-place';
     aimPad.textContent = 'Place';
     aimPad.setAttribute('role', 'img');
     aimPad.setAttribute('aria-label', 'Tap to set placement');
@@ -62,10 +60,9 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.type = 'button';
     button.textContent = label;
     button.setAttribute('aria-label', value === 0 ? 'Base spin' : label + 'spin');
-    button.style.cssText = surface + 'border-radius:8px;min-height:44px;padding:2px';
     button.onclick = () => { trim = value; sync(); };
     spinButtons.push(button);
-    shots.append(button);
+    spin.append(button);
   }
   function travel(delta: number, start: number, size: number) {
     // Reserve a few pixels for the system gesture area on a narrow screen.
@@ -83,12 +80,11 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       const selected = trim === i - 1;
       if (button.getAttribute('aria-pressed') === String(selected)) return;
       button.setAttribute('aria-pressed', String(selected));
-      button.style.background = selected ? '#17665c' : 'rgba(12,26,40,.84)';
     });
     input.analog('touch', move, aim, trim);
   }
   function resetShot() {
-    if (held) held.style.background = 'rgba(12,26,40,.84)';
+    held?.classList.remove('tt-touch-held');
     held = null;
     pressing = null;
     if (!tap) aim = neutral();
@@ -145,14 +141,13 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = labels[shot];
-    button.style.cssText = surface + 'min-height:48px;padding:2px;border-radius:10px';
     button.onpointerdown = e => {
       if (pressing !== null || e.button !== 0) return;
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
       held = button;
-      button.style.background = '#17665c';
+      button.classList.add('tt-touch-held');
       origin = { x: e.clientX, y: e.clientY };
       radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
       input.button('touch', shot, shot, true, e.timeStamp);
