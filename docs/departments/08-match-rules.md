@@ -469,3 +469,17 @@ practice mode and supply targets before players can access it through UI.
    lists these differences when UI statistics are present. Changes to
    the HUD belong to department 19. Next, check if the existing event
    stream can reproduce the official shot count without an ABI change.
+
+8. Alternating strikers alone still overcounted 96 exchanges on the
+   earlier peer set. Of those, 77 were ruled bad returns and 19 were
+   obstructions. Requiring both service bounces and a destination
+   bounce before each further shot matched all 1,116 rulings in that
+   sample. report.mjs now verifies per-point shot counts via the public
+   decoder against native output. The match remains authoritative.
+   After synchronizing to 0b0176b, a second local integration with
+   engine a7753ba and AI 32eb579 passed 16 matches, 63 games and all
+   1,210 point comparisons. Both native and Wasm agreed on 3,571
+   strokes and 1,326 completed returns. The HUD overcounted only seeds
+   4 and 11 in this newer sample. No changes were made to UI.
+   Next, exercise actual toss observations, deuce and interruptions
+   against complete matches, including decisions after a replay seek.

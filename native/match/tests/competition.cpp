@@ -49,6 +49,7 @@ int main() {
                     counted += contacts;
                     const auto& decision = components.rules.lastRally();
                     REQUIRE(decision.strokes <= contacts);
+                    std::printf("shots %u %u %u\n", seed, state.tick, decision.strokes);
                     if (decision.receiverBounce && (!longest.id || longest.returns < decision.returns))
                         longest = decision;
                     ++served[server];
