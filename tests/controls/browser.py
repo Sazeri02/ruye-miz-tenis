@@ -26,6 +26,30 @@ with sync_playwright() as pw:
     expect(out).to_have_text("3 strokes")
     assert json.loads(out.get_attribute("data-last"))["serve"]
     assert page.evaluate("document.documentElement.scrollWidth") <= 320
+    page.locator("select").select_option("rally")
+    page.get_by_role("button", name="Topspin").tap()
+    client = page.context.new_cdp_session(page)
+    def touch(event, points):
+        client.send("Input.dispatchTouchEvent", {"type": "touch" + event, "touchPoints": points})
+    move = page.get_by_label("Drag to move").bounding_box()
+    shot = page.get_by_role("button", name="Smash").bounding_box()
+    first = {"x": move["x"] + 6, "y": move["y"] + move["height"] / 2, "id": 1}
+    second = {"x": shot["x"] + 27, "y": shot["y"] + 24, "id": 2}
+    touch("Start", [first])
+    touch("Start", [first, second])
+    touch("Move", [first, {"x": 318, "y": 566, "id": 2}])
+    touch("End", [])
+    expect(out).to_have_text("4 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    print("Two-finger release", last)
+    assert last["aimX"] > 0.87 and last["aimZ"] > 0.87 and last["spin"] > 0.47
+    page.goto(page.url + "?press&left")
+    page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
+    page.get_by_role("button", name="Drive").tap()
+    expect(out).to_have_text("1 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    print("Left-handed single press", last)
+    assert last["aimX"] < -0.8 and last["aimZ"] < -0.8
     assert not errors, errors
     print("Keyboard, text entry, touch, serve and 320px layout passed.")
     browser.close()

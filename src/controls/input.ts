@@ -47,6 +47,15 @@ export function shapeStick(x: number, y: number, tuning = defaults): Stick {
   return { x: x * gain, y: y * gain };
 }
 
+/** Project the stick rim onto the rectangular set of reachable table targets. */
+export function shapeAim(x: number, y: number, tuning = defaults): Stick {
+  const stick = shapeStick(x, y, tuning);
+  const peak = Math.max(Math.abs(stick.x), Math.abs(stick.y));
+  if (!peak) return stick;
+  const radius = Math.hypot(stick.x, stick.y);
+  return { x: clamp(stick.x / peak * radius), y: clamp(stick.y / peak * radius) };
+}
+
 const neutral = () => ({ x: 0, y: 0 });
 const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
@@ -80,7 +89,7 @@ export class PlayerInput {
   analog(source: Source, move: Stick, aim: Stick, trim = 0) {
     const device = this.devices[source];
     device.move = shapeStick(move.x, move.y, this.tuning);
-    device.aim = shapeStick(aim.x, aim.y, this.tuning);
+    device.aim = shapeAim(aim.x, aim.y, this.tuning);
     device.trim = clamp(trim);
   }
 

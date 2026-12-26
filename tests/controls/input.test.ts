@@ -85,3 +85,16 @@ it('ignores already held buttons at connection and cancels on disconnect', () =>
   pad.poll([], 140);
   expect(p.sample(141)).toMatchObject({ strike: null, preparing: null, move: { x: 0, y: 0 } });
 });
+
+it('allows all four corner placements from circular sticks at equal movement speed', () => {
+  const p = new PlayerInput();
+  for (const x of [-Math.SQRT1_2, Math.SQRT1_2]) {
+    for (const y of [-Math.SQRT1_2, Math.SQRT1_2]) {
+      p.analog('gamepad', { x, y }, { x, y });
+      const intent = p.sample(0);
+      expect(Math.hypot(intent.move.x, intent.move.y)).toBeCloseTo(1);
+      expect(intent.aim.x).toBeCloseTo(Math.sign(x) * 0.88);
+      expect(intent.aim.y).toBeCloseTo(Math.sign(y) * 0.88);
+    }
+  }
+});

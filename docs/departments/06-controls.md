@@ -5,10 +5,10 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Intent | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
 | Move | WASD | left stick | drag Move |
-| Place | arrows | right stick or d-pad | drag a shot |
+| Place | arrows | right stick or d-pad | drag a shot or tap Place in press mode |
 | Drive / Loop / Push | J / K / L | south / west / east | labelled keys |
 | Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
-| Spin trim | Q / E | LT / RT | shot profile |
+| Spin trim | Q / E | LT / RT | Back, Base, Top |
 | Precision | left Shift | left stick click | small drag |
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
@@ -22,3 +22,7 @@ Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/con
 ### Iteration 1
 
 Baseline lacked player input. Added the three device paths, explicit shot profiles and the v1 command adapter. Seven Vitest cases passed, including a 2 ms strike sampled at 240 Hz, cancellation, timing, service and pad reconnection. Strict build passed. Chromium at 320 by 568 passed keyboard placement, text entry exclusion, touch push, service and width checks. Next investigate lost or misdirected placement in touch accessibility mode and inspect multi-pointer gestures.
+
+### Iteration 2
+
+At e0f591b a 320 by 568 Chromium viewport constrained a Smash drag to the lower right to (0.591, 0.529). Single-press touch could only hit centre, and had no separate spin trim. Projected circular aim onto the table rectangle, scaled thumb travel near edges, added Back/Base/Top and provided a persistent Place pad in press mode. A two-finger Chromium gesture now reached (0.88, 0.88) with +0.48 spin. Left-handed press mode reached (-0.88, -0.866) at power 0.51. Eight Vitest cases and the build passed. Both fingers lifted together produced zero movement on the strike step. Next inspect whether movement and buttons survive rapid transitions in a single device sample.

@@ -26,7 +26,10 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   movePad.append(marker);
   const shots = doc.createElement('div');
   shots.style.cssText = 'display:grid;gap:4px;grid-template-columns:repeat(3,clamp(54px,16vw,84px))';
-  panel.append(movePad, shots);
+  const auxiliary = doc.createElement('div');
+  auxiliary.style.cssText = 'display:grid;gap:4px;justify-items:center';
+  auxiliary.append(movePad);
+  panel.append(auxiliary, shots);
   host.append(panel);
   const neutral = () => ({ x: 0, y: 0 });
   let move = neutral(), aim = neutral();
@@ -35,21 +38,67 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   let held: HTMLElement | null = null;
   let origin: Stick = neutral();
   let radius = 1;
+  let trim = 0;
+  const spinButtons: HTMLButtonElement[] = [];
+  const tap = input.tuning.trigger === 'press';
+  const aimPad = doc.createElement('div');
+  if (tap) {
+    aimPad.style.cssText = surface + 'width:100%;height:76px;border-radius:6px;display:grid;place-items:center';
+    aimPad.textContent = 'Place';
+    aimPad.setAttribute('role', 'img');
+    aimPad.setAttribute('aria-label', 'Tap to set placement');
+    aimPad.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const rect = aimPad.getBoundingClientRect();
+      aim = { x: 2 * (e.clientX - rect.left) / rect.width - 1,
+        y: 1 - 2 * (e.clientY - rect.top) / rect.height };
+      sync();
+    };
+    auxiliary.prepend(aimPad);
+  }
+  for (const [value, label] of [[-1, 'Back'], [0, 'Base'], [1, 'Top']] as const) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-label', value === 0 ? 'Base spin' : label + 'spin');
+    button.style.cssText = surface + 'border-radius:8px;min-height:44px;padding:2px';
+    button.onclick = () => { trim = value; sync(); };
+    spinButtons.push(button);
+    shots.append(button);
+  }
+  function travel(delta: number, start: number, size: number) {
+    // Reserve a few pixels for the system gesture area on a narrow screen.
+    const space = (delta < 0 ? start : size - start) - 6;
+    return Math.max(-1, Math.min(1, delta / Math.max(12, Math.min(radius, space))));
+  }
 
   function sync() {
     marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
-    input.analog('touch', move, aim);
+    if (tap) {
+      const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
+      aimPad.style.backgroundImage = 'radial-gradient(circle at ' + x + '% ' + y + '%, #6ae0d4 5px, transparent 6px)';
+    }
+    spinButtons.forEach((button, i) => {
+      const selected = trim === i - 1;
+      if (button.getAttribute('aria-pressed') === String(selected)) return;
+      button.setAttribute('aria-pressed', String(selected));
+      button.style.background = selected ? '#17665c' : 'rgba(12,26,40,.84)';
+    });
+    input.analog('touch', move, aim, trim);
   }
   function resetShot() {
     if (held) held.style.background = 'rgba(12,26,40,.84)';
     held = null;
     pressing = null;
-    aim = neutral();
+    if (!tap) aim = neutral();
     sync();
   }
   function cancel() {
     input.cancel('touch');
     moving = null;
+    trim = 0;
+    aim = neutral();
     move = neutral();
     resetShot();
   }
@@ -60,8 +109,11 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       const y = 1 - (e.clientY - rect.top) * 2 / rect.height;
       const length = Math.max(1, Math.hypot(x, y));
       move = { x: x / length, y: y / length };
-    } else if (e.pointerId === pressing) {
-      aim = { x: (e.clientX - origin.x) / radius, y: (origin.y - e.clientY) / radius };
+    } else if (!tap && e.pointerId === pressing) {
+      aim = {
+        x: travel(e.clientX - origin.x, origin.x, doc.documentElement.clientWidth),
+        y: -travel(e.clientY - origin.y, origin.y, doc.documentElement.clientHeight),
+      };
     } else return;
     sync();
   }
@@ -119,5 +171,6 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     };
     shots.append(button);
   }
+  sync();
   return { cancel, dispose() { cancel(); panel.remove(); } };
 }
