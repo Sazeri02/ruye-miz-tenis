@@ -1,3 +1,4 @@
+import { inspectMatchBall } from './match';
 import { translationTest } from './translation';
 import { court } from './court';
 import { fabric } from './fabric';
@@ -59,7 +60,9 @@ if (params.has('prepare')) {
 const sphere = new SphereGeometry(0.93, 96, 64);
 let disposeView: (() => void) | undefined;
 const view = params.get('view') ?? 'swatches';
-if (view === 'court') {
+if (view === 'match') {
+  disposeView = inspectMatchBall(context, module, Number(params.get('spin') || 0));
+} else if (view === 'court') {
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
   key.position.set(2, 7, params.get('key') === 'side' ? -4 : 2);

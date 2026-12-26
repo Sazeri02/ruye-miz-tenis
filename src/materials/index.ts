@@ -1,6 +1,7 @@
+import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
 import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
-import type { Snapshot, StudioContext, StudioModule } from '../contracts';
+import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
 
@@ -228,10 +229,24 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
   const initialTier = maxSize <= 2048 ? 'low' : touch || maxSize < 4096 ? 'medium' : 'high';
   const library = createMaterialLibrary({ ...options, quality: options.quality ?? initialTier });
   const activity = createMoistureResponse();
+  const print = createBallPrint();
+  let matchSurface: MeshStandardMaterial | undefined;
   const module = {
     ...library,
+    get(kind: Surface, tint?: ColorRepresentation) {
+      const material = library.get(kind, tint);
+      if (!matchSurface && kind === 'ball' && tint === undefined && material.map) {
+        matchSurface = material;
+        print.bind(material);
+      }
+      return material;
+    },
+    input(_command: InputCommand, state: Snapshot) {
+      if (matchSurface) print.sample(state);
+    },
     event: activity.contact,
     frame(state: Snapshot) {
+      if (matchSurface) print.sample(state);
       if (library.quality === 'high') library.setMoisture(activity.sample(state.tick));
     },
     dispose() {

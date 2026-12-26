@@ -50,10 +50,10 @@ try {
         return { peak, bright };
       }
       if (view === 'translation') return JSON.parse(canvas.dataset.translation);
-      if (view === 'replay') {
+      if (view === 'replay' || view === 'match') {
         // Within the white ball, the dark printed pixels should follow its rotation.
         let sum = 0, count = 0;
-        for (let y = 160; y < 280; y++) for (let x = 470; x < 720; x++) {
+        for (let y = 160; y < 280; y++) for (let x = view === 'match' ? 410 : 470; x < (view === 'match' ? 690 : 720); x++) {
           if (Math.max(...rgb(x, y)) < 105) { count++; sum += x; }
         }
         return { count, centre: sum / count };
@@ -103,6 +103,10 @@ try {
     assert.ok(motion.mean < 0.1, 'One-pixel shift changed pore lighting');
     assert.ok(motion.texture > 0.4, 'Relief disappeared');
   }
+  const left = await inspect('view=match&spin=-0.5');
+  const right = await inspect('view=match&spin=0.5');
+  assert.ok(left.count > 100 && right.count > 100);
+  assert.ok(left.centre < 480 && right.centre > 620, 'Host ball print ignored simulation spin');
   const initial = await inspect('view=replay');
   const rotated = await inspect('view=replay&spin=0.75');
   assert.ok(initial.count > 100 && rotated.count > 100);

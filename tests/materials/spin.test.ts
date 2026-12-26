@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest';
+import { Quaternion, Vector3 } from 'three';
+import { HZ, type Snapshot, type Vec3 } from '../../src/contracts';
+import { createBallPrint } from '../../src/materials/spin';
+
+const state = (tick: number, spin: Vec3, phase = 'rally') => ({ tick, ball: { spin }, phase } as Snapshot);
+
+it('accumulates world space spin around changing axes without modifying snapshots', () => {
+  const print = createBallPrint();
+  const x = Object.freeze({ x: Math.PI, y: 0, z: 0 });
+  const y = Object.freeze({ x: 0, y: Math.PI, z: 0 });
+  print.sample(state(0, x));
+  print.sample(state(HZ / 2, y));
+  print.sample(state(HZ, y));
+  const direction = new Vector3(0, 0, 1).applyQuaternion(print.inverse.clone().invert());
+  expect(direction.distanceTo(new Vector3(0, -1, 0))).toBeLessThan(1e-10);
+  const paused = print.inverse.clone();
+  print.sample(state(HZ, y));
+  expect(print.inverse).toEqual(paused);
+  print.sample(state(0, x));
+  expect(print.inverse).toEqual(new Quaternion());
+  print.sample(state(57, x));
+  print.sample(state(58, x, 'ready'));
+  expect(print.inverse).toEqual(new Quaternion());
+});
+
+it('retains unit length during sustained high spin and duplicate frame samples', () => {
+  const print = createBallPrint();
+  for (let tick = 0; tick <= 10000; tick++) {
+    const snapshot = state(tick, { x: 300, y: 500, z: 0 });
+    print.sample(snapshot);
+    if (tick % 5 === 0) print.sample(snapshot);
+  }
+  const axis = new Vector3(300, 500, 0);
+  const angle = -axis.length() * 10000 / HZ;
+  expect(print.inverse.angleTo(new Quaternion().setFromAxisAngle(axis.normalize(), angle))).toBeLessThan(1e-6);
+  expect(print.inverse.length()).toBeCloseTo(1, 12);
+});
