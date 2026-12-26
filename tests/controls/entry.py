@@ -1,0 +1,93 @@
+"""Run with Python Playwright, system Chromium and a local release on port 4199.
+Requires architecture's v1 bridge, native engine with service, and UI menu.
+"""
+from os import getenv
+from playwright.sync_api import sync_playwright
+
+# Observe the real app's ABI calls and returned state without changing commands or simulation.
+observer = """
+import create from './studio.mjs?real'
+export default async function() {
+  const engine = await create()
+  const step = engine._tt_step
+  window.calls = []
+  engine._tt_step = (...args) => {
+    if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
+    const ptr = step(...args)
+    const heap = engine.HEAPF64
+    const i = ptr / 8
+    calls.push({args, tick: heap[i+2], phase: heap[i+3], x: heap[i+18]})
+    return ptr
+  }
+  return engine
+}
+"""
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--enable-unsafe-swiftshader"])
+    p = browser.new_page(viewport={"width": 640, "height": 360}, has_touch=True)
+    errors = []
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.route("**/wasm/studio.mjs", lambda route: route.fulfill(content_type="text/javascript", body=observer))
+    p.add_init_script("""
+      window.pad = {index:0, id:'sample', connected:true, mapping:'standard', axes:[0,0,0,0], buttons:[]}
+      Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]})
+    """)
+    p.add_init_script("""window.gaps=[]; window.addEventListener("keyup", e=>{if(e.code==="Space") window.lift=e.timeStamp})""")
+    # Optional test of dropped display frames. Keep input events and Wasm unmodified.
+    if getenv("DROP_FRAMES"):
+        p.add_init_script("""
+          const schedule = window.requestAnimationFrame.bind(window)
+          window.requestAnimationFrame = callback => schedule(function deliver(t) {
+            if (window.lift && t - lift < 100) return schedule(deliver)
+            callback(t)
+          })
+        """)
+    p.goto("http://127.0.0.1:4199/")
+    p.wait_for_function("window.calls?.length > 8")
+
+    def advance():
+        p.wait_for_function("n => calls.length > n", arg=p.evaluate("calls.length") + 40)
+
+    p.keyboard.down("d")
+    advance()
+    p.keyboard.up("d")
+    advance()
+    moved = p.evaluate("calls.at(-1).x")
+    assert moved > 0
+    p.keyboard.press("Escape")
+    p.locator("dialog[open]").wait_for()
+    # Older hosts continue stepping under the menu. Newer hosts pause simulation.
+    paused = p.locator("canvas[data-tick]").get_attribute("data-paused") == "true"
+    def advance_menu():
+        if paused:
+            p.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        else:
+            advance()
+    advance_menu()
+    p.evaluate("window.start=calls.length; pad.axes=[-1,0,0,0]; pad.buttons[5]={pressed:true,value:1}")
+    advance_menu()
+    p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
+    advance_menu()
+    if paused:
+        assert p.evaluate("calls.length === start")
+    else:
+        assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
+    p.keyboard.press("Escape")
+    advance()
+    p.evaluate("window.start=calls.length")
+    p.keyboard.down("ArrowRight")
+    p.keyboard.down("q")
+    p.keyboard.down("Space")
+    advance()
+    p.keyboard.up("Space")
+    p.keyboard.up("q")
+    p.keyboard.up("ArrowRight")
+    advance()
+    serves = p.evaluate("calls.slice(start).filter(c => c.args[7])")
+    print("Event age (ms)",p.evaluate("gaps"),"serve count", len(serves), "errors", errors)
+    assert len(serves) == 1
+    assert serves[0]["args"][2] == 0.88 and serves[0]["args"][5] == -1
+    assert serves[0]["phase"] == 1
+    assert not errors, errors
+    print("Moved to", moved, "metres. Menu inputs neutral. One serve entered rally.", serves)
+    browser.close()

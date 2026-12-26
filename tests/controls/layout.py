@@ -1,0 +1,30 @@
+"""Check active controls clearance and tap targets in both handed layouts."""
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    page = browser.new_page(has_touch=True)
+    sizes = [(320, 568), (390, 844), (568, 320), (640, 360), (844, 390), (1280, 720)]
+    for mode in ["", "?left", "?press", "?press&left"]:
+        page.goto("http://127.0.0.1:5173/tests/controls/fixture.html" + mode)
+        page.get_by_role("button", name="Drive").wait_for()
+        for w, h in sizes:
+            page.set_viewport_size({"width": w, "height": h})
+            faults = page.evaluate("""() => {
+              const faults = []
+              const controls = document.querySelectorAll('.tt-touch button,.tt-touch-move,.tt-touch-place')
+              for (const el of controls) {
+                const r = el.getBoundingClientRect()
+                if (r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight ||
+                    r.width < 44 || r.height < 44 || el.clientWidth < el.scrollWidth)
+                  faults.push(el.textContent + ' bounds')
+                if (innerWidth > innerHeight && r.left < innerWidth * .70 && r.right > innerWidth * .30)
+                  faults.push(el.textContent + ' court')
+                if (!el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
+                  faults.push(el.textContent + ' occluded')
+              }
+              return faults
+            }""")
+            assert not faults, (mode, w, h, faults)
+    print(len(sizes) * 4, "layout checks passed.")
+    browser.close()
