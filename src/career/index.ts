@@ -58,9 +58,15 @@ export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prep
   if (!match) throw new Error('Career launch interrupted')
   try {
     const host = careerHost(root)
-    host?.present(match)
+    // The host queues a reset between frames. Keep the original board if
+    // it refuses the request, and never wake a replaced or cancelled host.
+    const verify = () => {
+      if (career.active !== match || careerHost(root) !== host) throw new Error('Career launch interrupted')
+    }
     actions.restart(match.engineSeed, match.skill)
-    if (career.active !== match) throw new Error('Career launch interrupted')
+    verify()
+    host?.present(match)
+    verify()
     actions.setPaused(false)
     return match
   } catch (error) {

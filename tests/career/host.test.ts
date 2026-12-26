@@ -117,3 +117,41 @@ it('scopes presentation to one root and disposes the previous HUD on launch', as
   expect(disposed).toBe(2)
   expect(careerHost(root)).toBeUndefined()
 })
+
+it('retains the old board if the host rejects or interrupts its reset', async () => {
+  const { attachCareerHost } = await import('../../src/career')
+  for (const failure of ['reject', 'interrupt', 'detach']) {
+    const { root, career } = setup()
+    const previous = career.backup()
+    const seen: string[] = []
+    const actions = {
+      restart() {
+        if (failure === 'reject') throw new Error('reset failed')
+        if (failure === 'interrupt') career.leaveMatch()
+        if (failure === 'detach') detach()
+      },
+      present() { seen.push('present') },
+      setPaused() { seen.push('unpause') }
+    }
+    const detach = attachCareerHost(root, actions)
+    expect(() => launchCareerMatch(root, actions)).toThrow(/interrupted|reset failed/)
+    expect(seen).toEqual([])
+    expect(career.active).toBeNull()
+    expect(career.backup()).toBe(previous)
+  }
+})
+
+it('never resumes the engine if presentation interrupts a queued launch', async () => {
+  const { attachCareerHost } = await import('../../src/career')
+  const { root, career } = setup()
+  const calls: string[] = []
+  const actions = {
+    restart() { calls.push('restart') },
+    present() { calls.push('present'); career.leaveMatch() },
+    setPaused() { calls.push('unpause') }
+  }
+  attachCareerHost(root, actions)
+  expect(() => launchCareerMatch(root, actions)).toThrow('interrupted')
+  expect(calls).toEqual(['restart', 'present'])
+  expect(career.active).toBeNull()
+})

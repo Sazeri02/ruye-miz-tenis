@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 5193 } })
+const hosted = process.env.HOST_MENU === '1'
+const server = hosted ? await (await import('./testHost.mjs')).testCareerHost() :
+  await preview({ preview: { host: '127.0.0.1', port: 5193 } })
+if (hosted) await server.listen()
 let browser
 try {
   browser = await chromium.launch({
@@ -12,6 +15,8 @@ try {
     args: ['--enable-unsafe-swiftshader']
   })
   const page = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: .5 })
+  let navigations = 0
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++ })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(server.resolvedUrls.local[0] + '?career')
@@ -24,6 +29,7 @@ try {
   await click('Use plan')
   await page.getByText('Energy 100 / 100').waitFor()
   await click('Play match')
+  if (hosted) assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Ari Nouri', 'Ines Valo'])
   const complete = page.getByRole('button', { name: 'View court' })
   const canvas = page.locator('canvas[data-tick]')
   let serves = 0, last = -1000
@@ -43,6 +49,7 @@ try {
   }
   const result = page.getByRole('dialog')
   console.log(await result.innerText())
+  if (hosted) assert.equal(await result.getByRole('button', { name: 'Play again' }).count(), 0)
   await click('View court')
   const summary = page.getByRole('complementary', { name: 'Career result' })
   const text = await summary.innerText()
@@ -51,7 +58,25 @@ try {
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'host.png' })
   await click('Continue career')
   await click('Record')
-  await page.getByText('Ines Valo').waitFor()
+  await page.getByRole('dialog', { name: 'Career' }).getByText('Ines Valo', { exact: true }).waitFor()
+  if (hosted) {
+    assert.equal(navigations, 1)
+    assert.equal(await canvas.getAttribute('data-paused'), 'true')
+    await click('Play')
+    const training = page.getByText('2 sessions left')
+    if (await training.count()) {
+      await click(/^Spin/)
+      await click(/^Rest/)
+    }
+    await click('Play match')
+    await page.waitForFunction(() => document.querySelector('canvas[data-tick]')?.dataset.paused === 'false')
+    assert.equal(await page.locator('.tt-hud').count(), 1)
+    const next = await page.locator('.tt-name').allTextContents()
+    assert.equal(next[0], 'Ari Nouri')
+    assert.notEqual(next[1], 'Ines Valo')
+    console.log('Next fixture without reload', next)
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'next.png' })
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

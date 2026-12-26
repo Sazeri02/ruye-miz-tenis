@@ -3,21 +3,9 @@
 // that imports ./tournamentHost from src/app/main.ts and gameplay WASM.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
-import { createServer } from 'vite'
+import { testCareerHost } from './testHost.mjs'
 
-const slot = '\0career-installer'
-const server = await createServer({
-  server: { host: '127.0.0.1', port: 5190 },
-  plugins: [{
-    name: 'test-career-installer', enforce: 'pre',
-    resolveId(id, importer) {
-      if (importer?.endsWith('/src/app/main.ts') && id === './tournamentHost') return slot
-    },
-    load(id) {
-      if (id === slot) return "export { installCareerMenu as installMatchMenu } from '/src/career/host.ts'"
-    }
-  }]
-})
+const server = await testCareerHost()
 let browser
 try {
   await server.listen()
