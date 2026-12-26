@@ -10,7 +10,7 @@ export interface Tuning {
   margin: number;
   /** Proportion of available charge range controlled by forward/back aim. */
   depthPower: number;
-  /** Retain a released digital direction for one stroke, never for movement. */
+  /** Retain a released direction for one stroke, never for movement. */
   aimHoldMs: number;
   deadZone: number;
   response: number;
@@ -126,7 +126,7 @@ export class PlayerInput {
     this.tuning = Object.freeze(settings(options));
   }
 
-  analog(source: Source, move: Stick, aim: Stick, trim = 0) {
+  analog(source: Source, move: Stick, aim: Stick, trim = 0, observed?: number) {
     const device = this.devices[source];
     // Physical devices often report identical readings on several simulation ticks.
     if (device.mx !== move.x || device.my !== move.y) {
@@ -138,7 +138,17 @@ export class PlayerInput {
     if (device.ax !== aim.x || device.ay !== aim.y) {
       device.ax = aim.x;
       device.ay = aim.y;
-      device.aim = shapeAim(aim.x, aim.y, this.tuning);
+      const next = shapeAim(aim.x, aim.y, this.tuning);
+      if (source === 'gamepad' && observed !== undefined && this.tuning.aimHoldMs) {
+        if (next.x || next.y) {
+          if (this.releasedAim?.source === source) this.releasedAim = null;
+        } else if (device.aim.x || device.aim.y) {
+          // A spring-loaded stick and the shot button may return to neutral
+          // in the same reading. Preserve only the release target.
+          this.releasedAim = { source, time: observed, aim: this.controls().aim };
+        }
+      }
+      device.aim = next;
       this.axes = null;
     }
     if (device.trim !== trim) {

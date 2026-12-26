@@ -67,3 +67,30 @@ it('isolates held menu sticks without blocking fresh inputs on other controls', 
   pad.poll([sample([5, 6, 12], [-1, 0, 0, 0])], 64);
   expect(p.sample(64)).toMatchObject({ move: { x: -1 }, aim: { y: 0.88 }, trim: -1, preparing: 'serve' });
 });
+
+it('retains the prepared aim when the stick and button release in one controller reading', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([sample([])], 0);
+  pad.poll([sample([5], [0, 0, -1, -1])], 10);
+  pad.poll([sample([])], 140);
+  const intent = p.sample(141);
+  expect(intent.strike?.aim).toEqual({ x: -0.88, y: 0.88 });
+  expect(intent.aim).toEqual({ x: 0, y: 0 });
+});
+
+it('clears spring return on reversal, expiry, disconnect or strict input', () => {
+  for (const mode of ['reverse','expired','disconnected','strict']) {
+    const p = new PlayerInput({ aimHoldMs: mode === 'strict' ? 0 : 32 });
+    const pad = gamepadReader(p);
+    pad.poll([sample([])], 0);
+    pad.poll([sample([5], [0, 0, -1, 0])], 10);
+    pad.poll([sample([5])], 110);
+    if (mode === 'disconnected') pad.poll([], 111);
+    const end = mode === 'expired' ? 144 : 112;
+    pad.poll([sample([], mode === 'reverse' ? [0, 0, 1, 0] : [])], end);
+    const strike = p.sample(end).strike;
+    if (mode === 'disconnected') expect(strike).toBeNull();
+    else expect(strike?.aim.x).toBe(mode === 'reverse' ? 0.88 : 0);
+  }
+});

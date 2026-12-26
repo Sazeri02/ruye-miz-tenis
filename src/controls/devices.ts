@@ -116,7 +116,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     blockTrim = (resuming || blockTrim) && Math.abs(trim) > 0.05;
     if (blockMove) move.x = move.y = 0;
     if (blockAim) aim.x = aim.y = 0;
-    input.analog('gamepad', move, aim, blockTrim ? 0 : trim);
+    input.analog('gamepad', move, aim, blockTrim ? 0 : trim, observed);
     for (const [id, action] of bindings) {
       const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
