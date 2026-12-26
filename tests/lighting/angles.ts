@@ -1,3 +1,4 @@
+import { motion } from './sequence'
 import {
   Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3, Scene, WebGLRenderer, WebGLRenderTarget,
   type Material,
@@ -67,16 +68,21 @@ let lensDraws = 0
 scene.traverse(item => {
   if (item.name.startsWith('Gallery lamp ')) item.onBeforeRender = () => { lensDraws++ }
 })
-function inspect(view: string, gallery = false) {
+let review: ReturnType<typeof motion> | undefined
+function inspect(view: string, gallery = false, moving = false) {
+  const cut = moving ? (review ??= motion(engine, modules))(view) : undefined
   lensDraws = 0
-  if (view === 'end') {
+  if (cut) director.frame(cut.cue, camera.aspect)
+  else if (view === 'end') {
     // Calibration from the playing end, across the net toward the rear seats.
     camera.position.set(0.4, 1.56, 1.8)
     camera.lookAt(0, 2.1, -12)
     camera.fov = 15
     camera.updateProjectionMatrix()
   } else director.frame(cues[view], camera.aspect)
-  for (const m of modules) m.frame?.(state, 0, 0)
+  const snapshot = cut?.state ?? state
+  canvas.dataset.tick = String(snapshot.tick)
+  for (const m of modules) m.frame?.(snapshot, 0, 0)
   presenter.present()
   canvas.dataset.lensDraws = String(lensDraws)
   gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
@@ -113,7 +119,8 @@ function inspect(view: string, gallery = false) {
     }
     samples.sort((a, b) => a - b)
     const y = samples.length ? [0.1, 0.5, 0.9].map(q => Math.round(samples[Math.floor(samples.length * q)])) : []
-    return { name, n: samples.length, y, clipped }
+    const p99 = Math.round(samples[Math.floor(samples.length * 0.99)] ?? 0)
+    return { name, n: samples.length, y, clipped, p99 }
   })
 }
 Object.assign(window, { inspectLighting: inspect })

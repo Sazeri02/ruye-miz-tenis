@@ -138,6 +138,14 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       c[1].addScaledVector(zenith, overhead * 2 / 1.023328)
       c[6].addScaledVector(zenith, -overhead / 2 / 0.743125)
       c[8].addScaledVector(zenith, -overhead / 2 / 0.429043)
+      // On skin facing the floor, replace the indirect light normally
+      // returned by the HDR probe. A (1 - y)² lobe leaves paint unchanged.
+      const returnLight = new Vector3().fromArray(palette.bounce.toArray())
+      const ground = 0.14
+      c[0].addScaledVector(returnLight, ground * 4 / 3 / 0.886227)
+      c[1].addScaledVector(returnLight, -ground * 2 / 1.023328)
+      c[6].addScaledVector(returnLight, -ground / 2 / 0.743125)
+      c[8].addScaledVector(returnLight, -ground / 2 / 0.429043)
     }
     sky.groundColor.copy(boardReturn).multiplyScalar(1 / sky.intensity)
       .add(palette.bounce.clone().multiplyScalar(1.04))
