@@ -6,7 +6,7 @@ export function spectatorCloth() {
   const material = new MeshStandardMaterial({ roughness: 0.93 })
   material.name = 'arena/wardrobe'
   material.onBeforeCompile = (shader) => {
-    const shared = 'varying vec3 garment;\nvarying float style;\n'
+    const shared = 'varying vec3 garment;\nvarying vec2 cut;\n'
     shader.vertexShader =
       shared +
       shader.vertexShader.replace(
@@ -16,7 +16,7 @@ export function spectatorCloth() {
       garment = position;
       vec3 seed = fract(instanceMatrix[3].xyz * vec3(0.137,0.183,0.199));
       seed += dot(seed,seed.yzx+17.81);
-      style = floor(4.0*fract((seed.x+seed.y)*seed.z));
+      cut = vec2(floor(6.0*fract((seed.x+seed.y)*seed.z)),fract(seed.x*seed.y));
     `,
       )
     shader.fragmentShader =
@@ -25,11 +25,14 @@ export function spectatorCloth() {
         '#include <color_fragment>',
         `
       #include <color_fragment>
+      float style = cut.x;
       float x = abs(garment.x);
       float y = garment.y;
       vec2 aa = clamp(fwidth(garment.xy),vec2(0.002),vec2(0.095));
       float front = smoothstep(0.09,0.27,garment.z);
-      float neck = y - 1.94*x*x - (style < 0.5 ? 0.316 : 0.378);
+      float vneck = float(style == 2.0 || style == 4.0);
+      float neck = y - mix(1.94*x*x+0.37,0.81*x+0.287,vneck);
+      float piping = 1.0-smoothstep(0.014-aa.y,0.014+aa.y,abs(neck+0.028));
       float rim = smoothstep(-0.009-aa.y,-0.009+aa.y,neck);
       float placket = (1.0-smoothstep(0.011-aa.x,0.011+aa.x,x))*front;
       float raglan = smoothstep(0.49-aa.x,0.49+aa.x,x+0.58*y);
@@ -44,11 +47,29 @@ export function spectatorCloth() {
         fabric *= mix(1.0,0.72,raglan);
       } else if(style < 2.5) {
         fabric *= 1.0-0.57*placket;
+      } else if(style < 3.5) {
+        float panel = smoothstep(0.136-aa.y,0.136+aa.y,y+0.16*x);
+        fabric *= mix(0.75,1.12,panel);
+      } else if(style < 4.5) {
+        float edge = 1.0-smoothstep(0.029-aa.x,0.029+aa.x,abs(x-0.215));
+        fabric *= 1.0-0.57*raglan;
+        fabric = mix(fabric,trim,edge*front*0.54);
       }
       float seam = 1.0-smoothstep(0.012-aa.x,0.012+aa.x,abs(x+0.58*y-0.49));
       fabric *= 1.0-0.21*seam;
       float shade = mix(0.52,1.0,smoothstep(-0.5,0.21,y));
       shade *= 1.0-0.47*rim;
+      // Compression folds gather above the seated lap, with a single
+      // diagonal crease pulled from each armpit. Fade before undersampling.
+      float detail = 1.0-smoothstep(0.028,0.088,max(aa.x,aa.y));
+      float bend = y+0.19-0.42*x*x+(cut.y-0.5)*garment.x*0.39;
+      float folds = sin(47.0*bend+cut.y*7.0)*exp2(-42.0*bend*bend);
+      float pinch = y+0.095-0.72*x+cut.y*0.084;
+      float sleeve = sin(37.0*pinch)*exp2(-107.0*pinch*pinch);
+      shade *= 1.0+front*detail*(0.2*folds+0.17*sleeve);
+      shade *= 1.0-front*0.33*smoothstep(0.22,0.435,y-1.6*x*x);
+      float collar = (style<1.5 || style==4.0) ? 0.55 : 0.0;
+      fabric = mix(fabric,trim,collar*piping*front);
       diffuseColor.rgb = fabric*shade;
     `,
       )

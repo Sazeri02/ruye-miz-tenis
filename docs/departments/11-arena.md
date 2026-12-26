@@ -439,3 +439,9 @@ Inspected #left and the blue game. The same correction turned 152 compact heads 
 The chest came to a point, distorting the shoulder line and hem. Phased the six-point torso rings by half a segment to carry the cloth across the chest, lifted the hem above the lap and sloped both shoulder seams. The cuff centres stay attached to the animated elbows.
 
 Inspected the graphite game and #gallery. The front panel spans 41.1% of the local shirt width parameter at chest level. Geometry still uses 40 triangles per jacket. Full-to-visible comparisons matched in twelve views with 60,667 and 40,274 triangles at broadcast size. Typecheck and 43 tests passed. The new front panels show large unbroken areas. Next, vary collar construction and cloth folds.
+
+## Broadcast audience 06 · Cloth detail
+
+The new front panel made the four unbroken shirt finishes conspicuous. Expanded them to six cuts with curved and V collars, plackets, shoulder panels, side bands, seat-compression folds and diagonal arm tension. The creases fade with projected size and the same seat keeps its cut through camera changes.
+
+Inspected #gallery and the compact graphite game. Both modes retained the previous broadside cost of 60,667 / 40,274 triangles, with 43 tests and twelve cuts passing. The inspection found dotted collar trim in the closer view. Next, address the interpolated garment style and collar filtering.
