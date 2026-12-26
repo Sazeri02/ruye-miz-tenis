@@ -46,36 +46,40 @@ function topology(geometry: BufferGeometry, scale: Vector3) {
     particle[i] = index
   }
   const triangles = geometry.index
-    ? Array.from(geometry.index.array, i => particle[i])
-    : Array.from(particle)
+    ? Uint32Array.from(geometry.index.array, i => particle[i])
+    : particle
   const graph = new BufferGeometry()
   const rest = Float32Array.from(coords)
   graph.setAttribute('position', new BufferAttribute(rest, 3))
-  graph.setIndex(triangles)
+  graph.setIndex(new BufferAttribute(triangles, 1))
   graph.computeVertexNormals()
   const normals = graph.getAttribute('normal').array.slice() as Float32Array
-  const seen = new Set<number>()
-  const rim = new Set<number>()
-  const links: number[] = []
+  // Store the first edge offset, then mark it interior on the next
+  // encounter. This replaces a second set and repeated rim deletions.
+  const seen = new Map<number, number>()
+  const links = new Float32Array(triangles.length * 5)
+  let cursor = 0
   for (let i = 0; i < triangles.length; i++) {
     const a = triangles[i] * 3
     const b = triangles[i % 3 === 2 ? i - 2 : i + 1] * 3
     const id = Math.min(a,b) * rest.length + Math.max(a,b)
     if (a === b) continue
     if (seen.has(id)) {
-      rim.delete(id)
+      seen.set(id, -1)
       continue
     }
-    rim.add(id)
-    seen.add(id)
-    links.push(a, b, 0, 0, 0)
+    seen.set(id, cursor)
+    links[cursor] = a
+    links[cursor+1] = b
+    cursor += 5
   }
   const boundary = new Uint8Array(rest.length/3)
-  for (const id of rim) {
-    boundary[Math.floor(id/rest.length)/3] = 1
-    boundary[(id%rest.length)/3] = 1
+  for (const offset of seen.values()) {
+    if (offset < 0) continue
+    boundary[links[offset]/3] = 1
+    boundary[links[offset+1]/3] = 1
   }
-  return { rest, normals, particle, graph, boundary, edges: Float32Array.from(links) }
+  return { rest, normals, particle, graph, boundary, edges: links.slice(0,cursor) }
 }
 
 const smooth = (v: number) => {

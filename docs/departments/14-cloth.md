@@ -363,3 +363,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     36 tests and all three textured image comparisons passed.
     Next, reduce adjacency allocation and retest against the
     published baseline in alternating order.
+
+30. Built indexed adjacency directly into typed buffers and tracked
+    open edges with one offset map. Three byte-identical visual checks,
+    36 tests and build passed. Against 858eba1 in 120 alternating
+    two-player warm binds per variant, match median fell from 22.8 to
+    19.7 ms and compact from 17.2 to 14.5 ms. Match p95 rose from
+    44.1 to 52.2 ms and compact p95 from 30.8 to 33.0 ms. Next,
+    investigate the extra temporary arrays before submission.
