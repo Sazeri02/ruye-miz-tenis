@@ -791,3 +791,13 @@ All 115,200 completed with paddle fd6fb2f but only 400 of 3,528 replay packets m
 
 Early packet compaction removed legitimate audible blade and table events. Keep all events up to the 13 physical slots and move the incoming velocities with any repeated events.
 All eight original snapshots and 3,524 of 3,528 variations matched. Investigate four mismatches at seed 175.
+
+## Pressure cycle 12 — Release the previous compression witness at a new table reaction
+
+A stale held witness suppressed the next impact after a table rebound, changing spin by up to 30.34 rad/s. Release that witness at each new table reaction while retaining zero-time tape protection.
+All eight paddle snapshots and 3,528 perturbations matched the independent replay. All 115,200 stress trials completed with a peak of 13 events. Recheck on the exact release build.
+
+Use bash native/paddle/tests/engine_pressure.sh --require-live to
+compare the live engine with the independent paddle replay. These
+eight original snapshots are a different cohort from the seven above.
+No changes to contact coefficients, input commands or scoring.

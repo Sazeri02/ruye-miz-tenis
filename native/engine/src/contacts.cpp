@@ -123,6 +123,9 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             }
             const auto& last = segment.contacts[segment.count-1];
             if (last.kind == ball::Impact::Table) {
+                // The finite horizontal support tracks the moving centre.
+                // A fresh table reaction terminates any prior constraint.
+                compressed = false;
                 if (!support.observeTable(last.centre, last.normal,
                                           ball::halfWidth, ball::halfLength)) return reject();
             } else if (!support.observe(last.centre, last.normal)) return reject();
