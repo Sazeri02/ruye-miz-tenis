@@ -620,7 +620,61 @@ void singleAward() {
     CHECK(rules.lastRally().id == 0 && state.score[1] == 0);
 }
 
+void timeouts() {
+    constexpr Tick minute = 60 * tt::Hz;
+    Fixture f({3});
+    CHECK(!f.send(A::RequestTimeout, left).accepted());
+    CHECK(f.land().accepted());
+    CHECK(!f.send(A::RequestTimeout, left).accepted());
+    CHECK(f.send(A::Out).winner == left);
+    const auto previous = f.rules.lastRally();
+    const auto begin = ++f.tick;
+    CHECK(f.rules.apply({begin, A::RequestTimeout, left}).call == Call::Timeout);
+    CHECK(f.rules.phase() == Phase::Timeout && !f.rules.live());
+    CHECK(f.rules.timeout().waiting(left) && f.rules.timeout().available(right));
+    CHECK(!f.rules.apply({begin, A::RequestTimeout, left}).accepted());
+    CHECK(!f.send(A::TossBall, left).accepted());
+    CHECK(!f.send(A::RequestTimeout, right).accepted());
+    CHECK(!f.send(A::Resume, right).accepted());
+    CHECK(!f.rules.apply({f.tick, A::GameClock, Player::None, {}, 600*tt::Hz}).accepted());
+    CHECK(!f.rules.score().expedite);
+    CHECK(f.send(A::Resume, left).call == Call::Resume);
+    CHECK(f.rules.phase() == Phase::Ready && f.rules.lastRally().id == previous.id);
+    CHECK(f.rules.score().points.a == 1 && f.server() == left);
+    CHECK(!f.send(A::RequestTimeout, left).accepted());
+    for (int i = 0; i < 10; ++i) f.point(left);
+    CHECK(!f.send(A::RequestTimeout, right).accepted());
+    CHECK(f.send(A::NextGame).accepted());
+    f.point(right);
+    CHECK(!f.send(A::RequestTimeout, left).accepted());
+    CHECK(f.send(A::RequestTimeout, right).accepted());
+    f.tick += minute - 2;
+    CHECK(f.send(A::IntervalTick).call == Call::Clock);
+    CHECK(f.rules.phase() == Phase::Timeout && f.rules.timeout().remaining(f.tick) == 1);
+    CHECK(f.send(A::IntervalTick).call == Call::Resume);
+    CHECK(f.rules.phase() == Phase::Ready && f.rules.timeout().remaining(f.tick) == 0);
+    CHECK(!f.send(A::RequestTimeout, right).accepted());
+
+    Fixture both;
+    both.point(right);
+    CHECK(both.send(A::RequestTimeout, right).accepted());
+    CHECK(both.rules.apply({both.tick, A::RequestTimeout, left}).accepted());
+    CHECK(both.rules.timeout().waiting(left) && both.rules.timeout().waiting(right));
+    CHECK(both.send(A::Resume, right).call == Call::Clock);
+    CHECK(both.rules.phase() == Phase::Timeout && !both.rules.timeout().waiting(right));
+    CHECK(!both.send(A::Resume, right).accepted());
+    CHECK(both.send(A::Resume, left).call == Call::Resume);
+    CHECK(!both.rules.timeout().available(left) && !both.rules.timeout().available(right));
+    CHECK(both.send(A::RequestExpedite).expediteStarted);
+    CHECK(both.rules.apply({++both.tick, A::GameClock, Player::None, {}, 71}).call == Call::Clock);
+    CHECK(both.rules.score().expedite);
+    Fixture practice({3, left, left, Mode::ServePractice});
+    CHECK(practice.land().call == Call::Drill);
+    CHECK(!practice.send(A::RequestTimeout, right).accepted());
+}
+
 int main() {
+    timeouts();
     singleAward();
     playerView();
     replayTiming();

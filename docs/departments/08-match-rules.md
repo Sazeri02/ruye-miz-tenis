@@ -195,3 +195,18 @@ node build/match/test.cjs
     Snapshot and Events. Local dual npm test, native CMake executable and
     npm run release passed. Verify the replacement remote job before review.
     Next, continue the clock and interruption checks from cycle 10.
+
+12. Replacement GitHub Actions run 51919527713 passed at 5b2ebc5.
+    Unused time-outs and interval time were missing from the match state.
+    Added ITTF 3.4.4.2 time-outs. Submit RequestTimeout with a player ID
+    between rallies. Two claims on the same tick consume both allowances.
+    Submit Resume for each claimant or IntervalTick on each simulation
+    tick until 14,400 elapsed ticks. Input and active game time are blocked
+    during the interval. Expose waiting players via timeout().waiting(player)
+    for the umpire's white card. A new game never restores the allowance.
+    GameClock observations now remain safe after expedite activation.
+    Calls and indicators are native only pending app integration.
+    Both builds passed 1,260,298 checks including simultaneous requests,
+    early return, separation from expedite and the 14,399/14,400 boundary.
+    The four integrated contests retained identical results. Next, inspect
+    phase and interval semantics with the latest integrated replay build.

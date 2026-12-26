@@ -51,12 +51,13 @@ struct Toss {
 };
 
 enum class Phase : std::uint8_t {
-    Ready, Tossing, ServerBounce, ReceiverBounce, Playable, ReturnFlight, BetweenGames, Complete
+    Ready, Tossing, ServerBounce, ReceiverBounce, Playable, ReturnFlight, BetweenGames, Complete, Timeout
 };
 enum class Action : std::uint8_t {
     TossBall, Strike, TopBounce, Net, Out, ThroughNet, Obstruction,
     DeliberateDouble, PlayerNet, FreeHandOnTop, TableMoved, IllegalBlade,
-    ReceiverUnready, Interrupt, NextGame, Feed, GameClock, RequestExpedite
+    ReceiverUnready, Interrupt, NextGame, Feed, GameClock, RequestExpedite,
+    RequestTimeout, Resume, IntervalTick
 };
 struct Event {
     Tick tick;
@@ -72,7 +73,7 @@ enum class Reason : std::uint8_t {
     Interruption, WrongServer, BadReturn, NoReturn, Obstruction, DoubleHit,
     NetTouch, HandTouch, Moved, Blade, ThroughNet, ServeLanded, Expedite, ReturnLimit
 };
-enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock };
+enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock, Timeout, Resume };
 
 struct Score {
     Pair points{}, games{};
@@ -108,12 +109,30 @@ struct Decision {
     }
 };
 
+// ITTF 3.4.4.2. Requests by both players at the same tick are simultaneous.
+// The wall-clock timeout runs separately from active play used for expedite.
+class TimeoutState {
+public:
+    static constexpr Tick limit = 60 * tt::Hz;
+    bool available(Player p) const { return valid(p) && !used_.get(p); }
+    bool waiting(Player p) const { return requested_.get(p) && !ready_.get(p); }
+    Tick remaining(Tick now) const {
+        if (!requested_.total() || now < start_ || now - start_ >= limit) return 0;
+        return limit - (now - start_);
+    }
+private:
+    friend class Match;
+    Tick start_ = 0;
+    Pair used_{}, requested_{}, ready_{};
+};
+
 class Match {
 public:
     explicit Match(Config config = {}) : config_(config) {
         score_.server = config.firstServer;
         score_.nearEnd = config.nearEnd;
     }
+    const TimeoutState& timeout() const { return timeout_; }
     const Config& config() const { return config_; }
     const Score& score() const { return score_; }
     Phase phase() const { return phase_; }
@@ -135,6 +154,7 @@ private:
     Phase phase_ = Phase::Ready;
     Player hitter_ = Player::None;
     Pair warnings_{};
+    TimeoutState timeout_{};
     Tick tick_ = 0, activeTicks_ = 0;
     Replay current_{}, last_{};
 
@@ -265,11 +285,12 @@ private:
         return {Call::Continue};
     }
     Decision expedite(const Event& e) {
-        if (config_.mode != Mode::Singles || score_.expedite) return {};
+        if (config_.mode != Mode::Singles) return {};
+        if (score_.expedite && e.action == Action::RequestExpedite) return {};
         if (e.action == Action::GameClock) {
             if (e.activeTicks < activeTicks_) return {};
             activeTicks_ = e.activeTicks;
-            if (activeTicks_ < 600 * tt::Hz || score_.points.total() >= 18)
+            if (score_.expedite || activeTicks_ < 600 * tt::Hz || score_.points.total() >= 18)
                 return {Call::Clock};
         } else if (score_.points.total() >= 18) {
             return {};
@@ -285,7 +306,34 @@ private:
         result.expediteStarted = true;
         return result;
     }
+    Decision interval(const Event& e) {
+        if (e.action == Action::RequestTimeout) {
+            const bool first = phase_ == Phase::Ready;
+            const bool simultaneous = phase_ == Phase::Timeout && e.tick == timeout_.start_;
+            if ((!first && !simultaneous) || config_.mode != Mode::Singles ||
+                !last_.id || last_.before.game != score_.game || !timeout_.available(e.player))
+                return {};
+            timeout_.start_ = e.tick;
+            timeout_.used_.add(e.player);
+            timeout_.requested_.add(e.player);
+            phase_ = Phase::Timeout;
+            return {Call::Timeout};
+        }
+        if (e.action == Action::Resume) {
+            if (!timeout_.waiting(e.player)) return {};
+            timeout_.ready_.add(e.player);
+        } else if (e.action != Action::IntervalTick) {
+            return {};
+        }
+        if (timeout_.remaining(e.tick) && timeout_.ready_.total() < timeout_.requested_.total())
+            return {Call::Clock};
+        timeout_.requested_ = timeout_.ready_ = Pair{};
+        phase_ = Phase::Ready;
+        return {Call::Resume};
+    }
     Decision dispatch(const Event& e) {
+        if (phase_ == Phase::Timeout || e.action == Action::RequestTimeout)
+            return interval(e);
         if (phase_ != Phase::BetweenGames &&
             (e.action == Action::GameClock || e.action == Action::RequestExpedite))
             return expedite(e);
