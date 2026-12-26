@@ -1,0 +1,13 @@
+{
+  "range": [3, 24],
+  "landmark_radius_px": 2,
+  "strokes": [
+    {"side": 0, "stroke": "serve", "bracket": [5, 6]},
+    {"side": 1, "stroke": "backhand", "bracket": [14, 15]},
+    {"side": 0, "stroke": "forehand", "bracket": [21, 23]}
+  ],
+  "poses": [
+    {"side": 0, "frame": 5, "elbow": [[50, 110], [50, 140], [90, 140]], "knee": null},
+    {"side": 1, "frame": 14, "knee": [[215, 95], [200, 115], [220, 132]]}
+  ]
+}
