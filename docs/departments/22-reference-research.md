@@ -176,3 +176,11 @@ assumed width 0.315 and vertical range 0.53–0.67. A synthetic 1.6 m reference
 segment spans 26.84–27.99% height. These are projection checks only. Next,
 validate against moving game geometry when available and obtain reviewed ball
 locations before assigning any image-space sample to an actual rally.
+
+## Motion review 03 · Multiple moving highlights
+
+Four of nine eligible positions went blank when a second object moved into
+the frame. Optional short-flight continuity recovered the four unique
+candidates in the predicted neighborhood. Three motion tests pass, including
+an unresolved tie and a doubled inter-frame time. Next, test what happens
+when only the distractor remains and the actual ball is hidden.

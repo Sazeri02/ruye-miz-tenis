@@ -51,6 +51,22 @@ class MotionTest(unittest.TestCase):
         self.assertEqual(rows[3]["state"], "ambiguous")
         self.assertEqual(rows[3]["u"], "")
 
+    def test_distractions(self):
+        xs = list(range(30, 230, 20))
+        images = [sample(x) for x in xs]
+        for k in [3, 4, 5, 8]:
+            images[k] = np.maximum(images[k], sample(290 - k * 4))
+        rows = capture(images, "--continuity")
+        self.assertEqual(
+            [int(r["frame"]) for r in rows if r["state"] == "gated"], [3, 4, 5, 8]
+        )
+        self.assertEqual([float(r["u"]) for r in rows[1:]], xs[1:])
+        from track import gate
+
+        history = [(0, (0, 5)), (40, (10, 5))]
+        self.assertIsNone(gate(history, 80, [(16, 5), (24, 5)], 6))
+        self.assertEqual(gate(history, 120, [(20, 5), (30, 5)], 6), (30, 5))
+
     def test_slow(self):
         xs = [80, 81, 83, 86, 91, 98, 97, 95, 92, 87, 80]
         rows = capture([sample(x) for x in xs])

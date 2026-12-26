@@ -139,3 +139,10 @@ temporal contrast. It can be displaced by overlap and background texture. Multip
 plausible streaks remain ambiguous. Treat all such results as review prompts.
 
 For coordinator-reported facts and derived studio checks see [calibration observations](calibration.md). The full test suite also needs Node and the project dependencies from `npm ci`.
+
+On a short unobstructed flight, `--continuity` uses the last two consecutive
+measurements and actual presentation intervals to identify a sole blob within
+one expected diameter of a constant-velocity prediction. A `gated` location
+is still an observed blob. Neither ambiguous candidates nor missing samples
+are filled with forecast positions. Restart the reviewed range at a cut,
+bounce, or stroke. The predictor does not model deflections.

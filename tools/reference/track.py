@@ -142,10 +142,20 @@ def streaks(gray, previous, diameter):
     return result
 
 
-def track(path, start, stop, diameter, blur=False):
+def gate(history, pts, found, diameter):
+    """Return measurements only. Consecutive pairs predict a gate, never a coordinate."""
+    (ta, a), (tb, b) = history
+    dt = float((pts - tb) / (tb - ta))
+    expected = np.asarray(b) + (np.asarray(b) - a) * dt
+    inside = [pt for pt in found if np.linalg.norm(expected - pt[:2]) <= diameter]
+    return inside[0] if len(inside) == 1 else None
+
+
+def track(path, start, stop, diameter, blur=False, continuity=False):
     if start < 0 or stop <= start or not 2 <= diameter <= 100:
         raise ValueError("Check inclusive frame range and expected diameter")
     previous = small = None
+    history = []
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         for i, pts, frame in frames(container, stream):
@@ -184,6 +194,15 @@ def track(path, start, stop, diameter, blur=False):
                     fields, state = found[0], "streak"
                 elif found:
                     state = "ambiguous"
+            if continuity:
+                if state == "ambiguous" and len(history) == 2:
+                    selected = gate(history, pts, found, diameter)
+                    if selected is not None:
+                        fields, state = selected, "gated"
+                if fields[0] != "":
+                    history = [*history[-1:], (pts, fields[:2])]
+                else:
+                    history = []
             yield i, seconds(pts - first), state, len(found), *fields
             previous = gray
             if i == stop:
@@ -204,9 +223,18 @@ if __name__ == "__main__":
         action="store_true",
         help="Also report lower-confidence elongated changes",
     )
+    parser.add_argument(
+        "--continuity",
+        action="store_true",
+        help="Rank multiple candidates over short continuous flights",
+    )
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
         ["frame", "elapsed_s", "state", "count", "u", "v", "w", "h", "area"]
     )
-    writer.writerows(track(args.video, args.start, args.stop, args.diameter, args.blur))
+    writer.writerows(
+        track(
+            args.video, args.start, args.stop, args.diameter, args.blur, args.continuity
+        )
+    )
