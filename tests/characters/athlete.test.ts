@@ -184,3 +184,33 @@ it('switches mobile detail with stable cloth topology and no rebinding or leaks'
   mod.dispose!()
   expect(disposed).toBe(2)
 })
+
+it('joins cylindrical knit panels with equal normals and a clean UV wrap', () => {
+  const athlete = createAthlete(0)
+  for (const mesh of [athlete.meshes.jersey, athlete.meshes.shorts]) {
+    const g = mesh.geometry
+    const { uv, position, normal } = g.attributes
+    expect(uv.count).toBe(position.count)
+    for (let i = 0; i < uv.count; i += 25) {
+      const end = i + 24
+      expect(uv.getX(i)).toBe(0)
+      expect(uv.getX(end)).toBe(1)
+      for (const attr of [normal, position]) {
+        const left = new Vector3().fromBufferAttribute(attr, i)
+        const right = new Vector3().fromBufferAttribute(attr, end)
+        expect(left.distanceTo(right)).toBeLessThan(1e-6)
+      }
+    }
+    const indices = g.index!.array
+    for (let i = 0; i < indices.length; i += 3) {
+      const us = [
+        uv.getX(indices[i]),
+        uv.getX(indices[i + 1]),
+        uv.getX(indices[i + 2]),
+      ]
+      if (Math.max(...us) - Math.min(...us) > 0.05)
+        throw Error('texture stretched across seam')
+    }
+  }
+  athlete.dispose()
+})

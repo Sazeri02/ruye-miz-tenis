@@ -4,19 +4,25 @@ import { body, kits } from './body'
 import { head } from './head'
 import { bindRig, sides } from './rig'
 import { Surface } from './surface'
+import { finishesFor, type Finishes } from './finishes'
 export type Detail = 'match' | 'compact'
 export type { AthleteBones, Joint } from './rig'
 
 /** Neutral bind rig for external animation, modelling and validation. */
-export function createAthlete(side: Side, quality: Detail = 'match') {
+export function createAthlete(
+  side: Side,
+  quality: Detail = 'match',
+  materials?: Finishes,
+) {
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
   const { bones, skeleton } = bindRig(root)
   function model(detail: Detail) {
-    const layer = () => new Surface(skeleton, detail === 'match' ? 24 : 16)
+    const layer = (uv = false) =>
+      new Surface(skeleton, detail === 'match' ? 24 : 16, uv)
     const skin = layer(),
-      jersey = layer(),
-      shorts = layer(),
+      jersey = layer(true),
+      shorts = layer(true),
       shoes = layer(),
       hair = layer(),
       eyes = layer()
@@ -25,13 +31,15 @@ export function createAthlete(side: Side, quality: Detail = 'match') {
     return { skin, jersey, shorts, shoes, hair, eyes }
   }
   const { skin, jersey, shorts, shoes, hair, eyes } = model(quality)
+  const finish = (kind: Parameters<Finishes['instantiate']>[0]) =>
+    materials?.instantiate(kind, { vertexColors: true, uv: kind === 'textile' })
   const meshes = {
-    skin: skin.finish('skin', 0.54),
-    jersey: jersey.finish('jersey', 0.77),
-    shorts: shorts.finish('shorts', 0.83),
+    skin: skin.finish('skin', 0.54, finish('skin')),
+    jersey: jersey.finish('jersey', 0.77, finish('textile')),
+    shorts: shorts.finish('shorts', 0.83, finish('textile')),
     shoes: shoes.finish('shoes', 0.62),
-    hair: hair.finish('hair', 0.69),
-    eyes: eyes.finish('eyes', 0.27),
+    hair: hair.finish('hair', 0.69, finish('hair')),
+    eyes: eyes.finish('eyes', 0.27, finish('eye')),
   }
   meshes.jersey.userData.cloth = 'jersey'
   meshes.shorts.userData.cloth = 'shorts'
@@ -109,9 +117,10 @@ export interface CharacterModule extends StudioModule {
 export function createModule(ctx: StudioContext): CharacterModule {
   const width = ctx.canvas?.clientWidth
   const initial = width && width < 768 ? 'compact' : 'match'
+  const materials = finishesFor(ctx.scene)
   const athletes = [
-    createAthlete(0, initial),
-    createAthlete(1, initial),
+    createAthlete(0, initial, materials),
+    createAthlete(1, initial, materials),
   ] as const
   for (const [side, athlete] of athletes.entries()) {
     readyPose(athlete)

@@ -31,7 +31,16 @@ const context = {
   root: document.body,
 }
 canvas.style.width = '100vw'
+if (query.has('materials')) {
+  const providers = import.meta.glob<{ createModule: CreateModule }>(
+    '../../src/materials/index.ts',
+    { eager: true },
+  )
+  for (const provider of Object.values(providers))
+    provider.createModule(context)
+}
 const module = createModule(context)
+canvas.dataset.material = module.athletes[0].meshes.jersey.material.type
 module.resize?.(query.has('compact') ? 390 : 1100, innerHeight, 1)
 const players = [0, 1].map((i) => ({
   position: { x: 0, y: 0, z: i === 0 ? 1.95 : -1.95 },

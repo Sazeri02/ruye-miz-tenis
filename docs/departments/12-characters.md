@@ -94,3 +94,13 @@ The two kit designs are original. Source frame measurements are unavailable.
    0.0 mm control-rig residual at display precision. The arm extends from a
    loaded, wide stance as in the qualitative reference observations. No direct
    motion capture is claimed. Next, check shoulders and sleeve shading.
+10. At b70cae8 the garment surface was uniform, even when the material
+    library was present. Added UV islands for the jersey, sleeves and shorts
+    with split seam vertices and averaged normals. The optional material
+    adapter requests independent painted textile, skin, hair and eye
+    materials while leaving shared map ownership with the library. Six
+    tests now pass including UV continuity. With materials 53479a1, the
+    `?materials&rig` Chromium fixture used MeshPhysicalMaterial. The front
+    and rear obliques show knit detail and the collar close-up revealed a
+    tiny shoulder pinhole and bright hair sheen. Next, address these two
+    defects and recheck deformation in the loaded pose.

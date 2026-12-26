@@ -28,6 +28,8 @@ export const mix = (
 /** One indexed surface and one draw per physical material, including trims.
  * Weld each longitudinal seam so normals interpolate across it. */
 export class Surface {
+  private coordinates: number[] = []
+  private seams: number[] = []
   private positions: number[] = []
   private colors: number[] = []
   private joints: number[] = []
@@ -39,16 +41,26 @@ export class Surface {
   constructor(
     private skeleton: Skeleton,
     readonly detail: number,
+    private unwrap = false,
   ) {
     this.boneIndices = new Map(skeleton.bones.map((b, i) => [b.name, i]))
   }
 
   grid(around: number, rows: number, sample: Sample, loop = true) {
     const offset = this.positions.length / 3
-    const stride = loop ? around : around + 1
+    const split = loop && this.unwrap
+    const stride = loop && !split ? around : around + 1
     for (let i = 0; i <= rows; i++)
       for (let j = 0; j < stride; j++) {
-        const [point, weight, tint] = sample(j / around, i / rows)
+        const [point, weight, tint] = sample(
+          split && j === around ? 0 : j / around,
+          i / rows,
+        )
+        if (this.unwrap) {
+          this.coordinates.push(j / around, i / rows)
+          if (split && j === 0)
+            this.seams.push(offset + i * stride, offset + i * stride + around)
+        }
         this.positions.push(...point)
         const c = this.color.set(tint)
         this.colors.push(c.r, c.g, c.b)
@@ -141,12 +153,27 @@ export class Surface {
     g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
     g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
     g.computeVertexNormals()
+    if (this.unwrap) {
+      g.setAttribute('uv', new Float32BufferAttribute(this.coordinates, 2))
+      // Independent UVs on both sides of the seam require matching normals.
+      const n = g.attributes.normal,
+        a = new Vector3(),
+        b = new Vector3()
+      for (let i = 0; i < this.seams.length; i += 2) {
+        const l = this.seams[i],
+          r = this.seams[i + 1]
+        a.fromBufferAttribute(n, l).add(b.fromBufferAttribute(n, r)).normalize()
+        n.setXYZ(l, a.x, a.y, a.z)
+        n.setXYZ(r, a.x, a.y, a.z)
+      }
+    }
     return g
   }
 
-  finish(name: string, roughness: number) {
+  finish(name: string, roughness: number, finish?: MeshStandardMaterial) {
     const g = this.geometry()
-    const m = new MeshStandardMaterial({ vertexColors: true, roughness })
+    const m =
+      finish ?? new MeshStandardMaterial({ vertexColors: true, roughness })
     m.name = name
     const mesh = new SkinnedMesh(g, m)
     mesh.name = name
