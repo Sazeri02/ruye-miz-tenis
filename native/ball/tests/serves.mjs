@@ -10,8 +10,8 @@ const game = await init()
 assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
 
 function serve(x, z, power, spin) {
-  game._tt_reset(holdout ? 2 : 0)
-  const shot = { x, z, power, spin }
+  const shot = { x, z, power, spin, seed:holdout ? 2 : 0 }
+  game._tt_reset(shot.seed)
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
   const previous = new Float64Array(16)
@@ -137,7 +137,7 @@ if (process.argv.some(arg=>arg==='--boundary' || arg==='--boundary-parity')) {
 
 if (paired || process.argv.includes('--decisions')) {
   const recorded = execFileSync('build/ball-decision',[], {
-    input:grid.map(s=>[holdout ? 2 : 0,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
+    input:grid.map(s=>[s.seed,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
     encoding:'utf8'
   }).trim().split('\n')
   assert.equal(recorded.length,grid.length)

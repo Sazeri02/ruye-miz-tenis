@@ -27,6 +27,9 @@ export function audit(grid) {
   const pairs = grid.filter(s=>s.x>0).map(s=>[s,commands.get(key(s,-s.x))])
   assert.ok(pairs.every(([,mirror])=>mirror!==undefined))
   reflect(grid.filter(s=>s.impact))
+  const outcomes = pairs.filter(([a,b])=>
+    (a.first==='floor' && b.first==='target') || (b.first==='floor' && a.first==='target'))
+  swapAim(outcomes.filter(pair=>pair.every(s=>s.lead>0 && s.reply)))
   const decisive = pairs.filter(([a,b])=>a.first==='floor' && b.first==='target')
   const measured = decisive.filter(pair=>pair.every(s=>s.launchState && s.launchState[5]>0))
   console.log({decisive:decisive.length,measured:measured.length})
@@ -118,4 +121,32 @@ function reflect(shots) {
   }
   console.log({reflected:shots.length,contacts,floors,worst})
   assert.ok(worst.time<1e-9 && worst.packet<1e-7 && worst.launch<1e-7 && worst.centre<1e-7)
+}
+
+// Keep each observed pre-swing path and substitute the opposite side's
+// reflected lateral aim starting on the next tick. Include both directions.
+function swapAim(pairs) {
+  if (!pairs.length) return
+  const lines = pairs.flatMap(pair=>pair.map((s,i)=>
+    [s.seed,s.x,s.z,s.power,s.spin,-pair[1-i].shotX].join(' ')))
+  const replay = execFileSync('build/ball-decision',['--aim'],{input:lines.join('\n'),encoding:'utf8'})
+    .trim().split('\n')
+  assert.equal(replay.length,lines.length)
+  const groups = {floor:[],target:[]}
+  for (const [i,s] of pairs.flat().entries()) {
+    const r = replay[i].split(' ').map(Number)
+    assert.ok(r.length===11 && r.every(Number.isFinite))
+    assert.equal(r[0],s.returned-s.lead)
+    assert.equal(r[1],s.returned)
+    assert.equal(r[2],s.first==='target' ? 1 : 4)
+    assert.ok(Math.hypot(...r.slice(3,6).map((v,k)=>v-s.reply[3+k]))<1e-7)
+    groups[s.first].push({hit:r[6],outcome:r[7],tick:r[6]-r[1],up:r[9]-r[4],forward:r[10]-r[5]})
+  }
+  for (const [baseline,group] of Object.entries(groups)) {
+    const hits = group.filter(r=>r.hit)
+    console.log({baseline,swapped:group.length,contacts:hits.length,
+      targets:hits.filter(r=>r.outcome===1).length,floors:hits.filter(r=>r.outcome===4).length,
+      deltaTick:quantiles(hits.map(r=>r.tick)),deltaUp:quantiles(hits.map(r=>r.up)),
+      deltaForward:quantiles(hits.map(r=>r.forward))})
+  }
 }
