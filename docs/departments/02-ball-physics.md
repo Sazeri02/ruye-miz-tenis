@@ -435,3 +435,31 @@ audit. They all meet the same approximate table bounds. Treating the
 the ball by up to 1.85 and 2.10 px respectively on the neutral serve.
 Do not attribute such residuals to drag before checking the camera.
 Next, compare trajectories through the app's actual display path.
+
+## Timing 8 · displayed centre and stale state
+
+The release fixture projects packet positions instead of observing the
+mesh submitted by the app. Added a headless Chromium check using the
+Three.js scene observation hook and the existing QA packet observer.
+During a keyboard serve the check reads the Match ball world transform
+at render completion and projects the latest authoritative XYZ through
+the same camera in C++. The previous submitted position projected under
+that camera is a deliberate stale-frame comparison.
+
+With the cycle 4 peers, 28 active submissions from tick 147 to 579 had
+zero world-centre difference and a peak projection difference below
+8.1e-14 px. The stale comparison differed by up to 38.46 px. These are
+geometry checks. They cannot establish visibility, motion blur or pixel
+contrast after postprocessing. The current app uses a post-tick centre.
+If it adopts interpolation, the comparison must use its display time.
+
+Run after building the integrated game and `build/ball-project`. Set
+`CHROME` to the browser path if it differs from /usr/bin/chromium.
+
+```sh
+npm ci --prefix tests/qa
+node native/ball/tests/scene.mjs
+```
+
+Next, compare the error introduced by tick-quantized samples against
+the uncertainty of the 25 fps observation times.
