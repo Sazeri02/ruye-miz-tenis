@@ -193,7 +193,12 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
     t.x = std::copysign(sideline + .03, p.x);
     t.z = s * (endLine + .12);
   } else if (s * t.z < endLine && (p.x * t.x < 0 || std::abs(p.x) < sideline)) {
-    t.z = s * (endLine + .12);
+    // Align with the end line as the lateral step clears the corner.
+    // Leave up to a centimetre of clearance so an inside-edge goal
+    // need not shed all lateral speed before the athlete steps in.
+    const double clearance = std::min(.01, (endLine - s * t.z) * .1);
+    t.x = std::copysign(std::max(std::abs(t.x), sideline + clearance), t.x);
+    t.z = s * endLine;
   }
   // Follow the displacement ray in metres before converting it to axes.
   // A separate braking law per axis pulls short diagonals off course.

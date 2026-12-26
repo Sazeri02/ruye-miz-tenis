@@ -372,3 +372,24 @@ on cf14115. Native and WASM movement tests passed. Chromium D/W/A/S, 7,200
 live and replay samples and 2,400 parity frames (24 events, 3 points, zero
 peak difference) passed. Next, measure approaches to a moving intercept
 when the player must reverse through a side lane.
+
+## Third series · Intercept tracking and reversals
+
+### 1 · Enter a side lane without stopping short of the corner
+
+At 267f7b8 a target 1.0025 m from centre and 0.65 m from the net
+took 186 ticks to enter its lane and 300 to settle from ready. Approach
+the inside corner along the end line with up to 10 mm outward clearance.
+Both directions entered at tick 141 and settled at 278, trading 44.718 mm
+of peak lateral excursion for a quicker approach. In an exploratory
+8,000-run sweep with varied starting velocities and goals, mean settling
+fell from 284.21 to 272.88 ticks and the number of cases taking at least
+540 ticks fell from 12 to 2. Peak acceleration remained 14 m/s².
+
+The release test now drives two successive assisted sideline approaches
+through real input packets in both directions. The disposable build on
+cf14115 with engine 017e181e and AI d25878e passed Chromium D/W/A/S,
+7,200 live and replay samples with 4,058 side ticks, 640 checkpoint restores
+and 2,400 native/WASM parity frames with zero difference. The packet test
+uses commands from the native tracker. The AI selects its own commands.
+Next, remove acceleration spikes in pursuit of a slowly moving target.

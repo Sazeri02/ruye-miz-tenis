@@ -108,6 +108,26 @@ void aroundTable() {
   }
 }
 
+void laneEntry() {
+  for (const double sign : {-1., 1.}) {
+    Motion m{};
+    auto p = athlete(1.92);
+    const Vec3 goal{sign * 1.0025, 0, .65};
+    int entry = 0, settle = 0;
+    double over = 0;
+    for (int i = 1; i <= 340; ++i) {
+      step(m, p, 0, track(m, p, 0, goal));
+      assert(p.position.z >= 1.61 || sign * p.position.x >= 1.0025);
+      if (p.position.z < 1.61 && !entry) entry = i;
+      over = std::max(over, sign * (p.position.x - goal.x));
+      if (std::hypot(p.position.x - goal.x, p.position.z - goal.z) > .005 ||
+          std::hypot(m.velocity.x, m.velocity.z) > .05) settle = i;
+    }
+    assert(entry > 0 && entry <= 145 && settle <= 280 && over < .05);
+    std::printf("lane entry %d, settle %d, lateral excursion %.3f mm\n", entry, settle, over * 1000);
+  }
+}
+
 void cornerPrecision() {
   for (double sign : {-1., 1.}) {
     for (double z : {.58, .95, 1.54}) {
@@ -644,6 +664,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  laneEntry();
   cornerPrecision();
   boundarySteering();
   analogStability();
