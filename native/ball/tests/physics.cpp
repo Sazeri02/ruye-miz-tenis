@@ -96,6 +96,27 @@ void highSpeedTiming() {
     assert(worst < 1e-14);
 }
 
+void transaction() {
+    tt::Snapshot s{};
+    s.ball = {{0,0.7801,0.0201},{0,-5,-5},{}};
+    const auto original = s.ball;
+    tt::Events stream{};
+    assert(tt::ball::system(s,{},stream)); // waiting for serve
+    assert(norm(original.position-s.ball.position) == 0);
+    s.phase = tt::Phase::rally;
+    stream.count = 15;
+    assert(!tt::ball::system(s,{},stream));
+    assert(stream.count == 15 && norm(original.position-s.ball.position) == 0);
+    stream.count = 14;
+    assert(tt::ball::system(s,{},stream) && stream.count == 16);
+    assert(stream.items[14].kind != stream.items[15].kind);
+    assert(!step(s.ball,1,stream,0));
+    assert(!step(s.ball,1,stream,tt::Dt*2));
+    stream = {};
+    s.ball.spin.y = std::numeric_limits<double>::quiet_NaN();
+    assert(!step(s,stream) && !stream.count);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -138,6 +159,7 @@ int main() {
     drop();
     contacts();
     slip();
+    transaction();
     highSpeedTiming();
     settle();
     const auto a = rally(), b = rally();

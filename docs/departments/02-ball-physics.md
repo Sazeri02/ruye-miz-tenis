@@ -6,7 +6,7 @@ Include `ball/ball.hpp` using the build's `native` include directory. Call
 `tt::ball::step(snapshot, events)` exactly once per active tick, or split the
 tick around paddle contacts with `tt::ball::step(ball, tick, events, seconds)`
 where 0 < seconds <= tt::Dt. A false return signals invalid duration, too many
-impacts or event overflow. Do not retry on the mutated state. The caller owns
+impacts, invalid state or event overflow. Failure preserves both inputs. The caller owns
 floor handling, rule decisions and the tick counter.
 
 Table and net events append to the caller's buffer with world-space centre
@@ -81,3 +81,21 @@ time error against the analytic crossing fell from 1.54e-12 to 2.17e-19 s.
 The permanent 2,048-case regression measured 3.253e-19 s on GCC and Wasm.
 The edge search still found zero misses. Next, validate transactional failure
 behavior and engine callback compatibility.
+
+## Cycle 4 · transactional engine entry
+
+A simultaneous net/table shot with one event slot left returned false but
+mutated the position and count (15 → 16). A NaN velocity also passed.
+The engine-facing step now validates before committing, preflights capacity
+and leaves both state and events untouched on failure. A noexcept
+`tt::ball::system` callback skips non-rally phases. The regression preserved
+the full starting state and count 15, then accepted both events with two
+slots and rejected NaN. Repeated with GCC and Emscripten after correcting
+a C++17 constexpr portability error.
+
+Linked `native/ball/tests/engine.cpp` with the two native engine source
+files from department 01 at 17e0000, using `Systems::contact`. Both GCC
+and Wasm saw one far-side table impact at tick 60 in 75 calls to
+`advance_tick`. This fixture exercises the callback explicitly. The app
+still needs engine orchestration. Next, measure sensitivity of high-speed
+bounces and calibrate the response across impact speeds.
