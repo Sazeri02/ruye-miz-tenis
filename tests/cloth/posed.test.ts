@@ -3,7 +3,9 @@ import { Matrix4, Vector3 } from 'three'
 import { createAthlete } from '../../src/characters'
 import { bindGarment } from '../../src/cloth'
 
-it.each(['match','compact'] as const)('aligns %s normals with the posed sleeve', level => {
+it.each([
+  ['match','cut'], ['compact','cut'], ['match','240Hz'], ['compact','240Hz'],
+] as const)('aligns %s normals with the posed sleeve at %s', (level, cadence) => {
   const actor = createAthlete(0,level)
   const mesh = actor.meshes.jersey
   const cloth = bindGarment(mesh,'jersey')
@@ -12,6 +14,18 @@ it.each(['match','compact'] as const)('aligns %s normals with the posed sleeve',
   actor.root.position.set(0.25,0,1.2)
   actor.root.updateMatrixWorld(true)
   cloth.reset()
+  if (cadence === '240Hz') {
+    cloth.update(1/240)
+    actor.bones.rightUpperArm.rotation.x -= 0.06
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    const position = mesh.geometry.getAttribute('position')
+    const before = position.array.slice()
+    actor.bones.rightUpperArm.rotation.x -= 0.06
+    actor.root.updateMatrixWorld(true)
+    cloth.update(1/240)
+    expect(position.array).toEqual(before)
+  }
   const n = level === 'match' ? 24 : 16
   const stride = n+1, right = stride*(27+14)+n
   const tri = mesh.geometry.index!.array

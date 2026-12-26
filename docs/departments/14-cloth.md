@@ -552,3 +552,18 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     The close rear view still showed the expected knitted highlight.
     Build and 53 tests passed. Next, check poses published between solver
     steps on a high refresh display.
+
+48. Between solver steps a 0.06 rad arm turn at 240 Hz left the
+    mesh normals up to 0.179 rad off on match and 0.155 on compact.
+    Reproject normals on intervening arm motion without advancing or
+    uploading positions. Both tests now stay below 0.001 rad. Build
+    and 55 tests passed. Front, side and rear 240 Hz pose samples
+    show continuous knit on the sleeve. The 60 Hz comparisons were
+    pixel-identical to cycle 47. A separate WebAssembly serve probe
+    drove the app loop, animation, two athletes and four garments for
+    211 frames. It logged three paddle events and zero reversed or
+    collapsed faces in 1,620,480 triangle samples. Median cloth time
+    was 3.4 ms with p95 7.4 ms after 20 warmup frames in Chromium.
+    The probe renders selected views without the arena, so these are
+    CPU measurements only. The sleeve cap still has a pronounced join.
+    Next, check recovery when the renderer misses the 30 Hz budget.

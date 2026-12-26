@@ -135,6 +135,14 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
       available -= slice
     }
     if (steps) fabric.publish(drive.bend, drive.arms)
+    else if (lastLeft.distanceToSquared(drive.arms.left) > 1e-12 ||
+             lastRight.distanceToSquared(drive.arms.right) > 1e-12) {
+      // A faster display still skins the mesh every frame. Reorient
+      // the visible normals without advancing inertia or uploading positions.
+      fabric.shade()
+    }
+    lastLeft.copy(drive.arms.left)
+    lastRight.copy(drive.arms.right)
   }
 
   function dispose() {
