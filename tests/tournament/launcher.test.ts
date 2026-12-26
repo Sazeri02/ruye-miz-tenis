@@ -297,3 +297,35 @@ test('a rejected scoring stream pauses the orphaned court and offers the same fi
   expect(session.matchError).toBeNull()
   expect(session.phase).toBe('playing')
 })
+
+test('an initially inaccessible slot can recover safely without reinstalling the menu', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const read = storage.getItem
+  storage.getItem = () => { throw Error('Permission denied') }
+  const session = openTournament(root, actions, { storage, key: 'read' })
+  expect(session.saveError).toBe('unavailable')
+  const prior = new Tour('p8', field(8), spec.startsAt, 5)
+  storage.setItem('read', prior.save())
+  storage.getItem = read
+  expect(session.retryLoad()).toBe('loaded')
+  expect(session.tour!.save()).toBe(prior.save())
+  expect(session.phase).toBe('ready')
+  expect(calls).toEqual([])
+  const next = await session.resume()
+  expect(next!.ids).toEqual(['p8', 'p1'])
+  expect(() => session.retryLoad()).toThrow('active')
+})
+
+test('retrying a read cannot discard an unsaved match or replace another tab', async () => {
+  const { root, actions } = setup()
+  const storage = memory()
+  const session = openTournament(root, actions, { storage, key: 'write' })
+  const prior = new Tour('p8', field(8), spec.startsAt, 5)
+  storage.setItem('write', prior.save())
+  await expect(session.start('Late')).rejects.toThrow('conflict')
+  const inMemory = session.tour!.save()
+  expect(() => session.retryLoad()).toThrow('unsaved')
+  expect(session.tour!.save()).toBe(inMemory)
+  expect(storage.getItem('write')).toBe(prior.save())
+})

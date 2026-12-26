@@ -262,6 +262,25 @@ try {
     return [stale.phase, stale.saveError, previous === localStorage.getItem(key)]
   })
   assert.deepEqual(conflict, ['blocked', 'conflict', true])
+  const access = await page.evaluate(async () => {
+    const { openTournament } = await import('/src/tournament/index.ts')
+    let denied = true
+    const storage = {
+      getItem(key) {
+        if (denied) throw Error('Storage denied')
+        return localStorage.getItem(key)
+      },
+      setItem() { throw Error('Unexpected write while loading') },
+    }
+    const reload = openTournament(document.getElementById('app'), window.menuActions, { storage })
+    const before = reload.saveError
+    denied = false
+    const status = reload.retryLoad()
+    const same = reload.tour?.save() === window.session.tour.save()
+    reload.dispose()
+    return [before, status, same]
+  })
+  assert.deepEqual(access, ['unavailable', 'loaded', true])
   const teardown = await page.evaluate(async () => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')

@@ -75,7 +75,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     setItem: (key, data) => root.ownerDocument.defaultView!.localStorage.setItem(key, data),
   }
   const slot = tourSlot(storage, options.key)
-  const loaded = slot.read()
+  let loaded = slot.read()
   let tour = loaded.status === 'loaded' ? loaded.tour : null
   let saveError: 'invalid' | 'unavailable' | 'conflict' | null =
     loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
@@ -211,6 +211,16 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     },
     get matchError() { return matchError },
     get saveError() { return saveError },
+    /** Re-read only if the menu has no local tournament to lose. */
+    retryLoad() {
+      idle()
+      if (tour) throw new Error(saveError ? 'Preserve unsaved tournament first' : 'Tournament already loaded')
+      loaded = slot.read()
+      tour = loaded.status === 'loaded' ? loaded.tour : null
+      saveError = loaded.status === 'invalid' || loaded.status === 'unavailable' ? loaded.status : null
+      notify()
+      return loaded.status
+    },
     retrySave() {
       live()
       if (!tour || !saveError || pending || active) throw new Error('No pending save')
