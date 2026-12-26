@@ -1,6 +1,6 @@
 # Player controls
 
-The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field is signed from backspin to topspin. Native code decides contact, timing tolerance and outcome.
+The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field requests less or more topspin with values from -1 to +1. A negative request does not guarantee reversed ball rotation. Native code decides contact, timing tolerance and outcome.
 
 | Intent | Keyboard | Standard gamepad | Touch |
 | --- | --- | --- | --- |
@@ -16,7 +16,9 @@ Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is cap
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
-Digital placement is retained for 32 ms after key or d-pad release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
+Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
+During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
+With more than one controller, a deliberate fresh stick deflection or button press can claim gameplay when the current controller is idle. Set `padIndex` to pin a slot. The UI module separately controls menu navigation.
 
 ## Verification
 
@@ -91,3 +93,67 @@ A held button previously indicated only selection. It now displays a marker for 
 ### Iteration 15
 
 A committed thumb could not deliberately abort a backswing. In release mode slide inward beyond 2.5 times aim travel until Cancel appears and lift, or slide back to resume aiming. Inspected the red Cancel state on the 568×320 WebGL court. Chromium confirmed no extra strike on abort, then exactly one subsequent two-finger Smash. 33 tests, build, 24 layouts and browser checks passed. Next verify the integrated main build after review, including touch placement and native depth behavior.
+
+### Iteration 16
+
+In the full release composite, Chromium delivered a Serve tap 546 ms after the physical edge. It exceeded the host's 400 ms service buffer before the input handler could run. Allow up to 600 ms of extra dispatch delay for a stationary keyboard or touch toss, disabled with zero service buffer. Original edge times still determine charge, priority and reported latency. Rally expiry and gamepad timing remain unchanged. With this change a 522.6 ms delayed touch produced exactly one service at 0.213 power with -1 spin and entered rally. A simulated gamepad also served once with -0.88 aimX. 35 tests, build, isolated browser and all 24 layouts passed.
+
+The 25-branch overlay at da9f0bd used architecture 48e0af8, engine 9d2f01a and UI 0738c5b. Standard suite passed 363 with one skipped and release built. The separate release-only QA fixture bypassed player controls and reported a 0.07805 m near-side grip error at tick 568 with animation f27b800 and characters f4901b0. Next retest merged main and monitor native aimZ support.
+
+### Iteration 17 · Service reliability, cycle 2
+
+Synced the department branch through verified main cf14115, preserving the queued release fix from 00ff41a. Before the new guard, a Space pair created immediately before a modal opened and dispatched upon dismissal produced one stale serve. Track the latest resumption time and reject older physical edges, including touch, without consuming their defaults. The fixture now produces zero. The full game rejected the stale pair and accepted exactly one fresh aimed toss into rally, observed age 148.8 ms. Run `CONTROLS_PORT=4299 python tests/controls/entry.py` against an assembled release. Standard main tests passed 157 with one release-only skip. Build and Chromium fixture passed. Next examine keyboard to touch modality switches and mixed input under player focus.
+
+### Iteration 18 · Service reliability, cycle 3
+
+At 82be139, a Topspin tap left focus on that button. Space activated the modifier again and produced zero serves in both the fixture and full game. Prevent pointer selection from taking gameplay focus. Keyboard and assistive activations retain button focus. The fixture and full game each produced one service after the fix. The real Wasm call had spin +1 and entered rally. The fixture verified -1 for Backspin and that Enter preserves keyboard focus on Base. 36 controls tests, build and Chromium passed. Next inspect held gamepad navigation when resuming play.
+
+### Iteration 19 · Service reliability, cycle 4
+
+At 38b8183, held gamepad inputs on menu dismissal reached the full Wasm engine as movement -1, aimZ -0.88 and spin -0.4. Movement carried the player to X -0.774 m after returning the stick to centre. Sample the controller on resume and suppress held controls independently until neutral. The same browser sequence stayed at X 0 with neutral commands, then a new rightward move and RB produced one serve. The fixture confirmed immediate use of the other stick, then rearmed the first after centring. 37 controls tests, build and Chromium passed. Next check near-simultaneous mixed input on service and expired retries.
+
+### Iteration 20 · Service reliability, cycle 5
+
+At 141755a an accidental Drive during a held service erased charge and yielded no service in the integrated game. Two new unit regressions failed for press and release modes. Filter shot choices before replacing legal strokes and refresh eligibility from the post-step phase. Both regressions now pass. The integrated Chromium test at port 4299 observed an active backswing through the illegal press, then one aimed service entered rally at tick 477. Event age was 162.5 ms. The earlier pre-menu pair was rejected. All 45 depth pairs retained their ordering. On cf14115 plus controls, 160 tests passed and one release-only test was skipped. Both builds, fixture and 24 layouts passed. Next check for input timing and shot-selection regressions as native and UI revisions arrive.
+
+### Iteration 21 · Service reliability, cycle 6
+
+At d9811f3, a simulated gamepad prepared (-0.88, -0.88) placement in the full game but released at (0, 0) when the right stick and RB returned to neutral in one reading. Apply the existing one-shot aimHoldMs grace to the aim stick. The identical Chromium path now delivered (-0.88, -0.88) to Wasm at tick 113 and entered rally. Live movement does not latch. Reversal, expiry, strict mode, disconnect, 41 controls tests and both builds passed.
+
+Engine e7eff58 now consumes aimZ directly. With architecture 358745b, the 45 serve pairs retained correct ordering, median separation 0.3915 m with input trim. In a seed-0 CPU return sweep using the same 405 attempts per stroke, default trim yielded 74 Drive, 86 Push, 88 Block, 76 Loop and 75 Smash far-side landings. Disabling trim gave 75, 85, 86, 76 and 74. No automatic contact was added. Next verify simultaneous trigger spin release and analog noise.
+
+### Iteration 22 · Service reliability, cycle 7
+
+At 959a202 a simultaneous LT and RB release cancelled the requested -1 spin at the step boundary. A 3% resting trigger also produced unintended trim. Rescale each analog trigger above a configurable 5% dead zone and remember a released modifier briefly while a stroke is held. On the integrated game, `CONTROLS_PAD=1 CONTROLS_PORT=4299 python tests/controls/entry.py` verified one keyboard serve after the menu and one simulated gamepad serve with both axes -0.88 and spin -1 when three controls released together. 43 controls tests passed including strict mode, expiry, noise and no carry to the next stroke. Both builds passed. Next check analog precision and release under cross-device interference.
+
+### Iteration 23 · Service reliability, cycle 8
+
+At 4590d3b, six of 24 release permutations for Precision, Left, Deep and Serve lost precision. An integrated keyboard test prepared -0.44 lateral aim but served at -0.88 when Shift lifted first. Include precision release in the one-shot grace for held shots. All 24 permutations now match. Early intentional release still restores full effort and changing direction supersedes the retained chord. The full game kept -0.44 at tick 153 on release. All 45 controls tests and both builds passed. Next examine stale charge on WebGL context restoration.
+
+### Iteration 24 · Service reliability, cycle 9
+
+At 0766b14, losing WebGL context mid-service left the panel active. On restoration, the old 0.76 preparation survived and releasing Space started an unintended rally. Include context loss in the same suspension rules as menu and blur. The integrated game with engine d27f091 and architecture 1d85306 passed `CONTROLS_CONTEXT=1 CONTROLS_PORT=4299 python tests/controls/entry.py` using the browser's WEBGL_lose_context extension. The old charge cleared, the touch panel hid, and only a new deliberate service entered rally at tick 709. 45 controls tests, build, fixture, 24 layouts, release and the 45-pair depth test passed. Next inspect rapid device switching and controller fallback when a pad is idle.
+
+### Iteration 25 · Service reliability, cycle 10
+
+At 6d426f4 a connected idle pad in slot zero suppressed an entire slot-one service in the integrated game. Read the first deliberate transition after a neutral observation when the selected controller is idle. Preserve held-button ownership through release and respect explicit slot selection. The two-pad fixture now uses independent arrays for both devices. All 47 controls tests and both TypeScript builds passed. Chromium with CONTROLS_PAD=1 and CONTROLS_CONTEXT=1 sent exactly one keyboard serve after context recovery and a second-slot service with aim (-0.88, -0.88) and spin -1 in the separate gamepad run. The UI menu's first-controller policy remains outside gameplay controls. Next check handoff during a queued event and analog input across suspension.
+
+### Iteration 26 · Service reliability, cycle 11
+
+At 770e57e two equally pressed triggers masked one another when the menu closed. Releasing one leaked +0.4 spin to the engine without a new pull. Rearm both independently at the configured dead zone. In Chromium with the real Wasm release, the same sequence now sent zero. One legal keyboard serve and one slot-one gamepad serve reached rally with spin -1 in separate runs. Both release orders, independent fresh pulls, all 48 controls tests and both builds passed. Next measure whether the signed service command yields distinct spin directions at native contact.
+
+### Iteration 27 · Service reliability, cycle 12
+
+The previous real-engine diagnostic compared only longitudinal depth and left targeting fields held after release. Use the app decoder, send a single command followed by neutral steps, and measure post-paddle spin, lateral placement and depth for 135 trials. Run `node tests/controls/depth.mjs` in the assembled release. With engine 5026727 and architecture 1d85306, all 45 matched pairs per axis responded in order. Median separation was 0.3924 m depth, 0.6133 m lateral and 56.86 rad/s X rotation. In 0/45 cases did the -1 and +1 commands reverse rotation direction. `CONTROLS_REQUIRE_REVERSAL=1` reproduces that native limitation. At neutral aim and 180 ms, rotation was -51.93, -80.74 and -109.54 rad/s. Communicate to the engine team via the integration report. The release and Chromium keyboard, menu and second-slot entry checks passed. Next evaluate timing arbitration for mixed keyboard and polled gamepad input.
+
+### Iteration 28 · Service reliability, cycle 13
+
+At 37d820c, the browser polled an older RB press after a newer Space press. Releasing the keyboard left the serve waiting for the controller. Four regressions failed for preparation, queued release and cancellation. Compare physical edge timestamps for new shot decisions and cancellations as well as releases. The same mixed-input sequence now served once on keyboard release at tick 97, and the older pad release emitted no second edge. Run `CONTROLS_MIXED=1` with the entry check to exercise this sequence. 52 controls tests and both builds passed. Next investigate the simultaneous cancel and service chord in a single controller snapshot.
+
+### Iteration 29 · Service reliability, cycle 14
+
+At b62102d a simultaneous RB and right-stick click in Chromium prepared power 0.76 and entered rally at tick 113. Both press and release tests failed. Process cancellation last within one gamepad reading so simultaneous shot decisions are discarded. Identical full-game input now prepared at zero and delivered no serve. Remapped button orders, footwork, rearming, all 54 controls tests and both builds passed. Next examine live input transitions on touchscreen-equipped computers.
+
+### Iteration 30 · Service reliability, cycle 15
+
+At 156680e the full game detected a new coarse input device but still displayed zero touch panels. Listen for capability changes in auto mode and tear down only the detached touch channel. With a Chromium device switch, the panel count now followed 0 → 1 → 0 → 1. Detachment during a 0.76 serve cleared the charge without serving. Reattachment enabled exactly one fresh service into rally at tick 869. Inspected the actual WebGL court at 568×320 while holding the touch service. The fixture passed repeated switches during a held keyboard stroke and forced-off mode. Both builds and 54 controls tests passed. Next inspect orientation changes during a prepared service.

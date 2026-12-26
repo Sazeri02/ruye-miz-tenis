@@ -30,7 +30,8 @@ with sync_playwright() as pw:
     p.route("**/wasm/studio.mjs", lambda route: route.fulfill(content_type="text/javascript", body=observer))
     p.add_init_script("""
       window.pad = {index:0, id:'sample', connected:true, mapping:'standard', axes:[0,0,0,0], buttons:[]}
-      Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]})
+      window.idlePad = {...pad, id:'spare', axes:[0,0,0,0], buttons:[]}
+      Object.defineProperty(navigator, 'getGamepads', {value: () => pad.index ? [idlePad, pad] : [pad]})
     """)
     p.add_init_script("""window.gaps=[]; window.addEventListener("keyup", e=>{if(e.code==="Space") window.lift=e.timeStamp})""")
     # Optional test of dropped display frames. Keep input events and Wasm unmodified.
@@ -42,18 +43,41 @@ with sync_playwright() as pw:
             callback(t)
           })
         """)
-    p.goto("http://127.0.0.1:4199/")
+    port = int(getenv("CONTROLS_PORT", "4199"))
+    p.goto(f"http://127.0.0.1:{port}/")
     p.wait_for_function("window.calls?.length > 8")
 
     def advance():
         p.wait_for_function("n => calls.length > n", arg=p.evaluate("calls.length") + 40)
 
+    if getenv("CONTROLS_CONTEXT"):
+        p.keyboard.down("Space")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] > 0")
+        p.evaluate("""() => {
+          const canvas = document.querySelector('canvas[data-tick]')
+          window.ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+          window.lost = false
+          canvas.addEventListener('webglcontextlost', () => { window.lost = true }, { once: true })
+          ext.loseContext()
+        }""")
+        p.wait_for_function('window.lost')
+        assert not p.get_by_role("button", name="Serve").is_visible()
+        p.evaluate("ext.restoreContext()")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] === 0")
+        p.keyboard.up("Space")
+        advance()
+        assert p.evaluate("calls.every(c => !c.args[7])")
+        print("Context restoration discarded a held service.")
     p.keyboard.down("d")
     advance()
     p.keyboard.up("d")
     advance()
     moved = p.evaluate("calls.at(-1).x")
     assert moved > 0
+    p.evaluate("""window.edges=['keydown','keyup'].map(type =>
+      new KeyboardEvent(type,{ key:' ', code:'Space', bubbles:true }))""")
     p.keyboard.press("Escape")
     p.locator("dialog[open]").wait_for()
     # Older hosts continue stepping under the menu. Newer hosts pause simulation.
@@ -72,13 +96,27 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.length === start")
     else:
         assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
+    # Matched triggers cancel numerically. Both still need to rearm independently.
+    p.evaluate("pad.buttons[6]=pad.buttons[7]={pressed:true,value:1}")
     p.keyboard.press("Escape")
     advance()
+    p.evaluate("pad.buttons[6]={pressed:false,value:0}")
+    advance()
+    print("After menu, remaining trigger spin", p.evaluate("calls.at(-1).args[5]"))
+    assert p.evaluate("calls.at(-1).args[5] === 0")
+    p.evaluate("pad.buttons=[]")
+    p.evaluate("() => { for (const e of edges) document.body.dispatchEvent(e) }")
+    advance()
+    assert p.evaluate("calls.every(c => !c.args[7])"), "a pre-menu release started play"
     p.evaluate("window.start=calls.length")
     p.keyboard.down("ArrowRight")
     p.keyboard.down("q")
     p.keyboard.down("Space")
     advance()
+    # A rally-only action is illegal in ready and must not displace the toss.
+    p.keyboard.press("j")
+    advance()
+    assert p.evaluate("calls.at(-1).args[4] > 0")
     p.keyboard.up("Space")
     p.keyboard.up("q")
     p.keyboard.up("ArrowRight")
@@ -90,4 +128,41 @@ with sync_playwright() as pw:
     assert serves[0]["phase"] == 1
     assert not errors, errors
     print("Moved to", moved, "metres. Menu inputs neutral. One serve entered rally.", serves)
+    if getenv("CONTROLS_PAD"):
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("pad.index = 1")
+        advance()
+        p.evaluate("""() => {
+          pad.axes = [0, 0, -1, -1]
+          pad.buttons[5] = {pressed: true, value: 1}
+          pad.buttons[6] = {pressed: true, value: 1}
+        }""")
+        advance()
+        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
+        advance()
+        pad_serves = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(pad_serves) == 1 and pad_serves[0]["phase"] == 1
+        shot = pad_serves[0]["args"]
+        assert shot[2:4] == [-0.88, -0.88] and shot[5] == -1
+        print("Simultaneous stick, trigger and service release passed.", shot)
+        assert not errors, errors
+    if getenv("CONTROLS_MIXED"):
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        # Older RB is first observed by the app after a newer keyboard press.
+        p.evaluate("""() => {
+          pad.buttons[5] = {pressed:true, value:1}
+          pad.timestamp = performance.now() - 0.5
+          window.dispatchEvent(new KeyboardEvent('keydown', {code:'Space'}))
+        }""")
+        advance()
+        p.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', {code:'Space'}))")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        p.evaluate("pad.buttons=[]")
+        advance()
+        assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
+        assert not errors, errors
+        print("Newer keyboard release served once before the older controller released.")
     browser.close()

@@ -137,3 +137,119 @@ it('aborts a backswing or queued shot while allowing footwork', () => {
     expect(p.sample(20)).toMatchObject({ preparing: null, strike: null, move: { y: 1 } });
   }
 });
+
+it('keeps a queued stationary toss without inflating its physical charge', () => {
+  const p = new PlayerInput({ serveBufferMs: 400 });
+  p.button('touch', 'serve', 'serve', true, 1, 545);
+  p.button('touch', 'serve', 'serve', false, 3, 549);
+  const strike = p.sample(563).strike;
+  expect(strike).toMatchObject({ shot: 'serve', time: 3 });
+  expect(strike?.power).toBeCloseTo(0.284);
+  expect(p.metrics().lastAgeMs).toBe(560);
+  expect(p.sample(564).strike).toBeNull();
+});
+
+it('bounds dispatch allowance and never applies it to rally shots or strict mode', () => {
+  for (const [action, ttl, queued] of [
+    ['serve', 400, 1001], ['serve', 0, 1], ['drive', 400, 80],
+  ] as const) {
+    const p = new PlayerInput({ trigger: 'press', serveBufferMs: ttl });
+    p.button('keyboard', 'K', action, true, 10, 10 + queued);
+    expect(p.sample(10 + queued).strike).toBeNull();
+  }
+});
+
+it('drops pre-resume events even inside the queue allowance and accepts the next fresh pair', () => {
+  const p = new PlayerInput({ serveBufferMs: 400 });
+  p.resume(550);
+  p.button('keyboard', 'Space', 'serve', true, 50, 600);
+  p.button('keyboard', 'Space', 'serve', false, 60, 601);
+  expect(p.sample(602).strike).toBeNull();
+  p.button('keyboard', 'Space', 'serve', true, 610, 620);
+  p.button('keyboard', 'Space', 'serve', false, 645, 655);
+  expect(p.sample(660).strike?.shot).toBe('serve');
+});
+
+it.each(['press', 'release'] as const)('never lets an illegal edge erase a legal %s serve', trigger => {
+  const p = new PlayerInput({ trigger });
+  p.restrictShots(shot => shot === 'serve');
+  p.button('keyboard', 'Space', 'serve', true, 10);
+  p.button('gamepad', '2', 'loop', true, 12);
+  p.button('gamepad', '2', 'loop', false, 14);
+  p.button('keyboard', 'Space', 'serve', false, 20);
+  p.restrictShots(shot => shot === 'serve');
+  expect(p.sample(21).strike?.shot).toBe('serve');
+  expect(p.sample(22).strike).toBeNull();
+});
+
+it('applies a spin modifier lifted during preparation only within the enabled grace', () => {
+  for (const [hold, gap, expected] of [[32, 5, -1], [0, 0, 0], [32, 40, 0]]) {
+    const p = new PlayerInput({ aimHoldMs: hold });
+    p.button('keyboard', 'Space', 'serve', true, 0);
+    p.button('keyboard', 'Q', 'backspin', true, 10);
+    p.button('keyboard', 'Q', 'backspin', false, 50);
+    p.button('keyboard', 'Space', 'serve', false, 50 + gap);
+    expect(p.sample(50 + gap).strike?.trim).toBe(expected);
+  }
+});
+
+it('keeps precision on every permutation of releasing a four-key service chord', () => {
+  type Key = 'precision' | 'aimLeft' | 'deep' | 'serve';
+  const keys: Key[] = ['precision', 'aimLeft', 'deep', 'serve'];
+  function orders(items: Key[]): Key[][] {
+    return items.length ? items.flatMap(k => orders(items.filter(x => x !== k)).map(rest => [k, ...rest])) : [[]];
+  }
+  const targets = [];
+  for (const order of orders(keys)) {
+    const p = new PlayerInput();
+    for (const key of keys) p.button('keyboard', key, key, true, 0);
+    order.forEach((key, i) => p.button('keyboard', key, key, false, 90 + i));
+    const strike = p.sample(100).strike!;
+    if (strike.aim.x !== -0.44 || strike.aim.y !== 0.44) targets.push(order);
+  }
+  expect(targets).toEqual([]);
+});
+
+it('respects deliberate early precision release and a later change of aim', () => {
+  for (const reverse of [false, true]) {
+    const p = new PlayerInput();
+    p.button('keyboard', 'P', 'precision', true, 0);
+    p.button('keyboard', 'Space', 'serve', true, 0);
+    p.button('keyboard', 'L', 'aimLeft', true, 0);
+    p.button('keyboard', 'P', 'precision', false, 20);
+    if (reverse) {
+      p.button('keyboard', 'L', 'aimLeft', false, 21);
+      p.button('keyboard', 'R', 'aimRight', true, 22);
+    }
+    p.button('keyboard', 'Space', 'serve', false, reverse ? 25 : 65);
+    expect(p.sample(70).strike?.aim.x).toBe(reverse ? 0.88 : -0.88);
+  }
+});
+
+it.each(['preparing', 'queued', 'cancelled'] as const)('discards stale pad presses during a newer %s stroke', phase => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([event(1, false)], 1);
+  p.button('keyboard', 'K', 'loop', true, 60);
+  if (phase === 'queued') p.button('keyboard', 'K', 'loop', false, 62);
+  if (phase === 'cancelled') p.button('keyboard', 'R', 'cancel', true, 62);
+  pad.poll([event(40, true)], 70);
+  if (phase === 'preparing') expect(p.sample(70).preparing).toBe('loop');
+  p.button('keyboard', 'K', 'loop', false, 74);
+  expect(p.sample(75).strike?.shot).toBe(phase === 'cancelled' ? undefined : 'loop');
+  pad.poll([event(80, false)], 85);
+  expect(p.sample(85).strike).toBeNull();
+  pad.poll([event(90, true)], 91);
+  pad.poll([event(100, false)], 102);
+  expect(p.sample(105).strike?.shot).toBe('drive');
+});
+
+it('respects only cancellation at or after the start of a stroke', () => {
+  const p = new PlayerInput();
+  p.button('keyboard', 'K', 'loop', true, 50);
+  p.button('gamepad', '11', 'cancel', true, 30);
+  expect(p.sample(60).preparing).toBe('loop');
+  p.button('gamepad', '11', 'cancel', false, 65);
+  p.button('gamepad', '11', 'cancel', true, 70);
+  expect(p.sample(80).preparing).toBeNull();
+});

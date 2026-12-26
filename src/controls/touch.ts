@@ -4,6 +4,7 @@ import type { PlayerInput, Shot, Stick } from './input';
 /** First thumb positions the player. Drag a shot with the second to place it, then lift. */
 export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
   const doc = host.ownerDocument;
+  const clock = doc.defaultView!.performance;
   const panel = doc.createElement('div');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', 'Table tennis controls');
@@ -52,7 +53,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     aimPad.setAttribute('role', 'img');
     aimPad.setAttribute('aria-label', 'Tap to set placement');
     aimPad.onpointerdown = e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       const rect = aimPad.getBoundingClientRect();
       aim = { x: 2 * (e.clientX - rect.left) / rect.width - 1,
@@ -76,7 +77,15 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
     icon.append(glyph);
     button.prepend(icon);
-    button.onclick = () => { trim = value; sync(); };
+    // Pointer selection must leave keyboard gameplay active. Preserve focus for
+    // Tab, Enter and assistive technology which activate without a pointer.
+    button.onpointerdown = e => { if (e.button === 0) e.preventDefault(); };
+    button.onclick = e => {
+      if (!input.accepts(e.timeStamp)) return;
+      if (e.detail && doc.activeElement === button) button.blur();
+      trim = value;
+      sync();
+    };
     spinButtons.push(button);
     spin.append(button);
   }
@@ -153,7 +162,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   panel.onpointermove = position;
   panel.oncontextmenu = e => e.preventDefault();
   movePad.onpointerdown = e => {
-    if (moving !== null || e.button !== 0) return;
+    if (moving !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
     e.preventDefault();
     movePad.setPointerCapture(e.pointerId);
     moving = e.pointerId;
@@ -168,7 +177,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.type = 'button';
     button.textContent = labels[shot];
     button.onpointerdown = e => {
-      if (pressing !== null || e.button !== 0) return;
+      if (pressing !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
@@ -178,20 +187,20 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       sync();
       origin = { x: e.clientX, y: e.clientY };
       radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
-      input.button('touch', shot, shot, true, e.timeStamp);
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
     };
     button.onpointerup = e => {
       if (pressing !== e.pointerId) return;
       position(e);
       if (aborting) return abort(e);
-      input.button('touch', shot, shot, false, e.timeStamp);
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
       resetShot();
     };
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
       if (e.detail || pressing !== null) return;
-      input.button('touch', shot, shot, true, e.timeStamp);
-      input.button('touch', shot, shot, false, e.timeStamp);
+      input.button('touch', shot, shot, true, e.timeStamp, clock.now());
+      input.button('touch', shot, shot, false, e.timeStamp, clock.now());
     };
     shots.append(button);
   }

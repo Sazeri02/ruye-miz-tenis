@@ -25,7 +25,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (interactive(event)) cancel();
   }
   function onKey(event: KeyboardEvent) {
-    if (!enabled || !Object.hasOwn(keys, event.code)) return;
+    if (!enabled || !input.accepts(event.timeStamp) || !Object.hasOwn(keys, event.code)) return;
     const action = keys[event.code];
     if (!action) return;
     const down = event.type === 'keydown';
@@ -36,7 +36,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (event.repeat) return;
     if (down) held.add(event.code);
     else held.delete(event.code);
-    input.button('keyboard', event.code, action, down, event.timeStamp);
+    input.button('keyboard', event.code, action, down, event.timeStamp, target.performance.now());
   }
   function cancel() {
     input.cancel('keyboard');
@@ -73,40 +73,83 @@ export type PadAxes = {
 export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayout,
   index?: number, axes: Partial<PadAxes> = {}) {
   let current: string | undefined;
+  const idle = new Set<string>();
   let lastPoll = 0;
+  let blockMove = false, blockAim = false, blockLeft = false, blockRight = false;
   const held = new Set<string>();
-  // Process placement and precision first, independent of button numbering.
-  const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
+  // Resolve modifiers, then shots, then any simultaneous cancellation.
+  const priority = (action: Action) => action === 'cancel' ? 2 : +isShot(action);
+  const bindings = Object.entries(layout).sort(([, a], [, b]) => priority(a) - priority(b));
   const [mx, my] = axes.move ?? [0, 1];
   const [ax, ay] = axes.aim ?? [2, 3];
   const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&
     (pad.mapping === 'standard' || layout !== gamepadLayout) && (index === undefined || pad.index === index);
   const identity = (pad: Pad) => pad.index + ':' + pad.id;
-  const trigger = (pad: Pad, i: number) => Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+  const trigger = (pad: Pad, i: number) => {
+    const raw = Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+    const dead = input.tuning.triggerDeadZone;
+    return raw > dead ? (raw - dead) / (1 - dead) : 0;
+  };
+  function deliberate(pad: Pad) {
+    const threshold = Math.max(0.35, input.tuning.deadZone);
+    return [mx, my, ax, ay].some(i => Math.abs(pad.axes[i] ?? 0) > threshold) ||
+      [6, 7].some(i => trigger(pad, i) > 0.4) ||
+      bindings.some(([key]) => pad.buttons[Number(key)]?.pressed);
+  }
   function cancel() {
+    idle.clear();
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;
     lastPoll = 0;
+    blockMove = blockAim = blockLeft = blockRight = false;
     held.clear();
   }
-  function poll(pads: readonly (Pad | null)[], time: number) {
-    const pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
+  function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
+    let pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
     if (!pad) return cancel();
+    let switched = false;
+    if (index === undefined && pads.some(p => eligible(p) && p !== pad)) {
+      // Require a fresh neutral-to-active transition, never a held button on
+      // connection. Finish the current player's button release before handoff.
+      if (current && !resuming && !held.size && !deliberate(pad)) {
+        const next = pads.find(p => eligible(p) && p !== pad && idle.has(identity(p)) && deliberate(p));
+        if (next) {
+          pad = next;
+          switched = true;
+        }
+      }
+      idle.clear();
+      for (const p of pads) if (eligible(p) && !deliberate(p)) idle.add(identity(p));
+    } else idle.clear();
     const key = identity(pad);
-    const connected = current !== key;
-    if (connected) {
-      cancel();
+    const connected = current !== key && !switched;
+    if (current !== key) {
+      if (current !== undefined) input.cancel('gamepad');
       current = key;
+      held.clear();
+      lastPoll = 0;
+      blockMove = blockAim = blockLeft = blockRight = false;
     }
     // A controller timestamp describes the latest reading. A changed button can
     // only be newer than the previous poll. Fall back on clocks that do not advance.
     const stamp = pad.timestamp ?? 0;
     const observed = stamp > lastPoll && stamp <= time ? stamp : time;
     lastPoll = time;
-    input.analog('gamepad',
-      { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) },
-      { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) },
-      trigger(pad, 7) - trigger(pad, 6));
+    const move = { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) };
+    const aim = { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) };
+    const left = trigger(pad, 6), right = trigger(pad, 7);
+    // A held menu stick can otherwise make the athlete take an unintended step.
+    // Neutralize only the controls active at dismissal, leaving the others usable.
+    const dead = input.tuning.deadZone;
+    blockMove = (resuming || blockMove) && Math.hypot(move.x, move.y) > dead;
+    blockAim = (resuming || blockAim) && Math.hypot(aim.x, aim.y) > dead;
+    // Equal trigger pressure still represents two held controls.
+    blockLeft = (resuming || blockLeft) && left > 0;
+    blockRight = (resuming || blockRight) && right > 0;
+    const trim = (blockRight ? 0 : right) - (blockLeft ? 0 : left);
+    if (blockMove) move.x = move.y = 0;
+    if (blockAim) aim.x = aim.y = 0;
+    input.analog('gamepad', move, aim, trim, observed);
     for (const [id, action] of bindings) {
       const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
@@ -114,7 +157,9 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
-      if (!connected || (!isShot(action) && action !== 'cancel')) input.button('gamepad', id, action, down, observed);
+      if (!resuming && (!connected || (!isShot(action) && action !== 'cancel'))) {
+        input.button('gamepad', id, action, down, observed);
+      }
     }
   }
   return { poll, cancel };

@@ -30,14 +30,28 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   const player = new PlayerInput(options.tuning);
   const keyboard = bindKeys(player, win, options.keys);
   const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
-  const touchEnabled = options.touch === 'always' ||
-    (options.touch !== 'never' && win.matchMedia('(any-pointer: coarse)').matches);
+  const coarse = options.touch === 'always' || options.touch === 'never'
+    ? null : win.matchMedia('(any-pointer: coarse)');
   const host = doc.createElement('div');
   host.style.cssText = 'position:absolute;inset:auto 0 0;pointer-events:none';
-  const touch = touchEnabled ? mountTouch(player, host, options.leftHanded) : null;
-  if (touch) ctx.root.append(host);
+  let touch: ReturnType<typeof mountTouch> | null = null;
+  function syncTouch() {
+    const available = options.touch === 'always' || coarse?.matches;
+    if (available && !touch) {
+      touch = mountTouch(player, host, options.leftHanded);
+      ctx.root.append(host);
+    } else if (!available && touch) {
+      // Losing a touch surface mid-gesture must not count as lifting a finger.
+      touch.dispose();
+      touch = null;
+      host.remove();
+    }
+  }
+  syncTouch();
+  coarse?.addEventListener('change', syncTouch);
   let focused = doc.hasFocus();
   let playing = true;
+  let contextLost = false;
   let enabled = true;
   const modalSelector = 'dialog[open], [aria-modal="true"]';
   let modal = doc.activeElement?.closest(modalSelector);
@@ -47,26 +61,35 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     keyboard.cancel();
     pad.cancel();
     touch?.cancel();
-    player.cancel();
+    player.resume(win.performance.now());
+  }
+  function pollPad(now: number, resuming = false) {
+    try { pad.poll(win.navigator.getGamepads?.() ?? [], now, resuming); }
+    catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
   }
   function refresh() {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
-    const next = !doc.hidden && focused && playing && !modal;
+    const next = !doc.hidden && focused && playing && !modal && !contextLost;
     if (next === enabled) return;
     enabled = next;
     keyboard.setEnabled(enabled);
     host.hidden = !enabled;
     clear();
+    if (enabled) pollPad(win.performance.now(), true);
   }
   // The menu can continue polling the same controller, even with the simulation paused.
   function trackModal() {
     modal = doc.activeElement?.closest(modalSelector);
     refresh();
   }
+  function lost() { contextLost = true; refresh(); }
+  function restored() { contextLost = false; refresh(); }
   function blur() { focused = false; refresh(); }
   function focus() { focused = true; refresh(); }
   function visibility() { focused = doc.hasFocus(); refresh(); }
   refresh();
+  ctx.canvas.addEventListener('webglcontextlost', lost);
+  ctx.canvas.addEventListener('webglcontextrestored', restored);
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
@@ -82,21 +105,25 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       const now = win.performance.now();
       playing = state.phase === 'ready' || state.phase === 'rally';
       refresh();
-      if (enabled) {
-        try { pad.poll(win.navigator.getGamepads?.() ?? [], now); }
-        catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
-      }
       player.restrictShots(allowedShots(state));
+      if (enabled) pollPad(now);
       Object.assign(command, commandFor(player.sample(now), state));
+    },
+    frame(state) {
+      // Input events between renders must use the latest post-step phase.
+      if (!disposed) player.restrictShots(allowedShots(state));
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      ctx.canvas.removeEventListener('webglcontextlost', lost);
+      ctx.canvas.removeEventListener('webglcontextrestored', restored);
       win.removeEventListener('blur', blur);
       win.removeEventListener('focus', focus);
       doc.removeEventListener('visibilitychange', visibility);
       doc.removeEventListener('focusin', trackModal);
       doc.removeEventListener('close', trackModal, true);
+      coarse?.removeEventListener('change', syncTouch);
       keyboard.dispose();
       pad.cancel();
       touch?.dispose();
