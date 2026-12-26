@@ -37,23 +37,29 @@ try {
     assert.equal(awards[0].kind, winner === 2 ? 'let' : 'point', key)
     if (winner !== 2) assert.equal(awards[0].side, winner, key)
     assert.deepEqual(frame.state.score, winner === 2 ? [0, 0] : [1 - winner, winner], key)
-    let cursor = 0
-    const contact = (tick, kind, side) => {
-      if (!tick) return
-      while (cursor < events.length) {
-        const e = events[cursor++]
-        if (e.tick === tick && e.kind === kind && e.side === side) return
+    // Infer the first three strokes independently. Ignore repeat
+    // physical touches by the previous striker. Stop on the first
+    // wrong landing or volley rather than searching the dead ball.
+    const observed = Array(8).fill(0)
+    const kinds = ['serve', 'paddle', 'table', 'table', 'paddle', 'table', 'paddle', 'table']
+    const sides = [0, 0, 0, 1, 1, 0, 0, 1]
+    let step = 0, netServe = false
+    for (const e of events) {
+      if (step === kinds.length || e.kind === 'point' || e.kind === 'let' || e.kind === 'floor') break
+      if (e.kind === 'net') {
+        netServe ||= step < 4
+        continue
       }
-      assert.fail(key + ' missing ' + kind + ' at ' + tick)
+      if (e.kind === 'paddle' && step > 1) {
+        const striker = step <= 4 || step === 7 ? 0 : 1
+        if (e.side === striker) continue
+      }
+      if (e.kind !== kinds[step] || e.side !== sides[step]) break
+      if (e.kind === 'table' && e.position.y <= .76) break
+      observed[step++] = e.tick
+      if (step === 4 && netServe) break
     }
-    contact(1, 'serve', 0)
-    contact(hit, 'paddle', 0)
-    contact(own, 'table', 0)
-    contact(other, 'table', 1)
-    contact(receive, 'paddle', 1)
-    contact(bounce, 'table', 0)
-    contact(third, 'paddle', 0)
-    contact(landing, 'table', 1)
+    assert.deepEqual(observed, [1, hit, own, other, receive, bounce, third, landing], key)
     received += +(bounce > 0)
     replied += +(third > 0)
     landed += +(landing > 0)
