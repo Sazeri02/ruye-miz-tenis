@@ -135,7 +135,8 @@ export function contactShadows(parent: Group) {
   // shader clips its receiver and recomputes UVs at the clipped locations.
   for (let i = 0; i < 6; i++) quad(36 + 4 * i, 0, 0, 0.5, 0.5, i + 9, true)
 
-  // The four torso quads are only submitted without a real depth pass.
+  // Broad indirect shading survives the narrower mapped silhouette.
+  // Missing joints collapse their quads without another draw.
   for (let i = 0; i < 4; i++) quad(60 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
 
   // Only the first five quads move in CPU space. The other quads track
@@ -169,7 +170,7 @@ export function contactShadows(parent: Group) {
     setMapped(mapped: boolean) {
       hasMap = mapped
       previous[0] = NaN
-      geometry.setDrawRange(0, (mapped ? 15 : 19) * 6)
+      geometry.setDrawRange(0, indices.length)
       quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.236 : -0.29)
       upload(profile)
     },

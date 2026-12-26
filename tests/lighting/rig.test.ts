@@ -82,7 +82,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 114 : 90)
+    expect(contacts.geometry.drawRange.count).toBe(114)
     rig.dispose!()
   }
 })
@@ -370,7 +370,7 @@ it('releases only owned GPU resources on loss and removes the listener on teardo
   expect(scene.environment).toBe(borrowed)
 })
 
-it('projects the posed chest away from the overhead key only for an unmapped athlete', () => {
+it('retains a softer pose footprint under the mapped key', () => {
   const scene = new Scene()
   const actor = new Group()
   actor.name = 'athlete-0'
@@ -392,7 +392,10 @@ it('projects the posed chest away from the overhead key only for an unmapped ath
   expect(chest.length()).toBe(0)
   actor.visible = true
   contacts.sample(scene, true)
-  expect(chest.length()).toBe(0)
+  expect(chest.x).toBeCloseTo(-0.4125)
+  expect(chest.w).toBeCloseTo(0.052)
+  contacts.sample(scene)
+  expect(chest.w).toBeCloseTo(0.1)
 })
 
 it('avoids unchanged contact streams and coalesces pending in-place updates', () => {
