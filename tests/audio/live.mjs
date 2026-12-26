@@ -34,7 +34,7 @@ try {
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args)
-      if (this.loop) roomStarted = this.context.currentTime
+      if (this.loop) roomStarted = Math.min(roomStarted, this.context.currentTime)
       else if (this.buffer) {
         window.cues.push({
           ms: Math.round(1000 * this.buffer.duration),

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { prepareSpace, renderSpace, type Space } from '../../src/audio/space'
+import { onsetWash, prepareSpace, renderSpace, type Space } from '../../src/audio/space'
 
 it('can cancel a blocked-worker fallback and reproduce the offline venue in slices', async () => {
   let cancelled = false
@@ -78,5 +78,15 @@ it('damps the bright part of the diffuse tail faster than the body of the hit', 
       expect(early.level - late.level).toBeGreaterThan(12)
       expect(early.level - late.level).toBeLessThan(22)
     }
+  }
+})
+
+it('keeps the blocked-worker wash near the regular audience level and closes the loop', () => {
+  for (const seed of [2039, 2971]) {
+    const data = onsetWash(seed)
+    const power = data.reduce((s, x) => s + x * x, 0) / data.length
+    expect(Math.sqrt(power)).toBeGreaterThan(0.075)
+    expect(Math.sqrt(power)).toBeLessThan(0.13)
+    expect(Math.abs(data[0] - data.at(-1)!)).toBeLessThan(2 * Math.sqrt(power))
   }
 })

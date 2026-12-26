@@ -1,6 +1,6 @@
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
-import { prepareSpace, renderSpace, type Space } from './space'
+import { onsetWash, prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -93,6 +93,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   let worker: Worker | undefined
   let cancelFallback: (() => void) | undefined
+  let starter: { source: AudioBufferSourceNode, gain: GainNode } | undefined
   let ready = false
   let pending: Sound | undefined
   let expires = 0
@@ -107,6 +108,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     reverb.buffer = ir
     bed.buffer = stereo(ctx, ...space.bed)
     space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
+    if (starter) {
+      const { source, gain } = starter
+      const now = ctx.currentTime
+      gain.gain.setTargetAtTime(0, now, 0.1)
+      source.stop(now + 0.6)
+    }
     bedGain.gain.setValueAtTime(0, ctx.currentTime)
     bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
     drift.start()
@@ -119,7 +126,25 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function fallback() {
     worker?.terminate()
     worker = undefined
-    if (!disposed && !ready && !cancelFallback) cancelFallback = prepareSpace(ctx.sampleRate, install)
+    if (disposed || ready || cancelFallback) return
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    const left = onsetWash(2039)
+    source.buffer = ctx.createBuffer(2, left.length, 8000)
+    source.buffer.getChannelData(0).set(left)
+    source.buffer.getChannelData(1).set(onsetWash(2971))
+    source.loop = true
+    gain.gain.value = 0
+    gain.gain.setTargetAtTime(0.041, ctx.currentTime, 0.13)
+    source.connect(gain).connect(audience)
+    starter = { source, gain }
+    source.onended = () => {
+      source.disconnect()
+      gain.disconnect()
+      starter = undefined
+    }
+    source.start()
+    cancelFallback = prepareSpace(ctx.sampleRate, install)
   }
 
   if (background) {
@@ -312,6 +337,12 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     disposed = true
     worker?.terminate()
     cancelFallback?.()
+    if (starter) {
+      starter.source.stop()
+      starter.source.disconnect()
+      starter.gain.disconnect()
+      starter = undefined
+    }
     if (ready) {
       bed.stop()
       drift.stop()

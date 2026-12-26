@@ -14,3 +14,14 @@ peaked at 0.253. On the original release in a separate blocked-worker
 run under software rendering load, the room bed started 50.70 audio
 seconds after unlock. Next make the venue audible promptly even if
 the browser cannot run the synthesis worker.
+
+## 2 · Blocked worker
+
+A short stereo wash on the audience bus now covers fallback generation.
+Use 8 kHz filtered noise and overlap the loop seam. The same entry with
+a denied worker started its loop after 41 ms and a follow-up after 20 ms.
+The build and 54 audio tests passed. The production worklet still reported
+a startup gap of 25216 samples, then 11520 on a diagnostic run. A separate
+controlled 24 kHz browser render with installation held to 1.25 s showed
+a 50 ms RMS minimum of −55.07 dBFS between roughly −48 dBFS beds.
+Next fix the dip, then investigate the early meter discontinuity.

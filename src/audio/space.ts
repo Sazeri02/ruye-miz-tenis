@@ -76,3 +76,21 @@ export function prepareSpace(rate: number, install: (space: Space) => void) {
   port2.postMessage(0)
   return cancel
 }
+
+// A blocked worker can leave generation spread across many rendered
+// frames. Start with a short, low-bandwidth diffuse wash in the same
+// audience bus. No additional assets or access to external audio.
+export function onsetWash(seed: number) {
+  const data = new Float32Array(9416)
+  const random = noise(seed)
+  let body = 0, seats = 0, bass = 0
+  for (let i = 0; i < data.length; ++i) {
+    body += 0.48 * (random() - body)
+    seats += 0.36 * (body - seats)
+    bass += 0.11 * (seats - bass)
+    data[i] = (seats - bass) * 0.62
+  }
+  // Crossfade 125 ms of history across the loop seam.
+  for (let i = 0; i < 1000; ++i) data[i] += (1 - i / 1000) * (data[i + data.length - 1000] - data[i])
+  return data.subarray(0, data.length - 1000)
+}
