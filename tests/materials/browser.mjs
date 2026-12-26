@@ -131,6 +131,12 @@ try {
   assert.ok(phoneStill.transition > 110 && phoneStill.transition < 500);
   assert.ok(phoneRapid.minimum > 100 && phoneRapid.minimum < 185);
   assert.ok(phoneRapid.summary.endsWith('1 draws · 2 textures'));
+  const compactStill = await inspect('view=match&quality=low&spin=0');
+  const compactExtreme = await inspect('view=match&quality=low&spin=' + 12 * Math.PI);
+  assert.ok(compactStill.summary.endsWith('1 draws · 0 textures'));
+  assert.ok(Math.abs(compactStill.count - still.count) < 100);
+  assert.ok(compactExtreme.ripple < 0.8 && compactExtreme.minimum > 100 && compactExtreme.minimum < 185,
+    'Map-free spin cue disappeared or repeated');
   const left = await inspect('view=match&spin=-0.5');
   const right = await inspect('view=match&spin=0.5');
   assert.ok(left.count > 100 && right.count > 100);

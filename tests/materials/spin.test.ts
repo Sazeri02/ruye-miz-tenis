@@ -84,7 +84,7 @@ it('uses the shared size stamp without any texture on low-tier match meshes', as
   const library = createMaterialLibrary({ quality: 'low' });
   const material = library.get('ball');
   print.bind(material);
-  expect(material.customProgramCacheKey()).toBe('studio.ball.compact.v1');
+  expect(material.customProgramCacheKey()).toBe('studio.ball.compact.v2');
   expect(material.map).toBeNull();
   expect(compactStampGLSL().match(/nearest = min/g)).toHaveLength(13);
   library.dispose();

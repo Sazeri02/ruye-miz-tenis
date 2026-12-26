@@ -32,7 +32,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => material.map ? 'studio.ball.print.v6' : 'studio.ball.compact.v1';
+    material.customProgramCacheKey = () => material.map ? 'studio.ball.print.v6' : 'studio.ball.compact.v2';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -48,11 +48,11 @@ export function createBallPrint() {
         .replace('#include <map_fragment>', /* glsl */ `
           vec3 d = normalize(printDir);
           #ifdef USE_MAP
-          float u = atan(d.z, -d.x) / (2.0 * PI);
-          vec2 printedUV = vec2(u, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / PI);
-          vec2 dx = dFdx(printedUV), dy = dFdy(printedUV);
-          dx.x -= floor(dx.x + 0.5);
-          dy.x -= floor(dy.x + 0.5);
+            float u = atan(d.z, -d.x) / (2.0 * PI);
+            vec2 printedUV = vec2(u, 0.5 + asin(clamp(d.y, -1.0, 1.0)) / PI);
+            vec2 dx = dFdx(printedUV), dy = dFdy(printedUV);
+            dx.x -= floor(dx.x + 0.5);
+            dy.x -= floor(dy.x + 0.5);
             vec4 ink = textureGrad(map, printedUV, dx, dy);
             #ifdef USE_BUMPMAP
               const int radius = 4;
@@ -112,14 +112,23 @@ export function createBallPrint() {
             // Skip its arithmetic there and on the back of the sphere.
             float pitch = max(length(dFdx(d)), length(dFdy(d)));
             if (d.z > 0.75 && pitch < 0.1) {
-              vec2 delta = cross(studioSweep, d).xy / 5.0;
-              float width = max(max(0.001, pitch), length(delta));
+              vec2 path = cross(studioSweep, d).xy;
+              // Bound the gap between sample centres to roughly one stroke.
+              // Only enlarged, fast-rotating caps need the extra samples.
+              // Use one count for the entire ball. Picking per fragment
+              // creates false contours when a stroke crosses a boundary.
+              float sweepAngle = length(studioSweep);
+              float count = sweepAngle < 0.003 ? 1.0 : clamp(ceil(sweepAngle / 0.026), 5.0, 25.0);
+              vec2 delta = path / count;
+              float width = max(max(0.001, pitch), length(delta) * 1.1);
               float coverage = 0.0;
-              for (int i = -2; i <= 2; ++i) {
-                coverage += compactStamp(d.xy + delta * float(i), width);
+              for (int i = 0; i < 25; ++i) {
+                if (float(i) >= count) break;
+                vec2 samplePos = d.xy + delta * (float(i) + 0.5 - count * 0.5);
+                coverage += compactStamp(samplePos, width);
               }
               float fade = 1.0 - smoothstep(0.04, 0.1, pitch);
-              diffuseColor.rgb *= mix(vec3(1.0), vec3(0.034, 0.043, 0.054), fade * coverage * 0.2);
+              diffuseColor.rgb *= mix(vec3(1.0), vec3(0.034, 0.043, 0.054), fade * coverage / count);
             }
           #endif
         `)
