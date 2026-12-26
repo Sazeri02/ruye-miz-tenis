@@ -9,6 +9,21 @@ from test_reference import run_cli
 
 
 class ExchangeTest(unittest.TestCase):
+    def test_aligned(self):
+        a = self.trace([(1, 10, 1), (1, 200, 0), (1, 363, 1), (1, 464, 0), (1, 579, 1)])
+        data = json.loads(run_cli("compare.py", "--fits", a))
+        self.assertEqual(len(data["aligned"]), 1)
+        fit = data["aligned"][0]
+        self.assertEqual(fit["ticks"], [200, 363, 464, 579])
+        self.assertEqual(fit["first_side"], 0)
+        lo, hi = fit["origin_ticks"]
+        for origin in [lo, hi]:
+            for t, (first, last) in zip(
+                fit["ticks"], [(12, 14), (29, 31), (39, 42), (51, 54)], strict=True
+            ):
+                self.assertTrue(first - 1e-8 <= (t - origin) * 25 / 240 <= last + 1e-8)
+        self.assertNotIn("aligned", compare([a]))
+
     def test_pairs(self):
         a = self.trace([(1, 10, 0), (1, 110, 1), (1, 200, 0), (1, 310, 1), (1, 410, 0)])
         b = self.trace([(1, 10, 0), (1, 110, 1), (1, 205, 0), (1, 310, 1), (1, 410, 0)])

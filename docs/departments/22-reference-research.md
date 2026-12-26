@@ -636,3 +636,11 @@ height. Straight interpolation differed by at most 0.065 mm. Altered
 ticks, altered endpoint coordinates and trailing fields were rejected.
 Twelve Node/C++ tests passed. Next, compare later candidate timing and
 detection of short falling deliveries against this validation sample.
+
+## Alignment test 01 · Retain the common timing offset
+
+Earlier aggregate counts could not identify which rally to inspect.
+Added a per-fit record with a fractional source origin interval, player
+order and root ranges. Ten comparison tests pass. None of 290 main
+windows fit, eight of 281 candidate windows did. Only two began on
+side 0. Next, verify each selected rally through browser WASM.

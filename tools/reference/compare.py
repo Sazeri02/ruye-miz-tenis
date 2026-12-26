@@ -70,7 +70,8 @@ def same_side_pairs(hits, key):
     return [[a[key], b[key]] for a, b in pairwise(hits) if a["side"] == b["side"]]
 
 
-def compare(paths, *, records=None, opening=False):
+def compare(paths, *, records=None, opening=False, fits=False):
+    aligned = []
     gaps = []
     bounds = live_bounds()
     slack = []
@@ -97,7 +98,30 @@ def compare(paths, *, records=None, opening=False):
                         lo = min(r[key][1] for r in window[1:])
                         hi = max(r[key][2] for r in window[1:])
                         values.append(hi - lo)
-                    slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
+                    ticks = [r["hit_tick"] for r in window]
+                    slack.append(minimum_slack(bounds, ticks))
+                    if fits and not slack[-1]:
+                        # Source frame 0 is an interval on the simulation clock.
+                        starts = [
+                            (tick - hi, tick - lo)
+                            for (lo, hi), tick in zip(bounds, ticks, strict=True)
+                        ]
+                        left = max(pair[0] for pair in starts)
+                        right = min(pair[1] for pair in starts)
+                        seed, level = window[0]["run"]
+                        aligned.append(
+                            {
+                                "seed": seed,
+                                "level": level,
+                                "serve_tick": window[0]["serve_tick"],
+                                "ticks": ticks,
+                                "first_side": window[0]["side"],
+                                "origin_ticks": [float(left), float(right)],
+                                "ranges_m": {
+                                    k: round(v[-1], 5) for k, v in movement.items()
+                                },
+                            }
+                        )
             # Start with reception. Omit the service flight.
             for a, b in pairwise(rally[1 : 1 + len(bounds)] if opening else rally[1:]):
                 if ambiguous.isdisjoint([a["hit_tick"], b["hit_tick"]]):
@@ -117,6 +141,7 @@ def compare(paths, *, records=None, opening=False):
             if records is not None:
                 records[key] = (match_medians["x"][-1], match_medians["z"][-1])
     return {
+        **({"aligned": aligned} if fits else {}),
         "opening_only": opening,
         "matches_with_windows": len(best),
         "matches_with_fit": best.count(0),
@@ -168,12 +193,16 @@ if __name__ == "__main__":
         action="store_true",
         help="Only compare the first four contacts after the service",
     )
-    parser.add_argument("--baseline", type=Path, nargs="+")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", type=Path, nargs="+")
+    mode.add_argument(
+        "--fits", action="store_true", help="Include each unexpanded four-stroke match"
+    )
     parser.add_argument("csv", type=Path, nargs="+")
     args = parser.parse_args()
     result = (
         paired(args.baseline, args.csv, opening=args.opening)
         if args.baseline
-        else compare(args.csv, opening=args.opening)
+        else compare(args.csv, opening=args.opening, fits=args.fits)
     )
     print(json.dumps(result, indent=2, allow_nan=False))
