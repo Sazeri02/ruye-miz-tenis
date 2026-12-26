@@ -1,3 +1,4 @@
+import { digit } from './digit'
 import { galleryHead, gallerySkin } from './gallery'
 import { binding, tapeCloth } from './binding'
 import { screwThread } from './screw'
@@ -44,6 +45,7 @@ export type Finish =
   | 'fabric'
 
 type Shape =
+  | 'digit'
   | 'seat'
   | 'tape'
   | 'screw'
@@ -64,6 +66,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'digit':
+      return digit()
     case 'seat':
       return bucketSeat()
     case 'tape':

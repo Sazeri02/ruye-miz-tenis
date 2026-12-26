@@ -379,3 +379,9 @@ Measured the same 120+120 fixed-camera update sequence. Rally 761,088 → 549,12
 The previous measurements counted requested Three.js ranges. Added a browser fixture that intercepts the isolated context’s bufferSubData calls only after initial allocation and counts only instance matrix arrays. A finally block restores the original function. The test also rejects unnecessary traffic on held frames.
 
 Inspected 640×360 blue and graphite games, both upload probes and the blue camera comparisons. In both presets the API received 192 bytes over two calls on the gaze-only step, 11,136 over three during tracking, 17,984 over six on celebration and zero on both held frames. This measures API submissions, not device bandwidth or hardware GPU time. Typecheck, 34 tests and twelve blue comparisons passed. Next, run both full WebGL sequences against the integrated release and investigate the official’s angular fingers in close-up.
+
+## Point gesture 01 · Hand geometry
+
+In #hands and #knuckles, the palm and fingers were scaled spectator primitives with a visibly faceted silhouette. Built closed, tapered geometry for the official and moved both hands into a shared dynamic batch with bounds covering a raised gesture. Folded the seat pedestal into a triangular rather than rectangular section, saving 1,760 triangles to cover the additional detail.
+
+Inspected #hands, #knuckles and the compact app. Graphite broadside used 59,803 triangles, uncropped 247,183, and one extra colour call (43). The new independent hand buffer increases the celebration upload allowance from six to seven calls, still 17,984 bytes at the measured frame within the same 20 KiB budget. Gaze and held frames are unchanged. Typecheck, 35 tests and six comparisons passed. The fingers still move as one rigid shape. Next, build proximal, middle and tip joints with independent lengths.

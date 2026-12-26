@@ -46,7 +46,8 @@ try {
         assert.deepEqual(result.gaze, { calls: 2, bytes: 192 })
         assert.ok(result.track.calls > 0 && result.track.calls <= 3)
         assert.ok(result.track.bytes > 0 && result.track.bytes <= 12288)
-        assert.ok(result.celebrate.calls > 0 && result.celebrate.calls <= 6)
+        // The articulated official hands occupy one additional small instance batch.
+        assert.ok(result.celebrate.calls > 0 && result.celebrate.calls <= 7)
         assert.ok(result.celebrate.bytes > 0 && result.celebrate.bytes <= 20480)
         assert.deepEqual(result.held, { calls: 0, bytes: 0 })
         assert.deepEqual(result.paused, { calls: 0, bytes: 0 })

@@ -99,11 +99,11 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       0.091,
       'limb',
     )
-    const fingers = [p.solid('oval', 'fabric', skin, [s * 0.12, 1.11, 0.5], [0.083, 0.066, 0.109])]
+    const fingers = [p.solid('digit', 'fabric', skin, [s * 0.12, 1.103, 0.5], [0.084, 0.048, 0.103])]
     for (let finger = 0; finger < 4; finger++)
       fingers.push(
         p.solid(
-          'oval',
+          'digit',
           'fabric',
           skin,
           [s * (0.093 + finger * 0.015), 1.092, 0.549 - 0.003 * finger],
@@ -112,7 +112,7 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       )
     fingers.push(
       p.solid(
-        'oval',
+        'digit',
         'fabric',
         skin,
         [s * 0.087, 1.104, 0.515],

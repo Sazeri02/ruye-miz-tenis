@@ -100,16 +100,25 @@ switch (location.hash) {
     )
     break
   }
+  case '#hands':
+    camera.position.set(-3.527, 1.294, 0.176)
+    camera.lookAt(-3.686, 1.109, 0.118)
+    break
+  case '#knuckles':
   case '#game':
   case '#fist':
   case '#point0':
   case '#point1': {
-    const side = location.hash === '#point0' || location.hash === '#fist' ? 0 : 1
+    const side = ['#point0', '#fist', '#knuckles'].includes(location.hash) ? 0 : 1
     camera.position.set(-1.55, 1.26, 0)
     camera.lookAt(-3.7, 1.18, 0)
     if (location.hash === '#fist') {
       camera.position.set(-2.92, 1.674, 0.48)
       camera.lookAt(-3.73, 1.674, 0.48)
+    }
+    if (location.hash === '#knuckles') {
+      camera.position.set(-3.687, 1.77, 0.611)
+      camera.lookAt(-3.912, 1.686, 0.482)
     }
     const state = {
       tick: 240,

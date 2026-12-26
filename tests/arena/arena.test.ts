@@ -231,6 +231,15 @@ describe('tournament venue', () => {
     expect(mic.min.y).toBeGreaterThan(1.36)
     arena.dispose!()
   })
+  it('rounds the wrist and fingertip towards their outward poles', () => {
+    const { arena, batch } = mount()
+    const hand = batch('fabric-digit')
+    expect(hand.geometry.index!.count / 3).toBe(48)
+    const normals = hand.geometry.attributes.normal
+    expect(normals.getZ(0)).toBeLessThan(-0.99)
+    expect(normals.getZ(normals.count - 1)).toBeGreaterThan(0.99)
+    arena.dispose!()
+  })
   it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {
     const { arena, batch, bounds } = mount(640)
     const limbs = batch('fabric-limb')
@@ -389,7 +398,7 @@ describe('tournament venue', () => {
     const { batch } = mount()
     const seats = batch('seat-pans')
     expect(seats.count).toBe(880)
-    expect(seats.geometry.attributes.position.count / 3).toBe(28)
+    expect(seats.geometry.attributes.position.count / 3).toBe(26)
     seats.geometry.computeBoundingBox()
     expect(seats.geometry.boundingBox!.max.y).toBeCloseTo(0.887, 5)
     expect(seats.geometry.boundingBox!.min.y).toBeLessThan(0)
