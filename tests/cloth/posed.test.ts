@@ -1,0 +1,47 @@
+import { it, expect } from 'vitest'
+import { Matrix4, Vector3 } from 'three'
+import { createAthlete } from '../../src/characters'
+import { bindGarment } from '../../src/cloth'
+
+it.each(['match','compact'] as const)('aligns %s normals with the posed sleeve', level => {
+  const actor = createAthlete(0,level)
+  const mesh = actor.meshes.jersey
+  const cloth = bindGarment(mesh,'jersey')
+  actor.bones.rightUpperArm.rotation.set(-0.87,0.27,-0.44)
+  actor.root.rotation.y = 1.36
+  actor.root.position.set(0.25,0,1.2)
+  actor.root.updateMatrixWorld(true)
+  cloth.reset()
+  const n = level === 'match' ? 24 : 16
+  const stride = n+1, right = stride*(27+14)+n
+  const tri = mesh.geometry.index!.array
+  const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes
+  const points = Array.from({length:position.count},(_,i) => mesh.getVertexPosition(i,new Vector3()))
+  const vectors = points.map(() => new Vector3())
+  const a = new Vector3(), b = new Vector3()
+  for (let i = 0; i < tri.length; i += 3) {
+    const x = tri[i], y = tri[i+1], z = tri[i+2]
+    a.subVectors(points[y], points[x]).cross(b.subVectors(points[z],points[x]))
+    for (const j of [x,y,z]) vectors[j].add(a)
+  }
+  const mat = new Matrix4()
+  const s = mesh.skeleton
+  let worst = 0
+  for (let v = right+8*stride; v < right+13*stride; v++) {
+    if ((v-right)%stride === 0 || (v-right)%stride === n) continue
+    const direction = new Vector3()
+    const base = new Vector3().fromBufferAttribute(normal,v)
+    for (let c = 0; c < 4; c++) {
+      const w = skinWeight.getComponent(v,c)
+      if (!w) continue
+      const j = skinIndex.getComponent(v,c)
+      mat.multiplyMatrices(s.bones[j].matrixWorld,s.boneInverses[j])
+      direction.addScaledVector(base.clone().transformDirection(mat),w)
+    }
+    direction.transformDirection(mesh.bindMatrixInverse)
+    worst = Math.max(worst, direction.angleTo(vectors[v]))
+  }
+  expect(worst).toBeLessThan(0.001)
+  cloth.dispose()
+  actor.dispose()
+})

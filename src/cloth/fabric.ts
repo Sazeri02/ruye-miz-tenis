@@ -4,6 +4,7 @@ import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
 import { sleeves, type Arms } from './sleeve'
+import { posedNormals } from './posed'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
@@ -198,6 +199,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   }
   const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
+  const correct = posedNormals(wearer, panel, triangles, particle, scale)
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
@@ -242,6 +244,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       n[c+1] += ay
       n[c+2] += az
     }
+    correct?.(surface,n)
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v]
       const i = j*3

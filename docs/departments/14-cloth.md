@@ -512,3 +512,18 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     intact piping and some angularity up close. A dark stipple on
     the raised sleeve disappears without the textile finish. Next,
     isolate its relationship to UV gradients and the material.
+
+### Posed normals
+
+44. The cuff and cap were intact in close replay but a dark speckle
+    appeared at the raised shoulder. The 164° view at frame 105 had
+    65 pixels below blue channel 70 within x 800–836 and y 349–385 of
+    a 960×540 canvas. Removing the bump map for diagnosis eliminated
+    them. Keeping the bump map and comparing 115 non-seam normals to
+    posed face averages exposed a 51.33° p95 angular error. Corrected
+    normals by inverting the pending skin transform. The same region
+    now has zero such pixels, with p95 below 0.001°. The three angles
+    were checked again with the integrated a079f7d rig. Build and 53
+    tests passed. During concurrent builds the initial compact median
+    rose from 1.5 to 4.5 ms over 480 updates on two athletes. Next,
+    restrict correction to the region with changing weights.
