@@ -349,3 +349,12 @@ two same-side taps. Shared the pair rule with the browser analyzer. Across
 The newer 6,565-contact set lost three gaps and one window, retaining
 2,919 gaps and 391 windows. Median spacing stayed at 107 ticks. Next,
 check recovery time and foot travel on wider defensive trajectories.
+
+## Movement 01 · Equal weight per match
+
+Window pooling favoured longer exchanges. Added per-match median and
+maximum root ranges using the more mobile player on each axis. Seven
+focused tests pass. The median of lateral medians fell from 0.608 m to
+0.183 m across 24 matches per snapshot. Median lateral maxima fell from
+1.009 m to 0.564 m. Next, isolate the contributions of the four changed
+native components without altering their source.

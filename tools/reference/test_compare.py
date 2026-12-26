@@ -107,6 +107,21 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(movement["z1"], [0.5, 0.5, 0.5])
         self.assertEqual(movement["x0"], [0, 0, 0])
 
+    def test_equal_match_weight(self):
+        long_match = self.trace(
+            [(1, t, i % 2) for i, t in enumerate(range(10, 90, 10))]
+        )
+        short_match = self.trace(
+            [(2, 10, 1), (2, 120, 0), (2, 200, 1), (2, 300, 0), (2, 400, 1)], seed=3
+        )
+        no_window = self.trace([(2, 20, 1)], seed=4)
+        estimates = compare([long_match, short_match, no_window])
+        self.assertEqual(estimates["matches_with_windows"], 2)
+        self.assertEqual(estimates["windows"], 5)
+        movement = estimates["larger_excursion_per_window_m"]["z"]
+        self.assertEqual(movement["match_median_p05_p50_p95"][1], 0.6)
+        self.assertEqual(movement["match_max_p05_p50_p95"][1], 0.6)
+
     def test_repeated_event_at_edge_of_window(self):
         sample = self.trace(
             [

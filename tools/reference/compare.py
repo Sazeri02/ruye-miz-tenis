@@ -77,6 +77,8 @@ def compare(paths):
     total = repeated_count = 0
     runs = set()
     best = []
+    match_medians = {"x": [], "z": []}
+    match_maxima = {"x": [], "z": []}
     for path in paths:
         start_index = len(slack)
         for _, events in groupby(read(path, runs), key=lambda r: r["serve_tick"]):
@@ -100,11 +102,25 @@ def compare(paths):
                     gaps.append(b["hit_tick"] - a["hit_tick"])
         if len(slack) > start_index:
             best.append(min(slack[start_index:]))
+            for axis in ("x", "z"):
+                larger = np.maximum(
+                    movement[axis + "0"][start_index:],
+                    movement[axis + "1"][start_index:],
+                )
+                match_medians[axis].append(float(np.median(larger)))
+                match_maxima[axis].append(float(max(larger)))
     return {
         "matches_with_windows": len(best),
         "matches_with_fit": best.count(0),
         "match_best_ms_p05_p50_p95": percentiles(best),
         "matches": len(paths),
+        "larger_excursion_per_window_m": {
+            axis: {
+                "match_median_p05_p50_p95": percentiles(match_medians[axis]),
+                "match_max_p05_p50_p95": percentiles(match_maxima[axis]),
+            }
+            for axis in match_medians
+        },
         "root_excursion_m_p05_p50_p95": {
             k: percentiles(v) for k, v in movement.items()
         },
