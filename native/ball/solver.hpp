@@ -82,7 +82,7 @@ struct Hit {
 // for first contact. Endpoints alone can both be outside a crossed collider.
 // Projection onto the finite rectangle includes cylindrical rims and corners.
 template<class Path>
-inline Hit sweep(State start, State end, double dt, const Air& air,
+inline Hit sweepSpan(State start, State end, double dt, const Air& air,
                  const Rectangle& rect, bool isTable, const Path& path) {
     if (!rect.overlaps(start.position, end.position, radius + 0.001)) return {};
     if (isTable && start.position.y < tableY) return {}; // no legal underside bounce
@@ -145,6 +145,39 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     return {t, kind, n, point + n*(radius+separation)};
 }
 
+// On a rim the outward normal rotates. Shorten integration there to
+// resolve when inward acceleration stops supplying the centripetal
+// acceleration. A flat face does not need this refinement.
+inline bool onRim(Vector p, const Rectangle& rect) {
+    const auto d = p-rect.nearest(p);
+    return d.x!=0 || (rect.lo.y!=rect.hi.y ? d.y!=0 : d.z!=0);
+}
+
+// A ball rising onto the table or curving onto the net can clip a
+// rim, separate and approach the face again within the same step.
+// Check the first leg before an inward final velocity can mask it.
+template<class Path>
+inline Hit sweep(State start, State end, double dt, const Air& air,
+                 const Rectangle& rect, bool isTable, const Path& path) {
+    const double sign = start.position.z<0 ? -1. : 1.;
+    const auto outward = [&](const State& b) { return isTable ? b.velocity.y : sign*b.velocity.z; };
+    const auto plane = isTable ? start.position.y-tableY : std::abs(start.position.z);
+    if (plane>=0 && plane<radius && outward(start)>0 && outward(end)<0 &&
+        onRim(start.position,rect) && rect.overlaps(start.position,end.position,radius+.001)) {
+        double lo = 0, hi = dt;
+        for (int i=0; i<36; ++i) {
+            const double mid = (lo+hi)*.5;
+            if (outward(path(mid))>0) lo = mid;
+            else hi = mid;
+        }
+        if (lo>0) {
+            const auto first = sweepSpan(start,path(lo),lo,air,rect,isTable,path);
+            if (first.time<=lo) return first;
+        }
+    }
+    return sweepSpan(start,end,dt,air,rect,isTable,path);
+}
+
 inline void resolve(State& b, Vector n, Surface surface) {
     const double vn = dot(b.velocity,n);
     const Vector arm = n * (-radius);
@@ -172,20 +205,27 @@ inline void resolve(State& b, Vector n, Surface surface) {
 // Impacts that would rebound less than ~46 micrometres transition to
 // sustained support. Do not report resting reaction forces as new bounces.
 inline constexpr double settleSpeed = 0.03;
+// Normal acceleration of the free signed gap just after removing a
+// small rebound. Only motion around the rim turns the normal. Motion
+// parallel to a straight edge contributes no centripetal term.
+inline double gapAcceleration(const State& b, Vector n, const Rectangle& rect, const Air& air) {
+    const auto t = b.velocity-n*dot(b.velocity,n);
+    const auto p = b.position;
+    const auto curved = [](double x, double v, double lo, double hi) {
+        return x<lo || x>hi || (x==lo && v<0) || (x==hi && v>0) ? v*v : 0.;
+    };
+    const double turn = curved(p.x,t.x,rect.lo.x,rect.hi.x)
+                      + curved(p.y,t.y,rect.lo.y,rect.hi.y)
+                      + curved(p.z,t.z,rect.lo.z,rect.hi.z);
+    return dot(acceleration(t,b.spin,air),n)+turn/radius;
+}
+
 inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
     const auto d = b.position - rect.nearest(b.position);
     if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
     // Roundoff from a curved rim projection can leave a residual velocity.
     return std::abs(dot(b.velocity,d)) < radius*normalTolerance
         && dot(d,acceleration(b.velocity,b.spin,air))<=0;
-}
-
-// On a rim the outward normal rotates. Shorten integration there to
-// resolve when inward acceleration stops supplying the centripetal
-// acceleration. A flat face does not need this refinement.
-inline bool onRim(Vector p, const Rectangle& rect) {
-    const auto d = p-rect.nearest(p);
-    return d.x!=0 || (rect.lo.y!=rect.hi.y ? d.y!=0 : d.z!=0);
 }
 
 // Near rolling, drag and spin decay can reverse local slip during a
@@ -223,6 +263,44 @@ inline double faceExit(const State& start, const State& end, double dt,
     }
     // At the boundary already. Allow the next step to leave the surface.
     return lo>1e-13 ? lo : dt;
+}
+
+// A shallow rebound can clear the finite face before returning to
+// tabletop height. Use a lower bound on time aloft and on travel
+// towards either edge in that time. Keep the original impulse when
+// an early exit is guaranteed, even below the settling threshold.
+inline bool leavesTable(const State& b, const Air& air) {
+    const double up = b.velocity.y;
+    if (!(up>0)) return false;
+    const double horizon = 2*up/gravity;
+    const double speed = norm(b.velocity)+gravity*horizon;
+    const double aero = .5*air.density*area/mass*(air.drag+air.maxLift)*speed*speed;
+    const double t = 2*up/(gravity+aero);
+    const double loss = .5*aero*t*t;
+    auto exits = [&](double p, double v, double extent) {
+        return std::abs(p+t*v)>extent+loss;
+    };
+    if (exits(b.position.x,b.velocity.x,halfWidth) ||
+        exits(b.position.z,b.velocity.z,halfLength)) return true;
+
+    // Near an edge, a worst-case downward lift can be overly pessimistic.
+    // Check the actual arc for two ticks only. This query never consumes
+    // time or changes the caller's integration clock.
+    constexpr double dt = fixedStep*.5;
+    const double reach = (norm(b.velocity)+gravity*4*dt)*4*dt;
+    if (std::abs(b.position.x)+reach<halfWidth &&
+        std::abs(b.position.z)+reach<halfLength) return false;
+    State at = b;
+    for (int i=0; i<4; ++i) {
+        const auto end = flight(at,dt,air);
+        if (std::abs(end.position.x)>halfWidth || std::abs(end.position.z)>halfLength) {
+            const auto exit = faceExit(at,end,dt,table,air);
+            return flight(at,exit,air).position.y>tableY+radius+separation;
+        }
+        if (end.position.y<=tableY+radius) break;
+        at = end;
+    }
+    return false;
 }
 
 inline void support(State& b, Vector origin, const Rectangle& rect, double friction) {
@@ -372,7 +450,11 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             b.position.z = std::copysign(radius,b.position.z);
             b.velocity.y = b.velocity.z = 0;
         } else if (separatingSpeed < detail::settleSpeed &&
-            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0) {
+            detail::gapAcceleration(b,hit.normal,hit.kind==Impact::Table ?
+                                    detail::table : detail::net,m.air) < 0 &&
+            // A normalized vertical component can round just below 1.
+            !(hit.kind==Impact::Table && hit.normal.x==0 && hit.normal.z==0 &&
+              detail::leavesTable(b,m.air))) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
             // Sustained contacts have no rebound. A separation bias here
             // lets a short split end inside the gap and duplicate the tap.
