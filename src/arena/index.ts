@@ -44,9 +44,8 @@ export function createModule(
     },
     frame(state) {
       animate?.(state)
-      watch(state)
+      watch(state, signal.frame(state))
       applause?.frame(state)
-      signal.frame(state)
       updateScore(state)
     },
     dispose() {

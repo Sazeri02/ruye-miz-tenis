@@ -148,7 +148,7 @@ describe('tournament venue', () => {
     const { arena, batch } = mount()
     const digits = batch('score-digits')
     expect(digits.count).toBe(74)
-    function display(server: 0 | 1, phase: 'ready' | 'match', games: [number, number]) {
+    function display(server: 0 | 1, phase: 'ready' | 'game' | 'match', games: [number, number]) {
       arena.frame!({ tick: 42, phase, score: [10, 8], games, server } as Snapshot, 1 / 60, 0)
       const tint = new Color()
       const on = (i: number) => {
@@ -164,12 +164,31 @@ describe('tournament venue', () => {
     expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
     const original = digits.instanceColor!.array.slice()
     expect(display(1, 'ready', [2, 1])).toEqual([5, 2, false, true])
+    expect(display(0, 'game', [2, 1])).toEqual([5, 2, false, false])
     expect(display(1, 'match', [3, 1])).toEqual([5, 2, false, false])
     expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
     expect(digits.instanceColor!.array).toEqual(original)
     const version = digits.instanceColor!.version
     display(0, 'ready', [2, 1])
     expect(digits.instanceColor!.version).toBe(version)
+    arena.dispose!()
+  })
+
+  it('follows the point signal toward either winner and recentres after the gesture', () => {
+    const { arena, batch } = mount()
+    const mesh = batch('face-head')
+    const pose = (side: 0 | 1, phase: 'ready' | 'point', tick: number) => {
+      const state = { tick, phase, score: [4, 3], server: side } as Snapshot
+      if (phase === 'point') arena.event!({ kind: 'point', side, tick: 120 } as StudioEvent, state)
+      arena.frame!(state, 1 / 60, 0)
+      return mesh.instanceMatrix.array.slice(-16)
+    }
+    const left = pose(0, 'point', 240)
+    const right = pose(1, 'point', 240)
+    expect(left).not.toEqual(right)
+    expect(left).toEqual(pose(0, 'ready', 240))
+    expect(right).toEqual(pose(1, 'ready', 240))
+    expect(pose(0, 'point', 362)).toEqual(pose(1, 'point', 362))
     arena.dispose!()
   })
 

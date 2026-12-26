@@ -73,6 +73,7 @@ switch (location.hash) {
     )
     break
   }
+  case '#game':
   case '#point0':
   case '#point1': {
     const side = location.hash === '#point0' ? 0 : 1
@@ -80,8 +81,8 @@ switch (location.hash) {
     camera.lookAt(-3.7, 1.18, 0)
     const state = {
       tick: 240,
-      phase: 'point',
-      score: [6, 4],
+      phase: location.hash === '#game' ? 'game' : 'point',
+      score: location.hash === '#game' ? [6, 11] : [6, 4],
       games: [1, 0],
       server: 0,
     } as import('../../src/contracts').Snapshot

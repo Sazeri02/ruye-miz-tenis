@@ -157,3 +157,9 @@ Inspected #point0 and #point1 and the combined game. Sampled both arms at 241 ti
 The tablet still held decorative bars while the public display changed. Added four mirrored-layout point digits and service lamps facing the operator. Digits use the same masks and the same instanced draw as the front. Moved the microphone bend caps into the existing fabric batch, freeing a call.
 
 Inspected #console and confirmed correct orientation at 10–8 from the opposite side. All 28 tablet segments and both lamps match the public display in tests, including server switches, match end and rewind. Typecheck and 21 tests passed. The broadside fell from 43 to 42 calls, with 65,934 visible triangles of 249,252, and all five #cuts matched. The limit on digits is unchanged. Next, exercise the latest integrated host, check end-to-end event delivery and audit the compact rendering budget.
+
+## Courtside 07 · Winner alignment and game breaks
+
+The umpire faced straight ahead throughout a point signal. The desk also held a serving side through the game interval. The same eased gesture now turns the head toward the winning side, and game and match breaks both blank the lamps on both displays.
+
+Inspected both point angles, a game break at 6–11 and the 640×360 browser entry. At peak, each head matrix matched the corresponding server pose, and after release both matched each other. All 22 tests and five culling cuts passed. On the prior pass a keyboard serve in the combined browser game moved HUD and desk to 0–1, raised the correct arm and reset for service. The close view still shows extended fingers during the signal. Next, check the officiating convention and refine hand shape.

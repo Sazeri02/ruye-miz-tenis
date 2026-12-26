@@ -302,7 +302,7 @@ export function bindScore(mesh: InstancedMesh) {
         if (d < 4) mesh.setColorAt(44 + d * 7 + i, color)
       }
     }
-    const active = phase === 'match' || (server !== 0 && server !== 1) ? -1 : server
+    const active = phase === 'game' || phase === 'match' || (server !== 0 && server !== 1) ? -1 : server
     if (active !== previousServer) {
       previousServer = active
       changed = true
