@@ -5,6 +5,7 @@ namespace tt::match {
 
 bool publish(const Match& rules, const Decision& result, Snapshot& state, Events& events) {
     if (!result.accepted()) return false;
+    if (result.call == Call::Clock) return true;
     const auto& score = rules.score();
     state.score[0] = static_cast<int>(score.points.a);
     state.score[1] = static_cast<int>(score.points.b);

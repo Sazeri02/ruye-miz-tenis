@@ -59,3 +59,11 @@ node build/match/test.cjs
    Native CMake executable and npm run release passed. npm test found zero
    frontend tests. The app only displays a status line on this baseline.
    Next gap is ITTF 2.15, including time, interruption and return counts.
+
+2. At cycle 1, GameClock and RequestExpedite were absent. Implemented ITTF
+   2.15. Send GameClock with cumulative activeTicks in 240 Hz units for this
+   game, excluding pauses. Send RequestExpedite only for mutual agreement.
+   Native sanitizer and Wasm passed 2,805 checks. No start at 143,999 ticks,
+   start with let at 144,000, 17 versus 18 points checked, receiver wins on
+   legal landing of return 13, one serve per player persists after NextGame.
+   Next issue is converting physical service trajectory into observations.

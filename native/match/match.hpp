@@ -1,5 +1,6 @@
 #pragma once
 
+#include "contracts/studio.hpp"
 #include <cstdint>
 
 namespace tt::match {
@@ -54,33 +55,36 @@ enum class Phase : std::uint8_t {
 enum class Action : std::uint8_t {
     TossBall, Strike, TopBounce, Net, Out, ThroughNet, Obstruction,
     DeliberateDouble, PlayerNet, FreeHandOnTop, TableMoved, IllegalBlade,
-    ReceiverUnready, Interrupt, NextGame, Feed
+    ReceiverUnready, Interrupt, NextGame, Feed, GameClock, RequestExpedite
 };
 struct Event {
     Tick tick;
     Action action;
     Player player = Player::None; // actor, or occupant of the court on a bounce
     Toss toss{};                  // required on the service strike
+    Tick activeTicks = 0;         // cumulative play time this game for GameClock
 };
 
 enum class Reason : std::uint8_t {
     None, BadPalm, TossLow, TossDirection, TossSpin, TossPosition, Hidden,
     FreeArm, NotFalling, Doubtful, MissedToss, BadServe, NetServe, Unready,
     Interruption, WrongServer, BadReturn, NoReturn, Obstruction, DoubleHit,
-    NetTouch, HandTouch, Moved, Blade, ThroughNet, ServeLanded
+    NetTouch, HandTouch, Moved, Blade, ThroughNet, ServeLanded, Expedite, ReturnLimit
 };
-enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted };
+enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock };
 
 struct Score {
     Pair points{}, games{};
     Player server = Player::A;
     Player nearEnd = Player::A;
     std::uint32_t game = 1;
+    bool expedite = false;
     bool deuce() const { return points.a >= 10 && points.b >= 10; }
 };
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
+    std::uint32_t receiverReturns = 0;
     Score before{}, after{};
     Call call = Call::Rejected;
     Reason reason = Reason::None;
@@ -91,6 +95,7 @@ struct Decision {
     Reason reason = Reason::None;
     Player winner = Player::None;
     bool gameWon = false, matchWon = false, changedEnds = false;
+    bool expediteStarted = false;
     bool accepted() const { return call != Call::Rejected; }
     bool rallyEnded() const {
         return call == Call::Let || call == Call::Warning || call == Call::Point || call == Call::Drill;
@@ -124,7 +129,7 @@ private:
     Phase phase_ = Phase::Ready;
     Player hitter_ = Player::None;
     Pair warnings_{};
-    Tick tick_ = 0;
+    Tick tick_ = 0, activeTicks_ = 0;
     Replay current_{}, last_{};
 
     static Reason inspect(const Toss& t) {
@@ -178,7 +183,7 @@ private:
             score_.nearEnd = other(score_.nearEnd);
             result.changedEnds = true;
         }
-        if (score_.deuce() || score_.points.total() % 2 == 0)
+        if (score_.expedite || score_.deuce() || score_.points.total() % 2 == 0)
             score_.server = other(score_.server);
     }
     Decision start(const Event& e) {
@@ -232,6 +237,9 @@ private:
         case Phase::ReturnFlight:
             if (e.player != hitter_) return finish(e.tick, Reason::BadReturn, hitter_);
             ++current_.returns;
+            // Feed isn't a player's return. Only a legal landing completes one.
+            if (hitter_ == score_.server && ++current_.receiverReturns == 13 && score_.expedite)
+                return finish(e.tick, Reason::ReturnLimit, other(score_.server));
             phase_ = Phase::Playable;
             break;
         case Phase::Playable: return finish(e.tick, Reason::NoReturn, other(hitter_));
@@ -239,12 +247,37 @@ private:
         }
         return {Call::Continue};
     }
+    Decision expedite(const Event& e) {
+        if (config_.mode != Mode::Singles || score_.expedite) return {};
+        if (e.action == Action::GameClock) {
+            if (e.activeTicks < activeTicks_) return {};
+            activeTicks_ = e.activeTicks;
+            if (activeTicks_ < 600 * tt::Hz || score_.points.total() >= 18)
+                return {Call::Clock};
+        } else if (score_.points.total() >= 18) {
+            return {};
+        }
+        score_.expedite = true;
+        Decision result{Call::Continue, Reason::Expedite};
+        if (live()) {
+            result = finish(e.tick, Reason::Expedite);
+        } else if (last_.id && last_.before.game == score_.game) {
+            // Between rallies, use the preceding receiver even after a let.
+            score_.server = other(last_.before.server);
+        }
+        result.expediteStarted = true;
+        return result;
+    }
     Decision dispatch(const Event& e) {
+        if (phase_ != Phase::BetweenGames &&
+            (e.action == Action::GameClock || e.action == Action::RequestExpedite))
+            return expedite(e);
         if (phase_ == Phase::Ready) return start(e);
         if (phase_ == Phase::BetweenGames) {
             if (e.action != Action::NextGame) return {};
             phase_ = Phase::Ready;
             score_.points = {};
+            activeTicks_ = 0;
             ++score_.game;
             score_.server = score_.game % 2 ? config_.firstServer : other(config_.firstServer);
             score_.nearEnd = other(score_.nearEnd);

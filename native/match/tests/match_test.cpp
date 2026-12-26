@@ -204,7 +204,65 @@ void integration() {
     CHECK(events.items[2].tick == snapshot.tick && events.items[2].position.z == 1.2);
 }
 
+void expedite() {
+    Fixture f({3});
+    CHECK(f.land().accepted());
+    constexpr Tick limit = 600 * tt::Hz;
+    auto time = [&](Tick ticks) {
+        return f.rules.apply({++f.tick, A::GameClock, Player::None, {}, ticks});
+    };
+    CHECK(!time(limit - 1).expediteStarted);
+    CHECK(!time(23).accepted());
+    const auto start = time(limit);
+    CHECK(start.expediteStarted && start.call == Call::Let && f.server() == left);
+    CHECK(f.rules.score().expedite && !f.send(A::RequestExpedite).accepted());
+    CHECK(f.land().accepted());
+    for (int i = 1; i <= 13; ++i) {
+        CHECK(f.send(A::Strike, right).call == Call::Continue);
+        CHECK(f.send(A::Net).call == Call::Continue);
+        auto result = f.send(A::TopBounce, left);
+        if (i < 13) {
+            CHECK(result.call == Call::Continue);
+            CHECK(f.send(A::Strike, left).call == Call::Continue);
+            CHECK(f.send(A::TopBounce, right).call == Call::Continue);
+        } else {
+            CHECK(result.reason == Reason::ReturnLimit && result.winner == right);
+            CHECK(f.rules.lastRally().returns == 25);
+            CHECK(f.rules.lastRally().receiverReturns == 13);
+        }
+    }
+    CHECK(f.server() == right);
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(f.send(A::Out).winner == right);
+    CHECK(f.server() == left);
+    for (int i = 0; i < 9; ++i) f.point(right);
+    CHECK(f.send(A::NextGame).accepted());
+    CHECK(f.rules.score().expedite && f.server() == right);
+    f.point(left);
+    CHECK(f.server() == left);
+
+    Fixture between;
+    between.point(right);
+    CHECK(between.server() == left);
+    CHECK(between.send(A::RequestExpedite).expediteStarted);
+    CHECK(between.server() == right);
+    Fixture late;
+    for (int i = 0; i < 9; ++i) {
+        late.point(right);
+        late.point(left);
+    }
+    CHECK(!late.send(A::RequestExpedite).accepted());
+    CHECK(!late.rules.apply({++late.tick, A::GameClock, Player::None, {}, limit}).expediteStarted);
+    CHECK(!late.rules.score().expedite);
+    Fixture early;
+    for (int i = 0; i < 17; ++i) early.point(i % 2 ? right : left);
+    CHECK(early.send(A::RequestExpedite).expediteStarted);
+    CHECK(early.server() == right);
+}
+
 int main() {
+    expedite();
     integration();
     service();
     rally();
