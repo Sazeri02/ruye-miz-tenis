@@ -1,0 +1,190 @@
+import type { StudioContext, StudioModule } from '../contracts';
+
+/** Presentation-only budgets. Never change simulation step size or skip engine inputs. */
+export const budgets = {
+  desktop: { fps: 60, cpuMs: 10, gpuMs: 13, simulationMs: 2, calls: 180, triangles: 850_000 },
+  mobile: { fps: 30, cpuMs: 20, gpuMs: 26, simulationMs: 4, calls: 90, triangles: 260_000 },
+} as const;
+
+export type Target = keyof typeof budgets;
+
+export interface Distribution {
+  count: number;
+  mean: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  max: number;
+}
+
+// Recording is O(1). Allocate and sort only on explicit, off-frame inspection.
+class Samples {
+  private readonly data: Float64Array;
+  private cursor = 0;
+  private length = 0;
+
+  constructor(capacity: number) {
+    this.data = new Float64Array(capacity);
+  }
+
+  add(value: number) {
+    if (!Number.isFinite(value) || value < 0) return;
+    this.data[this.cursor] = value;
+    this.cursor = (this.cursor + 1) % this.data.length;
+    this.length = Math.min(this.length + 1, this.data.length);
+  }
+
+  summarize(): Distribution | null {
+    const count = this.length;
+    if (!count) return null;
+    const sorted = this.data.slice(0, count).sort();
+    const rank = (p: number) => sorted[Math.ceil(p * count) - 1]!;
+    return {
+      count, mean: sorted.reduce((a, b) => a + b, 0) / count,
+      p50: rank(0.5), p95: rank(0.95), p99: rank(0.99), max: rank(1),
+    };
+  }
+
+  above(limit: number) {
+    let total = 0;
+    for (let i = 0; i < this.length; i++) if (this.data[i]! > limit) total++;
+    return total;
+  }
+}
+
+export interface RenderCounters {
+  render: { calls: number; triangles: number };
+  memory: { geometries: number; textures: number };
+}
+
+/**
+ * Caller owns requestAnimationFrame. Use one monotonically increasing clock
+ * (performance.now) for all phases, and interrupt on visibility changes.
+ */
+export class FrameProfiler {
+  private readonly intervals: Samples;
+  private readonly cpu: Samples;
+  private readonly simulation: Samples;
+  private readonly gpu: Samples;
+  private readonly calls: Samples;
+  private readonly triangles: Samples;
+  private readonly geometries: Samples;
+  private readonly textures: Samples;
+  private previous = NaN;
+  private started = NaN;
+
+  constructor(target: Target = 'desktop', capacity = 600) {
+    if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 60_000) {
+      throw new RangeError('Profiler capacity must be 1..60000');
+    }
+    this.target = target;
+    this.intervals = new Samples(capacity);
+    this.cpu = new Samples(capacity);
+    this.simulation = new Samples(capacity);
+    this.gpu = new Samples(capacity);
+    this.calls = new Samples(capacity);
+    this.triangles = new Samples(capacity);
+    this.geometries = new Samples(capacity);
+    this.textures = new Samples(capacity);
+  }
+  readonly target: Target;
+
+  begin(now = performance.now()) {
+    this.started = now;
+  }
+
+  /** Elapsed time for all fixed ticks in this frame, including boundary copies. */
+  recordSimulation(ms: number) { this.simulation.add(ms); }
+
+  /** GPU completions are asynchronous and have their own sample count. */
+  recordGpu(ms: number) { this.gpu.add(ms); }
+
+  end(info?: RenderCounters, now = performance.now()) {
+    if (!Number.isFinite(this.started) || !Number.isFinite(now) || now < this.started) {
+      this.interrupt();
+      return;
+    }
+    this.sample(this.started, info);
+    this.cpu.add(now - this.started);
+    this.started = NaN;
+  }
+
+  /** Passive capture has no claim to know how much time was spent on the CPU. */
+  sample(now: number, info?: RenderCounters) {
+    if (now > this.previous) this.intervals.add(now - this.previous);
+    this.previous = now;
+    if (info) {
+      this.calls.add(info.render.calls);
+      this.triangles.add(info.render.triangles);
+      this.geometries.add(info.memory.geometries);
+      this.textures.add(info.memory.textures);
+    }
+  }
+
+  interrupt() {
+    this.started = this.previous = NaN;
+  }
+
+  report() {
+    const budget = budgets[this.target];
+    const intervalMs = this.intervals.summarize();
+    const period = 1000 / budget.fps;
+    const cpuMs = this.cpu.summarize();
+    const gpuMs = this.gpu.summarize();
+    const simulationMs = this.simulation.summarize();
+    const calls = this.calls.summarize();
+    const triangles = this.triangles.summarize();
+    const meets = (series: Distribution | null, limit: number) =>
+      series === null ? null : series.p95 <= limit;
+    return {
+      target: this.target, budget, intervalMs,
+      fps: intervalMs ? 1000 / intervalMs.mean : null,
+      lateFrames: this.intervals.above(period * 1.5),
+      stallsOver50ms: this.intervals.above(50),
+      cpuMs, gpuMs, simulationMs, calls, triangles,
+      geometries: this.geometries.summarize(), textures: this.textures.summarize(),
+      meetsP95: {
+        pacing: meets(intervalMs, period * 1.1), cpu: meets(cpuMs, budget.cpuMs),
+        simulation: meets(simulationMs, budget.simulationMs), gpu: meets(gpuMs, budget.gpuMs),
+        calls: meets(calls, budget.calls), triangles: meets(triangles, budget.triangles),
+      },
+    };
+  }
+}
+
+export interface PerformanceModule extends StudioModule {
+  readonly profiler: FrameProfiler;
+  report(): ReturnType<FrameProfiler['report']>;
+}
+
+/** Default passive mode reads the previous completed render before this frame draws.
+ * For exact stage timing choose manual mode and bracket app work with begin/end.
+ */
+export function createModule(ctx: StudioContext, options: {
+  target?: Target; manual?: boolean; capacity?: number;
+} = {}): PerformanceModule {
+  const profiler = new FrameProfiler(options.target, options.capacity);
+  const doc = ctx.canvas.ownerDocument;
+  let lastRender = ctx.renderer.info.render.frame;
+  let disposed = false;
+  function interrupt() {
+    profiler.interrupt();
+    lastRender = ctx.renderer.info.render.frame;
+  }
+  doc.addEventListener('visibilitychange', interrupt);
+  return {
+    profiler,
+    report: () => profiler.report(),
+    frame() {
+      if (disposed || options.manual || doc.hidden) return;
+      const info = ctx.renderer.info;
+      profiler.sample(performance.now(), info.render.frame !== lastRender ? info : undefined);
+      lastRender = info.render.frame;
+    },
+    dispose() {
+      disposed = true;
+      doc.removeEventListener('visibilitychange', interrupt);
+      interrupt();
+    },
+  };
+}
