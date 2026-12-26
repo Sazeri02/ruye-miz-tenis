@@ -491,3 +491,27 @@ test('missing roles, contradictory official wins and the lowest level cannot tri
   expect(serviceCollapse(18, 1, { level: 'club' }).thirdBallAdvice?.server).toBe(0)
   expect(serviceCollapse(18, 1, { level: 'elite' }).suggestedDifficulty).toBe('advanced')
 })
+
+test.each([0, 6, 12, 14, 15, 18])('opponent collapse requires productive serving wins (%d)', count => {
+  const { send, read } = match()
+  for (let i = 0; i < 18; i++) {
+    send('serve', 1)
+    send('table', 1, -1)
+    send('table', 0, 0.6)
+    send('paddle', 0)
+    send('table', 1, -1)
+    send('point', 0)
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, -0.6)
+    if (i < count) {
+      send('paddle', 1)
+      send('table', 0, 1)
+      send('paddle', 0)
+      send('table', 1, -1)
+    }
+    send('point', 0)
+  }
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBe(count >= 15 ? 'elite' : null)
+})

@@ -53,6 +53,8 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
   let lastPointTick = -1
   let played = 0
   let winsTotal = 0
+  let served = 0
+  let rallyWinsOnServe = 0
   let received = 0
   let receivedWins = 0
   let complete = false
@@ -96,6 +98,9 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
         if (current.server === 1) {
           received++
           if (current.won) receivedWins++
+        } else if (current.server === 0) {
+          served++
+          if (current.won && service?.thirdBall) rallyWinsOnServe++
         }
         points.push(current)
         if (points.length > windowSize) points.shift()
@@ -125,13 +130,14 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     const serviceAdvice = complete ? openings.read(wonMatch ? 0 : 1, played, winsTotal) : null
     const followUpIssue = complete && !serviceAdvice
       ? openings.thirdBallAdvice(wonMatch ? 0 : 1, played, winsTotal) : null
-    // A 0–3 loss can leave fewer than 20 points after removing a service
-    // pattern. Check the independent receiving role across the full match.
-    // Only offer a lower level if both the current and pooled margins agree.
-    const receiveDeficit = followUpIssue?.server === 0 && !wonMatch && received >= 16 &&
-      received - 2 * receivedWins > 2.576 * Math.sqrt(received) &&
+    // A 3–0 result may leave fewer than 20 points after removing a service
+    // pattern. Require a strong margin in the other role. For promotion,
+    // count only wins after a legal third ball against all serves.
+    const otherRole = wonMatch ? served : received
+    const margin = wonMatch ? 2 * rallyWinsOnServe - served : received - 2 * receivedWins
+    const corroborated = otherRole >= 16 && margin > 2.576 * Math.sqrt(otherRole) &&
       recommend(level, winsTotal, played) !== null
-    const candidate = difficultySample && !serviceAdvice && (!followUpIssue || receiveDeficit) &&
+    const candidate = difficultySample && !serviceAdvice && (!followUpIssue || corroborated) &&
       !repeated && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1

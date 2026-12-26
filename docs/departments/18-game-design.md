@@ -816,3 +816,7 @@ The opening guard blocked 21 strong receiving deficits because removing third-ba
 ## Difficulty 3 · Isolate service weakness
 
 The WASM block sweep contained no balanced opponents. Add a fixed-seed best-of-five stopping-rule test with official service alternation. One side always loses their service point before a legal third ball. With 50% chance on receive there were four lower and ten higher suggestions over 1,024 matches per side, below the 5% ceiling. With 15% chance on receive the counts were 755 lower and only 33 higher. All four tests passed with zero wrong directions. Next require evidence of productive exchanges before addressing the promotion gap.
+
+## Difficulty 4 · Corroborate promotion
+
+The previous rule only recognized short samples in one direction. Check both roles with a conservative margin. For promotion only count wins on serve after a legal reply and a legal third ball, against the total service count. Three tests failed before the change. All 57 match and pressure checks passed. The strong deficit pair now yielded 755 and 772 suggestions, up from 755 and 33, while the balanced pair stayed below 1.4% in both directions. Native results for the 72 matches did not change. Next check whether two distinct opening patterns can defeat each other’s guards.

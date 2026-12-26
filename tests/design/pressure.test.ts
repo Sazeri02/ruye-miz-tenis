@@ -73,5 +73,5 @@ test.each([
   expect(result.wrong).toBe(0)
   expect(result.suggested + result.withheld).toBe(result.trials)
   if (chance === 0.5) expect(result.suggested).toBeLessThan(result.trials * 0.05)
-  if (chance === 0.15 && weakServer === 0) expect(result.suggested).toBeGreaterThan(result.trials * 0.6)
+  if (chance === 0.15) expect(result.suggested).toBeGreaterThan(result.trials * 0.6)
 }, 15000)
