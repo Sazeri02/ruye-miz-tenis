@@ -60,6 +60,7 @@ void Opponent::clearPoint() {
     samples = readyTicks = recovery = 0;
     flight = {};
     output = {};
+    servicePlan = {};
     load = 0;
     shot = Stroke::none;
     sampled = committed = served = false;
@@ -88,7 +89,7 @@ void Opponent::move(float dx, float dz) {
     }
 }
 
-void Opponent::serve(float rivalX, bool pressure) {
+void Opponent::prepareServe(float rivalX, bool pressure) {
     // Mix placement into space with occasional balls towards the body.
     // The service clock and target depend on the seed, never wall time.
     float draw = noise();
@@ -99,12 +100,11 @@ void Opponent::serve(float rivalX, bool pressure) {
     int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
-    output.aimX = axis(lane + noise() * ability.aimError);
-    output.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .31f : .82f) + noise() * .07f);
-    output.power = (shortServe ? .38f : .58f) + noise() * .04f;
-    output.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
-    served = output.serve = true;
-    shot = Stroke::serve;
+    servicePlan.aimX = axis(lane + noise() * ability.aimError);
+    servicePlan.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .31f : .82f) + noise() * .07f);
+    servicePlan.power = (shortServe ? .38f : .58f) + noise() * .04f;
+    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    servicePlan.serve = true;
 }
 
 void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool pressure) {
@@ -166,13 +166,26 @@ InputCommand Opponent::step(const Snapshot& state) {
     const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
                           std::abs(state.score[0] - state.score[1]) <= 2;
     if (phase == Phase::ready) {
+        // Centre the offset service grip before choosing a lane. Only
+        // ordinary footwork can move the ball before release.
+        if (state.server == side) desiredX = sign * .16f;
         if (state.server == side && !served) {
             if (!readyTicks) serveAt = 188 + int(24 * noise()) + (pressure ? 12 : 0);
             const int size = ability.latencyTicks + 1;
             const int slot = readyTicks % size;
             delay[slot].rivalX = rivalX;
-            if (++readyTicks >= serveAt) serve(delay[(slot + 1) % size].rivalX, pressure);
+            ++readyTicks;
+            if (readyTicks == 64)
+                prepareServe(delay[(slot + 1) % size].rivalX, pressure);
+            if (readyTicks >= serveAt) {
+                servicePlan.moveX = output.moveX;
+                servicePlan.moveZ = output.moveZ;
+                output = servicePlan;
+                shot = Stroke::serve;
+                served = true;
+            }
         }
+        if (state.server == side) desiredX += .34f * float(servicePlan.aimX);
         move(desiredX - x, desiredZ - z);
         return output;
     }

@@ -301,3 +301,16 @@ fell from 602/647/709 mm to 36/9/5 mm at club/advanced/elite. All 13 native
 fixtures passed with cycle 12 peers. Chromium Space served at 93, CPU hit
 at 399, return landed at 476 and point ended at 590. Next compare actual
 service landing locations with the intended lanes and depths.
+
+### Cycle 16 · Lateral service placement
+
+An offset grip and late aim choice put 57 of 512 seeded services in the
+wrong half of the receiver’s court. Select a lane after 64 ready ticks
+using the delayed receiver sample, then move into a stance via ordinary
+input. Only release the stored serve command at the scheduled tick. The
+same 512 serves now landed on the intended side. Mean absolute lateral
+error from the normalized aim target fell from 224 mm to 49 mm. Left and
+right mean landings were −373 mm and +372 mm. The 14 native fixtures passed,
+and the browser produced a CPU strike at 463 and return landing at 540.
+Short and deep service averages still differed by just 31 mm. Next
+separate landing depths while retaining playable service reception.

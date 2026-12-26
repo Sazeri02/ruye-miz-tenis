@@ -38,12 +38,12 @@ private:
     void clearPoint();
     void observePlacement(float x);
     float noise();
-    void serve(float rivalX, bool pressure);
+    void prepareServe(float rivalX, bool pressure);
     void plan(const detail::Intercept&, float gap, float rivalX, bool pressure);
     void move(float dx, float dz);
     std::array<detail::Sighting, 64> delay{};
     detail::Flight flight{};
-    InputCommand output{};
+    InputCommand output{}, servicePlan{};
     Profile ability{};
     std::uint32_t rng{}, lastTick{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
