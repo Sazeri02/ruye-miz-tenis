@@ -337,3 +337,9 @@ Seed 7 showed all 54 updates accurately over 41,603 ticks. Player 2 won 11–8, 
 ### 7 · Cover the deciding game and responsive results
 
 The three-game run at `724e3fc` never opened a second history page. The browser probe now reads all five winners and scores across both pages, navigates back and checks clipping and overlap at 640×360, 390×844 and 960×540. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/ 5` against a development server with built WASM. In Chromium on the same base, seed 5 reached tick 65,440 with 696 events. All 85 score updates and 81 box checks passed. Player 1 won games 1, 2 and 5. The rematch repeated the opening decision at 658, with fresh 1–0 totals and no old results. Next verify short placement with an unopposed flight and check paired spin inputs on the integrated candidates.
+
+## Full-match contact recovery · base 956c56e30be5b30f4823a38691904debcf3cebae
+
+### 1 · Detect stalled ticks under sustained pressure
+
+The 2,400-frame parity test passed on an integration candidate that rejected native tick 49,476 for club seed 117. After a release build, run `bash tests/qa/pressure.sh` to replay whole matches through the shipped bridge. A persistent public opponent instance supplies the near-side commands. The test fails on the first frozen tick and records ten neutral retries for diagnosis. On a079f7d with 5e761b6, e78884f and 2ffe2fc it detected all eight previously located stalls and returned failure. On the new clean main all eight reached Match in 606,092 ticks. Next distinguish a mismatched binary that reaches the same terminal tick.
