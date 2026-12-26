@@ -51,11 +51,39 @@ export function faceDetails(mesh: BufferGeometry, compact: boolean) {
       indices.push(l, b, p, b, r, p, r, t, p, t, l, p)
     }
   }
-  for (const sign of [-1, 1]) {
-    ridge(sign * 0.19, -0.026, 0.083, 0.024, sign * 0.002, compact ? 0.45 : 0.78)
-    if (!compact) ridge(sign * 0.195, 0.045, 0.095, 0.017, sign * 0.003, 0.32)
+  // An arched lid around a narrow, separately modelled iris keeps the
+  // whites from blending into a dark wedge at three-quarter angles.
+  function eye(sign: number) {
+    const cx = sign * 0.19,
+      cy = -0.026
+    const l = vertex(cx - 0.084, cy, 0.013, 0.73)
+    const bl = vertex(cx - 0.035, cy - 0.017, 0.018, 1.38)
+    const br = vertex(cx + 0.035, cy - 0.017, 0.018, 1.38)
+    const r = vertex(cx + 0.084, cy, 0.013, 0.73)
+    const tr = vertex(cx + 0.033, cy + 0.02, 0.018, 1.16)
+    const tl = vertex(cx - 0.033, cy + 0.02, 0.018, 1.16)
+    indices.push(l, bl, tl, bl, br, tl, br, tr, tl, br, r, tr)
+    const start = base.length / 3
+    for (let i = 0; i < 8; i++) {
+      const angle = ((i + 0.5) * Math.PI) / 4
+      vertex(cx + 0.028 * Math.cos(angle), cy + 0.002 + 0.019 * Math.sin(angle), 0.025, 0.088)
+    }
+    for (let i = 1; i < 7; i++) indices.push(start, start + i, start + i + 1)
   }
-  ridge(0, -0.269, 0.115, 0.016, 0, 0.28, 1.45)
+  for (const sign of [-1, 1]) {
+    if (compact) ridge(sign * 0.19, -0.026, 0.083, 0.024, sign * 0.002, 0.45)
+    else {
+      eye(sign)
+      ridge(sign * 0.195, 0.045, 0.104, 0.012, sign * 0.006, 0.24)
+      const x = sign * 0.035
+      indices.push(
+        vertex(x - 0.017, -0.15, 0.011, 0.46),
+        vertex(x, -0.163, 0.014, 0.19),
+        vertex(x + 0.017, -0.15, 0.011, 0.46),
+      )
+    }
+  }
+  ridge(0, -0.269, 0.119, 0.012, 0, 0.34, 1.45)
   mesh.setIndex(indices)
   mesh.setAttribute('position', new Float32BufferAttribute(base, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(paint, 3))

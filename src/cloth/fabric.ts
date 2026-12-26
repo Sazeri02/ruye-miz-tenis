@@ -1,8 +1,9 @@
 import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from 'three'
 
-import { fitLimbs } from './thigh'
+import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
+import { sleeves, type Arms } from './sleeve'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
@@ -17,53 +18,65 @@ export const STEP = 1 / 120
 
 /** One particle for coincident vertices, including UV splits and unindexed triangles. */
 function topology(geometry: BufferGeometry, scale: Vector3) {
-  const map = new Map<string, number>()
+  const map = new Map<number, number>()
   const source = geometry.getAttribute('position')
   const particle = new Uint32Array(source.count)
   const coords: number[] = []
+  const next = new Int32Array(source.count)
   const p = new Vector3()
   for (let i = 0; i < source.count; i++) {
     p.fromBufferAttribute(source, i).multiply(scale)
-    const key = [p.x, p.y, p.z].map(v => Math.round(v * 1e6)).join(',')
-    let index = map.get(key)
-    if (index === undefined) {
-      index = map.size
+    // Select a bucket without allocating an array and string per
+    // vertex. Verify all three quantized coordinates before welding.
+    const x = Math.round(p.x*1e6), y = Math.round(p.y*1e6), z = Math.round(p.z*1e6)
+    const key = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)
+    const head = map.get(key) ?? -1
+    let index = head
+    while (index >= 0) {
+      const j = 3*index
+      if (Math.round(coords[j]*1e6) === x && Math.round(coords[j+1]*1e6) === y &&
+          Math.round(coords[j+2]*1e6) === z) break
+      index = next[index]
+    }
+    if (index < 0) {
+      index = coords.length/3
+      next[index] = head
       map.set(key, index)
       coords.push(p.x, p.y, p.z)
     }
     particle[i] = index
   }
   const triangles = geometry.index
-    ? Array.from(geometry.index.array, i => particle[i])
-    : Array.from(particle)
+    ? Uint32Array.from(geometry.index.array, i => particle[i])
+    : particle
   const graph = new BufferGeometry()
   const rest = Float32Array.from(coords)
   graph.setAttribute('position', new BufferAttribute(rest, 3))
-  graph.setIndex(triangles)
+  graph.setIndex(new BufferAttribute(triangles, 1))
   graph.computeVertexNormals()
-  const normals = graph.getAttribute('normal').array.slice() as Float32Array
-  const seen = new Set<number>()
-  const rim = new Set<number>()
-  const links: number[] = []
+  const normals = graph.getAttribute('normal').array as Float32Array
+  // The sign of the first triangle offset marks boundary (+) or
+  // interior (−). Allocate one exact-sized spring buffer after counting.
+  const seen = new Map<number, number>()
   for (let i = 0; i < triangles.length; i++) {
-    const a = triangles[i] * 3
-    const b = triangles[i % 3 === 2 ? i - 2 : i + 1] * 3
-    const id = Math.min(a,b) * rest.length + Math.max(a,b)
+    const a = triangles[i], b = triangles[i % 3 === 2 ? i - 2 : i + 1]
     if (a === b) continue
-    if (seen.has(id)) {
-      rim.delete(id)
-      continue
-    }
-    rim.add(id)
-    seen.add(id)
-    links.push(a, b, 0, 0, 0)
+    const id = Math.min(a,b) * particle.length + Math.max(a,b)
+    const first = seen.get(id)
+    seen.set(id, first === undefined ? i+1 : -Math.abs(first))
   }
-  const boundary = new Uint8Array(rest.length/3)
-  for (const id of rim) {
-    boundary[Math.floor(id/rest.length)/3] = 1
-    boundary[(id%rest.length)/3] = 1
+  const edges = new Float32Array(seen.size * 5)
+  const boundary = new Uint8Array(rest.length / 3)
+  let cursor = 0
+  for (const offset of seen.values()) {
+    const i = Math.abs(offset)-1
+    const a = triangles[i], b = triangles[i % 3 === 2 ? i - 2 : i + 1]
+    edges[cursor] = 3*a
+    edges[cursor+1] = 3*b
+    if (offset > 0) boundary[a] = boundary[b] = 1
+    cursor += 5
   }
-  return { rest, normals, particle, graph, boundary, edges: Float32Array.from(links) }
+  return { rest, normals, particle, graph, boundary, edges }
 }
 
 const smooth = (v: number) => {
@@ -75,7 +88,7 @@ const smooth = (v: number) => {
  * Damped Verlet motion on the rendered triangle network. A signed-distance
  * limit along each fit normal approximates the body under the sewn garment.
  */
-export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry, wearer?: Mesh) {
+export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry, wearer?: Mesh, cache?: SectionCache) {
   const { rest, normals, particle, graph, boundary, edges } = topology(geometry, scale)
   const spec = fabrics[kind]
   const count = rest.length / 3
@@ -83,9 +96,18 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   // sides of a turned cuff can have almost opposite normals. Taper the
   // authored relief by the shortest adjacent rest edge before fitting.
   const relief = new Float32Array(count).fill(1)
+  // Reuse the original edge lengths when grouping the turned trim.
+  // These differ from constraint rest lengths, which include relief.
+  const cut = new Float64Array(edges.length / 5)
+  const rim = kind !== 'shorts' && wearer instanceof SkinnedMesh ? new Float32Array(count) : undefined
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
     const length = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    cut[e/5] = length
+    if (rim && boundary[a/3] && boundary[b/3]) {
+      rim[a/3] = Math.max(rim[a/3], length)
+      rim[b/3] = Math.max(rim[b/3], length)
+    }
     const detail = smooth((length - 0.004) / 0.009)
     relief[a/3] = Math.min(relief[a/3], detail)
     relief[b/3] = Math.min(relief[b/3], detail)
@@ -110,6 +132,8 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     // Rigidly parented shorts still need a free lower edge.
     if (!hasLegPanel) support.fill(1)
   }
+  const sleeve = kind !== 'shorts' ? sleeves(wearer, particle, rest) : undefined
+  const panel = sleeve?.panel
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
@@ -136,7 +160,18 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const ridge = gather * (0.73 + 0.27*gather)
     const waist = Math.exp(-((t-0.79)**2)/0.027)
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
-    if (kind === 'jersey' && t > 0.35 && t < 0.92) {
+    if (sleeve?.panel[j]) {
+      const u = sleeve.lengthwise(j)
+      const free = smooth((sleeve.influence[j]-0.65) / 0.25)
+      const taper = relief[j] * free * smooth((u-0.18)*5) * smooth((0.9-u)*5)
+      const oblique = Math.sin(15*u + 2.7*normals[i+2] + 1.6*normals[i]*sleeve.panel[j])
+      crease[j] = taper * 0.003 * (0.5 + 0.5*oblique)**2
+      // Opposed diagonal yarns trade tension as the arm rolls. Use
+      // the local sleeve normal for phase so seams remain continuous.
+      const phi = Math.atan2(normals[i+2], normals[i])
+      const winding = 12*u + 0.8*Math.sin(2*phi)
+      shear[j] = taper * 0.0026 * (Math.sin(winding+3*phi) - Math.sin(winding-3*phi))
+    } else if (kind === 'jersey' && t > 0.35 && t < 0.92) {
       const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
       // Store diagonal fold shapes once. Opposing lines tighten or relax
       // according to the direction of torso twist in the current pose.
@@ -150,7 +185,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   const clearance = new Float32Array(count).fill(spec.clearance)
-  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance)
+  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance, cache, rim)
   if (inner) fitHem(inner, scale, fit, normals, clearance)
   // Preserve the tailored rest lengths, including sculpted folds.
   for (let e = 0; e < edges.length; e += 5) {
@@ -161,23 +196,25 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     edges[e+4] = wb * gain
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
-  const constrainTrim = trimConstraint(rest, edges, boundary, fit, normals, clearance, weight, spec.travel)
+  const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
-  function publish(bend?: Vector3) {
+  function publish(bend?: Vector3, arms?: Arms) {
     let surface = x
-    if (bend && bend.lengthSq() > 1e-8) {
+    if (bend && (bend.lengthSq() > 1e-8 || (arms && (arms.left.lengthSq() > 1e-8 || arms.right.lengthSq() > 1e-8)))) {
       surface = contour
       for (let j = 0; j < count; j++) {
         const i = j*3
         const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
         const dx = x[i]-fit[i], dy = x[i+1]-fit[i+1], dz = x[i+2]-fit[i+2]
         const radial = dx*nx + dy*ny + dz*nz
-        const compression = Math.max(0, nx*bend.x + nz*bend.z)
-        const fold = 2*compression*crease[j] + bend.y*shear[j]
+        const side = panel?.[j]
+        const load = side && arms ? (side > 0 ? arms.left : arms.right) : bend
+        const compression = Math.max(0, nx*load.x + nz*load.z)
+        const fold = 2*compression*crease[j] + load.y*shear[j]
         const maxNormal = Math.sqrt(Math.max(0,
           spec.travel**2 - (dx*dx + dy*dy + dz*dz) + radial*radial))
         const depth = Math.max(-clearance[j]-radial, -maxNormal-radial,
@@ -217,11 +254,11 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     rendered.needsUpdate = shading.needsUpdate = true
   }
   let previousStep = STEP
-  function reset(bend?: Vector3) {
+  function reset(bend?: Vector3, arms?: Arms) {
     previousStep = STEP
     previous.set(fit)
     x.set(fit)
-    publish(bend)
+    publish(bend, arms)
   }
   reset()
 

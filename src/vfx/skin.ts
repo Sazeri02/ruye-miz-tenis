@@ -1,7 +1,8 @@
 import {
-  IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
+  AdditiveBlending, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
+import { skinFilm } from './film';
 import type { EffectsFrame } from './layer';
 
 // In the character rig's head bind space, select only forward-facing forehead
@@ -13,12 +14,12 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   const position = skin.geometry.getAttribute('position');
   const weights = skin.geometry.getAttribute('skinWeight');
   const joints = skin.geometry.getAttribute('skinIndex');
-  if (joint < 0 || !index || !position || !weights || !joints) return;
+  if (joint < 0 || !index || !skin.geometry.getAttribute('normal') || !position || !weights || !joints) return;
   const bind = new Matrix4().multiplyMatrices(skin.skeleton.boneInverses[joint], skin.bindMatrix);
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
   const normal = new Vector3(), up = new Vector3(0, 0, 1);
   const pose = new Object3D();
-  const samples: Matrix4[] = [];
+
   let seed = side + 1;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -27,6 +28,15 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   // Classify each shared vertex once. Reject triangles wholly above or
   // below the brow before transforming their three positions and normals.
   const low = 0.099, high = 0.112;
+  // Seed sites in head space, independently of mesh tessellation and index
+  // order. The compact rig must keep the same sites when the viewport rotates.
+  const sites: { x: number; y: number; radius: number; transform?: Matrix4 }[] = [];
+  for (let i = 0; i < 96 && sites.length < 36; i++) {
+    const x = (random() - 0.5) * 0.084;
+    const y = low + random() * (high - low);
+    if (sites.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.003 ** 2)) continue;
+    sites.push({ x, y, radius: 0.00046 + random() * 0.00062 });
+  }
   const masks = new Uint8Array(position.count);
   for (let i = 0; i < position.count; i++) {
     if (joints.getX(i) !== joint || weights.getX(i) < 0.999) continue;
@@ -36,85 +46,137 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   for (let i = 0; i < index.count; i += 3) {
     const ia = index.getX(i), ib = index.getX(i + 1), ic = index.getX(i + 2);
     if (!masks[ia] || !masks[ib] || !masks[ic]) continue;
-    // Uniform area sampling in barycentric coordinates avoids following the
-    // head mesh's latitude rings. Every point stays within its skin triangle.
-    const area = random(), v = random();
     if ((masks[ia] | masks[ib] | masks[ic]) !== 3) continue;
     a.fromBufferAttribute(position, ia).applyMatrix4(bind);
     b.fromBufferAttribute(position, ib).applyMatrix4(bind);
     c.fromBufferAttribute(position, ic).applyMatrix4(bind);
-    const u = Math.sqrt(area);
-    pose.position.copy(a).multiplyScalar(1 - u)
-      .addScaledVector(b, u * (1 - v)).addScaledVector(c, u * v);
-    const { x, y, z } = pose.position;
-    if (y < low || y > high || z < 0.056 || Math.abs(x) > 0.044) continue;
-    normal.crossVectors(b.sub(a), c.sub(a)).normalize();
-    if (normal.z < 0.5) continue;
-    if (samples.some(({ elements: m }) =>
-      (x - m[12]) ** 2 + (y - m[13]) ** 2 + (z - m[14]) ** 2 < 0.003 ** 2)) continue;
-    const radius = 0.00046 + random() * 0.00062;
-    pose.scale.set(radius, radius * 1.15, radius * 0.65);
-    pose.quaternion.setFromUnitVectors(up, normal);
-    pose.updateMatrix();
-    samples.push(pose.matrix.clone());
+    normal.crossVectors(b.sub(a), c.sub(a));
+    const determinant = normal.z;
+    if (determinant <= 1e-12 || normal.normalize().z < 0.5) continue;
+    // Project along the forward axis onto the real triangle using barycentric
+    // coordinates. Only the depth changes as skin resolution changes.
+    for (const site of sites) {
+      const { x, y, radius } = site;
+      const u = ((x - a.x) * c.y - (y - a.y) * c.x) / determinant;
+      const v = ((y - a.y) * b.x - (x - a.x) * b.y) / determinant;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const z = a.z + u * b.z + v * c.z;
+      if (z < 0.056 || (site.transform && site.transform.elements[14] >= z)) continue;
+      pose.position.set(x, y, z);
+      pose.scale.set(radius, radius * 1.15, radius * 0.65);
+      pose.quaternion.setFromUnitVectors(up, normal);
+      pose.updateMatrix();
+      site.transform = pose.matrix.clone();
+    }
   }
+  const samples = sites.flatMap(site => site.transform ?? []);
   if (!samples.length) return;
-  // A stable shuffled order avoids a band forming across the brow as load grows.
-  for (let i = samples.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [samples[i], samples[j]] = [samples[j], samples[i]];
-  }
   const count = Math.min(12, samples.length);
+  // Water reflects incident light while the athlete's own skin supplies
+  // the diffuse response. Never paint a second skin tone over the face.
   const beads = new InstancedMesh(new IcosahedronGeometry(1, 1),
     new MeshPhysicalMaterial({
-      color: 0xc2b8aa, roughness: 0.12, ior: 1.33, transparent: true,
+      color: 0x000000, blending: AdditiveBlending, roughness: 0.26, ior: 1.33, transparent: true,
       opacity: 0.32, depthWrite: false,
     }), count);
   beads.name = 'vfx.skinSweat';
   for (let i = 0; i < count; i++) beads.setMatrixAt(i, samples[i]);
+  // Bound every site at full size before the instance count begins changing.
+  beads.computeBoundingSphere();
+  beads.instanceMatrix.setUsage(DynamicDrawUsage);
+  const growing = new Matrix4(), scale = new Vector3();
+  let previousTail = -1;
   const head = skin.skeleton.bones[joint];
+  // The high-tier skin already handles the moisture film in its clearcoat.
+  // Leave the broad response to that material and add discrete beads only.
+  const hasCoat = !Array.isArray(skin.material) &&
+    skin.material instanceof MeshPhysicalMaterial && skin.material.clearcoat > 0;
+  const film = hasCoat ? undefined : skinFilm(skin, bind, masks);
   head.add(beads);
+  if (film) head.add(film);
   beads.visible = false;
-  const centre = new Vector3();
-  function update(frame: EffectsFrame, load: number) {
+  const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
+  function hide() {
     beads.visible = false;
+    if (film) film.visible = false;
+  }
+  function update(frame: EffectsFrame, load: number) {
+    hide();
     const { camera, height } = frame;
     if (!camera || !height || frame.lowPower || frame.reducedMotion || load < 0.16 || !skin.visible) return;
-    head.getWorldPosition(centre).applyMatrix4(camera.matrixWorldInverse);
+    head.getWorldPosition(centre);
+    // Behind a turning athlete both layers are hidden by the skull. Restrict
+    // culling to a narrow rear cone so sideline angles still see the temple.
+    forward.setFromMatrixColumn(head.matrixWorld, 2).normalize();
+    viewer.setFromMatrixPosition(camera.matrixWorld).sub(centre).normalize();
+    if (forward.dot(viewer) < -0.88) return;
+    centre.applyMatrix4(camera.matrixWorldInverse);
     if (centre.z >= 0) return;
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
+    if (pixelsPerMetre <= 360) return;
+    const onset = MathUtils.smoothstep(load, 0.16, 0.28);
+    if (film) {
+      const fade = Math.min(1, (pixelsPerMetre - 360) / 240);
+      film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
+      film.visible = true;
+    }
     if (pixelsPerMetre <= 650) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
     const t = Math.min(1, (pixelsPerMetre - 650) / 550);
-    beads.material.opacity = 0.32 * t * t * (3 - 2 * t);
-    beads.count = Math.ceil(count * load);
+    beads.material.opacity = (hasCoat ? 0.66 : 0.32) * onset * t * t * (3 - 2 * t);
+    // Grow only the newest drop. Restore the last one before advancing so
+    // that a seek, frame skip or cooling interval produces the same sizes.
+    const filled = count * load;
+    beads.count = Math.ceil(filled);
+    const tail = beads.count - 1;
+    if (previousTail >= 0 && previousTail !== tail) beads.setMatrixAt(previousTail, samples[previousTail]);
+    const radius = Math.max(0.001, MathUtils.smoothstep(filled - tail, 0, 0.8));
+    beads.setMatrixAt(tail, growing.copy(samples[tail]).scale(scale.setScalar(radius)));
+    beads.instanceMatrix.needsUpdate = true;
+    previousTail = tail;
     beads.visible = true;
   }
   function dispose() {
+    film?.removeFromParent();
+    film?.geometry.dispose();
+    film?.material.dispose();
     beads.removeFromParent();
     beads.dispose();
     beads.geometry.dispose();
     beads.material.dispose();
   }
-  return { update, dispose, hide() { beads.visible = false; } };
+  return { update, dispose, hide };
 }
 
 export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
-  let geometry = skin?.geometry;
-  let binding = skin?.isSkinnedMesh ? sampleSkin(skin, side) : undefined;
-  let time = -Infinity, load = 0;
+  let geometry: SkinnedMesh['geometry'] | undefined;
+  let binding: ReturnType<typeof sampleSkin>;
+  let time = -Infinity, load = 0, pending = 0;
+  // Accumulate effort immediately, then reveal it gradually on the surface.
+  // Both envelopes are analytic in simulation time, including dropped frames.
   function level(now: number) {
-    return load * Math.exp(-Math.max(0, now - time) / 90);
+    const dt = Math.max(0, now - time);
+    return load * Math.exp(-dt / 90) - pending * Math.exp(-dt / 0.8);
   }
   return {
     strike(now: number, speed: number) {
-      if (!binding || now <= time || !Number.isFinite(now + speed)) return;
-      load = Math.min(1, level(now) + Math.max(0, Math.min(1, speed / 15)) * 0.09);
+      if (!skin?.isSkinnedMesh || now <= time || !Number.isFinite(now + speed)) return;
+      const visible = level(now);
+      const previous = load * Math.exp(-(now - time) / 90);
+      load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
+      pending = load - visible;
       time = now;
     },
     update(frame: EffectsFrame) {
+      // Resize and media preferences are only known on the first frame.
+      // Avoid scanning a whole rig for a layer that will never be visible.
+      if (frame.lowPower || frame.reducedMotion) {
+        binding?.dispose();
+        geometry = binding = undefined;
+        return;
+      }
       // The character module swaps compact and full skin buffers in place.
       // Keep exertion, but never reuse sample sites from a different surface.
       if (skin?.isSkinnedMesh && geometry !== skin.geometry) {
@@ -127,7 +189,7 @@ export function athleteDetail(scene: Scene, side: number) {
     reset() {
       binding?.hide();
       time = -Infinity;
-      load = 0;
+      load = pending = 0;
     },
     dispose() { binding?.dispose(); },
   };

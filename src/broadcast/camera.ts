@@ -7,8 +7,8 @@ export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
-  | { shot: 'reaction'; player: Anchor; elapsed: number }
-  | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
+  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -23,6 +23,9 @@ export interface Insets {
 const yaw = MathUtils.degToRad(-2.25)
 const along = Math.cos(yaw)
 const across = Math.sin(yaw)
+
+// The app can hand one camera to separate live and replay directors.
+const shifted = new WeakSet<PerspectiveCamera>()
 
 const margins: Insets = { top: 0.08, bottom: 0.06, left: 0.05, right: 0.05 }
 
@@ -51,13 +54,24 @@ export class BroadcastRig {
 
   private shoulder = new Vector3()
   private following = false
+  private crop = false
+  private up = 0
+  private down = 0
   private extraTilt = 0
+  private focusZ = 0
+  private retreat = 0
+  private previousShot?: CameraCue['shot']
   private previousAspect = 0
   private previousTangent = 0
 
   private fit(point: Vector3, safe: Insets) {
     const { x, y, z } = point.applyMatrix4(this.camera.matrixWorldInverse)
     const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
+    if (this.crop) {
+      this.up = Math.max(this.up, y / -z)
+      this.down = Math.max(this.down, y / z)
+      return Math.abs(x) / (-z * this.camera.aspect * width)
+    }
     const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
     return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
   }
@@ -67,11 +81,19 @@ export class BroadcastRig {
   frame(cue: CameraCue, aspect: number, safe: Insets = margins): PerspectiveCamera {
     const camera = this.camera
     if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
+    this.up = this.down = 0
+    const score = cue.shot === 'wide' || cue.shot === 'approach' || cue.shot === 'follow'
+      ? cue.score : undefined
+    this.crop = !!score
+    const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
+    const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
     const eye = camera.position
     const aim = this.target
     const side = this.end
     let fov: number
     let bounds: readonly Vector3[] | undefined
+    if (cue.shot !== this.previousShot) this.previousAspect = 0
+    this.previousShot = cue.shot
     if (cue.shot !== 'player') this.following = false
     if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
     switch (cue.shot) {
@@ -80,6 +102,21 @@ export class BroadcastRig {
         // the same side of the action axis as the replay cameras.
         eye.set(12 * side * along, 7.2, 12 * side * across)
         fov = 21.416
+        // Pan toward the space opened by a retreat, never after the ball.
+        // A dead zone holds the table still through ordinary exchanges.
+        let offset = 0
+        let distance = 0
+        for (const subject of cue.subjects ?? []) {
+          const z = subject.position.z
+          const depth = MathUtils.smoothstep(Math.abs(z), 2.18, 3.65)
+          distance = Math.max(distance, depth)
+          offset += Math.sign(z) * depth * 0.33
+        }
+        const dt = cue.dt
+        const take = this.previousAspect === camera.aspect && dt !== undefined && dt >= 0
+          ? -Math.expm1(-dt / 0.23) : 1
+        this.focusZ += (offset - this.focusZ) * take
+        this.retreat += (distance - this.retreat) * take
         const normal = Math.atan2(eye.y - 1.31, 12)
         const tangent = Math.tan(MathUtils.degToRad(fov / 2))
         let tilt = 0
@@ -115,7 +152,8 @@ export class BroadcastRig {
           }
         }
         this.extraTilt = tilt
-        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), 0)
+        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), this.focusZ)
+        fov += this.retreat * 1.35
         bounds = sideline
         break
       }
@@ -148,6 +186,13 @@ export class BroadcastRig {
       case 'reaction': {
         const push = MathUtils.smoothstep(cue.elapsed, 0, 2.5)
         const facing = cue.player.z < 0 ? 1 : -1
+        if (cue.head) {
+          const lead = 0.245 * Math.min(camera.aspect, 1)
+          eye.set(cue.player.x + side * (3.65 - 0.25 * push), 1.54, cue.player.z + facing * 4.3)
+          aim.set(cue.head.x, cue.head.y - 0.14, cue.head.z + facing * lead)
+          fov = MathUtils.radToDeg(2 * Math.atan((0.51 - 0.045 * push) / eye.distanceTo(aim)))
+          break
+        }
         const lead = 0.19 * Math.min(camera.aspect, 1)
         eye.set(side * (4.7 - push * 0.34), 1.55, facing * 0.88)
         aim.set(cue.player.x, cue.player.y + 1.435, cue.player.z + facing * lead)
@@ -175,7 +220,11 @@ export class BroadcastRig {
       }
       case 'follow':
         eye.set(side * 5.65, 1.68, side * 1.16)
-        aim.set(0, 0.91, MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
+        // The pinned clip knows the endpoint. Set the lens before the cut
+        // rather than pulling out abruptly as the return reaches the floor.
+        aim.set(0, 0.91, cue.finish
+          ? Math.sign(cue.finish.z) * MathUtils.clamp((Math.abs(cue.finish.z) - 1.8) * 0.43, 0, 1.1)
+          : MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
         fov = 27
         bounds = table
         break
@@ -188,11 +237,13 @@ export class BroadcastRig {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(point), safe))
       }
     } else {
-      tangent /= Math.min(camera.aspect, 1)
+      const face = cue.shot === 'reaction' && cue.head
+      tangent /= Math.min(face ? Math.max(0.71, camera.aspect) : camera.aspect, 1)
     }
     if (cue.shot === 'reaction') {
       for (const sign of [-1, 1]) {
-        this.scratch.set(cue.player.x, cue.player.y + 1.88, cue.player.z + sign * 0.14)
+        const base = cue.head ?? cue.player
+        this.scratch.set(base.x, base.y + (cue.head ? 0.18 : 1.88), base.z + sign * 0.14)
         tangent = Math.max(tangent, this.fit(this.scratch, safe))
       }
     }
@@ -211,6 +262,9 @@ export class BroadcastRig {
       }
       for (const corner of contactZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
+        if (cue.shot === 'follow' && cue.finish) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.finish), safe))
+        }
       }
     }
     if (cue.shot === 'player') {
@@ -233,6 +287,11 @@ export class BroadcastRig {
       if (b && Math.abs(b.z) < 4.5 && Math.abs(b.x) < 3.5 && b.y > 0.72 && b.y < 4.5) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
       }
+    }
+    // Fit the whole vertical span, allowing the principal point to shift.
+    // A symmetric fit wastes space on the side opposite a deep retreat.
+    if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+    if ('subjects' in cue && cue.subjects) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.
@@ -246,7 +305,24 @@ export class BroadcastRig {
       this.previousAspect = 0
     }
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
-    camera.updateProjectionMatrix()
+    // Recompute the allowable shift after the lens release. Prefer the
+    // unshifted camera whenever both subject bounds already fit.
+    let rise = this.crop ? MathUtils.clamp(0,
+      this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
+    if (cue.shot === 'reaction' && cue.head && cue.titleBottom) {
+      // A portrait point banner can run across the subject's hairline.
+      // Move the lens centre down only as far as the crown requires.
+      const { x, y, z } = cue.head
+      this.scratch.set(x, y + 0.18, z).applyMatrix4(camera.matrixWorldInverse)
+      const crown = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
+      rise = Math.min(0, crown - Math.min(0.47, cue.titleBottom + 0.022))
+    }
+    if (rise) {
+      camera.setViewOffset(camera.aspect, 1, 0, rise, camera.aspect, 1)
+      shifted.add(camera)
+    } else if (shifted.delete(camera)) {
+      camera.clearViewOffset()
+    } else camera.updateProjectionMatrix()
     return camera
   }
 }
