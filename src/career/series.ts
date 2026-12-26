@@ -1,4 +1,4 @@
-import { button, node } from './elements'
+import { button, gameScores, node } from './elements'
 import { calendar } from './progression'
 import type { RivalRecord } from './rival'
 
@@ -20,11 +20,7 @@ export function series(record: RivalRecord) {
     row.append(node('span', 'S' + match.season + ' · ' + calendar[match.week - 1]!.name),
       node('b', result))
     details.append(row, node('small', match.round))
-    if (match.card) {
-      const scores = node('small', '', 'series-scores')
-      for (const pair of match.card) scores.append(node('span', pair.join('–')))
-      details.append(scores)
-    }
+    if (match.card) details.append(gameScores(match.card))
   }
   section.append(trigger, details)
   return section

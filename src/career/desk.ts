@@ -13,7 +13,7 @@ import type { Attributes, Award, Career, Hand, Practice, Style } from './progres
 import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
-import { button, node } from './elements'
+import { button, gameScores, node } from './elements'
 import { rankPreview, sessionEditor } from './strategy'
 
 function ratings(attributes: Attributes, permanent = attributes) {
@@ -62,10 +62,15 @@ function record(state: Career) {
   } else record.append(node('p', 'Win a match to earn your first achievement.'))
   if (state.results.length) record.append(node('p', 'Latest matches', 'caption'))
   for (const result of state.results.slice(-6).reverse()) {
+    const card = node('article', '', 'recent-match')
+    const context = 'S' + result.season + ' · ' + calendar[result.week - 1]!.name + ' · ' + result.round
+    card.setAttribute('aria-label', context)
+    card.tabIndex = 0
     const row = node('div', '', 'meta result')
     row.append(node('span', result.opponent), node('strong', (result.won ? 'W ' : 'L ') + result.games.join('–')))
-    record.append(row)
-    if (result.card) record.append(node('small', result.card.map(score => score.join('–')).join('  ·  ')))
+    card.append(node('small', context), row)
+    if (result.card) card.append(gameScores(result.card))
+    record.append(card)
   }
   return record
 }

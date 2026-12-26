@@ -47,7 +47,7 @@ export function bindNavigation(desk: HTMLDialogElement, summary: HTMLElement, ba
       if (active === desk) back()
       return
     }
-    const controls = Array.from(active.querySelectorAll<HTMLElement>('button:enabled,input,a[href],.bracket-match[tabindex="0"]')).filter(el => !el.closest('[hidden]'))
+    const controls = Array.from(active.querySelectorAll<HTMLElement>('button:enabled,input,a[href],[tabindex="0"]:not(button)')).filter(el => !el.closest('[hidden]'))
     const index = controls.findIndex(el => el === doc.activeElement)
     if (direction === 'select') {
       const focused = controls[index]

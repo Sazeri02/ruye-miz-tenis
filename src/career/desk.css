@@ -57,7 +57,9 @@
 .tt-career .stops span,.tt-career small { display:block;font-size:13px;color:#b0c6df }
 .tt-career .stops li[aria-current],.tt-career .stops li[aria-current] span,.tt-career .award {color:#c3f75a}
 .tt-career .award { margin:5px 0 }
-.tt-career .result { margin:8px 0 4px; padding-top:8px;border-top:1px solid #2b3e53 }
+.tt-career .recent-match { margin:10px 0;padding:10px 2px 0;border-top:1px solid #2b3e53;scroll-margin-block:10px }
+.tt-career .recent-match:focus { outline:2px solid #edf5ff;outline-offset:4px }
+.tt-career .result { align-items:center;margin-top:3px }
 .tt-career .skills small {display:inline}
 .tt-career .meta + progress { margin-top:6px;margin-bottom:10px }
 .tt-career:focus { outline:none }
