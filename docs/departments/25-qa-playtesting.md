@@ -315,3 +315,9 @@ Two runs of the eight-seed release produced identical reports over 327,608 ticks
 Cycle 2 at `3547b78` could not distinguish an early ready state from a correct reset. Added event silence and phase checks on every tick of the 240-tick point break and 480-tick game break, plus a 128-seed stress run. A deliberately one-tick-short expected break failed at seed 0, tick 649. The production engine was unchanged.
 
 `node tests/qa/series.mjs --stress` passed 5,197,591 live ticks, 6,813 points, 421 games, 293 inter-game breaks, 72 deuce ties and 128 match results. The controlled near player won 90. No lets occurred in this run. The separate mirrored native and WASM rally fixture covered 48 lets apiece. These packet checks do not prove that a viewer sees the correct winner or totals. Next, compare the rendered match result to the ordered engine events.
+
+### 4 · Compare Match stats with every completed rally
+
+Cycle 3 at `d7cff87` had no browser coverage. Start Vite at a local origin after the release build. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/` with the browser setup above. Optional `QA_CAPTURE` names a local PNG path outside the checkout. The test wraps the dev loop to feed mapped controls and advances up to 64 normal 16-step batches per presentation. Timing here is unsuitable for latency or frame-rate claims.
+
+Inspected the real 640×360 Chromium result for seed 2 after 34,641 ticks and 375 events. The panel matched all 46 decisions. Points were 34–12, service wins 15/23 and 4/23, fastest shots 32 and 50 km/h, longest rally four shots. The games read 11–0, 11–2 and 12–10. Play again returned to 0–0. That alone cannot detect stale match history after the first new point. Next, replay that point and compare its events and totals.
