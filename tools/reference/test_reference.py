@@ -108,6 +108,33 @@ class ReferenceTest(unittest.TestCase):
         self.assertIsNone(repair_split(new, old, pair, 6))
 
 
+    def test_review(self):
+        scan = self.path.with_suffix(".csv")
+        scan.write_text(run_cli("analyze.py", self.path, "--frames"))
+        result = json.loads(run_cli("rally.py", scan, Path(__file__).with_name("example.json")))
+        self.assertEqual(result["span_s"], .86)
+        self.assertEqual(result["strokes"][1]["since_previous"],
+                         {"seconds":[.32,.42], "ticks":[76,101]})
+        self.assertEqual(result["strokes"][2]["since_previous"]["seconds"], [.24,.38])
+        self.assertIsNone(result["poses"][0]["knee"])
+        elbow = result["poses"][0]["elbow"]
+        self.assertEqual(elbow["projected_deg"], 90.)
+        np.testing.assert_allclose(elbow["range_deg"], [76.6,103.4], atol=.1)
+
+    def test_reject_cross_cut_and_bad_landmarks(self):
+        from rally import joint, summarize
+        self.assertIsNone(joint([[0,0],[2,1],[4,5]], 2))
+        rows = list(csv.DictReader(io.StringIO(run_cli("analyze.py", self.path, "--frames"))))
+        data = json.loads(Path(__file__).with_name("example.json").read_text())
+        data["range"] = [0,29]
+        with self.assertRaisesRegex(ValueError, "cut"):
+            summarize(rows,data)
+        data["range"] = [3,24]
+        data["strokes"][1]["bracket"] = [4,7]
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            summarize(rows,data)
+
+
 def camera_fixture():
     # Independent projection using a look-at basis in studio world coordinates.
     pos = np.array([1.2, 3.5, 7.1])

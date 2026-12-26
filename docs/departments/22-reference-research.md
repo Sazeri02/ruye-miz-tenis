@@ -44,3 +44,14 @@ interrupted horizontal stripe. A separate FFmpeg H.264 CRF 27 transcode kept
 26/26 locations below 0.28 px error, but its timestamp at frame 15 shifted
 from 0.62 to 0.64 s. Use originals for timing. Next, propagate timing and landmark
 uncertainty to stroke intervals and projected joint estimates.
+
+## 05 · Timing and pose uncertainty
+
+A single contact frame loses the uncertainty between samples. The review command
+now propagates bracketing times into interval bounds, reports projected joint
+ranges, rejects overlapping contacts and refuses a cut within a segment.
+Nine tests pass. Synthetic contacts at frames [5,6] and [14,15] span 0.32–0.42 s
+or an outward envelope of 76–101 ticks. A 90° projected elbow with 30/40 px
+segments and 2 px radial errors spans 76.60°–103.40°. The missing knee stays
+null. Next, verify timing precision against an independent decoder and check for
+outward rounding drift at clock boundaries.

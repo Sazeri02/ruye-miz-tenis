@@ -92,3 +92,30 @@ horizontal or vertical stripe. The tracker reports their midpoint with count 2,
 their joint bounding dimensions and summed changed area. Review these manually.
 The repair requires a continuous stripe in both frames and comparable fragment
 sizes. It deliberately leaves diagonal, edge-clipped and unresolved cases open.
+
+## Bracket strokes and measure projected joints
+
+```sh
+python -B tools/reference/rally.py "$PRIVATE/frames.csv" "$PRIVATE/review.json" > "$PRIVATE/rally.json"
+```
+
+Use the schema in `tools/reference/example.json` with reviewed frame numbers. The
+example's events and joint landmarks are fabricated numerical inputs to test the
+math. They are neither detected features nor targets for gameplay.
+
+* Select a single stable playing interval, inclusive. Review camera cuts first.
+* For each observed contact, record last possible pre-contact and first possible
+  post-contact frames, side 0 (near) or 1 (far) and serve, forehand, backhand or
+  unknown. Widen brackets to cover uncertain exposure and blur. Missing strokes
+  can span multiple turns. Check that the video is live speed.
+* Provide visible 2D triples in pixel space, shoulder–elbow–wrist or hip–knee–ankle,
+  from the same limb. Use null for uncertain landmarks. Specify a radial pixel
+  bound per landmark. Angles are interior image-plane angles. Two segments of
+  lengths a and b have a conservative angular error of asin(2r/a) + asin(2r/b)
+  for radius r. Unresolved segments give null. Perspective can radically change
+  the angle. Do not drive 3D skeleton joints directly with it.
+
+Offsets start at the reviewed range's first PTS. Time between contacts ranges
+from the later lower bound minus the earlier upper bound to the later upper bound
+minus the earlier lower bound. The reported engine tick envelope rounds outwards
+at 240 Hz. Distinguish observed times from simulated tick indices.
