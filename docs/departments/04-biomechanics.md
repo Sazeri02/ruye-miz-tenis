@@ -717,3 +717,63 @@ footprint in 134,826 live ticks. This is a conservative volume test
 which also counts points below the slab. Distinguish actual intersections
 before tuning. Keep the separate service-pose issue visible to core
 and animation.
+
+## Sixth series · Short receives and wrist continuity
+
+### 1 · Evaluate the raised blade before planning the torso path
+
+The new engine in 956c56e already rolls the wrist on short returns.
+In two game sweeps, 174,434 and 128,646 live return ticks had zero
+sampled paddle vertices in the 28 mm deck. An earlier experimental
+handle-height restriction was therefore discarded. The core's
+post-point blend still showed sampled handle overlap on 233 and
+229 ticks respectively. That blend bypasses reach().
+
+Near the end line the engine could raise a blade after the torso
+test. Model that lift in the reach query for active returns, keeping
+the free path from low starts and the scripted service. In 760
+approaches the 258 modelled shortfalls in 53,167 return samples fell
+to zero, preserving all 250 non-service near-player contact events.
+Sampled in-rally deck overlap remained zero in both sweeps. Post-point
+overlap counts were 229 and 237. No claim of exact mesh separation.
+
+The original short trial now bottoms out at 847 mm. Retain that trial
+as `short`, and withdraw with S before the `low` return to keep its
+sub-840 mm gate. At `node native/biomech/tests/court.mjs low` the blade
+reached 760 mm with 47 planted pairs. `short` had 50 pairs, and `cross`
+at tick 510 had 51. Grip error and planted slip stayed below 0.01 mm
+and no jersey vertex entered the blade. The cross-body pose visibly
+kept the blade farther in front. Next, measure the release of the
+wrist roll as the player returns to guard.
+
+### 2 · Wrist release at the guard transition
+
+The first neutral target could drive a 22.53° roll in one 240 Hz update. In 1,520 native left/right drive trials, ease extension toward neutral over 15 ticks. Peak guard palm speed fell 13.57 → 8.05 m/s and the largest consecutive velocity difference fell 13.39 → 7.21 m/s. Its 95th percentile rose from 0.36 to 0.43 m/s. Palm sampled 130 mm along the handle. The actual 640×360 keyboard trial (drive tick 500, point tick 534) showed the hand still low beside the table edge at the start of recovery. Across 39 browser samples there were 60 planted pairs, grip error and planted slip below 0.01 mm, no embedded jersey samples. Mirrored guard tests and integrated checkpoint checks passed. Next inspect the separate peak at stroke onset.
+
+### 3 · Low drive onset
+
+Spread the initial height command over five 240 Hz ticks and keep the ramp below the reach centre. For 1,520 trials, peak hand speed dropped from 15.28 to 12.22 m/s. Peak tick-to-tick velocity difference fell from 15.89 to 11.41 m/s, although its 99th percentile rose from 6.91 to 7.24. A million seeded opening queries reprojected without error. Of the prior 250 contacts in the 760-approach set, all 249 during the commanded stroke remained. One later touch 246 ticks after input disappeared. The tick-424 keyboard trial in Chromium showed a crouch with the blade coming up by the end line, 52 planted pairs in 39 samples, grip error and planted slip below 0.01 mm, and zero sampled jersey entries. This was a miss.
+
+Correction to the previous checkpoint note. The legacy approach check failed on the same 42 of 72 inputs on unmodified 956c56e and on cycles 2 and 3. The engine latches service until planted. Time first contact from the actual toss event, require a single toss and bound the separate request-to-plant delay by one second. All 72 now contact exactly 95 ticks after release, with a maximum 181-tick plant and 640 exact restores on both base and candidate. Native/WASM parity was exact over 2,400 frames. Next address the return constraint's sensitivity to small guard offsets.
+
+### 4 · Recovery with off-centre guard targets
+
+A 1 mm guard adjustment changed the immediate destination by 640 mm. Limit the release distance along the cleared route for all guard offsets. If a moving start is already outside the reachable volume, shorten from its projection, preserving table and torso priority. Rejecting an obstructed intermediate position outright caused a 772 mm jump in a random stress set. The bounded search reduced that maximum to 86 mm in the same million arbitrary starts across all 14 recovery ticks, with zero repeated-projection failures. This worst case includes illegal initial positions. The targeted 1 mm guard adjustment now changes the destination by 0.003 mm. Peak palm speed after the command plus 33 ticks stayed at 8.04 m/s.
+
+At 640×360, the player reached across the table on a moving tick-374 drive and touched the ball on tick 392. The ball clipped the net before landing on the opponent's half. The player then withdrew 705 mm with the paddle returning in front. In 49 sampled frames, no sampled blade/jersey entries, 57 planted pairs and peak ankle movement of 1.51 mm in 3D. The simultaneous ankle rise around the next opponent contact merits a separate horizontal drift check. Native/WASM parity was exact over 2,400 frames. Next turn this successful return into a repeatable integration gate.
+
+### 5 · Exercise a successful return and score motion separately
+
+A grip alignment check alone can miss hand snaps. Add a 108-drive 240 Hz gate to `ENGINE=1 native/biomech/tests/run.sh`. Across 5,952 rally samples, unchanged 28 paddle hits and peak root speed 3.052 m/s versus 956c56e. Peak hand speed fell 15.28 → 12.22 m/s, tick velocity change 15.89 → 11.41 and recovery speed 13.57 → 8.04. These are engineering regression limits, not measured athlete maxima.
+
+Run `node native/biomech/tests/court.mjs return` after building WASM. Require a moving swing, an actual near contact, a retreat, grounded ankles and grip continuity. In 49 samples from the 640×360 game the hand moved out over the end of the table and returned to the right hip. Tick 392 contact, 674 mm retreat, 55 planted pairs, horizontal slip and grip error below 0.01 mm, ankle displacement 1.51 mm including vertical lift. Peak sampled hand and root speeds were 7.91 and 2.88 m/s. No jersey vertex entered the sampled blade volume. Browser sampling varies slightly with scheduling.
+
+Across the engine's 12 seeded matches, clean contacts below 1 m fell from 2,311/3,196 to 2,244/3,186. Higher contacts were 955/971 versus 938/958. Next check whether the opening limit costs low pickups out of wrist-roll range.
+
+### 6 · Retain full pickup height outside the wrist-roll range
+
+The same opening delay applied even where the engine no longer rolls the wrist. Scale the dip budget by extension, with mirrored tests for a 790 mm pickup on the first tick outside the roll band. Peak hand speed in the 108-drive fixture remained 12.22 m/s with 28 hits and peak velocity change 11.41 m/s. The 760-trial set retained 249 commanded contacts without a model clearance shortfall. Native/WASM matched on 2,400 frames, 7,200 movement ticks and 7,200 seeks. All 640 restores and 72 serves passed.
+
+In the first 12 seeded matches, 2,466/3,424 low contacts were clean. In 24 additional seeds, 4,437/6,251 were clean vs 4,824/6,819 on base. Combined rates were 71.35% vs 71.24%. The sample paths differ, so there is no evidence for a material shift in clean-return rate. No sampled deck entries in 174,465 drive and 128,569 mixed live ticks. The independent engine post-point blend still put the handle in the deck in 237 and 246 ticks respectively. Share that result with core.
+
+In the Chromium low-drive view the player moved away from the table with bent knees, took the blade past the leading knee and missed the departing ball. The separate tick-374 return fixture remains the positive contact control. Next inspect hand and root motion as the core changes from point recovery to service positioning.

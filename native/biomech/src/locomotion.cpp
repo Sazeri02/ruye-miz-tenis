@@ -499,6 +499,35 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     const double k = tableLimit(center, {dx, dy, dz}, limit);
     bool obstructed = k < limit;
     Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
+    // During returns the core rolls the wrist and raises low balls
+    // near the end line. Evaluate trunk clearance at that actual
+    // blade height before planning a cross-body path.
+    if ((m.strokeTicks || m.recoveringGrip) && !prescribed && player.paddle.y >= .76) {
+      const double depth = std::min(s * result.z, s * p.z - front(result.x - p.x, 1.));
+      const double room = std::clamp((1.64 - depth) / .18, 0., 1.);
+      const double minimum = .76 + .087 * room;
+      if (result.y < minimum - 1e-10) {
+        result.y = minimum;
+        obstructed = true;
+      }
+    }
+    // The core uses target height to turn the handle across the
+    // palm. Ease the initial dip rather than commanding a full wrist
+    // rotation before the blade has started to descend.
+    const int age = strokeDuration - m.strokeTicks;
+    bool preparing = false;
+    if (!m.service && age >= 1 && age <= 5 && std::isfinite(player.paddle.y)) {
+      // Away from the table the core barely turns the wrist. Give
+      // that stroke its full drop rather than delaying a low pickup.
+      const double inside = std::min({s * player.paddle.z, s * result.z,
+                                      s * p.z - front(result.x - p.x, 1.)});
+      const double extension = std::clamp((1.70 - inside) / .30, .01, 1.);
+      const double limitY = std::min(center.y, std::min(1., player.paddle.y) - .009 * age / extension);
+      if (result.y < limitY - 1e-10) {
+        result.y = limitY;
+        preparing = true;
+      }
+    }
     // A late cross-body swing must pass in front of the jersey. Taper
     // the clearance for a wide backswing or a high/low reach.
     const double clearance = front(result.x - p.x, result.y);
@@ -529,7 +558,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
         result = along(lo);
       }
     }
-    return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
+    return {result, effort, !preparing && !bodyLimited && !obstructed && effort <= 1 + 1e-12,
             obstructed, bodyLimited};
   };
   Reach output = project(requested);
@@ -578,6 +607,49 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
       }
       output.closest = along(safe);
       output.bodyLimited = true;
+      output.reachable = false;
+    }
+  }
+  // Limit the initial wrist release for all recovery offsets.
+  // Exact comparison with neutral causes a discontinuous jump
+  // from a tiny grip adjustment. Start at the nearest legal blade
+  // position in case the body has moved since the previous tick.
+  if (!m.service && m.strokeTicks > returnRecovery - 15 && m.strokeTicks < returnRecovery) {
+    const auto origin = project(from);
+    const auto start = origin.closest;
+    const double t = (returnRecovery - m.strokeTicks) / 15.;
+    const double release = t * t * (3 - 2 * t);
+    const double radius = std::max(.003, release * std::sqrt(square(start.x - p.x - s * .31) +
+        square(start.y - 1.) + square(start.z - p.z + s * .35)));
+    const auto goal = output.closest;
+    const double dx = goal.x - start.x, dy = goal.y - start.y, dz = goal.z - start.z;
+    const double distance = std::sqrt(square(dx) + square(dy) + square(dz));
+    if (distance > radius + 1e-9) {
+      auto along = [&](double f) {
+        const Vec3 stop{start.x + f * dx, start.y + f * dy, start.z + f * dz};
+        return origin.reachable ? stop : project(stop).closest;
+      };
+      auto inside = [&](Vec3 v) {
+        if (origin.reachable) return project(v).reachable;
+        return square(v.x - start.x) + square(v.y - start.y) + square(v.z - start.z)
+            <= square(radius + 1e-10);
+      };
+      double hi = radius / distance;
+      output.closest = along(hi);
+      if (!inside(output.closest)) {
+        // Body and table projection can push the wrist beyond
+        // the release radius when a moving start was obstructed.
+        double lo = 0.;
+        output.closest = start;
+        for (int i = 0; i < 16; ++i) {
+          const double mid = (lo + hi) * .5;
+          const Vec3 test = along(mid);
+          if (inside(test)) {
+            lo = mid;
+            output.closest = test;
+          } else hi = mid;
+        }
+      }
       output.reachable = false;
     }
   }

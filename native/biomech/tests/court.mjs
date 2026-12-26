@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
 const scenario = process.argv[2] ?? 'movement'
-assert.ok(['movement', 'late', 'low', 'serve'].includes(scenario))
+assert.ok(['movement', 'late', 'short', 'low', 'cross', 'serve', 'return'].includes(scenario))
 
 function observe(modules, scene, scenario) {
   const rig = modules.find(m => m.rigs)?.rigs[0]
@@ -41,10 +41,11 @@ function observe(modules, scene, scenario) {
       window.playerSamples.push({
         tick: state.tick,
         blade: paddle.position.toArray(),
-        inside: scenario === 'movement' || state.tick < (scenario === 'serve' ? 110 : 400)
+        inside: scenario === 'movement' || state.tick < (scenario === 'serve' ? 110 : scenario === 'return' ? 370 : 400)
           ? 0 : countInside(),
         root: avatar.position.toArray(),
         hip: world('hips').toArray(),
+        hand: world('rightHand').toArray(),
         grip: world('rightHand').distanceTo(grip),
         feet: ['left', 'right'].map(side => ({
           position: world(side + 'Foot').toArray(),
@@ -59,7 +60,7 @@ function observe(modules, scene, scenario) {
 function planted(samples) {
   const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
   const ankleHeight = samples[0].feet.map(foot => foot.position[1])
-  let slip = 0, pairs = 0, high = 0
+  let slip = 0, horizontal = 0, pairs = 0, high = 0
   for (const [index, frame] of samples.entries()) {
     if (frame.feet.every((foot, i) => foot.position[1] > ankleHeight[i] + .01)) ++high
     if (!index) continue
@@ -69,10 +70,12 @@ function planted(samples) {
       const before = previous.feet[i]
       if (foot.swinging || before.swinging || distance(foot.anchor, before.anchor) > 1e-6) return
       ++pairs
+      horizontal = Math.max(horizontal, Math.hypot(
+        foot.position[0] - before.position[0], foot.position[2] - before.position[2]))
       slip = Math.max(slip, distance(foot.position, before.position))
     })
   }
-  return { slip, pairs, high }
+  return { slip, horizontal, pairs, high }
 }
 
 function inspect(samples) {
@@ -144,15 +147,23 @@ try {
 
 async function trackBlade(page) {
   const serving = scenario === 'serve'
-  const drive = scenario === 'late' ? 1796 : 2046
+  const returning = scenario === 'return'
+  const drive = returning ? 1555 : scenario === 'late' ? 1796 : scenario === 'cross' ? 2122 : 2046
   const keys = serving
     ? new Map([[0, 'w'], [470, ''], [800, 'Space']])
     : new Map([[0, 'Space'], [667, 'w'], [1125, ''], [1250, 'd'], [1667, ''], [drive, 'j']])
+  // Keep the original short receive. Withdraw for the lower return
+  // so the actual blade travels below the engine's over-table limit.
+  if (scenario === 'low' || returning) {
+    keys.set(1688, 's')
+    keys.set(2000, '')
+  }
   const frames = serving
     ? [800, 940, 1080, 1130, 1160, 1195, 1230, 1300, 1450]
     : [1796, 1830, 1860, 1890, 1920, 1950, 1980, 2000, 2025, 2045, 2065, 2085, 2105,
       2140, 2180, 2220, 2260, 2300, 2360, 2420, 2480, 2540, 2600, 2660, 2720, 2780,
       2840, 2900, 2960, 3020, 3080, 3140, 3200, 3260]
+  if (returning) frames.push(1570, 1590, 1610, 1635, 1650, 1677, 1697, 1715, 1733, 1750, 1763, 1780, 1810)
   let active, ms = 0
   for (const t of [...new Set([...keys.keys(), ...frames])].sort((a, b) => a - b)) {
     const count = Math.ceil((t - ms) / 60)
@@ -162,7 +173,9 @@ async function trackBlade(page) {
       await page.clock.fastForward(next - ms)
       ms = next
     }
-    if (keys.has(t)) {
+    // Press while still moving right. Releasing D early misses the ball.
+    if (returning && t === drive) await page.keyboard.press('j')
+    else if (keys.has(t)) {
       if (active) await page.keyboard.up(active)
       const key = keys.get(t)
       active = ''
@@ -172,11 +185,11 @@ async function trackBlade(page) {
         await page.keyboard.down(key)
       }
     }
-    if (process.env.CAPTURE && [1080, 1160, 1195, 1860, 1980, 2045, 2105, 2140, 2180, 2300].includes(t))
+    if (process.env.CAPTURE && [1080, 1160, 1195, 1635, 1697, 1780, 1860, 1980, 2045, 2105, 2140, 2180, 2300].includes(t))
       await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
   }
   const [all, contacts] = await page.evaluate(() => [window.playerSamples, window.contacts])
-  const samples = all.filter(f => f.tick >= (serving ? 110 : 400))
+  const samples = all.filter(f => f.tick >= (serving ? 110 : scenario === 'return' ? 370 : 400))
   const serve = contacts.find(e => e.kind === 'serve')
   const hit = contacts.find(e => e.kind === 'paddle' && e.side === 0)
   const swing = contacts.find(e => e.kind === 'drive')
@@ -193,9 +206,30 @@ async function trackBlade(page) {
   assert.ok(serve && hit && hit.tick - serve.tick === 95)
   assert.ok(grip < .002 && closest < 1.7)
   if (!serving) {
-    assert.ok(swing && Math.abs(swing.tick - (scenario === 'late' ? 432 : 492)) <= 1)
+    const expected = returning ? 374 : scenario === 'late' ? 432 : scenario === 'cross' ? 510 : 492
+    assert.ok(swing && Math.abs(swing.tick - expected) <= 1)
     assert.ok(samples.length >= 30 && contacts.some(e => e.kind === 'point'))
     assert.equal(inside, 0)
+    if (returning) {
+      const strike = contacts.find(e => e.kind === 'paddle' && e.side === 0 && e.tick > swing.tick)
+      assert.ok(strike && strike.tick - swing.tick <= 32)
+      // The split lifts both ankles vertically with fixed anchors.
+      // Check horizontal drift separately and retain the full 3D bound.
+      const { horizontal } = planted(samples)
+      const depth = Math.max(...samples.map(f => f.root[2])) - closest
+      let hand = 0, root = 0
+      for (let i = 1; i < samples.length; ++i) {
+        const a = samples[i - 1], b = samples[i]
+        if (a.tick === b.tick) continue
+        const speed = key => Math.hypot(...a[key].map((v, k) => v - b[key][k])) * 240 / (b.tick - a.tick)
+        hand = Math.max(hand, speed('hand'))
+        root = Math.max(root, speed('root'))
+      }
+      console.log({ strike: strike.tick, depth, hand, root, horizontalMm: horizontal * 1000 })
+      assert.ok(pairs >= 30 && horizontal < .001 && slip < .01 && high === 0)
+      assert.ok(depth > .5 && hand < 13 && root < 4.5)
+    }
     if (scenario === 'low') assert.ok(lowest < .84)
+    if (scenario === 'short') assert.ok(lowest >= .84 && lowest < .87)
   }
 }
