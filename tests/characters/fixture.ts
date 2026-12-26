@@ -63,6 +63,11 @@ const state = {
     spin: { x: 0, y: 0, z: 0 },
   },
 } as Snapshot
+if (query.has('blink')) {
+  state.phase = 'point'
+  state.tick = (side === 0 ? 592 : 881) + Number(query.get('blink'))
+}
+if (query.has('look')) state.ball.position.x = Number(query.get('look'))
 if (palm) {
   state.phase = 'ready'
   state.server = side
@@ -132,7 +137,17 @@ const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
 const radius =
-  palm || free ? 0.64 : foot ? 1.15 : grip ? 0.72 : face ? 0.84 : 4.1
+  palm || free
+    ? 0.64
+    : foot
+      ? 1.15
+      : grip
+        ? 0.72
+        : face
+          ? query.has('macro')
+            ? 0.5
+            : 0.84
+          : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)

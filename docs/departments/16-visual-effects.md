@@ -109,3 +109,49 @@ Changing vertical FoV from 42° to 25° while holding the camera position and su
 At 16 fps a tracking camera moved 0.375 m in a single frame. The old 50 ms cutoff caused a false 64 px exposure. A 100 ms history bound, 12 m/s maximum dolly and 0.65 m displacement ceiling retain the 60 px centred silhouette at 16 fps. Verified 2–24 tick intervals, dismissal after 25 ticks, and rejection of a 20 cm cut in 2 ticks. Chromium showed one draw while tracking and two for lateral play. The wide test kept the 31.31% table width and the white core across 8 subpixel positions, with 17 changed samples in standard motion and zero in reduced motion.
 
 Release and stock entry tests passed on cf14115 with this change. Inspected the calibration court in Chromium WebGL2 at 960×540 and 390×844. The full suite passed 159 with one skipped. All 13 VFX tests passed. On the separate 16-department build described above, rebuilt with this VFX revision and inspected the 640×360 match through ticks 187, 343 and 577. Space triggered a serve. Nine exposure draws were recorded and the ball remained visible on the return. The supplied mobile viewport uses software WebGL, so physical-device frame time remains unverified. Next inspect close-up sweat response during consecutive returns with the integrated character rig.
+
+# Athlete inserts · third review
+
+## Cycle 1 · Reflection and skin colour
+
+Tested with character ea60df3 and broadcast c7b7544 in a local combined checkout. The old diffuse beads darkened 56 frontal and 35 oblique green-channel samples by more than three code values at 640×400. The water now contributes only its dielectric reflection. Both views had zero darkened samples and 46 and 35 brightened samples respectively after twelve strikes. Inspected both images. Reduced motion had no changed pixels or extra draws. All 13 VFX tests and TypeScript passed. The optional browser probe uses the actual skinned athlete when installed. The 720p reaction framing still showed no sweat and at 1080p no samples exceeded the three-level threshold. Next inspect a low-frequency reflection from damp skin at those distances.
+
+## Cycle 2 · Reaction distance
+
+A film sampled from the actual head-weighted triangles now reflects a broad highlight under the smaller beads. Inspected front, angled and reaction-camera views. The peak wet-minus-dry green-channel difference rose from 0 to 4 at 720p and from 2 to 5 at 1080p. In the close view, 5,896 of 256,000 samples exceeded three code levels, with a peak difference of 19. No darkened samples. Thirteen tests, TypeScript and the rig probe passed with both motion preferences. The film is invisible beyond the close-up distance. Next remove the two redundant draws observed from directly behind the athlete.
+
+## Cycle 3 · Rear camera cost
+
+A rear camera drew both sweat layers even though the head hid all fragments. Head-space orientation now rejects a conservative cone behind the athlete before either draw. Real Chromium captures matched byte-for-byte for the frontal, oblique, 720p reaction, 1080p reaction and rear views. Rear draws fell from two to zero. Inspected the rear and angled frames. Tested a turning head plus standard and reduced motion. Thirteen tests and TypeScript passed. Next measure how abruptly beads appear at the first exertion threshold.
+
+## Cycle 4 · Exertion onset
+
+In the prior rig test, the second strike instantly lit twelve samples at tick 480, with a twelve-level peak. Split accumulated effort from surface wetness with an analytic 0.8 s rise and a smooth fade at the threshold. On the exact same tick and ten ticks later Chromium now shows zero changed pixels. Twelve returns still give a peak of 19. Inspected both the contact and the sustained exertion frames. Thirteen tests, TypeScript and both browser motion preferences passed. Next measure and reduce duplicate moisture geometry on both rig detail levels.
+
+## Cycle 5 · Geometry and integration
+
+The triangular film repeated 1,254 vertices for 418 triangles. A shared index now references 256 vertices, reducing attribute and index storage from 50,160 to 12,748 bytes per match rig. For compact detail the change was 774 to 160 vertices and 30,960 to 7,948 bytes per actor, preserving all 258 triangles. Both athletes measured identically. Checked five exertion frames against the previous build byte-for-byte and inspected front and angled shots. The post-change optical probe passed for both motion preferences.
+
+On the integrating app with cf14115, release and entry tests passed at both viewport sizes with pause and restart. The full suite passed 159 tests with one skipped. The standalone VFX browser suite passed, with its character probe separately exercised against ea60df3. Next check startup cost on a combined live game and confirm the camera's point cut.
+
+## Cycle 6 · Mobile allocation and point cut
+
+Both athlete detail levels still allocated two hidden meshes on a 390×844 viewport. Delay binding until frame preferences are known and release on entry into small-screen or reduced-motion mode. All four athlete/detail combinations now omit the film and beads on mobile. A return to desktop preserved five browser captures byte-for-byte. Checked the oblique and 1080p reaction views, the rig probe in both motion preferences, 13 VFX tests and TypeScript. Timing varied under concurrent software rendering, so these claims concern allocations and pixels.
+
+A separate release integration of cycle 5 with architecture 1d85306, engine ae39d72, character 72cdf5e, broadcast c7b7544, rendering ee5a9f5 and other local department exports showed a Space-key serve, seven exposure draws and a point reaction at tick 577. The 640×360 shot cut back to the wide court by tick 764. The first point had insufficient exertion to activate the detail, as intended. Next check evidence from a full-resolution court insert with the current lighting and materials.
+
+## Cycle 7 · Material and light integration
+
+On exports of characters 72cdf5e, materials b5eae94 and lighting b48edcf, the high-tier physical material already carries a clearcoat moisture model. The fallback surface is now omitted for clearcoated skin. The 720p insert went from one additional draw to zero, and 1080p from two to one. Inspected the angled and high-resolution views. A direct overhead front view retained ten brightened samples at a peak of eight code levels. Verified ordinary skin still has both layers, and reduced motion has neither. Thirteen tests, TypeScript and the combined rig probe passed. Next measure how changes in head angle affect the very faint perspiration highlights under the venue's overhead key.
+
+## Cycle 8 · Moving under the overhead banks
+
+On coated skin with the high lighting preset, turning from −30° to +30° in ten-degree steps initially showed 4–12 brightened samples and a peak of 6–9 levels. Increased only the discrete reflection weight when there is no separate film. The seven angles now show 15–28 brightened samples, peaks of 11–18, with no darkening or extra draws compared to cycle 7. Inspected both ends of the turn. The combined 640×400 fixture measures 23 frontal and 15 oblique brightened samples, one draw each. Rear and reduced-motion views have no changed samples and no extra draws. Thirteen tests and TypeScript passed. The browser suite now also probes the high-quality material and tournament lights if all three peers are present. Next verify the close-ups and point cut on the full build after integration.
+
+## Cycle 9 · Skin detail changes
+
+A compact/full alternation on character 72cdf5e moved the indexed beads an average of 26.73 mm, with one shift of 79.86 mm. Mesh topology was driving the random sequence. Seed the positions in head space, then project onto the actual forward-facing triangles of each rig. All twelve sites matched to within 0.064 mm across two compact switches and returned exactly on full detail. Inspected both renders. The new test deliberately reorders faces and verifies lateral coordinates and surface depth. All 13 VFX tests, TypeScript and both preferences of the high-tier portrait probe passed. Next run the new sites through the integrated release and bracket rapid resizing during match play.
+
+## Cycle 10 · Single-bead onset
+
+Although the first sweat appeared gradually, each later drop arrived at its full radius. Checked adjacent ticks at 701, 819, 935, 1051 and 1335. The largest one-tick change was 15 levels. Only the newest instance now grows in place. Each tested transition peaked at one level, no samples crossed the three-level threshold and a repeated frame exactly reproduced the radius. Inspected the 6→7 bead frame. Thirteen tests, TypeScript and the court-lighting portrait probe passed in both motion modes. In a separate cycle 9 match trial the app maintained the rally through widths 960, 730, 814, 390 and 960 before the point cut at 1280. Next repeat release and browser validation on the new integrating main.

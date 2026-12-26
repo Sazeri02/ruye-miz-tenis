@@ -377,3 +377,80 @@ it('encodes wrapped pore slopes without introducing a texture border', () => {
   }
   lib.dispose();
 });
+
+it('allocates only the projected skin relief until the first UV request', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const release = vi.spyOn(DataTexture.prototype, 'dispose');
+  try {
+    const face = lib.instantiate('skin', { uv: false });
+    const hand = lib.instantiate('skin', { uv: false });
+    expect(hand.bumpMap).toBe(face.bumpMap);
+    expect((face.bumpMap as DataTexture).image.data.byteLength).toBe(65536);
+    face.dispose();
+    hand.dispose();
+    lib.dispose();
+    expect(release).toHaveBeenCalledTimes(1);
+  } finally {
+    release.mockRestore();
+  }
+});
+
+it('upgrades projected skin to UV skin without changing the live relief', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const reference = createMaterialLibrary({ quality: 'high' });
+  const face = lib.instantiate('skin', { uv: false });
+  const release = vi.spyOn(face.bumpMap!, 'dispose');
+  lib.prepare(['skin'], 0.001);
+  const sleeve = lib.get('skin');
+  expect(sleeve.bumpMap).toBe(face.bumpMap);
+  expect(sleeve.roughnessMap).toBe(face.bumpMap);
+  const expected = reference.get('skin');
+  for (const map of ['map', 'bumpMap'] as const) {
+    const current = (sleeve[map] as DataTexture).image;
+    expect(current.data).toEqual((expected[map] as DataTexture).image.data);
+  }
+  expect(release).not.toHaveBeenCalled();
+  lib.dispose();
+  expect(release).toHaveBeenCalledTimes(1);
+  face.dispose();
+  reference.dispose();
+});
+
+it.each(['medium', 'high'] as const)('keeps the %s rubber centre smoother than its rim', async quality => {
+  const { paddleFinish } = await import('../../src/materials');
+  const lib = createMaterialLibrary({ quality });
+  const { wood, red, black } = paddleFinish(lib);
+  expect(red.map).toBe(black.map);
+  expect(red.map!.repeat.toArray()).toEqual([1, 1]);
+  expect(wood.map).not.toBe(red.map);
+  const { width, height, data } = (red.roughnessMap as DataTexture).image;
+  const centre = [], edge = [];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const r = Math.hypot((x + 0.5) / width - 0.5, (y + 0.5) / height - 0.5);
+    const roughness = data[2 * (y * width + x) + 1] * red.roughness / 255;
+    if (r < 0.1) centre.push(roughness);
+    if (r > 0.44 && r < 0.49) edge.push(roughness);
+  }
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  expect(mean(centre)).toBeGreaterThan(0.42);
+  expect(mean(edge) - mean(centre)).toBeGreaterThan(0.08);
+  lib.dispose();
+});
+
+it.each(['medium', 'high'] as const)('preserves arena paint and matte %s finish', async quality => {
+  const { tableCoating } = await import('../../src/materials');
+  const lib = createMaterialLibrary({ quality });
+  const coating = tableCoating(lib);
+  expect(coating).not.toHaveProperty('color');
+  expect(coating).not.toHaveProperty('onBeforeCompile');
+  const { data } = (coating.roughnessMap as DataTexture).image;
+  let min = 1, sum = 0;
+  for (let i = 1; i < data.length; i += 2) {
+    const roughness = coating.roughness * data[i] / 255;
+    sum += roughness;
+    min = Math.min(min, roughness);
+  }
+  expect(min).toBeGreaterThan(0.70);
+  expect(2 * sum / data.length).toBeGreaterThan(0.75);
+  lib.dispose();
+});

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial, SRGBColorSpace } from 'three'
 import { height, railX } from './ceiling'
+import { bladeContacts } from './blades'
 import { soleContacts } from './soles'
 import { TABLE, type Snapshot, type Vec3 } from '../contracts'
 
@@ -7,9 +8,10 @@ import { TABLE, type Snapshot, type Vec3 } from '../contracts'
 // a grazing ball cannot leave a floating halo past the edge of the table.
 export function contactShadows(parent: Group) {
   const feet = soleContacts()
+  const blades = bladeContacts()
   const geometry = new BufferGeometry()
-  const positions = new BufferAttribute(new Float32Array(13 * 4 * 3), 3).setUsage(DynamicDrawUsage)
-  const profile = new BufferAttribute(new Float32Array(13 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  const positions = new BufferAttribute(new Float32Array(19 * 4 * 3), 3).setUsage(DynamicDrawUsage)
+  const profile = new BufferAttribute(new Float32Array(19 * 4 * 3), 3).setUsage(DynamicDrawUsage)
   geometry.setAttribute('position', positions)
   geometry.setAttribute('profile', profile)
   const indices = []
@@ -23,29 +25,45 @@ export function contactShadows(parent: Group) {
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
       tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
       soles: { value: feet.soles },
+      pivot: { value: feet.pivot },
       bodies: { value: feet.bodies },
+      patches: { value: [...blades.patches, ...feet.palms] },
+      axes: { value: [...blades.axes, ...feet.axes] },
     },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
       attribute vec3 profile;
       uniform vec4 soles[4];
+      uniform vec4 pivot;
       uniform vec4 bodies[4];
+      uniform vec4 patches[6];
+      uniform vec4 axes[6];
+      uniform vec2 halfTable;
       varying vec3 vProfile;
       varying vec3 vSurface;
       void main() {
         vProfile = profile;
         vec3 local = position;
-        if (profile.z >= 5.) {
+        if (profile.z >= 9.) {
+          int i = int(profile.z) - 9;
+          vec4 ellipse = patches[i];
+          vec4 axis = axes[i];
+          local.xz = clamp(ellipse.xy + profile.xy * ellipse.z, -halfTable, halfTable);
+          vec2 d = local.xz - ellipse.xy;
+          vProfile = vec3(dot(d, axis.xy), dot(d, axis.zw), ellipse.w);
+        } else if (profile.z >= 5.) {
           vec4 body = bodies[int(profile.z) - 5];
           local.xz = body.xy + position.xz * body.z;
           vProfile.z = body.w;
         } else if (profile.z >= 1.) {
-          vec4 sole = soles[int(profile.z) - 1];
+          int index = int(profile.z) - 1;
+          vec4 sole = soles[index];
           float weight = length(sole.zw);
           vec2 forward = sole.zw / max(weight, 0.0001);
           vec2 right = vec2(forward.y, -forward.x);
-          local.xz = sole.xy + (right * position.x + forward * position.z) * (1.45 - 0.45 * weight);
+          float span = position.z * (1. - 0.39 * pivot[index]);
+          local.xz = sole.xy + (right * position.x + forward * span) * (1.45 - 0.45 * weight);
           vProfile.z = weight * 0.58;
         }
         vSurface = local;
@@ -113,10 +131,14 @@ export function contactShadows(parent: Group) {
   // Four sole receivers use local axes. An unbound foot collapses its quad.
   for (let i = 0; i < 4; i++) quad(20 + 4 * i, 0, 0, 0.135, 0.225, i + 1)
 
-  // The four torso quads are only submitted without a real depth pass.
-  for (let i = 0; i < 4; i++) quad(36 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
+  // Blade and hand contacts follow the final pose independently. The vertex
+  // shader clips its receiver and recomputes UVs at the clipped locations.
+  for (let i = 0; i < 6; i++) quad(36 + 4 * i, 0, 0, 0.5, 0.5, i + 9, true)
 
-  // Only the first five quads move in CPU space. The last eight track
+  // The four torso quads are only submitted without a real depth pass.
+  for (let i = 0; i < 4; i++) quad(60 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
+
+  // Only the first five quads move in CPU space. The other quads track
   // the final pose via uniforms, including when a snapshot repeats.
   const previous = new Float64Array(9).fill(NaN)
   function changed(offset: number, { x, y, z }: Vec3) {
@@ -147,11 +169,13 @@ export function contactShadows(parent: Group) {
     setMapped(mapped: boolean) {
       hasMap = mapped
       previous[0] = NaN
-      geometry.setDrawRange(0, (mapped ? 9 : 13) * 6)
+      geometry.setDrawRange(0, (mapped ? 15 : 19) * 6)
       quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.155 : -0.29)
       upload(profile)
     },
     frame(state: Snapshot) {
+      blades.sample(state.players[0], 0, hasMap)
+      blades.sample(state.players[1], 1, hasMap)
       const ballChanged = changed(0, state.ball.position)
       const nearChanged = changed(3, state.players[0].position)
       const farChanged = changed(6, state.players[1].position)

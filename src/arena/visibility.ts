@@ -21,14 +21,15 @@ function bank(source: InstancedMesh) {
     DynamicDrawUsage,
   )
   draw.boundingSphere = source.boundingSphere!.clone()
-  draw.boundingSphere.radius += 0.24
+  const signal = new Set<number>(source.userData.signalIndices)
+  draw.boundingSphere.radius += signal.size ? 1.1 : 0.24
   source.geometry.computeBoundingSphere()
   const matrix = new Matrix4()
   const bounds = Array.from({ length: source.count }, (_, i) => {
     source.getMatrixAt(i, matrix)
     const sphere = source.geometry.boundingSphere!.clone().applyMatrix4(matrix)
     // Extra clearance for elbow arcs, neck pivots and hair.
-    sphere.radius += 0.24
+    sphere.radius += signal.has(i) ? 1.1 : 0.24
     return sphere
   })
   const indices = new Uint32Array(source.count)

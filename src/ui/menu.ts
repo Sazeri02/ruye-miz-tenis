@@ -1,13 +1,15 @@
+import { fixturePreview } from './fixture'
+import type { Circuit } from './circuit'
 import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
-import { navigation } from './navigation'
+import { navigation, neighbor, type Direction } from './navigation'
 import { element, label } from './board'
 import type { Pair, Score } from './score'
 
 /** Only the host can suspend stepping or reset the engine. */
 export interface MatchActions {
   setPaused?(paused: boolean): void
-  restart?(): void
+  restart?(engineSeed?: number): void
 }
 
 function button(text: string, action: () => void, className = '') {
@@ -17,7 +19,10 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string> = names) {
+export function createMenu(
+  hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
+  shortNames: Pair<string>, season?: Circuit, initialTitle?: string,
+) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -42,9 +47,10 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     const row = scores.insertRow()
     const player = element('th')
     player.scope = 'row'
-    player.append(element('bdi', '', name))
+    const identity = element('bdi', '', name)
+    player.append(identity)
     row.append(player)
-    return { games: row.insertCell(), points: row.insertCell() }
+    return { identity, games: row.insertCell(), points: row.insertCell() }
   })
   dialog.append(kicker, title, body, list)
   hud.append(mount, dialog)
@@ -52,7 +58,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' | 'replace' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -135,13 +141,112 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     }
   }
 
+  let circuitIndex = 0
+  let request = 0
+  function addCircuit(buttons: HTMLButtonElement[]) {
+    if (!season) return
+    circuitIndex = buttons.length
+    const exhibition = () => {
+      season.exhibition()
+      paused = false
+      close()
+    }
+    if (season.active) {
+      buttons.push(button('Leave fixture', () => {
+        page = 'leave'
+        label(kicker, 'Circuit  /  Exhibition')
+        screen('Leave this fixture?', element('p', '',
+          'This score will be lost. Completed fixtures stay saved. Resume this fixture later from its first serve.'), [
+          button('Stay in fixture', back, 'tt-primary'),
+          button('Start exhibition', exhibition),
+        ])
+      }))
+    } else {
+      buttons.push(button('Tournament', verifyTables))
+      if (season.participating) buttons.push(button('Start exhibition', exhibition))
+    }
+  }
+
+  async function verifyTables() {
+    if (!season) return
+    page = 'circuit'
+    const ticket = ++request
+    label(kicker, 'Tournament  /  Singles')
+    const status = element('p', '', 'Checking tournament availability on this device.')
+    status.setAttribute('role', 'status')
+    screen('Checking tables', status, [button('Cancel', back)])
+    try {
+      await season.check()
+      if (request === ticket) tournament()
+    } catch {
+      if (request !== ticket) return
+      screen('Tournament unavailable', element('p', '',
+        'The other tables could not start. Try again or return to the current match.'), [
+        button('Retry', verifyTables, 'tt-primary'), button('Back', back),
+      ])
+    }
+  }
+
+  function tournament(failure = '') {
+    if (!season) return
+    page = 'circuit'
+    const view = season.read()
+    label(kicker, view.issue ? 'Tournament  /  Save paused' : 'Circuit  /  Stop ' + view.number + ' of 3')
+    const { content, label: start } = fixturePreview(view)
+    const buttons: HTMLButtonElement[] = []
+    if (view.retry) buttons.push(button('Retry save', () => {
+      try { season.retry() } catch { tournament('Still unable to save. Make room and try again.'); return }
+      tournament()
+    }, 'tt-primary'))
+    const launch = async (replace = false) => {
+      const ticket = ++request
+      const pending = element('div', 'tt-guide')
+      const status = element('p', '', 'Preparing your match')
+      status.setAttribute('role', 'status')
+      const meter = element('progress', 'tt-progress')
+      meter.setAttribute('aria-label', 'Completed matches')
+      pending.append(status, meter)
+      screen('Preparing tables', pending, [button('Cancel', back)])
+      try {
+        const started = await season.advance((count, total) => {
+          if (request !== ticket) return
+          meter.max = total
+          meter.value = count
+          label(status, count + ' of ' + total + ' matches recorded')
+        }, replace)
+        if (request !== ticket) return
+        if (started) {
+          paused = false
+          close()
+        } else tournament()
+      } catch {
+        if (request === ticket) tournament(season.read().issue ? '' : 'The next fixture could not be prepared. Try again.')
+      }
+    }
+    if (start) buttons.push(button(start, () => launch(), 'tt-primary'))
+    if (view.canReplace) buttons.push(button('New circuit', () => {
+      page = 'replace'
+      label(kicker, 'Tournament  /  Singles')
+      screen('Replace this circuit?', element('p', '',
+        'Starting a new circuit will replace all three events saved on this device and start a new match.'), [
+        button('Keep results', back, 'tt-primary'),
+        button('Replace circuit', () => { page = 'circuit'; void launch(true) }),
+      ])
+    }))
+    if (failure) content.append(element('p', '', failure))
+    buttons.push(button('Back', back))
+    screen(view.issue ? 'Circuit unavailable' : view.event, content, buttons)
+  }
+
   function home(focus = 0) {
+    rows.forEach((row, i) => label(row.identity, names[i]))
     page = 'match'
     if (result !== undefined) {
-      label(kicker, 'Match complete  /  Singles')
+      label(kicker, season?.title || initialTitle || 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
-      if (actions.restart) buttons.push(button('Play again', () => {
+      addCircuit(buttons)
+      if (actions.restart && !season?.participating) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
       }, stats.hasPoints ? '' : 'tt-primary'))
@@ -149,7 +254,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
-    label(kicker, 'Ruye Miz Tenis  /  Singles')
+    label(kicker, season?.title || initialTitle || 'Ruye Miz Tenis  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),
@@ -157,6 +262,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     addReview(buttons)
+    addCircuit(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
@@ -250,6 +356,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function close() {
     if (!dialog.open) return
+    if (page === 'circuit') { request++; season?.cancel() }
     dialog.close()
     if (paused) actions.setPaused?.(false)
     paused = false
@@ -259,11 +366,15 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function back() {
     if (page === 'match') close()
+    else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
+    else if (page === 'replace') tournament()
+    else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
 
   function toggle() {
+    if (!dialog.open && hud.ownerDocument.querySelector('dialog[open]')) return
     if (dialog.open) return close()
     previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
     paused = result === undefined && !!actions.setPaused
@@ -271,10 +382,13 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     home()
   }
 
-  function move(step: number) {
+  function move(direction: Direction, linear = false) {
     const items = Array.from(list.querySelectorAll('button'))
     const i = items.findIndex(item => item === document.activeElement)
-    items[(i + step + items.length) % items.length].focus()
+    const paired = !linear && page === 'match' && items.length >= 5 &&
+      items[0].offsetTop === items[1].offsetTop
+    if (i < 0) items[0]?.focus()
+    else items[neighbor(i, items.length, direction, paired)].focus()
   }
 
   let controller = false
@@ -294,23 +408,27 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     if (key === 'back') back()
     if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
         list.contains(document.activeElement)) document.activeElement.click()
-    if (key === 'next' || key === 'previous') move(key === 'next' ? 1 : -1)
+    if (key !== 'select' && key !== 'back') move(key)
   }
 
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return
     if (event.key === 'Escape') {
+      if (!dialog.open && hud.ownerDocument.querySelector('dialog[open]')) return
       event.preventDefault()
       if (!event.repeat) dialog.open ? back() : toggle()
       return
     }
     if (!dialog.open) return
-    let step = 0
-    if (event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey)) step = -1
-    if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey)) step = 1
-    if (step) {
+    let direction: Direction | undefined
+    if (event.key === 'ArrowUp') direction = 'previous'
+    if (event.key === 'ArrowDown') direction = 'next'
+    if (event.key === 'ArrowLeft') direction = 'left'
+    if (event.key === 'ArrowRight') direction = 'right'
+    if (event.key === 'Tab') direction = event.shiftKey ? 'previous' : 'next'
+    if (direction) {
       event.preventDefault()
-      move(step)
+      move(direction, event.key === 'Tab')
     }
   }
 

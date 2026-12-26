@@ -26,6 +26,7 @@ export interface CareerModule extends StudioModule {
   recover(encoded: string): void
   start(player: Player): void
   train(practice: Practice): void
+  trainPlan(sessions: readonly Practice[]): void
   beginMatch(): Fixture
   restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
   beginDrawMatch(draw: CareerDraw): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
@@ -141,6 +142,18 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       ensureMounted()
       if (!save) throw new Error('Create a player first')
       update(advance(save, practice))
+    },
+    trainPlan(sessions) {
+      ensureMounted()
+      if (!save || !save.state.sessions || !Array.isArray(sessions) ||
+          sessions.length !== save.state.sessions) throw new Error('Select all remaining sessions')
+      // Validate both sessions against the evolving state before any write.
+      let next = save
+      for (const practice of sessions as readonly Practice[]) {
+        if (typeof practice !== 'string') throw new Error('Invalid practice')
+        next = advance(next, practice)
+      }
+      update(next)
     },
     beginMatch() {
       ensureMounted()

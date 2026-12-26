@@ -33,7 +33,9 @@ export function adjacentPoses(a: Snapshot, b: Snapshot) {
 
 /** Build a detached, display-only pose. Never feed this back to the engine. */
 export function replayPose({ before, after, mix: fraction }: ReplayFrame<Snapshot>): Snapshot {
-  const a = fraction >= 1 ? after : before
+  // Subtracting the lead-in can place an exact camera cut a few ULPs
+  // before its native tick. Keep the displayed tick and pose together.
+  const a = fraction >= 1 || (fraction > 1 - 1e-8 && adjacentPoses(before, after)) ? after : before
   const b = after
   // No interpolation across point boundaries or gaps in a per-tick recording.
   const t = adjacentPoses(a, b) ? fraction : 0

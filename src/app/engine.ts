@@ -3,6 +3,7 @@ import { HZ, type InputCommand, type Snapshot, type StudioEvent } from '../contr
 interface Wasm {
   HEAPF64: Float64Array
   _tt_hz(): number
+  _tt_engine_features?(): number
   _tt_reset(seed: number): number
   _tt_step(...input: number[]): number
 }
@@ -40,6 +41,14 @@ export function decode(data: Float64Array, byteOffset = 0) {
   return { state, events }
 }
 
+// Native Features in engine/components.hpp. A partial build can display
+// exhibitions, but cannot authoritatively advance a scored circuit.
+const matchFeatures = 1 | 2 | 4 | 8 | 16 // movement, CPU, ball, paddle, match
+export function supportsCompetition(features = 0) {
+  return Number.isInteger(features) && features >= 0 && features <= 0xffffffff &&
+    (features & matchFeatures) === matchFeatures
+}
+
 export async function loadEngine() {
   const url = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI)
   const { default: init } = await import(/* @vite-ignore */ url.href)
@@ -47,6 +56,7 @@ export async function loadEngine() {
   if (wasm._tt_hz() !== HZ) throw Error('Engine timestep mismatch')
   const load = (ptr: number) => decode(wasm.HEAPF64, ptr)
   return {
+    competition: supportsCompetition(wasm._tt_engine_features?.()),
     reset: (seed: number) => load(wasm._tt_reset(seed)).state,
     step: (c: InputCommand) => load(wasm._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ,
       c.power, c.spin, +c.swing, +c.serve))

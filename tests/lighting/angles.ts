@@ -1,0 +1,160 @@
+import {
+  Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3, Scene, WebGLRenderer, WebGLRenderTarget,
+  type Material,
+} from 'three'
+import { TABLE, type StudioModule } from '../../src/contracts'
+import { createModule as render } from '../../src/render'
+import { createModule as lights } from '../../src/lighting'
+import { createModule as animate } from '../../src/animation'
+import { createModule as players } from '../../src/characters'
+import { createModule as cloth } from '../../src/cloth'
+import { createModule as arena } from '../../src/arena'
+import { createModule as surfaces } from '../../src/materials'
+import { BroadcastRig, type CameraCue } from '../../src/broadcast'
+import { loadEngine } from '../../src/app/engine'
+import { matchBall } from '../../src/app/matchBall'
+import { paddles } from '../../src/app/paddles'
+
+const root = document.querySelector('main')!
+const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+const canvas = renderer.domElement
+root.append(canvas)
+const scene = new Scene()
+const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 120)
+const ctx = { root, renderer, canvas, scene, camera }
+const director = new BroadcastRig(1, camera)
+const presenter = render(ctx)
+const material = surfaces(ctx)
+const modules: StudioModule[] = [presenter, material, matchBall(ctx, material), arena(ctx), lights(ctx), animate(ctx)]
+const actors = players(ctx)
+modules.push(actors, cloth(ctx), paddles(ctx))
+for (const m of modules) m.resize?.(innerWidth, innerHeight, 1)
+const engine = await loadEngine()
+const state = engine.reset(1)
+const [near, far] = state.players
+const ball = state.ball.position
+const cues: Record<string, CameraCue> = {
+  sideline: { shot: 'sideline', subjects: state.players },
+  near: { shot: 'reaction', player: near.position, elapsed: 1 },
+  far: { shot: 'reaction', player: far.position, elapsed: 1 },
+  approach: { shot: 'approach', ball, impact: ball, relativeTime: -0.25 },
+  follow: { shot: 'follow', ball, impact: ball, relativeTime: 0.25 },
+  player: { shot: 'player', player: near.position, opponent: far.position },
+}
+
+// Render an unlit ID pass into a separate depth buffer for measurement only.
+// Keep the production image on the canvas. Count only interior, visible pixels.
+const mask = new WebGLRenderTarget(canvas.width, canvas.height)
+const unlit = (id: number) => new MeshBasicMaterial({ color: new Color(id / 255, 0, 0), toneMapped: false })
+const black = unlit(0)
+const labels = actors.athletes.flatMap(({ meshes }, side) => [
+  { mesh: meshes.skin, name: 'skin' + side }, { mesh: meshes.jersey, name: 'jersey' + side },
+]).map((tag, i) => ({ ...tag, id: 48 * (i + 1), material: unlit(48 * (i + 1)) }))
+const original = new Map<Mesh, Material | Material[]>()
+const pixels = new Uint8Array(canvas.width * canvas.height * 4)
+const ids = new Uint8Array(pixels.length)
+const gl = renderer.getContext()
+function inspect(view: string) {
+  director.frame(cues[view], camera.aspect)
+  for (const m of modules) m.frame?.(state, 0, 0)
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  const shadows = renderer.shadowMap.enabled
+  try {
+    scene.traverse(mesh => {
+      if (!(mesh instanceof Mesh)) return
+      original.set(mesh, mesh.material)
+      mesh.material = labels.find(t => t.mesh === mesh)?.material ?? black
+    })
+    renderer.shadowMap.enabled = false
+    renderer.setRenderTarget(mask)
+    renderer.render(scene, camera)
+    renderer.readRenderTargetPixels(mask, 0, 0, canvas.width, canvas.height, ids)
+  } finally {
+    renderer.setRenderTarget(null)
+    renderer.shadowMap.enabled = shadows
+    original.forEach((m, mesh) => { mesh.material = m })
+    original.clear()
+  }
+  const row = canvas.width * 4
+  return labels.map(({ name, id }) => {
+    const samples: number[] = []
+    let clipped = 0
+    for (let i = row + 4; i < ids.length - row - 4; i += 4) {
+      if (ids[i] !== id || ids[i - 4] !== id || ids[i + 4] !== id ||
+          ids[i - row] !== id || ids[i + row] !== id) continue
+      const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+      if (Math.max(r, g, b) > 250) clipped++
+      samples.push(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    }
+    samples.sort((a, b) => a - b)
+    const y = samples.length ? [0.1, 0.5, 0.9].map(q => Math.round(samples[Math.floor(samples.length * q)])) : []
+    return { name, n: samples.length, y, clipped }
+  })
+}
+Object.assign(window, { inspectLighting: inspect })
+canvas.dataset.angles = 'ready'
+
+function patchLuma(p: Vector3) {
+  p.project(camera)
+  const x = Math.round((1 + p.x) * canvas.width / 2)
+  const y = Math.round((1 + p.y) * canvas.height / 2)
+  let total = 0
+  for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
+    const i = (x + j + (y + k) * canvas.width) * 4
+    total += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]
+  }
+  return Math.round(total / 25)
+}
+
+// Calibration pose on the actual skinned player. Pivot the boot about
+// a toe or heel landmark, keeping the bottom of that end at floor level.
+function inspectShoe(pitch: number, lift: number) {
+  for (const m of modules) m.frame?.(state, 0, 0)
+  scene.updateMatrixWorld(true)
+  const actor = actors.athletes[1]
+  actor.root.follow = undefined
+  const foot = actor.bones.leftFoot
+  const parent = foot.parent!
+  const ankle = foot.getWorldPosition(new Vector3())
+  const quat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), pitch)
+  const pivot = new Vector3(0, -0.092, pitch > 0 ? 0.175 : -0.065).applyQuaternion(quat)
+  ankle.y = lift - pivot.y
+  actor.bones.hips.position.y += ankle.y - foot.matrixWorld.elements[13]
+  foot.quaternion.copy(parent.getWorldQuaternion(new Quaternion()).invert()).multiply(quat)
+  camera.position.copy(ankle).add(new Vector3(0.94, 0.38, 0.04))
+  camera.lookAt(ankle.x, 0.083, ankle.z + 0.06)
+  camera.fov = 18
+  camera.updateProjectionMatrix()
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  function value(z: number) {
+    const p = new Vector3(0.065, -0.092, z).applyMatrix4(foot.matrixWorld)
+    p.y = 0
+    return patchLuma(p)
+  }
+  return [value(-0.025), value(0.142)]
+}
+Object.assign(window, { inspectShoe })
+
+// Hold the same real blade at three heights. Aim across the surface to
+// measure the contact without looking through the rubber or edge band.
+function inspectBlade(z: number, lift: number, angle: number) {
+  const blade = state.players[0]
+  const top = TABLE.height
+  Object.assign(blade.paddle, { x: 0.15, y: top + lift, z })
+  Object.assign(blade.rotation, { x: -Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) })
+  for (const m of modules) m.frame?.(state, 0, 0)
+  camera.position.set(0.98, 1.085, 1.4)
+  camera.lookAt(0.15, 0.86, 1.22)
+  camera.fov = 20
+  camera.updateProjectionMatrix()
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  const { leftHand, rightHand } = actors.athletes[0].bones
+  const open = new Vector3(0, -0.068, 0.002).applyMatrix4(leftHand.matrixWorld)
+  const grip = new Vector3(-0.008, 0, 0).applyMatrix4(rightHand.matrixWorld)
+  return [patchLuma(new Vector3(0.15, top, 1.19)), patchLuma(new Vector3(0.15, top, 1.43)),
+    patchLuma(new Vector3(grip.x, top, grip.z)), patchLuma(new Vector3(open.x, top, open.z))]
+}
+Object.assign(window, { inspectBlade })

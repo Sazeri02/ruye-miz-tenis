@@ -18,3 +18,11 @@ export function courtFinish(library: MaterialLibrary, palette: CourtPalette = 'b
     line: library.get('table', colors.line),
   };
 }
+
+/** Borrow only the coating, preserving an arena's custom colours and line shader.
+ * Assign to a UV-mapped MeshStandardMaterial before its first render.
+ */
+export function tableCoating(library: MaterialLibrary) {
+  const { map, bumpMap, bumpScale, roughnessMap, roughness } = library.get('table');
+  return { map, bumpMap, bumpScale, roughnessMap, roughness };
+}
