@@ -37,3 +37,15 @@ All 49 checks, type check and the Vite skim exchange passed. Tick 494
 gave the grazing tape contact, with three shoe sounds in this point.
 A separate six-speed audition had a 12.3 dB jump in the slip window
 from 2.74 to 2.76 m/s. Next remove the binary grip change.
+
+## 4 · Adhesion
+
+The hard shoe variant used to trigger all at once above the crossover
+threshold. Blend aligned variants by lateral speed and deceleration.
+At 24 kHz the 46–125 ms slip window changed by 0.3 dB across 2.74
+and 2.76 m/s, down from 12.3 dB. The six-speed browser audition kept
+the highest speed at −38.1 dBFS in the same window. Type check, 50
+audio tests and the Vite drive route passed with seven physical cues,
+three shoes and one reaction. A centred split landing still gave a
+perfectly correlated attack from one foot. Next separate the two
+contact positions without doubling scheduled sources.

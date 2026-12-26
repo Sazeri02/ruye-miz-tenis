@@ -112,3 +112,21 @@ it('does not alternate onto the opposite foot when both are about to settle', ()
   expect(trial(false)).toEqual([75])
   expect(trial(true)).toEqual([])
 })
+
+it('blends adhesion through the crossover threshold and retains hard braking', () => {
+  const grip = (speed: number, braking = false) => {
+    const gait = new Gait()
+    let x = 0
+    for (let tick = 0; tick < HZ; tick++) {
+      if (braking && tick >= 45) speed = Math.max(0, speed - 14 / HZ)
+      x += speed / HZ
+      const hit = gait.observe(tick, { x, y: 0, z: 2 }, true)
+      if (hit) return hit.slip
+    }
+    throw Error('No landing')
+  }
+  expect(grip(1)).toBe(0)
+  expect(grip(3.7)).toBe(1)
+  expect(grip(2.76) - grip(2.74)).toBeLessThan(0.03)
+  expect(grip(2.5, true)).toBeGreaterThan(grip(2.5))
+})

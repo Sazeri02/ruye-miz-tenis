@@ -133,7 +133,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   // bank of static intermediate layers.
   function impactLayer(sound: Sound, variant: number) {
     const { cue, hard, hardness } = sound
-    if (hardness === undefined || (cue !== 'racket' && cue !== 'table' && cue !== 'floor' && cue !== 'net')) {
+    if (hardness === undefined || (cue !== 'racket' && cue !== 'table' && cue !== 'floor' && cue !== 'net' && cue !== 'shoe')) {
       return clip(cue, hard, variant)
     }
     const edge = cue === 'racket' ? sound.edge ?? 0 : 0
