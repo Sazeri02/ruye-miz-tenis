@@ -2,7 +2,7 @@
 
 ## Using the surfaces
 
-Initialize `createModule(ctx, { quality: 'high', seed: 13 })` from `src/materials` once before building meshes. The module and `materialsFor(ctx.scene)` expose the same `get(surface, tint?)`. For independent previews use `createMaterialLibrary({ quality: 'medium' })`. Dispose the owner at scene teardown. All returned materials and maps are shared within that owner. Clone a material before per-mesh mutations and dispose the clone separately.
+Initialize `createModule(ctx, { quality: 'high', seed: 13 })` from `src/materials` once before building meshes. The module and `materialsFor(ctx.scene)` expose the same `get(surface, tint?)`. For independent previews use `createMaterialLibrary({ quality: 'medium' })`. Dispose the owner at scene teardown. Materials returned by `get` and their maps are shared within that owner. For per-mesh edits use `library.instantiate('skin', { vertexColors: true, uv: false })` on painted, UV-less geometry. This preserves custom shader hooks, which Three's raw clone omits. Dispose each editable instance yourself. All maps are still shared and managed by the library.
 
 ```ts
 const library = createModule(ctx, { quality: 'high' })
@@ -50,3 +50,9 @@ On a149141 the two unused channels of each linear map wasted 491,520 high-tier b
 The first complete high-tier map bake could stall a loading frame. Call `library.prepare(['ball', 'table'], 3)` once per loading frame until it returns true, or omit both arguments to prepare all surfaces. The budget in milliseconds is soft. CPU map generation yields every four rows. A synchronous `get` can finish a partially prepared map. GPU upload and shader compilation remain renderer responsibilities. No extra render loop, timer or worker is started by the library.
 
 In Chromium, `?quality=high&prepare` distributed 90.5 ms of observed work over 27 slices (median 3.1 ms, maximum 10.4 ms). The rendered capture matched the synchronous path byte-for-byte. Medium used 13 slices and low two in this run. Fifteen tests, build, root and 30/30 WebGL samples passed. Next, verify custom shader preservation for per-player material copies and ensure cache keys keep distinct colours separate.
+
+## Iteration 9 · editable instances and integration
+
+Three r180's raw material clone omitted custom shader hooks. Two distinct floating-point tints also collided in a display-space cache key. Added caller-owned `instantiate` with optional UV-free vertex colouring, disabled tangent-dependent hair anisotropy without UVs, and retained linear RGB precision in shared keys. Seventeen tests, build, root and 30/30 fixture samples passed.
+
+A disposable overlay on architecture f2385f6 passed 22 tests, Emscripten 4.0.10 release and Chromium entry checks. The ball was visible at 960×540 and 390×844, ticks 164 and 400, with 97.6% and 98.5% of the sampled centre court lit. This used the static calibration engine. In a separate side-by-side check on characters 0645b05, the UV-free skin retained painted details. The jersey's white sheen washed out dark blue at the shoulder. Correct vertex-tinted sheen next. No peer files are included.

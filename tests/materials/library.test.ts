@@ -194,3 +194,39 @@ it('prepares only requested and enabled maps and rejects invalid budgets', () =>
   expect(() => lib.prepare(['eye'], 0)).toThrow(RangeError);
   lib.dispose();
 });
+
+it('supports independently owned materials without losing custom shading or sharing edits', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  for (const kind of ['skin', 'sweat'] as const) {
+    const shared = lib.get(kind);
+    const instance = lib.instantiate(kind);
+    expect(instance.customProgramCacheKey()).toBe(shared.customProgramCacheKey());
+    expect(instance.customProgramCacheKey()).toMatch(/^studio/);
+    expect(instance.map).toBe(shared.map);
+    instance.roughness = 1;
+    expect(shared.roughness).toBeLessThan(1);
+    instance.dispose();
+  }
+  const skin = lib.instantiate('skin', { vertexColors: true, uv: false });
+  const hair = lib.instantiate('hair', { uv: false }) as MeshPhysicalMaterial;
+  expect(skin.map).toBeNull();
+  expect(skin.vertexColors).toBe(true);
+  expect(skin.color.getHex()).toBe(0xffffff);
+  expect(hair.anisotropy).toBe(0);
+  const spy = vi.spyOn(skin, 'dispose');
+  lib.dispose();
+  expect(spy).not.toHaveBeenCalled();
+  skin.dispose();
+  hair.dispose();
+});
+
+it('retains distinct linear tints even when sRGB bytes round to the same values', async () => {
+  const { Color } = await import('three');
+  const lib = createMaterialLibrary();
+  const a = new Color(0.2, 0.3, 0.4);
+  const b = new Color(0.2001, 0.3, 0.4);
+  expect(a.getHex()).toBe(b.getHex());
+  expect(lib.get('skin', a)).not.toBe(lib.get('skin', b));
+  expect(lib.get('skin', a.clone())).toBe(lib.get('skin', a));
+  lib.dispose();
+});

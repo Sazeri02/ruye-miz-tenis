@@ -10,6 +10,14 @@ export interface MaterialOptions {
   seed?: number;
 }
 
+export interface InstanceOptions {
+  tint?: ColorRepresentation;
+  /** Preserve colours authored directly on the mesh. Defaults tint to white. */
+  vertexColors?: boolean;
+  /** Set false for generated or imported geometry without texture coordinates. */
+  uv?: boolean;
+}
+
 interface Recipe {
   color: number;
   roughness: number;
@@ -111,17 +119,12 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     return true;
   }
 
-  function get(kind: Surface, tint?: ColorRepresentation): MeshStandardMaterial {
-    if (disposed) throw new Error('Material library disposed');
+  function create(kind: Surface, color: Color, uv: boolean, vertexColors: boolean) {
     const recipe = recipes[kind];
-    const color = new Color(tint ?? recipe.color);
-    const key = kind + '/' + color.getHexString();
-    const cached = materials.get(key);
-    if (cached) return cached;
-
     const physical = quality === 'high' && ['hair', 'skin', 'eye', 'textile', 'sweat'].includes(kind);
     const material = physical ? new MeshPhysicalMaterial() : new MeshStandardMaterial();
-    material.name = key;
+    material.name = kind + '/' + color.getHexString();
+    material.vertexColors = vertexColors;
     material.color.copy(color);
     material.roughness = recipe.roughness;
     if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material);
@@ -129,7 +132,10 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
-    } else if (textured(kind)) {
+    } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
+      // The built-in anisotropic tangent frame needs UV derivatives.
+      material.anisotropy = 0;
+    } else if (uv && textured(kind)) {
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
       material.map = maps.map;
@@ -139,6 +145,24 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
         material.bumpScale = recipe.bump;
       }
     }
+    return material;
+  }
+
+  /** An editable material owned by the caller. Its maps still belong to this library. */
+  function instantiate(kind: Surface, { tint, vertexColors = false, uv = true }: InstanceOptions = {}) {
+    if (disposed) throw new Error('Material library disposed');
+    const color = new Color(tint ?? (vertexColors ? 0xffffff : recipes[kind].color));
+    return create(kind, color, uv, vertexColors);
+  }
+
+  function get(kind: Surface, tint?: ColorRepresentation): MeshStandardMaterial {
+    if (disposed) throw new Error('Material library disposed');
+    const color = new Color(tint ?? recipes[kind].color);
+    // A display-space hex key would alias nearby or HDR linear tints.
+    const key = kind + '/' + color.r + '/' + color.g + '/' + color.b;
+    const cached = materials.get(key);
+    if (cached) return cached;
+    const material = create(kind, color, true, false);
     materials.set(key, material);
     return material;
   }
@@ -156,7 +180,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     jobs.clear();
   }
 
-  return { get, prepare, dispose, quality };
+  return { get, instantiate, prepare, dispose, quality };
 }
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
