@@ -5,7 +5,7 @@ import init from '../../public/wasm/studio.mjs'
 
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
-  server: { middlewareMode: true, hmr: false }, appType: 'custom',
+  server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom',
 })
 try {
   const { PlayerInput, keyboardLayout, gamepadReader, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
@@ -168,12 +168,18 @@ try {
         assert.ok(m.complete)
         assert.deepEqual(m.fullMatch, { played: points, wins })
         if (m.serviceAdvice || m.thirdBallAdvice) assert.equal(m.suggestedDifficulty, null)
+        if (m.thirdBallAdvice) {
+          const { server, losses, thirdBallLosses, cause } = m.thirdBallAdvice
+          assert.equal(Object.values(losses).reduce((n, x) => n + x, 0), thirdBallLosses)
+          assert.equal((server === 0 ? m.followUp.serving : m.followUp.receiving).thirdBallLosses, thirdBallLosses)
+          if (cause) assert.ok(losses[cause] * 2 > thirdBallLosses)
+        }
         if (served >= 8 && serviceWins === served && m.followUp.serving.returned === 0 &&
             points - served >= 20 && wins - served <= 0.6 * (points - served)) {
           assert.ok(m.serviceAdvice)
         }
         matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
-          ...m.followUp.serving, games: state.games.join('–'), cause: m.thirdBallAdvice ? 'third ball' : m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
+          ...m.followUp.serving, games: state.games.join('–'), cause: m.thirdBallAdvice ? m.thirdBallAdvice.cause ?? 'mixed third' : m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }

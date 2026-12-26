@@ -216,6 +216,10 @@ blocks, scores nor external player identifiers are included. The host owns stora
 
 ## Displaying coaching prompts
 
+The optional `coaching().tactic` line follows a failed return only when
+the measured topspin changes the recommendation to a compact block.
+It clears on serve or let. Omit the line during play or when absent.
+
 Call `session.coaching()` for a displayable cue. A null result means hide the
 prompt. Use `read()` for menus and detailed statistics. Only opt-in practice
 guidance provides target geometry during the rally. Only show the serve
@@ -385,8 +389,13 @@ far bounce toward the requested side. Keep the goal at five with two per
 side and a linked pair. Use `practice.criteria` for the complete instruction.
 A straight reply can hit its target without demonstrating redirection.
 
-The adaptive comparison sees only the requested corner and the side of
-the server's first bounce when choosing a command. The fixture replays
+For switch, also test an eight-tick press released 10–55 ticks after the
+bounce. Screen 855 commands with 16 feeds each. For each incoming side
+and requested corner, test the top twelve on 48 more seeds (odd numbers
+from 1001 through 1095). Rank by total hits on all 64 feeds. Use odd
+seeds 3001–3639 for evaluation. The adaptive comparison sees only the
+requested corner and the side of the server's first bounce when choosing
+a command. The fixture replays
 actual events with the reset clocks offset to concatenate ten receives.
 Each of 301 overlapping windows per hand contains two ten-feed blocks
 drawn from 320 seeds outside calibration. Require at least 15 two-pass
@@ -403,8 +412,10 @@ is ready for the near player to serve. It is independent of prompt visibility.
 For host integration call `configure` after restarting. Then wait for the
 first frame to learn the server. Do not infer availability from cue text.
 With the app running, use `--practice --short-serve --compact` in the
-browser check. Practice selection uses the API, then the real keyboard
-plays up to two more services through the app.
+browser check. Hold Arrow Down and E through a Space tap. The opening
+serve must land within 68 cm of the net as scored by the session. Practice
+selection uses the API, then the real keyboard plays up to two more
+services through the app.
 
 ## Timing evidence
 
@@ -432,3 +443,79 @@ spread and 0.20 spread in each signed spin ratio. Require non-overlapping
 contact times and at least four ticks between the two medians. The cue
 compares the player's own successful and unsuccessful contacts. It is
 a suggestion to test, not a new strike deadline.
+
+## Personal practice milestones
+
+Use `practice.milestone` during a build block. A null value means the
+full criterion stands on its own. A milestone starts at three hits for
+depth, two for touch and one for switch. Raise it to one more than the
+median of the last three completed build scores for that drill and
+difficulty when that number is higher. With fewer scores, use the best
+available score. A goal at or above the pass mark disappears. The
+milestone stays fixed for the whole block. Confirmation and mastered
+drills keep only their full criterion.
+
+For switch, a milestone requires a redirected hit. Check `redirectDue`
+and `reached` before reporting success. Straight-only blocks contribute
+zero to recent form while preserving their actual hit count and best.
+Milestones have no effect on passes or mastery. Recent form is local to
+the arena. A successful profile restore starts fresh while retaining the
+loaded best scores and mastery.
+
+Between points the optional `coaching().progress` line accompanies the
+main instruction. Show it separately from the corrective cue. Suppress it
+for rallies, a full pass or an urgent issue such as a premature hit.
+
+After generating the native series trace, run
+`node tests/design/challenges.mjs build/design/events`. The 72 matches
+are divided at seed four and replayed once per drill. Each run uses the
+same official events and starts another block after the point ends.
+CPU players are trying to win points. Incidental hit counts help tune
+early goals and cannot estimate human completion rates.
+
+Use `practice.remaining` for the number of feeds left. A true
+`practice.canPass` means at least one successful finish still fits
+the target schedule. It assumes ideal future feeds and does not predict
+a return. For switch it accounts for both corners, the linked pair
+and redirection. The equivalent field for a personal milestone is
+`practice.milestone.reachable`. When a milestone is no longer possible,
+the coaching line gives the remaining count and focuses on the next
+return. Players still finish all ten attempts and keep the actual score.
+
+To repeat a finished block in the same match, call
+`session.continuePractice()`. Pass another drill ID to change exercise.
+The method returns false during a rally, before the block ends, at match
+end or for invalid input. It keeps guidance, handedness, difficulty and
+the last native server. At match end use the normal host restart.
+The browser check additionally plays a separate WASM session on the page
+with scripted keyboard commands through PlayerInput. It checks readiness
+immediately after a continuation, saves progress and restores it in a new
+arena. The active match in the page stays separate.
+
+## Third-ball feedback
+
+An unanswered serve is different from losing after a legal reply.
+When a concentrated third-ball weakness accounts for the result,
+`match.thirdBallAdvice.losses` separates misses, first bounces on the
+server's side, net contacts and other outcomes. A net clip followed by
+a legal bounce counts as a successful third ball. Require a strict
+majority for a specific cause. Retain neutral advice for a tie or an
+unclear landing. Never assign a stroke error to the receiving player
+when the server was responsible.
+
+Run `node tests/design/third.mjs --search --paired` after building
+the integrated WASM. The first table compares five strokes on short,
+neutral and deep backspin deliveries. The sweep uses eight opening
+seeds to select a candidate, 80 to evaluate it and 80 further seeds to
+test paired block gestures. The sweep replays independent commands.
+The paired comparison samples actual press and release times in the
+simulation. Hold the stroke key for 60 or 120 ms and release 30 or 35
+ticks after the near bounce, with neutral or deeper aim. Where a CPU
+returns no short serves, no calibration candidate is selected.
+
+The combination of engine e78884f and AI 5e761b6 on a079f7d provided
+69 playable feeds per paired setting. At the earlier release with a
+120 ms hold, deep aim landed 18 and neutral aim landed zero. This
+motivates trying a deeper block after repeated own-side bounces.
+No raw shot or power is changed. The sample does not justify prescribing
+the same release instant for all feeds.
