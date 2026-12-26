@@ -172,7 +172,9 @@ export function contactShadows(parent: Group) {
   // term limits distant attribution as the illuminated area expands.
   const spreadX = railX / (height - TABLE.height)
   const spreadZ = 0.39
-  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 18 : 6) + gap * gap * 44)
+  // At broadcast scale the wider PCF kernel filters away most of the
+  // 40 mm sphere. Keep its near-field penumbra on both render paths.
+  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 8 : 6) + gap * gap * 44)
 
   // Soft occlusion from the entire overhead grid. On desktop the key map
   // already blocks part of the light. Keep only the ambient component there.

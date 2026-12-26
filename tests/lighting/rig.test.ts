@@ -286,6 +286,7 @@ it('models the longer bank axis and strengthens only nearby unmapped penumbrae',
   rig.resize!(960, 540, 1)
   rig.frame!(state, 0, 0)
   expect(profile.getZ(0)).toBeLessThan(unmapped)
+  expect(profile.getZ(0)).toBeGreaterThan(0.85 * unmapped)
   ball.position.y += 1
   rig.frame!(state, 0, 0)
   expect(profile.getZ(0)).toBeLessThan(0.01)
