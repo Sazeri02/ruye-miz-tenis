@@ -189,3 +189,15 @@ geometry. Between-points guidance suppressed the rally cue. Quiet mode returned
 zero cues. These are API checks. The menu still needs a practice selector from
 the UI host. Next, evaluate practice pressure and input consistency under more
 than one return pattern.
+
+## Receive analysis 1 · Follow the incoming flight direction
+
+The earlier design captured depth and contact time but could not compare spin
+across diagonal feeds. Added a post-bounce snapshot reader. A sweep of 355
+angle and spin pairs recovered the component perpendicular to horizontal
+flight and ignored rotation about the travel direction. An integrated WASM
+trial repeated seven serve durations across 2,100 attempts on the cycle 14
+peers. All 2,100 yielded measurements, with 107.09–116.83 rad/s topspin
+and 5.02–5.11 m/s speed. These are seven openings, not independent feeds.
+54 tests and production build passed. Next, associate a single reading with each
+return and reject stale snapshot data.

@@ -6,6 +6,7 @@ import { createPractice, drills, type Drill, type Target } from './practice'
 
 export * from './balance'
 export * from './practice'
+export * from './reception'
 
 export interface CoachingPrompt {
   kind: 'review' | 'instruction'
