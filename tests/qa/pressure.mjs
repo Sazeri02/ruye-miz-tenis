@@ -1,6 +1,7 @@
 // Replay a full native pilot trace through the shipped bridge. Commands
 // come from the public opponent, and no scene or physics state is injected.
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
@@ -21,17 +22,34 @@ function field(j) {
 const [program, ...cases] = process.argv.slice(2)
 assert.ok(program && cases.length, 'Use bash tests/qa/pressure.sh [seed:skill ...]')
 
-function play(seed, skill) {
-  const run = spawnSync(program, [String(seed), String(skill)], { maxBuffer: 96 * 1024 * 1024 })
-  assert.ifError(run.error)
-  assert.ok([0, 1].includes(run.status), 'pilot failed to generate commands')
-  if (run.stderr.length) process.stderr.write(run.stderr)
-  assert.ok(run.stdout.length && !(run.stdout.length % 8), 'incomplete command')
-  const data = new Float64Array(run.stdout.buffer, run.stdout.byteOffset, run.stdout.length / 8)
-  const report = { seed, skill, native: run.status, steps: 0, events: 0, peak: 0 }
+// Pipe reads can split a double, a command or an event. Keep at most
+// one incomplete packet and never buffer an entire match.
+async function consume(stream, visit) {
+  let pending = Buffer.alloc(0)
+  for await (const part of stream) {
+    const bytes = pending.length ? Buffer.concat([pending, part]) : part
+    const data = new Float64Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 8))
+    let i = 0
+    while (data.length - i >= 45) {
+      const count = data[i + 44]
+      assert.ok(Number.isInteger(count) && count >= 0 && count <= 16, 'invalid event count')
+      const width = 45 + 7 * count
+      if (data.length - i < width) break
+      visit(data, i, count)
+      i += width
+    }
+    pending = bytes.subarray(i * 8)
+  }
+  assert.equal(pending.length, 0, 'truncated pilot packet')
+}
+
+async function play(seed, skill) {
+  const run = spawn(program, [String(seed), String(skill)], { stdio: ['ignore', 'pipe', 'inherit'] })
+  const closed = once(run, 'close')
+  const report = { seed, skill, steps: 0, events: 0, peak: 0 }
   game._tt_reset(seed)
-  for (let i = 0; i < data.length; i += 45 + 7 * data[i + 44]) {
-    assert.ok(data.length - i >= 45, 'truncated row')
+  function step(data, i, count) {
+    if (report.expected) return
     ++report.steps
     const p = game._tt_step(...data.subarray(i, i + 8)) / 8
     assert.ok(Number.isInteger(p) && p > 0)
@@ -45,11 +63,8 @@ function play(seed, skill) {
         const next = game._tt_step(0, 0, 0, 0, 0, 0, 0, 0) / 8
         return game.HEAPF64[next + 2]
       })
-      break
+      return
     }
-    const count = data[i + 44]
-    assert.ok(Number.isInteger(count) && count >= 0 && count <= 16)
-    assert.ok(data.length - i >= 45 + 7 * count, 'truncated event')
     assert.equal(game.HEAPF64[p + 38], count, 'event count at ' + report.tick)
     for (const offset of [24, 34]) {
       const q = game.HEAPF64
@@ -69,7 +84,15 @@ function play(seed, skill) {
       report.peak = Math.max(diff, report.peak)
     }
   }
-  return report
+  try {
+    const [[code]] = await Promise.all([closed, consume(run.stdout, step)])
+    assert.ok([0, 1].includes(code), 'pilot failed to generate commands')
+    assert.ok(report.steps, 'empty pilot trace')
+    report.native = code
+    return report
+  } finally {
+    if (run.exitCode === null && run.signalCode === null) run.kill()
+  }
 }
 
 const failures = []
@@ -77,7 +100,7 @@ for (const spec of cases) {
   assert.match(spec, /^\d+:[012]$/, 'expected seed:skill')
   const [seed, skill] = spec.split(':').map(Number)
   assert.ok(seed <= 0xffffffff)
-  const row = play(seed, skill)
+  const row = await play(seed, skill)
   console.log(JSON.stringify(row))
   if (row.native || row.expected || row.tick !== row.steps || row.phase !== 4) failures.push(spec)
 }

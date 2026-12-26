@@ -351,3 +351,7 @@ At `193185b`, feeding a release built without the updated biomechanics the newer
 ### 3 · Catch a pose mismatch before contact
 
 The ball-only comparison at `da512d7` could pass while the paddle was already moving on a different path. Extend the trace with both body positions, both paddle centres and both rotations. Check unit quaternions and name each differing field. Mixing the builds on seed 133 exposed player 1 paddle X at tick 3,342, 17 ticks earlier, at 0.1119182 versus 0.1116574 m. The matching 956c56e build retained zero peak difference over the eight cases. The expanded reader used 212,588 KiB peak RSS in a local Linux run. Next avoid buffering the entire match.
+
+### 4 · Bound the trace reader
+
+The reader at `bdf921e` retained every command until a native match finished. Stream command and event data, preserving an incomplete record across reads. The same eight cases agreed on 606,092 ticks and the mixed builds still failed on player 1 paddle X at 3,342. Linux child peak RSS fell from 212,588 KiB to 82,808 KiB on the staged pair. Runtime was 7.45 s versus 6.37 s in these single runs under variable load. Next search a wider seed range for stalls without storing successful traces.
