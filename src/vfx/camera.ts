@@ -33,10 +33,13 @@ export function createCameraMotion() {
     current.projection.copy(camera.projectionMatrix);
     const dt = now - previous.time;
     velocity.copy(ball.velocity);
+    // A fast follow shot at 15 Hz can move 40 cm between frames. Bound
+    // both the implied dolly speed and the usable history across a stall.
+    const maxDolly = Math.min(0.65, dt * 12);
     // A resize changes framing instantly even for a completely stationary
     // subject. Never turn that change into a physical shutter sweep.
-    if (camera !== previous.camera || previous.aspect !== current.aspect || dt <= 0 || dt > 0.05 ||
-        previous.eye.distanceToSquared(current.eye) >= 0.16 ||
+    if (camera !== previous.camera || previous.aspect !== current.aspect || dt <= 0 || dt > 0.1 + 1e-9 ||
+        previous.eye.distanceToSquared(current.eye) > maxDolly * maxDolly ||
         previous.front.dot(current.front) <= 0.97 ||
         (current.view.equals(previous.view) && current.projection.equals(previous.projection))) return velocity;
     // Reconstruct only X and Y from the two perspective projections.

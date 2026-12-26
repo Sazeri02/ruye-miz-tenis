@@ -17,11 +17,12 @@ export function tracking() {
   scene.add(key, new HemisphereLight(0xa2cbff, 0x443333, 1.5), ball);
   const gl = renderer.getContext();
   const row = new Uint8Array(480 * 4);
-  const shots = ['hold', 'track', 'pan', 'lateral', 'cut', 'clip', 'resize', 'lens'] as const;
+  const shots = ['hold', 'track', 'pan', 'lateral', 'cut', 'clip', 'resize', 'lens', 'slow'] as const;
   const stats: Array<{ shot: string; draws: number; width: number }> = [];
   try {
     for (const shot of shots) {
       fx.reset();
+      const ticks = shot === 'slow' ? 15 : 2;
       const offAxis = shot === 'resize' || shot === 'lens';
       velocity.x = shot === 'hold' || offAxis ? 0 : 6;
       for (let step = 0; step < 3; step++) {
@@ -29,16 +30,16 @@ export function tracking() {
         camera.fov = shot === 'lens' && step === 1 ? 42 : 25;
         camera.near = shot === 'clip' && step === 2 ? 0.12 : 0.01;
         camera.updateProjectionMatrix();
-        position.x = offAxis ? 0.05 : (step - 2) * velocity.x / 120;
+        position.x = offAxis ? 0.05 : (step - 2) * velocity.x * ticks / 240;
         ball.position.copy(position);
-        camera.position.set(shot === 'track' ? position.x : 0, 1, 0.48);
+        camera.position.set(shot === 'track' || shot === 'slow' ? position.x : 0, 1, 0.48);
         if (shot === 'cut' && step < 2) {
           camera.position.set(1.5, 1, 1.6);
           camera.lookAt(0, 1, 0);
         } else {
           camera.lookAt(shot === 'pan' ? position.x : camera.position.x, 1, 0);
         }
-        render(step * 2);
+        render(step * ticks);
         renderer.render(scene, camera);
       }
       gl.readPixels(0, 160, 480, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);

@@ -103,3 +103,9 @@ A change in aspect from 0.5 to 1.5 widened an off-axis stationary ball to 65 px.
 ## Cycle 4 · Lens cuts
 
 Changing vertical FoV from 42° to 25° while holding the camera position and subject still gave the stationary ball a two-pixel fringe. Large focal or principal point jumps now invalidate only camera motion. A continuous 24°/s zoom remains part of the velocity calculation. Inspected the new 61 px result in Chromium against the earlier 63 px render, with one fewer draw. Twelve VFX tests, TypeScript and browser tests passed. Next address the 64 px silhouette seen with exact tracking at 16 fps, where a 60 px silhouette should persist.
+
+## Cycle 5 · Lower frame rates
+
+At 16 fps a tracking camera moved 0.375 m in a single frame. The old 50 ms cutoff caused a false 64 px exposure. A 100 ms history bound, 12 m/s maximum dolly and 0.65 m displacement ceiling retain the 60 px centred silhouette at 16 fps. Verified 2–24 tick intervals, dismissal after 25 ticks, and rejection of a 20 cm cut in 2 ticks. Chromium showed one draw while tracking and two for lateral play. The wide test kept the 31.31% table width and the white core across 8 subpixel positions, with 17 changed samples in standard motion and zero in reduced motion.
+
+Release and stock entry tests passed on cf14115 with this change. Inspected the calibration court in Chromium WebGL2 at 960×540 and 390×844. The full suite passed 159 with one skipped. All 13 VFX tests passed. On the separate 16-department build described above, rebuilt with this VFX revision and inspected the 640×360 match through ticks 187, 343 and 577. Space triggered a serve. Nine exposure draws were recorded and the ball remained visible on the return. The supplied mobile viewport uses software WebGL, so physical-device frame time remains unverified. Next inspect close-up sweat response during consecutive returns with the integrated character rig.
