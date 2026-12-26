@@ -3,7 +3,8 @@ import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { fitCourt } from './framing'
-import { calibration } from './calibration'
+import { matchBall } from './matchBall'
+import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
 const factories = import.meta.glob<{ createModule?: CreateModule }>(
@@ -21,7 +22,7 @@ async function boot() {
   const engine = await loadEngine()
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
   const canvas = renderer.domElement
-  canvas.style.display = 'block'
+  canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
   canvas.setAttribute('aria-label', 'Table tennis court')
   root.replaceChildren(canvas)
   const camera = new PerspectiveCamera(34, 1, 0.04, 120)
@@ -43,6 +44,8 @@ async function boot() {
       const create = factories['../' + name + '/index.ts']?.createModule
       if (create) modules.push(create(ctx))
       else if (name === 'arena') modules.push(calibration(ctx))
+      else if (name === 'lighting') modules.push(fallbackLights(ctx))
+      if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
     const loop = createLoop(engine, modules, 1)
     function resize() {

@@ -27,11 +27,28 @@ try {
       tick: Number(c.dataset.tick), width: c.clientWidth, height: c.clientHeight,
       webgl: !!c.getContext('webgl2')
     }))
-    console.log(result)
+    // Inspect the central court, excluding score graphics in the screen corners.
+    const png = await page.screenshot()
+    const lit = await page.evaluate(async base64 => {
+      const frame = new Image()
+      frame.src = 'data:image/png;base64,' + base64
+      await frame.decode()
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(frame, frame.width * .3, frame.height * .4,
+        frame.width * .4, frame.height * .2, 0, 0, 64, 32)
+      const data = ctx.getImageData(0, 0, 64, 32).data
+      let count = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (Math.max(data[i], data[i+1], data[i+2]) > 18) count++
+      }
+      return count / 2048
+    }, png.toString('base64'))
+    console.log({ ...result, lit })
+    assert(lit > .35, 'Court appears unlit')
     assert.equal(result.height, height)
     assert(result.webgl)
     last = result.tick
-    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + width + '.png' })
+    if (process.env.CAPTURE) (await import('node:fs')).writeFileSync(process.env.CAPTURE + width + '.png', png)
   }
   assert.deepEqual(downloads, [200])
   assert.deepEqual(errors, [])

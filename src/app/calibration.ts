@@ -1,8 +1,8 @@
-import { BoxGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, SphereGeometry } from 'three'
+import { BoxGeometry, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial } from 'three'
 import { TABLE, type StudioContext, type StudioModule } from '../contracts'
 
 // An SI-scale alignment fixture for checkouts without the arena department.
-export function calibration({ scene, renderer }: StudioContext): StudioModule {
+export function fallbackLights({ scene, renderer }: StudioContext): StudioModule {
   const key = new DirectionalLight(0xfff2de, 2.6)
   key.position.set(2, 6, 1)
   const shadows = renderer.shadowMap.enabled
@@ -12,8 +12,19 @@ export function calibration({ scene, renderer }: StudioContext): StudioModule {
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = .004
   const fill = new HemisphereLight(0xdfeeff, 0x344553, 1.7)
-  const meshes: Mesh<BoxGeometry | SphereGeometry, MeshStandardMaterial>[] = []
-  function add(geometry: BoxGeometry | SphereGeometry, color: number, x = 0, y = 0, z = 0) {
+  scene.add(key, fill)
+  return {
+    dispose() {
+      renderer.shadowMap.enabled = shadows
+      key.dispose()
+      scene.remove(key, fill)
+    }
+  }
+}
+
+export function calibration({ scene }: StudioContext): StudioModule {
+  const meshes: Mesh<BoxGeometry, MeshStandardMaterial>[] = []
+  function add(geometry: BoxGeometry, color: number, x = 0, y = 0, z = 0) {
     const mesh = new Mesh(geometry, new MeshStandardMaterial({ color }))
     mesh.position.set(x, y, z)
     mesh.castShadow = mesh.receiveShadow = true
@@ -21,8 +32,7 @@ export function calibration({ scene, renderer }: StudioContext): StudioModule {
     scene.add(mesh)
     return mesh
   }
-  const { width, length, height, netHeight, ballRadius } = TABLE
-  scene.add(key, fill)
+  const { width, length, height, netHeight } = TABLE
   add(new BoxGeometry(80, .02, 80), 0x662630, 0, -.01)
   add(new BoxGeometry(width, .045, length), 0x104867, 0, height - .0225)
   const net = add(new BoxGeometry(width + .305, netHeight, .004), 0x161c20, 0, height + netHeight / 2)
@@ -38,13 +48,9 @@ export function calibration({ scene, renderer }: StudioContext): StudioModule {
     for (const end of [-1, 1])
       add(new BoxGeometry(.06, height - .045, .06), 0x15222a, sign * .61, (height - .045) / 2, end * 1.07)
   }
-  const ball = add(new SphereGeometry(ballRadius, 24, 16), 0xffffff)
   return {
-    frame(state) { ball.position.copy(state.ball.position) },
     dispose() {
-      renderer.shadowMap.enabled = shadows
-      key.dispose()
-      scene.remove(key, fill, ...meshes)
+      scene.remove(...meshes)
       for (const mesh of meshes) {
         mesh.geometry.dispose()
         mesh.material.dispose()
