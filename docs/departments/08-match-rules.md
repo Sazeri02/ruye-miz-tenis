@@ -106,3 +106,18 @@ node build/match/test.cjs
 
    Next, make score calls actionable at deuce and match point and verify
    their perspective under server and end changes across complete contests.
+
+5. Raw scores lacked next-server ordering and game-ending winner priority.
+   Added `match/umpire.hpp`. Call `cue(rules, decision)` immediately after
+   adjudication. For the initial score use Decision{Call::GameStarted}.
+   Signal game/match point for the player who can win on the next rally.
+   Towel cues are optional opportunities during play, not forced pauses.
+   Based on [ITTF 3.4.1 and 3.4.4](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=55).
+   GCC ASan/UBSan, Emscripten 4.0.10 in Node and a separate Wasm fixture in
+   headless Chromium passed 1,259,746 checks each. A seeded independent
+   score oracle tracked 1,024 matches across best-of 1, 3, 5 and 7, 64,310
+   points, 30,521 changes of server, 6,805 game points, 2,004 match points
+   and 1,169 deuce calls. Native CMake and npm run release passed. Chromium
+   displayed the baseline status and loaded the release Wasm at 240 Hz.
+   The app does not yet route inputs to gameplay. Next, verify department
+   match state survives rollback and seek during active service and deuce.

@@ -1,3 +1,4 @@
+#include "match/umpire.hpp"
 #include "match/toss.hpp"
 #include "match/studio.hpp"
 #include <initializer_list>
@@ -359,7 +360,87 @@ void contactBatch() {
     CHECK(!fresh.live() && state.score[1] == 1);
 }
 
+void calls() {
+    unsigned count = 0, points = 0, changes = 0, gamePoints = 0, matchPoints = 0;
+    unsigned deuce = 0, towel = 0;
+    std::uint32_t seed = 1234567;
+    auto coin = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return (seed >> 31) ? left : right;
+    };
+    for (unsigned best : {1u, 3u, 5u, 7u}) {
+        for (int repeat = 0; repeat < 256; ++repeat) {
+            const auto first = coin();
+            auto near = coin();
+            Fixture f({best, first, near});
+            unsigned games[2]{};
+            for (unsigned game = 0; game < best; ++game) {
+                const auto opener = game % 2 ? other(first) : first;
+                const auto opening = cue(f.rules, {Call::GameStarted});
+                CHECK(opening.first == opener && opening.signalServer == opener);
+                CHECK(!opening.towelBreak);
+                unsigned score[2]{};
+                bool switched = false;
+                for (unsigned i = 0; ; ++i) {
+                    const auto before = f.server();
+                    CHECK(before == ((i < 20 ? i / 2 : i) % 2 ? other(opener) : opener));
+                    if (i % 9 == 0) {
+                        const auto let = f.land(true);
+                        const auto replay = cue(f.rules, let);
+                        CHECK(replay.raiseHand && !replay.towelBreak && replay.first == before);
+                    }
+                    const auto winner = coin();
+                    const int w = int(winner), l = 1 - w;
+                    ++score[w];
+                    ++points;
+                    const auto result = f.point(winner);
+                    const auto call = cue(f.rules, result);
+                    if (game + 1 == best && !switched && score[w] == 5) {
+                        near = other(near);
+                        switched = true;
+                        CHECK(result.changedEnds);
+                    } else CHECK(!result.changedEnds);
+                    CHECK(f.rules.score().nearEnd == near);
+                    if (score[w] >= 11 && score[w] >= score[l] + 2) {
+                        ++games[w];
+                        CHECK(result.gameWon && result.matchWon == (games[w] * 2 > best));
+                        CHECK(call.first == winner && call.firstPoints == score[w]);
+                        CHECK(call.secondPoints == score[l] && call.gamePoint == Player::None);
+                        CHECK(call.signalServer == Player::None && !call.towelBreak);
+                        break;
+                    }
+                    CHECK(!result.gameWon && call.first == f.server());
+                    CHECK(call.firstPoints == score[int(f.server())]);
+                    CHECK(call.secondPoints == score[1 - int(f.server())]);
+                    CHECK(call.signalServer == (f.server() == before ? Player::None : f.server()));
+                    CHECK(call.towelBreak == (result.changedEnds || (i + 1) % 6 == 0));
+                    CHECK(call.levelAtDeuce == (i >= 19 && score[0] == score[1]));
+                    for (int p = 0; p < 2; ++p) {
+                        bool couldWin = score[p] + 1 >= 11 && score[p] + 1 >= score[1-p] + 2;
+                        CHECK((call.gamePoint == Player(p)) == couldWin);
+                        CHECK((call.matchPoint == Player(p)) == (couldWin && (games[p]+1)*2 > best));
+                    }
+                    changes += call.signalServer != Player::None;
+                    gamePoints += call.gamePoint != Player::None;
+                    matchPoints += call.matchPoint != Player::None;
+                    deuce += call.levelAtDeuce;
+                    towel += call.towelBreak;
+                }
+                if (games[0]*2 > best || games[1]*2 > best) break;
+                near = other(near);
+                CHECK(f.send(A::NextGame).accepted());
+            }
+            CHECK(f.rules.phase() == Phase::Complete);
+            ++count;
+        }
+    }
+    std::printf("%u matches, %u points, %u service changes, %u game points, "
+                "%u match points, %u deuce calls, %u towel breaks\n",
+                count, points, changes, gamePoints, matchPoints, deuce, towel);
+}
+
 int main() {
+    calls();
     contactBatch();
     tossTracking();
     expedite();
