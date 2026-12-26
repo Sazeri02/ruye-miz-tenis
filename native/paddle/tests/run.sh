@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../.."
 mkdir -p build/paddle
 flags=(-Wall -Wextra -Werror -std=c++17 -O2 -ffp-contract=off -Inative native/paddle/src/paddle.cpp)
 suites=(contact crossing translation rim rotation stability flight grazing recoil brush reference orientation angles tie handle band turning_grip overlap bounds normal torque counters rest brush_return turn_return tilted)
-if [[ -f native/ball/flight.hpp ]]; then suites+=(ball_adapter pinch); fi
+if [[ -f native/ball/flight.hpp ]]; then suites+=(ball_adapter pinch support_shifted); fi
 for suite in "${suites[@]}"; do
     source_file="native/paddle/tests/$suite.cpp"
     output="build/paddle/$suite"

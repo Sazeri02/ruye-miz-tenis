@@ -603,3 +603,11 @@ After two halvings the solver may settle within 50 µm. These tolerances
 are numerical settings, not measured deformations. All 28,800 paths
 completed on each target with at most 12 events. Browser serve 177 led
 to point 701. Next, test balls moving beyond the previous net plane.
+
+### Support cycle 4 · Release above tape
+
+An infinite support plane applied 128 false constraints to balls moving
+above the tape. Require the previous surface point still to be within
+the sphere's contact envelope. Zero false constraints or suppressed
+returns on all 128 cases. No failures in the full pinch suite. Browser
+serve 161 led to point 685. Next, check separation from the support.

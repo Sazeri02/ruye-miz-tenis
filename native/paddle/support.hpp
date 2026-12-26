@@ -18,8 +18,15 @@ class Support {
     static constexpr double tolerance = 1e-6;
     static constexpr double collapse = 5e-5;
     bool opposed(const Contact& hit, double limit) const {
-        return hit.hit && dot(normal_,hit.normal)<0 &&
-               dot(normal_,hit.outgoing.position)-dot(normal_,centre_)<=limit;
+        if (!hit.hit || dot(normal_,hit.normal)>=0) return false;
+        // A previous support plane extends beyond the net tape. Only
+        // sustain pressure if the ball still covers its witness point.
+        constexpr double r = .020;
+        const auto p = hit.outgoing.position;
+        const Vec3 d{p.x-centre_.x+r*normal_.x,
+                     p.y-centre_.y+r*normal_.y,
+                     p.z-centre_.z+r*normal_.z};
+        return dot(d,d)<=(r+limit)*(r+limit);
     }
 public:
     void observe(Vec3 centre, Vec3 normal) {
@@ -46,7 +53,7 @@ public:
         shrinking_ = player==previous_ && gap<previousGap_*.5 ? shrinking_+1 : 0;
         previous_=player;
         previousGap_=gap;
-        if (gap>(shrinking_>=2 ? collapse : tolerance)) return false;
+        if (!opposed(hit,shrinking_>=2 ? collapse : tolerance)) return false;
         pinned_=player;
         const auto project = [this](Vec3 v, double d) {
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};
