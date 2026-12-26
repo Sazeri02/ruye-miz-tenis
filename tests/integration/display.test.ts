@@ -76,3 +76,40 @@ test('a paused still settles after the last renderer sample or a single fallback
       .toBe(accumulated === 0 || accumulated === 8)
   }
 })
+
+test('CSS-only size changes wake a still once and never resize from the observer', () => {
+  const sizes: number[] = []
+  const canvas = { clientWidth: 640, clientHeight: 360, dataset: {} }
+  const ctx = { canvas, camera: new PerspectiveCamera() } as unknown as StudioContext
+  const resize = (_: number, height: number) => { sizes.push(height) }
+  const screen = display(ctx, [{ resize }], { resize })
+  let notify!: () => void
+  const stop = vi.fn()
+  vi.stubGlobal('devicePixelRatio', 1)
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { notify = callback }
+    observe(target: unknown) { expect(target).toBe(canvas) }
+    disconnect = stop
+  })
+  try {
+    const controller = new AbortController()
+    screen.observe(controller.signal)
+    screen.resize()
+    notify()
+    expect(screen.invalidated).toBe(false)
+    canvas.clientHeight = 320
+    notify()
+    expect(screen.invalidated).toBe(true)
+    canvas.clientHeight = 300
+    notify()
+    expect(sizes).toEqual([360])
+    screen.resize()
+    notify()
+    expect(screen.invalidated).toBe(false)
+    expect(sizes).toEqual([360, 300])
+    controller.abort()
+    expect(stop).toHaveBeenCalledOnce()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

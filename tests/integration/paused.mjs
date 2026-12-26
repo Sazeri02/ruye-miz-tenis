@@ -55,6 +55,27 @@ try {
   assert.ok(baseline.extra <= 1)
   assert.equal(await page.locator('canvas').getAttribute('data-tick'), baseline.tick)
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'pause.png' })
+  // A browser toolbar can resize the dynamic viewport without changing
+  // window.innerWidth or dispatching a window resize. Exercise CSS only.
+  const resized = await page.locator('canvas').evaluate(async canvas => {
+    const measure = () => [canvas.clientWidth, canvas.clientHeight, canvas.width, canvas.height]
+    const before = measure()
+    const initial = window.draws
+    canvas.style.height = '300px'
+    for (let i = 0; i < 16; ++i) await window.next()
+    const after = measure()
+    canvas.style.height = '100dvh'
+    return { before, after, frames: window.draws - initial, tick: canvas.dataset.tick }
+  })
+  console.log(resized)
+  assert.equal(resized.tick, baseline.tick)
+  assert.equal(resized.frames, 1)
+  const [width, height, w, h] = resized.after
+  assert.ok(Math.abs(w * height - h * width) <= Math.max(width, height))
+  await page.waitForFunction(() => {
+    const c = document.querySelector('canvas')
+    return Math.abs(c.width * 360 - c.height * 640) <= 640
+  })
   await page.evaluate(() => window.press(15))
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'How to play')
   await page.evaluate(() => window.press(14))

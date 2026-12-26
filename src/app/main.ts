@@ -146,6 +146,7 @@ async function boot() {
         report(error)
       }
     }
+    screen.observe(controller.signal)
     window.addEventListener('resize', screen.invalidate, options)
     document.addEventListener('visibilitychange', resume, options)
     canvas.addEventListener('webglcontextlost', e => {
