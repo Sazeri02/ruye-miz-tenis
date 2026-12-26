@@ -41,11 +41,13 @@ export function createMatchReview(previous: readonly { played: number, wins: num
   let played = 0
   let winsTotal = 0
   let complete = false
+  let wonMatch = false
 
   function observe(event: StudioEvent) {
     if (complete || (event.kind === 'point' && lastPointTick === event.tick)) return
     if (event.kind === 'match') {
       complete = true
+      wonMatch = event.side === 0
       return
     }
     const outcome = observer.observe(event)
@@ -83,6 +85,13 @@ export function createMatchReview(previous: readonly { played: number, wins: num
       played: history.reduce((sum, item) => sum + item.played, played),
       wins: history.reduce((sum, item) => sum + item.wins, winsTotal),
     } : null
+    // A win on game count can coexist with a deficit on point count. Require
+    // both the official result and this match's points to support the change.
+    const candidate = difficultySample
+      ? recommend(level, difficultySample.wins, difficultySample.played) : null
+    const sign = wonMatch ? 1 : -1
+    const supported = candidate && sign * (2 * winsTotal - played) > 0 &&
+      sign * (difficulties.indexOf(candidate) - difficulties.indexOf(level)) > 0
     const wins = points.filter(p => p.won).length
     const misses = points.filter(p => p.missed).length
     const returns = points.reduce((sum, p) => sum + p.returns, 0)
@@ -107,8 +116,7 @@ export function createMatchReview(previous: readonly { played: number, wins: num
       returns, misses, shortFeeds, practice, complete,
       fullMatch: { played, wins: winsTotal },
       difficultySample,
-      suggestedDifficulty: difficultySample
-        ? recommend(level, difficultySample.wins, difficultySample.played) : null,
+      suggestedDifficulty: supported ? candidate : null,
     }
   }
   return { observe, read, forRematch, finished: () => complete }

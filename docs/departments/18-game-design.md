@@ -316,3 +316,13 @@ breaks the series. 70 tests and build passed. On the same 72 native traces
 with `--rematch`, 22 of 48 unequal matches prompted a change, up from ten,
 with no reversed suggestions and none on equal levels. Next, test what
 happens when a player turns a losing run around.
+
+## Difficulty calibration 3 · Respect a turnaround
+
+Two new traces exposed advice to lower difficulty immediately after a win.
+Require agreement from the pooled sample, the latest official winner and
+the latest point margin. In a 12/60, 12/60, 36/60 sequence the third
+match no longer suggests club. All 72 tests and the build passed.
+The native series now gives 21 changes across 48 unequal matches, zero
+reversed and zero among 24 equal matches. Next, measure false alarms over
+repeated rematches and check whether advice recurs too often.

@@ -196,3 +196,29 @@ test('a rewound rematch retains only completed samples and excludes an abandoned
   expect(read().difficultySample).toEqual({ matches: 2, played: 100, wins: 60 })
   expect(read().suggestedDifficulty).toBeNull()
 })
+
+test('history cannot override a turnaround in the current match', () => {
+  const { send, read } = match()
+  function finish(wins: number, winner: Side) {
+    send('serve', 0)
+    for (let i = 0; i < 60; i++) send('point', i < wins ? 0 : 1)
+    send('match', winner)
+    return read().suggestedDifficulty
+  }
+  expect(finish(12, 1)).toBe('club')
+  expect(finish(12, 1)).toBe('club')
+  expect(finish(36, 0)).toBeNull()
+  expect(finish(45, 0)).toBeNull()
+  expect(finish(45, 0)).toBe('elite')
+})
+
+test('a match won despite conceding more points cannot recommend lowering difficulty', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 60; i++) send('point', i < 14 ? 0 : 1)
+  send('match', 1)
+  send('serve', 0)
+  // Three 11–9 wins and two 0–11 losses give a 33–49 point deficit.
+  for (let i = 0; i < 82; i++) send('point', i < 33 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+})
