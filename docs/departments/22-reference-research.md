@@ -619,3 +619,11 @@ Candidate 616ac6f plus 5e761b6 landed 984 interior and 970 full-stick
 returns. Full-stick failures ranged from 11 to 50 ms hold. Five tests
 passed. Next, validate the distinction between wrong-side bounces,
 overshoots and lateral misses on the paired sample.
+
+## Analog test 06 · Separate floor and net contacts
+
+Observed the exact WASM packets on either side of a descending crossing
+of ball-centre height 0.78 m. All 2,048 traces were unchanged when the
+observer was enabled. Of 38 clean floor misses, 32 were already beyond
+the end line and six crossed within the tick. Twelve analog and service
+tests pass. Next, resolve the six ambiguous lines with native substeps.

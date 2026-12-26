@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inputs, mapper, pad, validation } from './analog.mjs'
+import { descent, inputs, mapper, pad, validation } from './analog.mjs'
 import { report, threshold } from './signs.mjs'
 
 test('synthetic pad is constrained to one stick and one active trigger', () => {
@@ -72,4 +72,18 @@ test('off-grid pairs vary radius only and stay within controller bounds', () => 
     assert.ok(Math.abs(a.x * b.y - a.y * b.x) < 1e-12)
     assert.ok(Math.abs(Math.hypot(a.x, a.y) - a.radius) < 1e-12)
   }
+})
+
+test('descending plane check requires free motion after receiver contact', () => {
+  const packet = (x,y,z) => [...Array(9), x,y,z]
+  const a = packet(.1,.79,1.35), b = packet(.11,.77,1.39)
+  const hit = {kind: 'paddle', side: 1, tick: 340}
+  const result = descent(400,a,b,[hit])
+  assert.ok(Math.abs(result.x - .105) < 1e-12 && Math.abs(result.z - 1.37) < 1e-12)
+  assert.equal(descent(400,b,a,[hit]), undefined)
+  assert.equal(descent(340,a,b,[hit]), undefined)
+  for (const kind of ['net','table','floor']) {
+    assert.equal(descent(400,a,b,[hit,{kind}]), undefined)
+  }
+  assert.equal(descent(400,a,b,[{...hit,side: 0}]), undefined)
 })

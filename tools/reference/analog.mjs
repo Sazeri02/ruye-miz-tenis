@@ -82,6 +82,18 @@ export function* validation() {
   }
 }
 
+// Bound the descending centre crossing using two consecutive free-flight
+// packets. Do not interpolate across a net, blade or table impulse.
+export function descent(tick, before, after, events) {
+  const prior = events.at(-1)
+  if (prior?.kind !== 'paddle' || prior.side !== 1 || prior.tick >= tick) return
+  const height = .76 + .02
+  if (!(before[10] >= height && after[10] < height)) return
+  const mix = (before[10] - height) / (before[10] - after[10])
+  const at = i => before[i] + mix * (after[i] - before[i])
+  return {tick, x: at(9), z: at(11), from: [before[9], before[11]], to: [after[9], after[11]]}
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const timed = process.argv[2] === '--timed'
   const pressure = process.argv[2] === '--pressure'
@@ -97,8 +109,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const command = map(raw)
     for (const seed of seeds) {
       const at = timed || validate ? Math.floor((120 + raw.hold) * 240 / 1000) + 1 : 29
-      const point = run(wasm, seed, command, at)
-      console.log(JSON.stringify({raw, at, ...point}))
+      let crossing
+      const observe = (...args) => { crossing ??= descent(...args) }
+      const point = run(wasm, seed, command, at, validate ? observe : undefined)
+      console.log(JSON.stringify({raw, at, ...point, crossing}))
     }
   }
 }

@@ -118,3 +118,19 @@ described only the first grid. The test reuses 16 deterministic seeds
 and clusters near short serves. Avoid treating each row as a separate
 player, inferring probabilities of success or fitting a new preset
 from the validation sample.
+
+## Check the first surface before diagnosing a miss
+
+In the candidate validation set, all 38 interior returns to the floor
+had no intervening contact. The one full-stick floor miss touched the
+net first. Of 55 own-side bounces, 29 followed a net contact. Every
+successful return hit the opposite half before touching the net.
+
+The validation sampler saves a `crossing` when the ball centre descends
+past 0.78 m in a free-flight tick following the receiving hit. It includes
+the two X/Z samples surrounding that height, plus a straight interpolation.
+It stops at any subsequent contact. All 38 interior floor misses were
+inside the sidelines on both samples. For 32, both Z samples were
+beyond the end line. The other six straddled the line. The interpolated
+excess ranged from 3.55 to 161.06 mm with median 51.31 mm. Check
+subtick motion on the six ambiguous cases before labeling every shot.
