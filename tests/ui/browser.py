@@ -147,5 +147,49 @@ with sync_playwright() as api:
     players = table.get_by_role('rowheader')
     assert players.all_text_contents() == ['Alexandria Nakashimura','سمیرا رضایی']
     assert all(cell.evaluate('el => el.scrollWidth <= el.clientWidth') for cell in players.all())
+    press('Escape')
+    page.evaluate('fixture.rally(0,1,[7,10,11,14]);fixture.game([10,12]);fixture.game([11,7])')
+    press('Escape')
+    page.get_by_role('button', name='Match stats').click()
+    assert page.locator('.tt-result-row strong').all_text_contents() == ['12–10','11–7']
+    assert page.locator('.tt-result-row bdi').all_text_contents() == ['سمیرا رضایی','Alexandria Nakashimura']
+    assert page.locator('.tt-longest').text_content().endswith('4 shots')
+    assert page.locator('.tt-kicker').text_content() == '1 point recorded'
+    assert page.locator('.tt-breakdown tbody td').all_text_contents() == [
+        '0','1','0/1','—','40 km/h','50 km/h']
+    assert page.locator('.tt-breakdown tbody th').all_text_contents() == [
+        'Points won','Won on serve','Fastest shot']
+    press('Escape')
+    press('Escape')
+    page.evaluate('for(let i=0; i<5; i++) fixture.game([11,i])')
+    press('Escape')
+    page.get_by_role('button', name='Match stats').click()
+    for title in ['Games 1–3 of 7','Games 4–6 of 7','Game 7 of 7']:
+        assert page.locator('.tt-games-report h3').text_content() == title
+        assert dialog.evaluate('el=>el.scrollWidth===el.clientWidth && el.scrollHeight===el.clientHeight')
+        page.locator('.tt-actions button').last.click()
+    assert page.locator('.tt-games-report h3').text_content() == 'Games 1–3 of 7'
+    press('Escape')
+    press('Escape')
+    # The final drive can share a render frame with match completion.
+    page.evaluate('''() => {
+        const buttons = Array.from({length:16}, () => ({pressed:false}))
+        navigator.getGamepads = () => [{id:'Final',index:0,connected:true,mapping:'standard',axes:[],buttons}]
+        fixture.paint()
+        buttons[0].pressed = true
+        Object.assign(fixture.state,{phase:'match',games:[4,3]})
+        fixture.paint()
+        fixture.paint()
+    }''')
+    assert page.locator(':focus').text_content() == 'Match stats'
+    assert 'restart' not in page.evaluate('fixture.calls')
+    page.evaluate('''() => {
+        const button = navigator.getGamepads()[0].buttons[0]
+        button.pressed = false
+        fixture.paint()
+        button.pressed = true
+        fixture.paint()
+    }''')
+    assert page.locator('h2').text_content() == 'Match stats'
     assert not errors, errors
     browser.close()

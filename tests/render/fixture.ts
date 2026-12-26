@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
 import { createModule, framingFov, measureCourt, readRenderStats, type RenderTier } from '../../src/render';
 import { broadside } from './broadside';
@@ -17,16 +17,19 @@ const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.g
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
 const stack = createModule(ctx, {
+  targetMiB: query.has('limited') ? 14 : undefined,
   tier: query.has('render') ? undefined : tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
 });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
 const isBroadside = query.get('shot') === 'broadside';
 const modules: StudioModule[] = [];
-const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting,characters}/index.ts');
+const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{materials,arena,lighting,characters}/index.ts');
+let calibrationKey: ReturnType<typeof makeCourt>['key'] | undefined;
 async function setup() {
   if (query.has('studio')) {
     const requested = ['arena', 'lighting'];
+    if (siblings['../../src/materials/index.ts']) requested.unshift('materials');
     if (isBroadside && siblings['../../src/characters/index.ts']) requested.push('characters');
     for (const name of requested) {
       const load = siblings['../../src/' + name + '/index.ts'];
@@ -35,7 +38,22 @@ async function setup() {
     }
     return makeBall(scene);
   }
-  return makeCourt(scene).ball;
+  const court = makeCourt(scene);
+  if (query.has('signed')) {
+    // Fault injection. One floor fragment reproduces the negative channel
+    // values observed at a grazing angle in the integrated half-float buffer.
+    renderer.toneMapping = NeutralToneMapping;
+    court.floor.material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+        if (all(equal(ivec2(gl_FragCoord.xy), ivec2(70, 50)))) {
+          gl_FragColor.rgb = vec3(-1.41, -.67, -.41);
+        }
+        #include <tonemapping_fragment>
+      `);
+    };
+  }
+  calibrationKey = court.key;
+  return court.ball;
 }
 
 const corners: Vector3[] = [];
@@ -52,8 +70,10 @@ const pose: Snapshot = {
   tick: 0, phase: 'ready', score: [0, 0], games: [0, 0], server: 0,
   players: [player(2.08), player(-2.08)], ball: { position: ball.position, velocity: zero, spin: zero },
 };
+// Match host ordering. Venue calibration follows creation of the render module.
+if (query.has('rig')) renderer.toneMappingExposure = .9;
 const calibration = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type];
-stack.configure({ resolutionScale: 1 });
+stack.configure({ resolutionScale: query.has('adaptive') ? .8 : 1 });
 function draw() {
   stack.resize(innerWidth, innerHeight, devicePixelRatio);
   for (const module of modules) {
@@ -66,6 +86,15 @@ function draw() {
   if (still) {
     for (let i = 0; i < 8; ++i) stack.present('calibration');
   } else stack.present();
+  if (query.has('reuse')) {
+    const trace = [stack.stats().calls];
+    for (const changes of [{}, { exposureEV: .5 }, { glare: .03 }, { glare: 0 }, { glare: .045, exposureEV: 0 }, {}]) {
+      stack.configure(changes);
+      stack.present('calibration');
+      trace.push(stack.stats().calls);
+    }
+    canvas.dataset.reuse = JSON.stringify(trace);
+  }
   const p = ball.position.clone().project(camera);
   const extent = Math.max(...corners.flatMap(point => {
     const q = point.clone().project(camera);
@@ -124,4 +153,53 @@ if (query.has('switch')) {
   }
   draw();
   canvas.dataset.trace = JSON.stringify(trace);
+}
+
+// Match the host's frame order. A paused tick may repeat. A live tick may also
+// repeat between physics steps, so it must never implicitly reuse the image.
+if (query.has('pause')) {
+  const trace: ReturnType<typeof stack.stats>[] = [];
+  function submit(paused: boolean, dt: number) {
+    canvas.dataset.paused = String(paused);
+    stack.frame?.(pose, dt, 0);
+    stack.present();
+    trace.push(stack.stats());
+  }
+  submit(false, 0);
+  submit(true, .01);
+  for (let i = 0; i < 9; i++) submit(true, 0);
+  pose.tick++;
+  submit(true, 0);
+  submit(false, 0);
+  canvas.dataset.trace = JSON.stringify(trace);
+}
+
+if (query.has('limited')) {
+  canvas.dataset.paused = 'true';
+  stack.frame?.(pose, 0, 0);
+  stack.present();
+  const first = stack.stats();
+  stack.present();
+  canvas.dataset.limited = JSON.stringify([first, stack.stats()]);
+}
+
+// Match the venue hook which synchronizes its casting light with the map.
+if (query.has('relight') && calibrationKey) {
+  const trace: number[] = [];
+  function sample() {
+    stack.present('calibration');
+    trace.push(stack.stats().accumulated);
+  }
+  sample();
+  stack.configure({ shadows: false });
+  calibrationKey.castShadow = false;
+  sample();
+  scene.environmentIntensity = .8;
+  sample();
+  camera.layers.enable(2);
+  sample();
+  stack.invalidateStill();
+  sample();
+  for (let i = 1; i < 8; ++i) sample();
+  canvas.dataset.relight = JSON.stringify(trace);
 }

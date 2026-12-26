@@ -210,3 +210,173 @@ node build/match/test.cjs
     early return, separation from expedite and the 14,399/14,400 boundary.
     The four integrated contests retained identical results. Next, inspect
     phase and interval semantics with the latest integrated replay build.
+
+## Bounded replay intervals
+
+1. On release packets from architecture 48e0af8, engine 879b147, ball
+   f211bfe, paddle ee23263, biomechanics eafbaf2, AI 89c5e1c, controls
+   29147e0 and UI 7c222e5, reviewing the three most recent points revealed
+   519 expired opening serves with available scoring frames and 135 fully
+   expired points. Added `match/review.hpp`. Pass a completed Replay,
+   history.oldest() and the current tick to clip(). A missing result means
+   the decision cannot be played. A partial result starts at the oldest
+   retained tick. Skip markers for which contains() is false.
+   With the above peers, native and Wasm window.cpp reproduced 1,338
+   complete, 519 partial and 135 expired clips over 680 points. Every
+   available decision produced exactly one point for the expected player.
+   Both standalone suites passed 1,300,588 checks including inclusive and
+   overflow bounds. Next, avoid including the preceding point's call when
+   an editor requests several seconds of pre-roll.
+
+2. A three-second lead included the previous point in 664 of 680 clips
+   from the same 16 release matches. isolatedClip() now accepts previous
+   and next rally records and keeps their scoring frames outside the cut.
+   Invalid or reversed neighbours are rejected. Integrated GCC and Wasm
+   each dropped previous-award overlaps from 664 to zero without dropping
+   any requested scoring frame. Both standalone suites passed 1,300,611
+   checks. Next, provide a bounded index for recent rally neighbours that
+   cannot retain abandoned outcomes after a replay rollback.
+
+3. A plain list of rally summaries can retain abandoned scores when the
+   engine restores an earlier checkpoint. Added RecentRallies<N>, an
+   optional fixed-size index separate from engine state. Record each
+   terminal Replay, rewind to the restored tick before corrections and
+   clear on a new match. Age zero is newest. Both suites passed 1,322,289
+   checks including 1,000 insertions with a four-entry buffer, restoration,
+   an alternative winner for the abandoned ID and invalid seeds and gaps.
+   Integrated replay retained the same 680 points and zero call overlaps.
+   Next, bound pre-roll when the previous record has already been evicted.
+
+4. A one-entry index admitted the preceding score as soon as the record
+   was evicted. Preserve one cut boundary across wrap, and suppress unknown
+   lead-in when attaching mid-match. A fresh first rally can still request
+   full lead-in. Native sanitizer and Wasm passed 1,322,299 checks. In
+   both integrated runs, a one-entry index handled 664 evictions without
+   exposing the previous call. Next, let a broadcast reader choose a
+   bounded finishing sequence for long points using real strike markers.
+
+5. Of 1,857 available replay segments, 879 exceeded a two-second budget.
+   finishClip() prioritizes the point decision, then retained last-stroke
+   approach, then available aftermath. Budgets count inclusive 240 Hz
+   samples. All 1,857 cuts fit 480 samples and preserved their scoring
+   frames. 1,731 included a last strike. Native and Wasm logs matched.
+   The standalone oracle passed 1,326,151 checks including one-frame cuts,
+   missed toss, reversed bounds and 960 budgets. Next, validate release
+   build and Vitest against the merged baseline and rerun on the combined
+   app as the live engine becomes available.
+
+   Run the optional integrated fixture after the engine with
+   `engine/replay.hpp`, ball, paddle and AI have been installed:
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/window.cpp native/*/src/*.cpp -o build/match/window
+   build/match/window
+   ```
+
+6. On merged base cf14115 with engine e7eff58 and AI 84634f1 the 637-point
+   run yielded 1,747 playable segments. 155 lacked a retained blade strike.
+   Preserve the last table and net times in the decision record. focus()
+   prefers a blade hit, falls back to a recorded net or table event, and
+   returns empty when no real contact is available or the cut has one frame.
+   Native and Wasm traces agreed on 1,619 markers including 27 fallbacks.
+   Verified each against its replayed event kind. All 1,619 passed the actual
+   broadcast 2d26989 planReplay impact-time check. For the remaining 128,
+   omit a contact edit. No camera hook or UI playback was installed.
+   Use the window command above with -DTT_MATCH_EXPORT_CUTS and pipe its
+   output to `node native/match/tests/camera.mjs` with broadcast and Vite
+   present. GCC and Wasm passed 1,326,162 standalone checks. The integrated
+   release with characters b2f6355 and animation 98148d9 passed all 156 tests
+   using QA_RELEASE=1, and two keyboard serves advanced the score to 0–2.
+   Next, test whether marker selection can retain meaningful ending contacts
+   during unusually long rallies and whether recorded strokes belong to the
+   served point rather than a previous retained clip.
+
+7. A stale lastStrike from pre-roll was accepted for the current rally
+   and two matches ending at the same tick could share an edit. Check
+   completed metadata and marker bounds before indexing or editing.
+   Bind each clip to the attempt, seed, decision, winner and reason.
+   Neighbour records must be adjacent attempts in the same match.
+   Native ASan/UBSan and Wasm passed 1,326,186 checks. The same 1,619
+   real event anchors still passed broadcast timing. The release-enabled
+   combined tests passed all 156 cases. Next, verify scoreboard outcomes
+   on practice sessions and the replay distinction between a failed feed
+   and a missed return.
+
+## Practice adjudication
+
+1. The first 700 real ball trajectories gave 152 valid feeds and 548
+   missed feeds. Every miss was recorded as a trainee win. Distinguish
+   a failed feed before the first legal bounce from a missed return
+   afterward. RetryFeed with reason BadFeed resets without a score or
+   umpire point. Store mode on replay records and cuts. Native and Wasm
+   now give zero false wins over the same 700 attempts, preserving 152
+   valid feeds. The standalone suite passed 1,326,205 checks on each
+   target. Reproduce with the following command. Next, retain measured
+   serve and return landings for target assessment.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/feeds.cpp native/match/src/studio.cpp native/ball/src/ball.cpp -o build/match/feeds
+   build/match/feeds
+   ```
+
+2. Drill outcomes did not retain where the ball landed. Added compact
+   optional millimetre coordinates for the opening service/feed and first
+   proper return. The raw adapter records both. Typed callers can pass
+   placementAt(centre) to TopBounce. Always use fixed court coordinates
+   after any camera transformation. Positive rightMm is the striker's
+   right, depthMm is distance from the net. Project rim contacts onto
+   the playing surface. Both builds reported 0.49839 mm maximum per-axis
+   error across the 152 legal feeds with zero false wins. The standalone
+   suite passed 1,326,221 checks. Next, evaluate a called target without
+   crediting an unmeasured landing or a replayed serve.
+
+3. A session could tell that a serve landed, but could not distinguish
+   accuracy from legality. Added `match/practice.hpp` with assess(replay,
+   target). Evaluate the serve or trainee's first legal return. A later
+   rally loss does not erase the measured return. Treat an unknown landing
+   as unmeasured. Repeat lets and bad feeds without awarding credit.
+   The mirrored paddle and ball sweep produced 42 target hits and 79 misses
+   at each end with a 125 mm radius, measured on 242 actual trajectories.
+   Both builds passed 1,326,272 checks, including exact radius, one mm
+   outside, unmeasured serve and retry cases. Next, aggregate drills while
+   preserving retries and streaks across repeated UI frames.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/serves.cpp native/{match/src/studio,ball/src/ball,paddle/src/paddle}.cpp -o build/match/serves
+   build/match/serves
+   ```
+
+4. Repeated presentation polling could count the same attempt every
+   frame. PracticeLog now accepts a contiguous sequence of resolved
+   attempts from one session. Retries and unknown measurements do not
+   change an accuracy streak. Track lateral and depth bias in integer
+   millimetres over measured shots. Save the log with the checkpoint.
+   GCC and Wasm passed 1,326,671 checks, rejected 60 repeat submissions
+   for each of six outcomes and restored an alternative fifth attempt.
+   The physical sweep counted all 242 distinct serves once with zero
+   accumulated lateral bias at either end. Next, verify a target locked at
+   launch against complete engine-generated service traces.
+
+5. Setting a target only after impact permitted retroactive changes.
+   Use PracticeLog::arm(rules, target) before launch. The first valid
+   choice stays locked until record(rules.lastRally()) accepts a matching
+   decision. Invalid attempts cannot displace a pending target.
+   The integrated practice_live.cpp fixture observed the actual physical
+   events from four matches with engine e7eff58 and AI 84634f1. All 132
+   serves retained their targets despite attempted retargeting at contact.
+   Both native and Wasm measured 132 placements, 126 on target. This is a
+   scripted calibration result, not an estimate of human success rates.
+   The independent practice sessions left all competition scores alone.
+   The release with the visual peers listed above passed all 156 tests,
+   keyboard scoring and engine replay. QA probed 13 headers. Both standalone
+   suites passed 1,326,684 checks. Next, inspect noisy duplicate contacts
+   in actual drill traces and verify target stability under checkpoint seeks.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/practice_live.cpp native/*/src/*.cpp -o build/match/practice-live
+   build/match/practice-live
+   ```
+
+The practice API is native and opt-in. The app shell needs to select a
+practice mode and supply targets before players can access it through UI.

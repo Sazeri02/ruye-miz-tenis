@@ -1,0 +1,326 @@
+# 14 · Garment motion
+
+The presentation module exports `createModule(ctx)` through `src/cloth/index.ts`.
+Run its frame hook after the rig is posed. Set `mesh.userData.cloth` to
+`'jersey'`, `'sleeve'` or `'shorts'` on an independently animated Y-up mesh.
+For direct ownership, use `bindGarment(mesh, kind)` and call `update(dt)` in
+seconds, `reset()` on replay cuts and `dispose()` at teardown. Choose one
+binding method. The simulation never writes engine state.
+
+The authored mesh includes gravity in its rest pose. Acceleration of the
+world transform, including angular changes about a parent joint, drives
+a damped local Verlet simulation. The upper attachment stays fixed. A
+per-particle normal constraint stands in for the body under the cloth.
+It assumes the garment fits and does not model self-contact or arm-to-torso
+contact. The mesh must use fixed positive scale. Tunings are design values.
+No footage measurements were available for calibration.
+
+## Iteration record
+
+Run `npm test -- tests/cloth` and `npm run build`. The fixture in
+`tests/cloth/fixture.ts` mounts a minimal shoulder and torso rig. Browser
+inspections use the Vite root and load that fixture in Chromium with WebGL2,
+a hemisphere light and two directional lights. Timings are measured CPU
+updates on this host, excluding rendering. The initial app only displays
+its revision and tick rate, so these are isolated integration checks.
+
+1. No garment response in baseline 103eb86. Added welded mesh constraints,
+   motion sampling, rendering updates, recovery, cleanup and fixture. Build and
+   five tests passed. Over 480 browser frames the shirt reached 27.05 mm against
+   a 33 mm limit. Left-front and right-rear views revealed a smooth tube with
+   barely visible bias folds and a detached looking open sleeve. Next, exercise
+   an anatomical silhouette and more localized compression folds.
+
+2. The low-contrast planar shading in 3612d7e obscured the drape. Replaced
+   uniform ripples with asymmetric waist and underarm ridges on a normalized
+   ellipse. Added a denser contoured test torso with both arms. Five tests and
+   build passed. Two Chromium views now show diagonal gathering near the waist
+   and an open shoulder gap on the fixture. Peak travel was 27.58 mm.
+   Median update time for 1,900 particles was 2.7 ms during a parallel build.
+   Next, reduce the cost of the dense mesh and measure separately.
+
+3. On an isolated rerun 06f7653 took 1.7 ms median and 4.1 ms p95 to
+   update one dense test rig. Cached edge mass factors, skipped pinned
+   particles and replaced per-frame geometry normal reconstruction with
+   direct accumulation on the welded topology. Same 480-frame Chromium
+   run measured 0.9 ms median and 2.5 ms p95 with 27.58 mm peak travel.
+   Front and rear views retained the folds and shoulder gap. Normals
+   agreed with Three above 0.99999 dot away from UV seams. Six tests and
+   build passed. Next, drive the character team's skinned mesh directly.
+
+4. The character team's jersey contains the sleeves and uses skinning, so
+   root-only motion on 74d9545 missed stroke forces. Added named skinned
+   jersey/shorts discovery and weight-blended acceleration from bone transforms.
+   The vertex buffers stay in bind space and the GPU applies the original skin.
+   Build and seven tests passed. In a separate checkout with characters
+   0d5c320, Chromium rendered the posed 23,792-triangle athlete front and rear
+   with 11.75 mm peak sleeve travel, 0.6 ms median CPU and 1.1 ms p95 for one
+   player over 300 measured frames. The rear hem visibly intersects the
+   waistband. Next, fit the outer layer to clear overlapping apparel.
+
+5. The shorts pierced the back trim on 8bb5e57. Fitted the jersey against
+   tangent planes derived from the matching skinned waistband. Eight tests
+   and build passed. The overlapping cylinder stress test maintained a gap
+   above 2.9 mm over 120 lateral frames. Rear trim appeared continuous in
+   Chromium with characters 426303d. In an isolated combined run with
+   animation 931d7eb and characters 426303d, the two athletes rendered
+   through their frame hooks at 47,584 triangles. Front contact and rear
+   follow-through views showed no visible rear trim tear. Jersey travel
+   reached the 33 mm cap. The pair cost 2.0 ms median and 4.6 ms p95 CPU
+   in this software-rendered run. Next, improve response near the tether limit
+   and budget for lower-powered devices.
+
+## Integration details
+
+Skinned jersey and shorts named like the character module are also detected
+without tags. The waistband proxy requires a common parent, skeleton and
+bind matrix, with the hip centre on the local Y axis. This is a bind-space
+approximation. It cannot guarantee clearance during arbitrary blends or
+leg crossings. Dispose cloth before the character resources. Simulation
+uses a 120 Hz timestep for close and medium garments, 60 Hz for distant
+garments. Work is capped at 1/30 s per render. Only close-ups on screens
+at least 768 CSS pixels wide use two projection passes. The CPU figures above are fixture
+observations, not portable frame budgets. No external assets were used.
+
+6. At 240 Hz, a velocity change on the first display frame of a cloth step
+   was discarded on a4d3e2b. Moving the pulse by one display frame changed
+   a hem vertex by 1.386 mm. Integrated accelerations by the time they
+   occupy in each step. The residual was below 0.5 µm. Build and nine tests
+   passed. A local assembly with architecture f2385f6, characters 1d1e3e7
+   and animation 931d7eb passed the release build with Emscripten 4.0.10
+   and the entry check at desktop tick 176 and portrait tick 448. Both
+   WebGL2 views showed uninterrupted rear trim. The back panel still reads
+   mostly flat from the court camera. Next, improve dynamic crease definition.
+   This assembly used the architecture calibration fixture for engine state.
+
+7. On 4b53ee9 a held lean relaxed back to the neutral crease pattern. Added
+   compression and twist from chest orientation relative to the hips.
+   Deformation is constrained in bind space before refreshing face normals.
+   In the 0.45 radian bend test the front developed 3–7 mm folds while the
+   back changed less than 0.01 mm. Changing heading after settling altered
+   coordinates by less than 1 µm. Build and ten tests passed. Chromium with
+   characters 2dd204b and animation c2619b3 showed subtle oblique gathering
+   at contact, a still-smooth rear panel and continuous trim. For the pair,
+   1.7 ms median and 4.6 ms p95 CPU. Next, reduce the work for distant kits.
+
+8. The pair cost up to 4.6 ms p95 on e66f558. Added camera-distance tiers
+   by projected garment span, hysteresis and velocity conversion on timestep
+   changes. Under the fixed court lens the instrumented pair measured 1.4 ms
+   median and 3.9 ms p95 in Chromium. The stress case at 144 Hz kept frame
+   jumps under 5 mm while switching tiers. Build and eleven tests passed.
+   A separate composite of studio runtime sources including architecture
+   cd4afab, engine cb1ad35, animation a5204f8 and characters 5da6e9e built
+   the full WebAssembly engine. The app entry showed both athletes in
+   intact kits at 960 × 540 (tick 176) and 390 × 844 (tick 448). This
+   does not measure physical mobile performance. Next, address retarget
+   latency and rapid sequences with forward lean and lateral recovery.
+
+9. On eecfbfc the character adapter sampled its final pose only during
+   traversal, leaving garment forces a frame behind. Updated each athlete
+   root before reading the joints, and reset on tick rewind. A 4 mm root
+   impulse now moves the hem in the same frame. Pause and restart checks
+   preserve and clear displacement respectively. For a timing stress case,
+   a studio-reviewed 25 fps excerpt showed four apparent alternate strokes
+   about 0.4–0.7 s apart. The frame spacing is 40 ms and some contacts were
+   obscured. Used approximate windows with synthetic lean, turn and lateral
+   inputs. At 25, 60 and 144 Hz the hem moved over 8 mm, stayed within
+   33.01 mm and recovered to within 1 mm after the sequence. Fifteen tests
+   and build passed. With characters 5da6e9e and animation a5204f8, front
+   and rear Chromium views showed continuous shoulder trim at the third
+   stroke and its follow-through. Next, guard against the residual 33 mm
+   travel saturation under strong direction changes.
+
+10. In a 183-frame paired browser exercise on ef8c7f0, 439 jersey
+    vertex samples reached 32.95 mm and one vertex moved 26.68 mm in
+    a frame. Replaced the abrupt tether with a smooth transition above
+    72% travel and limited relative particle speed. Same exercise now had
+    zero samples at 32.95 mm, 28.11 mm peak displacement and 13.92 mm
+    peak frame difference including pose creases. Front and rear views
+    retained a continuous hem. The full and distant stress cases both kept
+    unskinned motion below 13.01 mm per 60 Hz frame. Seventeen tests and
+    build passed. Next, make the multi-angle checks reproducible without
+    requiring the full game build.
+
+11. The isolated rendering checks on 90dab2b required an external harness
+    and exposed the top of the diagnostic sleeves. Added a repeatable
+    inspection route and closed the shoulder cap. Build and 17 tests
+    passed, including pole normals. At 520 × 580 in Chromium the standalone
+    diagnostic rig reached 22.88 mm peak and had no shoulder opening at
+    frame 98. With characters b70cae8 and animation f85db34, front, side
+    and rear views reached 27.72 mm. A narrow skin-coloured line was visible
+    on the front of a shorts leg. Next, investigate thigh separation.
+
+### Inspect in Vite
+
+Start `npm run dev`. Open `/tests/cloth/?angle=30&frame=98` for the
+third exchange and `/tests/cloth/?angle=164&frame=105` for follow-through.
+Omit `frame` to play, set `rate` to change the sampling frequency, or add
+`&fixture` for the small independent rig. The Vite fixture loads the studio
+characters and animation when available. The measurement at the bottom
+reports maximum jersey vertex movement in bind space since frame zero.
+It excludes the rigid pose applied by skinning.
+
+12. A 160-frame stress sweep of the right thigh on 67f8731 found 125
+    shorts samples inside an elliptical proxy of the skin between heights
+    0.682 and 0.800 m. Recovered weighted thigh cross sections at bind time
+    and constrained the shorts to outward tangent planes. The same sweep
+    found zero negative samples and a minimum 4.22 mm proxy gap. A separate
+    deliberately tight leg fixture stayed above 2.9 mm. Build and eighteen
+    tests passed. At 520 × 580 the three athlete views retained the garment
+    silhouette. A fine vertical line in the 30° view remained. A ray at
+    pixel (221,480) hit shorts about 21 mm before skin, so that line cannot
+    be attributed to thigh penetration from this evidence. Next, compare
+    rasterization settings and inspect cuff clearance with the latest skin.
+
+The thigh approximation reads the character module's `skin` mesh and
+`leftUpperLeg` / `rightUpperLeg` weight groups. It assumes horizontal
+rings in bind space. Incompatible templates retain fit-normal limits.
+
+13. In a controlled 160-frame upper arm swing on 7155963, 48 samples
+    from the outside of the right sleeve fell inside the skinned biceps
+    approximation, with a minimum gap of −0.77 mm. Extended the fitted
+    tangent planes along the arm slope, with a distinct allowance for
+    the turned-in cuff. The first pass lost contact at the lowest ring
+    of the slanted cylinder test. Continuing the local slope at that
+    boundary fixed the regression. The character sweep now showed zero
+    exterior intrusions and a 2.59 mm minimum proxy gap. Nineteen tests
+    and build passed. Chromium with characters f4901b0 and animation
+    04511f6 showed continuous cuff trim at 30°, 67° and 164°. The earlier
+    shorts line appeared only with multisampling enabled in the isolated
+    software renderer at the tested angle. No app renderer changes.
+    Next, audit the folded cuff and seam vertices on compact-detail kits.
+
+14. Four stationary garments marked their position buffers dirty 240
+    times in the first 60 updates. Start at equilibrium, preserve tick
+    phase during sleep and rebuild the fit only when the held pose
+    changes. The same Chromium two-player check now records zero such
+    revisions and about 2.84 mm peak jersey motion on the first 4 mm
+    lateral input. The 30° view stayed fitted at frame 0, moved at
+    frame 4 and the 164° view kept the rear hem attached at frame 105.
+    Twenty department tests and build passed. The preceding c8d7fb2
+    composite also passed 27 tests, WASM release and desktop/portrait
+    entry checks. Next, repeat fit checks with the latest character rig.
+
+15. A new face orientation audit on characters b2f6355 found 32
+    jersey and 24 shorts triangles facing more than 90° away from
+    their source normals at rest. Local wrinkle depth now fades to
+    zero on the smallest trim edges. Both counts fell to zero. A
+    160-frame stress run still found 2,929 jersey and 3,895 shorts
+    face-frame reversals at full detail. The arm sweep maintained
+    4.29 mm proxy clearance. Front and rear Chromium views on
+    animation 98148d9 showed thinner, even piping at the arm openings.
+    The build and 21 tests passed. Next, constrain differential
+    motion across narrow sewn bands during strokes.
+
+16. The narrow piping changed direction independently of its neighbours
+    during rapid reversals. Grouped short runs of 2–8 vertices, preserving
+    their fitted cross-section while satisfying the tightest contact and
+    travel limits. Across the same 160-frame run the jersey had no flips
+    relative to either source or fit. Shorts had two relative to source
+    and 179 relative to fit, mostly at the turned-in return. Front and
+    back views retained continuous trim. The upper-arm sweep maintained
+    4.21 mm minimum exterior clearance. Twenty-three tests and build
+    passed. Next, resolve the inner return without thickening the hem.
+
+17. Detected open hems from the welded triangle boundary and coupled
+    each inward return to its nearest directly connected band within
+    23 mm. The same 160-frame stress run now has zero face reversals
+    relative to source and fit, with no faces shrinking below 10% of
+    their initial area, for both garments at match/full, match/distant
+    and compact/reduced. These are bind-space measurements before GPU
+    skinning. The front and rear Chromium views retain continuous trim
+    with 10.63 mm peak sleeve displacement. Exterior clearance stayed
+    above 4.0 mm in the isolated arm run. Build and 23 tests passed.
+    Next, make the orientation audit reproducible with moving peers.
+
+18. Added an optional CPU-skinned face audit to the actual Vite
+    inspection page. With characters and animation available, open
+    `/tests/cloth/?audit&angle=164&frame=180` at 960 × 540 and read
+    `canvas.dataset.audit`. Both reference and moved geometry receive
+    the same bone transforms. A reversed face has a negative normal
+    dot product. A collapsed face falls below 10% of the original
+    posed area. This diagnostic adds CPU work only to the test page.
+    On b2f6355 and 98148d9 the inspection found 28 jersey reversals
+    in 460,464 triangle samples and one shorts reversal in 234,576.
+    The 30° and 164° views showed continuous piping but did not resolve
+    all subpixel folds. Twenty-four tests and build passed. Next,
+    constrain the two affected triangles on the jersey bottom edge
+    and check the blended thigh-to-hip transition.
+
+19. Both jersey faces in the posed audit shared the curved bottom hem.
+    Increased the trim run threshold from 5 to 8 mm only for edges
+    that join an open boundary to an interior row. In the same 181
+    frames all 28 jersey reversals and the single area collapse were
+    eliminated. Minimum posed jersey area rose from 8.59% to 20.51%
+    of the unmodified mesh. The 30° front and 164° rear views retained
+    a free-moving lower edge, with 26.81 mm peak jersey displacement.
+    The three bind-space stress configurations still had zero reversals.
+    Build and 25 tests passed. One posed shorts reversal remains.
+
+20. Tapered extra relief and travel over the blended hip attachment.
+    The unblended lower leg still swings independently. Rigid single
+    hip bindings retain free lower edges. The posed 181-frame check
+    now shows zero reversals and no collapses across 695,040 triangle
+    samples, minimum area ratios 0.205 jersey and 0.127 shorts. The
+    same front and back views showed clean upper leg panels through
+    the crouch. All 27 tests and build passed. The eecdf19 local
+    composite with updated peers b2f6355 and 98148d9 passed 31 tests
+    and release. The entry check exceeded 12 seconds twice. With a
+    90-second diagnostic limit both screen sizes rendered and pause
+    and restart passed at ticks 608 and 135. No repository timeout
+    was changed. Next, repeat mobile posed checks at several rates.
+
+## Physical knit spacing
+
+21. The local composite on cloth 491050e and architecture 1d85306
+    passed release and the unmodified desktop/portrait entry check.
+    Startup took 12,443 ms and 3,653 ms with software rendering.
+    On characters 72cdf5e and materials b5eae94, front and rear
+    close-ups revealed enlarged yarn loops at the waist. The mean
+    course pitch across each torso row interval varied from 0.109 to
+    5.601 mm. Fitting V coordinates to mean physical panel distance
+    set those interval averages to 2.000 mm in both mesh densities.
+    This pitch is authored. No thread size can be inferred from the
+    studio sample. At 17° and 164° the waist now has finer detail.
+    Twenty-nine tests and build passed. Sleeve columns still averaged
+    only 1.398 mm compared with 2.625 mm on the torso. Next, align
+    horizontal pitch without introducing a phase jump at the seam.
+
+22. Selected an integer number of horizontal texture repeats using
+    median panel circumference. On match-detail rows 4 through 10,
+    the sleeve/torso mean column width difference fell from 1.227
+    to 0.296 mm. Compact detail had a 0.179 mm difference. The
+    17°/164° views showed more distinct sleeve loops and continuous
+    piping. Build and 30 tests passed. Elliptic torso columns still
+    ranged from 1.936 to 3.137 mm. Next, account for arc length
+    without shearing the cloth across thin rows.
+
+23. Weighted horizontal coordinates by arc length aggregated across
+    each column. This keeps courses aligned down the entire seam.
+    Match-detail torso column widths on rows 4–10 now range from
+    2.165 to 2.778 mm, with a coefficient of variation of 5.0%
+    versus 12.1%. The sleeve improved from 8.9% to 8.3%. Both
+    close-up views retained the same trim and fold shapes. No
+    posed face reversals in either run. Build and 31 tests passed.
+    Next, distinguish open panels and intentional nonuniform UVs
+    from the studio's regular closed lofts.
+
+24. The first mapping pass recognized some open and custom panels.
+    Required coincident seam vertices, uniformly authored source
+    coordinates, and a matching fan before adjusting cap wedges.
+    Added regression cases for open panels, custom U and custom V.
+    The 17° and 164° Chromium views retained knit detail and showed
+    no posed face reversals. All 34 tests and build passed. Next,
+    reproduce the textured inspection with an optional materials
+    module through the checked-in test page.
+
+25. Added optional live studio materials and a tight camera to the
+    Vite inspection page. With characters, animation and materials
+    installed, open `/tests/cloth/?knit&audit&angle=17&frame=98`.
+    For a sleeve profile use angle 76 at frame 30, and for the back
+    use angle 164 at frame 105. The page reports the bound texture
+    in `canvas.dataset.knit`. At 960 × 540 all three views reported
+    `textile/albedo`, with continuous cuff trim, 26.81 mm peak jersey
+    motion and no reversals or collapses. The standalone checkout
+    reported an untextured test garment. Build and 34 tests passed.
+    Next, check oblique court views during dynamic resolution changes.

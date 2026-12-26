@@ -43,7 +43,7 @@ describe('court cues', () => {
         const players = [{ position: { ...position, x: tick / 80 } }, { position }]
         court.step({ ...state, tick, players } as Snapshot, sound => events.push(sound))
       }
-      expect(events.length).toBe(4)
+      expect(events.length).toBe(6)
       expect(events.every(s => s.cue === 'shoe')).toBe(true)
     }
   })
@@ -167,4 +167,36 @@ it('keeps the simulation cadence at 25 fps and sheds stale lookahead at higher r
   const fast = pacedContacts(25, 120)
   expect(fast.recoveredDelay).toBeLessThan(0.016)
   expect(fast.spacingError).toBeLessThan(0.006)
+})
+
+it('preserves a four-stroke phase sequence across 240 possible presentation offsets', () => {
+  // Approximate visual midpoints reported by reference research, used only
+  // as stress spacing. They do not establish recorded impact times.
+  for (const fps of [25, 30, 60, 120]) {
+    let maxError = 0
+    let maxDelay = 0
+    for (let offset = 0; offset < 240; offset++) {
+      const clock = new EventClock()
+      const ticks = [0.52, 1.20, 1.62, 2.10].map(t => Math.round(t * 240) + offset)
+      const scheduled: number[] = []
+      for (let frame = 0; frame < 4 * fps; frame++) {
+        const now = frame / fps
+        const tick = Math.floor(now * 240)
+        const next = ticks[scheduled.length]
+        if (next <= tick) {
+          const start = clock.at(next, now)
+          scheduled.push(start)
+          maxDelay = Math.max(maxDelay, start - now)
+        }
+        clock.frame(tick, now)
+      }
+      for (let i = 1; i < ticks.length; i++) {
+        const delta = scheduled[i] - scheduled[i - 1]
+        const intended = (ticks[i] - ticks[i - 1]) / 240
+        maxError = Math.max(maxError, Math.abs(delta - intended))
+      }
+    }
+    expect(maxError).toBeLessThan(0.002)
+    expect(maxDelay).toBeLessThan(0.048)
+  }
 })

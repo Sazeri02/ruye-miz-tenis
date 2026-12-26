@@ -1,4 +1,4 @@
-import { stampCoverage } from './ball';
+import { stampDistance } from './ball';
 import {
   DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, RGBAFormat, SRGBColorSpace,
 } from 'three';
@@ -87,7 +87,9 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
   const color = new Uint8Array(width * size * 4);
-  const relief = kind === 'eye' ? null : new Uint8Array(width * size * 2);
+  const slopes = kind === 'skin' && size >= 128;
+  const channels = slopes ? 4 : 2;
+  const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
@@ -167,8 +169,19 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
         case 'ball': {
           const lat = Math.PI * (v - 0.5);
           const seam = 1 - ramp(0, 0.014, Math.abs(lat));
-          const ink = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 0 :
-            stampCoverage(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat), Math.PI / size);
+          const distance = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 1 :
+            stampDistance(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat));
+          const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
+          // The ball is opaque. Encode signed distance (±0.03 radii) in the
+          // otherwise unused linear alpha channel for subtexel edge recovery.
+          if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
+          else if (x < 64 && y < 64) {
+            // The medium globe has fewer than one texel across a stroke.
+            // Pack a magnified cap in alpha for the macro shader instead.
+            const px = ((x + 0.5) / 64 - 0.5) * 0.60;
+            const py = ((y + 0.5) / 64 - 0.5) * 0.60;
+            color[i + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
+          }
           value = 252 + 5 * grain - 6 * seam - 194 * ink;
           warmth = -7 * ink;
           height = 0.61 * grain + 0.16 * seam;
@@ -180,11 +193,28 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
       color[i + 1] = byte(value);
       color[i + 2] = byte(value - warmth);
       // Three samples red for height and green for perceptual roughness.
-      relief[i / 2] = byte(255 * (height + 0.5));
-      relief[i / 2 + 1] = byte(255 * rough);
+      const offset = (y * width + x) * channels;
+      relief[offset] = byte(255 * (height + 0.5));
+      relief[offset + 1] = byte(255 * rough);
+    }
+  }
+  if (slopes && relief) {
+    // Store wrapped central height differences in BA. Unlike a derivative
+    // across screen quads, the same skin point keeps the same normal in motion.
+    for (let y = 0; y < size; y++) {
+      if (y % 16 === 0) yield;
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        const left = 4 * (y * width + (x + width - 1) % width);
+        const right = 4 * (y * width + (x + 1) % width);
+        const down = 4 * (((y + size - 1) % size) * width + x);
+        const up = 4 * (((y + 1) % size) * width + x);
+        relief[i + 2] = byte(127.5 + (relief[right] - relief[left]) * 0.5);
+        relief[i + 3] = byte(127.5 + (relief[up] - relief[down]) * 0.5);
+      }
     }
   }
   const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
   map.colorSpace = SRGBColorSpace;
-  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, RGFormat) };
+  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, slopes ? RGBAFormat : RGFormat) };
 }

@@ -1,0 +1,35 @@
+// Run from the project root after npm run wasm.
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 4185 } })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', e => { if (e.type() === 'error') errors.push(e.text()) })
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForFunction(() => Number(document.querySelector('canvas[data-tick]')?.dataset.tick) > 0,
+    undefined, { timeout: 60000 })
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion })
+    const results = await page.evaluate(async () => {
+      const { tracking } = await import('/tests/vfx/tracking.ts')
+      const { broadside } = await import('/tests/vfx/broadside.ts')
+      const { screen } = await import('/tests/vfx/screen.ts')
+      const { tableFraction, changed, lostCore } = broadside()
+      return { tableFraction, changed, lostCore, shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
+    })
+    console.log(reducedMotion, results)
+  }
+  if (errors.length) throw new Error(errors.join('\n'))
+} finally {
+  await browser?.close()
+  await server.close()
+}

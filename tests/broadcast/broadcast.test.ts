@@ -1,0 +1,538 @@
+import { initialScore } from '../../src/broadcast/score'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { describe, expect, it } from 'vitest'
+import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
+import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
+
+const zero = { x: 0, y: 0, z: 0 }
+function state(tick: number, phase: Snapshot['phase'] = 'rally'): Snapshot {
+  const player = (z: number) => ({
+    position: { ...zero, z }, paddle: zero, rotation: { ...zero, w: 1 },
+  })
+  return {
+    tick, phase, players: [player(1.9), player(-1.9)], server: 0, score: [0, 0], games: [0, 0],
+    ball: { position: { ...zero, y: 1, z: tick / HZ - 2 }, velocity: zero, spin: zero },
+  }
+}
+const event: StudioEvent = { tick: HZ, kind: 'point', position: { ...zero, y: 1, z: -1 }, side: 1, speed: 8 }
+
+describe('studio entry', () => {
+  it('holds on the landing, cuts to the winner, and clears on the first ready frame', () => {
+    const camera = new PerspectiveCamera()
+    const live = createModule({ camera } as StudioContext)
+    live.resize(1280, 720)
+    live.frame(state(0))
+    const initial = camera.matrixWorld.clone()
+    live.event(event)
+    live.frame(state(HZ + 47, 'point'))
+    expect(camera.matrixWorld.equals(initial)).toBe(true)
+    live.frame(state(HZ + 48, 'point'))
+    expect(live.shot).toBe('reaction')
+    const winner = new Vector3(0, 1.44, -1.9).project(camera)
+    expect(winner.x).toBeGreaterThan(0.1)
+    expect(winner.x).toBeLessThan(0.25)
+    expect(Math.abs(winner.y)).toBeLessThan(0.05)
+    live.frame(state(2 * HZ, 'ready'))
+    expect(camera.matrixWorld.equals(initial)).toBe(true)
+    live.setView('player')
+    live.resize(0, 0)
+    live.frame(state(3 * HZ))
+    expect(live.shot).toBe('player')
+    expect(camera.aspect).toBeCloseTo(16 / 9)
+  })
+  it.each([9/19.5, 9/16, 1, 4/3, 16/9, 21/9, 32/9])('keeps both ends safe at aspect %f', aspect => {
+    for (const side of [1, -1] as const) {
+      const camera = new BroadcastRig(side).frame({ shot: 'wide' }, aspect)
+      for (const x of [-1.8, 1.8]) for (const z of [-2.65, 2.65]) for (const y of [0, 2.05]) {
+        const p = new Vector3(x, y, z).project(camera)
+        expect(Math.abs(p.x)).toBeLessThanOrEqual(0.90001)
+        expect(p.y).toBeGreaterThanOrEqual(-0.88001)
+        expect(p.y).toBeLessThanOrEqual(0.84001)
+        expect(Math.abs(p.z)).toBeLessThan(1)
+      }
+    }
+  })
+})
+
+describe('time-shifted coverage', () => {
+  it('copies reused memory, wraps, replaces duplicates and resets after a rewind', () => {
+    const history = new ReplayBuffer(3, (s: { x: number }) => ({ ...s }))
+    const data = { x: 0 }
+    for (let i = 0; i < 6; i++) history.record(i, Object.assign(data, { x: i }))
+    history.record(5, { x: 8 })
+    expect(history.size).toBe(3)
+    expect(history.sample(4.125)).toEqual({ before: { x: 4 }, after: { x: 8 }, mix: 0.125, sourceTime: 4.125 })
+    expect(history.sample(-1)?.sourceTime).toBe(3)
+    history.record(0, data)
+    expect(history.size).toBe(1)
+    expect(history.sample(8)?.mix).toBe(0)
+    history.clear()
+    expect(history.sample(0)).toBeUndefined()
+  })
+  it('samples a complete edit with a centred impact and no time regression', () => {
+    const history = new ReplayBuffer<Snapshot>(600, structuredClone)
+    for (let i = 0; i <= 2 * HZ; i++) history.record(i / HZ, state(i))
+    const clip = createReplay(history, { ...event, kind: 'paddle' })!
+    const rig = new BroadcastRig()
+    const shots = new Set()
+    let previous = 0
+    for (let i = 0; i <= 500; i++) {
+      const sample = clip.frame(clip.duration * i / 500)
+      expect(sample.sourceTime).toBeGreaterThanOrEqual(previous)
+      expect(sample.ball.z).toBeCloseTo(sample.sourceTime - 2)
+      previous = sample.sourceTime
+      shots.add(sample.cue.shot)
+    }
+    expect([...shots]).toEqual(['approach', 'contact', 'follow'])
+    const hit = clip.frame(clip.impactTime)
+    const screen = new Vector3().copy(hit.ball).project(rig.frame(hit.cue, 16 / 9))
+    expect(screen.x).toBeCloseTo(0)
+    expect(screen.y).toBeCloseTo(0)
+    expect(clip.frame(99).done).toBe(true)
+  })
+  it('trims to available pre/post roll and rejects out-of-range impacts', () => {
+    for (const impact of [1, 1.01, 1.05]) {
+      const edit = planReplay(1, impact, 1.05)
+      expect(edit.at(-1).sourceTime).toBe(1)
+      expect(edit.at(edit.impactTime).sourceTime).toBeCloseTo(impact)
+      expect(edit.at(edit.duration).sourceTime).toBe(1.05)
+    }
+    expect(() => planReplay(0, 3, 2)).toThrow()
+  })
+})
+
+it('leaves the projected net tape above the near head on both ends', () => {
+  for (const side of [1, -1] as const) {
+    const camera = new BroadcastRig(side).frame({ shot: 'wide' }, 16 / 9)
+    const crown = new Vector3(0, 1.82, 1.86 * side).project(camera)
+    const tape = new Vector3(0, 0.9125, 0).project(camera)
+    expect(tape.y - crown.y).toBeGreaterThan(0.035)
+    const centreLine = new Vector3(0, 0.76, 1.37 * side).project(camera)
+    const edge = new Vector3(0.7625 * side, 0.76, 1.37 * side).project(camera)
+    expect(edge.x - centreLine.x).toBeGreaterThan(0.16)
+  }
+})
+
+it('protects deep recoveries then eases back without breathing on normal returns', () => {
+  const camera = new PerspectiveCamera()
+  const live = createModule({ camera } as StudioContext)
+  live.resize(768, 432)
+  live.setView('court')
+  live.frame(state(0))
+  const normal = camera.fov
+  const deep = state(48)
+  deep.players[0].position = { x: -2.35, y: 0, z: 3.9 }
+  live.frame(deep)
+  const expanded = camera.fov
+  expect(expanded).toBeGreaterThan(normal)
+  const foot = new Vector3(-2.81, 0, 4.12).project(camera)
+  expect(foot.y).toBeGreaterThanOrEqual(-0.88001)
+  expect(foot.x).toBeGreaterThanOrEqual(-0.90001)
+  live.frame(state(52))
+  expect(camera.fov).toBeLessThan(expanded)
+  expect(camera.fov).toBeGreaterThan(expanded - 0.5)
+  live.frame(state(8 * HZ))
+  expect(camera.fov).toBeCloseTo(normal, 3)
+  live.frame(state(0))
+  expect(camera.fov).toBe(normal)
+  for (let i = 1; i < 200; i++) {
+    const rally = state(i)
+    rally.ball.position.x = Math.sin(i / 30)
+    live.frame(rally)
+    expect(camera.fov).toBe(normal)
+  }
+})
+
+it('smooths shoulder following in simulation time and reserves the strike zone', () => {
+  function track(hz: number) {
+    const rig = new BroadcastRig()
+    rig.frame({ shot: 'player', player: { ...zero, z: 2 } }, 16 / 9)
+    for (let i = 0; i < hz / 2; ++i) {
+      rig.frame({ shot: 'player', player: { x: 1, y: 0, z: 2 }, dt: 1 / hz }, 16 / 9)
+    }
+    return rig.camera.position.x
+  }
+  expect(track(30)).toBeCloseTo(track(120), 9)
+  for (const aspect of [0.5, 16 / 9]) for (const x of [-2.35, 0, 2.35]) {
+    const player = { x, y: 0, z: 3.9 }
+    const camera = new BroadcastRig().frame({ shot: 'player', player }, aspect)
+    for (const offset of [-0.56, 0.56]) {
+      const strike = new Vector3(x + offset, 0.86, 4.1).project(camera)
+      expect(Math.abs(strike.x)).toBeLessThanOrEqual(0.90001)
+      expect(strike.y).toBeGreaterThanOrEqual(-0.88001)
+    }
+  }
+})
+
+it('keeps the ball and impact in a scrub-stable contact shot during fast returns', () => {
+  for (const aspect of [0.5, 16 / 9, 21 / 9]) {
+    const rig = new BroadcastRig()
+    const impact = { x: 0.41, y: 1.02, z: 1.83 }
+    for (const step of [-15, 18, 0, -9, 5, -2, 0]) {
+      const relativeTime = step / 100
+      const ball = { x: 0.41 + relativeTime, y: 1.02, z: 1.83 - Math.abs(relativeTime) * 14 }
+      const camera = rig.frame({ shot: 'contact', impact, relativeTime, ball }, aspect)
+      for (const point of [impact, ball]) {
+        const ndc = new Vector3().copy(point).project(camera)
+        expect(Math.abs(ndc.x)).toBeLessThan(0.9)
+        expect(Math.abs(ndc.y)).toBeLessThan(0.84)
+        if (!step) expect(Math.hypot(ndc.x, ndc.y)).toBeLessThan(1e-6)
+      }
+    }
+  }
+})
+
+it('provides inward look room and grows the winner in frame while preserving headroom', () => {
+  const rig = new BroadcastRig()
+  for (const z of [-2, 2]) {
+    const player = { x: 0, y: 0, z }
+    const heights = [0, 2.5].map(elapsed => {
+      const camera = rig.frame({ shot: 'reaction', player, elapsed }, 16 / 9)
+      const crown = new Vector3(0, 1.88, z).project(camera)
+      const waist = new Vector3(0, 1, z).project(camera)
+      expect(crown.y).toBeLessThan(0.84)
+      expect(crown.x * Math.sign(z)).toBeLessThan(-0.1)
+      return crown.y - waist.y
+    })
+    expect(heights[1] / heights[0]).toBeGreaterThan(1.07)
+  }
+})
+
+it('cancels a pending cut if play restarts before the hold ends', () => {
+  const live = createModule({ camera: new PerspectiveCamera() } as StudioContext)
+  live.event(event)
+  live.frame(state(HZ + 40, 'point'))
+  live.frame(state(HZ + 41, 'ready'))
+  live.frame(state(2 * HZ))
+  expect(live.shot).toBe('wide')
+})
+
+it('frames the serving lane without an angle change on release', () => {
+  const camera = new PerspectiveCamera()
+  const module = createModule({ camera } as StudioContext)
+  module.resize(960, 540)
+  module.setView('court')
+  const ready = state(0, 'ready')
+  ready.players[0].position.z = 1.92
+  ready.players[1].position.z = -1.92
+  ready.ball.position = { x: -0.16, y: 1.02, z: 1.54 }
+  module.frame(ready)
+  const eye = camera.matrixWorld.clone()
+  const lens = camera.projectionMatrix.clone()
+  const a = new Vector3(-0.7625, 0.76, 1.37).project(camera)
+  const b = new Vector3(0.7625, 0.76, 1.37).project(camera)
+  expect((b.x - a.x) / 2).toBeGreaterThan(0.16)
+  const crown = new Vector3(0, 1.82, 1.86).project(camera)
+  const net = new Vector3(0, 0.9125, 0).project(camera)
+  expect(net.y - crown.y).toBeGreaterThan(0.035)
+  for (const tick of [1, 24, 48, 96]) {
+    module.frame({ ...ready, tick, phase: 'rally' })
+    expect(camera.matrixWorld.equals(eye)).toBe(true)
+    expect(camera.projectionMatrix.equals(lens)).toBe(true)
+  }
+})
+
+describe('integrated TV composition', () => {
+  it('matches the measured sideline composition at widescreen aspect', () => {
+    const camera = new PerspectiveCamera()
+    const live = createModule({ camera } as StudioContext)
+    live.resize(640, 360)
+    live.frame(state(1, 'ready'))
+    expect(live.shot).toBe('sideline')
+    const top = new Vector3(-0.7625, 0.76, 0).project(camera)
+    const bottom = new Vector3(0.7625, 0.76, 0).project(camera)
+    const left = new Vector3(0.7625, 0.76, 1.37).project(camera)
+    const right = new Vector3(0.7625, 0.76, -1.37).project(camera)
+    expect((right.x - left.x) / 2).toBeCloseTo(0.315, 3)
+    expect(Math.abs(right.y - left.y) * 180).toBeLessThan(4.1)
+    expect((1 - top.y) / 2).toBeCloseTo(0.53)
+    expect((1 - bottom.y) / 2).toBeCloseTo(0.67)
+    const head = new Vector3(0, 1.65, 1.92).project(camera)
+    const foot = new Vector3(0, 0, 1.92).project(camera)
+    const height = (head.y - foot.y) / 2
+    expect(height).toBeGreaterThan(0.25)
+    expect(height).toBeLessThan(0.30)
+    live.resize(390, 844)
+    live.frame(state(2))
+    expect(live.shot).toBe('wide')
+  })
+  it.each(['broadcast', 'player', 'court', 'unknown'])('chooses %s from the host canvas location', camera => {
+    const canvas = { ownerDocument: { defaultView: { location: { search: '?camera=' + camera } } } }
+    const module = createModule({ camera: new PerspectiveCamera(), canvas } as StudioContext)
+    module.resize(1280, 720)
+    module.frame(state(0))
+    expect(module.shot).toBe(camera === 'player' ? 'player' : camera === 'court' ? 'wide' : 'sideline')
+  })
+})
+
+it('keeps the left shoe above the score strip during a diagonal sideline retreat', () => {
+  const liveState = state(0)
+  const rig = new BroadcastRig()
+  for (let i = 0; i <= 60; i++) {
+    const foot = liveState.players[0].position
+    foot.x = 2.55 * i / 60
+    foot.z = 1.92 + 1.48 * i / 60
+    const camera = rig.frame({ shot: 'sideline', subjects: liveState.players, dt: 1 / 60 }, 16 / 9)
+    const shoe = new Vector3(foot.x + 0.46, 0, foot.z + 0.18).project(camera)
+    expect((1 - shoe.y) / 2).toBeLessThan(0.77001)
+    expect(Math.abs(shoe.x)).toBeLessThan(0.901)
+    const crown = new Vector3(0, 1.95, -1.92).project(camera)
+    expect(crown.y).toBeLessThan(0.84)
+  }
+})
+
+it('gives the receiving end headroom and separates the near toss and paddle in player view', () => {
+  const camera = new BroadcastRig().frame({
+    shot: 'player', player: { x: 0, y: 0, z: 1.92 },
+  }, 16 / 9)
+  const centre = new Vector3(-0.16, 1.02, 1.54).project(camera)
+  const paddle = new Vector3(0.31, 1, 1.57).project(camera)
+  const opponent = new Vector3(0, 1.75, -1.92).project(camera)
+  expect(paddle.x - centre.x).toBeGreaterThan(0.15)
+  expect(opponent.y).toBeLessThan(0.84)
+  expect(Math.abs(centre.x)).toBeLessThan(0.05)
+})
+
+it.each(['game', 'match'] as const)('preserves a longer hold at the end of a %s', phase => {
+  const live = createModule({ camera: new PerspectiveCamera() } as StudioContext)
+  live.resize(960, 540)
+  live.event(event)
+  live.event({ ...event, kind: phase })
+  live.frame(state(HZ + 131, phase))
+  expect(live.shot).toBe('sideline')
+  live.frame(state(HZ + 132, phase))
+  expect(live.shot).toBe('reaction')
+})
+
+it('holds an independent replay after ring wrap, replacement and match restart', () => {
+  const history = new ReplayBuffer<Snapshot>(9, structuredClone)
+  for (let tick = HZ - 10; tick <= HZ + 4; tick++) history.record(tick / HZ, state(tick))
+  const clip = createReplay(history, { ...event, kind: 'paddle' })!
+  const times = [0, clip.impactTime / 2, clip.impactTime, clip.duration]
+  const expected = times.map(clip.frame)
+  history.record((HZ + 4) / HZ, state(1234))
+  for (let tick = HZ + 5; tick <= HZ + 28; tick++) history.record(tick / HZ, state(tick))
+  expect(times.map(clip.frame)).toEqual(expected)
+  history.clear()
+  expect(times.map(clip.frame)).toEqual(expected)
+})
+
+it('pins both neighbours when the chosen time falls between captured frames', () => {
+  const history = new ReplayBuffer<number>(10, n => n)
+  for (const time of [0, 0.1, 0.6, 0.7]) history.record(time, time)
+  const clip = history.pin(0.3, 0.5)
+  history.clear()
+  expect(clip.sample(0.4)?.before).toBe(0.1)
+  expect(clip.sample(0.4)?.after).toBe(0.6)
+  expect(clip.sample(0.4)?.mix).toBeCloseTo(0.6)
+})
+
+it('does not bind the buffer as the receiver of a browser snapshot function', () => {
+  const history = new ReplayBuffer(2, function (this: void, value: number) {
+    expect(this).toBeUndefined()
+    return value
+  })
+  history.record(0, 1)
+  expect(history.sample(0)?.before).toBe(1)
+})
+
+it('holds both athlete volumes through replay approach and follow', () => {
+  const sample = state(HZ)
+  const rig = new BroadcastRig()
+  sample.players[0].position.z = 3.3
+  sample.players[1].position.z = -2.15
+  for (const shot of ['approach', 'follow'] as const) {
+    for (const aspect of [0.52, 16/9]) {
+      const camera = rig.frame({
+        shot, athletes: sample.players, ball: sample.ball.position, impact: event.position, relativeTime: 0.2,
+      }, aspect)
+      for (const player of sample.players) {
+        for (const corner of [new Vector3(0.46, 0, 0.22), new Vector3(-0.46, 2, -0.22)]) {
+          const screen = corner.add(player.position).project(camera)
+          expect(Math.abs(screen.x)).toBeLessThanOrEqual(0.90001)
+          expect(screen.y).toBeGreaterThanOrEqual(-0.88001)
+          expect(screen.y).toBeLessThanOrEqual(0.84001)
+        }
+      }
+    }
+  }
+})
+
+it('uses a tight insert with a readable 40 mm ball at contact', () => {
+  const camera = new BroadcastRig().frame({
+    shot: 'contact', impact: event.position, ball: event.position, relativeTime: 0,
+  }, 16/9)
+  const top = new Vector3().copy(event.position).add(new Vector3(0, .02, 0)).project(camera)
+  const bottom = new Vector3().copy(event.position).add(new Vector3(0, -.02, 0)).project(camera)
+  expect((top.y - bottom.y) / 2).toBeGreaterThan(0.065)
+})
+
+it.each([5.2, 6.25, 12, 17.33])('avoids a replay zoom surge at %f m/s', speed => {
+  const plan = planReplay(0, 1, 2, speed)
+  const impact = { x: 0.4, y: 1.02, z: 1.72 }
+  const rig = new BroadcastRig()
+  const angles = []
+  for (let i = -41; i <= 41; ++i) {
+    const edit = plan.at(plan.impactTime + i / 60)
+    expect(edit.shot).toBe('contact')
+    const relativeTime = edit.sourceTime - 1
+    const ball = { ...impact, z: impact.z - Math.abs(relativeTime) * speed }
+    const cue = { shot: edit.shot, ball, impact, relativeTime, halfSpan: plan.halfSpan }
+    const camera = rig.frame(cue, 16/9)
+    angles.push(camera.fov)
+    expect(Math.abs(new Vector3().copy(ball).project(camera).x)).toBeLessThan(0.9)
+  }
+  expect(Math.max(...angles) - Math.min(...angles)).toBeLessThan(0.3)
+})
+
+describe('display-only replay poses', () => {
+  it('interpolates the blade and body together and preserves shortest-path unit rotations', () => {
+    const before = state(34)
+    const after = state(35)
+    after.players[0].rotation = { x: 0, y: -Math.SQRT1_2, z: 0, w: -Math.SQRT1_2 }
+    after.players[0].position.x = 0.04
+    after.players[0].paddle = { x: 0.06, y: 0, z: 0 }
+    const pose = replayPose({ before, after, mix: 0.5, sourceTime: 34.5 / HZ })
+    expect(pose.players[0].position.x).toBeCloseTo(0.02)
+    expect(pose.players[0].paddle.x).toBeCloseTo(0.03)
+    expect(pose.players[0].rotation.y).toBeCloseTo(Math.sin(Math.PI / 8))
+    expect(pose.players[0].rotation.w).toBeCloseTo(Math.cos(Math.PI / 8))
+    pose.players[0].paddle.x = 1000
+    pose.score[0] = 20
+    expect(before.players[0].paddle.x).toBe(0)
+    expect(before.score[0]).toBe(0)
+  })
+  it('does not glide across a serve reset, packet gap or change of score', () => {
+    const before = state(34)
+    const scored = state(35)
+    scored.score[0] = 1
+    for (const after of [state(35, 'ready'), scored, state(80)]) {
+      after.ball.position.z = 50
+      expect(replayPose({ before, after, mix: 0.99, sourceTime: 0 })).toEqual(before)
+      expect(replayPose({ before, after, mix: 1, sourceTime: 0 })).toEqual(after)
+    }
+  })
+})
+
+it('resolves one distinct blade position per display frame in a fast slow-motion edit', () => {
+  const history = new ReplayBuffer<Snapshot>(2 * HZ, structuredClone)
+  for (let tick = 1; tick <= 2 * HZ; tick++) {
+    const snapshot = state(tick)
+    snapshot.players[0].paddle = { ...zero, z: (tick - HZ) * 0.01 }
+    history.record(tick / HZ, snapshot)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle', speed: 17.33 })!
+  const poses = Array.from({ length: 83 }, (_, i) => clip.frame(clip.impactTime + (i - 41) / 60))
+  expect(new Set(poses.map(p => p.before.players[0].paddle.z)).size).toBe(14)
+  expect(new Set(poses.map(p => p.state.players[0].paddle.z)).size).toBe(83)
+})
+
+it('trims the clip to one rally and rejects missing hit ticks', () => {
+  const history = new ReplayBuffer<Snapshot>(300, structuredClone)
+  for (let tick = HZ - 120; tick <= HZ + 120; ++tick) {
+    if (tick === HZ + 50) continue
+    const phase = tick === HZ - 30 ? 'ready' : 'rally'
+    const recorded = state(tick, phase)
+    if (tick > HZ + 36) recorded.score[1] = 1
+    history.record(tick / HZ, recorded)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle' })!
+  expect(clip.start).toBe((HZ - 29) / HZ)
+  expect(clip.end).toBe((HZ + 36) / HZ)
+  expect(clip.frame(clip.duration).state.score).toEqual([0, 0])
+  for (const tick of [HZ + 50, HZ - 30, HZ + 200]) {
+    expect(createReplay(history, { ...event, tick, kind: 'paddle' })).toBeUndefined()
+  }
+})
+
+it('pins exact contact on both sides of clock rounding, including the last recorded hit', () => {
+  const history = new ReplayBuffer<Snapshot>(10, structuredClone)
+  let accumulated = 0
+  for (let i = 0; i < 600 * HZ; i++) accumulated += 1 / HZ
+  expect(accumulated).toBeGreaterThan(600)
+  for (const offset of [accumulated - 600, -1e-9, 0]) {
+    history.clear()
+    for (const tick of [600 * HZ - 1, 600 * HZ, 600 * HZ + 1]) {
+      history.record(tick / HZ + offset, state(tick))
+      if (tick < 600 * HZ) continue
+      const clip = createReplay(history, { ...event, tick: 600 * HZ, kind: 'paddle' })!
+      const impact = clip.frame(clip.impactTime)
+      expect(impact.sourceTime).toBe(600 + offset)
+      expect(impact.mix).toBe(0)
+      expect(impact.state.tick).toBe(600 * HZ)
+      expect(impact.cue.shot).toBe('contact')
+    }
+  }
+})
+
+it.each([1, -1] as const)('separates the posts without moving the centre of play at end %i', end => {
+  const camera = new BroadcastRig(end).frame({ shot: 'sideline' }, 16 / 9)
+  const front = new Vector3(0.915, 0.9125, 0).project(camera)
+  const back = new Vector3(-0.915, 0.9125, 0).project(camera)
+  expect(Math.abs(front.x - back.x) * 320).toBeGreaterThan(4.8)
+  expect(Math.abs(front.x + back.x) * 160).toBeLessThan(0.25)
+})
+
+it('protects the left shoe during a retreat with larger broadcast graphics', () => {
+  const live = state(0)
+  const rig = new BroadcastRig()
+  const score = { top: 318 / 440, bottom: 0.96, right: 281 / 740 }
+  for (let i = 0; i <= 60; ++i) {
+    const foot = live.players[0].position
+    foot.x = i / 24
+    foot.z = 1.92 + i / 40
+    const camera = rig.frame({ shot: 'sideline', subjects: live.players, score, dt: 1 / 60 }, 740 / 440)
+    const shoe = new Vector3(foot.x + 0.46, 0, foot.z - 0.22).project(camera)
+    expect((1 - shoe.y) / 2).toBeLessThan(score.top - 0.0179)
+  }
+})
+
+it('starts the enlarged sideline shot within a pixel of the first measured layout', () => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const project = (score: ReturnType<typeof initialScore>) => {
+    const camera = rig.frame({ shot: 'sideline', subjects, score }, 740 / 440)
+    return new Vector3(0, 0.76, 0).project(camera).y * 220
+  }
+  const initial = project(initialScore(740, 440, 17, true))
+  const measured = project({ top: 318 / 440, bottom: 422 / 440, right: 281 / 740 })
+  expect(Math.abs(initial - measured)).toBeLessThan(1)
+  expect(project(initialScore(740, 440, 17, false))).toBe(project(undefined))
+  expect(initialScore(740, 0, 17, true)).toBeUndefined()
+})
+
+it('preserves calibrated TV height under the compact 640×360 score', () => {
+  const score = initialScore(640, 360, 12, true)
+  const camera = new BroadcastRig().frame({ shot: 'sideline', subjects: state(1).players, score }, 640 / 360)
+  expect((1 - new Vector3(0.7625, 0.76, 0).project(camera).y) * 180).toBeCloseTo(241, 0)
+})
+
+it('holds the master through footwork when the top or distant score is clear', () => {
+  for (const score of [{ top: 0.04, bottom: 0.28, right: 0.38 }, { top: 0.78, bottom: 0.96, right: 0.19 }]) {
+    const subjects = state(0).players
+    const rig = new BroadcastRig()
+    const aspect = score.top > 0.5 ? 2.4 : 16 / 9
+    const start = rig.frame({ shot: 'sideline', score, subjects }, aspect).matrixWorld.clone()
+    for (let i = 1; i <= 20; i++) {
+      subjects[0].position.x = i * 0.035
+      expect(rig.frame({ shot: 'sideline', score, subjects, dt: 1 / 60 }, aspect).matrixWorld.equals(start)).toBe(true)
+    }
+  }
+})
+
+it.each([[568, 320, 90, 215], [740, 320, 111, 287]])(
+  'retains headroom below the upper score on a %i by %i retreat', (width, height, bottom, right) => {
+    const score = { top: 12 / height, bottom: bottom / height, right: right / width }
+    const rig = new BroadcastRig()
+    const subjects = state(1).players
+    for (let i = 0; i <= 100; ++i) {
+      const part = Math.sin(Math.PI * i / 100)
+      const player = subjects[0].position
+      player.x = -2.4 * part
+      player.z = 1.9 + 2 * part
+      const camera = rig.frame({ shot: 'sideline', score, subjects, dt: 1 / 60 }, width / height)
+      const head = new Vector3(player.x - 0.46, 1.9, player.z + 0.22).project(camera)
+      expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0119)
+      expect(Math.abs(head.x)).toBeLessThan(0.901)
+    }
+  })

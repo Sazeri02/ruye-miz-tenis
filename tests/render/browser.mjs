@@ -39,11 +39,15 @@ try {
   });
   const comparisons = [];
   for (const [tier, width, height, params] of [
-    ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
+    ['medium', 960, 540, ''], ['medium', 960, 540, 'renderDpr=1.5'], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
-    ['high', 640, 360, 'shot=end&switch'],
+    ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
+    ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
+    ['high', 640, 360, 'shot=end&still&relight'],
+    ['high', 640, 360, 'signed'], ['high', 640, 360, 'signed&still'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
-    ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
+    ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
+    ['high', 640, 360, 'shot=broadside&adaptive'],
     ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
     ['high', 640, 360, 'shot=broadside&fault=incomplete-target'],
   ]) {
@@ -54,8 +58,17 @@ try {
     await canvas.waitFor({ timeout: 60000 });
     const report = JSON.parse(await canvas.getAttribute('data-report'));
     assert.equal(report.error, 0);
+    if (params.includes('renderDpr=1.5')) {
+      assert.equal(report.width, 1440);
+      assert.equal(report.height, 810);
+      assert.equal(report.targetBytes, 0);
+    }
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
+    if (params.includes('rig')) {
+      assert.equal(report.active[1], .9);
+      assert.equal(report.exposure, 1.8);
+    }
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);
     const fault = new URLSearchParams(params).get('fault');
@@ -68,7 +81,11 @@ try {
       const { width, top, bottom, ballDiameterPx } = report.court;
       assert.ok(width >= .31 && width <= .32);
       assert.ok(Math.abs(top - .53) < .005 && Math.abs(bottom - .67) < .005);
-      assert.ok(ballDiameterPx > 2.5 && ballDiameterPx < 3);
+      if (params.includes('adaptive')) {
+        assert.equal(report.width, 512);
+        assert.equal(report.height, 288);
+        assert.ok(ballDiameterPx > 2 && ballDiameterPx < 2.4);
+      } else assert.ok(ballDiameterPx > 2.5 && ballDiameterPx < 3);
     }
     if (recover) {
       const after = JSON.parse(await canvas.getAttribute('data-recovered'));
@@ -76,6 +93,18 @@ try {
       assert.equal(report.accumulated, report.hdr ? 8 : 0);
       assert.equal(after.accumulated, after.hdr ? 1 : 0);
       assert.ok(after.triangles > 1000, 'Restored draw must contain court geometry');
+    }
+    if (params.includes('pause') && report.hdr) {
+      const trace = JSON.parse(await canvas.getAttribute('data-trace'));
+      assert.deepEqual(trace.map(t => t.accumulated), [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 1, 0]);
+      assert.equal(trace[10].calls, 1);
+      assert.ok(trace[10].triangles < 10);
+      assert.equal(trace[10].targetBytes - trace[0].targetBytes, 16 * width * height);
+      assert.deepEqual(trace[12], trace[0]);
+    }
+    if (params.includes('relight') && report.hdr) {
+      const trace = JSON.parse(await canvas.getAttribute('data-relight'));
+      assert.deepEqual(trace, [8, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8]);
     }
     if (params.includes('switch')) {
       const trace = JSON.parse(await canvas.getAttribute('data-trace'));
@@ -91,6 +120,21 @@ try {
       assert.equal(direct.width, 480);
     }
     const png = await page.screenshot();
+    if (params.includes('limited') && report.hdr && report.samples === 4) {
+      const [first, next] = JSON.parse(await canvas.getAttribute('data-limited'));
+      assert.equal(first.calls, report.calls);
+      assert.equal(first.width, width);
+      assert.equal(first.targetBytes, report.targetBytes);
+      assert.equal(next.accumulated, 0);
+      assert.equal(next.calls, 1);
+      assert.equal(next.targetBytes, report.targetBytes);
+      assert.ok(png.toString('base64') === comparisons[1], 'Centred hold must match the original live image');
+    }
+    if (params.includes('reuse') && report.hdr) {
+      const trace = JSON.parse(await canvas.getAttribute('data-reuse'));
+      assert.deepEqual(trace.slice(1), [1, 4, 1, 1, 4, 1]);
+      assert.ok(png.toString('base64') === comparisons[2], 'Cached and fresh glare must be identical');
+    }
     if (params.includes('compare') && report.hdr) comparisons.push(png.toString('base64'));
     const metrics = await page.evaluate(async ({ data, ballX, ballY }) => {
       const img = new Image();
@@ -110,9 +154,19 @@ try {
         const dx = (i / 4) % c.width - ballX, dy = Math.floor(i / 4 / c.width) - ballY;
         if (dx * dx + dy * dy < 9) peak = Math.max(peak, y);
       }
-      return { dark: 4 * dark / pixels.length, clipped: 4 * clipped / pixels.length, peak };
+      const patch = (x, y) => {
+        const i = 4 * (x + c.width * y);
+        return .2126 * pixels[i] + .7152 * pixels[i+1] + .0722 * pixels[i+2];
+      };
+      const repaired = patch(70, c.height - 51);
+      const adjacent = (patch(66, c.height - 51) + patch(74, c.height - 51)) * .5;
+      return { repaired, adjacent, dark: 4 * dark / pixels.length, clipped: 4 * clipped / pixels.length, peak };
     }, { data: png.toString('base64'), ballX: report.ballX, ballY: report.ballY });
     console.log({ tier, ...report, ...metrics });
+    if (params.includes('signed') && report.hdr) {
+      assert.ok(metrics.adjacent > 15);
+      assert.ok(Math.abs(metrics.repaired - metrics.adjacent) < 8, 'Invalid sample must match nearby floor');
+    }
     assert.ok(metrics.dark < .05 && metrics.clipped < .02 && metrics.peak > 190);
     assert.deepEqual(errors, []);
   }

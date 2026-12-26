@@ -1,3 +1,5 @@
+#include "match/practice.hpp"
+#include "match/review.hpp"
 #include "match/umpire.hpp"
 #include "match/toss.hpp"
 #include "match/studio.hpp"
@@ -168,6 +170,18 @@ void practice() {
     CHECK(rallies.send(A::Strike, right).accepted());
     CHECK(rallies.send(A::Out).call == Call::Drill);
     CHECK(rallies.rules.score().points.total() == 0);
+    CHECK(rallies.rules.lastRally().winner == left);
+    for (auto miss : {A::ThroughNet, A::TopBounce, A::Out}) {
+        CHECK(rallies.send(A::Feed, left).accepted());
+        auto retry = rallies.send(miss, left);
+        CHECK(retry.rallyEnded() && retry.call == Call::RetryFeed);
+        CHECK(retry.reason == Reason::BadFeed && retry.winner == Player::None);
+        CHECK(completed(rallies.rules.lastRally()));
+        tt::Snapshot snapshot{};
+        tt::Events events{};
+        CHECK(publish(rallies.rules, retry, snapshot, events));
+        CHECK(snapshot.phase == tt::Phase::ready && events.count == 0);
+    }
 }
 
 void integration() {
@@ -673,7 +687,338 @@ void timeouts() {
     CHECK(!practice.send(A::RequestTimeout, right).accepted());
 }
 
+void reviewWindow() {
+    Fixture consecutive;
+    consecutive.point(left);
+    auto previous = consecutive.rules.lastRally();
+    consecutive.tick += 240;
+    consecutive.point(right);
+    auto target = consecutive.rules.lastRally();
+    consecutive.tick += 240;
+    consecutive.point(left);
+    auto next = consecutive.rules.lastRally();
+    auto bounded = isolatedClip(target, 0, next.end, 720, 720, &previous, &next);
+    CHECK(bounded && !bounded->contains(previous.end) && !bounded->contains(next.begin));
+    CHECK(bounded->contains(target.begin) && bounded->contains(target.end));
+    CHECK(bounded->last == next.begin - 1 && bounded->first == previous.end + 1);
+    CHECK(!isolatedClip(target, 0, next.end, 0, 0, &next, &previous));
+
+    Fixture f;
+    CHECK(!clip(f.rules.lastRally(), 0, 0));
+    f.tick = 100;
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(!clip(f.rules.currentRally(), 0, 101));
+    f.tick = 190;
+    CHECK(f.send(A::Strike, left, legal).accepted());
+    CHECK(f.send(A::TopBounce, left).accepted());
+    CHECK(f.send(A::TopBounce, right).accepted());
+    CHECK(f.send(A::Out).winner == left);
+    const auto r = f.rules.lastRally();
+    CHECK(!clip(r, 0, r.end - 1) && !clip(r, r.end + 1, r.end + 2));
+    const auto whole = clip(r, 0, 240, UINT64_MAX, UINT64_MAX);
+    CHECK(whole && !whole->missingStart && whole->first == 0 && whole->last == 240);
+    const auto partial = clip(r, 192, 200);
+    CHECK(partial && partial->missingStart && partial->first == 192 && partial->last == r.end);
+    CHECK(!partial->contains(r.serviceStrike) && partial->contains(r.receiverBounce));
+    CHECK(!partial->contains(std::nullopt));
+    const auto finalTick = clip(r, r.end, r.end);
+    CHECK(finalTick && finalTick->first == r.end && finalTick->last == r.end);
+    CHECK(f.land(true).call == Call::Let);
+    CHECK(clip(f.rules.lastRally(), r.end, f.tick).has_value());
+    for (Tick oldest = 0; oldest <= 210; ++oldest) {
+        for (Tick newest = oldest; newest <= 220; ++newest) {
+            const auto segment = clip(r, oldest, newest, 24, 12);
+            CHECK(bool(segment) == (oldest <= r.end && newest >= r.end));
+            if (segment) {
+                CHECK(segment->contains(r.end));
+                CHECK(segment->first >= oldest && segment->last <= newest);
+                CHECK(segment->missingStart == (r.begin < oldest));
+            }
+        }
+    }
+}
+
+void recentRallies() {
+    Fixture f;
+    RecentRallies<4> history;
+    CHECK(!history.at(0) && !history.select(0, 0, 0));
+    CHECK(!history.record(f.rules.currentRally()));
+    for (unsigned i = 0; i < 1000; ++i) {
+        if (i % 3 == 0) CHECK(f.land(true).call == Call::Let);
+        else f.point(i % 2 ? left : right);
+        const auto& rally = f.rules.lastRally();
+        CHECK(history.record(rally) && !history.record(rally));
+        CHECK(history.size() == std::min(4u, i + 1));
+        for (std::size_t age = 0; age < history.size(); ++age) {
+            const auto* record = history.at(age);
+            CHECK(record && record->id == i + 1 - age);
+            const auto segment = history.select(age, 0, f.tick, 720, 720);
+            CHECK(segment && segment->contains(record->end));
+            if (age) CHECK(!segment->contains(history.at(age - 1)->begin));
+            if (age + 1 < history.size()) CHECK(!segment->contains(history.at(age + 1)->end));
+        }
+    }
+    CHECK(!history.at(4) && !history.at(SIZE_MAX));
+    CHECK(!history.select(SIZE_MAX, 0, f.tick));
+    auto saved = f;
+    f.point(right);
+    CHECK(history.record(f.rules.lastRally()));
+    f.point(left);
+    CHECK(history.record(f.rules.lastRally()));
+    history.rewind(saved.tick);
+    CHECK(history.size() == 2 && history.at(0)->id == 1000);
+    saved.point(left);
+    auto replacement = saved.rules.lastRally();
+    auto malformed = replacement;
+    malformed.seed++;
+    CHECK(!history.record(malformed));
+    malformed = replacement;
+    malformed.id += 2;
+    CHECK(!history.record(malformed));
+    CHECK(history.record(replacement) && history.at(0)->winner == left);
+    history.rewind(0);
+    CHECK(history.size() == 0 && !history.at(0));
+    RecentRallies<1> single;
+    CHECK(single.record(replacement));
+    saved.point(right);
+    CHECK(single.record(saved.rules.lastRally()) && single.at(0)->winner == right);
+    auto bounded = single.select(0, 0, saved.tick, 720);
+    CHECK(bounded && !bounded->contains(replacement.end));
+    single.clear();
+    CHECK(single.record(saved.rules.lastRally()));
+    bounded = single.select(0, 0, saved.tick, 720);
+    CHECK(bounded && bounded->first == saved.rules.lastRally().begin);
+    single.rewind(0);
+    Fixture fresh;
+    fresh.tick = 300;
+    fresh.point(left);
+    CHECK(single.record(fresh.rules.lastRally()));
+    const auto lead = single.select(0, 0, fresh.tick, 120);
+    CHECK(lead && lead->first == 181);
+    single.clear();
+    CHECK(!single.at(0));
+}
+
+void finishingSequence() {
+    Fixture f;
+    f.tick = 120;
+    CHECK(f.land().accepted());
+    f.tick = 340;
+    CHECK(f.send(A::Strike, right).accepted());
+    f.tick = 506;
+    CHECK(f.send(A::Out).winner == left);
+    const auto& r = f.rules.lastRally();
+    const auto whole = clip(r, 0, 920, 0, 240);
+    CHECK(whole && !finishClip(r, *whole, 0));
+    for (Tick frames = 1; frames <= 960; ++frames) {
+        auto cut = finishClip(r, *whole, frames, 60);
+        CHECK(cut && cut->contains(507) && cut->first >= whole->first && cut->last <= whole->last);
+        CHECK(cut->last - cut->first < frames);
+        CHECK(cut->contains(r.lastStrike) == (frames >= 167));
+        CHECK(cut->first >= 281 && (frames < 227 || cut->first == 281));
+    }
+    auto single = finishClip(r, *whole, 1);
+    CHECK(single->first == 507 && single->last == 507);
+    auto broken = *whole;
+    broken.last = 280;
+    CHECK(!finishClip(r, broken, 240));
+    CHECK(f.send(A::TossBall, f.server()).accepted());
+    CHECK(f.send(A::Out).accepted());
+    const auto& miss = f.rules.lastRally();
+    const auto outcome = finishClip(miss, *clip(miss, 0, miss.end), UINT64_MAX);
+    CHECK(outcome && outcome->first == miss.begin && outcome->last == miss.end);
+}
+
+void contactsInClip() {
+    Fixture f;
+    f.land();
+    f.send(A::Strike, right);
+    const auto hit = f.tick;
+    f.send(A::Net);
+    f.send(A::TopBounce, left);
+    f.send(A::Out);
+    const auto& r = f.rules.lastRally();
+    for (Tick from = hit; from <= hit + 3; ++from) {
+        const auto marker = focus(r, *clip(r, from, r.end));
+        if (from == hit + 3) CHECK(!marker);
+        else {
+            CHECK(marker && marker->tick == from);
+            CHECK(marker->kind == (from == hit ? tt::Kind::paddle :
+                                  from == hit + 1 ? tt::Kind::net : tt::Kind::table));
+        }
+    }
+    Fixture miss;
+    miss.send(A::TossBall, left);
+    miss.send(A::Out);
+    const auto& fault = miss.rules.lastRally();
+    CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
+}
+
+void clipIdentity() {
+    Fixture f;
+    f.point(left);
+    const Replay r = f.rules.lastRally();
+    const auto cut = *clip(r, 0, 30, 20, 20);
+    auto bad = r;
+    bad.lastStrike = r.begin - 1;
+    CHECK(!focus(bad, cut));
+    CHECK(!clip(bad, 0, 30));
+    RecentRallies<3> recent;
+    CHECK(!recent.record(bad));
+    bad = r;
+    bad.lastBounce = r.end + 1;
+    CHECK(!recent.record(bad));
+    bad = r;
+    bad.seed++;
+    CHECK(!focus(bad, cut) && !finishClip(bad, cut, 10));
+    bad = r;
+    bad.id++;
+    CHECK(!finishClip(bad, cut, 10));
+    bad = r;
+    bad.winner = right;
+    CHECK(!focus(bad, cut));
+    bad = r;
+    bad.begin = r.end + 2;
+    CHECK(!finishClip(bad, cut, 10, 0));
+    CHECK(recent.record(r));
+    f.point(right);
+    auto next = f.rules.lastRally();
+    next.seed++;
+    CHECK(!isolatedClip(next, 0, 30, 60, 60, &r, nullptr));
+    next.seed = r.seed;
+    next.id += 1;
+    CHECK(!isolatedClip(next, 0, 30, 60, 60, &r, nullptr));
+    CHECK(recent.size() == 1 && recent.at(0)->winner == left);
+}
+
+void measuredPlacements() {
+    for (auto z : {-1.014, 1.014}) {
+        auto p = placementAt({z > 0 ? -0.267 : 0.267, 0.78, z});
+        CHECK(p && p->rightMm == 267 && p->depthMm == 1014);
+    }
+    auto rim = placementAt({0.771, 0.775, -1.37});
+    CHECK(rim && rim->rightMm == 763 && rim->depthMm == 1370);
+    CHECK(!placementAt({0.8, 0.78, 0.2}) && !placementAt({0, 0.76, -1.1}));
+    CHECK(!placementAt({NAN, 0.78, -0.2}));
+    Fixture f({3, left, left, Mode::RallyPractice});
+    CHECK(f.send(A::Feed, left).accepted());
+    CHECK(!f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{-764, 0}}).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{400, 720}}).accepted());
+    CHECK(f.send(A::Strike, right).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, left, {}, 0, Placement{-320, 431}}).accepted());
+    CHECK(f.send(A::Strike, left).accepted());
+    CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, Placement{0, 1000}}).accepted());
+    CHECK(f.send(A::Out).call == Call::Drill);
+    auto& r = f.rules.lastRally();
+    CHECK(r.openingPlacement && r.openingPlacement->rightMm == 400);
+    CHECK(r.firstReturnPlacement && r.firstReturnPlacement->depthMm == 431);
+    CHECK(r.returns == 2);
+}
+
+void targets() {
+    const Target target{{200, 700}, 50};
+    Fixture f({1, right, left, Mode::ServePractice});
+    CHECK(f.land(true).call == Call::Let);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Retry);
+    CHECK(f.land().call == Call::Drill);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Unmeasured);
+    auto fault = legal;
+    fault.riseMm = 159;
+    CHECK(f.serve(fault).call == Call::Drill);
+    CHECK(assess(f.rules.lastRally(), target).outcome == Outcome::Fault);
+    for (int x : {230, 231}) {
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::TopBounce, right).accepted());
+        CHECK(f.rules.apply({++f.tick, A::TopBounce, left, {}, 0,
+                             Placement{static_cast<std::int16_t>(x), 740}}).call == Call::Drill);
+        auto grade = assess(f.rules.lastRally(), target);
+        CHECK(grade.measured() && grade.trainee == right);
+        CHECK((grade.outcome == Outcome::OnTarget) == (x == 230));
+        CHECK(grade.depthMm == 40 && grade.lateralMm == x - 200);
+        CHECK(assess(f.rules.lastRally(), {{0, 0}, 65535}).outcome == Outcome::OnTarget);
+        CHECK(assess(f.rules.lastRally(), {{900, 0}, 5}).outcome == Outcome::Unavailable);
+    }
+    Fixture r({1, right, left, Mode::RallyPractice});
+    CHECK(r.send(A::Feed, right).accepted());
+    CHECK(r.send(A::Out).call == Call::RetryFeed);
+    CHECK(assess(r.rules.lastRally(), target).outcome == Outcome::Retry);
+    CHECK(r.send(A::Feed, right).accepted());
+    CHECK(r.send(A::TopBounce, left).accepted());
+    CHECK(r.send(A::Strike, left).accepted());
+    CHECK(r.rules.apply({++r.tick, A::TopBounce, right, {}, 0, target.centre}).accepted());
+    CHECK(r.send(A::Strike, right).accepted());
+    CHECK(r.send(A::TopBounce, left).accepted());
+    CHECK(r.send(A::Out).winner == right);
+    auto grade = assess(r.rules.lastRally(), target);
+    CHECK(grade.outcome == Outcome::OnTarget && grade.trainee == left);
+    Fixture match;
+    match.point(right);
+    CHECK(assess(match.rules.lastRally(), target).outcome == Outcome::Unavailable);
+}
+
+void practiceTotals() {
+    Fixture f({1, left, left, Mode::ServePractice, 773});
+    PracticeLog log(f.rules);
+    const Target target{{0, 700}, 100};
+    auto record = [&](Outcome expected) {
+        const auto& r = f.rules.lastRally();
+        auto grade = log.record(r);
+        CHECK(grade && grade->outcome == expected);
+        for (unsigned frame = 0; frame < 60; ++frame)
+            CHECK(!log.record(r));
+    };
+    auto place = [&](Placement p) {
+        CHECK(log.arm(f.rules, target));
+        CHECK(!log.arm(f.rules, {{100, 100}, 300}));
+        CHECK(f.serve().accepted());
+        CHECK(!log.arm(f.rules, {p, 100}));
+        CHECK(f.send(A::TopBounce, left).accepted());
+        CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, p}).call == Call::Drill);
+    };
+    place({20, 640});
+    record(Outcome::OnTarget);
+    CHECK(log.arm(f.rules, target));
+    CHECK(f.land(true).call == Call::Let);
+    record(Outcome::Retry);
+    CHECK(log.totals().attempts() == 1 && log.totals().streak == 1);
+    CHECK(log.arm(f.rules, target));
+    CHECK(f.land().call == Call::Drill);
+    record(Outcome::Unmeasured);
+    place({-20, 760});
+    record(Outcome::OnTarget);
+    CHECK(log.totals().bestStreak == 2 && log.totals().lateralSumMm == 0);
+    auto checkpoint = log;
+    const auto saved = f;
+    place({250, 710});
+    record(Outcome::OffTarget);
+    CHECK(log.totals().streak == 0 && log.totals().onTarget == 2);
+    CHECK(log.totals().measured() == 3 && log.totals().unmeasured == 1);
+    CHECK(log.totals().lateralSumMm == 250 && log.totals().depthSumMm == 10);
+    log = checkpoint;
+    f = saved;
+    CHECK(!log.arm(f.rules, {{1000, 700}, 100}));
+    CHECK(log.arm(f.rules, target));
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(f.send(A::Out).call == Call::Drill);
+    auto wrong = f.rules.lastRally();
+    ++wrong.seed;
+    CHECK(!log.record(wrong));
+    CHECK(log.target() && log.target()->centre.depthMm == 700);
+    record(Outcome::Fault);
+    CHECK(log.totals().faults == 1 && log.totals().attempts() == 4);
+    CHECK(log.totals().measured() == 2 && log.totals().retries == 1);
+    CHECK(log.totals().depthSumMm == 0 && log.totals().streak == 0);
+}
+
 int main() {
+    practiceTotals();
+    targets();
+    measuredPlacements();
+    clipIdentity();
+    contactsInClip();
+    finishingSequence();
+    recentRallies();
+    reviewWindow();
     timeouts();
     singleAward();
     playerView();

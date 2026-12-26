@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonSamples, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
+import { commonSamples, requestedEV, requestedMinDpr, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
 
 describe('broadcast render profile', () => {
   it('applies exposure compensation in stops and clamps invalid values', () => {
@@ -89,4 +89,39 @@ it('accepts the performance controller pixel and DPR limits together', () => {
   const p = settings({ tier: 'low', maxDpr: 1, maxPixels: 960 * 540 });
   expect(viewport(1920, 1080, 3, 8192, p)).toMatchObject({ bufferWidth: 960, bufferHeight: 540 });
   expect(viewport(640, 360, 3, 8192, p).ratio).toBe(1);
+});
+
+it('supersamples low-density screens only on request and below every budget', () => {
+  const profile = settings({ minDpr: 1.5 });
+  expect(viewport(960, 540, 1, 8192, profile)).toMatchObject({ bufferWidth: 1440, bufferHeight: 810 });
+  expect(viewport(960, 540, 1, 8192, settings({})).ratio).toBe(1);
+  expect(viewport(960, 540, 1, 8192, settings({ minDpr: 2, maxDpr: 1 })).ratio).toBe(1);
+  expect(viewport(960, 540, 1, 8192, settings({ minDpr: 2, resolutionScale: .5 })).ratio).toBe(.75);
+  expect(viewport(960, 540, 1, 960, profile).ratio).toBe(1);
+  expect(viewport(1920, 1080, 1, 8192, profile).ratio).toBe(1);
+  expect(viewport(1920, 1080, 1, 8192, settings({ minDpr: 2, targetMiB: 64 }), 4).ratio).toBeLessThan(1);
+});
+
+it('rejects malformed overrides without affecting other options', () => {
+  expect(requestedMinDpr('?render=medium&renderDpr=1.5')).toBe(1.5);
+  for (const value of ['', '-1', '.9', 'Infinity', '2.5', 'wrong'])
+    expect(requestedMinDpr('?renderDpr=' + value)).toBeUndefined();
+});
+
+it('limits display exposure overrides to two stops either side of the rig', () => {
+  expect(requestedEV('?renderEV=-1.5')).toBe(-1.5);
+  expect(requestedEV('?renderEV=2')).toBe(2);
+  for (const value of ['', '-2.1', '2.1', 'Infinity', 'wrong'])
+    expect(requestedEV('?renderEV=' + value)).toBeUndefined();
+});
+
+it('uses spare memory for pause AA only on high, without reserving it during play', () => {
+  const p = settings({ tier: 'high' });
+  expect(p.pausedAA).toBe(true);
+  expect(p.temporal).toBe(false);
+  expect(settings({ tier: 'high', pausedAA: false }).pausedAA).toBe(false);
+  expect(settings({ tier: 'medium' }).pausedAA).toBe(false);
+  const v = viewport(1920, 1080, 1, 8192, p, 4);
+  expect(v.bufferWidth).toBe(1920);
+  expect(targetBytes(v.bufferWidth, v.bufferHeight, 4, true, true)).toBeGreaterThan(p.targetBytes);
 });

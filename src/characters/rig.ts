@@ -1,0 +1,92 @@
+import { Bone, Group, MathUtils, Skeleton } from 'three'
+
+export const sides = ['left', 'right'] as const
+type Side = (typeof sides)[number]
+type Limb = 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'LowerLeg' | 'Foot'
+export type Joint =
+  'hips' | 'spine' | 'chest' | 'neck' | 'head' | `${Side}${Limb}`
+export type SkinJoint =
+  Joint | `${Side}Wrist` | `knuckle${number}` | `middle${number}`
+
+// Distances in free hand coordinates. Separating the two flexion axes gives
+// the fingers a low profile under the ball and a loose curl in recovery.
+export const fingers = [0.075, 0.085, 0.079, 0.064].map((length, i) => ({
+  length,
+  z: 0.034 - i * 0.021,
+  y: i === 3 ? -0.069 : -0.077,
+  knuckle: `knuckle${i}` as const,
+  middle: `middle${i}` as const,
+}))
+
+export function fingerMotion(hand: Bone) {
+  const axes = fingers.map(({ knuckle, middle }) => ({
+    base: hand.getObjectByName(knuckle)!,
+    mid: hand.getObjectByName(middle)!,
+  }))
+  return () => {
+    // The transformed negative X axis is the palm normal.
+    const curl =
+      1 - MathUtils.smoothstep(-hand.matrixWorld.elements[1], 0.35, 0.97)
+    for (let i = 0; i < axes.length; i++) {
+      const { base, mid } = axes[i]
+      base.rotation.z = -(0.09 + 0.05 * i) * curl
+      mid.rotation.z = -(0.38 + 0.12 * i) * curl
+    }
+  }
+}
+export type AthleteBones = Record<Joint, Bone>
+
+/** Bind in metres, +Z forward. All local bind rotations are identity. */
+export function bindRig(root: Group) {
+  const bones = {} as AthleteBones
+  function joint(
+    name: Joint,
+    parent: Joint | null,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    const bone = new Bone()
+    bone.name = name
+    bone.position.set(x, y, z)
+    bones[name] = bone
+    const base = parent ? bones[parent] : root
+    base.add(bone)
+  }
+  joint('hips', null, 0, 0.927, 0)
+  joint('spine', 'hips', 0, 0.18, 0)
+  joint('chest', 'spine', 0, 0.188, 0)
+  joint('neck', 'chest', 0, 0.197, 0)
+  joint('head', 'neck', 0, 0.086, 0.015)
+  for (const side of sides) {
+    const s = side === 'left' ? 1 : -1
+    joint(`${side}UpperArm`, 'chest', s * 0.187, 0.13, 0)
+    joint(`${side}LowerArm`, `${side}UpperArm`, s * 0.08, -0.286, -0.014)
+    joint(`${side}Hand`, `${side}LowerArm`, s * 0.038, -0.252, 0.034)
+    joint(`${side}UpperLeg`, 'hips', s * 0.093, -0.007, 0)
+    joint(`${side}LowerLeg`, `${side}UpperLeg`, s * 0.031, -0.409, 0.01)
+    joint(`${side}Foot`, `${side}LowerLeg`, s * 0.019, -0.419, -0.01)
+  }
+  // Translation-only helpers preserve forearm volume through grip twists.
+  const wrists = sides.map((side) => {
+    const helper = new Bone()
+    helper.name = side + 'Wrist'
+    helper.position.copy(bones[`${side}Hand`].position)
+    bones[`${side}LowerArm`].add(helper)
+    return helper
+  })
+  const digits = fingers.flatMap(({ y, z, length, knuckle, middle }) => {
+    const base = new Bone(),
+      mid = new Bone()
+    base.name = knuckle
+    mid.name = middle
+    base.position.set(0.006, y, z)
+    mid.position.set(0, -length * 0.42, 0)
+    bones.leftHand.add(base)
+    base.add(mid)
+    return [base, mid]
+  })
+  root.updateMatrixWorld(true)
+  const skeleton = new Skeleton([...Object.values(bones), ...wrists, ...digits])
+  return { bones, skeleton }
+}

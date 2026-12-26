@@ -11,6 +11,8 @@ const backhand = library.get('rubber', 0x181719)
 ```
 
 - `skin`, `hair`, `eye`, `rubber`, `wood`, `ball`, `table`, `floor`, `textile` and `sweat` use nonmetallic Three.js materials with scene lighting. Supply UVs. Hair and wood grain run along V. The eye assumes a complete SphereGeometry facing local +Z. Use separate meshes for sweat beads.
+- The studio module's default mapped `get('ball')` follows the match spin through pre-step and frame hooks. Use the unchanged, unrotated local axes of the host sphere. If an independent mesh already rotates or needs a different print orientation, use `instantiate('ball')` instead. The sphere stays opaque. The high and medium ball maps reserve alpha for contour data, so avoid treating it as opacity.
+- The shader takes the prior tick's angular velocity as constant until the next tick. The quaternion describes the print alone. Backward seeks and the ready phase reset orientation. The available snapshots do not specify an absolute ball orientation.
 - Albedo maps use sRGB. Red height and green roughness share a linear data texture with mipmaps. Procedural fields, palette, patterns and shading choices are original to this module. No downloaded textures, private references, model files or attribution dependencies.
 - Low keeps only the eye texture. Medium adds albedo and roughness. High uses bump mapping and selected physical effects including hair anisotropy and fabric sheen. These are art-directed approximations. No measured skin scattering or optical fluid simulation.
 - Run `npm test -- tests/materials`, `npm run build`, then `npm run dev` and visit `/tests/materials/fixture.html?quality=high` for the three-tier lit WebGL fixture.
@@ -90,3 +92,61 @@ Twenty-four material tests and the Emscripten release succeeded. The same tempor
 ## Iteration 16 · coarse clocks and teardown
 
 A simulated 10 ms clock step with a 0.1 ms requested slice could make preparation return false forever. Preparation now advances at least one group of rows per call. The regression test completes the low-tier eye in at most 20 calls. In the browser, repeated high → medium → low mounts used 17/17/1 textures respectively. After each disposal, the renderer reported zero textures and zero programs. The final high-quality remount retained every swatch and matched the original ten centre samples. Twenty-five tests, Emscripten release and eight browser checks passed. Next, recheck the latest integrated match and diagnose visibility during a real serve.
+
+## Athlete shading 1 · UV-free detail
+
+The character finish adapter in f4901b0 uses UV-free painted skin and eyes, UV-free hair and UV-mapped textile. On 569b6e8 a face close-up had no microstructure. Added high-tier triplanar relief in bind space before skinning. It uses the existing RG8 texture. On a 125 × 38 forehead patch the mean absolute green difference between adjacent pixels changed from 0.24 to 0.93 under front light and from 0.67 to 1.42 under side light. The `?view=portrait` test geometry has no UV attribute and uses one draw and one texture.
+
+Twenty-six material tests, release and eight WebGL checks passed. A disposable 01–15 overlay using architecture 48e0af8, characters f4901b0 and broadcast b449cb1 passed 34 tests, release and entry at 960×540 and 390×844. On the prior 569b6e8 overlay with the same peers, desktop broadside framing had already corrected near-player occlusion. A Space serve showed the ball during toss, return and travel beyond the table. Next, check the new detail's stability under animation.
+
+## Athlete shading 2 · motion stability
+
+A one-pixel lateral translation of a planar skin sample changed the green component of the same surface point by up to 17 levels under side light. Replaced screen-quad height differences with wrapped slopes stored in the high skin texture's BA channels. The same three texture fetches now return the slope field. This costs 32,768 additional high-tier bytes (2,031,616 total). Both key lights produced at most one level of change. Mean absolute differences were below 0.003 while adjacent-pixel texture contrast remained above 0.99. The ten browser checks now include both translation cases. Twenty-seven tests and the build passed. Checked actual f4901b0 portrait renders under both keys. Next, inspect skin shading at distance in the newly integrated app.
+
+## Athlete shading 3 · rally-dependent skin
+
+The previous skin response was static through long exchanges. The high tier now adjusts the existing clearcoat via a shared shader uniform, driven by paddle-event count and elapsed simulation ticks. Both players share the response. A backward seek clears it. This is an art-directed visual effect and does not affect gameplay or simulate stamina. For independent previews use `library.setMoisture(0.6)` or `?view=portrait&moisture=0.6`. In the studio host the next frame restores the event-driven value.
+
+On cf14115, 159 tests passed and one was skipped. Build, ten material browser checks and entry at ticks 176/420 passed with pause and restart. That main revision lacks the athlete module. A separate portrait check with characters f4901b0 showed the cheek region's peak green increasing from 209 to 253 under a side key at full film. At that stress setting, 315 of 6,174 cheek pixels exceeded 220. The broad streak looked excessively glossy. Break it up and reduce the peak next.
+
+## Athlete shading 4 · limiting hot spots
+
+In the same side-lit face crop used for 965e9cd the maximum green fell from 253 to 222, and the count above 220 fell from 315 to 15. Updated clearcoat response to blend toward a water-like F0 of 0.02037, retain curvature roughness, and use the filtered skin normal for local reflection breakup. Dry highlights were unchanged. In the synthetic `?view=portrait` stress test, a wet sphere retained 985 pixels above 225 green compared with 890 dry and used a single texture in one draw. Twelve browser checks passed along with release and the entry test (ticks 172/389 including pause and restart). Vitest passed 159 with one skip. Next, check the integrated jersey at distance for texture crawl.
+
+## Athlete shading 5 · team colours
+
+The front-lit f4901b0 athlete's 190 × 164 chest patch averaged 128.0 blue on high and 139.7 on low. The knitted albedo and roughness modulation had no equivalent on low. Compensated paint after the texture and vertex colour multiplications, capped the reflected colour at unity and matched the mean roughness on plain cloth. The same patch now averages 141.5 and 140.0 respectively. With side lighting it averages 80.2 and 80.4. The painted two-tone folded-panel check passed with at most 3.05 levels of difference in the mean of any channel between tiers. All 15 WebGL checks passed.
+
+On cf14115, Vitest passed 159 tests with one skipped. The release build and entry passed at ticks 168/378, including pause and restart. A separate 01–15 integration with architecture 48e0af8, characters f4901b0 and broadcast b449cb1 passed 38 tests, release and entry at ticks 176/448. The wide desktop and end-on portrait views retained distinct blue and red kits. Both builds emitted a combined chunk size warning. These are software WebGL2 results. Next, measure knit motion under magnification and minification.
+
+## Match ball 1 · spin in live rendering
+
+The jersey follow-up found less than 0.0013 mean change in green on the same chest patch after a one-pixel camera shift under either light. No aligned pixel changed by more than one. A more significant issue appeared in the host's match ball. It moved without rotating the ink. On b5eae94 two captures of the match mesh were byte-identical for zero rotation and a half radian.
+
+Added inverse quaternion sampling to the studio's default mapped ball. Pre-step hooks read each spin snapshot without changing commands, positions or gameplay. The studio's own loop and mesh in the macro fixture now place the ink centre at x=458.59 and x=641.44 for opposite half-radian turns. A reset or backward seek returns to identity. The standalone library and independently instantiated balls retain artist-driven transforms.
+
+The release and 17 WebGL checks passed on cf14115 + the athlete changes. Entry passed at ticks 176/408 with pause and restart. Vitest passed 161 with one skip. A disposable integration of 01–21 and 24 with architecture 0cf9e4e, engine 2e8ec55, characters ea60df3 and broadcast c7b7544 passed 45 tests and release. A Space serve showed the ball crossing to the receiver and returning in the broadside view. Spin detail is too small to judge in that wide shot. Next, address aliasing of high spin in magnified replays.
+
+## Match ball 2 · high-spin aliasing
+
+Three rotations over 50 ms (377 rad/s) had an identical endpoint image to zero spin. The new high-tier shader integrates stamp travel over a 1/1500 s exposure, limited to 0.64 rad and applied when the stamp is large enough. This is a virtual shutter choice for this material. The other surfaces and the host camera are untouched. On the actual match mesh the darkest maximum RGB component in the central crop increased from 28 to 135 for that speed. The ink remained visible as horizontal streaks. At 754 rad/s faint vertical repetitions remained. Next, suppress these and check for lost detail perpendicular to motion.
+
+Vitest passed 161 with one skip. All 19 WebGL views passed, including the new static-versus-three-turn check. Release and desktop/portrait entry passed at ticks 160/380 with pause and restart. One draw and two textures for the match macro.
+
+## Match ball 3 · repeated edges
+
+At 754 rad/s, a 50 × 28 region of the printed numerals showed a visible sequence of vertical stripes. Measured mean absolute green deviation from the average at ±5 pixels horizontally. Adjusting the filter footprint to the 2:1 map aspect and direction of rotation lowered this from 1.055 to 0.435. The perpendicular peak-to-trough range increased from 46.8 to 49.6 levels. At half that speed the same horizontal deviation grew slightly from 2.04 to 2.21, where the ink itself has substantial structure. No extra shader taps.
+
+Twenty browser views passed with the new high-speed ripple limit of 0.8. Vitest passed 161 tests with one skipped. The frontend build against the existing WASM and game entry passed at ticks 172/424, including pause and restart. Next, improve the magnified resting stamp's blurry contours.
+
+## Match ball 4 · resting detail
+
+In the host macro the resting numerals looked soft. In a 97 × 78 region there were 967 pixels with green in [65, 150). Stored distance to the original strokes in the opaque high ball albedo's spare alpha component, corrected the two arc endpoints and blended antialiased contours only under magnification at low motion. Transition count dropped to 243 and the counter in the zero remains open. The same two textures are used. The 754 rad/s ripple check still passed at 0.426.
+
+Twenty browser views, 162 tests with one skipped, frontend build and game entry passed at ticks 176/384 including pause and restart. The medium tier still has a blurred stamp and rendered three turns identically to a stationary ball. Address the mobile path next.
+
+## Match ball 5 · mobile consistency
+
+The medium globe has less than one texel across a printed stroke. Its macro view had a broken arc and soft numerals, and a 377 rad/s turn rendered identically to a stationary mark. Packed a 64 × 64 magnified contour patch in the medium ball's existing alpha channel. Medium uses five motion taps where high uses nine, only near a fast magnified print. On the stationary mark medium now shows 1,453 dark pixels compared with 1,454 on high. At 377 rad/s the darkest maximum RGB component was 125 on medium and 127 on high. Both tiers use two textures and one draw. Low retains plain white plastic.
+
+Release, 22 WebGL views and both game entry sizes passed at ticks 176/432 with pause and restart. Vitest passed 162 tests with one skip. A fresh local 01–21 + 24 integration with architecture 1d85306, engine 5026727, character c5fde23 and broadcast 0035ae8 passed 47 tests and release. Entry passed at ticks 160/432 with pause and restart. A separate coarse-pointer emulation at 390×844 passed at tick 176 and showed touch controls and both athletes. These are Chromium software-rendered measurements. The combined bundle still triggered Vite's size warning. Next, measure generation, upload and fragment work under the integrated startup path.

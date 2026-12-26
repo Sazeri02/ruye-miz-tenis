@@ -1,5 +1,7 @@
-import { applyBeadOptics, applySkinDiffusion, applyFiberSheen } from './optics';
-import type { StudioContext, StudioModule } from '../contracts';
+import { createBallPrint } from './spin';
+import { createMoistureResponse } from './moisture';
+import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
+import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
 
@@ -44,10 +46,10 @@ const recipes: Record<Surface, Recipe> = {
 
 export const surfaces = Object.freeze(Object.keys(recipes) as Surface[]);
 
-function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
+function configurePhysical(kind: Surface, material: MeshPhysicalMaterial, moisture: { value: number }) {
   switch (kind) {
     case 'skin':
-      applySkinDiffusion(material);
+      applySkinDiffusion(material, moisture);
       material.ior = 1.4;
       material.clearcoat = 0.09;
       material.clearcoatRoughness = 0.31;
@@ -82,6 +84,14 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
   const jobs = new Map<Surface, Bake>();
   const textures = new Map<Surface, { map: DataTexture; relief: DataTexture | null }>();
   let disposed = false;
+  const moisture = { value: 0 };
+
+  /** Configure the shared high-tier film without recompiling any shaders. */
+  function setMoisture(amount: number) {
+    if (disposed) throw new Error('Material library disposed');
+    if (!Number.isFinite(amount)) throw new RangeError('Moisture must be finite');
+    moisture.value = Math.max(0, Math.min(1, amount));
+  }
 
   function textured(kind: Surface) {
     return kind !== 'sweat' && (quality !== 'low' || kind === 'eye');
@@ -134,11 +144,18 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     material.vertexColors = vertexColors;
     material.color.copy(color);
     material.roughness = recipe.roughness;
-    if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material);
+    // Match the mean knitted roughness when a painted jersey has no surface maps.
+    if (kind === 'textile' && vertexColors && (!uv || quality === 'low')) material.roughness *= 0.89;
+    if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material, moisture);
 
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
+    } else if (!uv && kind === 'skin' && quality === 'high') {
+      advance(kind, Infinity);
+      material.bumpMap = textures.get(kind)!.relief;
+      material.bumpScale = recipe.bump;
+      applyProjectedSkin(material);
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
       if (groomed) material.anisotropyRotation = 0;
@@ -147,6 +164,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
       material.map = maps.map;
+      if (kind === 'textile' && vertexColors) preserveTextilePaint(material);
       material.roughnessMap = maps.relief;
       if (quality === 'high') {
         material.bumpMap = maps.relief;
@@ -188,7 +206,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     jobs.clear();
   }
 
-  return { get, instantiate, prepare, dispose, quality };
+  return { get, instantiate, prepare, dispose, setMoisture, quality };
 }
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
@@ -210,8 +228,27 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
   const touch = ctx.canvas?.ownerDocument?.defaultView?.matchMedia?.('(pointer: coarse)').matches;
   const initialTier = maxSize <= 2048 ? 'low' : touch || maxSize < 4096 ? 'medium' : 'high';
   const library = createMaterialLibrary({ ...options, quality: options.quality ?? initialTier });
+  const activity = createMoistureResponse();
+  const print = createBallPrint();
+  let matchSurface: MeshStandardMaterial | undefined;
   const module = {
     ...library,
+    get(kind: Surface, tint?: ColorRepresentation) {
+      const material = library.get(kind, tint);
+      if (!matchSurface && kind === 'ball' && tint === undefined && material.map) {
+        matchSurface = material;
+        print.bind(material);
+      }
+      return material;
+    },
+    input(_command: InputCommand, state: Snapshot) {
+      if (matchSurface) print.sample(state);
+    },
+    event: activity.contact,
+    frame(state: Snapshot) {
+      if (matchSurface) print.sample(state);
+      if (library.quality === 'high') library.setMoisture(activity.sample(state.tick));
+    },
     dispose() {
       if (byScene.get(ctx.scene) === module) byScene.delete(ctx.scene);
       library.dispose();

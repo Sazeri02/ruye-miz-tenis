@@ -16,20 +16,30 @@ export class StillSequence {
   private id?: StillId;
   private width = 0;
   private height = 0;
+  private jitter = true;
   count = 0;
 
   reset() { this.count = 0; }
 
-  sample(camera: PerspectiveCamera, id: StillId, width: number, height: number, draw: () => void) {
+  sample(camera: PerspectiveCamera, id: StillId, width: number, height: number, draw: () => void, jitter = true) {
     camera.updateWorldMatrix(true, false);
-    if (this.id !== id || this.width !== width || this.height !== height ||
+    if (this.jitter !== jitter || this.id !== id || this.width !== width || this.height !== height ||
         !this.pose.equals(camera.matrixWorld) || !this.lens.equals(camera.projectionMatrix)) {
       this.reset();
       this.pose.copy(camera.matrixWorld);
       this.lens.copy(camera.projectionMatrix);
       this.id = id;
+      this.jitter = jitter;
       this.width = width;
       this.height = height;
+    }
+    if (!jitter) {
+      // Reuse a single centred exposure when no history targets fit.
+      if (!this.count) {
+        draw();
+        this.count = 1;
+      }
+      return;
     }
     const offset = offsets[this.count];
     if (!offset) return;

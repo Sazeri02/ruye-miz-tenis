@@ -1,0 +1,83 @@
+import { expect, it } from 'vitest'
+import { Gait } from '../../src/audio/gait'
+import { HZ } from '../../src/contracts'
+
+function lane(speed: number, stepsPerFrame: number) {
+  const gait = new Gait()
+  const contacts: number[] = []
+  for (let i = 0; i <= HZ; i++) {
+    const p = { x: i / HZ * speed, y: 0, z: 2 }
+    if (gait.observe(i, p, true) !== undefined) contacts.push(i)
+    // Host frame repeats the last physical state when a frame is presented.
+    if (i % stepsPerFrame === 0) expect(gait.observe(i, p, true)).toBeUndefined()
+  }
+  return contacts
+}
+
+it('estimates soft shuffles and running cadence from the native root speed', () => {
+  expect(lane(0, 6)).toEqual([])
+  expect(lane(0.8, 6)).toEqual([75, 149, 223])
+  expect(lane(3, 10)).toEqual([40, 80, 119, 159, 199, 238])
+  expect(lane(3, 10)).toEqual(lane(3, 2))
+})
+
+it('avoids contacts from seeks, teleportation, gaps and outside rallies', () => {
+  const gait = new Gait()
+  for (const tick of [0, 1, 10, 11, 14, 199, 3, 4, 37, 97]) {
+    expect(gait.observe(tick, { x: tick * 2, y: 0, z: 2 }, true)).toBeUndefined()
+  }
+  for (let i = 0; i < HZ; i++) {
+    expect(gait.observe(i, { x: i * 0.01, y: 0, z: 2 }, false)).toBeUndefined()
+  }
+})
+
+it('reserves high-load footing for a crossover or significant braking', () => {
+  const gait = new Gait()
+  const flags: boolean[] = []
+  let x = 0
+  for (let tick = 0; tick <= 240; tick++) {
+    x += (tick < 120 ? 1 : 3) / 240
+    const landing = gait.observe(tick, { x, y: 0, z: 2 }, true)
+    if (landing) flags.push(landing.loaded)
+  }
+  expect(flags[0]).toBe(false)
+  expect(flags.slice(1).every(Boolean)).toBe(true)
+  expect(flags.length).toBeGreaterThan(3)
+})
+
+it('alternates estimated support across the root in either direction', () => {
+  for (const sign of [1, -1]) {
+    const gait = new Gait()
+    const offsets = []
+    for (let i = 0; i <= HZ; i++) {
+      const foot = gait.observe(i, { x: sign * i / HZ, y: 0, z: sign * 2 }, true)
+      if (foot) offsets.push(foot.lateral)
+    }
+    expect(offsets).toEqual([0.285 * sign, -0.285 * sign, 0.285 * sign])
+  }
+})
+
+it('suppresses split-step shuffles on a slow receiver unless a swing intervenes', () => {
+  function firstLanding(swing: boolean) {
+    const gait = new Gait()
+    gait.split(0)
+    if (swing) gait.stroke(0)
+    for (let tick = 0; tick < 150; tick++) {
+      const contact = gait.observe(tick, { x: tick / 300, y: 0, z: 2 }, true)
+      if (contact && !contact.plant) return tick
+    }
+  }
+  expect(firstLanding(false)).toBe(111)
+  expect(firstLanding(true)).toBe(75)
+})
+
+it('adds one centred low-load plant on estimated landing and none during flight', () => {
+  const gait = new Gait()
+  const contacts = []
+  for (let tick = 0; tick <= 80; tick++) {
+    if (tick === 8) gait.split(tick)
+    const event = gait.observe(tick, { x: 0, y: 0, z: -2 }, true)
+    if (event) contacts.push([tick, event.lateral, event.loaded, event.plant])
+  }
+  expect(contacts).toEqual([[35, 0, false, true]])
+})

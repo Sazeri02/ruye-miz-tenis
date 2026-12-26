@@ -3,6 +3,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
+import { targetBytes } from './settings';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -18,7 +19,7 @@ const gather = /* glsl */ `
   uniform float exposure;
   varying vec2 vUv;
   vec3 highlights(vec2 p) {
-    vec3 c = texture2D(source, p).rgb;
+    vec3 c = max(texture2D(source, p).rgb, vec3(0.));
     float peak = max(c.r, max(c.g, c.b)) * exposure;
     // Keep white paint out of the veil. Cap extreme emitters before filtering.
     return min(c, vec3(12. / exposure)) * smoothstep(1.35, 3., peak);
@@ -41,38 +42,81 @@ const diffuse = /* glsl */ `
     gl_FragColor = vec4(c, 1.);
   }`;
 
-const average = /* glsl */ `
+// The material path can extrapolate below zero at grazing angles. Passing
+// negative linear light through a neutral tone curve can turn it bright white.
+// Only damaged texels take the four-neighbour path. Keep scene HDR range.
+const radiance = /* glsl */ `
+  bool validLight(vec3 c) {
+    return all(greaterThanEqual(c, vec3(0.))) && all(lessThanEqual(c, vec3(65504.)));
+  }
+  vec3 filteredTap(sampler2D source, vec2 uv, vec3 fallback) {
+    vec3 c = texture2D(source, uv).rgb;
+    // One negative texel can contaminate all four bilinear taps.
+    return validLight(c) ? c : fallback;
+  }
+  vec4 radianceAt(sampler2D source, vec2 uv) {
+    vec4 c = texture2D(source, uv);
+    if (validLight(c.rgb)) return c;
+    ivec2 size = textureSize(source, 0);
+    ivec2 p = ivec2(uv * vec2(size));
+    vec3 total = vec3(0.);
+    float count = 0.;
+    const ivec2 steps[4] = ivec2[4](ivec2(1,0), ivec2(-1,0), ivec2(0,1), ivec2(0,-1));
+    for (int i = 0; i < 4; i++) {
+      vec3 neighbour = texelFetch(source, clamp(p + steps[i], ivec2(0), size - 1), 0).rgb;
+      if (validLight(neighbour)) {
+        total += neighbour;
+        count += 1.;
+      }
+    }
+    return vec4(total / max(count, 1.), c.a);
+  }`;
+
+const average = radiance + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D history;
   uniform float weight;
   varying vec2 vUv;
   void main() {
-    vec4 current = texture2D(source, vUv);
-    gl_FragColor = mix(texture2D(history, vUv), current, weight);
+    vec4 current = radianceAt(source, vUv);
+    gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
-const finish = /* glsl */ `
+const finish = radiance + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
   uniform float smoothing;
+  uniform float resample;
   uniform vec2 stepUV;
   varying vec2 vUv;
   void main() {
-    gl_FragColor = texture2D(source, vUv);
+    gl_FragColor = radianceAt(source, vUv);
     // Four half-texel bilinear taps form a separable tent around a single
     // current-frame sample. Protect steep transitions (paint, ball and LED edges).
     if (smoothing > 0.) {
       vec2 b = vec2(stepUV.x, -stepUV.y);
-      vec3 nw = texture2D(source, vUv - stepUV).rgb;
-      vec3 se = texture2D(source, vUv + stepUV).rgb;
-      vec3 ne = texture2D(source, vUv + b).rgb;
-      vec3 sw = texture2D(source, vUv - b).rgb;
+      vec3 nw = filteredTap(source, vUv - stepUV, gl_FragColor.rgb);
+      vec3 se = filteredTap(source, vUv + stepUV, gl_FragColor.rgb);
+      vec3 ne = filteredTap(source, vUv + b, gl_FragColor.rgb);
+      vec3 sw = filteredTap(source, vUv - b, gl_FragColor.rgb);
       vec3 mean = .25 * (nw + se + ne + sw);
       vec3 delta = abs(nw - se) + abs(ne - sw);
       float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
       float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, mean, weight);
+      vec3 filtered = mix(gl_FragColor.rgb, mean, weight);
+      if (resample > 0.) {
+        // Browser enlargement adds another low-pass filter. Restore contrast
+        // on narrow bright features, without dark undershoot or hue shifts.
+        vec3 c = gl_FragColor.rgb;
+        float peak = max(c.r, max(c.g, c.b));
+        float detail = max(0., 1. - max(mean.r, max(mean.g, mean.b)) / max(peak, .01));
+        float rise = smoothstep(.10, .30, peak) * smoothstep(.08, .30, detail);
+        vec3 compensated = c * (1. + min(detail * 1.3, .52));
+        vec3 scaled = mix(mix(c, mean, weight * .55), compensated, rise);
+        filtered = mix(filtered, scaled, resample);
+      }
+      gl_FragColor.rgb = filtered;
     }
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
@@ -83,7 +127,7 @@ const finish = /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
-      smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
+      resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -108,19 +152,28 @@ export class Optics {
   private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+  // A cached halo depends on radiance and exposure. Its presentation strength
+  // is applied later, so changing only that value needs no blur pass.
+  private haloExposure?: number;
+  private shadowMode?: number;
+  private environment?: number;
+  private environmentVersion?: number;
+  private environmentIntensity?: number;
+  private layers?: number;
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
   private next?: WebGLRenderTarget;
 
-  get accumulated() { return this.sequence.count; }
+  get accumulated() { return this.history ? this.sequence.count : 0; }
 
-  constructor(readonly samples: number, readonly temporal: boolean) {
+  constructor(readonly samples: number) {
     this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
     this.quad.frustumCulled = false;
   }
 
   releaseGlare() {
+    this.haloExposure = undefined;
     this.a.dispose();
     this.b.dispose();
     this.validated.delete(this.a);
@@ -129,7 +182,7 @@ export class Optics {
     this.display.uniforms.halo!.value = null;
   }
 
-  private releaseHistory() {
+  releaseHistory() {
     this.sequence.reset();
     this.history?.dispose();
     this.next?.dispose();
@@ -149,12 +202,36 @@ export class Optics {
     this.validated.set(target, { width: target.width, height: target.height });
   }
 
-  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId: StillId | undefined, accumulate: boolean) {
     const { width, height } = this.image;
-    if (!this.temporal || stillId === undefined) {
-      if (this.history) this.releaseHistory();
+    if (stillId === undefined) {
+      if (this.history || this.sequence.count) this.releaseHistory();
+      this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
+      return this.image;
+    }
+    // A host can change lighting between frames while the simulation stays
+    // paused. Compare resource IDs so a replaced venue texture can be freed.
+    const mode = renderer.shadowMap.enabled ? renderer.shadowMap.type : -1;
+    const env = scene.environment;
+    if (mode !== this.shadowMode || this.layers !== camera.layers.mask ||
+        this.environment !== env?.id || this.environmentVersion !== env?.version ||
+        this.environmentIntensity !== scene.environmentIntensity) {
+      this.sequence.reset();
+      this.shadowMode = mode;
+      this.layers = camera.layers.mask;
+      this.environment = env?.id;
+      this.environmentVersion = env?.version;
+      this.environmentIntensity = scene.environmentIntensity;
+    }
+    if (!accumulate) {
+      if (this.history) this.releaseHistory();
+      this.sequence.sample(camera, stillId, width, height, () => {
+        this.haloExposure = undefined;
+        this.bind(renderer, this.image);
+        renderer.render(scene, camera);
+      }, false);
       return this.image;
     }
     this.history ??= this.a.clone();
@@ -162,6 +239,7 @@ export class Optics {
     this.history.setSize(width, height);
     this.next.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
+      this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
       const count = this.sequence.count;
@@ -174,12 +252,13 @@ export class Optics {
     return this.history;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId?: StillId) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId: StillId | undefined, budget: number) {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
-      const source = this.capture(renderer, scene, camera, stillId);
-      if (glare > 0) {
+      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
+      const source = this.capture(renderer, scene, camera, stillId, fits);
+      if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
         this.b.setSize(w, h);
@@ -190,11 +269,13 @@ export class Optics {
         this.draw(renderer, this.blur, this.a, this.b);
         this.blur.uniforms.stepUV!.value.set(0, 1 / h);
         this.draw(renderer, this.blur, this.b, this.a);
+        this.haloExposure = renderer.toneMappingExposure;
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
-      this.display.uniforms.smoothing!.value = this.sequence.count ? 0 : smoothing;
+      this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;
       this.draw(renderer, this.display, source, null);
     } finally {
       renderer.setRenderTarget(null);

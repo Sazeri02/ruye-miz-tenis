@@ -83,3 +83,29 @@ An explicit floor cue with only vertical velocity emitted seven grains. A true s
 The updated character module keeps its skeleton but replaces the skin geometry when crossing its responsive thresholds. Prior samples remained on the old surface after a resize. A 2 mm shift in the test geometry reproduced a 2 mm placement error. The binding now detects a geometry swap, releases its own previous resources and samples the active triangles while retaining exertion. The replacement test passed within 0.5 micrometres, with one surviving bead mesh. Inspected both front and rotated compact views with the updated character model. Eight tests and build passed.
 
 Before this fix, VFX 80ab180 passed an additional local 640×360 broadside release trial with architecture 48e0af8, engine 879b147, ball f211bfe, paddle ee23263, biomechanics eafbaf2, animation 04511f6, controls 29147e0, AI 89c5e1c, match c8f9f24, render ad3113a, lights 75f517d, arena 8ff796e, characters 16f066b, materials d5c2941 and broadcast fa3865e. The Space-key trial used controlled 65 ms frames. The shader drew eight times through tick 577. The white core remained visible across the net and through the far-side return. Next rerun this same local integration on the candidate commit.
+
+# Camera-relative exposure · second review
+
+## Cycle 1 · Tracking pan
+
+Tested on integrated main cf14115 after PR #6 merged. The former world-space shutter widened a 60 px ball to 64 px even when a tracking pan or dolly held it centred. Reprojecting the previous view over a short velocity extrapolation preserves 60 px and removes the extra draw in both views. A fixed camera still gives 64 px during lateral motion, as does a hard cut into that angle. Repeated samples update correctly. Reviewed real WebGL2 tracking shots in Chromium.
+
+`npm run release` passed. The unmodified `npm run test:entry` passed at 960×540 and 390×844, including pause and restart. This integrated revision uses calibration positions, so the rally tests use the VFX camera fixture. Full suite 155 passed, one skipped. Run `node tests/vfx/browser.mjs` after building WASM for both motion preferences and all fixture views. Next test camera projection changes during a cut, particularly clipping planes.
+
+## Cycle 2 · Clipping invariance
+
+A near-plane change from 0.01 to 0.12 m during a lateral test turned the previous projection's dimensionless depth into a spurious velocity. The silhouette shrank from 64 to 63 px. Reconstruct X and Y with the lens's perspective scale and offset while retaining physical Z. The test now measures 7.5 mm transverse shutter travel at 6 m/s, zero axial travel and 64 px width. The clipped and unchanged camera renders matched byte-for-byte in Chromium. Ten VFX tests and TypeScript passed. Next test abrupt changes of sensor framing during desktop/mobile resize.
+
+## Cycle 3 · Responsive framing
+
+A change in aspect from 0.5 to 1.5 widened an off-axis stationary ball to 65 px. Discarding the obsolete sensor framing on resize brought the ball back to the 61 px stationary reference and removed a redundant draw. Inspected both renders in Chromium and tested mobile, desktop and reduced motion. All eleven tests and TypeScript passed. Next distinguish a lens cut from a smooth change of focal length.
+
+## Cycle 4 · Lens cuts
+
+Changing vertical FoV from 42° to 25° while holding the camera position and subject still gave the stationary ball a two-pixel fringe. Large focal or principal point jumps now invalidate only camera motion. A continuous 24°/s zoom remains part of the velocity calculation. Inspected the new 61 px result in Chromium against the earlier 63 px render, with one fewer draw. Twelve VFX tests, TypeScript and browser tests passed. Next address the 64 px silhouette seen with exact tracking at 16 fps, where a 60 px silhouette should persist.
+
+## Cycle 5 · Lower frame rates
+
+At 16 fps a tracking camera moved 0.375 m in a single frame. The old 50 ms cutoff caused a false 64 px exposure. A 100 ms history bound, 12 m/s maximum dolly and 0.65 m displacement ceiling retain the 60 px centred silhouette at 16 fps. Verified 2–24 tick intervals, dismissal after 25 ticks, and rejection of a 20 cm cut in 2 ticks. Chromium showed one draw while tracking and two for lateral play. The wide test kept the 31.31% table width and the white core across 8 subpixel positions, with 17 changed samples in standard motion and zero in reduced motion.
+
+Release and stock entry tests passed on cf14115 with this change. Inspected the calibration court in Chromium WebGL2 at 960×540 and 390×844. The full suite passed 159 with one skipped. All 13 VFX tests passed. On the separate 16-department build described above, rebuilt with this VFX revision and inspected the 640×360 match through ticks 187, 343 and 577. Space triggered a serve. Nine exposure draws were recorded and the ball remained visible on the return. The supplied mobile viewport uses software WebGL, so physical-device frame time remains unverified. Next inspect close-up sweat response during consecutive returns with the integrated character rig.

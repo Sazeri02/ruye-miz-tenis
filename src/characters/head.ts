@@ -1,0 +1,288 @@
+import { Color } from 'three'
+import type { Kit } from './body'
+import type { Point, Ring, Surface } from './surface'
+
+/** Original anatomical cross sections. Chin to crown, in metres. */
+export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
+  const rings: Ring[] = [
+    [1.531, 0.016, 0.018, 0, 0.067],
+    [1.539, 0.036, 0.044, 0, 0.048],
+    [1.55, 0.049, 0.062, 0, 0.033],
+    [1.566, 0.058, 0.074, 0, 0.023],
+    [1.58, 0.063, 0.08, 0, 0.016],
+    [1.59, 0.067, 0.083, 0, 0.012],
+    [1.602, 0.07, 0.087, 0, 0.008],
+    [1.617, 0.074, 0.091, 0, 0.005],
+    [1.63, 0.077, 0.092, 0, 0.002],
+    [1.639, 0.077, 0.093, 0, 0.001],
+    [1.65, 0.076, 0.093, 0, 0.001],
+    [1.664, 0.075, 0.095, 0, 0.002],
+    [1.675, 0.075, 0.097, 0, 0.002],
+    [1.694, 0.076, 0.097, 0, 0.001],
+    [1.714, 0.075, 0.093],
+    [1.734, 0.068, 0.085],
+    [1.75, 0.054, 0.07],
+    [1.762, 0.033, 0.048],
+    [1.766, 0.001, 0.003],
+  ]
+  const wide = k.shirt === 0x116094
+  const lips = new Color(k.tone).multiply(new Color(0xdeabb2))
+  const crease = new Color(k.tone).multiplyScalar(0.28)
+  const tone = new Color(k.tone)
+  const socket = tone.clone().multiplyScalar(0.69)
+  const ear = tone.clone().multiplyScalar(0.62)
+  const compact = skin.detail < 20
+  const gauss = (delta: number, width: number) =>
+    Math.exp(-((delta / width) ** 2))
+  // Concentrate samples on the nose, mouth and eyes. Extra loops share the
+  // underlying cranial profile with the scalp and do not add material groups.
+  const face: Ring[] = []
+  for (const [i, ring] of rings.entries()) {
+    face.push(ring)
+    if (i < 2 || i > 11) continue
+    const [y, w, d, , z = 0] = ring,
+      [yn, wn, dn, , zn = 0] = rings[i + 1]
+    const samples = i === 3 ? 5 : i === 5 ? 4 : i === 6 ? 3 : 2
+    for (let j = 1; j < samples; j++) {
+      const f = j / samples
+      face.push([
+        y + (yn - y) * f,
+        w + (wn - w) * f,
+        d + (dn - d) * f,
+        0,
+        z + (zn - z) * f,
+      ])
+    }
+  }
+  const broad = wide ? 1.09 : 1
+  skin.grid(compact ? 52 : 84, face.length - 1, (u, v) => {
+    const [y, w, d, , z = 0] = face[Math.round(v * (face.length - 1))]
+    const phi = (u - 0.5) * Math.PI * 2
+    const a = phi - 0.64 * Math.sin(phi)
+    const x =
+      w * Math.sin(a) * (1 + (wide ? 0.09 : 0) * gauss(y - 1.565, 0.036))
+    const ax = Math.abs(x)
+    let depth = z + d * Math.cos(a)
+    let color = tone
+    if (Math.cos(a) > 0) {
+      const spot = (cx: number, cy: number, rx: number, ry: number) =>
+        gauss(ax - cx, rx) * gauss(y - cy, ry)
+      depth += 0.007 * spot(0.042, 1.618, 0.027, 0.023)
+      depth -= 0.008 * spot(0.032, 1.644, 0.022, 0.01)
+      depth += 0.005 * spot(0.031, 1.663, 0.023, 0.009)
+      depth += 0.014 * spot(0, 1.623, 0.012 * broad, 0.026)
+      depth += 0.012 * spot(0, 1.609, 0.011 * broad, 0.01)
+      depth += 0.01 * spot(0.012 * broad, 1.604, 0.007, 0.007)
+      depth += 0.002 * spot(0.004, 1.587, 0.003, 0.01)
+      depth += 0.004 * spot(0, 1.573, 0.021, 0.012)
+      depth += 0.003 * spot(0, 1.55, 0.026, 0.01)
+      const shade =
+        spot(0.032, 1.646, 0.022, 0.011) +
+        0.65 * spot(0.01, 1.597, 0.014, 0.004)
+      if (shade > 0.01) color = tone.clone().lerp(socket, shade)
+    }
+    return [[x, y, depth], 'head', color]
+  })
+  for (const s of [-1, 1]) {
+    skin.oval([s * 0.074, 1.623, 0], [0.014, 0.032, 0.019], 'head', k.tone)
+    skin.oval([s * 0.084, 1.625, 0.005], [0.0045, 0.018, 0.009], 'head', ear)
+    skin.cord(
+      [
+        [s * 0.085, 1.608, 0.004],
+        [s * 0.087, 1.623, -0.006],
+        [s * 0.085, 1.638, -0.009],
+        [s * 0.082, 1.649, 0.001],
+        [s * 0.084, 1.64, 0.01],
+        [s * 0.087, 1.627, 0.013],
+      ],
+      [0.001, 0.003, 0.004, 0.004, 0.003, 0.001],
+      'head',
+      k.tone,
+    )
+    skin.oval(
+      [s * 0.009 * broad, 1.6, 0.106],
+      [0.0037, 0.0015, 0.0025],
+      'head',
+      crease,
+      8,
+    )
+    // Curved eyelid opening set into the socket rather than a protruding globe.
+    const eye = (t: number, h: number): Point => {
+      const arc = Math.max(0, 1 - t * t)
+      return [
+        s * (0.032 + t * 0.015),
+        1.643 + t * 0.001 + h * arc,
+        0.086 - 0.007 * t - 0.004 * t * t,
+      ]
+    }
+    const upper: Point[] = [],
+      lower: Point[] = [],
+      r: number[] = []
+    const count = compact ? 8 : 12
+    for (let i = 0; i <= count; i++) {
+      const t = (i / count) * 2 - 1
+      upper.push(eye(t, 0.0039))
+      lower.push(eye(t, -0.0036))
+      r.push(0.0004 + 0.00085 * (1 - t * t))
+    }
+    eyes.grid(
+      count,
+      4,
+      (u, v) => {
+        const t = (2 * u - 1) * s
+        const pt = eye(t, (v - 0.5) * 0.0085)
+        pt[2] += 0.0005 * Math.sin(v * Math.PI)
+        return [pt, 'head', v > 0.8 || v < 0.2 ? 0x876951 : 0xc7b5a5]
+      },
+      false,
+    )
+    eyes.oval(
+      [s * 0.032, 1.643, 0.0866],
+      [0.0048, 0.0037, 0.0014],
+      'head',
+      wide ? 0x38241c : 0x59402a,
+      10,
+    )
+    eyes.oval(
+      [s * 0.032, 1.643, 0.0877],
+      [0.0022, 0.0026, 0.0008],
+      'head',
+      0x110d0b,
+      8,
+    )
+    eyes.oval(
+      [s * 0.032 + 0.001, 1.6445, 0.0882],
+      [0.00055, 0.00055, 0.0004],
+      'head',
+      0xf8f4da,
+      6,
+    )
+    for (const direction of [-1, 1]) {
+      skin.grid(
+        count,
+        3,
+        (u, v) => {
+          const t = (u * 2 - 1) * s * direction
+          const pt = eye(t, direction * 0.0038)
+          pt[1] += v * direction * 0.007 * (1 - t * t)
+          pt[2] += 0.001 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * t * t
+          return [pt, 'head', v === 0 ? socket : v === 1 ? socket : k.tone]
+        },
+        false,
+      )
+    }
+    skin.cord(upper, r, 'head', crease, 5)
+    skin.cord(lower, r, 'head', ear, 5)
+    hair.cord(
+      [
+        [s * 0.014, 1.66, 0.097],
+        [s * 0.024, 1.663, 0.095],
+        [s * 0.036, 1.665, 0.09],
+        [s * 0.047, 1.665, 0.08],
+        [s * 0.055, 1.661, 0.069],
+      ],
+      [0.001, 0.0036, 0.003, 0.002, 0.0003],
+      'head',
+      k.hair,
+    )
+  }
+  skin.grid(
+    compact ? 14 : 24,
+    8,
+    (u, v) => {
+      const t = u * 2 - 1,
+        f = 1 - t * t
+      const line = 1.571 + 0.00035 * Math.cos(7 * t) + 0.001 * f
+      const h =
+        v < 0.5 ? 0.005 : 0.004 + 0.0016 * gauss(Math.abs(t) - 0.31, 0.22)
+      const depth =
+        0.101 - 0.008 * t * t + f * (0.0016 * Math.sin(Math.PI * 2 * v) ** 2)
+      return [
+        [t * (wide ? 0.025 : 0.022), line + (v * 2 - 1) * h * f, depth],
+        'head',
+        v === 0.5 ? crease : v < 0.5 ? lips : lips.clone().multiplyScalar(0.77),
+      ]
+    },
+    false,
+  )
+  hairstyle(hair, k, rings)
+}
+
+/** Sample the same skull sections as skin, then add a tapered layer of hair.
+ * An independently fitted ellipsoid can intersect at the occiput or temples. */
+function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
+  const swept = k.shirt !== 0x116094
+  const shade = new Color(k.hair).multiplyScalar(0.72)
+  const shine = new Color(k.hair).multiplyScalar(1.8)
+  function strand(a: number, v: number): Point {
+    const front = Math.cos(a),
+      side = Math.sin(a)
+    const fade = Math.abs(side) ** 8
+    const base =
+      1.657 +
+      (front > 0 ? 0.043 : 0.083) * front -
+      0.022 * fade +
+      0.004 * Math.sin(4 * a) +
+      0.0018 * Math.sin(21 * a)
+    const level = base + (1.766 - base) * v
+    const index = rings.findIndex(([y]) => y >= level - 1e-7)
+    const [y0, w0, d0, , z0 = 0] = rings[index - 1]
+    const [y1, w1, d1, , z1 = 0] = rings[index]
+    const t = (level - y0) / (y1 - y0)
+    const loft = swept ? 0.024 : 0.012
+    const lift =
+      0.006 +
+      v * 0.003 +
+      (swept ? 0.013 : 0.006) * Math.max(front, 0) * Math.sin(v * Math.PI)
+    const comb = Math.cos(
+      a * (hair.detail < 20 ? 13 : 23) - (swept ? 8 : -6) * v,
+    )
+    const margin = (v === 0 ? -0.004 : lift + comb * 0.0014) * (1 - v ** 10)
+    const tilt = (swept ? 0.021 : -0.008) * v * v
+    return [
+      side * (w0 + (w1 - w0) * t + margin) + tilt,
+      level + loft * v ** 2,
+      front * (d0 + (d1 - d0) * t + margin) +
+        z0 +
+        (z1 - z0) * t +
+        0.01 * v ** 2,
+    ]
+  }
+  const count = hair.detail * (hair.detail < 20 ? 2 : 3)
+  hair.grid(count, hair.detail < 20 ? 14 : 23, (u, v) => {
+    const a = 2 * Math.PI * u
+    return [
+      strand(a, v),
+      'head',
+      v < 0.1
+        ? shade
+        : Math.sin((hair.detail < 20 ? 13 : 31) * a - v * 7) > 0.7
+          ? shine
+          : k.hair,
+    ]
+  })
+  hair.closeTop(count)
+  if (hair.detail < 20) return
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2
+    const path: Point[] = []
+    const radii: number[] = []
+    const bias = 0.5 + 0.5 * Math.sin(i * 43)
+    for (let j = 0; j <= 9; j++) {
+      const v = 0.018 + j * (0.103 + 0.004 * bias)
+      const angle =
+        a + (swept ? 0.51 : -0.22) * v + 0.019 * Math.sin(i * 45 + 7 * v)
+      path.push(strand(angle, v))
+      radii.push(
+        0.00012 + (0.002 + bias * 0.0025) * Math.sin((j / 9) * Math.PI) ** 0.6,
+      )
+    }
+    hair.cord(
+      path,
+      radii,
+      'head',
+      bias > 0.75 ? shine : bias < 0.3 ? shade : k.hair,
+      5,
+    )
+  }
+}
