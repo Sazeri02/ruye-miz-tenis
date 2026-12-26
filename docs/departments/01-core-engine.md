@@ -644,3 +644,17 @@ clean replies and 96/96 unopposed doubles. Main opponent retained
 571/576 and 572/576 clean, 45/45 signed spin pairs and exact parity.
 The eight QA tests passed. Space served at 161 and point ended at 684.
 Next, check the actual keyboard short and signed launch paths.
+
+## Service cycle 15 — live signed keyboard verification
+
+The original Space browser test did not distinguish signed strokes or
+check the receiver's first surface. Add --short-cut and --short-top
+to tests/engine/keyboard.mjs. These hold ArrowDown and Q or E while
+pressing Space in Chromium. The observer delegates every input to
+the released module and reads the resulting contact packets.
+
+Q generated +20.70 rad/s and a 0.157 m receiving bounce. E generated
+−75.27 rad/s and 0.304 m. Both reached a CPU paddle, a clean near
+table bounce and a point (832 and 800). These are live measurements,
+not fixed timing assertions. Next, rerun the release matrix after
+integration and profile difficulty against the merged gameplay peers.
