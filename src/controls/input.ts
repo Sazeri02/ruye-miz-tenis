@@ -68,8 +68,18 @@ export function shapeAim(x: number, y: number, tuning = defaults): Stick {
 }
 
 const neutral = () => ({ x: 0, y: 0 });
+// Recognize a short radial return to centre. A deliberate turn or renewed
+// pressure starts a different selection, even before the stick goes neutral.
+function returning(from: Stick, to: Stick) {
+  const a = from.x * from.x + from.y * from.y;
+  const b = to.x * to.x + to.y * to.y;
+  const dot = from.x * to.x + from.y * to.y;
+  return b < a && dot > 0 && dot * dot >= 0.9 * a * b;
+}
+
 const channel = () => ({
   keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
+  spring: null as null | { time: number; start: Stick; aim: Stick },
   mx: 0, my: 0, ax: 0, ay: 0, usedAim: false, usedTrim: false, peakTrim: 0,
 });
 const directions: readonly Action[] = ['deep', 'short', 'aimLeft', 'aimRight'];
@@ -163,11 +173,22 @@ export class PlayerInput {
       if (source === 'gamepad' && observed !== undefined && this.tuning.aimHoldMs) {
         if (next.x || next.y) {
           if (!device.aim.x && !device.aim.y) device.usedAim = false;
+          if (this.tuning.trigger === 'press') {
+            if (returning(device.aim, next) &&
+                (!device.spring || returning(device.spring.start, next))) {
+              device.spring ??= { time: observed, start: device.aim, aim: this.controls().aim };
+            } else device.spring = null;
+          }
           if (this.releasedAim?.source === source) this.releasedAim = null;
-        } else if (!device.usedAim && (device.aim.x || device.aim.y)) {
-          // A spring-loaded stick and the shot button may return to neutral
-          // in the same reading. Preserve only the release target.
-          this.releasedAim = { source, time: observed, aim: this.controls().aim };
+        } else {
+          if (!device.usedAim && (device.aim.x || device.aim.y)) {
+            // Retain the target before a brief spring return, but let a
+            // smaller deliberate hold take precedence when the user settles.
+            const peak = device.spring;
+            const target = peak && observed - peak.time <= 50 ? peak.aim : this.controls().aim;
+            this.releasedAim = { source, time: observed, aim: target };
+          }
+          device.spring = null;
         }
       }
       device.aim = next;

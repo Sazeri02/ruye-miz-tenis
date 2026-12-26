@@ -95,3 +95,32 @@ it('keeps the deliberate trigger peak when a one-handed pressure gesture decays'
   p.button('gamepad', 'RB', 'serve', true, 200);
   expect(p.sample(201).strike?.trim).toBeCloseTo(-0.7);
 });
+
+it.each([[1, 0], [0, 1], [-0.65, 0.65], [0.7, -0.35]])(
+  'keeps a selected stick target through a quick spring return from (%f, %f)',
+  (x, y) => {
+    const p = new PlayerInput(controlOptions('?controlMode=tap').tuning);
+    const zero = { x: 0, y: 0 };
+    p.analog('gamepad', zero, { x, y }, 0, 5);
+    const aim = p.sample(6).aim;
+    for (const [j, k] of [0.78, 0.54, 0.25, 0].entries()) {
+      p.analog('gamepad', zero, { x: k * x, y: k * y }, 0, 40 + j * 8);
+    }
+    p.button('gamepad', '5', 'serve', true, 100);
+    expect(p.sample(100).strike?.aim).toEqual(aim);
+    expect(p.sample(101).aim).toEqual(zero);
+  });
+
+it.each(['reverse', 'turn', 'settle', 'reset'])('prefers a deliberate stick adjustment on %s', mode => {
+  const p = new PlayerInput(controlOptions('?controlMode=tap').tuning);
+  const zero = { x: 0, y: 0 };
+  p.analog('gamepad', zero, { x: 1, y: 0 }, 0, 5);
+  const target = { x: mode === 'reverse' ? -0.6 : mode === 'turn' ? 0 : 0.6, y: mode === 'turn' ? 0.6 : 0 };
+  if (mode === 'reset') p.cancel('gamepad');
+  p.analog('gamepad', zero, target, 0, 30);
+  const aim = p.sample(31).aim;
+  const end = mode === 'settle' ? 230 : 45;
+  p.analog('gamepad', zero, zero, 0, end);
+  p.button('gamepad', '5', 'serve', true, end + 10);
+  expect(p.sample(end + 12).strike?.aim).toEqual(aim);
+});
