@@ -60,14 +60,21 @@ function bank(source: InstancedMesh) {
     sphere.radius += margins?.[i] || 0.0001
     return sphere
   })
+  // Keep dynamic entries contiguous in the opaque render stream. Stable
+  // order within each partition preserves spatial locality. Pose writers
+  // continue to address the original indices, even on a camera cut.
+  const order = new Uint32Array(source.count)
+  let n = 0
+  for (let i = 0; i < source.count; i++) if (!margins?.[i]) order[n++] = i
+  if (margins) for (let i = 0; i < source.count; i++) if (margins[i]) order[n++] = i
   // Neighbours in the generation order usually sit together. A coarse
   // sphere can reject an entire group without changing the draw order.
   const stride = 8
   const clusters: { sphere: Sphere; first: number; end: number }[] = []
   for (let first = 0; first < bounds.length; first += stride) {
-    const sphere = bounds[first]!.clone()
+    const sphere = bounds[order[first]!]!.clone()
     const end = Math.min(first + stride, bounds.length)
-    for (let i = first + 1; i < end; i++) sphere.union(bounds[i]!)
+    for (let i = first + 1; i < end; i++) sphere.union(bounds[order[i]!]!)
     clusters.push({ sphere, first, end })
   }
   const indices = new Uint32Array(source.count)
@@ -78,11 +85,13 @@ function bank(source: InstancedMesh) {
       let n = 0
       for (const { sphere, first, end } of clusters) {
         if (!frustum.intersectsSphere(sphere)) continue
-        for (let i = first; i < end; i++)
+        for (let j = first; j < end; j++) {
+          const i = order[j]!
           if (frustum.intersectsSphere(bounds[i]!)) {
             if (indices[n] !== i) changed = true
             indices[n++] = i
           }
+        }
       }
       changed ||= n !== draw.count || version === -1
       draw.count = n

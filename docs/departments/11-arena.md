@@ -367,3 +367,9 @@ Inspected the compact app and twelve camera comparisons, including applause and 
 Every gaze tick marked the complete visible prefix of shared batches for upload, including idle spectator hands and the official’s stationary fingers. Test only the potentially moving entries when visibility is unchanged, elide equal matrices and upload the single interval spanning the remaining changes. Preserve an earlier interval if another camera update precedes the actual GL upload. A failing range test exposed interleaved ears and fingers, so the two ear matrices now sit together.
 
 Measured the matrix ranges requested by 120 fixed-camera rally updates and 120 subsequent point updates at four ticks per frame in Chromium. Rally 1,238,784 → 761,088 bytes, point 3,041,984 → 1,861,376. Across both sequences there were 624 requested intervals versus 630. These are Three.js ranges before driver transfer. A gaze-only ear refresh takes 32 floats. Inspected the award close-up and compact game. Typecheck, 34 tests and twelve camera comparisons passed. Next, measure the cost of interleaving stationary and animated arms within the requested interval.
+
+## Arena visibility 05 · Dense motion intervals
+
+Even with range detection, stationary sleeves sat between waving and clapping neighbours. Partition opaque large-batch render indices into contiguous stationary and articulated runs. Preserve order within each run and leave all source pose indices and independent instance colours intact.
+
+Measured the same 120+120 fixed-camera update sequence. Rally 761,088 → 549,120 bytes requested, point 1,861,376 → 801,344. The interval count stayed at 624 and the combined reduction versus the original 4,280,768 bytes was 68.5%. Inspected compact entry. All 12 graphite comparisons matched within one channel level, with unchanged triangle counts, 34 tests and typecheck passing. Next, verify the actual WebGL submission sizes and the no-change pause case.
