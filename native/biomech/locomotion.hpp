@@ -20,6 +20,7 @@ struct Motion {
   double rightLoad{.5};   // anatomical right, including on the far side
   double forefootLoad{.56}; // toe-side fraction of vertical support when grounded
   double forwardShift{};    // shoulder-centre displacement toward net (m)
+  double shiftVelocity{};   // shoulder travel relative to the root (m/s)
   double compression{};   // metres below neutral pelvis height
   double stanceWidth{.57}; // target separation of foot centres in metres
   int plantTicks{};        // loaded stance retained through a crossover stop

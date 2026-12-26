@@ -38,8 +38,7 @@ Vec3 bound(Vec3 p, double s) {
 
 // Reserve braking distance for the next change of intent. Each axis gets
 // less than 1/sqrt(2) of total deceleration so diagonal stops remain feasible.
-double approach(double distance) {
-  const double a = .62 * braking;
+double approach(double distance, double a = .62 * braking) {
   return std::copysign(std::sqrt(square(a * Dt) + 2 * a * std::abs(distance))
                        - a * Dt, distance);
 }
@@ -245,6 +244,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double bias = supportBias(m, s) + strokeBias(m);
   const double load = std::clamp(.5 + bias - s * .40 * m.acceleration.x / drive, .06, .94);
   if (!m.airborne) m.rightLoad += (load - m.rightLoad) * Dt / .052;
+  double shoulderTarget = m.forwardShift;
   // A short step toward the table carries the shoulders over the toes.
   // At braking, pressure moves forward before the torso settles back.
   if (!m.airborne) {
@@ -264,8 +264,17 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     m.forefootLoad += (pressure - m.forefootLoad) * Dt / .042;
     const double shift = .078 * forward + .038 * (m.forefootLoad - .56)
                          + .048 * commit + .032 * press;
-    m.forwardShift += (std::clamp(shift, -.055, .08) - m.forwardShift) * Dt / .057;
+    shoulderTarget = std::clamp(shift, -.055, .08);
   }
+  // Root-relative travel has its own inertia. Carry velocity across
+  // airborne transitions without applying a ground force to the root.
+  constexpr double shiftAcceleration = 32.;
+  const double desired = (shoulderTarget - m.forwardShift) / .057;
+  const double maxChange = shiftAcceleration * Dt;
+  const double next = m.shiftVelocity + std::clamp(desired - m.shiftVelocity, -maxChange, maxChange);
+  m.shiftVelocity = std::clamp(next, approach(-.055 - m.forwardShift, shiftAcceleration),
+                              approach(.08 - m.forwardShift, shiftAcceleration));
+  m.forwardShift += m.shiftVelocity * Dt;
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
   // A planted stroke can still use up balance reserve. Weight far from
   // the middle of the base leaves less capacity to reach and accelerate.

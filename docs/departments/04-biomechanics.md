@@ -282,3 +282,18 @@ to zero over 7,200 ticks, including 4,354 sideline ticks. All 7,200
 replay seeks, native and WASM fixtures, Chromium D/W/A/S and the engine
 release suite passed on the cycle 3 overlay. Next, bound shoulder
 acceleration through an abrupt plant and withdrawal.
+
+### 5 · Shoulder inertia
+
+At 82f187c the forward-then-backward stroke trace changed relative
+shoulder velocity at a peak 185.0726 m/s² when the stroke began. Retain
+this velocity across ticks and reserve stopping space near both travel
+limits. In 4,212 native approach, split and withdrawal cases the largest
+acceleration was 32.0000 m/s², the tuning cap. Peak speed was 0.9292 m/s
+and all residual shifts were below 0.1 mm by tick 300.
+Native and WASM tests and the cycle 3 overlay release, replay and
+keyboard checks passed. On the department branch, npm test reported
+154 passes and one skip. The built app entry test passed WebGL2 at
+960 × 540 and 390 × 844, plus pause and reset. This checkout still uses
+the calibration bridge until the core integrates. Next, distinguish
+ground pressure from retained pose values during split flight.

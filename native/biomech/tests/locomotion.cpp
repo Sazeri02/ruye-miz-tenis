@@ -227,6 +227,25 @@ void splitFlight() {
   }
 }
 
+void shoulderTurn() {
+  Motion m{};
+  auto p = athlete(2.4);
+  double peak = 0;
+  for (int tick = 0; tick < 300; ++tick) {
+    const Motion before = m;
+    InputCommand input{};
+    input.moveZ = tick < 30 ? -.8 : tick < 80 ? .8 : 0;
+    input.power = 1;
+    input.swing = tick == 27;
+    step(m, p, 0, input);
+    peak = std::max(peak, std::abs(m.shiftVelocity - before.shiftVelocity) * Hz);
+    assert(m.forwardShift >= -.055 && m.forwardShift <= .08);
+    assert(std::abs((m.forwardShift - before.forwardShift) * Hz - m.shiftVelocity) < 1e-12);
+  }
+  assert(peak <= 32.000001 && std::abs(m.forwardShift) < 1e-6);
+  std::printf("shoulder acceleration %.4f m/s^2\n", peak);
+}
+
 void strokeReserve() {
   auto p = athlete();
   Motion m{};
@@ -502,6 +521,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  shoulderTurn();
   strokeReserve();
   counterExchange();
   stepIntoStroke();
