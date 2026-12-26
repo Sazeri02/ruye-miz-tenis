@@ -5,7 +5,7 @@ import { bindNavigation } from './navigation'
 import styles from './desk.css?inline'
 
 import { button, node } from './elements'
-import { rankPreview } from './strategy'
+import { rankPreview, sessionEditor } from './strategy'
 
 function ratings(attributes: Attributes, permanent = attributes) {
   const skills = node('div', '', 'skills')
@@ -218,6 +218,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   }
   const pages = ['Play', 'Calendar', 'Record'] as const
   let page: typeof pages[number] = 'Play'
+  let planning = false
   function render() {
     const state = career.state
     if (!state) return profile()
@@ -234,6 +235,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     for (const name of pages) {
       const item = button(name, () => {
         page = name
+        planning = false
         render()
         navActive()
       })
@@ -265,6 +267,17 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
       section.append(launch)
       return
     }
+    if (planning) {
+      const editor = sessionEditor(state, sessions => {
+        if (sessions && career.state === state) career.trainPlan(sessions)
+        planning = false
+        render()
+        navActive()
+      })
+      section.append(editor)
+      editor.querySelector('button')?.focus({ preventScroll: true })
+      return
+    }
     const info = node('div', '', 'meta')
     info.append(node('span', 'Energy ' + state.energy + ' / 100'), node('span', state.sessions === 1 ? '1 session left' : '2 sessions left'))
     section.append(node('h2', state.player.name), info, energy)
@@ -284,6 +297,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
       } catch { drill.disabled = true }
       section.append(drill)
     }
+    section.append(button('Plan sessions', () => { planning = true; render() }, 'plan'))
     section.append(node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
   }
   desk.append(node('style', styles), section)

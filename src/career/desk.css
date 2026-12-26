@@ -91,8 +91,15 @@
 .tt-career .rank-preview button { text-transform:none;display:flex;align-items:center;justify-content:space-between;font-weight:650 }
 .tt-career .rank-preview button::after { content:'+';color:#c3f75a }
 .tt-career .rank-preview button[aria-expanded=true]::after { content:'−' }
-.tt-career .rank-preview table { border-collapse:collapse;width:100%;font-size:14px;margin-top:12px }
-.tt-career .rank-preview :is(th,td) { text-align:right;font-weight:500;padding:8px 0;border-bottom:1px solid #31445a }
-.tt-career .rank-preview th:first-child { text-align:left }
-.tt-career .rank-preview thead { font-weight:700;color:#a6bdd8 }
-.tt-career .rank-preview td:last-child { color:#c3f75a;font-weight:750 }
+.tt-career :is(.rank-preview,.session-editor) table { border-collapse:collapse;width:100%;font-size:14px;margin-top:12px }
+.tt-career :is(.rank-preview,.session-editor) :is(th,td) { text-align:right;font-weight:500;padding:8px 0;border-bottom:1px solid #31445a }
+.tt-career :is(.rank-preview,.session-editor) th:first-child { text-align:left }
+.tt-career :is(.rank-preview,.session-editor) thead { font-weight:700;color:#a6bdd8 }
+.tt-career :is(.rank-preview,.session-editor) td:last-child { color:#c3f75a;font-weight:750 }
+.tt-career .step { display:grid;grid-template-columns:48px 1fr 48px;text-align:center;align-items:center;margin:12px 0 }
+.tt-career .step strong { font-size:19px }
+.tt-career .step strong,.tt-career .session-editor th { text-transform:capitalize }
+.tt-career .step button { padding:2px;font-size:28px;height:46px }
+.tt-career .session-editor .actions { margin-top:18px }
+.tt-career .session-editor .actions button { margin-top:0 }
+.tt-career button.plan { margin-top:14px;border-color:#b2cb83;color:#c3f75a;text-transform:none }

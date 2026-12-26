@@ -1,7 +1,7 @@
 import { node, button } from './elements'
-import type { Career } from './progression'
-import { rankingPoints } from './progression'
-import { rankingForecast } from './planner'
+import type { Career, Practice, Skill } from './progression'
+import { matchAttributes, rankingPoints } from './progression'
+import { rankingForecast, trainingPlans } from './planner'
 
 export function rankPreview(state: Career) {
   const host = node('div', '', 'rank-preview')
@@ -35,4 +35,63 @@ export function rankPreview(state: Career) {
   preview.append(node('p', rankingPoints(state) + ' points now. ' + detail, 'hint'), table)
   host.append(toggle, preview)
   return host
+}
+
+export function sessionEditor(state: Career, finish: (sessions?: readonly Practice[]) => void) {
+  const editor = node('div', '', 'session-editor')
+  const plans = trainingPlans(state)
+  let selected = plans.find(p => p.sessions.every(practice => practice === 'rest'))!
+  const steps = Array.from({ length: state.sessions }, (_, i) => {
+    const step = node('div', '', 'step')
+    const value = node('strong')
+    const move = (delta: number) => {
+      const options = choices(i)
+      const current = options.indexOf(selected.sessions[i]!)
+      const practice = options[(current + delta + options.length) % options.length]
+      const remaining = prefix(i).filter(p => p.sessions[i] === practice)
+      // Keep the later choice if legal, otherwise select recovery.
+      selected = remaining.find(p => p.sessions[i + 1] === selected.sessions[i + 1]) ??
+        remaining.find(p => p.sessions[i + 1] === 'rest')!
+      refresh()
+    }
+    const n = 3 - state.sessions + i
+    const before = button('‹', () => move(-1))
+    const after = button('›', () => move(1))
+    before.setAttribute('aria-label', 'Previous drill for session ' + n)
+    after.setAttribute('aria-label', 'Next drill for session ' + n)
+    const title = node('div')
+    title.append(node('small', 'Session ' + n), value)
+    step.append(before, title, after)
+    return { step, value, before, after }
+  })
+  function prefix(index: number) {
+    return plans.filter(plan => selected.sessions.slice(0, index).every((p, i) => plan.sessions[i] === p))
+  }
+  function choices(index: number) {
+    return [...new Set(prefix(index).map(p => p.sessions[index]!))]
+  }
+  const report = node('div')
+  report.setAttribute('aria-live', 'polite')
+  const prior = matchAttributes(state)
+  function refresh() {
+    steps.forEach(({ value, before, after }, i) => {
+      value.textContent = selected.sessions[i]!
+      before.disabled = after.disabled = choices(i).length === 1
+    })
+    const table = node('table')
+    table.setAttribute('aria-label', 'Training projection')
+    const row = table.createTHead().insertRow()
+    for (const label of ['Skill', 'Now', 'Trained', 'Match']) row.append(node('th', label))
+    const body = table.createTBody()
+    for (const skill of Object.keys(prior) as Skill[]) {
+      body.insertRow().append(node('th', skill), node('td', String(prior[skill])),
+        node('td', String(selected.permanent[skill])), node('td', String(selected.effective[skill])))
+    }
+    report.replaceChildren(node('p', 'Energy ' + state.energy + ' → ' + selected.energy, 'caption'), table)
+  }
+  const actions = node('div', '', 'actions')
+  actions.append(button('Cancel', () => finish()), button('Use plan', () => finish(selected.sessions), 'primary'))
+  editor.append(node('p', 'Training preview', 'caption'), ...steps.map(s => s.step), report, actions)
+  refresh()
+  return editor
 }

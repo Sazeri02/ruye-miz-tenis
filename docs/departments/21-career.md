@@ -139,3 +139,9 @@ After `npm run release`, run `node tests/career/desk.mjs` and `node tests/career
 At a53acd5 Calendar showed a maximum event award without explaining what each earlier finish would earn. Added Rank forecast for the active event, including aging points, the rolling total and only the remaining reachable finishes. No progression is committed by opening it.
 
 The 390×844 Chromium 3D inspection showed all eight stops when collapsed. Expanded at the first River Open, all four rows were visible, from 10 points and rank 99 for the quarterfinal to 80 and rank 92 for the title. The remaining stops scroll beneath. The career suite passed 32/32, including 96 finish comparisons against the reducer across three seasons. Next, make drill order and recovery transparent before committing sessions.
+
+### Planning pass 2
+
+Direct training previously spent a session before the user could compare two-drill sequences. Added Plan sessions, with reversible drill selection, projected permanent and match ratings, and an atomic trainPlan operation. Individual drill controls remain unchanged. The first typecheck found that runtime array validation had widened the session type. Fixed it and reran the build.
+
+The production build and 33 career tests passed. An invalid second drill left both sessions and the exported save unchanged. A valid sequence emitted one change and left the prior checkpoint intact. In Chromium at 390×844, Rest then Power projected 74 energy and 57 power against Power then Rest at 100 energy and 58 power. Both previews fit above the action row. Lower ratings were still presented in green and the reason for the change was missing. Next, show the reason for any penalty and the effect of swapping order.
