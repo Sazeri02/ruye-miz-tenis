@@ -5,7 +5,7 @@ import { createModule } from '../../src/design'
  * Fixed-seed outcomes isolate the advisor from AI and physics variance.
  * Generate best-of-five samples with a two-point margin and stop on three games.
  */
-export function playtest(probability: number, trials = 2048) {
+export function playtest(probability: number, trials = 2048, seriesLength = 1) {
   let seed = 84753
   function next() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -15,9 +15,17 @@ export function playtest(probability: number, trials = 2048) {
   let higher = 0
   let lower = 0
   let totalPoints = 0
+  let promptedSeries = 0
+  let repeats = 0
+  let lastChange = 0
+  let prompted = false
   const api = createModule({ root: {} } as StudioContext)
   for (let i = 0; i < trials; i++) {
-    api.configure({ difficulty: 'advanced' })
+    if (i % seriesLength === 0) {
+      api.configure({ difficulty: 'advanced' })
+      lastChange = 0
+      prompted = false
+    }
     let tick = 0
     let early = false
     const games = [0, 0]
@@ -40,7 +48,13 @@ export function playtest(probability: number, trials = 2048) {
     const choice = api.read().match!.suggestedDifficulty
     if (choice === 'elite') higher++
     if (choice === 'club') lower++
+    if (choice && !prompted) {
+      promptedSeries++
+      prompted = true
+    }
+    if (choice && lastChange === i && i > 0) repeats++
+    lastChange = choice ? i + 1 : 0
   }
   api.dispose()
-  return { trials, totalPoints, premature, higher, lower }
+  return { trials, totalPoints, premature, higher, lower, promptedSeries, repeats }
 }

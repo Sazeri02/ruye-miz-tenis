@@ -19,7 +19,7 @@ const minimumSample = 20
 function recommend(level: Difficulty, wins: number, count: number): Difficulty | null {
   if (count < minimumSample) return null
   const p = wins / count
-  const z = 2.24
+  const z = 2.576
   const adjustment = z * z / count
   const centre = (p + adjustment / 2) / (1 + adjustment)
   const span = z * Math.sqrt((p * (1 - p) + adjustment / 4) / count) / (1 + adjustment)
@@ -32,7 +32,7 @@ function newPoint(server?: Side): Point {
 }
 
 /** Read-only match review. Report the last 32 point events, not a shadow scoreboard. */
-export function createMatchReview(previous: readonly { played: number, wins: number }[] = []) {
+export function createMatchReview(previous: readonly { played: number, wins: number, suggested: boolean }[] = []) {
   const history = previous.slice(-2)
   const points: Point[] = []
   let current = newPoint()
@@ -74,9 +74,10 @@ export function createMatchReview(previous: readonly { played: number, wins: num
     }
   }
 
-  function forRematch() {
+  function forRematch(level: Difficulty) {
     if (!complete || played < minimumSample) return history
-    return [...history, { played, wins: winsTotal }].slice(-2)
+    const suggested = read(level).suggestedDifficulty !== null
+    return [...history, { played, wins: winsTotal, suggested }].slice(-2)
   }
 
   function read(level: Difficulty) {
@@ -87,7 +88,7 @@ export function createMatchReview(previous: readonly { played: number, wins: num
     } : null
     // A win on game count can coexist with a deficit on point count. Require
     // both the official result and this match's points to support the change.
-    const candidate = difficultySample
+    const candidate = difficultySample && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1
     const supported = candidate && sign * (2 * winsTotal - played) > 0 &&

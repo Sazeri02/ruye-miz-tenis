@@ -36,7 +36,7 @@ export function createModule(ctx: StudioContext) {
     phase = 'ready'
     server = undefined
     review = null
-    match = createMatchReview(newSeries ? [] : match.forRematch())
+    match = createMatchReview(newSeries ? [] : match.forRematch(settings.difficulty))
     practice = activeDrill && createPractice(
       activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
     )

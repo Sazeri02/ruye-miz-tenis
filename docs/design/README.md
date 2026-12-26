@@ -73,8 +73,11 @@ misses lead to depth work. Sustained exchanges lead to switching direction.
 Withhold a suggestion if none of these patterns is present.
 
 After a match event, suggest at most one difficulty step when at least 20 points
-have been recorded and a Wilson interval (z = 2.24) for the full match win share excludes
-50%. The interval is a heuristic for withholding weak suggestions. Match points
+have been recorded and a Wilson interval (z = 2.576) for the pooled point share
+excludes 50%. Include up to two previous completed rematches from this session.
+Require agreement with the latest point margin and official match winner.
+After a suggestion, skip the next completed match. The `difficultySample`
+contains pooled counts and `fullMatch` always contains just the latest match. The interval is a heuristic for withholding weak suggestions. Match points
 can be correlated. Never apply a suggestion automatically or use it to manipulate
 the score. A new `configure` starts a fresh match sample.
 
@@ -87,12 +90,14 @@ It deliberately isolates advice from physics and opponent implementation.
 
 | Near-side point chance | Before, change at finish | Revised, change at finish | Expected |
 | --- | ---: | ---: | --- |
-| 25% | 1,782 | 1,934 | Over 80% lower, none higher |
-| 50% | 212 | 69 | Below 5% either way |
-| 75% | 1,798 | 1,949 | Over 80% higher, none lower |
+| 25% | 1,782 | 1,799 | Over 80% lower, none higher |
+| 50% | 212 | 29 | Below 5% either way |
+| 75% | 1,798 | 1,815 | Over 80% higher, none lower |
 
-Keep the last 32 points for recent rally feedback. Only the full sample informs
-future difficulty, and the match event closes it. Recheck with real match traces
+Keep the last 32 points for recent rally feedback. The match event closes the
+sample. The rematch test also runs 1,024 eight-match sessions at each of two
+point chances. At 50%, 79 sessions got advice. At 65%, all 1,024 sessions got
+advice to move up and none to move down. No consecutive prompts. Recheck with real match traces
 for serve bias, rally length, learning effects and differences between controllers.
 
 ## Placement diagnosis

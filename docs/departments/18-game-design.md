@@ -326,3 +326,15 @@ match no longer suggests club. All 72 tests and the build passed.
 The native series now gives 21 changes across 48 unequal matches, zero
 reversed and zero among 24 equal matches. Next, measure false alarms over
 repeated rematches and check whether advice recurs too often.
+
+## Difficulty calibration 4 · Avoid repeating suggestions
+
+In 1,024 eight-match sessions at 50% point chance, 170 saw a suggestion.
+At 65%, 6,358 suggestions repeated immediately and one underdog result
+(17 of 50 points) reversed the advice. Skip one complete rematch after
+a suggestion and require z = 2.576. Balanced sessions with prompts dropped
+to 79. All 1,024 stronger sessions got advice in the correct direction.
+Adjacent repeats and reversed suggestions both fell to zero. The native
+sweep gave nine prompts in 48 unequal matches, down from 21 before
+the cooldown. None on equal levels. 74 tests and build passed. Next,
+check persistence under repeated identical replays and a second seed.
