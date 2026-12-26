@@ -132,6 +132,12 @@ export class PlayerInput {
     this.tuning = Object.freeze(settings(options));
   }
 
+  // Sequential tap users can release a modifier before reaching the shot.
+  // In hold mode only a modifier released during the backswing qualifies.
+  private rememberSpin(source: Source) {
+    return this.tuning.aimHoldMs > 0 && (this.tuning.trigger === 'press' || this.active?.source === source);
+  }
+
   analog(source: Source, move: Stick, aim: Stick, trim = 0, observed?: number) {
     const device = this.devices[source];
     // Physical devices often report identical readings on several simulation ticks.
@@ -160,7 +166,7 @@ export class PlayerInput {
     if (device.trim !== trim) {
       if (source === 'gamepad' && observed !== undefined) {
         if (trim) this.releasedTrim = null;
-        else if (device.trim && this.active?.source === source) {
+        else if (device.trim && this.rememberSpin(source)) {
           this.releasedTrim = { source, time: observed, trim: device.trim };
         }
       }
@@ -206,7 +212,7 @@ export class PlayerInput {
             time - this.releasedAim.time > this.tuning.aimHoldMs)) {
         this.releasedAim = { source, time, aim: this.controls().aim };
       }
-      if (this.active?.source === source && keys.has(id) &&
+      if (this.rememberSpin(source) && keys.has(id) &&
           (action === 'topspin' || action === 'backspin')) {
         this.releasedTrim = { source, time, trim: this.controls().trim };
       }

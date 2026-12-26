@@ -11,11 +11,16 @@ export default async function() {
   const engine = await create()
   const step = engine._tt_step
   window.calls = []
+  window.impacts = []
   engine._tt_step = (...args) => {
     if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
     const ptr = step(...args)
     const heap = engine.HEAPF64
     const i = ptr / 8
+    for (let n=0; n<heap[i+38]; n++) {
+      const e = i+39+7*n
+      if (heap[e+1] === 0 && heap[e+2] === 0) impacts.push(heap[i+15])
+    }
     calls.push({args, tick: heap[i+2], phase: heap[i+3], x: heap[i+18]})
     return ptr
   }
@@ -183,4 +188,33 @@ with sync_playwright() as pw:
         assert p.evaluate("calls.filter(c => c.args[7]).length === 1")
         assert not errors, errors
         print("Sequential touch placement, keyboard tap mode and left-handed layout passed.", cmd)
+    if getenv("CONTROLS_SPIN"):
+        # Matched full holds stay pressed until the physical service is complete.
+        # A tap sequence then asks for the same spin without holding the modifier.
+        for query in ["", "?controlMode=tap"]:
+            rotations = []
+            for key, sign in (("q", -1), ("e", 1)):
+                # A fresh page is required even if only the query changed.
+                p.goto(f"http://127.0.0.1:{port}/{query}")
+                p.wait_for_function("window.calls?.length > 8")
+                if query:
+                    p.keyboard.press(key)
+                else:
+                    p.keyboard.down(key)
+                p.keyboard.down("Space")
+                if not query:
+                    p.wait_for_function("calls.at(-1).args[4] >= 0.759")
+                    assert p.evaluate("calls.every(c => !c.args[7])")
+                p.keyboard.up("Space")
+                p.wait_for_function("window.impacts?.length")
+                if not query:
+                    p.keyboard.up(key)
+                serves = p.evaluate("calls.filter(c => c.args[7])")
+                assert len(serves) == 1 and serves[0]["args"][5] == sign, serves
+                rotations.append(p.evaluate("impacts[0]"))
+            print("Tap" if query else "Held", "service spin.x for -1 / +1", rotations, flush=True)
+            assert rotations[0] > rotations[1]
+            if getenv("CONTROLS_REQUIRE_REVERSAL"):
+                assert rotations[0] > 0 > rotations[1], rotations
+        assert not errors, errors
     browser.close()
