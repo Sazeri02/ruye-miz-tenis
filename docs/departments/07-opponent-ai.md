@@ -579,3 +579,14 @@ At estimated 5 m/s or more, use that block on a low counter. The original
 low fixture now counts 869/1,703 clean, above its 50% floor. Advanced
 fourth shots are still at 37/229. Next, handle slower responses. All
 counts in this section are native unless marked otherwise.
+
+### Integrated stroke cycle 2 — respond to slow blocks
+
+The neutral block exposed a slow fourth ball. A hard cut from this
+height was frequently short. At a delayed speed estimate below 3.6 m/s
+play a short, open push, and use a compact loop for intermediate pace.
+Clean low replies rose to 2,154/2,863 and high replies to 1,151/1,390.
+Advanced fourth balls rose to 173/264, with 270/630 points reaching
+six paddle contacts and a median gap of 136 ticks. No shared collision
+or scoring change. Next, reproduce the reported long-match rejections
+and diagnose the preceding committed stroke.

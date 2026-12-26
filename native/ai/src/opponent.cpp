@@ -134,15 +134,16 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         shot = Stroke::block;
         output.power = .14f + .05f * choice;
         output.spin = .035f * choice;
-    } else if (flight.countering() && hit.speed < 5.f && hit.ball.y < .16f) {
+    } else if (flight.countering() && hit.speed < 3.6f && hit.ball.y < .24f) {
+        // A slow, low return needs a short forward touch. Preserve
+        // the upward brush available from the open-face push.
         shot = Stroke::push;
-        const float fast = std::clamp((hit.speed - 4.6f) * 1.3f, 0.f, 1.f);
-        output.power = .58f - .39f * fast + .06f * choice;
-        output.spin = -.96f + .04f * choice;
-    } else if (flight.countering() && hit.ball.z < 1.43f && hit.speed < 5.5f && hit.ball.y < .25f) {
-        shot = Stroke::push;
-        output.power = .34f + .08f * choice;
-        output.spin = -.88f + .1f * choice;
+        output.power = .26f + .03f * choice;
+        output.spin = -.18f + .02f * choice;
+    } else if (flight.countering() && hit.ball.y < .20f) {
+        shot = Stroke::loop;
+        output.power = .64f + .08f * choice;
+        output.spin = .30f + .08f * choice;
     } else if (flight.receiving() && hit.ball.z > 1.625f) {
         // Let a long serve supply the pace. Vary the block with the
         // per-stroke decision, without looking at the server's command.
