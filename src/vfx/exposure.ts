@@ -1,6 +1,6 @@
 import { createCameraMotion } from './camera';
 import { TABLE, type BallState } from '../contracts';
-import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
+import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
 
@@ -16,11 +16,12 @@ export function createExposure() {
   const motion = createCameraMotion();
   const displacement = new Vector3();
   const response = { value: 1 };
+  const interval = new Vector2(-0.5, 0.5);
   const centre = new Vector3();
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), response, travel: { value: displacement }, radius: { value: radius } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), response, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -77,6 +78,7 @@ export function createExposure() {
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
       uniform float radius, response;
+      uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
       void main() {
         vec3 ray = normalize(viewRay);
@@ -87,8 +89,8 @@ export function createExposure() {
         float closest = -dot(delta, sweep / span);
         float height2 = dot(delta, delta) - closest * closest;
         float halfChord = sqrt(max(radius * radius - height2, 0.));
-        float start = max(-0.5 * span, closest - halfChord);
-        float end = min(0.5 * span, closest + halfChord);
+        float start = max(shutter.x * span, closest - halfChord);
+        float end = min(shutter.y * span, closest + halfChord);
         float interval = end - start;
         if (interval <= 0.) discard;
         // Resolve the ball's front surface at the midpoint of visible exposure.
@@ -123,13 +125,14 @@ export function createExposure() {
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
     mesh.position.set(p.x, p.y, p.z);
-    displacement.set(v.x, v.y, v.z).multiplyScalar(shutterSeconds * Math.min(1, playbackRate));
+    const duration = shutterSeconds * Math.min(1, playbackRate);
+    displacement.set(v.x, v.y, v.z).multiplyScalar(duration);
     const distance = displacement.length();
     if (distance < 0.003 || !Number.isFinite(distance + mesh.position.lengthSq())) return;
     // A replay speed ramp can cross the shutter cutoff in a single tick.
     // Fade over 1.5 mm of travel instead of introducing a hard fringe.
     response.value = MathUtils.smoothstep(distance, 0.003, 0.0045);
-    let travel = Math.min(distance, maxTravel);
+    let travel = Math.min(distance, maxTravel), screenLimit = 1;
     // Avoid submitting an invisible mesh for balls moving towards the lens
     // or covering less than a pixel during the exposure. No frame history,
     // so a cut or abrupt camera change cannot leave a trail.
@@ -150,8 +153,23 @@ export function createExposure() {
       const span = Math.hypot(x, y) * travel;
       const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
       response.value *= MathUtils.smoothstep(pixels, 0.9, 1.35);
+      screenLimit = Math.min(1, 0.018 * height / pixels);
     }
     if (response.value < 0.005) return;
+    // Truncate only the physically impossible part of the exposure. The
+    // simulation remains authoritative for contacts and rebound velocities.
+    interval.set(-0.5, 0.5);
+    const velocity = ball.velocity;
+    if (velocity.y !== 0 && p.y >= TABLE.height) {
+      const seconds = duration * (travel / distance) * screenLimit;
+      const t = -Math.max(0, p.y - TABLE.height - radius) / velocity.y;
+      if (Math.abs(t) < seconds * 0.5 &&
+          Math.abs(p.x + t * velocity.x) <= TABLE.width / 2 &&
+          Math.abs(p.z + t * velocity.z) <= TABLE.length / 2) {
+        if (velocity.y > 0) interval.x = t / seconds;
+        else interval.y = t / seconds;
+      }
+    }
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }

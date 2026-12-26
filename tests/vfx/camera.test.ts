@@ -132,3 +132,29 @@ it('brings up shutter coverage continuously at the slow-motion threshold', () =>
   }
   fx.dispose!();
 });
+
+it('limits exposure at the finite tabletop without inventing a bounce', () => {
+  const { scene, position, velocity, fx, render } = fixture();
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  const shutter = mesh.material.uniforms.shutter.value;
+  position.y = 0.7805;
+  velocity.x = 8;
+  velocity.y = -8;
+  render(1);
+  expect(shutter.x).toBe(-0.5);
+  expect(shutter.y).toBeCloseTo(0.05, 6);
+  velocity.y = 8;
+  render(2);
+  expect(shutter.x).toBeCloseTo(-0.05, 6);
+  expect(shutter.y).toBe(0.5);
+  position.x = 0.9;
+  render(3);
+  expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+  position.x = 0;
+  position.z = -1.38;
+  render(4);
+  expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+  expect(position.y).toBe(0.7805);
+  expect(velocity.y).toBe(8);
+  fx.dispose!();
+});

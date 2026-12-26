@@ -161,3 +161,7 @@ Although the first sweat appeared gradually, each later drop arrived at its full
 ## Cycle 1 · Slow-motion onset
 
 With the live match-ball mesh, the overhead lighting module, tournament court and broadcast rig, a 2.399→2.401 m/s step in the contact view changed 43 samples at a peak of 36 red-channel levels. Smoothly fade the shutter over 1.5 mm of travel and 0.45 projected pixels. The step now changes zero samples. At 2.6 m/s the peak is three and at 9.6 m/s it stays at 52. Inspected the 640×360 contact view and checked sideline, wide, approach, contact and follow angles. Fourteen tests and TypeScript passed. Next remove exposure crossing through the tabletop immediately before and after a bounce.
+
+## Cycle 2 · Bounce approach and departure
+
+With a 0.5 mm gap and an 8 m/s vertical component, a symmetric shutter extrapolated through the tabletop. Bound the interval at the physical surface only for crossings within the table extents. An approaching ball now affects 22 lower-half samples instead of 68. An ascending ball affects 20 instead of 68. Both retain the upper fringe and no core samples darken. Checked incoming and outgoing shots in Chromium. Horizontal travel stayed at 140 changed samples. Fifteen tests and TypeScript passed. Next inspect nearly axial approaches and camera motion when the projection shrinks.
