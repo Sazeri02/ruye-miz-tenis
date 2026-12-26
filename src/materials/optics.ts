@@ -1,0 +1,57 @@
+import { ShaderChunk, type MeshStandardMaterial } from 'three';
+
+// The customizations are local to the material. Never mutate Three's shared shader chunks.
+// Keeping the standard GGX path preserves light attenuation, shadow maps and IBL.
+export function applySkinDiffusion(material: MeshStandardMaterial) {
+  const lambert = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+  const chunk = ShaderChunk.lights_physical_pars_fragment;
+  if (!chunk.includes(lambert)) return;
+  // Integrating max(0, n.l + w) / (1+w)^2 over n.l from -1 to 1
+  // gives the same 1/2 as ordinary Lambert. Red travels farther than blue.
+  const modified = chunk.replace(lambert, /* glsl */ `
+    vec3 wrapWidth = vec3(0.34, 0.155, 0.085);
+    vec3 widthScale = vec3(1.0) + wrapWidth;
+    float cosNL = dot(geometryNormal, directLight.direction);
+    vec3 diffuseWrap = max(vec3(0.0), cosNL + wrapWidth) / (widthScale * widthScale);
+    vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
+    reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
+  `);
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v1';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', modified);
+  };
+}
+
+export function applyBeadOptics(material: MeshStandardMaterial) {
+  // Single-pass transparent approximation for small droplets. The centre transmits
+  // the skin tone while glancing angles and reflected lamps lift coverage.
+  material.transparent = true;
+  material.opacity = 0.045;
+  material.depthWrite = false;
+  material.customProgramCacheKey = () => 'studio.sweat.fresnel.v1';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
+      float incidence = saturate(dot(normal, geometryViewDir));
+      float rim = pow(1.0 - incidence, 5.0);
+      float reflectedLamp = max3(totalSpecular);
+      float glint = reflectedLamp / (reflectedLamp + 0.32);
+      diffuseColor.a = mix(diffuseColor.a, 0.94, max(glint, rim));
+      #include <opaque_fragment>
+    `);
+  };
+}
+
+export function applyFiberSheen(material: MeshStandardMaterial) {
+  // Use the final diffuse input, including vertex paint and texture. A small
+  // neutral component models the white light reflected by filament surfaces.
+  material.customProgramCacheKey = () => 'studio.textile.sheen.v1';
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', /* glsl */ `
+      #include <lights_physical_fragment>
+      #ifdef USE_SHEEN
+        vec3 fiberTint = clamp(diffuseColor.rgb, vec3(0.0), vec3(1.0));
+        material.sheenColor *= mix(fiberTint, vec3(1.0), 0.065);
+      #endif
+    `);
+  };
+}

@@ -1,0 +1,190 @@
+import { stampCoverage } from './ball';
+import {
+  DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGFormat, RGBAFormat, SRGBColorSpace,
+} from 'three';
+
+export type Surface = 'skin' | 'hair' | 'eye' | 'rubber' | 'wood' | 'ball' |
+  'table' | 'floor' | 'textile' | 'sweat';
+
+const tau = 2 * Math.PI;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const ease = (t: number) => t * t * (3 - 2 * t);
+const ramp = (min: number, max: number, x: number) =>
+  ease(Math.min(1, Math.max(0, (x - min) / (max - min))));
+const byte = (x: number) => Math.round(Math.max(0, Math.min(255, x)));
+
+// Integer hashing keeps texture generation independent of the match RNG and of surface order.
+function noise(x: number, y: number, seed: number) {
+  let h = Math.imul(x, 0x1f123bb5) ^ Math.imul(y, 0x5f356495) ^ seed;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Wrapped lattice noise. Periods are integers so adjacent repeats share the same slope.
+function field(u: number, v: number, width: number, height: number, seed: number) {
+  const x = (u - Math.floor(u)) * width;
+  const y = (v - Math.floor(v)) * height;
+  const i = Math.floor(x), j = Math.floor(y);
+  const right = (i + 1) % width, up = (j + 1) % height;
+  const tx = ease(x - i);
+  return mix(
+    mix(noise(i, j, seed), noise(right, j, seed), tx),
+    mix(noise(i, up, seed), noise(right, up, seed), tx),
+    ease(y - j),
+  );
+}
+
+function texture(name: string, pixels: Uint8Array, width: number, height: number,
+                 repeat: readonly [number, number], format: typeof RGFormat | typeof RGBAFormat) {
+  const map = new DataTexture(pixels, width, height, format);
+  map.name = name;
+  map.wrapS = map.wrapT = RepeatWrapping;
+  map.repeat.set(...repeat);
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 2;
+  map.needsUpdate = true;
+  return map;
+}
+
+// SphereGeometry, looking out along local +Z. Work in projected disk space
+// to keep the iris circular on the curved eyeball and avoid a second iris behind.
+function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number) {
+  const longitude = tau * (u - 0.25), latitude = Math.PI * (v - 0.5);
+  const x = Math.sin(longitude) * Math.cos(latitude), y = Math.sin(latitude);
+  const isIris = u < 0.5 && x * x + y * y < 0.49 ** 2;
+  const blush = ramp(0.5, 0.92, Math.abs(x));
+  let veins = 0;
+  if (blush > 0) {
+    const blood = field(u, v, 20, 10, seed + 9);
+    veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
+  }
+  let red = 228, green = 218 - 18 * blush - 20 * veins, blue = 206 - 15 * blush - 17 * veins;
+  if (isIris) {
+    const r = Math.hypot(x, y);
+    const a = Math.atan2(y, x) / tau;
+    const iris = 1 - ramp(0.455, 0.49, r);
+    const twist = 0.008 * Math.sin(24 * r);
+    const spoke = field(a + twist, r, 86, 4, seed);
+    const crypt = field(a, r, 27, 10, seed + 3);
+    const pupilEdge = ramp(0.154, 0.18, r);
+    const collarette = 1 - ramp(0.01, 0.055, Math.abs(r - 0.21 - 0.055 * crypt));
+    const limbus = 1 - 0.76 * ramp(0.385, 0.457, r);
+    const detail = (0.44 + 0.52 * spoke + 0.35 * crypt) * pupilEdge * limbus;
+    red = mix(red, 15 + (98 + 19 * collarette) * detail, iris);
+    green = mix(green, 13 + (70 + 8 * collarette) * detail, iris);
+    blue = mix(blue, 12 + 42 * detail, iris);
+  }
+  out[i] = byte(red);
+  out[i + 1] = byte(green);
+  out[i + 2] = byte(blue);
+}
+
+/** Yields between short row groups, before creating any Three resources. */
+export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
+  // Equirectangular eye UVs cover twice as much longitude as latitude.
+  const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
+  const color = new Uint8Array(width * size * 4);
+  const relief = kind === 'eye' ? null : new Uint8Array(width * size * 2);
+  for (let y = 0; y < size; y++) {
+    if (y && y % 4 === 0) yield;
+    const v = (y + 0.5) / size;
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width, i = (y * width + x) * 4;
+      color[i + 3] = 255;
+      if (!relief) {
+        paintEye(color, i, u, v, seed);
+        continue;
+      }
+      const grain = noise(x, y, seed) - 0.5;
+      const patch = kind === 'ball' ? 0 : field(u, v, 5, 5, seed + 1) - 0.5;
+      let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
+      switch (kind) {
+        case 'skin': {
+          const pore = ramp(0.68, 0.96, field(u, v, 33, 33, seed + 2));
+          warmth = 10 * patch;
+          height = grain * 0.3 - 0.42 * pore;
+          value = 246 + 6 * grain - 9 * pore;
+          rough = 0.86 + 0.15 * patch + 0.08 * pore;
+          break;
+        }
+        case 'hair': {
+          const strand = field(u + 0.022 * patch, v, 50, 3, seed + 3) - 0.5;
+          height = 0.72 * strand + 0.22 * grain;
+          value = 202 + 92 * strand + 22 * patch;
+          rough = 0.82 - strand * 0.27;
+          break;
+        }
+        case 'wood': {
+          // A wandering growth front plus elongated vessels. Low-frequency
+          // phase noise breaks up the telltale comb of evenly spaced rings.
+          const drift = field(u, v, 3, 2, seed + 8) - 0.5;
+          const s = u + 0.048 * drift + 0.014 * patch;
+          const phase = 7 * s + 0.75 * field(s, v, 6, 2, seed + 3);
+          const ring = Math.pow(0.5 + 0.5 * Math.sin(tau * phase), 5);
+          const fiber = field(s, v, 56, 3, seed + 5) - 0.5;
+          const vessel = ramp(0.67, 0.96, field(s, v, 74, 9, seed + 6));
+          value = 235 + 23 * drift - (22 + 21 * patch) * ring + 45 * fiber - 37 * vessel + 8 * grain;
+          warmth = 8 * ring + 5 * vessel;
+          height = 0.45 * fiber - 0.12 * ring - 0.17 * vessel;
+          rough = 0.86 - fiber * 0.16 + 0.06 * vessel;
+          break;
+        }
+        case 'textile': {
+          // Jersey knit: paired angled yarn legs meet in a shallow V. The
+          // exposed yarn crown is smoother and lighter than the interlock.
+          const column = 16 * u + 0.09 * patch;
+          const offset = column - Math.round(column);
+          const row = 21 * v - 0.82 * Math.abs(offset) + 0.06 * patch;
+          const crown = 0.5 + 0.5 * Math.cos(tau * row);
+          const rib = Math.pow(Math.sin(tau * column), 2);
+          const loop = Math.sqrt(rib) * (0.35 + 0.65 * crown);
+          const interlock = (1 - rib) * (1 - crown);
+          height = 0.56 * loop - 0.23 * interlock - 0.16 + 0.14 * grain;
+          value = 230 + 54 * height + 11 * patch;
+          rough = 0.96 - 0.16 * loop + 0.035 * grain;
+          break;
+        }
+        case 'rubber':
+          value = 246 + 7 * grain + 7 * patch;
+          rough = 0.86 + grain * 0.14 + patch * 0.12;
+          break;
+        case 'floor': {
+          // Keep embossing in the normal response. Large albedo differences
+          // produce obvious tiles when viewed across a full court.
+          const dimple = field(u + 0.011 * patch, v, 37, 41, seed + 7) - 0.5;
+          height = grain * 0.34 + dimple * 0.62;
+          value = 246 + 7 * grain + 3 * dimple + 2 * patch;
+          rough = 0.94 + patch * 0.045 + dimple * 0.055 + grain * 0.02;
+          break;
+        }
+        case 'table':
+          value = 250 + 6 * grain + 3 * patch;
+          rough = 0.92 + 0.08 * grain + 0.05 * patch;
+          break;
+        case 'ball': {
+          const lat = Math.PI * (v - 0.5);
+          const seam = 1 - ramp(0, 0.014, Math.abs(lat));
+          const ink = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 0 :
+            stampCoverage(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat), Math.PI / size);
+          value = 252 + 5 * grain - 6 * seam - 194 * ink;
+          warmth = -7 * ink;
+          height = 0.61 * grain + 0.16 * seam;
+          rough = 0.96 + 0.07 * grain - 0.12 * ink;
+          break;
+        }
+      }
+      color[i] = byte(value + warmth);
+      color[i + 1] = byte(value);
+      color[i + 2] = byte(value - warmth);
+      // Three samples red for height and green for perceptual roughness.
+      relief[i / 2] = byte(255 * (height + 0.5));
+      relief[i / 2 + 1] = byte(255 * rough);
+    }
+  }
+  const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
+  map.colorSpace = SRGBColorSpace;
+  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, RGFormat) };
+}

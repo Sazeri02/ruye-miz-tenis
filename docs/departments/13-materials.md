@@ -1,0 +1,92 @@
+# 13 · Materials
+
+## Using the surfaces
+
+Initialize `createModule(ctx, { quality: 'high', seed: 13 })` from `src/materials` once before building meshes. The module and `materialsFor(ctx.scene)` expose the same `get(surface, tint?)`. For independent previews use `createMaterialLibrary({ quality: 'medium' })`. Dispose the owner at scene teardown. Materials returned by `get` and their maps are shared within that owner. For per-mesh edits use `library.instantiate('skin', { vertexColors: true, uv: false })` on painted, UV-less geometry. This preserves custom shader hooks, which Three's raw clone omits. Dispose each editable instance yourself. All maps are still shared and managed by the library.
+
+```ts
+const library = createModule(ctx, { quality: 'high' })
+const top = new Mesh(new BoxGeometry(TABLE.width, 0.025, TABLE.length), library.get('table'))
+const backhand = library.get('rubber', 0x181719)
+```
+
+- `skin`, `hair`, `eye`, `rubber`, `wood`, `ball`, `table`, `floor`, `textile` and `sweat` use nonmetallic Three.js materials with scene lighting. Supply UVs. Hair and wood grain run along V. The eye assumes a complete SphereGeometry facing local +Z. Use separate meshes for sweat beads.
+- Albedo maps use sRGB. Red height and green roughness share a linear data texture with mipmaps. Procedural fields, palette, patterns and shading choices are original to this module. No downloaded textures, private references, model files or attribution dependencies.
+- Low keeps only the eye texture. Medium adds albedo and roughness. High uses bump mapping and selected physical effects including hair anisotropy and fabric sheen. These are art-directed approximations. No measured skin scattering or optical fluid simulation.
+- Run `npm test -- tests/materials`, `npm run build`, then `npm run dev` and visit `/tests/materials/fixture.html?quality=high` for the three-tier lit WebGL fixture.
+
+## Iteration 1 · baseline 103eb86
+
+The shared baseline had no surface library. Added the ten recipes, scene registration, seeded lazy maps, a WebGL fixture and tests. Seven Vitest checks and the production build passed. Chromium with SwiftShader displayed the root toolchain check (Three r180, 240 Hz). The root did not yet load department modules. In the fixture all ten centre samples differed from the background at each tier, with ten draws and 1 / 17 / 17 uploaded textures. Base-level CPU texture bytes were 16,384 / 278,528 / 1,114,112. No shader errors. This is a functional check, not a hardware performance measurement.
+
+The magnified iris showed stair steps and the droplet appeared milky. Next, refine optical detail in close shots and validate under moving lights.
+
+## Iteration 2 · spherical eye
+
+On 1483e6f the 128² eye map looked stair-stepped at 190 screen pixels. Changed the spherical lookup to equal angular sampling, with a 512 × 256 high map, a softer limbal transition, iris crypts, a collarette and peripheral vessels. The same close-up now shows a smooth circular outline, fine radial fibers and a distinct pupil. Added a test for two or more transition texels and iris variation. Eight tests, build, root smoke check and 30/30 WebGL centre samples passed. Current base texture totals are 32,768 / 393,216 / 1,572,864 bytes. Next, correct overly opaque sweat and inspect specular response at grazing angles.
+
+## Iteration 3 · skin and droplets
+
+On 188a634 the isolated sweat sphere centre was RGB (91,96,103) over (32,39,50), obscuring skin. Added view-dependent single-pass bead coverage driven by incident angle and the actual GGX light response. High skin now redistributes directional diffuse light with a normalized per-channel wrap. The local shader patch leaves other surfaces and global chunks unchanged. On the new `?view=skin` fixture under both front and side keys (`&key=side`), highlights follow the lamp while pores remain visible through the drops. The isolated centre fell to (40,47,57). Nine tests, build, root smoke check and 30/30 WebGL samples passed. Next, inspect the conspicuously regular wood bands on paddle-scale geometry.
+
+## Iteration 4 · paddle and handle
+
+On 6efb397 the wood resembled equally spaced bands and stock box UVs placed side grain across the handle. Added a physical-scale equipment fixture, a continuous lengthwise grip UV direction, separate dark veneers, shadow reception and a wandering grain field with elongated vessels. The `?view=gear` front and side captures show lengthwise fibers on both grip faces and distinguishable laminated layers. The test requires average transverse albedo differences above twice the longitudinal differences. Ten tests, build, root smoke check and 30/30 WebGL samples passed. The ball still lacks a visible orientation cue for spin in a replay. Address that next.
+
+## Iteration 5 · rotating ball
+
+On dc0b75d the near-uniform ball provided no obvious indication of rotation. A small original stroke-based 40+ size mark and subtle seam now follow the spherical UVs on medium/high. Low remains unmarked. The WebGL `?view=replay` and `?view=replay&spin=0.75` views show the mark moving from centre toward the right edge without a duplicate on the reverse. In `?view=play` the ball remains a bright silhouette. The test limits dark coverage to 0.1–0.5% of the equirectangular map. Twelve tests, build, root smoke check and 30/30 WebGL samples passed. Base texture totals are 32,768 / 622,592 / 2,490,368 bytes. Next, assess the cost of those larger maps and the textile's disappearing weave.
+
+## Iteration 6 · folded jersey
+
+On 9bfee0b the magnified textile read as a square checkerboard. Replaced crossed waves with offset yarn legs, shaded recesses and smoother loop crowns. A new `?view=fabric` fixture reveals aligned knit columns under front and grazing lights, with broad folds still legible. It uses one draw and two textures. The test checks for at least 15 byte levels of separation in average roughness between crowns and recesses. Thirteen tests, build, root smoke check and 30/30 WebGL samples passed. Next, profile texture generation and reduce memory traffic without losing close-up detail.
+
+## Iteration 7 · map bandwidth
+
+On a149141 the two unused channels of each linear map wasted 491,520 high-tier bytes. Switched these maps to RG8 and gated unnecessary field evaluations outside the iris, sclera vessels and ball print. A local bytewise comparison against a149141 matched every active map channel at all tiers. The high-tier browser capture matched byte-for-byte, including the sweat, iris and ball. The exact base totals are now 32,768 / 499,712 / 1,998,848 bytes. A local Node 24 run constructing all ten materials 11 times per tier showed high median 62.52 → 47.53 ms and medium 16.86 → 11.07 ms. Timing varies with the host. Thirteen tests, build, root and all 30 WebGL samples passed. Next, address the cold-start spike for consumers preparing a full scene.
+
+## Iteration 8 · amortized loading
+
+The first complete high-tier map bake could stall a loading frame. Call `library.prepare(['ball', 'table'], 3)` once per loading frame until it returns true, or omit both arguments to prepare all surfaces. The budget in milliseconds is soft. CPU map generation yields every four rows. A synchronous `get` can finish a partially prepared map. GPU upload and shader compilation remain renderer responsibilities. No extra render loop, timer or worker is started by the library.
+
+In Chromium, `?quality=high&prepare` distributed 90.5 ms of observed work over 27 slices (median 3.1 ms, maximum 10.4 ms). The rendered capture matched the synchronous path byte-for-byte. Medium used 13 slices and low two in this run. Fifteen tests, build, root and 30/30 WebGL samples passed. Next, verify custom shader preservation for per-player material copies and ensure cache keys keep distinct colours separate.
+
+## Iteration 9 · editable instances and integration
+
+Three r180's raw material clone omitted custom shader hooks. Two distinct floating-point tints also collided in a display-space cache key. Added caller-owned `instantiate` with optional UV-free vertex colouring, disabled tangent-dependent hair anisotropy without UVs, and retained linear RGB precision in shared keys. Seventeen tests, build, root and 30/30 fixture samples passed.
+
+A disposable overlay on architecture f2385f6 passed 22 tests, Emscripten 4.0.10 release and Chromium entry checks. The ball was visible at 960×540 and 390×844, ticks 164 and 400, with 97.6% and 98.5% of the sampled centre court lit. This used the static calibration engine. In a separate side-by-side check on characters 0645b05, the UV-free skin retained painted details. The jersey's white sheen washed out dark blue at the shoulder. Correct vertex-tinted sheen next. No peer files are included.
+
+## Iteration 10 · garment colour fidelity
+
+On 70547f7 a white sheen uniform desaturated dark kit colours on UV-free painted geometry. The new shader modulates sheen with the actual diffuse input after map and vertex colour, retaining a small neutral fiber component. In the same 23 × 17 shoulder region from characters 0645b05, mean RGB moved from (91,132,171) to (35,110,163). Front and side keys retained blue and contrasting trim. The two-colour `?view=fabric&paint=1&key=side` fixture shows the same effect on folded geometry with maps. Eighteen tests, build, root and 30/30 WebGL samples passed. Next, inspect actual scene consumers and tune the mobile tier choice.
+
+## Iteration 11 · mobile selection and application check
+
+On 14b7c38 the automatic tier used only the maximum texture size, selecting the most expensive path on high-resolution touch devices. The module now uses medium on coarse primary pointers and low for a reported texture limit of 2,048 or less. Explicit quality wins. It chooses at initialization so that rotation does not invalidate materials. Chromium touch emulation at 390 px selected medium. A 1080 px mouse viewport selected high. Both rendered ten swatches. Twenty-one tests, build and all 30 fixture samples passed.
+
+In a disposable combined checkout of departments 01–15 plus architecture cd4afab, including core cb1ad35, arena c62c30d, rendering 3ddc47b and lighting 7d70487, 27 tests passed. The Emscripten 4.0.10 release and entry test passed at 960×540 and 390×844, ticks 192 and 464. The near athlete obscured the ball in the ready view. The arena used its own red floor. The host consumes the ball material only. No frame-rate or rally claim. Next, add optional darker court finishes and compare them under a broadside camera.
+
+## Iteration 12 · competition finishes
+
+The prior red default did not cover the two requested matte competition looks. Added `courtFinish(library, 'blue')` and `courtFinish(library, 'graphite')`. Both borrow shared maps for the playing surface, edge, lines and floor. Using `?view=court` or `?view=court&palette=graphite`, Chromium showed a blue top against charcoal and a charcoal top with orange trim against a muted teal floor. Both views had a visible white ball and used 17 draws including the geometry fixture. Twenty-two tests, build, root and 30/30 fixture samples passed. These are opt-in finishes. No arena defaults were overwritten. A repeated pattern on the floor and an overly dark hard-edged shadow need refinement next.
+
+## Iteration 13 · wide-shot floor response
+
+On 41ecaa7 the broadside fixture showed a repeated floor pattern. Replaced coarse colour changes with fine embossed relief and increased matte roughness. The fixture now uses a wider key shadow filter and reduced shadow strength. In the same 150 × 85 charcoal-floor sample at 1,100 CSS pixels wide, green-channel standard deviation fell from 1.36 to 0.37. The shadowed region's mean green rose from 20.6 to 41.2. The playing surface spans about 31% of the frame and its top boundary lies at about 54% frame height. Both front and side key renders retained a visible white ball. Twenty-three tests, build, root and 30/30 fixture samples passed. Next, check whether UV-free hair's broad highlights can follow the groom.
+
+## Iteration 14 · painted hair
+
+The UV-free fallback lacked directional highlights. Added `hairTangents(geometry, optionalGrowthAxis)` which returns a new tangent attribute without mutating the mesh. Install it with `geometry.setAttribute('tangent', hairTangents(geometry))` before requesting `library.instantiate('hair', { uv: false, vertexColors: true, hairTangents: true })`. Without that opt-in, untextured hair remains isotropic. This projects a growth axis onto the local surface and approximates the groom.
+
+Twenty-four tests, build, root and 30/30 WebGL samples passed. Tests covered unit length, normal orthogonality and poles. Side-by-side skinned heads from characters 5da6e9e showed narrower side-light streaks with the new tangent frame. A stale development-server cache initially returned HTTP 504. The clean Vite session succeeded under both key positions. Next, automate browser assertions for the visual checks.
+
+## Iteration 15 · browser regression checks
+
+The previous close-up checks depended on a local harness. Added `node tests/materials/browser.mjs`. It uses the architecture integration toolchain's `playwright-core` and Chromium, with an optional `CHROME` executable path and `CAPTURE` path prefix for local inspection. The seed package lacks Playwright, so the script is separate from the default Vitest suite. Across eight renders it checked 30/30 visible swatches, texture counts, prewarm parity, a printed-pixel centroid moving from x = 548.5 to 685.9, palette contrast, shadow brightness and shader errors. Verified the rotated close-up visually.
+
+Twenty-four material tests and the Emscripten release succeeded. The same temporary 01–15 + cd4afab integration as cycle 11 passed 30 tests, release and both entry checks at ticks 176/448. Vite warned that its combined chunk was 605 kB uncompressed. This did not include the entire studio. No change to the observed near-player occlusion. Next, verify lifecycle and repeated scene setup with real GPU resource counters.
+
+## Iteration 16 · coarse clocks and teardown
+
+A simulated 10 ms clock step with a 0.1 ms requested slice could make preparation return false forever. Preparation now advances at least one group of rows per call. The regression test completes the low-tier eye in at most 20 calls. In the browser, repeated high → medium → low mounts used 17/17/1 textures respectively. After each disposal, the renderer reported zero textures and zero programs. The final high-quality remount retained every swatch and matched the original ten centre samples. Twenty-five tests, Emscripten release and eight browser checks passed. Next, recheck the latest integrated match and diagnose visibility during a real serve.

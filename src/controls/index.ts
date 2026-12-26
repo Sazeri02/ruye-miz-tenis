@@ -1,0 +1,106 @@
+import type { StudioContext, StudioModule } from '../contracts';
+import { commandFor, allowedShots } from './commands';
+import { bindKeys, gamepadReader, type Bindings, type PadAxes } from './devices';
+import { PlayerInput, type InputMetrics, type Tuning } from './input';
+import { mountTouch } from './touch';
+
+export { commandFor, profiles } from './commands';
+export { gamepadLayout, keyboardLayout, gamepadReader, type Bindings, type PadAxes } from './devices';
+export { PlayerInput, defaults, shapeStick, type Action, type InputMetrics, type Intent, type Shot, type Tuning } from './input';
+export { mountTouch } from './touch';
+
+export interface ControlOptions {
+  tuning?: Partial<Tuning>;
+  keys?: Bindings;
+  buttons?: Bindings;
+  padIndex?: number;
+  axes?: Partial<PadAxes>;
+  touch?: 'auto' | 'always' | 'never';
+  leftHanded?: boolean;
+}
+
+export interface ControlsModule extends StudioModule {
+  metrics(): Readonly<InputMetrics>;
+}
+
+/** The app polls this module immediately before each native step. */
+export function createModule(ctx: StudioContext, options: ControlOptions = {}): ControlsModule {
+  const doc = ctx.root.ownerDocument;
+  const win = doc.defaultView!;
+  const player = new PlayerInput(options.tuning);
+  const keyboard = bindKeys(player, win, options.keys);
+  const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
+  const touchEnabled = options.touch === 'always' ||
+    (options.touch !== 'never' && win.matchMedia('(any-pointer: coarse)').matches);
+  const host = doc.createElement('div');
+  host.style.cssText = 'position:absolute;inset:auto 0 0;pointer-events:none';
+  const touch = touchEnabled ? mountTouch(player, host, options.leftHanded) : null;
+  if (touch) ctx.root.append(host);
+  let focused = doc.hasFocus();
+  let playing = true;
+  let enabled = true;
+  const modalSelector = 'dialog[open], [aria-modal="true"]';
+  let modal = doc.activeElement?.closest(modalSelector);
+  let disposed = false;
+  let lastTick = -1;
+  function clear() {
+    keyboard.cancel();
+    pad.cancel();
+    touch?.cancel();
+    player.cancel();
+  }
+  function refresh() {
+    if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
+    const next = !doc.hidden && focused && playing && !modal;
+    if (next === enabled) return;
+    enabled = next;
+    keyboard.setEnabled(enabled);
+    host.hidden = !enabled;
+    clear();
+  }
+  // The menu can continue polling the same controller, even with the simulation paused.
+  function trackModal() {
+    modal = doc.activeElement?.closest(modalSelector);
+    refresh();
+  }
+  function blur() { focused = false; refresh(); }
+  function focus() { focused = true; refresh(); }
+  function visibility() { focused = doc.hasFocus(); refresh(); }
+  refresh();
+  win.addEventListener('blur', blur);
+  win.addEventListener('focus', focus);
+  doc.addEventListener('visibilitychange', visibility);
+  doc.addEventListener('focusin', trackModal);
+  doc.addEventListener('close', trackModal, true);
+
+  return {
+    metrics: () => player.metrics(),
+    input(command, state) {
+      if (disposed) return;
+      if (state.tick < lastTick) clear();
+      lastTick = state.tick;
+      const now = win.performance.now();
+      playing = state.phase === 'ready' || state.phase === 'rally';
+      refresh();
+      if (enabled) {
+        try { pad.poll(win.navigator.getGamepads?.() ?? [], now); }
+        catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
+      }
+      player.restrictShots(allowedShots(state));
+      Object.assign(command, commandFor(player.sample(now), state));
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      win.removeEventListener('blur', blur);
+      win.removeEventListener('focus', focus);
+      doc.removeEventListener('visibilitychange', visibility);
+      doc.removeEventListener('focusin', trackModal);
+      doc.removeEventListener('close', trackModal, true);
+      keyboard.dispose();
+      pad.cancel();
+      touch?.dispose();
+      host.remove();
+    },
+  };
+}

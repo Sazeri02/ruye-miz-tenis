@@ -1,0 +1,190 @@
+// Original one-shot models. Render off the hot path at 24 kHz and let Web Audio
+// resample at playback. Frequencies and envelopes are sound-design parameters.
+export const BANK_RATE = 24_000;
+export type Cue = 'racket' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
+const TAU = 2 * Math.PI;
+
+export function noise(seed: number): () => number {
+  let state = seed | 1;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 2147483648 - 1;
+  };
+}
+
+// An exponentially damped mode excited by a short compression impulse.
+function mode(out: Float32Array, frequency: number, decay: number, level: number, offset = 0) {
+  const step = TAU * frequency / BANK_RATE;
+  const pole = Math.exp(-1 / (decay * BANK_RATE));
+  const start = Math.round(offset * BANK_RATE);
+  for (let i = start; i < out.length && level > 0.00002; i++) {
+    out[i] = out[i]! + level * Math.sin(step * (i - start));
+    level *= pole;
+  }
+}
+
+function burst(out: Float32Array, random: () => number, seconds: number,
+               decay: number, level: number, color: number) {
+  let low = 0;
+  const start = Math.round(seconds * BANK_RATE);
+  const pole = Math.exp(-1 / (decay * BANK_RATE));
+  for (let i = start; i < out.length && level > 0.00002; i++) {
+    const white = random();
+    low += color * (white - low);
+    out[i] = out[i]! + level * (white - low);
+    level *= pole;
+  }
+}
+
+function impact(out: Float32Array, random: () => number, racket: boolean, hard: boolean) {
+  const tune = 1 + random() * 0.066;
+  const angle = random();
+  // A short, noisy shell compression excites the blade / supporting board.
+  // Small offsets keep every vibration from peaking on the same sample.
+  if (racket) {
+    mode(out, 682 * tune, 0.008, 0.32, 0.00038);
+    mode(out, 1240 * tune, 0.007, 0.43 + angle * 0.07, 0.00013);
+    mode(out, 1905 * tune, 0.0046, hard ? 0.43 : 0.28);
+    mode(out, 2645 * tune, 0.0035, 0.28, 0.0006);
+  } else {
+    mode(out, 216 * tune, 0.016, 0.23, 0.00051);
+    mode(out, 495 * tune, 0.012, 0.33 + angle * 0.05, 0.00023);
+    mode(out, 932 * tune, 0.009, 0.32, 0.00031);
+    mode(out, 1560 * tune, 0.005, 0.22);
+    mode(out, 2290 * tune, 0.003, 0.25, 0.00043);
+  }
+  const shell = 3220 * (1 + random() * 0.033);
+  mode(out, shell, 0.0039, hard ? 0.52 : 0.31);
+  mode(out, shell * 1.47, 0.0022, hard ? 0.33 : 0.17, 0.0002);
+  mode(out, shell * 1.84, 0.0014, 0.18);
+  burst(out, random, 0, hard ? 0.0024 : 0.0019, hard ? 0.84 : 0.54, 0.28);
+  burst(out, random, 0.00091 + angle * 0.00024, 0.0022, hard ? 0.53 : 0.29, 0.32);
+  burst(out, random, 0.0028, 0.003, 0.18, 0.19);
+}
+
+function slide(out: Float32Array, random: () => number) {
+  // Rubber alternates sticking and slipping with a downward pitch bend.
+  mode(out, 119, 0.022, 0.38);
+  burst(out, random, 0, 0.032, 0.33, 0.17);
+  const center = 1430 + random() * 320;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / BANK_RATE;
+    const press = Math.max(0, 1 - Math.abs(t - 0.085) / 0.075);
+    phase += TAU * (center - t * 2410 + Math.sin(95 * t) * 101 + random() * 79) / BANK_RATE;
+    const grip = press * (0.55 + 0.38 * Math.sin(192 * t));
+    out[i] = out[i]! + grip * (0.26 * Math.sin(phase) + 0.09 * Math.sin(phase * 2.06));
+  }
+}
+
+// Diffuse, speech-free spectator wash. Use independent seeds for each ear.
+// Crossfade the loop end into the preceding noise history at the start.
+export function audience(seed: number, seconds: number, loop: boolean) {
+  const overlap = loop ? BANK_RATE / 8 : 0;
+  const count = Math.round(seconds * BANK_RATE);
+  const data = new Float32Array(count + overlap);
+  const random = noise(seed);
+  let low = 0;
+  let mid = 0;
+  let air = 0;
+  let swell = 0;
+  for (let i = 0; i < data.length; i++) {
+    const white = random();
+    low += 0.044 * (white - low);
+    mid += 0.24 * (white - mid);
+    air += 0.55 * (white - air);
+    swell += 0.00015 * (random() - swell);
+    data[i] = (mid - low + 0.12 * (air - mid)) * (0.72 + swell * 19);
+  }
+  for (let i = 0; i < overlap; i++) {
+    const weight = i / overlap;
+    data[count + i] = data[count + i]! * (1 - weight) + data[i]! * weight;
+  }
+  return data.subarray(overlap);
+}
+
+export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
+  const random = noise(seed);
+  const duration = { racket: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
+  const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
+  switch (cue) {
+    case 'table':
+    case 'racket':
+      impact(out, random, cue === 'racket', hard);
+      break;
+    case 'floor': {
+      // A compliant court mat damps the shell quickly and lacks the
+      // board's supporting panel. Keep a short, low compression sound.
+      const tune = 1 + 0.048 * random();
+      mode(out, 166 * tune, 0.0074, 0.34, 0.0006);
+      mode(out, 533 * tune, 0.0045, 0.15);
+      mode(out, 1180 * tune, 0.0027, 0.21);
+      mode(out, 3160 * tune, 0.0023, hard ? 0.38 : 0.26);
+      burst(out, random, 0.00012, 0.002, hard ? 0.47 : 0.29, 0.12);
+      break;
+    }
+    case 'net':
+      mode(out, 178 + random() * 18, 0.024, 0.29);
+      mode(out, 566, 0.008, 0.22);
+      for (let i = 0; i < 6; i++) {
+        burst(out, random, i * (0.006 + random() * 0.002), 0.003, 0.52 / (1 + i), 0.16);
+      }
+      break;
+    case 'shoe':
+      slide(out, random);
+      break;
+    case 'ui':
+      mode(out, 820, 0.005, 0.49);
+      mode(out, 2180, 0.003, 0.18);
+      burst(out, random, 0, 0.002, 0.12, 0.38);
+      break;
+    case 'applause': {
+      // Separate spectators settle into different clap intervals. A minority
+      // of close claps sit over a darker, more distant non-verbal wash.
+      const crowd = audience(seed + 12, duration.applause, false);
+      let body = 0;
+      let upper = 0;
+      let lower = 0;
+      for (let i = 0; i < out.length; i++) {
+        body += 0.19 * (crowd[i]! - body);
+        // A slow swell in the lower speech band behind the clapping.
+        const t = i / BANK_RATE;
+        upper += 0.24 * (body - upper);
+        lower += 0.073 * (upper - lower);
+        out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
+      }
+      for (let person = 0; person < 17; person++) {
+        const step = 0.235 + 0.068 * random();
+        const level = person < 3 ? 0.82 : 0.31 + 0.13 * random();
+        const palm = 965 + 470 * random();
+        const end = 1.69 + 0.50 * random();
+        for (let t = 0.19 + 0.17 * random(); t < end; t += step + 0.032 * random()) {
+          const volume = level * (0.9 + 0.15 * random());
+          burst(out, random, t, 0.0056, volume, 0.09);
+          burst(out, random, t + 0.0031, 0.0072, 0.64 * volume, 0.11);
+          mode(out, palm * (1 + random() * 0.065), 0.006, 0.6 * volume, t);
+          mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
+        }
+      }
+      // Distance rolls off the top end and softens the individual transients.
+      let near = 0;
+      let far = 0;
+      for (let i = 0; i < out.length; i++) {
+        const t = i / BANK_RATE;
+        near += 0.65 * (out[i]! - near);
+        far += 0.51 * (near - far);
+        out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
+      }
+    }
+  }
+  let peak = 0;
+  for (let i = 0; i < out.length; i++) {
+    const fade = Math.min(1, i / 5, (out.length - 1 - i) / 300);
+    out[i] = out[i]! * fade;
+    peak = Math.max(peak, Math.abs(out[i]!));
+  }
+  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] = out[i]! / peak;
+  return out;
+}

@@ -1,0 +1,225 @@
+# 04 · Player biomechanics
+
+## Integration
+
+Include `biomech/locomotion.hpp`. Store one `tt::biomech::Motion` per player with
+the engine's rollback state. Initialize with `{}` on reset and place the
+player root on the correct side. At each 240 Hz tick, after resolving intent
+and before solving the paddle, call
+
+```cpp
+tt::biomech::step(motion[side], snapshot.players[side], side, input, opponentHit);
+```
+
+Use world X/Z, near side 0. Supply an opponent impact pulse for the split
+step. For a root target replace input with
+`tt::biomech::track(motion, player, side, target, input)` every tick. Query
+`tt::biomech::reach(motion, player, side, requested)` for a paddle centre
+limit, separately from collision detection. The envelope is an approximation
+including arm, torso and blade. It provides no guarantee of a legal contact.
+Only the world root in PlayerState changes. Keep gait, velocity, load, balance
+and compression available for pose consumers. Snapshot v1 has no pose fields.
+
+## Validation
+
+Run `WASM=1 native/biomech/tests/run.sh` from the repository root with
+Emscripten 4.0.10, Node and a C++17 compiler. Omit WASM for native only.
+Distances, limits and timings below are simulation results or tuning choices.
+Source footage could not be decoded, so these are uncalibrated against players.
+
+### 1 · Root and reach
+
+Baseline 103eb86 has a position but no locomotion. Added an acceleration-limited
+controller with an asymmetric speed envelope, balance and load response, split,
+shuffle, crossover and brake states, and a reach query. GCC 14.2 and Emscripten
+agree on a 1 m lateral sprint in 107 ticks (446 ms), followed by a stop in 73
+ticks (304 ms) at 1.638188 m from the start. The mirrored targets settle within
+1 µm. Split cue lasts 36 ticks. CMake native smoke and npm run release pass.
+Chromium opened the built page, returned 240 Hz from the production bridge,
+and ran the same fixture separately via WebAssembly. The seed page displays a
+version string and the bridge exports only the clock, so gameplay integration
+still requires engine orchestration. Next, stress simultaneous braking and
+steering near court limits.
+
+### 2 · Steering at court limits
+
+In 240,000 deterministic ticks with alternating two-axis intent, 3c35b68
+exceeded 14 m/s² on 1,800 ticks and peaked at 16.444693 m/s². Project the
+desired velocity into the stopping envelope, reserve the braking component
+and solve for remaining steering authority inside the acceleration circle.
+GCC, Node WASM and Chromium WASM all recorded a 14.000000 m/s² peak and
+no violations. The 107/73 tick sprint and stop are unchanged. Native and
+release builds pass. Next, reduce target overshoot after a change in direction
+and measure settling time.
+
+### 3 · Target tracking and direction changes
+
+At 9ba2b8a, driving from (0, 2) to (.35, 3.7) deviated 128 mm from the
+direct path and required 225 ticks to settle. Turning onto that target after
+40 lateral ticks overshot X by 69.73 mm. Steering now uses a common stopping
+speed along the displacement and damps velocity perpendicular to that ray.
+Pass Motion to track for this feedback. GCC, Node WASM and Chromium WASM
+reported less than 1 µm deviation from rest, 4.530 mm turn overshoot and
+212/213 ticks to settle (within 5 mm and 0.05 m/s). Native smoke and release
+builds pass. Next, test split-step ground reaction and loading.
+
+### 4 · Split-step ground force
+
+At e5f0adb reversing on tick 11 changed lateral speed from 0.167752 m/s
+to −0.268633 m/s during the intended hop. Split now has 10 ticks pre-load,
+16 ticks ballistic flight and 10 ticks landing. Steer and brake on contact.
+Suppress take-off if the landing lacks braking space. A swing during flight
+cannot restore traction. GCC, Node WASM and Chromium WASM measured zero
+horizontal velocity change on all 16 flight ticks, 5.450 mm apex and zero
+flight ticks from X = 2.99 m driving outward. Release and native smoke pass.
+Next, add measured stride and support timing to distinguish shuffle and
+crossover beyond their speed labels.
+
+### 5 · Cadence and foot loading
+
+At 4038959 a 45% lateral input left right-foot load at 0.499–0.500 in
+ticks 121–170 from X = −1. Alternate primary support on a speed-dependent
+cadence, blend its load pulse with push and brake forces, and preserve step
+phase on gait changes. Same test now spans 0.207–0.664 with two support
+changes over 170 ticks. Full input spans 0.161–0.805 with three. Native,
+Node WASM and Chromium WASM agree, including mirrored far-side loads.
+
+A separate scratch build used architecture ac62bfc, core c7a117e, controls
+9465ad3 and AI 3bd7d2a. The core adapter stores Motion in Components and
+calls step for both players. Its release replay matched all 1,201 packets.
+In Chromium at 640 × 360, an observation wrapper recorded the real WASM
+packet after each call from the app. Holding D moved X from 0 to 1.244438 m
+in 120 ticks. After key release X settled at 1.935688 m in that run.
+This is a local compatibility test with unmerged dependencies. The shared
+wire packet exposes root positions only for movement. Next, check reach
+projection against table clearance and out-of-range inputs.
+
+### 6 · Reach limits at the table
+
+At 1d54c76 a grid of 6,384 targets from Z = 1.61 returned 1,027 projected
+paddle centres inside the space below the tabletop, and 696 projections
+failed a second reach check due to roundoff. Clip the ray at the first
+obstructed segment, report obstruction separately from effort and include
+a boundary tolerance. The same grid and its far-side mirror now have zero
+interior or rejected projections, with 1,041 clipped rays per side. Blade
+shape is outside this centre-only test. Native, Node WASM, Chromium WASM,
+the combined release replay and the keyboard drive/stop check passed.
+Next, quantify gait chatter with noisy analog input.
+
+### 7 · Analog stability
+
+At b5911dd, alternating ±0.004 on steady 0.45, 0.70 and 0.90 commands
+switched gait on all 85 sampled ticks, with an 8.064 m/s² acceleration
+peak. Smooth small desired-velocity fluctuations above walking threshold.
+Bypass the filter on release and large changes. The same input now causes
+zero changes, peaks at 0.602 m/s² and brakes at 14 m/s² on the release tick
+for all three speeds. Turn overshoot fell to 2.497 mm. The original sprint,
+native/WASM suites, combined replay and Chromium keyboard test pass. Next,
+validate prediction of the reachable time window during a moving approach.
+
+### 8 · First reachable interval
+
+Current reach alone misclassifies a wide target that becomes reachable on
+tick 108 and a close one that leaves reach after 99 ticks. Call
+`forecast(motion, player, side, stance, centres, count)` with candidate
+paddle centres at successive 240 Hz ticks including now. It rolls a copy of
+the current state toward a fixed stance. It returns the first continuous
+inclusive interval, or −1 at both ends on a miss. This is geometric reach.
+Input reactions and ball prediction remain the caller's responsibility.
+Native, Node and Chromium agree on [108,240] and [0,99] in a one-second
+probe. A moving trajectory beginning mid-split matched the independent
+step-by-step trace on all 241 ticks, reachable on [100,174].
+
+The newer scratch overlay (architecture cd4afab, core cb1ad35, ball 77eb7a8,
+paddle e0a4351, controls ea9db28, AI 8eb5591 and match de30e69) passed the
+native engine suite, 1,201-packet replay and the Chromium D test at 640 × 360.
+A neutral 0.55-power serve resulted in paddle events at 96, 306 and 438, then
+a point at 501. The third contact was passive with no swing requested. The
+native explicit swing test also returned the opponent shot. Next, make
+release packet movement and rollback assertions reproducible in this module.
+
+### 9 · Reproducible release parity
+
+The seed and local fixture could pass without checking any movement packets.
+After an integrated `npm run release`, run
+`RELEASE=1 native/biomech/tests/run.sh`. The optional test requires the
+core adapter and ABI v1. It reads the actual starting root, generates a
+native trajectory, then replays its movement and swing inputs through
+the production WASM bridge twice. Both 3,600-tick runs of the cycle 8
+overlay had zero peak position error. A mid-flight checkpoint interleaved
+with an unrelated world also matched through 480 native and WASM ticks.
+Chromium repeated the 120-tick keyboard drive and release. Next, model a
+wide plant after a crossover and a lower stance during retreat.
+
+### 10 · Loaded retreat and wide plant
+
+A studio review of 80 consecutive 25 fps frames described a lowered lateral
+retreat, crossover, wide plant and recovery. In this department's test at
+32a6839, pelvis compression fell to 0.079 mm during steady retreat with
+no model for stance width. Added velocity-dependent knee flexion and a
+short loaded plant after lateral deceleration. The mirrored 145-tick
+diagonal retreat now holds 24.158 mm of compression, widens to 0.719 m
+at tick 210 and recovers to 0.570 m at tick 380. These SI numbers are
+simulation choices, not footage measurements. The native and WASM suites,
+scratch engine tests, 7,200 packet comparisons and Chromium D input passed.
+Next, measure weight transfer during a planted swing and a serve.
+
+### 11 · Planted stroke and toss
+
+The studio's review of a 60-frame replay described asymmetric loading
+and a weight transfer with planted feet. Replay duration was excluded
+from timing estimates. At 1201df6 a stationary swing held right load at
+0.5 and the service drive expired 40 ticks before contact. Latch the
+starting blade side and requested power. Transfer load across the base,
+using the core cb1ad35 contact ages (17 return, 95 serve) and recover.
+At power 0.9 the planted right-side return load moved from 0.6136 at
+impact to 0.3389 fifteen ticks later. The service moved from 0.6365 to
+0.3454. Mirrored runs agreed, displacement stayed zero, and both settled
+within 0.001 of neutral after 105 ticks. Native and WASM suites, 7,200
+packet comparisons, Chromium D and native rally replay passed. Next,
+test short balls outside the sideline against the rectangular root limits.
+
+### 12 · Side approaches
+
+At eafbaf2 the end-line clamp stopped a player 0.77 m short of the
+legal wide target (1.2, 0.84). Allow movement beside the table with a
+0.24 m root clearance and a 0.55 m minimum depth from the net. Pick
+a safe braking corridor in the overlap and route flank changes behind
+the end line. Also clip lateral reach rays against the tabletop sides.
+The same approach now settles within 5 mm after 244 ticks. Switching
+flanks at 0.65 m depth takes 465 ticks. Five million native stress ticks
+with direction changes, swings and splits produced no root incursions,
+airborne steering or acceleration above 14.00001 m/s². Native and WASM
+fixtures, the full native rally suite and 7,200 packet checks passed.
+In the scratch release, Chromium D/W/A/S reached 0.5522 m depth,
+stopped at X = 1.0025 m and returned to Z = 1.9481 m. Serving legality
+remains the match system's responsibility. Next, check sideline court
+coverage and stability during actual replay seeks.
+
+### 13 · Sideline replay coverage
+
+The release trace at fb2dac3 spent 2,176 ticks beside the right sideline
+and zero on the left. It never sought prior states. Mirror the second
+pass and use the optional engine replay export to seek every tick in
+reverse blocks of 240, alternating full and half-tick samples. The new
+scratch build combined architecture 48e0af8, core 879b147, ball 3fbc483,
+paddle ee23263, controls 53c170e, AI 89c5e1c and match c8f9f24.
+Across 7,200 live ticks the peak native position error was zero, with
+4,352 sideline samples. All 7,200 seeks were within 1 nm of the native
+reference with no clearance violations. The older build without replay
+still passes live checks. Chromium D/W/A/S tested 372 ticks beside the
+table and returned to Z = 2.0164 m. Next, measure near-corner running
+times and investigate motion latency under changing input direction.
+
+### 14 · Corner alignment
+
+Three of 900 native routes at b0eceb1 stalled with up to 1.03 m remaining.
+Starting 2.5 mm outside the sideline clearance at end-line depth, a tiny
+inward correction prevented any forward step. Prefer the dominant
+component when choosing the corridor there. A six-case mirrored regression,
+the original 900-route sweep and five million stress ticks passed. The
+longest route took 508 ticks to settle within 5 mm. Native and WASM checks,
+the cycle 13 overlay release, 7,200 live samples and 7,200 replay seeks
+passed. Chromium tested 380 sideline ticks down to Z = 0.55 m and X =
+1.0025 m. Next, check whether a short forward step and a braking step
+produce distinguishable forefoot loading.
