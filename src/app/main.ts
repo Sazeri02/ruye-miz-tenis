@@ -6,7 +6,7 @@ import { loadEngine } from './engine'
 import { createLoop } from './loop'
 import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
-import { display, stillComplete, type Presenter } from './display'
+import { display, stillPhase, type Presenter } from './display'
 import { paddles } from './paddles'
 import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
@@ -43,15 +43,15 @@ async function boot() {
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
   const tournament = factories['../tournament/index.ts']
-  let settled = false
+  let still: 'live' | ReturnType<typeof stillPhase> = 'live'
   const actions = {
     setPaused(paused: boolean) {
-      settled = false
+      still = 'live'
       loop.setPaused(paused)
       canvas.dataset.paused = String(paused)
     },
     restart(seed?: number) {
-      settled = false
+      still = 'live'
       loop.restart(restartSeed(tournament, root, seed))
     }
   }
@@ -126,7 +126,8 @@ async function boot() {
       try {
         // Poll input and menus even when the paused court needs no GPU work.
         const paused = canvas.dataset.paused === 'true'
-        const hold = paused && settled && !screen.invalidated
+        if (screen.invalidated) still = 'live'
+        const hold = paused && still === 'held'
         const ready = !hold && pacer.ready()
         if (ready) screen.resize()
         const result = loop.advance(now, hold ? idle : undefined)
@@ -134,8 +135,10 @@ async function boot() {
           // A controller can open a menu inside advance(). Submit the first
           // zero-delta frame before holding a still. High quality needs a
           // complete accumulation sequence when the renderer supports it.
-          settled = paused && canvas.dataset.paused === 'true' &&
-            (!!desk?.open || stillComplete(presenter))
+          const next = !paused || canvas.dataset.paused !== 'true' ? 'live' :
+            desk?.open ? 'held' : stillPhase(presenter)
+          // Bound the final display-only pass even on a multipass presenter.
+          still = next === 'resolve' && still === 'resolve' ? 'held' : next
           canvas.dataset.presented = String(result.tick)
           if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
         }
@@ -149,7 +152,7 @@ async function boot() {
     // Diagnostics and explicit lighting edits can request a fresh image.
     // Keep it asynchronous and coalesce requests while the GPU is busy.
     canvas.addEventListener('studio:request-frame', () => {
-      settled = false
+      still = 'live'
       presenter?.invalidateStill?.()
     }, options)
     screen.observe(controller.signal)

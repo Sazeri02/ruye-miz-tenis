@@ -69,11 +69,11 @@ test('coalesces orientation bursts while the GPU is busy and resizes before fram
 })
 
 test('a paused still settles after the last renderer sample or a single fallback frame', async () => {
-  const { stillComplete } = await import('../../src/app/display')
-  expect(stillComplete()).toBe(true)
+  const { stillPhase } = await import('../../src/app/display')
+  expect(stillPhase()).toBe('held')
   for (let accumulated = 0; accumulated <= 8; ++accumulated) {
-    expect(stillComplete({ stats: () => ({ tier: 'high', accumulated }) }))
-      .toBe(accumulated === 0 || accumulated === 8)
+    expect(stillPhase({ stats: () => ({ tier: 'high', accumulated }) }))
+      .toBe(accumulated === 0 || accumulated === 8 ? 'held' : 'sampling')
   }
 })
 
@@ -112,4 +112,16 @@ test('CSS-only size changes wake a still once and never resize from the observer
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+test('resolve a finished HDR exposure once before holding the paused image', async () => {
+  const { stillPhase } = await import('../../src/app/display')
+  const phase = (accumulated: number, calls: number, fallback?: string) =>
+    stillPhase({ stats: () => ({ tier: 'high', accumulated, calls, fallback }) })
+  expect(phase(7, 72)).toBe('sampling')
+  expect(phase(8, 72)).toBe('resolve')
+  expect(phase(8, 1)).toBe('held')
+  expect(phase(0, 95, 'no-history')).toBe('resolve')
+  expect(phase(0, 1, 'no-history')).toBe('held')
+  expect(phase(0, 95, 'no-hdr')).toBe('held')
 })

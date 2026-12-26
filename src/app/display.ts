@@ -4,13 +4,17 @@ import { fitCourt } from './framing'
 export interface Presenter extends StudioModule {
   present?(): void
   invalidateStill?(): void
-  stats?(): { tier: string; accumulated?: number }
+  stats?(): { tier: string; accumulated?: number; fallback?: string | null; calls?: number }
 }
 
-/** Zero samples means the renderer used its single-pass fallback. */
-export function stillComplete(render?: Presenter) {
-  const samples = render?.stats?.().accumulated ?? 0
-  return samples === 0 || samples >= 8
+/** Let HDR present the completed history once without any scene passes.
+ * A refused history target may still cache a single centred exposure. */
+export function stillPhase(render?: Presenter) {
+  const stats = render?.stats?.()
+  const samples = stats?.accumulated ?? 0
+  if (samples > 0 && samples < 8) return 'sampling'
+  if ((samples >= 8 || stats?.fallback === 'no-history') && (stats?.calls ?? 0) > 1) return 'resolve'
+  return 'held'
 }
 
 export function display(ctx: StudioContext, modules: StudioModule[], render?: Presenter, directed = false) {
