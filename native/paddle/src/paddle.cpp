@@ -82,8 +82,16 @@ struct Sweep {
     const Blade& blade;
     Basis axes;
     Vec offset, speed;
-    double accelerationBound;
+    double accelerationBound, duration;
     Arc arc;
+
+    // A rotation around the supporting normal cannot accelerate its
+    // associated plane. In this case only projected flight curvature counts.
+    double projectedBound(Vec n) const {
+        if (norm(cross(n,blade.omega))!=0) return accelerationBound;
+        const double initial = 2*dot(n,arc.quadratic);
+        return std::max(std::abs(initial),std::abs(initial+6*duration*dot(n,arc.cubic)));
+    }
 
     Sample sample(double t) const {
         const Vec d = offset + speed*t + arc.displacement(t);
@@ -106,22 +114,24 @@ struct Sweep {
     bool search(double start, double end, int depth, Sample& hit) const {
         const double half = (end-start)*0.5;
         const Sample mid = sample(start+half);
-        const double error = 0.5*accelerationBound*half*half;
+        const double error = 0.5*projectedBound(mid.normal)*half*half;
         if (mid.gap >= std::abs(mid.rate)*half + error - 1e-13) {
-            // A tangential path can coincide with a flat face for a whole
-            // tick. Avoid descending the tree on such non-closing spans.
-            if (mid.rate < -1e-8 && mid.gap < -mid.rate*half + error + 1e-12) {
-                const auto endpoint = sample(end);
-                if (std::abs(endpoint.gap) <= 1e-12 && endpoint.rate < -1e-8) {
-                    hit = endpoint;
+            // Use endpoint tolerance only at the real step boundary.
+            // At interior splits it can turn a near-tangent into an impulse.
+            if (end==duration && mid.rate<0 && mid.gap<=-mid.rate*half+error+1e-12) {
+                const Sample last = sample(end);
+                if (std::abs(last.gap)<=1e-12 && last.rate < -1e-8) {
+                    hit = last;
                     return true;
                 }
             }
             return false;
         }
         if (depth == 0 || half < 1e-11) {
-            if (mid.gap <= 1e-9 && mid.rate < -1e-8) {
-                hit = mid;
+            const Sample last = sample(end);
+            const double tolerance = end==duration ? 1e-12 : -1e-13;
+            if (last.gap<=tolerance && last.rate < -1e-8) {
+                hit = last;
                 return true;
             }
             return false;
@@ -195,10 +205,12 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                     acceleration+omega*(2*speedBound+omega*distance),arc};
+                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
+    if (path.projectedBound(z)==0 && dot(speed,z)==0 &&
+        std::abs(dot(offset,z))>=blade.halfDepth+radius-1e-13) return {};
     if (omega == 0 && acceleration == 0) {
         const double height = dot(offset,z);
         const double side = height<0 ? -1 : 1;

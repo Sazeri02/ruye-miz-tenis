@@ -93,3 +93,15 @@ new call substituted, final Z error fell to 5.384e-6 m/s with 250/250 hits.
 Engine adoption remains separate. The baseline fixture also passed 512
 analytic cubic returns and both interior-extremum controls. CMake smoke,
 release and earlier suites passed. Next, bound grazing path search cost.
+
+### Cycle 7 · Tangent sweeps
+
+Spinning about the face normal while a ball skimmed the face at exactly
+one radius produced a false hit. Replaced interior boundary tolerance with
+a penetration check, and bounded curvature along the support normal.
+All five exact, clear and penetrating test paths now classify correctly,
+including a 100 nm inward offset. The native group took 0.045 ms versus
+0.736 ms in an earlier local run. The rotating-return maximum time error
+was 3.22e-10 s. All prior tests, release and the isolated 250-shot engine
+comparison passed. Next, compare centered and off-axis responses with
+finite blade inertia.
