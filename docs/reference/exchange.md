@@ -36,3 +36,28 @@ expansion for one [shared offset](comparison.md) against the observed
 stroke phases. The earliest observed live interval is longer than any of
 these four in-game gaps. This sample does not establish a required change
 to physical ball speed.
+
+## Contact phase reversal
+
+For each player, the analysis searches the 15 ticks before physical
+contact for follow-through, then contact within 15 ticks at or after it.
+The 62.5 ms radius is a local diagnostic, shorter than any observed
+inter-hit interval. It does not define a legitimate contact duration.
+The two fields `updated` and `submitted` separate the animation clock from
+confirmed presentations. Absence of a sampled reversal may mean a frame
+was skipped.
+
+With J at 412 the motion system predicted 430. In the first staged test
+the physical contact arrived eight ticks later at 438. Follow-through
+at 436 and the renewed contact cue at 441 were both submitted. These are
+animation stage labels. They cannot prove a visible joint discontinuity.
+
+A second staging used architecture 1d85306, engine 82f5164, AI 993d3d4,
+animation da1f829, characters 72cdf5e, broadcast c7b7544, arena 72f9001
+and lighting b48edcf. It passed both release viewports, pause and reset,
+and native/WASM parity over 2,400 ticks with 23 events, three points
+and zero peak difference. The first four physical contacts matched.
+The return after 541 missed the table and the point ended at 676.
+The updated phase reversal recurred but 441 was absent among 113 confirmed
+presentations. For animation review, test how predicted motion blends
+through a delayed hit. Keep physical contact timing authoritative.

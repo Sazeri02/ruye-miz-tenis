@@ -33,6 +33,26 @@ def presentations(frames):
     return displayed
 
 
+def phases(samples, tick, side):
+    """Look for a visible finish followed by a second contact cue around one hit."""
+    before = [
+        f
+        for f in samples
+        if tick - 15 <= f["tick"] < tick
+        and f["players"][side]["stage"] == "follow-through"
+    ]
+    after = [
+        f
+        for f in samples
+        if tick <= f["tick"] <= tick + 15 and f["players"][side]["stage"] == "contact"
+    ]
+    return {
+        "early_finish_tick": before[-1]["tick"] if before else None,
+        "contact_tick": after[0]["tick"] if after else None,
+        "reversal_detected": bool(before and after),
+    }
+
+
 def summarize(trace):
     frames = trace["frames"]
     shown = presentations(frames)
@@ -61,6 +81,8 @@ def summarize(trace):
                 "side": side,
                 "first_shown_delay_ticks": first["tick"] - t if first else None,
                 "first_stage": first["players"][side]["stage"] if first else None,
+                "updated": phases(frames, t, side),
+                "submitted": phases(shown, t, side),
             }
         )
     return {

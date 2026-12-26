@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from recovery import presentations
+from recovery import phases, presentations
 from test_reference import run_cli
 
 
@@ -18,6 +18,21 @@ def frame(t, presented, stage="ready"):
 
 
 class RecoveryTest(unittest.TestCase):
+    def test_cue_correction(self):
+        frames = [
+            frame(22, -1, "follow-through"),
+            frame(32, 22, "contact"),
+            frame(36, 32, "follow-through"),
+            frame(41, 32, "contact"),
+            frame(48, 41, "follow-through"),
+        ]
+        result = phases(frames, 38, 0)
+        self.assertTrue(result["reversal_detected"])
+        self.assertEqual(result["early_finish_tick"], 36)
+        self.assertEqual(result["contact_tick"], 41)
+        self.assertFalse(phases(frames, 38, 1)["reversal_detected"])
+        self.assertFalse(phases(presentations(frames), 38, 0)["reversal_detected"])
+
     def test_shown(self):
         frames = [frame(0, -1), frame(4, 0), frame(8, 0), frame(12, 8)]
         self.assertEqual(presentations(frames), [frames[0], frames[2]])

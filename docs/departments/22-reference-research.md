@@ -313,3 +313,12 @@ two passing tests. The sixth physical hit first appeared seven ticks later
 in follow-through. Two four-hit windows needed 121.25 and 108.75 ms
 of phase expansion. Next, check for follow-through before contact and
 a subsequent phase reversal.
+
+## Exchange 03 · Isolate early follow-through
+
+Added a phase-order diagnostic and a skipped-frame regression. Three tests
+pass. Observed follow-through at 436, contact at 438 and a new contact cue
+at 441 on two staged revisions. Both cues were submitted in the first run
+and only the early follow-through was confirmed in the second. The latest
+staged point ended at 676 after four paddle hits. Next, directly measure
+hand, blade and body kinematics across the stage correction.
