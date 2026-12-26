@@ -579,3 +579,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     sleeve trim, but the collar camera pointed at the torso or arm.
     Four remaining failures in the collar tests. Next, locate the
     neck within the new connected head.
+
+60. The connected face now follows other body parts. The old probe
+    mistook a limb for the neck and missed 504 and 336 samples during
+    detail changes. Locate the base ring and extract the indexed
+    neck strips for each skin geometry. The camera again frames the
+    collar in all three WebGL views, with zero failures in 22,656
+    probes and minimum gap 6.75 mm. 53 of 55 tests passed. Next,
+    account for the raised inner fold on the two new collar rows.
