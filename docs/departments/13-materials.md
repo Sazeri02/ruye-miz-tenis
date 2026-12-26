@@ -150,3 +150,61 @@ Twenty browser views, 162 tests with one skipped, frontend build and game entry 
 The medium globe has less than one texel across a printed stroke. Its macro view had a broken arc and soft numerals, and a 377 rad/s turn rendered identically to a stationary mark. Packed a 64 × 64 magnified contour patch in the medium ball's existing alpha channel. Medium uses five motion taps where high uses nine, only near a fast magnified print. On the stationary mark medium now shows 1,453 dark pixels compared with 1,454 on high. At 377 rad/s the darkest maximum RGB component was 125 on medium and 127 on high. Both tiers use two textures and one draw. Low retains plain white plastic.
 
 Release, 22 WebGL views and both game entry sizes passed at ticks 176/432 with pause and restart. Vitest passed 162 tests with one skip. A fresh local 01–21 + 24 integration with architecture 1d85306, engine 5026727, character c5fde23 and broadcast 0035ae8 passed 47 tests and release. Entry passed at ticks 160/432 with pause and restart. A separate coarse-pointer emulation at 390×844 passed at tick 176 and showed touch controls and both athletes. These are Chromium software-rendered measurements. The combined bundle still triggered Vite's size warning. Next, measure generation, upload and fragment work under the integrated startup path.
+
+## Startup 1 · stroke evaluation
+
+Profiled the initial default ball followed by the four character finishes used by the integrated game. The timing harness creates and disposes a fresh library 27 times in Chromium, discards the first and reports the lower median of warm CPU times. The high ball accounted for 9.2 of 14.4 ms. The medium ball used 4.3 of 5.0 ms. Precomputed each stroke direction and inverse squared length. The inner loop now compares squared distances and evaluates one square root after reduction. Ball preparation measured 7.2 ms high and 2.1 ms medium. Timing varies by host.
+
+Compared all map bytes to dcaacd4 on every tier at seeds 13, 0 and −183. All matched, as did the captured high-tier macro image byte for byte. Vitest passed 162 with one skip. Build and entry passed at ticks 175/387 with pause and restart. Next, remove redundant work from ball texels outside the stamp.
+
+## Startup 2 · dense and sparse passes
+
+A first attempt to hoist latitude and reduce branches inside one texel loop measured 8.6 ms for high ball generation, slower than the preceding 7.2 ms. Instead split the regular grain and seam from the sparse ink and signed-distance patches. Base RGB and relief use bounded positive values and round during the byte store. High ball generation now measured 1.4 ms and medium 1.0 ms. The five match surfaces measured 6.4 ms and 1.8 ms respectively.
+
+The same three-seed comparison matched every texture byte against dcaacd4. The resting stamp remained sharp and its WebGL capture matched byte for byte. Build, 162 tests with one skip, and game entry passed at ticks 180/380 with pause and restart. Next, reduce redundant work in the athlete relief path.
+
+## Startup 3 · athlete surface CPU cost
+
+Repeated lattice hashing and per-texel wrapped addressing were still performed on the main thread. Cache a wrapped 5 × 5 patch lattice and a 33 × 33 pore lattice during each relevant bake. The largest temporary grid is 9,248 bytes. Simplified positive byte rounding and the wrapped central difference pass. Median high-tier skin time moved from 2.4 to 1.4 ms and knit from 2.4 to 1.6 ms. The startup median varied to 7.2 ms due to a slower ball measurement. Full high preparation moved from 33.6 to 26.3 ms. No hardware GPU inference.
+
+The three seeds matched dcaacd4 on every texture byte. Front and side portrait and painted fold views matched across the integer-rounding change. The macro still matched the original. Build, entry (164/396 with pause and restart) and Vitest (162 pass, one skip) passed. Next, address the 11.9 ms eye preparation in the full library.
+
+## Startup 4 · eye preparation
+
+The complete high library still spent 11.9 ms on the eye. This map is used for UV-mapped spheres. The current vertex-painted athletes use the UV-free eye path. Cached the longitude sine per column, latitude pair per row and wrapped vascular field. The high eye median measured 7.6 ms. All texture bytes still matched dcaacd4 across the three seeds and quality tiers. Both new `?view=eye` reference views matched their pre-change captures byte for byte. Vitest passed 162 with one skip. Build and entry passed at ticks 152/352 with pause and restart. Next, bound repeated restart preparation and provide a reproducible benchmark.
+
+## Startup 5 · UV-free allocation and integration
+
+Both current athletes instantiate UV-free painted skin. High previously allocated a 65,536-byte colour array for a map neither athlete sampled. The first projected request now creates only the 65,536-byte packed relief. A later UV request can add the colour map, including from a partial preparation job, without replacing the attached relief. Two tests verify single disposal and byte equality after upgrading. The full library budget remains unchanged. Re-run the CPU benchmark with `node tests/materials/profile.mjs`. On this machine, the post-sync high/medium medians for the match path were 5.7/1.6 ms over 26 warm samples. First measured calls were 21.4/3.7 ms. This excludes shader compilation and scene setup.
+
+Synchronized the department branch with 0b0176b. Vitest passed 397 with two skips, Emscripten release succeeded with the existing combined-chunk warning and all 22 material browser checks passed. The integrated entry rendered two distinct skinned athletes and court lighting at 960×540 and 390×844, ticks 160/432. Pause and restart passed. The checkout at this point still uses the calibration engine. Next, inspect athlete reaction and equipment contact cameras with the current production lighting.
+
+## Integrated finishes 1 · dry skin
+
+Use `/tests/materials/studio.html?shot=reaction&side=1` or `?shot=contact` after release. The fixture reads the loaded WASM snapshot, mounts the studio renderer, court, lights, skinned athletes, cloth and equipment, and requests the production BroadcastRig cameras. It does not force a game event. Main 0b0176b uses the calibration engine, so the contact view frames the paddle at rest.
+
+At 960×540 a long bright stripe ran along the dry right forearm. Lowered the dry outer layer, changed its IOR to 1.385 and broadened the base specular response. The projected roughness variation now also modulates chroma. In the 49 × 32 crop at (311,201), peak green fell 153 → 142, p95 fell 144 → 139 and mean fell 110.62 → 109.76. The red athlete's cheek mean changed by 0.99 levels. Rechecked both reactions and contact. Vitest passed 397 with two skips. Build, both entry sizes at ticks 160/432 with pause and restart, and all 22 material browser checks passed. The full-film arm reached 177 with a continuous streak. Address wet coverage next.
+
+## Integrated finishes 2 · uneven wet sheen
+
+An oblique, lower-frequency sample of the existing relief limits coverage of the projected skin film. The first variation alone left peak green at 177. Limiting the upper coverage factor to 0.82 reduced the peak to 168. Pixels above 160 fell from 37 to 20 in the same 49 × 32 forearm area and from 261 to 99 on the other arm's larger crop. The dry contact view stayed byte-identical. Compared wet and dry contact views and the red player's reaction. The uniform controls this extra lookup and the dry case skips it.
+
+The first variant passed 397 tests with two skips and both entry views. The revised build and both entry sizes passed at ticks 160/432 including pause and restart. Added `node tests/materials/studio.mjs 'contact&moisture=1'` to check the actual studio scene in Chromium after a release build. It reported 67.7% lit pixels and no clipped whites. Next, check knit details in both players' reactions.
+
+## Integrated finishes 3 · knitted team shirts
+
+The visible loop detail in a macro view disappeared under the mip filter in reaction framing. Added lower-frequency, lengthwise yarn variation coupled to roughness. Tested the actual athletes under the studio light banks. In a 44 × 28 region of the red sleeve at (570,344), mean absolute red deviation from the two vertical neighbours' average grew from 1.18 to 2.53 levels while mean red moved from 181.49 to 182.12. On the blue reaction panel at (370,359), the same blue-channel measure changed 1.19 → 1.67 and mean blue moved less than one level. Both shirt colours remained within the six-level tier limit in the folded-panel tests.
+
+The production build, 397 tests with two skips, entry ticks 176/448 with pause and restart, and 22 WebGL checks passed. Rechecked both athlete reactions and the contact framing. Next, compare the host paddle with the library rubber on the same geometry.
+
+## Integrated finishes 4 · racket face
+
+The old repeated rubber tile read as a uniform panel in the contact replay. One UV island now spans one blade with a smoother elliptical strike zone and restrained variations around the rim. Borrow both rubbers and the handle finish through `paddleFinish(library)`. In the 960×540 production contact fixture, the red-channel standard deviation over x463–502, y240–300 increased from 1.47 to 2.46 levels, with mean 143.2 → 150.0 (host solid red 154.3). The edge and hand remained separate. The fixture's `equipment` switch borrows the materials and restores the original meshes before teardown. The app's paddle factory still supplies its own surfaces.
+
+399 tests passed, two skipped. Build and both entry sizes passed with pause and restart. The contact fixture measured 67.7% lit, no white clipping. Next check the arena inlay and coated paint against both host venues.
+
+## Integrated finishes 5 · playing surface
+
+Under the same follow camera, the earlier library finish dulled the blue table and lifted the graphite reflection. Raised the base roughness from 0.67 to 0.84, reduced relief and kept reflectance nearer neutral. The mean blue channel of x265–466, y310–320 was 177.05 → 179.29 in the blue venue (host 180.02) and 70.25 → 68.99 in graphite (host 67.91). The central stripe and edge stayed distinct. Use `tableCoating(library)` to borrow the maps and roughness before the first draw while retaining the arena's own colour and shader. App paint is unchanged. The `paint` fixture option checks this combination.
+
+The two follow views reported 75.0% and 68.2% lit pixels with no clipped whites. 401 tests passed, two skipped. Emscripten release, all 22 material views and both entry sizes passed (ticks 160/432, pause 592, restart 135). In a separate local integration build with a7753ba engine and 32eb579 AI, the entry point progressed from serve to an awarded point and player reaction. The five browser captures spanned ticks 128–724. No peer code or images are included. Next inspect hair and corneal reflections at reaction distance.

@@ -33,6 +33,7 @@ struct Motion {
   double stepIn{};         // approach carried into a short stroke, 0..1
   double strokeLoad{};     // signed load amplitude latched at commitment
   bool service{};          // determines when a return may interrupt recovery
+  double depthPlant{};    // retained support after braking along the table, 0..1
 };
 
 // Use before committing an external checkpoint. Invalid controller state

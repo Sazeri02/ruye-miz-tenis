@@ -132,8 +132,12 @@ export function prepare(c: Career, practice: Practice): Career {
   return value >= 85 ? reward(next, 'specialist') : next
 }
 
+export function fatiguePenalty(c: Career) {
+  return Math.ceil(Math.max(0, 75 - c.energy) / 5)
+}
+
 export function matchAttributes(c: Career): Attributes {
-  const penalty = Math.ceil(Math.max(0, 75 - c.energy) / 5)
+  const penalty = fatiguePenalty(c)
   const effective = (skill: Skill) => c.attributes[skill] - penalty - formPenalty(c, skill)
   return {
     power: effective('power'), spin: effective('spin'),

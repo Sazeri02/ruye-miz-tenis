@@ -8,21 +8,36 @@ before the first frame and scoring events before the corresponding frame.
 No additional scene, renderer, DOM, controls, clock or simulation is created.
 The returned object also supports `setView('player' | 'court' | 'broadcast')`, `shot`
 and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
-Default broadcast coverage uses the sideline at aspect ≥1.35 and a
-down-table mount on narrower displays. At launch, `?camera=court`
+Default broadcast coverage uses the sideline at aspect ≥1.15 and a
+down-table mount on narrower displays. While resizing it holds the sideline
+until aspect falls below 1.10 to prevent cuts from toolbar movement. At launch, `?camera=court`
 forces the down-table mount and `?camera=player` follows player 0.
 Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
 
-To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
-structuredClone)` and `record(state.tick / HZ, state)` on each tick. Recording may continue after
-pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
-exposes duration, impactTime and `frame(elapsedSeconds)`. Pass the detached `sample.state` to scene modules, leaving simulation and
-scoring untouched. Construct `new BroadcastRig(1, ctx.camera)` once, then
-`rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
-Resume live rendering on skip or done. Replay is opt-in so it cannot advance or
-overwrite the authoritative state. The integration fixture lives in
-`tests/broadcast/broadcast.test.ts`.
+For a point highlight use `createReviewReplay(read, oldestTick, pointEvent)`
+when the engine exposes replay. The host reader calls
+`wasm._tt_engine_replay(tick, 1)` and returns a fresh `decode(wasm.HEAPF64, ptr)`
+for each nonzero pointer, otherwise undefined. Only the preceding four
+seconds and decision tick can be read. Supply the oldest retained tick or
+a later isolated rally start. The clip can be skipped if a stroke or result
+is unavailable. Drop it on reset. No live recorder is needed on this path.
+
+Alternatively use `new ReplayBuffer<Snapshot>(960, structuredClone)` and
+`record(state.tick / HZ, state)` on each tick. Pin a clip with
+`createPointReplay(history, events, pointEvent)` using the complete event tape,
+or `createReplay(history, paddleEvent)` for a specific stroke.
+A clip exposes duration, impactTime and `frame(elapsedSeconds)`. Hold simulation at a scored point and keep the HUD on live data.
+Call `const pose = director.selectFrame(live, {clip, heldTick, elapsed})`
+with elapsed seconds and the original pause tick, then pass that same pose
+to the visual layers and `director.frame(pose)` in order. For a skip, omit
+the second argument. A changed tick, live play or end of clip returns live
+state. The host resumes simulation and handles replay controls. Replay is opt-in so it cannot advance or
+overwrite the authoritative state. The unit tests live in
+`tests/broadcast/broadcast.test.ts`. In a build with native competition,
+review and the UI, run `npm run release` then `node tests/broadcast/replay.mjs`
+for an independent Chromium cut sequence. The calibration engine lacks
+the required scoring events and replay cursor.
 
 ## Iteration 1 · Stable coverage and replay time
 
@@ -266,3 +281,59 @@ A 1060×450 diagonal move tilted the table even with about 100 pixels between th
 ## Live framing 5 · Headroom on short displays
 
 At 740×320 with large text and A+S held, the left athlete's face vanished behind the score at tick 188. Constrain the pitch using the far edge of a 1.9 m subject and ease the camera back from either direction. On both 740×320 and 568×320 at tick 188 the head started at about row 132, below the score ending at 102. All 49 tests passed, including 202 simulated retreat and recovery poses. Repeated a separate static sideline sweep of 2,400 body corners per score rectangle at seven sizes. Upper-score intersections fell from 227 and 434 to zero, with zero across the five lower-score layouts. Those were synthetic sideline projections, not measurements of the players' exact contours. Next check down-table coverage on tablets and return from a resize.
+
+## Tablet framing 1 · Landscape composition
+
+The automatic 640×540 down-table view hid part of the near athlete under a large score during an A+S retreat. The ball was difficult to distinguish from the hand at rest, although the ray checks were clear. Use the existing broadcast mount at aspect 1.15 and above. Inspected the new 640×540 large-type ready pose and tick 141 through the same keyboard movement. Both athletes, the toss hand and shoes remained visible. The projected table exceeded 35% frame width across three tablet layouts. 52 tests passed. Next protect the explicit down-table view independently.
+
+## Tablet framing 2 · Lower score clearance
+
+In the explicit court view the larger score covered the left shoe and hip at tick 141. Balance clearance between top and bottom with a Three.js view offset, preserving the down-table axis. Clear it on return to another camera. Inspected the 640×540 large-type ready pose and the same retreat at tick 141. The near shoe ended around row 391, above the board starting at 414, and both full-body outlines were visible on retreat. All 53 tests passed including 61 down-table poses and exact projection restoration on a cut. Next check the upper score on short and portrait screens.
+
+## Tablet framing 3 · Upper score clearance
+
+With the large top panel at 568×320 the far shoulder grazed its right edge at rest. Extend the optical shift to handle either score position. In Chromium the top score ended at row 102 and the far athlete started near row 133. Inspected that view at rest and tick 141, plus the 390×844 portrait composition. All 56 tests passed, including 153 retreat poses across three sizes. The conservative clearance shrank the short-screen table substantially. Next fit the actual vertical extents to recover image scale.
+
+## Tablet framing 4 · Recover shot scale
+
+The upper and lower clearance correction applied a fixed lens shift. That wasted the space on the other side of the court during retreat. Use the projected high and low angles to fit the actual span, and shift only as far as necessary after zoom damping. With a 1.6 m displacement along both horizontal axes, near-edge width increased from 35.15 to 44.81 pixels at 568×320, 65.54 to 83.81 at 640×540 and 115.98 to 130.44 at 390×844. Chromium showed clear bodies above and below the score on both landscape retreats at tick 141. All 59 tests passed. Next verify that the optical shift cannot leak when a separate replay director takes over the same camera.
+
+## Tablet framing 5 · Shared lens handoff
+
+A new two-director regression failed because the replay inherited the optical shift from the live rig. Track shifts on the camera with weak ownership. Clear only a broadcast-owned shift on the first unshifted shot. The Chromium fixture now actively primes the lens before the replay rather than starting from a pristine camera. Inspected approach, contact and follow through the native composite. The impact returned to NDC (0.04113, −0.02714) before and after the rewind with no residual shift. All 60 tests and the branch build passed. Next verify rotations and abrupt screen-size changes at the app entry point.
+
+## Tablet framing 6 · Resize stability
+
+With a fixed width of 640, heights 550, 557 and 554 produced two unwanted camera cuts in three frames. Switching directly from a deep court retreat to the master also carried over a 62.06° lens. Keep the sideline through slight resizes down to 1.10 aspect and discard zoom memory on an actual cut. Chromium held the sideline through the first three heights, showed the down-table view at 590, then returned at 550. The explicit cut restored 21.416° immediately. All 62 tests passed. Next test this on the merged game with the latest player and UI geometry.
+
+## Direction 1 · Eye line
+
+In the native point-break sequence, the upper edge of the eye mesh varied from rows 198 to 233 at 960×540 as the player relaxed. The profile angle also hid the far eye. Follow the optional animation head joint from a three-quarter camera and retain a root-only fallback when no rig exists. Nine skinned-mesh samples between ticks 576 and 764 now span rows 186–194 and the projected eyes are 38–44 pixels wide instead of 24–28. In Chromium after Space, both eyes read at ticks 611 and 721 and the master returned by 783. All 64 broadcast tests passed, including both winners over 45 poses each. The three-quarter crop is authored from the director's qualitative close-up findings. Next check small-screen score and point graphics around the winner.
+
+## Direction 2 · Portrait face clearance
+
+At 390×844 the first face crop retained almost the whole athlete, with 125 pixels of unused space under the point banner. Limit the portrait lens expansion and use the measured score and point-title bounds to protect the crown. The 390×844 tick-611 reaction now shows a head about 153 pixels tall with roughly 62 pixels between title and hair. A second native browser run at 390×480 and large text placed hair at row 184 under a title ending at 167. All 67 broadcast tests passed. Arms and paddle can extend outside a tight portrait insert. Next refine tracking during an actual retreat without adding motion to routine exchanges.
+
+## Direction 3 · Sideline tracking
+
+The fixed axis left both athletes weighted toward the left during a deep diagonal retreat. Use a 2.18 m neutral zone, then ease the aim toward the retreating end by at most 0.33 m, adding up to 1.35° lens width before existing safety framing. The reference observation was a gentle widening on retreat. These bounds are authored. In the Chromium D+S sequence the net stayed near centre at tick 94, then moved about 8 pixels right at 188. The toe remained above the score. At a sustained 3.5 m retreat the synthetic net displacement matched at 30 and 120 Hz to eight decimals in NDC. All 68 broadcast tests passed. Next join the point cut, replay timeline and live return in one browser fixture.
+
+## Direction 4 · Live handoff
+
+The native integration fixture ran only the replay rig, leaving the transition and restoration untested. Added opt-in director.selectFrame for hosts holding the current score. Stale ticks, a different object, resumed play and clip end cannot take the replay camera. Inspected the animated reaction at 579, approach at 1, contact at 96, follow at 323, scrub at 96 and live sideline at 579 in Chromium. Impact returned to NDC (0.04106, −0.02713). All 69 tests passed. Playback controls in the shared app remain a host integration step. Next check which stroke this clip presents.
+
+## Direction 5 · Decisive stroke
+
+The initial cut followed the tick-96 serve, ending at 324 and omitting most of the return. Added createPointReplay to select the final paddle event before a recorded point, rejecting lets, missing decisions, gaps and prior rallies. At 720×405 in Chromium the instant of the return at 299 showed the white ball on the red paddle at NDC (−0.03426, −0.01303), identical on rewind. Follow reached 523, immediately before the floor call at 525. All 71 tests passed. The ball ends near the lower-left score area. Next protect this part of the shot.
+
+## Direction 6 · Score-safe replay
+
+Mounted the actual HUD and held its state at tick 579 across every replay sample. At 740×440 the landing ball centre was only 3.8 pixels above the panel. Two new tests failed with clearance under both approach and follow. Used the measured panel geometry to shift and fit the two wide replay shots independently of the contact insert. The re-rendered ball centre at tick 523 cleared the panel by 29.8 pixels, with the unchanged live score visible at all five cuts. All 73 tests passed. A 60 Hz projection sweep found the follow lens changing as fast as 43°/s. Next reduce the pull-back toward the floor.
+
+## Direction 7 · Landing stability
+
+The return near the left sideline was zooming from 32.78° to 49.29°, with the near table edge moving up to 3.88 pixels per 60 Hz sample. Pin the ball endpoint once, compose toward that location and include it in the bounds before the follow cut. All 81 samples in this native shot now share a 42.66° vertical field with no projected table movement. The 740×440 Chromium landing showed both full players, a clear white ball and an unchanged score. All 74 tests passed. Next remove the need for a second live history when a native replay cursor is available.
+
+## Direction 8 · Native cursor
+
+Live snapshot copying duplicated the engine's history. Added createReviewReplay to read up to four seconds from the native cursor only when requested. A new test also exposed an 800th-tick approach marked 799 by rounding. Snap only near-exact endpoint fractions between contiguous poses. All 76 broadcast tests passed. The 740×440 Chromium fixture read 526 native packets from ticks 0–525. The next live packet matched a control engine which never sought. Inspected reaction, approach, contact, follow, scrub and the return to the scored sideline. The ball at the end of replay was 31.9 pixels clear of the score. The non-playing ball on the floor after return to live can still be behind the score. Next verify replay with the common application clock once the host exposes its playback controls.

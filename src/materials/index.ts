@@ -35,10 +35,10 @@ const recipes: Record<Surface, Recipe> = {
   skin:    { color: 0xc68560, roughness: 0.60, bump: 0.19, repeat: [6, 4] },
   hair:    { color: 0x372720, roughness: 0.52, bump: 0.22, repeat: [5, 1] },
   eye:     { color: 0xffffff, roughness: 0.18, bump: 0,    repeat: [1, 1] },
-  rubber:  { color: 0xbf1626, roughness: 0.59, bump: 0.06, repeat: [4, 4] },
+  rubber:  { color: 0xc91a29, roughness: 0.62, bump: 0.08, repeat: [1, 1] },
   wood:    { color: 0xe0af72, roughness: 0.55, bump: 0.12, repeat: [2, 1] },
   ball:    { color: 0xf9f7ef, roughness: 0.46, bump: 0.02, repeat: [1, 1] },
-  table:   { color: 0x174e72, roughness: 0.67, bump: 0.03, repeat: [14, 25] },
+  table:   { color: 0x174e72, roughness: 0.84, bump: 0.02, repeat: [14, 25] },
   floor:   { color: 0x963b48, roughness: 0.72, bump: 0.09, repeat: [20, 40] },
   textile: { color: 0x2467af, roughness: 0.91, bump: 0.24, repeat: [20, 16] },
   sweat:   { color: 0xf4fcff, roughness: 0.09, bump: 0,    repeat: [1, 1] },
@@ -50,9 +50,9 @@ function configurePhysical(kind: Surface, material: MeshPhysicalMaterial, moistu
   switch (kind) {
     case 'skin':
       applySkinDiffusion(material, moisture);
-      material.ior = 1.4;
-      material.clearcoat = 0.09;
-      material.clearcoatRoughness = 0.31;
+      material.ior = 1.385;
+      material.clearcoat = 0.055;
+      material.clearcoatRoughness = 0.35;
       break;
     case 'hair':
       material.anisotropy = 0.66;
@@ -82,7 +82,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
   const materials = new Map<string, MeshStandardMaterial>();
   type Bake = ReturnType<typeof bakeSurface>;
   const jobs = new Map<Surface, Bake>();
-  const textures = new Map<Surface, { map: DataTexture; relief: DataTexture | null }>();
+  const textures = new Map<Surface, { map: DataTexture | null; relief: DataTexture | null }>();
   let disposed = false;
   const moisture = { value: 0 };
 
@@ -99,14 +99,15 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
 
   // A synchronous request can finish a partially prepared job. Only completed
   // maps reach meshes, so an early render never samples uninitialized rows.
-  function advance(kind: Surface, deadline: number): boolean {
-    if (!textured(kind) || textures.has(kind)) return true;
+  function advance(kind: Surface, deadline: number, projected = false): boolean {
+    const cached = textures.get(kind);
+    if (!textured(kind) || (cached && (projected || cached.map))) return true;
     let job = jobs.get(kind);
     if (!job) {
       const size = kind === 'eye' || kind === 'ball'
         ? { low: 64, medium: 128, high: 256 }[quality]
         : quality === 'high' ? 128 : 64;
-      job = bakeSurface(kind, size, seed, recipes[kind].repeat);
+      job = bakeSurface(kind, size, seed, recipes[kind].repeat, projected, cached?.relief);
       jobs.set(kind, job);
     }
     do {
@@ -152,7 +153,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
     } else if (!uv && kind === 'skin' && quality === 'high') {
-      advance(kind, Infinity);
+      advance(kind, Infinity, true);
       material.bumpMap = textures.get(kind)!.relief;
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
@@ -198,7 +199,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     disposed = true;
     for (const material of materials.values()) material.dispose();
     for (const { map, relief } of textures.values()) {
-      map.dispose();
+      map?.dispose();
       relief?.dispose();
     }
     materials.clear();
@@ -258,5 +259,15 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
   return module;
 }
 
-export { courtFinish, courtPalettes, type CourtPalette } from './court';
+export { courtFinish, courtPalettes, tableCoating, type CourtPalette } from './court';
 export { hairTangents } from './groom';
+
+/** Shared paddle surfaces. Each face needs one UV island spanning the sheet.
+ * The host retains ownership of geometry, grip orientation and edge tape. */
+export function paddleFinish(library: MaterialLibrary) {
+  return {
+    wood: library.get('wood'),
+    red: library.get('rubber'),
+    black: library.get('rubber', 0x19171a),
+  };
+}

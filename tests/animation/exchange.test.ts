@@ -49,7 +49,14 @@ it.each([1, 4, 8])('unloads after the last alternating stroke, cadence %i ticks'
     frame(i)
     for (const rig of animation.rigs) {
       gap = Math.max(gap, rig.gripError)
-      drift = Math.max(drift, Math.abs(rig.leftLeg.end.getWorldPosition(foot).y - 0.083))
+      // Verify both the grounded samples and the receiver's brief native
+      // split flight against the independent 16-tick ballistic equation.
+      const hit = markers.find(
+        (m, j) => j % 2 !== rig.side && i > m + 10 && i < m + 26 && m !== markers[3],
+      )
+      const t = hit === undefined ? 0 : (i - hit - 10) / HZ
+      const lift = 0.5 * 9.81 * t * (16 / HZ - t)
+      drift = Math.max(drift, Math.abs(rig.leftLeg.end.getWorldPosition(foot).y - 0.083 - lift))
     }
     const height = animation.rigs[0].head.getWorldPosition(foot).y
     if (i === 0) readyHeight = height
