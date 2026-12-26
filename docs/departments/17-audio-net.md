@@ -47,3 +47,15 @@ voice peak under 0.94. The same fixed-speed five-height audition now
 rose smoothly from −45.5 to −44.0 dBFS. All 47 tests and the integrated
 tape route passed, including all eight physical events. Next separate
 shallow skim speed from head-on tape compression.
+
+## 5 · Grazing contact
+
+ArrowDown + U at 1740 ms yielded a 5.73 m/s tape clip with only 1.66 m/s
+of incoming normal speed in the WASM survey. Estimate the normal from
+the closest point on the net, preserving a contribution from tangential
+motion. The six-contact comparison retained both square hits within
+0.001 dB and softened the grazing cue by 3.43 dB. In an offline A/B
+audition its peak changed from −14.4 to −17.7 dBFS and centroid from
+2108 to 2003 Hz. Chromium matched eight contacts including tick 494,
+three shoes and one reaction. All 48 checks and type check passed.
+Next retest these keyboard routes against the integrated engine.

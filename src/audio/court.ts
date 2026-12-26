@@ -80,6 +80,20 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
   if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
     speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
   }
+  if (kind === 'net' && incoming) {
+    // The event point is the ball centre. Recover the normal of the
+    // closest mesh/tape surface, including the rounded effective edge.
+    const span = TABLE.width / 2 + TABLE.netHeight
+    const dx = position.x - clamp(position.x, -span, span)
+    const dy = position.y - clamp(position.y, TABLE.height, TABLE.height + TABLE.netHeight)
+    const dz = position.z
+    const distance = Math.hypot(dx, dy, dz)
+    const incomingSpeed = Math.hypot(incoming.x, incoming.y, incoming.z)
+    if (Math.abs(distance - TABLE.ballRadius) < 0.002 && Math.abs(incomingSpeed - speed) < 0.5) {
+      const approach = -(dx * incoming.x + dy * incoming.y + dz * incoming.z) / distance
+      if (approach > 0) speed = Math.min(speed, Math.hypot(approach, 0.14 * speed))
+    }
+  }
   const { pan, level, room, trebleDb } = location(position, view)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
@@ -93,7 +107,7 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
     case 'floor': return { ...base, cue: 'floor', gain: gain * 0.5 }
     case 'net': {
       // The solver reports the ball centre for both mesh and top tape.
-      // Crossfade across the top half-radius to avoid a binary timbre jump.
+      // Crossfade across the top radius to avoid a binary timbre jump.
       const top = TABLE.height + TABLE.netHeight
       const t = clamp((position.y - top) / TABLE.ballRadius + 0.5, 0, 1)
       const tape = t * t * (3 - 2 * t)

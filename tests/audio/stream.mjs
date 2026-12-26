@@ -17,7 +17,7 @@ function observer(modules, camera) {
 }
 
 const route = process.argv[2] ?? 'drive'
-assert(['drive', 'block', 'net', 'tape'].includes(route), 'Expected drive, block, net or tape')
+assert(['drive', 'block', 'net', 'tape', 'skim'].includes(route), 'Expected drive, block, net, tape or skim')
 const server = await createServer({
   logLevel: 'error',
   server: { host: '127.0.0.1' },
@@ -63,6 +63,7 @@ try {
     block: new Map([[120, 'Space'], [1720, 'u'], [2600, 'j']]),
     net: new Map([[120, 'Space'], [1740, 'u']]),
     tape: new Map([[120, 'Space'], [1720, 'ArrowUp+u']]),
+    skim: new Map([[120, 'Space'], [1740, 'ArrowDown+u']]),
   }[route]
   for (let ms = 0; ms < 3840; ms += 20) {
     if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
@@ -86,7 +87,7 @@ try {
   assert(starts.every(s => s.gain > 0 && s.gain <= 1 && Number.isFinite(s.rate)))
   console.log({ route, contacts: physical.length, largestError,
     bladeTicks: physical.filter(e => e.kind === 'paddle').map(e => e.tick),
-    netContacts: audible.filter(s => s.cue === 'net').map(s => [s.tick, s.hardness]),
+    netContacts: audible.filter(s => s.cue === 'net').map(s => [s.tick, s.hardness, s.gain]),
     shoes: starts.filter(s => s.cue === 'shoe').length,
     reactions: starts.filter(s => s.cue === 'applause').length })
 } finally {

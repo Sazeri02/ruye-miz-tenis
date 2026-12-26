@@ -47,3 +47,17 @@ it('keeps every intermediate net blend audible without clipping the voice', () =
     }
   }
 })
+
+it('softens a glancing top edge and ignores stale or separating velocities', () => {
+  const skim = {
+    tick: 494, kind: 'net', side: 0, speed: 5.728,
+    position: { x: 0.5482, y: 0.93235, z: 0.0024 },
+  } as const
+  const plain = contact(skim)!
+  const glancing = contact(skim, { x: 0.423, y: -0.987, z: -5.634 })!
+  expect(glancing.gain).toBeLessThan(0.72 * plain.gain)
+  expect(glancing.hardness).toBe(plain.hardness)
+  expect(contact(skim, { x: 0, y: 1, z: 5.6 })).toEqual(plain)
+  expect(contact(skim, { x: 0, y: -1, z: 0 })).toEqual(plain)
+  expect(contact(skim, { x: NaN, y: 0, z: 0 })).toEqual(plain)
+})

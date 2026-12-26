@@ -24,13 +24,15 @@ The `--compact` flag selects the low rendering tier and `--no-worker`
 exercises the fallback venue. Add `--play` only with the gameplay engine
 and controls present. With those modules and AI, run
 `node tests/audio/stream.mjs drive` and `node tests/audio/stream.mjs block`
-to compare scheduled cues against a deterministic keyboard exchange.
+to compare scheduled cues against a deterministic keyboard exchange. The
+additional `net`, `tape` and `skim` routes exercise three net approaches.
 `AUDIO_NATIVE=1 npm test -- tests/audio` also checks native foot contacts
 using a C++17 compiler and the locomotion module.
 
 For detailed changes see the [movement](17-audio-movement.md),
 [contact](17-audio-contacts.md), [venue](17-audio-arena.md),
-[production](17-audio-live.md) and [camera](17-audio-camera.md) reports.
+[production](17-audio-live.md), [camera](17-audio-camera.md) and
+[net](17-audio-net.md) reports.
 
 ## Iterations
 
