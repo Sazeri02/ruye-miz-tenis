@@ -1,6 +1,8 @@
 #include "ball/calibration/pass.hpp"
 #include "ball/calibration/timing.hpp"
 #include "returns.hpp"
+#include "ball/calibration/observations.hpp"
+#include "backhand.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -75,6 +77,65 @@ void linkedReturns() {
     }
 }
 
+observations::Camera broadside() {
+    // One of several camera hypotheses from the studio framing check.
+    const Vector eye{11.708,7.029,0};
+    const Vector target{0,1.313,0};
+    const auto back = (eye-target)*(1/norm(eye-target));
+    const Vector right{0,0,-1};
+    const Vector up = cross(back,right);
+    return {640,360,22,{0,0,-1,0,up.x,up.y,up.z,0,back.x,back.y,back.z,0,
+                        eye.x,eye.y,eye.z,1}};
+}
+
+void cameraChecks() {
+    using namespace observations;
+    auto camera = broadside();
+    Pixel pixel{};
+    assert(camera.project({0,1.313,0},pixel));
+    assert(std::abs(pixel.u-320)<1e-9 && std::abs(pixel.v-180)<1e-9);
+    assert(!camera.project({30,10,0},pixel));
+    for (int i=0;i<6;++i) {
+        auto invalid = camera;
+        if (i==0) invalid.width=0;
+        if (i==1) invalid.height=-1;
+        if (i==2) invalid.verticalDegrees=190;
+        if (i==3) invalid.world[2]=1;
+        if (i==4) invalid.world[4]=1;
+        if (i==5) invalid.world[15]=0;
+        assert(!invalid.valid());
+    }
+    const auto b = backhand::launch(backhand::outgoing,1,-1,1,1.4);
+    Trajectory reference(b,120);
+    std::vector<Observation> frames;
+    for (int k=1;k<=6;++k) {
+        State at{};
+        const double time = k/25.;
+        assert(reference.sample(time,at) && camera.project(at.position,pixel));
+        frames.push_back({time,pixel,1});
+        int retained=0;
+        for (double cd : {.4,.44,.47,.50,.54}) for (double slope : {.48,.60,.72}) {
+            Model m{};
+            m.air.drag=cd;
+            m.air.liftSlope=slope;
+            const auto result = compare(camera,frames,b,m,120);
+            assert(result.verdict!=Verdict::invalid);
+            retained+=result.verdict==Verdict::withinBounds;
+        }
+        std::printf("Broadside at frame %d retained %d/15 models\n",k,retained);
+        constexpr int expected[]{15,9,5,2,2,2};
+        assert(retained==expected[k-1]);
+    }
+    auto invalid=frames;
+    invalid[1].seconds=invalid[0].seconds;
+    assert(compare(camera,invalid,b,{},120).verdict==Verdict::invalid);
+    invalid=frames;
+    invalid[0].centre.u=650;
+    assert(compare(camera,invalid,b,{},120).verdict==Verdict::invalid);
+    frames.back().centre.v+=2.;
+    assert(compare(camera,frames,b,{},120).verdict==Verdict::outsideBounds);
+}
+
 void planeCrossing() {
     Model vacuum{};
     vacuum.air.density = 0;
@@ -109,6 +170,7 @@ void exclusions() {
 }
 
 int main() {
+    cameraChecks();
     timing();
     linkedReturns();
     planeCrossing();

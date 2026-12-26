@@ -318,3 +318,35 @@ rejected a miss and a late final stroke. The midpoint errors measure
 fit to assumed summary targets. They do not imply millisecond accuracy
 in 40 ms source frames. A physically reachable racket pose is unverified.
 Next, measure which hypotheses a calibrated camera can distinguish.
+
+## Timing 4 · projection and ambiguous observations
+
+Timing alone could not discriminate between three returned-shot scenarios.
+Added an offline comparison in `ball/calibration/observations.hpp`. It
+uses the centred perspective model and column-major world transform from
+the reference camera contract. Use manually reviewed pixel centres, one
+radial error bound per sample and actual elapsed seconds since launch.
+Omit missing samples. A camera cut or new strike requires another segment.
+
+The prototype accepted all six invalid camera cases. The updated check
+rejects all six, including a reflected basis. After npm ci, compare with
+Three.js itself using the following commands.
+
+```sh
+g++ -std=c++17 -O2 -Inative native/ball/tests/project.cpp -o build/ball-project
+node native/ball/tests/projection.mjs
+```
+
+The check measured 1.18e-13 px or less across 144 projections. The C++ and
+Wasm fixtures tested a synthetic 640 × 360 broadside camera, 22° field of
+view, 25 fps, 1 px radial tolerance, fixed launch and 15 combinations of
+drag and lift slope. Across the first six observations the numbers of
+consistent candidates were 15, 9, 5, 2, 2, 2. This is a resolution test
+using a virtual ball. No captured positions are asserted.
+
+Synced through cf14115. It still used static calibration without the
+engine, so an isolated combined build added engine e7eff58 and AI 84634f1.
+Desktop and mobile Chromium entry passed. Space served at tick 161, the
+first two bounces came at 284 and 408 and the point ended at 694. Native
+and Wasm agreed on 2,400 ticks, 23 events and three points. Next, compare
+projected trajectories against the actual release packet after a paddle hit.
