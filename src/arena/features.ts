@@ -2,7 +2,7 @@ import { type BufferGeometry, Float32BufferAttribute } from 'three'
 
 // Build each feature into the head mesh so animation, culling and draw calls
 // remain shared. Depth is sampled against the actual cheek and brow triangles.
-export function faceDetails(mesh: BufferGeometry, compact: boolean) {
+export function faceDetails(mesh: BufferGeometry) {
   const position = mesh.getAttribute('position')
   const base = Array.from(position.array)
   const indices = Array.from(mesh.index!.array)
@@ -44,12 +44,8 @@ export function faceDetails(mesh: BufferGeometry, compact: boolean) {
     const b = vertex(cx, cy - h, 0.015, tone, red)
     const r = vertex(cx + w, cy + angle, 0.013, tone, red)
     const t = vertex(cx, cy + h, 0.015, tone, red)
-    if (compact) {
-      indices.push(l, b, r, r, t, l)
-    } else {
-      const p = vertex(cx, cy, 0.021, tone * 0.29, red)
-      indices.push(l, b, p, b, r, p, r, t, p, t, l, p)
-    }
+    const p = vertex(cx, cy, 0.021, tone * 0.29, red)
+    indices.push(l, b, p, b, r, p, r, t, p, t, l, p)
   }
   // An arched lid around a narrow, separately modelled iris keeps the
   // whites from blending into a dark wedge at three-quarter angles.
@@ -71,17 +67,14 @@ export function faceDetails(mesh: BufferGeometry, compact: boolean) {
     for (let i = 1; i < 7; i++) indices.push(start, start + i, start + i + 1)
   }
   for (const sign of [-1, 1]) {
-    if (compact) ridge(sign * 0.19, -0.026, 0.083, 0.024, sign * 0.002, 0.45)
-    else {
-      eye(sign)
-      ridge(sign * 0.195, 0.045, 0.104, 0.012, sign * 0.006, 0.24)
-      const x = sign * 0.035
-      indices.push(
-        vertex(x - 0.017, -0.15, 0.011, 0.46),
-        vertex(x, -0.163, 0.014, 0.19),
-        vertex(x + 0.017, -0.15, 0.011, 0.46),
-      )
-    }
+    eye(sign)
+    ridge(sign * 0.195, 0.045, 0.104, 0.012, sign * 0.006, 0.24)
+    const x = sign * 0.035
+    indices.push(
+      vertex(x - 0.017, -0.15, 0.011, 0.46),
+      vertex(x, -0.163, 0.014, 0.19),
+      vertex(x + 0.017, -0.15, 0.011, 0.46),
+    )
   }
   ridge(0, -0.269, 0.119, 0.012, 0, 0.34, 1.45)
   mesh.setIndex(indices)

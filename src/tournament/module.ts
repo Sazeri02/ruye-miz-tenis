@@ -1,7 +1,6 @@
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import type { GameScore, Tournament } from './tournament'
 import { gameWinner, validateScore } from './draw'
-import type { Tour } from './tour'
 import { fixtureSeed } from './native'
 import { playerStep } from './player'
 import { interruptible } from './operation'
@@ -23,6 +22,12 @@ export function tournamentModule(ctx: Host) {
 /** The engine publishes stable competitor IDs. Select court only for a physical-end feed. */
 export type ScoreOrder = 'competitor' | 'court'
 
+/** Shared by a full Tour and one event owned by a career or other mode. */
+export interface PlayerDraw {
+  readonly current: Tournament
+  readonly playerId: string
+}
+
 export interface PlayerMatch {
   /** Same unsigned engine seed on every retry, independent of the player seed in the draw. */
   readonly engineSeed: number
@@ -39,7 +44,7 @@ export interface PlayerMatch {
 /** Bind the active player in native side order, then request a fresh native reset. */
 export async function beginAppearance(
   ctx: Host,
-  tour: Tour,
+  tour: PlayerDraw,
   reset: (match: PlayerMatch, signal: AbortSignal) => void | Promise<void>,
   onRecorded?: () => void,
   order: ScoreOrder = 'competitor',
@@ -50,13 +55,14 @@ export async function beginAppearance(
   if (step.kind !== 'play') throw new Error('No player fixture ready')
   const { match, nearIndex, opponent } = step.appearance
   const player = match.players[nearIndex]!
-  const request: PlayerMatch = {
+  const request: PlayerMatch = Object.freeze({
     engineSeed: fixtureSeed(match.id),
     id: match.id, round: match.round, table: match.table!, startsAt: match.start!,
     eventTitle: tour.current.event.name + ' · ' + match.round,
-    names: [player.name, opponent.name], ids: [player.id, opponent.id],
+    names: Object.freeze([player.name, opponent.name] as const),
+    ids: Object.freeze([player.id, opponent.id] as const),
     bestOf: tour.current.event.bestOf,
-  }
+  })
   const signal = module.bind(tour.current, match.id, nearIndex, onRecorded, order)
   preparing.add(signal)
   try {
@@ -72,6 +78,8 @@ export async function beginAppearance(
 }
 
 export interface TournamentModule extends StudioModule {
+  /** Ends when the app removes this observer, even if no local match is bound. */
+  readonly lifetime: AbortSignal
   /** Bind before reset. nearIndex is stable native player 0's position in the draw. */
   bind(draw: Tournament, matchId: string, nearIndex?: Side, onRecorded?: () => void, order?: ScoreOrder): AbortSignal
   readonly error: string | null
@@ -97,6 +105,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     tick: number
     onRecorded?: () => void
   } | null = null
+  const lifetime = new AbortController()
   let error: string | null = null
   let notificationError: string | null = null
 
@@ -107,6 +116,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
   }
 
   const module: TournamentModule = {
+    lifetime: lifetime.signal,
     get error() { return error },
     get activeMatchId() { return active?.matchId ?? null },
     get notificationError() { return notificationError },
@@ -175,6 +185,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     dispose() {
       if (registered.get(key) === module) registered.delete(key)
       cancel()
+      lifetime.abort()
     },
   }
   registered.set(key, module)

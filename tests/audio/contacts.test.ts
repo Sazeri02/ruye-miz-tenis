@@ -75,12 +75,38 @@ it('uses angular change instead of absolute spin and consumes it only once', () 
 it('bounds worker memory and matches immediate playback during startup', async () => {
   const { clipKey, renderBank, synthesize } = await import('../../src/audio/synthesis')
   const bank = renderBank()
-  expect(bank.size).toBe(56)
+  expect(bank.size).toBe(61)
   let bytes = 0
   for (const data of bank.values()) bytes += data.byteLength
   expect(bytes).toBeLessThan(768 * 1024)
   const expected = synthesize('racket', 3659 + 4232 * 4, true)
   expect(bank.get(clipKey('racket', true, 4))!.every((v, i) => v === expected[i])).toBe(true)
-  expect(clipKey('net', true, 1)).toBe(clipKey('net', false, 1))
+  expect(clipKey('net', true, 1)).not.toBe(clipKey('net', false, 1))
+  expect(clipKey('brush', true, 1)).toBe(clipKey('brush', false, 1))
+  const tape = synthesize('net', 3659 + 4232, true)
+  expect(bank.get(clipKey('net', true, 1))!.every((v, i) => v === tape[i])).toBe(true)
   expect(clipKey('shoe', true, 1)).not.toBe(clipKey('shoe', false, 1))
+})
+
+it('distinguishes a blade reversal from a glance and rejects an incompatible exit snapshot', () => {
+  const event = { ...hit, kind: 'paddle' as const }
+  const sample = (incoming: number, outgoing: number, turned = false) => {
+    const court = new Court()
+    const a = before(121, 0)
+    const b = before(122, 0)
+    const axis = turned ? 'x' : 'z'
+    a.ball.velocity = { x: 0, y: 0, z: 0, [axis]: incoming }
+    b.ball.velocity = { x: 0, y: 0, z: 0, [axis]: outgoing }
+    b.players[1].rotation = { x: 0, y: turned ? 1 : 0, z: 0, w: 1 }
+    court.step(a, () => {})
+    return court.event(event, b)!
+  }
+  const glance = sample(9, 10)
+  const reversal = sample(-8, 10)
+  expect(reversal.gain).toBeGreaterThan(1.7 * glance.gain)
+  expect(reversal.hardness).toBeGreaterThan(0.9)
+  expect(glance.hardness).toBeLessThan(0.03)
+  expect(sample(-8, 10, true).gain).toBeCloseTo(reversal.gain)
+  expect(sample(-8, 3).gain).toBeCloseTo(contact(event)!.gain)
+  expect(event.speed).toBe(10)
 })

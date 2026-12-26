@@ -1,3 +1,4 @@
+import { filterThread } from './screw'
 import { bindHead, bindSignal } from './official'
 import { venueFor, type ArenaOptions } from './venue'
 export type { ArenaOptions } from './venue'
@@ -22,17 +23,19 @@ export function createModule(
   makeTable(parts, venue)
   makeCourt(parts, venue)
   makeStands(parts, venue)
-  const { locks, arms } = makeCrowd(
+  const { locks, arms, scalps, gallery } = makeCrowd(
     parts,
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
   )
   const { head, arms: signals } = makeProduction(parts)
   const root = parts.build()
+  filterThread(root.getObjectByName('alloy-screw') as InstancedMesh)
   const signal = bindSignal(root, signals)
   const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
-  const animate = bindAudience(root, locks)
+  const galleryApplause = bindApplause(root, gallery, true)
+  const animate = bindAudience(root, locks, scalps)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
   const arena = new ArenaLOD(root)
   arena.userData.venue = venue.name
@@ -41,11 +44,13 @@ export function createModule(
     event(e) {
       signal.event(e)
       applause?.event(e)
+      galleryApplause?.event(e)
     },
     frame(state) {
       animate?.(state)
       watch(state, signal.frame(state))
       applause?.frame(state)
+      galleryApplause?.frame(state)
       updateScore(state)
     },
     dispose() {

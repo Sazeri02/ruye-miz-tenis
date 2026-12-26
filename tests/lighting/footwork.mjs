@@ -27,9 +27,11 @@ try {
     if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + shot + '.png' })
   }
   const [flat, toe, heel, lift] = readings
-  assert(Math.abs(flat[0] - flat[1]) < 5, 'asymmetric planted shadow')
-  assert(toe[0] - toe[1] > 8, 'missing toe contact')
-  assert(heel[1] - heel[0] > 8, 'missing heel contact')
+  // Subtract the lifted pose at each landmark to cancel floor gradients.
+  const attenuation = flat.map((value, i) => lift[i] - value)
+  assert(Math.abs(attenuation[0] - attenuation[1]) < 4, 'asymmetric planted shadow')
+  assert((lift[1] - toe[1]) - (lift[0] - toe[0]) > 8, 'missing toe contact')
+  assert((lift[0] - heel[0]) - (lift[1] - heel[1]) > 8, 'missing heel contact')
   assert(lift.every((value, i) => value > flat[i] + 5), 'lingering contact on lift')
   assert.deepEqual(errors, [])
 } finally {

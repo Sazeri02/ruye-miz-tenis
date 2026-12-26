@@ -53,6 +53,7 @@ export async function replay(
   ctx: StudioContext,
   characters: CharacterModule,
   tick: number,
+  cloth = false,
 ) {
   const bridge = import.meta.glob<{ loadEngine: () => Promise<Engine> }>(
     '../../src/app/engine.ts',
@@ -71,11 +72,16 @@ export async function replay(
   )
   const paddles = (await grips['../../src/app/paddles.ts']()).paddles(ctx)
   const active = [characters, animation, paddles]
+  if (cloth) {
+    const fabric = await import('../../src/cloth')
+    active.push(fabric.createModule(ctx))
+  }
   for (const part of active) part.resize?.(innerWidth, innerHeight, 1)
   let state = engine.reset(0)
   const handles = characters.athletes.map((_, i) =>
     ctx.scene.getObjectByName('Match paddle ' + i)!,
   )
+  ctx.canvas.dataset.cloth = String(cloth)
   let maximum = 0,
     worst = 0,
     samples = 0

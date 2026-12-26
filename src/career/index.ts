@@ -1,3 +1,8 @@
+import { designFor } from '../design'
+import { careerHost } from './host'
+import { describeFixture } from './fixture'
+import type { CareerMatch, MatchActions } from './fixture'
+import type { PreparedAppearance } from './appearance'
 import { mountCareerDesk } from './desk'
 import type { StudioContext, StudioModule } from '../contracts'
 import { drawFixture, drawResult } from './draw'
@@ -14,22 +19,25 @@ export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
 export * from './planner'
 
-export type Fixture = NonNullable<ReturnType<typeof nextMatch>>
+export * from './fixture'
+export * from './host'
+export * from './appearance'
 export type StorageStatus = LoadResult['status'] | ReturnType<typeof saveCareer>
 export interface CareerModule extends StudioModule {
   readonly state: Career | null
-  readonly active: Fixture | null
+  readonly active: CareerMatch | null
   readonly status: StorageStatus
   readonly scoringError: string | null
+  readonly hasDraw: boolean
   retryStorage(): StorageStatus
   backup(): string
   recover(encoded: string): void
   start(player: Player): void
   train(practice: Practice): void
   trainPlan(sessions: readonly Practice[]): void
-  beginMatch(): Fixture
+  beginMatch(): CareerMatch
   restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
-  beginDrawMatch(draw: CareerDraw): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
+  beginDrawMatch(draw: CareerDraw, onCancel?: () => void): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
   leaveMatch(): void
 }
 
@@ -40,22 +48,41 @@ export function careerFor(root: HTMLElement) {
   return instances.get(root)
 }
 
-export interface MatchActions {
-  restart(): void
-  setPaused(paused: boolean): void
+// The design module owns tactical review. Preserve existing guidance, and
+// never replace a separate training drill. A native CPU still needs its own
+// tier on the engine reset for opponent behavior to change.
+function configureReview(root: HTMLElement, match: CareerMatch) {
+  const design = designFor(root)
+  if (!design) return
+  const { practice, settings } = design.read()
+  if (!practice) design.configure({ ...settings, difficulty: match.skill, handedness: match.player.hand })
 }
 
-/** Request a fresh match at the next frame boundary through the app's own controls. */
-export function launchCareerMatch(root: HTMLElement, actions: MatchActions): Fixture {
+// Supply the registered tournament preview when playing a seeded appearance.
+// Omit it for the independent schedule. Only the host owns the native reset.
+export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prepared?: PreparedAppearance): CareerMatch {
   const career = careerFor(root)
-  if (!career) throw new Error('Career module unavailable')
-  const fixture = career.beginMatch()
+  if (!career || (prepared && prepared.career !== career)) throw new Error('Career module unavailable')
+  if (prepared) prepared.begin()
+  else career.beginMatch()
+  const match = career.active
+  if (!match) throw new Error('Career launch interrupted')
   try {
-    actions.restart()
+    const host = careerHost(root)
+    // The host queues a reset between frames. Keep the original board if
+    // it refuses the request, and never wake a replaced or cancelled host.
+    const verify = () => {
+      if (career.active !== match || careerHost(root) !== host) throw new Error('Career launch interrupted')
+    }
+    actions.restart(match.engineSeed, match.skill)
+    verify()
+    host?.present(match)
+    verify()
+    configureReview(root, match)
     actions.setPaused(false)
-    return fixture
+    return match
   } catch (error) {
-    career.leaveMatch()
+    if (career.active === match) career.leaveMatch()
     throw error
   }
 }
@@ -70,10 +97,16 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   const loaded = journal?.loaded
   let save = loaded?.save ?? null
   let status: StorageStatus = loaded?.status ?? 'unavailable'
-  let active: Fixture | null = null
+  let active: CareerMatch | null = null
   let desk: ReturnType<typeof mountCareerDesk> | undefined
   let disposed = false
   let drawBound = false
+  let cancelDraw: (() => void) | undefined
+  function detachDraw() {
+    const cancel = cancelDraw
+    cancelDraw = undefined
+    cancel?.()
+  }
   let lastInputTick = -1
   function ensureMounted() {
     if (disposed) throw new Error('Career module disposed')
@@ -113,6 +146,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     get state() { return save?.state ?? null },
     get active() { return active },
     get status() { return status },
+    get hasDraw() { return !!save?.draw },
     get scoringError() { return scoringError },
     retryStorage() {
       ensureMounted()
@@ -157,15 +191,16 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     },
     beginMatch() {
       ensureMounted()
+      if (save?.draw) throw new Error('Resume your saved draw first')
       const fixture = save && nextMatch(save.state)
       if (!fixture || active) throw new Error('Fixture unavailable')
       scoringError = null
       capture = captureScorecard()
       drawBound = false
-      active = fixture
+      active = describeFixture(fixture)
       lastInputTick = -1
       notify()
-      return fixture
+      return active
     },
     restoreDraw(load) {
       ensureMounted()
@@ -174,23 +209,26 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       drawFixture(save.state, draw)
       return draw
     },
-    beginDrawMatch(draw) {
+    beginDrawMatch(draw, onCancel) {
       ensureMounted()
       if (active || !save) throw new Error('Fixture unavailable')
       const binding = drawFixture(save.state, draw)
       if (!binding) throw new Error('Waiting for the bracket')
       scoringError = null
       drawBound = true
-      active = binding.fixture
+      cancelDraw = onCancel
+      const fixture = describeFixture(binding.fixture, binding.matchId)
+      active = fixture
       notify()
       return {
-        ...binding,
+        ...binding, fixture,
         onRecorded() {
-          if (!save || active !== binding.fixture) return
+          if (!save || active !== fixture) return
           const next = advance(save, drawResult(draw, binding))
           // A single journal write preserves both sides of a mid-event win.
           const bracket = next.state.round > 0 ? draw.save?.() : undefined
           active = null
+          cancelDraw = undefined
           update(bracket ? { ...next, draw: bracket } : next)
         }
       }
@@ -198,6 +236,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     leaveMatch() {
       if (!active) return
       active = null
+      detachDraw()
       notify()
     },
     input(command, state) {
@@ -233,6 +272,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     dispose() {
       active = null
       disposed = true
+      detachDraw()
       desk?.dispose()
       if (ctx.root && instances.get(ctx.root) === module) instances.delete(ctx.root)
     }
@@ -240,7 +280,17 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   if (ctx.root) {
     instances.get(ctx.root)?.dispose?.()
     instances.set(ctx.root, module)
-    if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) desk = mountCareerDesk(ctx.root, module)
+    if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) {
+      desk = mountCareerDesk(ctx.root, module, prepared => {
+        const host = careerHost(ctx.root)
+        if (host) return launchCareerMatch(ctx.root, host, prepared)
+        if (prepared) prepared.begin()
+        else module.beginMatch()
+        if (!module.active) throw new Error('Fixture interrupted')
+        configureReview(ctx.root, module.active)
+        return module.active
+      })
+    }
   }
   return module
 }

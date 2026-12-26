@@ -62,17 +62,15 @@ export function soleContacts() {
     }
     for (let i = 0; i < 4; i++) {
       handContact(i, mapped)
-      if (!mapped) {
-        // Project two overlapping lobes from the key through posed torso
-        // joints. The footprint widens with distance from the floor.
-        const body = joints[i]
-        if (body?.parent && roots[i >> 1]?.visible) {
-          point.setFromMatrixPosition(body.matrixWorld)
-          const scale = height / (height - Math.min(height / 2, Math.max(0, point.y)))
-          bodies[i].set(railX + scale * (point.x - railX), scale * point.z, scale, 0.125 / scale)
-        } else {
-          bodies[i].set(0, 0, 0, 0)
-        }
+      // Project two overlapping lobes from the key through posed torso
+      // joints. The footprint widens with distance from the floor.
+      const body = joints[i]
+      if (body?.parent && roots[i >> 1]?.visible) {
+        point.setFromMatrixPosition(body.matrixWorld)
+        const scale = height / (height - Math.min(height / 2, Math.max(0, point.y)))
+        bodies[i].set(railX + scale * (point.x - railX), scale * point.z, scale, (mapped ? 0.065 : 0.125) / scale)
+      } else {
+        bodies[i].set(0, 0, 0, 0)
       }
       const foot = feet[i]
       if (!foot || !foot.parent || !roots[i >> 1]?.visible) {
