@@ -49,6 +49,20 @@ export class Surface {
     this.boneIndices = new Map(skeleton.bones.map((b, i) => [b.name, i]))
   }
 
+  /** Join closed rings of differing densities. Both share a phase and winding. */
+  stitch(lower: Uint32Array, upper: Uint32Array) {
+    const n = lower.length,
+      m = upper.length
+    let i = 0,
+      j = 0
+    while (i < n || j < m) {
+      const a = lower[i % n],
+        b = upper[j % m]
+      if ((i + 1) * m <= (j + 1) * n) this.indices.push(a, lower[++i % n], b)
+      else this.indices.push(a, upper[++j % m], b)
+    }
+  }
+
   grid(around: number, rows: number, sample: Sample, loop = true) {
     const offset = this.positions.length / 3
     const split = loop && this.unwrap

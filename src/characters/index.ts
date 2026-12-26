@@ -30,8 +30,9 @@ export function createAthlete(
       shoes = layer(),
       hair = layer(),
       eyes = layer()
-    body(skin, jersey, shorts, shoes, kits[side])
+    // Cloth samples the first six skin rings at either detail level.
     head(skin, hair, eyes, kits[side])
+    body(skin, jersey, shorts, shoes, kits[side])
     return { skin, jersey, shorts, shoes, hair, eyes }
   }
   const { skin, jersey, shorts, shoes, hair, eyes } = model(quality)

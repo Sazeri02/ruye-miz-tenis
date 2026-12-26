@@ -1,6 +1,12 @@
 import { Color, MathUtils } from 'three'
 import type { Kit } from './body'
-import { mix, type Point, type Ring, type Surface } from './surface'
+import {
+  mix,
+  type Point,
+  type Ring,
+  type Surface,
+  type Weight,
+} from './surface'
 
 // The lowest hairs and the skin beneath them must turn together.
 function neckWeight(y: number, angle: number) {
@@ -75,8 +81,8 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   }
   const broad = wide ? 1.09 : 1
   const outline: Point[][] = face.map(() => [])
-  skin.grid(compact ? 52 : 84, face.length - 1, (u, v) => {
-    const [y, w, d, , z = 0] = face[Math.round(v * (face.length - 1))]
+  const sectionAt = (u: number, row: number): [Point, Weight, Color] => {
+    const [y, w, d, , z = 0] = face[row]
     const phi = (u - 0.5) * Math.PI * 2
     const a = phi - 0.64 * Math.sin(phi)
     // Paired sternocleidomastoid ridges sweep from the clavicles to
@@ -130,13 +136,23 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
             new Color(1 + 0.2 * warmth, 1 - 0.21 * warmth, 1 - 0.16 * warmth),
           )
     }
-    if (x >= 0 && Math.cos(a) > 0)
-      outline[Math.round(v * (face.length - 1))].push([x, y, depth])
+    if (x >= 0 && Math.cos(a) > 0) outline[row].push([x, y, depth])
     const chin = Math.max(0, Math.cos(a)) ** 4
     const bone = neckWeight(y, a)
     const height = y - 0.006 * chin * gauss(y - 1.535, 0.013)
     return [[x, height, depth], bone, color]
-  })
+  }
+  const neck = skin.grid(skin.detail, 5, (u, v) =>
+    sectionAt(u, Math.round(5 * v)),
+  )
+  const rows = face.length - 7
+  const skull = skin.grid(compact ? 52 : 84, rows, (u, v) =>
+    sectionAt(u, 6 + Math.round(rows * v)),
+  )
+  skin.stitch(
+    neck.ids.subarray(-neck.stride),
+    skull.ids.subarray(0, skull.stride),
+  )
   // Fit small features to the sampled skin, even when detail changes.
   // Interpolate in the nasal and labial regions of the symmetric front.
   const section = (row: Point[], x: number) => {
