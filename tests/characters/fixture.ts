@@ -117,7 +117,8 @@ ground.receiveShadow = true
 scene.add(ground, key, rim, new HemisphereLight(0xf4f8ff, 0xaf9385, 1.6))
 const athlete = module.athletes[side]
 const controls = new OrbitControls(camera, canvas)
-const collar = query.has('collar')
+const elbow = query.get('elbow')
+const collar = query.has('collar') || elbow !== null
 const foot = query.has('foot')
 const face = query.has('face')
 const grip = query.has('grip')
@@ -140,19 +141,21 @@ if (grip && trace === null) {
 const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
-const radius = collar
-  ? 1.24
-  : palm || free
-    ? 0.64
-    : foot
-      ? 1.15
-      : grip
-        ? 0.72
-        : face
-          ? query.has('macro')
-            ? 0.5
-            : 0.84
-          : 4.1
+const radius = elbow
+  ? 0.76
+  : collar
+    ? 1.24
+    : palm || free
+      ? 0.64
+      : foot
+        ? 1.15
+        : grip
+          ? 0.72
+          : face
+            ? query.has('macro')
+              ? 0.5
+              : 0.84
+            : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)
@@ -160,7 +163,12 @@ if (match) {
   module.athletes[1 - side].root.visible = false
   const otherPaddle = scene.getObjectByName('Match paddle ' + (1 - side))
   if (otherPaddle) otherPaddle.visible = false
-  if (collar) athlete.bones.neck.getWorldPosition(controls.target).y -= 0.025
+  if (elbow)
+    athlete.bones[
+      elbow === 'right' ? 'rightLowerArm' : 'leftLowerArm'
+    ].getWorldPosition(controls.target)
+  else if (collar)
+    athlete.bones.neck.getWorldPosition(controls.target).y -= 0.025
   else if (palm) controls.target.copy(state.ball.position)
   else if (free)
     athlete.bones.leftHand.localToWorld(controls.target.set(0, -0.07, 0))

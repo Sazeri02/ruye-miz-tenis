@@ -354,3 +354,15 @@ The two kit designs are original. The director measured athlete height at about 
    Inspected ticks 212 and 80 with the live cloth solver. The red and
    blue shirts show a continuous V in those views. A tonal seam remains
    near the armpit. Next, check elbow volume during fast recovery.
+
+## Arm geometry in service and recovery
+
+1. In a 720-tick service replay on integrated checkpoint a079f7d, the
+   smallest measured opposing elbow diameter fell to 53.0% of rest in
+   compact. Saved four worst joint rotations in a geometry regression.
+   Extended the shoulder support technique to the elbow, retaining
+   the original grip and wrist pivots. On those same poses, the lowest
+   diameter now exceeds 87.3% across both detail levels. Inspected live
+   cloth in Chromium at ticks 304 and 44 with the new elbow view
+   `?trace=304&cloth&materials&side=1&elbow=left&angle=70`. The outside
+   point is still too sharp. Next, round that transition.

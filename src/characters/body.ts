@@ -144,10 +144,12 @@ export function body(
     function mirror(rings: Ring[]): Ring[] {
       return rings.map(([y, w, d, x = 0, z]) => [y, w, d, x * s, z])
     }
-    const arm = (y: number) =>
-      y > 1.022
-        ? mix(lower, upper, y, 1.09, 1.18)
-        : mix(wrist, lower, y, 0.885, 1.04)
+    const elbow: SkinJoint = `${side}Elbow`
+    const arm = (y: number): Weight => {
+      if (y < 1.04) return mix(wrist, lower, y, 0.885, 1.04)
+      const t = 2 * MathUtils.smoothstep(y, 1.073, 1.201)
+      return t < 1 ? [lower, elbow, t] : [elbow, upper, t - 1]
+    }
     skin.loft(
       mirror([
         [0.862, 0.00008, 0.00008, 0.308, 0.023],

@@ -12,6 +12,7 @@ export type SkinJoint =
   | `${Side}Iris`
   | `${Side}Wrist`
   | `${Side}Deltoid`
+  | `${Side}Elbow`
   | `knuckle${number}`
   | `middle${number}`
 
@@ -106,18 +107,21 @@ export function bindRig(root: Group) {
     bones.head.add(bone)
     return bone
   })
-  // A half-turn support below each shoulder preserves the cross-section
-  // that would collapse when the sleeve spans chest and raised upper arm.
-  const deltoids = sides.map((side) => {
-    const arm = bones[`${side}UpperArm`]
+  // Divide the relative rotation between two shorter skinning spans.
+  // The helper follows the original joint pivot, including IK translations.
+  function support(arm: Bone, name: SkinJoint) {
     const helper = new Bone()
-    helper.name = side + 'Deltoid'
+    helper.name = name
     helper.position.copy(arm.position)
-    bones.chest.add(helper)
+    arm.parent!.add(helper)
     return { arm, helper }
-  })
-  function supportSleeves() {
-    for (const { arm, helper } of deltoids) {
+  }
+  const supports = [
+    ...sides.map((side) => support(bones[`${side}UpperArm`], `${side}Deltoid`)),
+    ...sides.map((side) => support(bones[`${side}LowerArm`], `${side}Elbow`)),
+  ]
+  function supportJoints() {
+    for (const { arm, helper } of supports) {
       helper.position.copy(arm.position)
       // Fade the bisector at the antipode where its two paths exchange.
       const t = 0.5 * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
@@ -131,7 +135,7 @@ export function bindRig(root: Group) {
     ...digits,
     ...irises,
     ...lids,
-    ...deltoids.map((pair) => pair.helper),
+    ...supports.map((pair) => pair.helper),
   ])
-  return { bones, skeleton, supportSleeves }
+  return { bones, skeleton, supportJoints }
 }
