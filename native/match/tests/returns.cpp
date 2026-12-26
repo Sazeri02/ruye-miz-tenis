@@ -1,7 +1,8 @@
 // Game-entry probe. Even seeds start with player A serving. Release the
 // serve once, then leave the server idle to isolate the first return.
 // Success rates are measurements, never expected outcomes for the AI.
-#include "engine/engine.hpp"
+#include "engine/replay.hpp"
+#include "match/return_review.hpp"
 #include "match/report.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -37,15 +38,35 @@ struct Bucket {
     }
 };
 
-match::Replay play(unsigned seed, InputCommand serve) {
+struct Evidence {
+    unsigned reviewed{}, deadNets{};
+    double height{}, up{}, delay{};
+    void add(const match::FailedReturn& e) {
+        ++reviewed;
+        deadNets += e.netAfterBounce;
+        height += e.hitHeightMm;
+        up += e.outgoingY;
+        delay += e.bounceToStrike;
+    }
+    void print(const char* name) const {
+        if (!reviewed) return;
+        std::printf("%s reviewed=%u post_bounce_net=%u height_mm=%.1f vy=%.3f wait_ticks=%.1f\n",
+                    name, reviewed, deadNets, height/reviewed, up/reviewed, delay/reviewed);
+    }
+};
+
+match::Replay play(unsigned seed, InputCommand serve, Evidence& total, Evidence& shortTap) {
+    static engine::Replay<> history;
     Snapshot state{};
     engine::Components world;
     engine::initialize(state, world, seed);
+    history.reset(state, world);
     match::Report<> report(world.rules);
     CHECK(state.phase == Phase::ready && state.server == 0);
     for (int t = 1; t <= 8 * Hz; ++t) {
         Events events{};
         CHECK(engine::tick(state, world, t == 1 ? serve : InputCommand{}, events));
+        CHECK(history.record(t == 1 ? serve : InputCommand{}, state, world));
         CHECK(state.tick == static_cast<unsigned>(t));
         if (world.rules.live()) continue;
         CHECK(report.record(world.rules));
@@ -63,6 +84,17 @@ match::Replay play(unsigned seed, InputCommand serve) {
             }
             if (r.returns) CHECK(stats.returned.b == 1);
         }
+        if (match::opening(r) == Opening::Failed) {
+            auto read = [&](match::Tick tick, Snapshot& s, Events& e) {
+                return history.read(tick, 1, s, e);
+            };
+            auto review = match::failedReturnEvidence(r, history.oldest(), state.tick, read);
+            CHECK(review && !match::failedReturnEvidence(r, *r.lastStrike + 1, state.tick, read));
+            CHECK(!match::failedReturnEvidence(r, history.oldest(), state.tick-1, read));
+            CHECK(review->liveNet == bool(r.nets));
+            total.add(*review);
+            if (serve.aimZ > 0 && serve.power < .2) shortTap.add(*review);
+        }
         return r;
     }
     CHECK(false);
@@ -70,6 +102,7 @@ match::Replay play(unsigned seed, InputCommand serve) {
 }
 
 int main() {
+    Evidence evidence, shortEvidence;
     Bucket total, shortTap, neutralTap;
     for (int z : {1, 0, -1}) for (int spin : {-1, 0, 1})
     for (int x : {-1, 0, 1}) for (int hold : {0, 1}) {
@@ -83,7 +116,7 @@ int main() {
         cmd.power = .76 * (base + trim * (trim > 0 ? 1-base : base));
         Bucket row;
         for (unsigned seed = 0; seed < 64; seed += 2) {
-            const auto r = play(seed, cmd);
+            const auto r = play(seed, cmd, evidence, shortEvidence);
             row.add(r);
             total.add(r);
             if (!hold && z == 1) shortTap.add(r);
@@ -92,6 +125,8 @@ int main() {
         std::printf("aim=%d,%d spin=%d hold=%d ", x, z, spin, hold);
         row.print("row");
     }
+    evidence.print("all");
+    shortEvidence.print("short_tap");
     shortTap.print("short_tap");
     neutralTap.print("neutral_centre_tap");
     total.print("all");
