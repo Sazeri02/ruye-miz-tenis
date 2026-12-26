@@ -814,6 +814,21 @@ void lowStance() {
   assert(!m.recoveringGrip && m.compression < .001 && m.stanceWidth < .58);
 }
 
+void lowPickup() {
+  auto p = athlete(1.61);
+  Motion m{};
+  m.strokeTicks = 32;
+  p.paddle = {.24, .90, 1.32};
+  const auto r = reach(m, p, 0, {0., .54, 1.51});
+  assert(r.obstructed && r.bodyLimited);
+  assert(r.closest.y >= .847 - 1e-10 && p.position.z - r.closest.z >= .228 - 1e-10);
+  assert(reach(m, p, 0, r.closest).reachable);
+  p.position.z = 2.1;
+  p.paddle = {.24, .90, 1.74};
+  const auto deep = reach(m, p, 0, {.28, .62, 1.78});
+  assert(std::abs(deep.closest.y - .76) < 1e-10);
+}
+
 void lowRecovery() {
   auto p = athlete();
   p.paddle = {.1, .60, 1.98};
@@ -1045,6 +1060,7 @@ int main() {
   forecastTiming();
   edgeContinuity();
   lowStance();
+  lowPickup();
   lowRecovery();
   crossBodyRecovery();
   closeServe();

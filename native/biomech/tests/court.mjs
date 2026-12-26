@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
 const scenario = process.argv[2] ?? 'movement'
-assert.ok(['movement', 'late', 'low', 'serve'].includes(scenario))
+assert.ok(['movement', 'late', 'short', 'low', 'cross', 'serve'].includes(scenario))
 
 function observe(modules, scene, scenario) {
   const rig = modules.find(m => m.rigs)?.rigs[0]
@@ -144,10 +144,16 @@ try {
 
 async function trackBlade(page) {
   const serving = scenario === 'serve'
-  const drive = scenario === 'late' ? 1796 : 2046
+  const drive = scenario === 'late' ? 1796 : scenario === 'cross' ? 2122 : 2046
   const keys = serving
     ? new Map([[0, 'w'], [470, ''], [800, 'Space']])
     : new Map([[0, 'Space'], [667, 'w'], [1125, ''], [1250, 'd'], [1667, ''], [drive, 'j']])
+  // Keep the original short receive. Withdraw for the lower return
+  // so the actual blade travels below the engine's over-table limit.
+  if (scenario === 'low') {
+    keys.set(1688, 's')
+    keys.set(2000, '')
+  }
   const frames = serving
     ? [800, 940, 1080, 1130, 1160, 1195, 1230, 1300, 1450]
     : [1796, 1830, 1860, 1890, 1920, 1950, 1980, 2000, 2025, 2045, 2065, 2085, 2105,
@@ -193,9 +199,11 @@ async function trackBlade(page) {
   assert.ok(serve && hit && hit.tick - serve.tick === 95)
   assert.ok(grip < .002 && closest < 1.7)
   if (!serving) {
-    assert.ok(swing && Math.abs(swing.tick - (scenario === 'late' ? 432 : 492)) <= 1)
+    const expected = scenario === 'late' ? 432 : scenario === 'cross' ? 510 : 492
+    assert.ok(swing && Math.abs(swing.tick - expected) <= 1)
     assert.ok(samples.length >= 30 && contacts.some(e => e.kind === 'point'))
     assert.equal(inside, 0)
     if (scenario === 'low') assert.ok(lowest < .84)
+    if (scenario === 'short') assert.ok(lowest >= .84 && lowest < .87)
   }
 }

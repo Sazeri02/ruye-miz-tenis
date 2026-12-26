@@ -499,6 +499,18 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
     const double k = tableLimit(center, {dx, dy, dz}, limit);
     bool obstructed = k < limit;
     Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
+    // During returns the core rolls the wrist and raises low balls
+    // near the end line. Evaluate trunk clearance at that actual
+    // blade height before planning a cross-body path.
+    if ((m.strokeTicks || m.recoveringGrip) && !prescribed && player.paddle.y >= .76) {
+      const double depth = std::min(s * result.z, s * p.z - front(result.x - p.x, 1.));
+      const double room = std::clamp((1.64 - depth) / .18, 0., 1.);
+      const double minimum = .76 + .087 * room;
+      if (result.y < minimum - 1e-10) {
+        result.y = minimum;
+        obstructed = true;
+      }
+    }
     // A late cross-body swing must pass in front of the jersey. Taper
     // the clearance for a wide backswing or a high/low reach.
     const double clearance = front(result.x - p.x, result.y);

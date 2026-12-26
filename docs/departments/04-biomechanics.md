@@ -717,3 +717,31 @@ footprint in 134,826 live ticks. This is a conservative volume test
 which also counts points below the slab. Distinguish actual intersections
 before tuning. Keep the separate service-pose issue visible to core
 and animation.
+
+## Sixth series · Short receives and wrist continuity
+
+### 1 · Evaluate the raised blade before planning the torso path
+
+The new engine in 956c56e already rolls the wrist on short returns.
+In two game sweeps, 174,434 and 128,646 live return ticks had zero
+sampled paddle vertices in the 28 mm deck. An earlier experimental
+handle-height restriction was therefore discarded. The core's
+post-point blend still showed sampled handle overlap on 233 and
+229 ticks respectively. That blend bypasses reach().
+
+Near the end line the engine could raise a blade after the torso
+test. Model that lift in the reach query for active returns, keeping
+the free path from low starts and the scripted service. In 760
+approaches the 258 modelled shortfalls in 53,167 return samples fell
+to zero, preserving all 250 non-service near-player contact events.
+Sampled in-rally deck overlap remained zero in both sweeps. Post-point
+overlap counts were 229 and 237. No claim of exact mesh separation.
+
+The original short trial now bottoms out at 847 mm. Retain that trial
+as `short`, and withdraw with S before the `low` return to keep its
+sub-840 mm gate. At `node native/biomech/tests/court.mjs low` the blade
+reached 760 mm with 47 planted pairs. `short` had 50 pairs, and `cross`
+at tick 510 had 51. Grip error and planted slip stayed below 0.01 mm
+and no jersey vertex entered the blade. The cross-body pose visibly
+kept the blade farther in front. Next, measure the release of the
+wrist roll as the player returns to guard.
