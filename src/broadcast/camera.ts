@@ -4,11 +4,15 @@ import type { ReplayShot } from './replay'
 
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
+interface Coverage {
+  ranges: readonly { min: Anchor; max: Anchor }[]
+  apex: Anchor
+}
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; titleBottom?: number; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; score?: ScoreRect; titleBottom?: number; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; coverage?: Coverage; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -99,7 +103,11 @@ export class BroadcastRig {
       ? cue.score : undefined
     this.crop = !!score
     this.left = this.right = 0
-    this.lateral = this.crop && (cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects)) && camera.aspect < 1.15
+    // A pinned replay already knows the extreme landing. Shift once on
+    // the cut instead of spending equal width on the empty opposite side.
+    const pinnedFollow = cue.shot === 'follow' && !!cue.coverage && !!cue.finish
+    this.lateral = this.crop && camera.aspect < 1.15 &&
+      (pinnedFollow || cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects))
     const portrait = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.05)
     const insert = 1 - MathUtils.smoothstep(camera.aspect, 0.9, 1.5)
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
@@ -109,8 +117,11 @@ export class BroadcastRig {
     // Hold room for the result title above the receiver on phones. Its
     // first visible frame must not move the court abruptly after landing.
     const header = score && score.bottom < 0.5 ? score.bottom : 0
+    // Prepare for a point on either exit path. A lateral return
+    // can hit the floor before it crosses the baseline.
     const approaching = cue.shot === 'wide' && cue.ball
-      ? MathUtils.smoothstep(this.end * cue.ball.z, 2.6, 3.85) : 0
+      ? Math.max(MathUtils.smoothstep(this.end * cue.ball.z, 2.6, 3.85),
+        MathUtils.smoothstep(Math.abs(cue.ball.x), 1.05, 1.95)) : 0
     const reserve = this.lateral && header ? 0.082 * (1 - expansion) * (cue.shot === 'player' ? 1 : approaching) : 0
     const top = MathUtils.clamp(Math.max(title, header + reserve) + 0.018,
       MathUtils.clamp(safe.top, 0, 0.4), 0.4)
@@ -272,9 +283,10 @@ export class BroadcastRig {
         // spends most of this frame on the ceiling and a near barrier.
         // Look toward the server for the portrait opening. Interpolate
         // around the table to avoid flipping ends on a narrow resize.
+        // Lift the sightline over the shoulder through the first exchange.
         const angle = MathUtils.lerp(Math.atan2(3.9, 5.65), Math.atan2(-6.25, 2.5), portrait)
         const radius = MathUtils.lerp(Math.hypot(5.65, 3.9), Math.hypot(2.5, 6.25), portrait)
-        eye.set(side * radius * Math.cos(angle), 2.88 + 1.15 * portrait, side * radius * Math.sin(angle))
+        eye.set(side * radius * Math.cos(angle), 2.88 + 3.92 * portrait, side * radius * Math.sin(angle))
         aim.set(0, 0.9, 0)
         fov = 28
         bounds = table
@@ -287,10 +299,28 @@ export class BroadcastRig {
         eye.set((4.4 - 0.9 * insert) * side, 1.63 + 2.8 * insert, -z * (0.24 + 1.35 * insert))
         // Keep a tight, steady composition over the strike itself, then
         // follow the ball away with a two-subject frame on either side.
-        const blend = (0.48 - 0.15 * insert) * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
+        const blend = 0.33 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
-        if (cue.score) aim.y -= portrait * 0.105
-        fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
+        let halfHeight = 0.285
+        if (cue.score) {
+          aim.y -= portrait * 0.105
+          // Leave a little optical headroom in the lower-score edit.
+          // Moving the aim higher loses the bottom of the blade instead.
+          if (cue.score.top > 0.5) halfHeight += 0.045
+          // A rising exit toward a compact upper-left score needs
+          // horizontal space beside it. Lead the exit from the impact
+          // anchor, leaving head-on and descending contacts unchanged.
+          if (cue.score.bottom < 0.5 && camera.aspect > 1) {
+            const corner = MathUtils.smoothstep(cue.score.right, 0.23, 0.44) *
+              MathUtils.smoothstep(camera.aspect, 1, 1.4)
+            const toward = MathUtils.smoothstep(side * (cue.ball.z - z), 0, 0.13)
+            const lead = corner * toward * MathUtils.smoothstep(cue.ball.y - y, 0, 0.27)
+            halfHeight += 0.02 * corner
+            aim.z += side * 0.208 * lead
+            aim.y += 0.026 * lead
+          }
+        }
+        fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
         break
       }
       case 'follow': {
@@ -315,10 +345,16 @@ export class BroadcastRig {
         if (portrait && finish) {
           // The portrait follow has to fit the landing as well as the
           // two ends. Look down the return and leave space on its side.
-          const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
-          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), Math.atan2(6.95 * behind, 0.65), portrait)
+          // For a deep finish just behind a player, the opposite end
+          // looks straight through that player. Look back up the court
+          // from a higher camera behind the landing instead.
+          const deep = Math.abs(finish.z) > 3.7 && Math.abs(finish.x) < 1.35
+          const direction = Math.sign(finish.z) || -Math.sign(cue.impact.z) || -side
+          const shoulder = deep ? 0 : 1 - MathUtils.smoothstep(Math.abs(finish.x), 1.3, 2)
+          const endAngle = deep ? Math.atan2(6.8 * direction, 1.45) : Math.atan2(-6.95 * direction, 0.65 + 0.65 * shoulder)
+          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), endAngle, portrait)
           const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
-          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, 3.85, portrait), radius * Math.sin(angle))
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, deep ? 6.25 : 3.85 + 1.08 * shoulder, portrait), radius * Math.sin(angle))
           aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
         }
         fov = 27
@@ -353,9 +389,17 @@ export class BroadcastRig {
     }
     if ('impact' in cue) {
       if (cue.athletes && cue.shot !== 'contact') {
-        for (const athlete of cue.athletes) {
+        for (const [index, athlete] of cue.athletes.entries()) {
+          const range = cue.coverage?.ranges[index]
+          const lo = range?.min ?? athlete.position
+          const hi = range?.max ?? athlete.position
           for (const point of body) {
-            tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(athlete.position), safe))
+            this.scratch.set(
+              point.x + (point.x < 0 ? lo.x : hi.x),
+              point.y + (point.y === 0 ? lo.y : hi.y),
+              point.z + (point.z < 0 ? lo.z : hi.z),
+            )
+            tangent = Math.max(tangent, this.fit(this.scratch, safe))
           }
         }
       }
@@ -366,11 +410,14 @@ export class BroadcastRig {
       }
       // The blade needs its own clearance at the impact location. As the
       // ball exits, a second blade-sized envelope produces a visible zoom
-      // surge on tall displays. Keep 45 mm half-width around the 20 mm
-      // radius ball at full portrait, plus the normal action-safe insets.
-      const ballScale = cue.shot === 'contact' ? MathUtils.lerp(1, 0.045 / 0.14, insert) : 1
+      // surge at the edges. Keep 45 mm half-width around the 20 mm
+      // radius ball, plus the normal action-safe insets.
+      const ballScale = cue.shot === 'contact' ? 0.045 / 0.14 : 1
       for (const corner of contactZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).multiplyScalar(ballScale).add(cue.ball), safe))
+        if (cue.coverage) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.coverage.apex), safe))
+        }
         if (cue.shot === 'follow' && cue.finish) {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.finish), safe))
         }
@@ -423,7 +470,7 @@ export class BroadcastRig {
       // widening. A pan alone would snap the net sideways on the first step.
       const centred = Math.max(this.left / (camera.aspect * (1 - 2 * left)),
         this.right / (camera.aspect * (1 - 2 * right)))
-      tangent = Math.max(tangent, MathUtils.lerp(tangent, centred, 0.48),
+      tangent = Math.max(tangent, MathUtils.lerp(tangent, centred, pinnedFollow ? 0 : 0.48),
         this.left / (2 * camera.aspect * (0.5 - left + room)),
         this.right / (2 * camera.aspect * (0.5 - right + room)),
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))

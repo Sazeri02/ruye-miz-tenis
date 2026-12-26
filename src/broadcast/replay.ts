@@ -87,7 +87,7 @@ export class ReplayBuffer<T> {
    * so a short index of immutable references survives a wrap or restart
    * without cloning full snapshots a second time.
    */
-  pin(start: number, end: number): Pick<ReplayBuffer<T>, 'sample'> {
+  pin(start: number, end: number) {
     if (!this.count || !Number.isFinite(start) || !Number.isFinite(end) || start > end) {
       throw new RangeError('Cannot pin an empty or invalid recording')
     }
@@ -95,7 +95,16 @@ export class ReplayBuffer<T> {
     const last = Math.min(this.floor(end) + 1, this.count - 1)
     const clip = new ReplayBuffer<T>(Math.max(last - first + 1, 2), frame => frame)
     for (let i = first; i <= last; i++) clip.slots[clip.count++] = this.at(i)
-    return { sample: time => clip.sample(time) }
+    return {
+      sample: (time: number) => clip.sample(time),
+      // Include the samples bracketing both cuts. Visit actual records
+      // once, independent of timestamp scale and playback frame rate.
+      visit(from: number, to: number, accept: (frame: T) => void) {
+        const first = clip.floor(from)
+        const last = Math.min(clip.count - 1, clip.floor(to) + 1)
+        for (let i = first; i <= last; ++i) accept(clip.at(i).frame)
+      },
+    }
   }
 
   sample(time: number): ReplayFrame<T> | undefined {

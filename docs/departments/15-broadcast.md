@@ -449,3 +449,47 @@ Begin opening from the body fit as the return travels behind the near player, wi
 ## Phone review 11 · Compact high arc
 
 The new 2.746 m lob overlapped the compact score for 93 native ticks on the actual 568×320 HUD. Estimate its top rim from the fixed mount and start tilting up before the ball reaches the panel’s right side. Chromium at 671 now shows the white ball about 11 px below the score, both complete athletes and the umpire. The near winner clears the upper-left score and lower result strip at 941. Zero live score intersections and zero off-frame centre samples, 106 tests passed. A separate 960×540 release capture measured table width 31.59%, y 52.78–66.85%, close to the reported 31–32%, y 53–67% reference. Next validate the exact CI head and inspect angle stability through the full mobile review.
+
+## Review stability 1 · Player motion
+
+On the current native high replay the 390×844 approach contracted from 59.0° to 54.9°, peaking at 38.3°/s as the receiver shuffled. The wide 740×440 follow also changed by 3.2°. Visit the pinned source packets once per angle, including both interpolation endpoints, and keep a separate swept position box per player. At 60 Hz the sampled high approaches and follows at widths 390, 630 and 740 showed zero lens variation to 0.1°. Chromium on the phone showed the ball clear above the table in the opening and at the far end on landing. 107 tests passed. Next inspect hidden contact and trajectory moments between the isolated browser samples.
+
+## Review stability 2 · Receiver obstruction
+
+SCAN=1 in the replay fixture now checks the actual animated meshes between rendered cuts using camera rays at 30 Hz. The high phone follow lost five of 64 samples to the receiver at ticks 850–871. Inspected the occluded frames. Select a high camera behind the landing when the known finish is deep and close to the centre line. Chromium at 390×844 and 630×844 showed the white ball in the foreground well below both players. The new ray counts were 0/64 for each follow. 108 tests passed. This ray check covers players only, not blade or table occlusion. Two approach samples remain obstructed on each mobile size.
+
+## Review stability 3 · First exchange
+
+The phone approach had two ray intersections at ticks 292 and 298, and the tablet two at 272 and 279. Increase camera height progressively as the display narrows, retaining 2.88 m landscape height. Browser inspection on both 390×844 and 630×844 showed a clear white ball and both players. No athlete blocked the ball-centre ray in the 46 approach, 42 insert or 64 follow samples of either high replay. SCAN=1 now guards all three high shots. 109 tests passed. The high desktop contact lens still varies 2.68° across the stroke. Inspect this separately from the mobile sightline.
+
+## Review stability 4 · Desktop insert
+
+The 740×440 high insert still varied 2.68° over 42 samples. A small ball no longer triggers a second blade-sized allowance on desktop and the camera follows one third of the separation. Browser inspection at 528 and the departing ball showed both blade and ball inside the picture. The 30 Hz high scan measured 0.74° variation, no athlete intersection and a fixed approach and follow. SCAN=1 now limits the desktop contact variation to less than one degree. All 109 tests passed. The departure moves into the upper left, so inspect the compact score in review as well as in live play.
+
+## Review stability 5 · Upper-left score
+
+At 568×320 the high return left the blade behind the upper-left score for 12 of 42 contact samples. Give a rising, left-bound exit space to the right of the measured board, without changing a descending ball or desktop lower score. SCAN=1 SMALL=1 HIGH=1, repeated with LARGE=1, recorded zero intersections at both scales. Chromium showed the entire ball next to the score with a separate visible blade at departure. Contact variation was 0.68° on both sizes. 110 tests passed. The large-score follow still changed by 4.77° as the ball climbed. Include the high arc in the pinned framing next.
+
+## Review stability 6 · Aperture through the apex
+
+The large-score 568×320 replay lens changed by 4.77° while climbing. Record the highest ball pose with the swept player ranges, including an extra radius to account for changing depth. Keep the exact per-pose fit for other trajectories. The same 64 follow samples now have zero field variation. The inspection fixture captures the maximum sampled ball and guards fixed-shot variation below 0.1°. Actual Chromium showed the ball just below the header around (247,121) at apex and clear on the floor around (113,273) near the finish. All 152 high samples were clear of score and athlete geometry. 111 tests passed. Next verify the routine exchange at multiple shapes and address the remaining exit obstruction.
+
+## Review stability 7 · Routine exchange
+
+The phone lost one of 41 follow samples to the near shoulder at tick 314. Raise and offset the portrait mount for ordinary central returns, leaving the wide and deep alternatives intact. All 128 samples in the 390×844 routine clip cleared the animated players and score. Chromium showed the outgoing ball just left of the striker’s head and the floor miss left of the table. 111 tests passed. Next check replay at the wider lateral miss and tablet widths.
+
+## Review stability 8 · Wide miss
+
+The replay check only requested routine and high points. During a fixture edit one tablet invocation labeled high actually returned the routine point at tick 525. Add WIDE=1 for the same lateral stroke used in live tests. Validate the destination and rally height against the requested scenario before counting samples. Re-ran high on 630×844 with decision 876 and all 152 samples clear. Chromium on wide showed the ball in the right foreground on 390×844, 740×440 and 568×320 large score, with the blade and white ball visible in the insert. No athlete or score intersections across 135 samples per size. At tick 786 the wide endpoint is 2.68 m from the centre line. 111 tests passed. The high tablet finish at 79.7° shows excessive empty floor on the opposite side. Next evaluate an asymmetric crop.
+
+## Review stability 9 · Off-centre finish
+
+The tablet high shot spent 79.7° on a symmetric field including unused floor. Allow an off-centre projection on the pinned follow cut. Rewind regression checks the projection matrix against the apex. On 630×844 the high and routine angles narrowed to 72.5° and 57.8° from 79.7° and 66.6°. The high on 390×844 narrowed from 62.9° to 58.4°. Browser inspection showed the ball clear on the left foreground floor and the players larger. No score or athlete intersections in 152 high samples on either screen or 128 tablet routine samples. No sampled field variation on the follow. 112 tests passed. Next verify the updated host loop on the integration baseline.
+
+## Review stability 10 · Integrated engine 8c8f392
+
+After the engine update the old high command stopped at 594 with only a 1.26 m peak. The old wide shot landed near x = −0.20 m. Recheck with a swing at 401 (0.5 aim Z, 1 power, 0.6 spin) for a 2.983 m lob at 682, deciding stroke 529 and point 897. The separate 396 stroke at 0.75 power now lands 2.12 m wide at 810. Native packets only, no pose injection. The new receiver blocked the opening at 286 and the desktop insert surged 1.17°. Raise the phone mount to 6.80 m with a smooth transition. Leave 45 mm more framing room on the insert with lower score. Chromium showed the ball beside the neck on the phone at 286, a tight margin of only a few pixels. All 156 sampled ball-centre rays cleared players and score at 390×844, 630×844 and 740×440. Desktop insert variation now 0.17°, with blade and departing ball inside frame. Wide baseline had 140 clear samples each at 390×844 and 740×440. 113 department tests passed. Next check the host release and confirm the calibrated paths across the live views.
+
+## Review stability 11 · Lateral point call
+
+On 8c8f392 the wide return landed beside the table at 810. The phone court crop moved 15.03 px vertically from 809 to 810 as the point banner appeared. Reserve banner space progressively on lateral exits as well as deep ones. At 390×844 the Chromium court run now measures 0.31 px movement, with no out-of-frame or under-score rally samples. Inspected both frames and confirmed the ball and players remain visible. The receiver clears the displayed title by 40 px. Regress both lateral directions. All 114 broadcast tests passed. Freeze handoff for integration review.

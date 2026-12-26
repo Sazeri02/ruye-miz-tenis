@@ -1175,3 +1175,137 @@ it('keeps the top of a deep lob below the compact left score in broadcast', () =
     expect(foot.y).toBeGreaterThan(-0.88)
   }
 })
+
+it('frames the whole player shuffle before each replay cut even after a rewind', () => {
+  const history = new ReplayBuffer<Snapshot>(420, x => x)
+  for (let tick = 0; tick < 420; ++tick) {
+    const pose = state(tick)
+    pose.players[1].position.x = Math.sin(tick / 26) * 0.45
+    pose.players[0].position.z += 0.42 * Math.sin(tick / 30)
+    history.record(tick / HZ, pose)
+  }
+  const clip = createReplay(history, { ...event, kind: 'paddle', tick: 210 })!
+  history.clear()
+  const rig = new BroadcastRig()
+  const byShot = new Map<string, number>()
+  for (let frame = 0; frame / 60 < clip.duration; ++frame) {
+    const { cue } = clip.frame(frame / 60)
+    if (cue.shot !== 'approach' && cue.shot !== 'follow') continue
+    const camera = rig.frame({ ...cue, score: { top: 0.04, bottom: 0.14, right: 0.57 } }, 390 / 844)
+    const initial = byShot.get(cue.shot) ?? camera.fov
+    expect(camera.fov).toBeCloseTo(initial, 8)
+    byShot.set(cue.shot, initial)
+  }
+  expect(byShot.size).toBe(2)
+})
+
+it('looks back toward the net for a deep portrait landing at either end', () => {
+  for (const z of [-4.48, 4.48]) {
+    const finish = { x: -0.66, y: 0.03, z }
+    const camera = new BroadcastRig().frame({
+      shot: 'follow', ball: finish, finish, impact: event.position, relativeTime: 1,
+      athletes: state(0).players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(Math.sign(z) * camera.position.z).toBeGreaterThan(6)
+    expect(camera.position.y).toBeGreaterThan(5)
+    const floor = new Vector3().copy(finish).project(camera)
+    expect(Math.abs(floor.x)).toBeLessThan(0.9)
+    expect(floor.y).toBeGreaterThan(-0.88)
+  }
+})
+
+it('clears the near shoulder in the high portrait lead-in without changing the landscape mount', () => {
+  const rig = new BroadcastRig()
+  const cue = { shot: 'approach', impact: event.position, ball: event.position, relativeTime: -0.7 } as const
+  const phone = rig.frame(cue, 390 / 844)
+  expect(phone.position.y).toBeGreaterThan(6.68)
+  const tablet = rig.frame(cue, 630 / 844)
+  expect(tablet.position.y).toBeGreaterThan(4.6)
+  expect(rig.frame(cue, 740 / 440).position.y).toBeCloseTo(2.88)
+})
+
+it('leads the full departing ball past compact replay scores at both UI scales', () => {
+  const impact = { x: 0.75, y: 0.92, z: -1.42 }
+  for (const score of [{ top: 0.04, bottom: 0.281, right: 0.379 }, { top: 0.04, bottom: 0.321, right: 0.432 }]) {
+    const rig = new BroadcastRig()
+    for (let step = 0; step <= 40; ++step) {
+      const t = step / 40
+      const ball = { x: 0.74, y: 0.96 + 0.285 * t, z: -1.37 + 0.327 * t }
+      const camera = rig.frame({
+        shot: 'contact', impact, ball, relativeTime: 0.045 * t, halfSpan: 0.045, score,
+      }, 568 / 320)
+      const p = new Vector3().copy(ball).project(camera)
+      const fromBoard = ((1 + p.x) / 2 - score.right) * 568
+      const belowBoard = ((1 - p.y) / 2 - score.bottom) * 320
+      expect(Math.max(fromBoard, belowBoard)).toBeGreaterThan(11)
+    }
+  }
+})
+
+it('opens the high replay lens before the lob enters a compact upper scoreboard', () => {
+  const history = new ReplayBuffer<Snapshot>(360, x => x)
+  for (let tick = 0; tick <= 348; ++tick) {
+    const pose = state(tick, tick === 348 ? 'point' : 'rally')
+    const s = (tick - 143) / HZ
+    pose.ball.position = { x: 0.34 - s, y: 2.75 - 3.73 * s * s, z: 1.73 + 3.95 * s - 0.84 * s * s }
+    history.record(tick / HZ, pose)
+  }
+  const hit = { ...event, tick: 0, kind: 'paddle' } as const
+  const clip = createPointReplay(history, [hit], { ...event, tick: 348 })!
+  const rig = new BroadcastRig()
+  const fields = []
+  for (let i = 0; i / 30 < clip.duration; i++) {
+    const { cue } = clip.frame(i / 30)
+    if (cue.shot !== 'follow') continue
+    const camera = rig.frame({ ...cue, score: { top: 0.04, bottom: 0.32, right: 0.43 } }, 568 / 320)
+    fields.push(camera.fov)
+    const p = new Vector3().copy(cue.ball).project(camera)
+    expect((1 - p.y) / 2).toBeGreaterThan(0.338)
+  }
+  expect(fields.length).toBeGreaterThan(50)
+  expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.1)
+})
+
+it('spends the empty side of a tablet replay on the recorded deep finish without moving the lens', () => {
+  const players = state(0).players
+  const finish = { x: -0.66, y: 0.032, z: 4.48 }
+  const apex = { x: 0.34, y: 2.77, z: 1.73 }
+  const coverage = { apex, ranges: players.map(({ position }) => ({ min: position, max: position })) }
+  const cue = { shot: 'follow', score: { top: 0.04, bottom: 0.14, right: 0.37 }, athletes: players,
+    impact: event.position, finish, relativeTime: 1.4 } as const
+  const rig = new BroadcastRig()
+  const original = rig.frame({ ...cue, ball: finish }, 630 / 844).fov
+  const landing = rig.frame({ ...cue, ball: finish, coverage }, 630 / 844)
+  expect(landing.fov).toBeLessThan(original - 4)
+  expect(Math.abs(new Vector3().copy(finish).project(landing).x)).toBeLessThan(0.9)
+  const matrix = landing.projectionMatrix.clone()
+  const rewind = rig.frame({ ...cue, ball: apex, coverage }, 630 / 844)
+  expect(rewind.projectionMatrix.equals(matrix)).toBe(true)
+})
+
+it('keeps the lower-score insert stable on a rising return past 1.25 m', () => {
+  const impact = { x: 0.75, y: 0.92, z: -1.4 }
+  const rig = new BroadcastRig()
+  const fields = []
+  for (let i = 0; i <= 40; ++i) {
+    const t = i / 40
+    const ball = { x: 0.75, y: 0.92 + 0.343 * t, z: -1.4 + 0.32 * t }
+    const camera = rig.frame({ shot: 'contact', impact, ball, halfSpan: 0.045, relativeTime: 0.045 * t,
+      score: { top: 0.774, bottom: 0.96, right: 0.3 } }, 740 / 440)
+    fields.push(camera.fov)
+    expect(new Vector3().copy(ball).project(camera).y).toBeLessThan(0.8)
+  }
+  expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.5)
+})
+
+it('prepares the phone point title on lateral misses before the ball crosses the baseline', () => {
+  for (const x of [-2.11, 2.11]) {
+    const rig = new BroadcastRig()
+    const cue = { shot: 'wide', subjects: state(0).players, dt: 1 / HZ,
+      score: { top: 0.04, bottom: 0.137, right: 0.57 } } as const
+    const before = rig.frame({ ...cue, ball: { x, y: 0.04, z: 0.4 } }, 390 / 844)
+    const net = new Vector3(0, 0.76, 0).project(before).y
+    const call = rig.frame({ ...cue, titleBottom: 0.216 }, 390 / 844)
+    expect(Math.abs(new Vector3(0, 0.76, 0).project(call).y - net) * 422).toBeLessThan(3)
+  }
+})

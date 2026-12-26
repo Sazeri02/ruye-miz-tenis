@@ -11,7 +11,7 @@ import { createReviewReplay, BroadcastRig, createModule } from '../../src/broadc
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
 // Use a separate engine and render context so a scrub cannot advance live play.
-export async function mount(root, high = false) {
+export async function mount(root, mode = 'routine') {
   const engine = await loadEngine()
   // Run the normal app binding as an independent control while the review
   // cursor is tested on a second instance of the same native binary.
@@ -25,12 +25,14 @@ export async function mount(root, high = false) {
   const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: false }
   let point, held
   const tape = []
+  let peak = 0
   for (let step = 1; step <= 4 * HZ; ++step) {
     const command = { ...idle, serve: step === 1 }
-    if (high) strike(command, step, 'high')
+    strike(command, step, mode)
     const { state, events } = engine.step(command)
     stepNative(command)
     tape.push(...events)
+    if (state.phase === 'rally') peak = Math.max(peak, state.ball.position.y)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
       held = state
@@ -46,6 +48,11 @@ export async function mount(root, high = false) {
     return ptr ? decode(wasm.HEAPF64, ptr) : undefined
   }, 0, point)
   if (!clip) throw Error('No contiguous native rally around the deciding stroke')
+  // Detect a changed engine trajectory or stale fixture before crediting
+  // coverage for the wrong point. Measure the pinned, pre-decision pose.
+  const { x, z } = clip.frame(clip.duration).state.ball.position
+  const scenario = Math.abs(x) > 2 ? 'wide' : peak > 2.3 && Math.abs(z) > 3.7 ? 'high' : 'routine'
+  if (scenario !== mode) throw Error(`Expected ${mode}, saw ${scenario} at x=${x}, z=${z}, peak=${peak}`)
   if (reads !== point.tick + 1) throw Error('Unexpected review window')
   if (JSON.stringify(stepNative(idle)) !== JSON.stringify(engine.step(idle))) {
     throw Error('Review changed the next live packet')
@@ -65,26 +72,27 @@ export async function mount(root, high = false) {
     subjects: clip.frame(0).state.players,
   }, camera.aspect)
   if (!camera.view?.enabled) throw Error('Missing live optical offset')
-  return shot => {
-    const elapsed = { reaction: -1, approach: 0, contact: clip.impactTime,
+  return (shot, draw = true) => {
+    const elapsed = typeof shot === 'number' ? shot : { reaction: -1, approach: 0, contact: clip.impactTime,
       departure: clip.impactTime + 0.66, follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
     const state = director.selectFrame(held, { clip, elapsed, heldTick: held.tick })
     for (const layer of layers) layer.frame?.(state, 1 / 60, 0)
     director.frame(state)
     hud.frame(held, shot === 'approach' ? 1.4 : 0, 0)
     if (shot === 'contact' && camera.view?.enabled) throw Error('Live optical offset leaked into replay')
-    renderer.render(scene, camera)
+    if (draw) renderer.render(scene, camera)
+    else scene.updateMatrixWorld(true)
     const direction = new Vector3().copy(state.ball.position).sub(camera.position)
     const ray = new Raycaster(camera.position, direction.clone().normalize(), 0, direction.length() - 0.02)
     const hiddenBy = [0, 1].filter(i => {
       const actor = scene.getObjectByName('athlete-' + i)
-      if (!actor) return false
+      if (!actor) throw Error('Expected both integrated athletes')
       actor.traverse(node => { if (node.isSkinnedMesh) node.computeBoundingSphere() })
       return ray.intersectObject(actor, true).length > 0
     })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      height: state.ball.position.y, duration: clip.duration, shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
@@ -112,8 +120,8 @@ function court(root) {
 
 // Exercise native paddle responses through controls. No pose injection.
 function strike(command, step, mode) {
-  if (mode === 'high' && step === 404) Object.assign(command, { swing: true, power: 1, spin: 0.8 })
-  if (mode === 'wide' && step === 402) Object.assign(command, { swing: true, power: 0.85, aimZ: 1 })
+  if (mode === 'high' && step === 401) Object.assign(command, { swing: true, power: 1, spin: 0.6, aimZ: 0.5 })
+  if (mode === 'wide' && step === 396) Object.assign(command, { swing: true, power: 0.75 })
 }
 
 // Find sample times from a separate native run. Physics refinements can change
