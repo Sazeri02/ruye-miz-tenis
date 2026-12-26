@@ -423,3 +423,12 @@ outcome classifier. All 360 reached the receiving paddle, 188 landed,
 120 hit the receiver's half, 50 reached the floor first and two touched a
 blade before landing. Of 72 short trials only seven landed. Next, inspect
 signed spin at blade exit, both table bounces and reception.
+
+## Service study 03 · Inspect signed spin
+
+Added pre/post tick velocity and rotation brackets to single-event frames.
+Three tests pass, including mirrored and diagonal trajectories. For spin
+intent −1, 0 and +1 the modeled median topspin at service exit was +51.55,
++80.34 and +109.13 rad/s. All 360 remained positive through reception.
+The private source supplies no calibrated axis. Next, measure return launch
+angles and contact height against the net and table limits.

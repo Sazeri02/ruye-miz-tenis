@@ -1,6 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classify, commands } from './service.mjs'
+import { classify, commands, topspin } from './service.mjs'
+
+test('topspin follows travel direction, even on a diagonal', () => {
+  assert.equal(topspin(0, -4, -80, 0), 80)
+  assert.equal(topspin(0, 4, 80, 0), 80)
+  assert.equal(topspin(3, 4, 40, -30), 50)
+  assert.equal(topspin(-3, -4, 40, -30), -50)
+  assert.equal(topspin(3, 4, 30, 40), 0)
+  assert.equal(topspin(0, 0, 1, 1), null)
+})
 
 const event = (kind, side) => ({ kind, side })
 const service = [event('serve', 0), event('paddle', 0), event('table', 0), event('table', 1)]

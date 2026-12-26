@@ -28,9 +28,22 @@ export function classify(events) {
   return 'other'
 }
 
+// Right-handed frame, +Y up. Positive is the topspin component that
+// deflects the ball downward through the solver's omega cross velocity.
+export function topspin(vx, vz, wx, wz) {
+  const horizontal = Math.hypot(vx, vz)
+  return horizontal > 1e-8 ? (wx * vz - wz * vx) / horizontal : null
+}
+
+function flight(packet) {
+  const [vx, vy, vz, wx, wy, wz] = packet.slice(12, 18)
+  return { vx, vy, vz, wx, wy, wz, top: topspin(vx, vz, wx, wz) }
+}
+
 export function run(wasm, seed, input) {
   const kinds = ['paddle', 'table', 'net', 'floor', 'serve', 'point', 'let', 'game', 'match']
-  wasm._tt_reset(seed)
+  const reset = wasm._tt_reset(seed) / 8
+  let previous = wasm.HEAPF64.slice(reset, reset + 18)
   const events = []
   for (let tick = 1; tick <= 1200; tick++) {
     const serve = tick === 29
@@ -42,8 +55,11 @@ export function run(wasm, seed, input) {
     for (let i = 0; i < f[38]; ++i) {
       const [at, code, side, x, y, z, speed] = f.slice(39 + 7*i, 46 + 7*i)
       if (tick !== at || !kinds[code]) throw Error('Invalid event')
-      events.push({ tick, kind: kinds[code], side, x, y, z, speed })
+      // These bracket the entire tick. Several contacts can share a tick.
+      const bracket = f[38] === 1 ? { before: flight(previous), after: flight(f) } : null
+      events.push({ tick, kind: kinds[code], side, x, y, z, speed, bracket })
     }
+    previous.set(f.subarray(0, 18))
     if (events.some(e => e.kind === 'point' || e.kind === 'let')) {
       return { seed, ...input, outcome: classify(events), events }
     }

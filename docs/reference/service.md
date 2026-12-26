@@ -38,3 +38,34 @@ bounce Z was −0.659 m for short commands and −1.055 m for deep commands.
 The receiver made contact in every case. The measured problem concerns
 return placement. The evenly weighted grid is a diagnostic and cannot
 estimate the success rate of typical human players.
+
+## Sign convention and event timing
+
+In the game's right-handed frame Y is up and angular velocity is in
+radians per second. Let horizontal travel speed be `hypot(vx, vz)`.
+Compute the top component as `(wx*vz - wz*vx) / hypot(vx, vz)`. Positive
+means a downward Magnus component since the solver uses angular velocity
+cross velocity. Motion parallel to the rotation axis contributes zero.
+If horizontal speed is negligible the axis is undefined. Do not use the
+sign of X spin alone when players reverse travel direction.
+
+The observer stores the last completed tick before an event and the
+first completed tick including the event. The physical instant lies
+within this 4.17 ms bracket. Multi-event ticks are left unassigned.
+The numbers below are medians in rad/s, across 120 trials per intent.
+These represent modeled spin. The original counter-loop annotations
+give spin magnitudes without a calibrated axis.
+
+| Spin intent | Serve exit | After bounce 1 | After bounce 2 | Before reception | Return exit |
+|---|---|---|---|---|---|
+| −1 | +51.55 | +187.44 | +156.69 | +154.09 | +7.39 |
+| 0 | +80.34 | +187.02 | +158.61 | +155.65 | +25.66 |
+| +1 | +109.13 | +186.71 | +160.30 | +157.10 | +27.49 |
+
+All 360 serve exits and all 360 pre-reception samples had a positive
+top component. A −1 command reduced topspin without reversing its sign
+in this grid. For the centred tap at seed zero, the −1 exit had
+`vz = −5.974 m/s` and `wx = −50.669 rad/s`, which is positive topspin
+in the travel frame. The same trial's return exit was −8.82 rad/s.
+Review actual blade-relative slip before assigning a backspin animation
+or inferring incoming spin from the opponent's command.
