@@ -10,6 +10,20 @@ export default async function() {
   const step = engine._tt_step
   window.records = []
   window.unrelated = 0
+  // Read existing task boundaries without wrapping timers or synchronizing
+  // input with a frame. The browser may omit short or cross-process tasks.
+  const tasks = []
+  const collect = list => {
+    for (const e of list) tasks.push([e.startTime, e.startTime + e.duration])
+  }
+  if (PerformanceObserver.supportedEntryTypes.includes('longtask')) {
+    const monitor = new PerformanceObserver(list => collect(list.getEntries()))
+    monitor.observe({type:'longtask', buffered:true})
+    window.readTasks = () => {
+      collect(monitor.takeRecords())
+      return tasks
+    }
+  }
   let tick = 0, phase = 0, pending
   const labels = {Space:'Serve', KeyJ:'Drive', KeyK:'Loop', KeyL:'Push', KeyU:'Block', KeyI:'Smash'}
   let start
@@ -116,6 +130,23 @@ with sync_playwright() as pw:
             print(device, "rally", len(rally), "delivered", sum(r["delivered"] for r in rally),
                   "over 75ms at ABI", stale, "median dispatch and poll ms",
                   round(median(dispatch), 1), round(median(poll), 1), flush=True)
+            tasks = p.evaluate("window.readTasks?.()")
+            if tasks is not None:
+                waits = 0
+                busy = 0
+                for edge in rally:
+                    time = edge["physical"]
+                    stop = edge["receipt"]
+                    waits += stop - time
+                    # Clip to this queue interval and avoid double counting.
+                    for start, end in sorted(tasks):
+                        busy += max(0, min(end, stop) - max(time, start))
+                        time = max(time, end)
+                        if time >= stop:
+                            break
+                print(device, "dispatch ms overlapping long tasks", round(busy, 1),
+                      "of", round(waits, 1), "total ms", flush=True)
+                assert 0 <= busy <= waits + 1e-6
         assert not p.evaluate("unrelated"), "unmatched service or swing"
         assert not errors, errors
     browser.close()
