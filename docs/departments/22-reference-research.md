@@ -274,3 +274,13 @@ bilateral taper checks and a separate far-edge width. Three tests pass,
 including flat and inverted negatives and four resolutions. In staged
 captures, near/far widths were 31.55/28.55% at ready and 22.39/20.26%
 after retreat. Next, measure served poses directly at the game entry route.
+
+## Screen comparison 04 · Production route
+
+A saved still did not establish whether play input widened the camera.
+Added a private Chromium capture driver. On a staged release, six screenshots
+showed near widths of 31.57, 31.57, 26.24, 23.18, 22.29 and 22.29 percent.
+I inspected the serve, retreat and point views. Both players remained visible.
+A destination inside the checkout was rejected. At three samples the last
+presentation lagged the engine by 14–15 ticks. Next, calculate movement on
+the presented timeline and reject stale or unmeasurable sequences.
