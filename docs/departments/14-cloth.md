@@ -140,3 +140,22 @@ observations, not portable frame budgets. No external assets were used.
     unskinned motion below 13.01 mm per 60 Hz frame. Seventeen tests and
     build passed. Next, make the multi-angle checks reproducible without
     requiring the full game build.
+
+11. The isolated rendering checks on 90dab2b required an external harness
+    and exposed the top of the diagnostic sleeves. Added a repeatable
+    inspection route and closed the shoulder cap. Build and 17 tests
+    passed, including pole normals. At 520 × 580 in Chromium the standalone
+    diagnostic rig reached 22.88 mm peak and had no shoulder opening at
+    frame 98. With characters b70cae8 and animation f85db34, front, side
+    and rear views reached 27.72 mm. A narrow skin-coloured line was visible
+    on the front of a shorts leg. Next, investigate thigh separation.
+
+### Inspect in Vite
+
+Start `npm run dev`. Open `/tests/cloth/?angle=30&frame=98` for the
+third exchange and `/tests/cloth/?angle=164&frame=105` for follow-through.
+Omit `frame` to play, set `rate` to change the sampling frequency, or add
+`&fixture` for the small independent rig. The Vite fixture loads the studio
+characters and animation when available. The measurement at the bottom
+reports maximum jersey vertex movement in bind space since frame zero.
+It excludes the rigid pose applied by skinning.

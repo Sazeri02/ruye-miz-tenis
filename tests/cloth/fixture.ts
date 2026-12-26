@@ -38,17 +38,24 @@ export function rally(scene = new Scene(), tailored = false) {
     shirt.geometry = g
     const skin = new MeshStandardMaterial({ color: 0xaf7258 })
     const upper = new Mesh(new CapsuleGeometry(0.053, 0.24, 8, 20), skin)
-    upper.position.y = -0.112
+    upper.position.y = -0.163
     arm.add(upper)
     sleeve.geometry.dispose()
     sleeve.geometry = new CylinderGeometry(0.083, 0.069, 0.187, 24, 12, true)
+    const cap = sleeve.geometry.getAttribute('position')
+    for (let i = 0; i < cap.count; i++) {
+      const h = Math.max(0, (cap.getY(i)-0.026) / 0.0675)
+      const radius = h > 0.999 ? 0 : Math.sqrt(1-h*h)
+      cap.setXYZ(i, cap.getX(i)*radius, cap.getY(i), cap.getZ(i)*radius)
+    }
+    sleeve.geometry.computeVertexNormals()
     sleeve.position.y = -0.048
     const other = arm.clone()
-    other.position.x = -0.186
+    other.position.x = -0.172
     other.rotation.z = -0.38
     other.rotation.x = -0.3
     root.add(other)
-    arm.position.x = 0.186
+    arm.position.x = 0.172
     arm.rotation.z = 0.38
     arm.position.y = other.position.y = 1.44
   }
