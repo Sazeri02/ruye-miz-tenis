@@ -15,7 +15,13 @@ float approach(float delta, float speed) {
 void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     ability = profile(skill);
     side = player == 0 ? 0 : 1;
-    rng = seed ? seed : 0x91e10da5u;
+    // Adjacent tournament seeds otherwise start xorshift with almost
+    // identical high bits, synchronising the first service across matches.
+    rng = seed + 0x9e3779b9u;
+    rng = (rng ^ (rng >> 16)) * 0x7feb352du;
+    rng = (rng ^ (rng >> 15)) * 0x846ca68bu;
+    rng ^= rng >> 16;
+    if (!rng) rng = 0x91e10da5u;
     active = false;
     learnedX = 0;
     lastZone = 0;

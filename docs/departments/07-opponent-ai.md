@@ -113,3 +113,21 @@ In the production bridge, the far root moved from −1.920 m to −1.948 m in
 240 ticks. Phase remained ready, as this engine revision lacks serve execution.
 All six native and WASM fixture summaries matched and the TS smoke verified
 a serve from each end and one rally swing.
+
+### Cycle 6 · Adjacent tournament seeds and real service flight
+
+The first service across 256 adjacent odd seeds used only two release ticks.
+Mixed the initial seed before the first xorshift draw. Now 47 distinct ticks
+appear, with 256/256 clean receiver bounces in the production physics probe.
+The paired human-serve sweep issued 256 CPU swings. Engine 7359e64 had no
+active return pose and recorded zero return contacts. The original games
+fixture still passed with its pinned peers. A newer ball model (c132d71)
+reduced fixture reaches to 624/1,847 and broke the integration threshold.
+Next recalibrate the bounce forecast using observable speed and approach.
+
+Production probe peers were architecture f2385f6, engine 7359e64, ball
+c132d71, biomechanics 1d54c76, paddle 8ac7375 and match fe59ce4. Chromium
+entry passed at desktop and mobile sizes (ticks 151 and 354). Use
+`ENGINE=1` with the full peer source directory for `tests/ai/engine.cpp`.
+Use `node tests/ai/entry.mjs` after an integrated release to replay the
+service sweep via the production WASM packet interface.

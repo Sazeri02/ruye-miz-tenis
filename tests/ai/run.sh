@@ -21,6 +21,9 @@ if [[ ${INTEGRATION:-0} == 1 ]]; then
     run_case footwork "$dep/biomech/src/locomotion.cpp"
     run_case games "$dep/biomech/src/locomotion.cpp" "$dep/ball/src/ball.cpp"
 fi
+if [[ ${ENGINE:-0} == 1 ]]; then
+    run_case engine "$dep"/{engine,biomech,ball,paddle,match}/src/*.cpp
+fi
 if [[ ${WASM:-0} == 1 ]]; then
     npm run release
     node tests/ai/smoke.mjs
