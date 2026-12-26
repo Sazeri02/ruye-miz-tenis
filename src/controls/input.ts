@@ -53,7 +53,7 @@ export function shapeStick(x: number, y: number, tuning = defaults): Stick {
   const length = Math.hypot(x, y);
   if (length <= tuning.deadZone) return { x: 0, y: 0 };
   const gain = ((Math.min(1, length) - tuning.deadZone) / (1 - tuning.deadZone)) ** tuning.response / length;
-  return { x: x * gain, y: y * gain };
+  return { x: x ? x * gain : 0, y: y ? y * gain : 0 };
 }
 
 /** Project the stick rim onto the rectangular set of reachable table targets. */

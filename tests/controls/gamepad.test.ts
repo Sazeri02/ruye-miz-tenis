@@ -55,3 +55,15 @@ it('does not create duplicate strokes across 1,000 noisy button samples', () => 
   }
   expect(count).toBe(200);
 });
+
+it('isolates held menu sticks without blocking fresh inputs on other controls', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([sample([5, 6, 12], [-1, 0, 0, 0])], 0, true);
+  pad.poll([sample([5, 6, 12], [-1, 0, 1, 0])], 32);
+  expect(p.sample(32)).toMatchObject({ move: { x: 0 }, aim: { x: 0.88, y: 0 }, trim: 0, preparing: null });
+  pad.poll([sample([], [0.02, 0, 0, 0])], 48);
+  expect(p.sample(48).strike).toBeNull();
+  pad.poll([sample([5, 6, 12], [-1, 0, 0, 0])], 64);
+  expect(p.sample(64)).toMatchObject({ move: { x: -1 }, aim: { y: 0.88 }, trim: -1, preparing: 'serve' });
+});

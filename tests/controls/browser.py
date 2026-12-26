@@ -127,6 +127,12 @@ with sync_playwright() as pw:
     page.evaluate("window.pad.buttons = [{pressed:true}]")
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
     page.get_by_role("button", name="Return").click()
+    page.evaluate("window.pad.axes = [-1,0,1,0]")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX === 0.88")
+    assert json.loads(page.locator("pre").inner_text())["moveX"] == 0
+    page.evaluate("window.pad.axes = [0,0,0,0]")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).aimX === 0")
+    page.evaluate("window.pad.axes = [-1,0,0,0]")
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === -1")
     expect(out).to_have_text("2 strokes")
     expect(page.get_by_label("Table tennis controls")).to_be_visible()

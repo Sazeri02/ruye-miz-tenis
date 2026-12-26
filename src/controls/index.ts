@@ -49,6 +49,10 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     touch?.cancel();
     player.resume(win.performance.now());
   }
+  function pollPad(now: number, resuming = false) {
+    try { pad.poll(win.navigator.getGamepads?.() ?? [], now, resuming); }
+    catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
+  }
   function refresh() {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
     const next = !doc.hidden && focused && playing && !modal;
@@ -57,6 +61,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     keyboard.setEnabled(enabled);
     host.hidden = !enabled;
     clear();
+    if (enabled) pollPad(win.performance.now(), true);
   }
   // The menu can continue polling the same controller, even with the simulation paused.
   function trackModal() {
@@ -82,10 +87,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       const now = win.performance.now();
       playing = state.phase === 'ready' || state.phase === 'rally';
       refresh();
-      if (enabled) {
-        try { pad.poll(win.navigator.getGamepads?.() ?? [], now); }
-        catch { pad.cancel(); } // Permissions Policy may disable navigator.getGamepads.
-      }
+      if (enabled) pollPad(now);
       player.restrictShots(allowedShots(state));
       Object.assign(command, commandFor(player.sample(now), state));
     },

@@ -74,6 +74,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
   index?: number, axes: Partial<PadAxes> = {}) {
   let current: string | undefined;
   let lastPoll = 0;
+  let blockMove = false, blockAim = false, blockTrim = false;
   const held = new Set<string>();
   // Process placement and precision first, independent of button numbering.
   const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
@@ -87,9 +88,10 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;
     lastPoll = 0;
+    blockMove = blockAim = blockTrim = false;
     held.clear();
   }
-  function poll(pads: readonly (Pad | null)[], time: number) {
+  function poll(pads: readonly (Pad | null)[], time: number, resuming = false) {
     const pad = pads.find(p => eligible(p) && identity(p) === current) ?? pads.find(eligible);
     if (!pad) return cancel();
     const key = identity(pad);
@@ -103,10 +105,18 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     const stamp = pad.timestamp ?? 0;
     const observed = stamp > lastPoll && stamp <= time ? stamp : time;
     lastPoll = time;
-    input.analog('gamepad',
-      { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) },
-      { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) },
-      trigger(pad, 7) - trigger(pad, 6));
+    const move = { x: pad.axes[mx] ?? 0, y: (pad.axes[my] ?? 0) * (axes.invertMoveY ? 1 : -1) };
+    const aim = { x: pad.axes[ax] ?? 0, y: (pad.axes[ay] ?? 0) * (axes.invertAimY ? 1 : -1) };
+    const trim = trigger(pad, 7) - trigger(pad, 6);
+    // A held menu stick can otherwise make the athlete take an unintended step.
+    // Neutralize only the controls active at dismissal, leaving the others usable.
+    const dead = input.tuning.deadZone;
+    blockMove = (resuming || blockMove) && Math.hypot(move.x, move.y) > dead;
+    blockAim = (resuming || blockAim) && Math.hypot(aim.x, aim.y) > dead;
+    blockTrim = (resuming || blockTrim) && Math.abs(trim) > 0.05;
+    if (blockMove) move.x = move.y = 0;
+    if (blockAim) aim.x = aim.y = 0;
+    input.analog('gamepad', move, aim, blockTrim ? 0 : trim);
     for (const [id, action] of bindings) {
       const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
@@ -114,7 +124,9 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);
-      if (!connected || (!isShot(action) && action !== 'cancel')) input.button('gamepad', id, action, down, observed);
+      if (!resuming && (!connected || (!isShot(action) && action !== 'cancel'))) {
+        input.button('gamepad', id, action, down, observed);
+      }
     }
   }
   return { poll, cancel };

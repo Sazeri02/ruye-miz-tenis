@@ -105,3 +105,7 @@ Synced the department branch through verified main cf14115, preserving the queue
 ### Iteration 18 · Service reliability, cycle 3
 
 At 82be139, a Topspin tap left focus on that button. Space activated the modifier again and produced zero serves in both the fixture and full game. Prevent pointer selection from taking gameplay focus. Keyboard and assistive activations retain button focus. The fixture and full game each produced one service after the fix. The real Wasm call had spin +1 and entered rally. The fixture verified -1 for Backspin and that Enter preserves keyboard focus on Base. 36 controls tests, build and Chromium passed. Next inspect held gamepad navigation when resuming play.
+
+### Iteration 19 · Service reliability, cycle 4
+
+At 38b8183, held gamepad inputs on menu dismissal reached the full Wasm engine as movement -1, aimZ -0.88 and spin -0.4. Movement carried the player to X -0.774 m after returning the stick to centre. Sample the controller on resume and suppress held controls independently until neutral. The same browser sequence stayed at X 0 with neutral commands, then a new rightward move and RB produced one serve. The fixture confirmed immediate use of the other stick, then rearmed the first after centring. 37 controls tests, build and Chromium passed. Next check near-simultaneous mixed input on service and expired retries.
