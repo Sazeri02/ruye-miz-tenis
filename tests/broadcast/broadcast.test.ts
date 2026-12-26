@@ -1161,3 +1161,17 @@ it.each(['wide', 'player'] as const)('leads a high return toward the %s camera b
   }
   expect(lens).toBeLessThan(shot === 'player' ? 82 : 60)
 })
+
+it('keeps the top of a deep lob below the compact left score in broadcast', () => {
+  const rig = new BroadcastRig()
+  const score = { top: 0.04, bottom: 90 / 320, right: 215 / 568 }
+  for (let i = -100; i < 160; ++i) {
+    const t = i / HZ
+    const ball = { x: 0.34 - 1.04 * t, y: 2.746 - 4.6 * t * t, z: 1.73 + 3.96 * t - t * t }
+    const camera = rig.frame({ shot: 'sideline', subjects: state(0).players, score, ball, dt: 1 / HZ }, 568 / 320)
+    const rim = new Vector3().copy(ball).add(new Vector3(0, 0.02, 0)).project(camera)
+    if ((1 + rim.x) / 2 < score.right) expect((1 - rim.y) / 2).toBeGreaterThan(score.bottom + 0.024)
+    const foot = new Vector3(0.46, 0, 2.12).project(camera)
+    expect(foot.y).toBeGreaterThan(-0.88)
+  }
+})

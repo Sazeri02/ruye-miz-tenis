@@ -188,6 +188,19 @@ export class BroadcastRig {
             }
           }
         }
+        // In compact landscape the scoreboard sits directly over a
+        // near-end lob. Lead the top rim of the ball below the panel
+        // before it reaches the panel's right edge. Hold the fixed mount.
+        if (cue.ball && cue.score && cue.score.bottom < 0.5) {
+          const { x, y, z } = cue.ball
+          const distance = throwDistance - side * (x * along + z * across)
+          const depth = distance * Math.cos(normal) + (eye.y - y) * Math.sin(normal)
+          const screenX = 0.5 + side * (x * across - z * along) / (2 * depth * camera.aspect * tangent)
+          const weight = 1 - MathUtils.smoothstep(screenX - cue.score.right, 0.04, 0.19)
+          const top = Math.min(0.44, cue.score.bottom + 0.031)
+          const limit = Math.atan2(eye.y - y - 0.02, distance) + Math.atan((1 - 2 * top) * tangent) - normal
+          if (limit < tilt) tilt = MathUtils.lerp(tilt, limit, weight)
+        }
         if (cue.dt !== undefined && cue.dt >= 0) {
           // Protect immediately, then ease back from either direction.
           if (Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {

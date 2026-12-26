@@ -445,3 +445,7 @@ On the coordinated 956c56e build the high return landed behind the near player. 
 ## Phone review 10 · Deep lob tracking
 
 Begin opening from the body fit as the return travels behind the near player, with a 1.15 m maximum retreat on the portrait shoulder mount. Preserve exact coverage when the real descent exceeds that lead. In the same native 240 Hz trace peak lens speed fell from 106.92 to 41.73°/s in player and from 68.73 to 34.84°/s in court. Chromium showed the floor ball below both complete athletes at tick 875, the winner clear at 941, and a readable restart at 1116. Vertical shift at 876 was 0.49 px court and 0.59 px shoulder. 105 tests passed. Next check the compact landscape HUD and replay aperture through the new high arc.
+
+## Phone review 11 · Compact high arc
+
+The new 2.746 m lob overlapped the compact score for 93 native ticks on the actual 568×320 HUD. Estimate its top rim from the fixed mount and start tilting up before the ball reaches the panel’s right side. Chromium at 671 now shows the white ball about 11 px below the score, both complete athletes and the umpire. The near winner clears the upper-left score and lower result strip at 941. Zero live score intersections and zero off-frame centre samples, 106 tests passed. A separate 960×540 release capture measured table width 31.59%, y 52.78–66.85%, close to the reported 31–32%, y 53–67% reference. Next validate the exact CI head and inspect angle stability through the full mobile review.
