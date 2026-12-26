@@ -235,7 +235,7 @@ it('retains even direct coverage on the playing surface at each tier', () => {
           expect(delta.angleTo(normal)).toBeLessThan(light.angle * (1 - light.penumbra))
           const distance = delta.length()
           const cutoff = 1 - (distance / light.distance) ** 4
-          sum += light.intensity * cutoff ** 2 * delta.y / distance ** 3
+          sum += light.intensity * cutoff ** 2 * delta.y / distance ** (1 + light.decay)
         }
         direct.push(sum)
       }
@@ -293,4 +293,21 @@ it('honours explicit rendering profiles through resizes and ignores unknown tier
     expect(Boolean(scene.environment)).toBe(renderer.shadowMap.enabled)
     rig.dispose!()
   }
+})
+
+it('preserves illumination at the calibrated distance as fallback and mapped banks switch', () => {
+  const { ctx, scene } = fixture(640)
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const energy = (distance: number) => key.intensity / distance ** key.decay
+  const reference = energy(6)
+  const perimeter = energy(9)
+  for (let cycle = 0; cycle < 3; cycle++) {
+    rig.resize!(960, 540, 1)
+    expect(energy(6)).toBeCloseTo(reference)
+    expect(energy(9)).toBeLessThan(perimeter)
+    rig.resize!(640, 360, 1)
+    expect(energy(9)).toBeCloseTo(perimeter)
+  }
+  rig.dispose!()
 })

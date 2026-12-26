@@ -36,8 +36,10 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
 
   // Aggregate the long banks into two cones. The second bank opens the
   // shadows without requiring a second shadow-map pass.
-  const key = new SpotLight(0xfff8ed, 100, 18, 0.85, 0.48, 2)
-  const fill = new SpotLight(0xe3efff, 54, 18, 0.91, 0.48, 2)
+  const keyPower = 100
+  const fillPower = 54
+  const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
+  const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
   key.name = 'Court key'
   fill.name = 'Court fill'
   key.position.set(railX, height, 0)
@@ -79,6 +81,13 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       probe = ceilingProbe(quality === 'high' ? 256 : 128, palette)
       scene.environment = probe
     }
+    // Without image-based lighting, approximate the two long banks as line
+    // sources. Match direct intensity at 6 m and allow a slower falloff at
+    // the perimeter. Keep physically based inverse-square decay with a probe.
+    const scale = scene.environment ? 1 : 1 / 6
+    key.decay = fill.decay = scene.environment ? 2 : 1
+    key.intensity = keyPower * scale
+    fill.intensity = fillPower * scale
     // Replace lost indirect light even on wide displays lacking HDR support.
     sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
     sky.groundColor.copy(palette.bounce).multiplyScalar(scene.environment ? 1 : 0.61)
