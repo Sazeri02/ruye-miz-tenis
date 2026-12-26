@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { TABLE, type StudioContext, type StudioModule } from '../contracts'
 import { ceilingProbe, hangCeiling, height, railX } from './ceiling'
+import { venuePalette } from './palette'
 import { contactShadows } from './contacts'
 
 export type LightingQuality = 'low' | 'medium' | 'high'
@@ -14,6 +15,7 @@ export function createModule(ctx: StudioContext): StudioModule {
 
 /** Supply a fixed tier for managed quality profiles, or omit it to follow CSS width. */
 export function createLighting({ scene, renderer, canvas }: StudioContext, fixed?: LightingQuality): StudioModule {
+  const palette = venuePalette(scene)
   const rig = new Group()
   rig.name = 'Tournament lighting'
   const releaseCeiling = hangCeiling(rig)
@@ -70,12 +72,12 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
 
     releaseProbe()
     if (!scene.environment && quality !== 'low' && renderer.extensions.has('EXT_color_buffer_float')) {
-      probe = ceilingProbe(quality === 'high' ? 256 : 128)
+      probe = ceilingProbe(quality === 'high' ? 256 : 128, palette)
       scene.environment = probe
     }
     // Replace lost indirect light even on wide displays lacking HDR support.
     sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
-    sky.groundColor.setHex(scene.environment ? 0xffcbb7 : 0xbf998f)
+    sky.groundColor.copy(palette.bounce).multiplyScalar(scene.environment ? 1 : 0.61)
     sky.intensity = scene.environment ? 1.12 : 2.64
   }
   resize(canvas.clientWidth || canvas.width || 1)

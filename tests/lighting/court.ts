@@ -45,7 +45,9 @@ if (mode === 'ceiling') {
   camera.fov = 80
   camera.updateProjectionMatrix()
 }
-const lighting = createModule({ scene, renderer, canvas, root, camera })
+const palette = new URLSearchParams(location.search).get('court')
+const cool = palette === 'cool'
+const teal = palette === 'teal'
 function box(w: number, h: number, d: number, x: number, y: number, z: number, color: number, roughness = 0.64) {
   const mesh = new Mesh(new BoxGeometry(w, h, d), new MeshStandardMaterial({ color, roughness }))
   mesh.position.set(x, y, z)
@@ -54,14 +56,15 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
   return mesh
 }
 const { width: w, length: d, height: top, netHeight: net } = TABLE
-box(26, 0.04, 28, 0, -0.02, 0, 0x9b2339, 0.79)
-box(w, 0.045, d, 0, top - 0.0225, 0, 0x16517b, 0.52)
+box(26, 0.04, 28, 0, -0.02, 0, cool ? 0x35393d : teal ? 0x42605e : 0x9b2339, 0.79).name = 'floor'
+box(w, 0.045, d, 0, top - 0.0225, 0, teal ? 0x333941 : 0x16517b, 0.52).name = 'table-fields'
+const lighting = createModule({ scene, renderer, canvas, root, camera })
 box(0.003, 0.001, d, 0, top, 0, 0xe4eeff)
 for (const sign of [-1, 1]) {
   box(0.02, 0.001, d, sign * (w - 0.02) / 2, top, 0, 0xe4eeff)
   box(w, 0.001, 0.02, 0, top, sign * (d - 0.02) / 2, 0xe4eeff)
   box(0.026, net + 0.09, 0.026, sign * (w / 2 + 0.15), top + net / 2 - 0.045, 0, 0x303642)
-  box(0.035, 0.07, d - 0.08, sign * (w / 2 - 0.06), top - 0.08, 0, 0x181d25)
+  box(0.035, 0.07, d - 0.08, sign * (w / 2 - 0.06), top - 0.08, 0, teal ? 0xd74f29 : 0x181d25)
   box(0.06, 0.72, 12, sign * 4, 0.36, 0, 0x243059)
   box(8, 0.72, 0.06, 0, 0.36, sign * 6, 0x243059)
   for (const side of [-1, 1]) {

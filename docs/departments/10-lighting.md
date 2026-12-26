@@ -1,10 +1,10 @@
 # 10 · Tournament lighting
 
-The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering calls resize with CSS dimensions, and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
+The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering calls resize with CSS dimensions and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
 
 ## Reproduction
 
-Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lighting/court.html for play, ?view=meter for 12 gray cards and ?view=ceiling for the truss. Read canvas.dataset.meter for projected sample locations' RGB values. The gray cards use sRGB 118, approximately 18% linear reflectance. Y′ values below are weighted display codes (0.2126 R + 0.7152 G + 0.0722 B) in 0–255. They measure the rendered fixture, with pixel rounding and MSAA, and do not establish real-world lux. No private media was incorporated. Source footage transfer failed before decoding, so all targets here are design decisions.
+Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lighting/court.html for play, ?view=meter for 12 gray cards and ?view=ceiling for the truss. Read canvas.dataset.meter for projected sample locations' RGB values. The gray cards use sRGB 118, approximately 18% linear reflectance. Y′ values below are weighted display codes (0.2126 R + 0.7152 G + 0.0722 B) in 0–255. They measure the rendered fixture, with pixel rounding and MSAA, and do not establish real-world lux. No private media was incorporated. Source transfer failed before local decoding. Venue descriptions came from the studio reference review. Numeric exposure targets are design decisions.
 
 ## Iterations
 
@@ -28,10 +28,18 @@ Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lightin
 
 10. Cool stands and dark jerseys lost detail in both integrated views. Redistributed energy from the two overhead spots to hemispherical light and lightened the floor bounce. Median Y′ in the desktop upper-left stands (0,0)–(103,92) rose from 9.8 to 14.6. The far face region (492,127)–(507,145) rose from 77.3 to 99.2. The tabletop region (509,217)–(546,244) changed by just 0.3 codes. The portrait stands rose from 11.5 to 16.7. Both browser entry checks and 17 composite tests passed. Next remove the fixed reflected floor palette.
 
+11. The fixed red floor in reflections conflicted with the reviewed court palettes. Read scene surface and instance tints, use a desaturated bounce, and provide two lighting test variants. Inspected 960×540 polished/rough probes and play frames. Table/ball RGB were 29/101/154 and 178/184/189 for blue on charcoal, 58/68/80 and 180/186/189 for dark gray on teal. Composite 2 passed the WASM release, 19 tests and both root views. Next evaluate the broadside ball and moving shadows at broadcast scale.
+
 ## Limits and integration
 
-The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, supplied venue materials, physical mobile devices, and source-footage matching remain unverified. The static probe assumes a central viewpoint above a blue table on a red court. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Larger tiers omit the probe if EXT_color_buffer_float is absent. A fixed quality preset can be selected via createLighting(ctx, tier). The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
+The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, physical mobile devices, and direct source-footage matching remain unverified. The static probe reads the floor and table-fields meshes once at attachment. A central viewpoint above a blue table on a red court is the fallback for unnamed surfaces. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Larger tiers omit the probe if EXT_color_buffer_float is absent. A fixed quality preset can be selected via createLighting(ctx, tier). The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
 
 ### Local cross-department verification
 
 An isolated local working copy used the architecture release and browser entry checks without modifying shared sources. Source revisions were architecture f2385f6, engine 7359e64, animation c2619b3, rendering 9d1d339, arena fd79896, characters 0645b05, materials 5406ce0 and broadcast 8884517. Emscripten 4.0.10 and CMake 3.31.6 built the WASM. These unmerged branches exercise the actual root, camera, material pipeline and player poses together. The check only establishes scene startup and presentation, without active match or real device measurements.
+
+The second local composite at cycle 11 used architecture 09a1d75, engine 5343ce6, ball 97777b0, paddle 4f35e7e, biomechanics 1c9f4f9, animation a5204f8, controls 4b18032, opponent cc9e059, match de30e69, rendering e5fe4a7, arena a965e1e, characters 5da6e9e, materials 14b7c38, cloth e66f558, broadcast d7a9e4d, effects c54233f and performance 1e86d6f. Only the host and lighting tests were installed in this local integration copy.
+
+### Venue checks
+
+The studio review identified a blue table on matte charcoal flooring under cool stands in one view, and a darker table with an orange-red frame over matte teal-gray in another. Both keep the players and table legible against subdued backgrounds with contact shadows. The two fixture variants test those surface relationships. Append &court=cool or &court=teal to ?view=play and ?view=probe. They do not recolour production arena assets. Reflection colour follows the first instance colour multiplied by the base material colour, without reading textures back from the GPU.

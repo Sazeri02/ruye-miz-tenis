@@ -3,6 +3,7 @@ import {
   HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
 } from 'three'
+import type { VenuePalette } from './palette'
 import { TABLE } from '../contracts'
 
 // The probe, spotlights and physical housings share the same hanging grid (metres).
@@ -88,15 +89,15 @@ function coverage(inside: number, footprint: number) {
 
 // Analytic radiance at a ball-height sample above the net. Static radiance
 // captures the table and floor without a per-frame cube camera or background.
-export function ceilingProbe(size: number) {
+export function ceilingProbe(size: number, palette: VenuePalette) {
   const pixels = new Uint16Array(2 * size * size * 4)
   const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2))
   const sampleHeight = TABLE.height + 0.32
   const dimRoof = new Color(0x3a4350)
   const litRoof = new Color(0x59616c)
   const stands = new Color(0x262939)
-  const floor = new Color(0x692733)
-  const table = new Color(0x154b70)
+  const floor = palette.floor.clone().multiplyScalar(0.52)
+  const table = palette.table.clone().multiplyScalar(0.85)
   const chalk = new Color(0xafbfcb)
   const color = new Color()
   const stripe = new Color()

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { Bone, Group, DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
+import { venuePalette } from '../../src/lighting/palette'
 import { soleContacts } from '../../src/lighting/soles'
 import { createModule } from '../../src/lighting'
 
@@ -242,4 +243,21 @@ it('retains even direct coverage on the playing surface at each tier', () => {
     expect(Math.min(...direct) / Math.max(...direct)).toBeGreaterThan(0.88)
   }
   rig.dispose!()
+})
+
+it('reads arena-batched floor tint without altering the surface or leaking old bounce', () => {
+  const { scene } = fixture()
+  const surface = new MeshStandardMaterial({ color: 0xcccccc })
+  const floor = new InstancedMesh(new BoxGeometry(), surface, 1)
+  floor.name = 'floor'
+  const tint = new Color(0x315b56)
+  floor.setColorAt(0, tint)
+  scene.add(floor)
+  const { floor: color, bounce } = venuePalette(scene)
+  expect(color.g).toBeCloseTo(surface.color.g * tint.g, 6)
+  expect(bounce.g).toBeGreaterThan(bounce.r)
+  expect(surface.color.getHex()).toBe(0xcccccc)
+  floor.dispose()
+  floor.geometry.dispose()
+  surface.dispose()
 })
