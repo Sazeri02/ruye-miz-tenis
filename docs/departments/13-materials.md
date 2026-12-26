@@ -232,3 +232,9 @@ Using the first iteration's local red gradient as the normal to the locks, measu
 The old hair finish stayed dry when skin accumulated a film through sustained exchanges. At high quality, share the existing moisture uniform with the UV-free painted groom. Square its response for a slow onset and reduce diffuse reflectance and roughness with dampness. Under full film, blue-player fringe mean red fell 22.71 → 20.36 and peak red rose 67 → 78. The dry detail frame stayed byte identical. The wet red locks dropped 32.60 → 26.62. The blue crown had 310 pixels more than 15 levels brighter, forming a broad patch. Next vary retention by lock and constrain that peak.
 
 41 material tests passed including uniform and version checks for both surfaces. Type check and the 800×450 game entry passed at ticks 112 → 256. Inspected both wet detail views and a team reaction.
+
+## Reactions 5 · varied dampness
+
+The uniform response brightened a continuous crown patch. Vary water retention across groups of adjacent locks and fade to a reduced mean near the pole and in distant frames. At full film, pixels brightened by over 15 red levels fell from 310 to zero in the first athlete's 135×43 crown at (410,30). The wet fringe peak stayed above dry (76 vs 67). The second athlete's wet lock mean rose from 26.62 to 29.37, still below the dry 32.60. The dry detail capture was byte-identical. Checked 41 material tests, both damp close-ups, the red player's full reaction and entry ticks 112 → 256. Measurements for these five comparisons use the same camera and lighting on 0b0176b with the earlier finishes.
+
+Synced with 8537f4f and rerendered the three detail views using the integrated native engine and new overhead illumination. Both athletes retained the lock highlights without white clipping. These views now run by default in `node tests/materials/studio.mjs`. Next verify the incoming animated facial details and replay cameras on a served ball.

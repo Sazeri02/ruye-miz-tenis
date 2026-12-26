@@ -156,7 +156,7 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
 // lock in view space. Fade anisotropy near the crown's singular direction.
 export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }) {
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v4';
+  material.customProgramCacheKey = () => 'studio.hair.flow.v5';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -197,6 +197,15 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
         // Wet locks absorb more light and their smoother boundaries
         // concentrate the specular reflection into narrower bands.
         float damp = studioMoisture * studioMoisture;
+        if (studioMoisture > 0.0) {
+          // Coarser groups of adjacent locks retain different amounts of
+          // water. Fade to mean coverage on the crown and distant players.
+          float bundle = 0.19 * sin(7.0 * angle + hairBind.y * 9.0)
+                       + 0.13 * sin(19.0 * angle - hairBind.y * 27.0);
+          float visible = smoothstep(0.0001, 0.0016, radius2)
+                        * (1.0 - smoothstep(8.0, 25.0, footprint));
+          damp *= 0.60 + visible * bundle;
+        }
         roughnessFactor *= (1.0 - 0.11 * fiber) * (1.0 - 0.22 * damp);
         diffuseColor.rgb *= (1.0 + 0.145 * fiber) * (1.0 - 0.29 * damp);
       `)

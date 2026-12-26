@@ -45,6 +45,7 @@ try {
   for (const view of views.length ? views : [
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
+    'reaction&detail', 'reaction&detail&moisture=1', 'reaction&side=1&detail&moisture=1',
   ]) await inspect(view);
 } finally {
   await browser?.close();
