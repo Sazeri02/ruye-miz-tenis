@@ -1,3 +1,5 @@
+import type { PerspectiveCamera } from 'three'
+import { CourtView } from './view'
 import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
@@ -74,6 +76,12 @@ export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined 
 }
 
 export class Court {
+  private readonly view = new CourtView()
+
+  listen(camera: PerspectiveCamera) {
+    this.view.follow(camera)
+  }
+
   private lastTick = -1
   private lastHit = -Infinity
   private lastReaction = -Infinity
@@ -122,6 +130,7 @@ export class Court {
     const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
     // Only the first physical event can trust the previous tick's velocity.
     if (sound && e.kind !== 'let') {
+      sound.pan = this.view.pan(e.position, sound.pan)
       const spin = state.ball?.spin
       if (this.spinTick >= 0 && this.spinTick === e.tick - 1 && spin &&
           (e.kind === 'paddle' || e.kind === 'table')) {

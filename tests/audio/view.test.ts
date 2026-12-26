@@ -1,0 +1,47 @@
+import { PerspectiveCamera, Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import type { Snapshot, StudioEvent } from '../../src/contracts'
+import { Court } from '../../src/audio/court'
+import { CourtView } from '../../src/audio/view'
+
+function lens(x: number, z: number) {
+  const camera = new PerspectiveCamera(26, 16 / 9, 0.04, 120)
+  camera.position.set(x, 6.2, z)
+  camera.lookAt(0, 0.85, 0)
+  camera.updateMatrixWorld()
+  return camera
+}
+
+const strike: StudioEvent = {
+  kind: 'paddle', tick: 100, position: { x: -0.19, y: 1.05, z: 1.8 }, speed: 10, side: 0,
+}
+
+it('locates live racket contacts on the same side as each active camera', () => {
+  for (const camera of [lens(12, -0.47), lens(-1.75, 6.18), lens(-0.3, 3.8)]) {
+    const court = new Court()
+    court.listen(camera)
+    for (const side of [0, 1] as const) {
+      const position = { ...strike.position, z: side === 0 ? 1.8 : -1.8 }
+      const sound = court.event({ ...strike, position, side, tick: 100 + side * 60 }, {} as Snapshot)!
+      const screen = new Vector3().copy(position).project(camera)
+      expect(sound.pan).toBeCloseTo(screen.x, 6)
+    }
+  }
+})
+
+it('uses bounded panning and preserves a copied lens through later camera changes', () => {
+  const view = new CourtView()
+  const point = { x: 0, y: 1, z: 2 }
+  expect(view.pan(point, 0.2)).toBe(0.2)
+  const camera = lens(12, 0)
+  view.follow(camera)
+  const original = view.pan(point, 0)
+  camera.position.x = -12
+  camera.lookAt(0, 0.85, 0)
+  camera.updateMatrixWorld()
+  expect(view.pan(point, 0)).toBe(original)
+  view.follow(camera)
+  expect(view.pan(point, 0)).toBeCloseTo(-original)
+  expect(view.pan({ ...point, z: 50 }, 0)).toBe(0.82)
+  expect(view.pan({ ...point, x: -50 }, 0.2)).toBe(0.2)
+})
