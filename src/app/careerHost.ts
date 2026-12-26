@@ -1,26 +1,48 @@
-import type { StudioModule } from '../contracts'
+import type { StudioContext, StudioModule } from '../contracts'
 
-interface Career extends StudioModule {
-  readonly active?: { readonly id: string } | null
+interface Fixture {
+  id: string
+  player: { name: string }
+  opponent: string
+  event: { name: string }
+  round: string
+  bestOf: number
+}
+export interface Career extends StudioModule {
+  readonly active?: Fixture | null
 }
 
 interface Actions {
   setPaused(value: boolean): void
   restart(seed?: number): void
 }
+type Install = (ctx: StudioContext, options?: object) => StudioModule
 
-/** Only an installed desk owns this pause. Exhibition play stays unchanged. */
-export function attachCareer(root: HTMLElement, career: Career, actions: Actions): StudioModule {
-  const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
-  if (!desk?.open) return {}
+/** The desk owns the pause before launch. A fixture gets a fresh, named HUD. */
+export function attachCareer(ctx: StudioContext, career: Career, actions: Actions, install: Install): StudioModule {
+  const { root } = ctx
   actions.setPaused(true)
-  let started = false
+  let hud: StudioModule | undefined
   function launch() {
-    if (started || !career.active) return
-    started = true
+    const match = career.active
+    if (hud || !match) return
+    hud = install(ctx, {
+      names: [match.player.name, match.opponent],
+      eventTitle: match.event.name + ' · ' + match.round,
+      bestOf: match.bestOf, round: match.round, competition: false, actions
+    })
     actions.restart()
     actions.setPaused(false)
   }
   root.addEventListener('careerchange', launch)
-  return { dispose() { root.removeEventListener('careerchange', launch) } }
+  return {
+    input(command, snapshot) { hud?.input?.(command, snapshot) },
+    event(event, snapshot) { hud?.event?.(event, snapshot) },
+    frame(state, dt, alpha) { hud?.frame?.(state, dt, alpha) },
+    resize(width, height, dpr) { hud?.resize?.(width, height, dpr) },
+    dispose() {
+      root.removeEventListener('careerchange', launch)
+      hud?.dispose?.()
+    }
+  }
 }

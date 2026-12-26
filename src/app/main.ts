@@ -1,4 +1,4 @@
-import { attachCareer } from './careerHost'
+import { attachCareer, type Career } from './careerHost'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
@@ -37,6 +37,7 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  let career: Career | undefined
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
@@ -65,6 +66,10 @@ async function boot() {
       if (create) {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
+          if (career && root.querySelector('dialog.tt-career[open]')) {
+            modules.push(attachCareer(ctx, career, actions, install))
+            continue
+          }
           // A single controller owns the slot. Leave it dormant in the career desk.
           const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
             && !root.querySelector('dialog.tt-career')
@@ -80,7 +85,7 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
-        if (name === 'career') modules.push(attachCareer(root, module, actions))
+        if (name === 'career') career = module
         if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
       }

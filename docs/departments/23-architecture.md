@@ -176,3 +176,13 @@ With the same training sequence the tick stayed at zero on both reads. The
 prototype advanced to 51 on the paused court. Added the real browser path
 in tests/integration/career.mjs. The pause menu still read Singles and generic
 player names. Next bind the HUD to the actual fixture on launch.
+
+### 22 · The career fixture was labelled as an exhibition
+
+Defer the HUD, forward its hooks and pass the active names, best-of format
+and round. Keep the tournament slot off this route. The Chromium entry at
+680×478 showed no stray pause control on the desk, Ari Nouri and Ines Valo
+on the board, and River Open · Quarterfinal on pause. Verified the same
+labels at 760×478 and no Tournament action. The stationary background still
+drew 1,040 WebGL calls over 16 callbacks at 640×360. Next avoid idle redraws
+without interrupting navigation, resize or recovery.

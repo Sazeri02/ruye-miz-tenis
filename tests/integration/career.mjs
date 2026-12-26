@@ -10,7 +10,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader']
   })
-  const page = await browser.newPage({ viewport: { width: 760, height: 478 } })
+  const page = await browser.newPage({ viewport: { width: 680, height: 478 } })
   const errors = []
   page.setDefaultTimeout(90000)
   page.on('pageerror', e => errors.push(e.message))
@@ -30,6 +30,7 @@ try {
   await button('Use plan').click()
   await button('Play match').waitFor()
   assert.deepEqual(await read(), { tick: 0, paused: true })
+  assert.equal(await page.locator('.tt-hud').count(), 0)
   await capture('before')
   await button('Play match').click()
   await page.waitForFunction(() => Number(document.querySelector('canvas').dataset.presented) > 0)
@@ -37,6 +38,9 @@ try {
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
   const fixture = await read()
   assert.ok(fixture.tick > 0 && fixture.paused)
+  assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Ari Nouri', 'Ines Valo'])
+  assert.equal(await page.locator('.tt-kicker').textContent(), 'River Open · Quarterfinal')
+  assert.equal(await button('Tournament').count(), 0)
   await capture('pause')
   await button('Resume').click()
   await page.waitForFunction(tick => Number(document.querySelector('canvas').dataset.presented) > tick, fixture.tick)
