@@ -1,5 +1,6 @@
 #include "biomech/locomotion.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -56,6 +57,32 @@ void targets() {
   }
 }
 
+void boundarySteering() {
+  Motion m{};
+  PlayerState p = athlete();
+  InputCommand input{};
+  unsigned seed = 40;
+  auto axis = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return int(seed >> 29) % 3 - 1;
+  };
+  double peak = 0;
+  for (int i = 0; i < 240000; ++i) {
+    if (i % 113 == 0) {
+      input.moveX = axis();
+      input.moveZ = axis();
+    }
+    step(m, p, 0, input);
+    const double a = std::hypot(m.acceleration.x, m.acceleration.z);
+    peak = std::max(a, peak);
+    assert(a <= 14.000001);
+    assert(std::hypot(m.velocity.x / 4.2, m.velocity.z / (m.velocity.z > 0 ? 2.65 : 3.15))
+           <= 1.000001);
+    assert(p.position.z >= 1.61 && p.position.z <= 5.2 && std::abs(p.position.x) <= 3);
+  }
+  std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
+}
+
 void cuesAndReach() {
   PlayerState p = athlete();
   Motion m{};
@@ -81,5 +108,6 @@ void cuesAndReach() {
 int main() {
   sprint();
   targets();
+  boundarySteering();
   cuesAndReach();
 }

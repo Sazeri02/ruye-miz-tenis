@@ -58,8 +58,9 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double x = std::clamp(finite(input.moveX), -1., 1.);
   const double z = std::clamp(finite(input.moveZ), -1., 1.);
   const double scale = std::max(1., norm(x, z));
-  const double vx = lateral * x / scale;
-  const double vz = (s * z > 0 ? retreat : toward) * z / scale;
+  const double vx = constrain(lateral * x / scale, p.x, -width, width);
+  const double vz = s * constrain((s * z > 0 ? retreat : toward) * s * z / scale,
+                                  s * p.z, endLine, depth);
   const Vec3 v = m.velocity;
   const double speed = norm(v.x, v.z);
 
@@ -69,11 +70,23 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (m.strokeTicks) m.splitTicks = 0;
   const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
   const double support = m.splitTicks > 12 ? .38 : m.strokeTicks > 22 ? .7 : 1.;
-  const double limit = stopping ? braking : drive * support * (.72 + .28 * m.balance);
-  const double delta = norm(vx - v.x, vz - v.z);
-  const double k = delta > limit * Dt ? limit * Dt / delta : 1.;
-  m.velocity.x = constrain(v.x + (vx - v.x) * k, p.x, -width, width);
-  m.velocity.z = s * constrain(s * (v.z + (vz - v.z) * k), s * p.z, endLine, depth);
+  // Reserve the minimum velocity change needed to stay inside both
+  // stopping envelopes. Spending the whole budget on steering and then
+  // clamping near a wall would exceed the acceleration limit.
+  const double bx = constrain(v.x, p.x, -width, width) - v.x;
+  const double bz = s * constrain(v.z * s, p.z * s, endLine, depth) - v.z;
+  const double dx = vx - (v.x + bx);
+  const double dz = vz - (v.z + bz);
+  const double budget = (stopping ? braking : drive * support * (.72 + .28 * m.balance)) * Dt;
+  // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
+  // satisfy the court bounds, so every interpolated velocity does too.
+  const double d2 = square(dx) + square(dz);
+  const double dot = bx * dx + bz * dz;
+  const double free2 = std::max(0., square(budget) - square(bx) - square(bz));
+  const double k = d2 + 2 * dot <= free2 || d2 == 0 ? 1.
+                   : free2 == 0 ? 0. : free2 / (std::sqrt(dot * dot + d2 * free2) + dot);
+  m.velocity.x = v.x + bx + dx * k;
+  m.velocity.z = v.z + bz + dz * k;
   m.acceleration = {(m.velocity.x - v.x) / Dt, 0, (m.velocity.z - v.z) / Dt};
   player.position = bound({p.x + m.velocity.x * Dt, 0, p.z + m.velocity.z * Dt}, s);
 

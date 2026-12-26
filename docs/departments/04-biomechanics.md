@@ -40,3 +40,14 @@ and ran the same fixture separately via WebAssembly. The seed page displays a
 version string and the bridge exports only the clock, so gameplay integration
 still requires engine orchestration. Next, stress simultaneous braking and
 steering near court limits.
+
+### 2 · Steering at court limits
+
+In 240,000 deterministic ticks with alternating two-axis intent, 3c35b68
+exceeded 14 m/s² on 1,800 ticks and peaked at 16.444693 m/s². Project the
+desired velocity into the stopping envelope, reserve the braking component
+and solve for remaining steering authority inside the acceleration circle.
+GCC, Node WASM and Chromium WASM all recorded a 14.000000 m/s² peak and
+no violations. The 107/73 tick sprint and stop are unchanged. Native and
+release builds pass. Next, reduce target overshoot after a change in direction
+and measure settling time.
