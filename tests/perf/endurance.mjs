@@ -1,5 +1,6 @@
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { createTestPad } from './pad.mjs';
 import assert from 'node:assert/strict';
 
 const rounds = Number(process.env.PERF_ROUNDS ?? 4);
@@ -29,17 +30,35 @@ try {
     const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage');
     return { nodes, jsEventListeners, usedSize, backingStorageSize };
   }
+  const pad = await createTestPad(page);
   const history = [];
   for (let round = 0; round < rounds; round++) {
     const before = await court.evaluate(async canvas =>
       (await import('/src/perf/index.ts')).readPerformance(canvas)?.localServe?.count ?? 0);
-    await page.keyboard.press('Space');
+    const device = round % 2 ? 'synthetic gamepad' : 'keyboard';
+    let released;
+    if (round % 2) released = await pad.evaluate(p => p.serve());
+    else {
+      const key = await page.evaluateHandle(() => {
+        let released;
+        const onKey = event => {
+          if (event.isTrusted && event.code === 'Space') released = event.timeStamp;
+        };
+        window.addEventListener('keyup', onKey, true);
+        return () => { window.removeEventListener('keyup', onKey, true); return released; };
+      });
+      await page.keyboard.press('Space');
+      released = await key.evaluate(read => read());
+      await key.dispose();
+    }
+    assert.ok(Number.isFinite(released), 'Input was not released');
     const record = await court.evaluate(async (canvas, frames) => {
       const { readPerformance } = await import('/src/perf/index.ts');
       const { measureGame } = await import('/tests/perf/pressure.mjs');
       const g = await measureGame(canvas, frames, 'desktop');
       return {
         serves: readPerformance(canvas)?.localServe?.count ?? 0,
+        servedAt: readPerformance(canvas)?.localServe?.timestampMs,
         buffer: g.buffer, submitted: g.calls?.count, p95: g.submitted?.p95,
         maxBatch: g.maxBatch, missing: g.progress?.minMissing, longTasks: g.longTasks?.count,
         meshes: g.resources.meshes, bytes: g.resources.bytes, textures: g.textures?.max,
@@ -59,12 +78,15 @@ try {
       const now = Number(c.dataset.tick);
       return c.dataset.paused !== 'true' && now > 0 && now < tick;
     }, frozen);
-    const row = { round: round + 1, ...record, delivered: record.serves - before, frozen, ...await memory() };
+    const latencyMs = record.serves > before ? record.servedAt - released : null;
+    const row = { round: round + 1, device, latencyMs, ...record, delivered: record.serves - before, frozen, ...await memory() };
     history.push(row);
     console.log(JSON.stringify(row));
   }
   console.log('Delivered', history.reduce((n, row) => n + row.delivered, 0), 'of', rounds);
   assert.deepEqual(errors, []);
+  await pad.evaluate(p => p.dispose());
+  await pad.dispose();
   await cdp.detach();
 } finally {
   await browser?.close();

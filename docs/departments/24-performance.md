@@ -360,3 +360,13 @@ rounds produced four serves. After explicit between-round GC, 111 DOM nodes,
 60 listeners, 66 meshes, 2,105,876 mesh bytes and 7 textures remained stable.
 Used JS heap increased 610,708 bytes including warm-up. Do not infer a leak
 from a single run. Next compare gamepad polling and keyboard delivery.
+
+## Cycle 18 | Endurance 2
+
+Added a headless standard-layout pad using the Gamepad API shape and frame-spaced
+button 5 edges. No hardware controller latency is implied. Simulated pad and
+trusted keyboard alternated across six 90-interval rounds on the same build,
+delivering six local serves. Keyboard release-to-event ages 4.1, 11.9, 1.2 ms.
+Synthetic pad ages 157.3, 165.2, 117.4 ms. Last heap delta +8,388 bytes but
+measured p95 submission intervals ranged 139.6–525.1 ms on SwiftShader.
+Next prevent duplicate inputs from concealing misses in aggregate counts.
