@@ -141,9 +141,10 @@ export function channelLens() {
      float aa=clamp(0.46*pixels,0.025,0.36);
      float dotLens=1.0-smoothstep(0.403-aa,0.403+aa,length(fract(cell.xy)-0.5));
      float emission=mix(0.16+1.64*dotLens,1.0,smoothstep(0.23,0.58,pixels));
-     emission*=mix(0.23,1.0,max(0.0,cell.z));
-     diffuseColor.rgb*=emission;
-     totalEmissiveRadiance*=emission;
+     // The returns are solid anodized channels. Only the front emits.
+     float front=step(0.5,cell.z);
+     diffuseColor.rgb*=mix(0.142,emission,front);
+     totalEmissiveRadiance*=emission*front;
    `,
       )
   }

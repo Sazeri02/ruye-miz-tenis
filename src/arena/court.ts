@@ -20,7 +20,14 @@ export function boundaries(p: Parts, build: (width: number, side: number) => voi
 function emblem(p: Parts, x: number, z: number, accent: number) {
   for (let i = -1; i <= 1; i++) {
     const a = x + i * 0.17
-    p.span('diode', i === 1 ? accent : 0x7390ab, [a - 0.08, 0.27, z], [a + 0.08, 0.51, z], 0.076, 0.006)
+    p.span(
+      'channel',
+      i === 1 ? accent : 0x7390ab,
+      [a - 0.08, 0.27, z],
+      [a + 0.08, 0.51, z],
+      0.076,
+      0.016,
+    )
   }
 }
 
@@ -72,10 +79,10 @@ export function makeCourt(p: Parts, venue: Venue) {
         nameplate(p, 'MIZ', x, 0.387, 0.009, 0.238)
         for (const s of [-1, 1])
           p.box(
-            'diode',
+            'channel',
             graphite ? 0xbb624a : 0x3f8997,
             [x + s * 0.624, 0.395, 0.009],
-            [0.334, 0.024, 0.007],
+            [0.334, 0.024, 0.016],
           )
       }
       for (const s of [-1, 1]) {

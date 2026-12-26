@@ -469,3 +469,9 @@ Inspected #word, #board and the graphite game. M and Z now meet both cap and bas
 Opaque flat fills lacked detail in #word and the split mark approached the R. Anchored the 6 mm lens grid to world metres, filtered to an average output as the dots shrink, and adjusted mark spacing. Added geometry tests for all 22 channel signs against panel, desk and mounting dimensions.
 
 In #word the clear interval between the split mark and R increased from 37 to 83 pixels. Luma deviation in a 12×71 patch inside the U rose from 0 to 43.8. In the 640×360 graphite game the lettering reads continuously. Typecheck, 44 tests and six comparisons passed. #rail exposed dots wrapping onto metal sides. Next, separate sidewall and front optics and carry the lens finish to the split emblem.
+
+## Court boards 04 · Light leakage
+
+The top and side faces in #rail carried wrapped dots, while the split emblem and rules retained the flat fill. Used the local face normal to mask the emission, with matte returns and one shared filtered optical face for words, split bars and rules. Included the two smaller light batches in camera culling.
+
+Inspected #rail, #word and the 640×360 graphite game. The 792-pixel sidewall sample of the I went from luma deviation 23.89 to 0. The emblem interior changed from 0 to 36.23. Broadside held 60,739 triangles in 46 colour calls. Typecheck, 44 tests and twelve comparisons passed. The table still has an older disconnected stroke treatment, floating about 0.96 mm from the apron. Next, seat the emblems on the apron.
