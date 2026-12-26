@@ -63,6 +63,6 @@ int main() {
         if (depth > 0) for (int n : bySpin) assert(n >= 380);
         assert(result.served == 1440 && result.contacted >= 1400);
         assert(result.miss/result.contacted < .07);
-        assert(result.landed >= (depth > 0 ? 1300 : depth == 0 ? 1250 : 700));
+        assert(result.landed >= (depth > 0 ? 1300 : depth == 0 ? 1250 : 1100));
     }
 }

@@ -457,3 +457,12 @@ transform is assigned. All 1,440 short serves still reached the racket.
 Mean absolute depth error was 43 mm. Neutral and deep reached 1,423 and
 751. Browser strikes at 516 and 512 landed at 592 and 589 with short
 neutral and positive trim. Next, examine long deliveries still rising.
+
+### 4. Space for a rising serve
+
+Only 27/480 deep negative-trim replies landed. Choose a later contact
+when the estimated rise and speed leave enough room to retreat up to
+20 cm. Require that the later forecast is still playable. Deep returns
+rose to 1,213 including 277 negative-trim. Short and neutral were 1,393
+and 1,427. A held deep KeyQ browser serve still sent the reply long
+after contact at 526. Next, absorb more of the incoming pace.

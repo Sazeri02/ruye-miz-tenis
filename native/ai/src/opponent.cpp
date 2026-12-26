@@ -268,6 +268,13 @@ InputCommand Opponent::step(const Snapshot& state) {
             const float advance = std::min(.21f + stepOver, -hit.rise * hit.speed / 9.81f);
             const auto earlier = flight.predict(state.tick * Dt, 1.56f - advance);
             if (earlier.playable) hit = earlier;
+        } else if (flight.receiving() && hit.playable && hit.rise > .55f &&
+                   hit.speed > 3.10f) {
+            // A long, rising service needs room to crest. Recheck a
+            // later contact before giving up ground behind the table.
+            const float retreat = std::min(.20f, (hit.rise - .45f) * hit.speed / 9.81f);
+            const auto later = flight.predict(state.tick * Dt, 1.56f + retreat);
+            if (later.playable && later.eta > hit.eta) hit = later;
         }
         // When an incoming angle forces a crossover, a deeper strike
         // can buy time. Only choose a second reachable point on the same
