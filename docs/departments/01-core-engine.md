@@ -670,3 +670,8 @@ and WASM bridge. Hardware was emulated.
 
 Partial trigger inputs had the wrong spin sign in 312/900 deliveries. Project vertical descent onto the blade before blending each brush direction.
 866/900 signed, 823/945 landed. Recover the loss of control on neutral shots.
+
+## Analog cycle 2 — Interpolate blade tilt between both brush directions
+
+The simple projection sent 122/945 out. Blend an intermediate face angle through neutral and adjust for toss drag.
+900/900 signed and 945/945 landed, max neutral 0.179 rad/s. Replace the descent estimate.

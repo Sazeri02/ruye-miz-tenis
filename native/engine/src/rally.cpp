@@ -93,22 +93,24 @@ void service_pose(const Components& c, Snapshot& s) {
     const double cut = std::max(0., -c.service.spin);
     // A hard backspin drive carries further. Taper the top third of
     // the power range while keeping speed monotone for every spin.
-    const double trim = .47*cut*std::max(0., c.service.power - .67);
+    const double reserve = 1. - std::abs(c.service.spin);
+    const double faceCut = cut + reserve*0.6;
+    const double trim = .47*faceCut*std::max(0., c.service.power - .67);
     // A gentle, short serve uses a slower forward stroke and a more
     // open face. The second bounce is entirely up to flight and friction.
     const double touch = std::clamp((-depth - .54)/.34, 0., 1.)
                        * std::clamp((.40 - c.service.power)/.23, 0., 1.);
-    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
+    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*faceCut - trim;
     const double top = std::max(0., c.service.spin);
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
-    const double soft = 2.2 + 1.2*cut*(1-cut) - .30*top + .2*cut*cross;
+    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + .2*cut*cross;
     const double speed = drive + touch*(soft - drive);
-    const double face = -.14 + .08*cut;
-    const double pitch0 = face + touch*(.06 - .19*cut - .01*top - face);
+    const double face = -.14 + .08*faceCut;
+    const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
     // Relative velocity along the up-axis vanishes at this brush speed.
-    const double vertical = 2.2 - 9.81 * 95*Dt;
+    const double vertical = 2.18 - 9.81 * 95*Dt;
     const double natural = vertical + speed*(2*pitch0*std::sqrt(1-pitch0*pitch0))/(1-2*pitch0*pitch0);
     const double brush = natural + cut*(-3-natural) + top*(1-natural);
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
