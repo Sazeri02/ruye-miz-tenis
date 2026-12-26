@@ -178,9 +178,9 @@ export class BroadcastRig {
         if (cue.subjects) {
           // Reduce lateral offset as the display narrows. Otherwise the
           // diagonal depth of the court consumes most of a phone's width.
-          const offset = MathUtils.lerp(1.1, 1.75, MathUtils.smoothstep(camera.aspect, 0.48, 1))
-          eye.set(-offset * side, MathUtils.lerp(7.5, 6.45, expansion),
-            MathUtils.lerp(7.1, 6.18, expansion) * side)
+          const offset = MathUtils.lerp(1.08, 1.75, MathUtils.smoothstep(camera.aspect, 0.48, 1))
+          eye.set(-offset * side, MathUtils.lerp(7.14, 6.45, expansion),
+            MathUtils.lerp(6.81, 6.18, expansion) * side)
         }
         else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
@@ -352,7 +352,7 @@ export class BroadcastRig {
     if (this.lateral && eye.y > 6.9) {
       // The nearest end of the 7 m lighting bank can enter the frame on
       // deep recoveries. Reserve the top of the picture for the far court.
-      this.scratch.set(-2 * side, 6.9, 5 * side).applyMatrix4(camera.matrixWorldInverse)
+      this.scratch.set(-2 * side, 6.93, 4.62 * side).applyMatrix4(camera.matrixWorldInverse)
       const rail = 0.5 + this.scratch.y / (2 * tangent * this.scratch.z)
       rise = Math.max(rise, Math.min(rail + 0.01, 0.5 - top - this.up / (2 * tangent)))
     }

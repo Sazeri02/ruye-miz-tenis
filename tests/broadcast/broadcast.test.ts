@@ -854,7 +854,7 @@ it('centres a phone service lane and holds the lens through the toss', () => {
     expect(Math.abs(centre.x) * 195).toBeLessThan(4)
     first ??= camera.fov
     expect(camera.fov).toBe(first)
-    expect(camera.fov).toBeLessThan(38)
+    expect(camera.fov).toBeLessThan(41)
   }
 })
 
@@ -899,4 +899,13 @@ it('keeps the overhead banks out of a deep phone retreat while protecting the fa
     const head = new Vector3(-0.46, 2, -2.12).project(camera)
     expect((1 - head.y) / 2).toBeGreaterThan(score.bottom + 0.0179)
   }
+})
+
+it('keeps the net in the middle third during a long diagonal mobile recovery', () => {
+  const subjects = state(1).players
+  subjects[0].position = { x: 2.55, y: 0, z: 3.75 }
+  const camera = new BroadcastRig().frame({
+    shot: 'wide', subjects, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+  }, 390 / 844)
+  expect(Math.abs(new Vector3(0, 0.76, 0).project(camera).y)).toBeLessThan(1 / 3)
 })

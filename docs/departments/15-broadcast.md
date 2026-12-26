@@ -361,3 +361,7 @@ On the full diagonal retreat the near edge fell to 78.02 pixels and the lens ope
 ## Portrait 6 · Hardware clearance
 
 The longer mount admitted the 7 m lighting housing during a deep diagonal retreat. Lowered the mount and limited the upper edge against the nearest bank while retaining the far player's headroom. In a sweep of 60 camera cases the actual instanced lighting geometry passed from 21 views with passing frustum tests to zero. The body no longer intercepted the ready-state centre ray. The blade still crossed that ray at 94–106. Chromium at 0, 94 and 235 showed a clear truss-free foreground. The near edge reached 209.05 pixels at rest. All 83 tests passed. The longest step leaves too much foreground, so next check whether an under-bank camera can avoid that lift.
+
+## Portrait 7 · Foreground balance
+
+At native tick 235 the net sat around row 260 of 844, leaving the lower court empty. Lowered the mount to 7.14 m at phone aspect and used the end of the low lighting housing to constrain the lift. Inspected start, retreat and the late recovery at 390×844 in Chromium. The tick-235 net now sits near row 380. The opening near edge measures 207.23 pixels, its centre within 3 pixels of screen centre at net depth. All 60 instrumented lighting cases still excluded the banks, and 84 tests passed. A ready-state body obstruction was absent in the centre-ray check. The brief blade crossing remains. Next rerun the full browser checks with the newly merged engine, lighting, player, and arena modules.
