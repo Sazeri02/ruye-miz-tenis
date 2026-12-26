@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
 import { IncompleteTarget, Optics } from './optics';
-import { commonSamples, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
+import { commonSamples, requestedMinDpr, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
@@ -30,9 +30,13 @@ export function readRenderStats(canvas: HTMLCanvasElement) {
 
 export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
   const { renderer, camera, scene, canvas } = ctx;
-  if (options.tier === undefined) {
+  if (options.tier === undefined || options.minDpr === undefined) {
     const search = canvas.ownerDocument.defaultView?.location.search ?? '';
-    options = { ...options, tier: requestedTier(search) };
+    options = {
+      ...options,
+      tier: options.tier ?? requestedTier(search),
+      minDpr: options.minDpr ?? requestedMinDpr(search),
+    };
   }
   const original = {
     clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(),

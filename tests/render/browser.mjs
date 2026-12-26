@@ -39,7 +39,7 @@ try {
   });
   const comparisons = [];
   for (const [tier, width, height, params] of [
-    ['medium', 960, 540, ''], ['low', 390, 844, 'shot=end'],
+    ['medium', 960, 540, ''], ['medium', 960, 540, 'renderDpr=1.5'], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
     ['high', 640, 360, 'shot=end&switch'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
@@ -54,6 +54,11 @@ try {
     await canvas.waitFor({ timeout: 60000 });
     const report = JSON.parse(await canvas.getAttribute('data-report'));
     assert.equal(report.error, 0);
+    if (params.includes('renderDpr=1.5')) {
+      assert.equal(report.width, 1440);
+      assert.equal(report.height, 810);
+      assert.equal(report.targetBytes, 0);
+    }
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
     assert.ok(report.extent <= .89001);
