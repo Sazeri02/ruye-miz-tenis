@@ -1,3 +1,4 @@
+import { bucketSeat } from './seat'
 import { portrait } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
@@ -21,6 +22,7 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
+  | 'seating'
   | 'yarn'
   | 'paint'
   | 'floor'
@@ -35,6 +37,7 @@ export type Finish =
   | 'fabric'
 
 type Shape =
+  | 'seat'
   | 'portrait'
   | 'gallery'
   | 'jacket'
@@ -51,6 +54,8 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'seat':
+      return bucketSeat()
     case 'portrait':
       return portrait()
     case 'gallery':
@@ -114,6 +119,7 @@ function makeSurface(finish: Finish) {
       polygonOffsetFactor: 0.5,
       polygonOffsetUnits: 1,
     },
+    seating: { vertexColors: true, roughness: 0.62, metalness: 0.04 },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
     glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },

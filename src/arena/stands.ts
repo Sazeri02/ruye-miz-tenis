@@ -83,9 +83,7 @@ function tier(p: Parts, span: number, side: number, venue: Venue) {
       : (column + row) % 7 === 0
         ? 0x355060
         : base
-    p.box('lacquer', shell, [x, y + 0.405, z], [0.45, 0.085, 0.415], undefined, 'seat-pans')
-    p.box('lacquer', shell, [x, y + 0.65, z - 0.24], [0.446, 0.478, 0.069], [-0.14, 0, 0])
-    p.box('alloy', 0x222a37, [x, y + 0.19, z - 0.09], [0.13, 0.38, 0.135])
+    p.solid('seat', 'seating', shell, [x, y, z], [1, 1, 1], undefined, 'seat-pans')
   })
 }
 

@@ -337,7 +337,12 @@ describe('tournament venue', () => {
 
   it('keeps the aisle runs and court clear of seating and glass', () => {
     const { batch } = mount()
-    expect(batch('seat-pans').count).toBeGreaterThan(600)
+    const seats = batch('seat-pans')
+    expect(seats.count).toBe(880)
+    expect(seats.geometry.attributes.position.count / 3).toBe(28)
+    seats.geometry.computeBoundingBox()
+    expect(seats.geometry.boundingBox!.max.y).toBeCloseTo(0.887, 5)
+    expect(seats.geometry.boundingBox!.min.y).toBeLessThan(0)
     for (const name of ['seat-pans', 'glass-block']) {
       const mesh = batch(name)
       for (let i = 0; i < mesh.count; i++) {
@@ -345,7 +350,9 @@ describe('tournament venue', () => {
         mesh.getMatrixAt(i, m)
         const [x, , z] = new Vector3().setFromMatrixPosition(m).toArray().map(Math.abs)
         const end = Math.abs(m.elements[0]) > 0.1
-        const width = new Vector3().setFromMatrixScale(m).x
+        mesh.geometry.computeBoundingBox()
+        const width =
+          new Vector3().setFromMatrixScale(m).x * mesh.geometry.boundingBox!.getSize(new Vector3()).x
         expect(end ? z : x).toBeGreaterThan(end ? 9.7 : 6.2)
         expect(Math.abs((end ? x : z) - (end ? 8.4 : 15.4) * 0.32) - width / 2).toBeGreaterThan(0.51)
       }

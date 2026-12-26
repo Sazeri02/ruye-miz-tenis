@@ -181,3 +181,9 @@ The six-cut graphite comparison, including the new close-up and a return to the 
 The first shadow probe counted four arena casters on blue and five on graphite, all boxes under one key light. Batched the deck, cross-members, legs and hardware as a single powder-coated frame. The apron retains its own depth bias and caster. No additional light or renderer override. The two transoms now use silver lacquer.
 
 The new #shadow probe recorded two arena shadow submissions in both venues. Ordinary broadcast submissions went from 41 and 42 to 39 with unchanged triangle counts. Compared actual side views before and after, with zero changes below row 540 of 720 in either venue. Inspected the compact game and checked all six graphite camera cuts against the full draw. Typecheck and 22 tests passed. Next, replace box seating and spend fewer triangles underneath each seat.
+
+## Stands 02 · Moulded seats
+
+At #seats the empty chairs had disconnected box backs and square fronts. Replaced all 880 sets of three boxes with a continuous bucket profile and an open-ended tapered post embedded in the chair and riser. Added a vertex tint gradient into the crease. Updated the aisle test to measure the actual width of the new shells.
+
+The graphite full draw dropped from 249,292 to 242,252 triangles, saving 7,040. The visible broadside dropped from 65,974 to 65,198 with no extra draw calls. Inspected the slanted back and raised lip at #seats and the 640×360 game. All six cuts matched, typecheck and 22 tests passed. Next, make the stair approaches read as navigable architecture in the broadcast view.
