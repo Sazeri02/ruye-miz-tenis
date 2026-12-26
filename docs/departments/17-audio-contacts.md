@@ -30,3 +30,15 @@ secondary contacts and mutable inputs have regression checks. The 27 audio
 tests and integrated build passed. Listening to the scored keyboard
 exchange distinguished board and blade, peak −13.0 dBFS after mono Opus
 conversion with no page errors. Next distinguish racket centre and rim.
+
+## 3 · Off-centre blade response
+
+At fixed speed all impacts had the same timbre irrespective of position
+on the blade. Project the world contact onto the two rotated blade axes
+using the equipment radii and blend in a short wood component over the
+outer 40%. End-of-tick pose uncertainty makes this a broad colour estimate.
+In the five-hit listening sweep, centre vs edge energy above 3 kHz rose
+from 18.2% to 28.0%. The edge was about 3 dB quieter. Invalid or missing
+poses retain the central sound. All 28 audio tests, integrated build and
+a keyboard point passed. Mono audition peak −12.8 dBFS. Next measure the
+effect of the change in surface rotation across an impact.

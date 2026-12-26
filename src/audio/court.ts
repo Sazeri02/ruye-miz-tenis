@@ -1,4 +1,4 @@
-import { HZ, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
+import { HZ, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
 
@@ -11,6 +11,7 @@ export interface Sound {
   hard: boolean
   room?: number
   hardness?: number
+  edge?: number
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -25,6 +26,24 @@ export function location(p: Vec3) {
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
     level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
   }
+}
+
+// The event has the world contact point, while the pose is sampled at
+// tick end. Use a broad transition instead of asserting an exact rim hit.
+export function edgeWeight(point: Vec3, player?: PlayerState) {
+  if (!player?.paddle || !player.rotation) return 0
+  const { x, y, z, w } = player.rotation
+  const k = 2 / (x * x + y * y + z * z + w * w)
+  const dx = point.x - player.paddle.x
+  const dy = point.y - player.paddle.y
+  const dz = point.z - player.paddle.z
+  // Project on the two local blade axes. Equipment radii are in metres.
+  const u = dx + k * (dy * (x * y + w * z) + dz * (x * z - w * y) - dx * (y * y + z * z))
+  const v = dy + k * (dx * (x * y - w * z) + dz * (y * z + w * x) - dy * (x * x + z * z))
+  const r = Math.hypot(u / 0.075, v / 0.079)
+  if (!Number.isFinite(r) || Math.hypot(dx, dy, dz) > 0.12) return 0
+  const t = clamp((r - 0.6) / 0.4, 0, 1)
+  return t * t * (3 - 2 * t)
 }
 
 export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined {
@@ -95,6 +114,10 @@ export class Court {
     if (sound && e.kind !== 'let') this.velocityTick = -1
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
+      const edge = edgeWeight(e.position, state.players?.[e.side])
+      sound.edge = edge
+      sound.rate *= 1 + 0.049 * edge
+      sound.gain *= 1 - 0.14 * edge
       this.feet[1 - e.side].split(e.tick)
       this.lastHit = e.tick
       this.rally++

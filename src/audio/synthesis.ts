@@ -1,7 +1,7 @@
 // Original one-shot models. Render off the hot path at 24 kHz and let Web Audio
 // resample at playback. Frequencies and envelopes are sound-design parameters.
 export const BANK_RATE = 24_000;
-export type Cue = 'racket' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
+export type Cue = 'racket' | 'rim' | 'table' | 'floor' | 'net' | 'shoe' | 'applause' | 'ui';
 const TAU = 2 * Math.PI;
 
 export function noise(seed: number): () => number {
@@ -121,13 +121,22 @@ export function audience(seed: number, seconds: number, loop: boolean) {
 
 export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
   const random = noise(seed);
-  const duration = { racket: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
+  const duration = { racket: 0.11, rim: 0.11, table: 0.16, floor: 0.09, net: 0.15, shoe: 0.2, applause: 2.35, ui: 0.05 };
   const out = new Float32Array(Math.round(duration[cue] * BANK_RATE));
   switch (cue) {
     case 'table':
     case 'racket':
       impact(out, random, cue === 'racket', hard);
       break;
+    case 'rim': {
+      // A lighter, sharper component for wood near the rubber perimeter.
+      const tune = 1 + random() * 0.038;
+      mode(out, 1820 * tune, 0.0031, 0.28);
+      mode(out, 3860 * tune, 0.0037, 0.48, 0.00017);
+      mode(out, 5580 * tune, 0.0019, 0.34, 0.00021);
+      burst(out, random, 0, 0.0024, 0.73, 0.19);
+      break;
+    }
     case 'floor': {
       // A compliant court mat damps the shell quickly and lacks the
       // board's supporting panel. Keep a short, low compression sound.
