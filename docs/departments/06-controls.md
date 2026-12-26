@@ -11,9 +11,9 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 | Spin trim | Q / E | LT / RT | Back, Base, Top |
 | Precision | left Shift | left stick click | small drag |
 
-Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
-Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and buffer are configurable.
+Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 
 ## Verification
 
@@ -46,3 +46,7 @@ Both regressions now pass. All 3,000 synthetic 2 ms keyboard taps delivered once
 A private composite of public branches exposed 60 movement ticks and one serve from a simulated pad while the UI menu was open at 9ca3274. Suspend input on dialog focus, clear device preparation and reconnect on exit. The same browser path now records zero movement or service from menu navigation. Twenty tests, build and fixture passed.
 
 Cross-branch check with architecture f2385f6, engine 7359e64, ball c132d71, paddle 8ab9d6e, biomechanics 4038959, opponent 3bd7d2a, match fe59ce4 and UI 592f919. Emscripten 4.0.10 release passed. Run `npm run preview -- --host 127.0.0.1 --port 4199` on a compatible release, then `python tests/controls/entry.py`. The observer forwards original arguments to the real Wasm step and reads its output. In Chromium, D moved the player from X 0 to +0.557 m. Aimed backspin service produced one edge and entered rally. An earlier run missed service, two instrumented repeats passed with 33.9 and 31.8 ms event-to-step ages. Next stress delayed frames and distinguish slow service initiation from time-sensitive rally input.
+
+### Iteration 7
+
+The integration test with `DROP_FRAMES=1` reproduced missing service at 111.4 ms after Space release. Keep the 75 ms rally limit, and give pre-toss initiation a separate 250 ms limit via `serveBufferMs`. Focus loss, phase invalidation and supersession still cancel. With UI b8c4ac7 in the same composite, delayed and normal entry runs each produced exactly one backspin serve in Wasm at ages 103.5 ms and 42.4 ms respectively. Twenty-seven Vitest cases passed, including deadline boundaries and rejection of the equivalent delayed rally strike. Build and Chromium fixture passed. Next profile the steady 240 Hz polling path and test event timing under repeated unchanged inputs.

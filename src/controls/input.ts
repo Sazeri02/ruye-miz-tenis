@@ -12,6 +12,8 @@ export interface Tuning {
   response: number;
   /** Maximum age of a strike while waiting for the next simulation step. */
   bufferMs: number;
+  /** Separate deadline for initiating a toss while the ball is stationary. */
+  serveBufferMs: number;
   chargeMs: number;
   trigger: 'press' | 'release';
   tapPower: number;
@@ -19,7 +21,7 @@ export interface Tuning {
 
 export const defaults: Readonly<Tuning> = Object.freeze({
   margin: 0.12, deadZone: 0.14, response: 1.35,
-  bufferMs: 75, chargeMs: 360, trigger: 'release', tapPower: 0.6,
+  bufferMs: 75, serveBufferMs: 250, chargeMs: 360, trigger: 'release', tapPower: 0.6,
 });
 
 const clamp = (v: number, min = -1, max = 1) =>
@@ -32,6 +34,7 @@ export function settings(options: Partial<Tuning> = {}): Tuning {
     deadZone: clamp(t.deadZone, 0, 0.6),
     response: clamp(t.response, 0.5, 3),
     bufferMs: clamp(t.bufferMs, 0, 150),
+    serveBufferMs: clamp(t.serveBufferMs, 0, 400),
     chargeMs: clamp(t.chargeMs, 100, 1500),
     trigger: t.trigger === 'press' ? 'press' : 'release',
     tapPower: clamp(t.tapPower, 0, 1),
@@ -167,6 +170,10 @@ export class PlayerInput {
     return 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
   }
 
+  private deadline(strike: Strike) {
+    return strike.shot === 'serve' ? this.tuning.serveBufferMs : this.tuning.bufferMs;
+  }
+
   private commit(stroke: Stroke, time: number) {
     const { aim, trim } = this.controls();
     if (this.pending) {
@@ -174,7 +181,7 @@ export class PlayerInput {
         this.counters.superseded++;
         return;
       }
-      if (time - this.pending.time > this.tuning.bufferMs) this.counters.expired++;
+      if (time - this.pending.time > this.deadline(this.pending)) this.counters.expired++;
       else this.counters.superseded++;
     }
     this.pending = { shot: stroke.shot, source: stroke.source, aim, trim,
@@ -185,7 +192,7 @@ export class PlayerInput {
     let strike = null;
     if (this.pending && time >= this.pending.time) {
       const age = time - this.pending.time;
-      if (age <= this.tuning.bufferMs) {
+      if (age <= this.deadline(this.pending)) {
         strike = this.pending;
         this.counters.delivered++;
         this.counters.lastAgeMs = age;

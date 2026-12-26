@@ -66,3 +66,28 @@ it('preserves the newest release across delayed sources and reports event age', 
     delivered: 1, expired: 1, superseded: 1, lastAgeMs: 12, maxAgeMs: 12,
   });
 });
+
+it.each([
+  ['serve', 111.4, true],
+  ['serve', 250, true],
+  ['serve', 251, false],
+  ['drive', 75, true],
+  ['drive', 76, false],
+  ['drive', 111.4, false],
+] as const)('limits %s buffering at %d ms to the correct context', (shot, age, expected) => {
+  const p = new PlayerInput();
+  p.button('keyboard', 'stroke', shot, true, 0);
+  p.button('keyboard', 'stroke', shot, false, 100);
+  expect(Boolean(p.sample(100 + age).strike)).toBe(expected);
+  expect(p.sample(101 + age).strike).toBeNull();
+});
+
+it('never replays a pending serve after a phase change or focus loss', () => {
+  for (const mode of ['focus', 'phase']) {
+    const p = new PlayerInput({ trigger: 'press' });
+    p.button('keyboard', 'Space', 'serve', true, 0);
+    if (mode === 'focus') p.cancel();
+    else p.restrictShots(shot => shot !== 'serve');
+    expect(p.sample(111.4).strike).toBeNull();
+  }
+});

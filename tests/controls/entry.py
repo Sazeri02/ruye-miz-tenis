@@ -1,6 +1,7 @@
 """Run with Python Playwright, system Chromium and a local release on port 4199.
 Requires architecture's v1 bridge, native engine with service, and UI menu.
 """
+from os import getenv
 from playwright.sync_api import sync_playwright
 
 # Observe the real app's ABI calls and returned state without changing commands or simulation.
@@ -32,6 +33,15 @@ with sync_playwright() as pw:
       Object.defineProperty(navigator, 'getGamepads', {value: () => [pad]})
     """)
     p.add_init_script("""window.gaps=[]; window.addEventListener("keyup", e=>{if(e.code==="Space") window.lift=e.timeStamp})""")
+    # Optional test of dropped display frames. Keep input events and Wasm unmodified.
+    if getenv("DROP_FRAMES"):
+        p.add_init_script("""
+          const schedule = window.requestAnimationFrame.bind(window)
+          window.requestAnimationFrame = callback => schedule(function deliver(t) {
+            if (window.lift && t - lift < 100) return schedule(deliver)
+            callback(t)
+          })
+        """)
     p.goto("http://127.0.0.1:4199/")
     p.wait_for_function("window.calls?.length > 8")
 
