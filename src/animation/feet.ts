@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { HZ, type Vec3 } from '../contracts'
 
 export const ankleHeight = 0.083
+const toeOut = 0.14
 class Foot {
   readonly anchor = new Vector3()
   readonly goal = new Vector3()
@@ -12,6 +13,7 @@ class Foot {
   #landing = 0
   #takeoff = 0
   #stride = 0
+  #lift = 0
   start = -Infinity
   duration = 0
   swing = false
@@ -19,7 +21,7 @@ class Foot {
   align(root: Vec3, dir: number) {
     this.anchor.set(root.x + dir * this.sign * 0.32, ankleHeight, root.z + dir * this.sign * 0.065)
     this.swing = false
-    this.yaw = -this.sign * 0.14
+    this.yaw = -this.sign * toeOut
     this.pitch = 0
   }
 
@@ -32,7 +34,7 @@ class Foot {
       // Heel rises first, toe lifts before plant. Bound by the same
       // clearance envelope as the ankle so neither end clips the court.
       this.pitch = this.#stride * (f - 0.5) * 0.44 * 16 * f * f * (1 - f) * (1 - f)
-      this.anchor.y += 0.048 * 16 * f * f * (1 - f) * (1 - f)
+      this.anchor.y += this.#lift * 16 * f * f * (1 - f) * (1 - f)
       this.swing = f < 1
     }
     this.local.set((this.anchor.x - root.x) * dir, this.anchor.y, (this.anchor.z - root.z) * dir)
@@ -48,8 +50,10 @@ class Foot {
     this.duration = Math.round(this.duration * HZ) / HZ
     this.from.copy(this.anchor)
     this.#takeoff = this.yaw
-    this.#landing = -this.sign * (0.14 + Math.min(0.34, Math.max(-0.09, 0.095 * vx * dir * this.sign)))
+    this.#landing =
+      -this.sign * (toeOut + Math.min(0.34, Math.max(-0.09, 0.095 * vx * dir * this.sign)))
     this.#stride = Math.min(1, Math.hypot(vx, vz) / 2)
+    this.#lift = this.#stride < 0.075 ? 0.018 : 0.048
     this.start = t
     this.swing = true
     const lead = 1.26 * this.duration
@@ -148,6 +152,13 @@ export class Footwork {
       foot = (this.#next === 1 && r > threshold) || l <= threshold ? right : left
     } else if (!left.swing && l > release && (right.nearLanding(t) || l > 0.195)) foot = left
     else if (!right.swing && r > release && (left.nearLanding(t) || r > 0.195)) foot = right
+    // Once lateral momentum has settled, take one low realignment
+    // step per turned shoe. Do not swivel a planted foot in place.
+    if (!foot && speed < 0.08 && !left.swing && !right.swing) {
+      const lTurn = Math.abs(left.yaw - toeOut)
+      const rTurn = Math.abs(right.yaw + toeOut)
+      if (Math.max(lTurn, rTurn) > 0.055) foot = lTurn > rTurn ? left : right
+    }
     if (foot) {
       foot.step(root, dir, t, this.#vx, this.#vz)
       this.#next = -foot.sign

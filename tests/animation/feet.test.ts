@@ -46,3 +46,28 @@ it.each([1, 4, 8, 16])(
     expect(clearance).toBeGreaterThan(-1e-6)
   },
 )
+
+it.each([1, 4, 8, 16])(
+  'settles to neutral after a sprint without pivoting on a planted sole at %i ticks',
+  (interval) => {
+    const { animation, state, frame } = fixture()
+    const p = state.players[0]
+    const { left, right } = animation.rigs[0].feet
+    let previous = [0, 0]
+    let turn = 0
+    for (let t = 0; t <= 480; t += interval) {
+      p.position.x = (Math.min(t, 120) * 3) / HZ
+      p.paddle.x = p.position.x + 0.35
+      frame(t)
+      turn = Math.max(turn, Math.abs(right.yaw))
+      for (const [index, foot] of [left, right].entries()) {
+        if (t > 360) expect(foot.yaw).toBeCloseTo(previous[index], 6)
+        previous[index] = foot.yaw
+      }
+    }
+    expect(turn).toBeGreaterThan(0.35)
+    expect(left.yaw).toBeCloseTo(0.14, 1)
+    expect(right.yaw).toBeCloseTo(-0.14, 1)
+    expect(left.swing || right.swing).toBe(false)
+  },
+)
