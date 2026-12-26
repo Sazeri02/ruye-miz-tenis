@@ -327,3 +327,9 @@ Inspected the real 640×360 Chromium result for seed 2 after 34,641 ticks and 37
 At `5f51797` the screen could reset the visible score and still carry the previous 46 points into the next game. The browser check now releases the old control state, confirms both games and points reset, replays the original opening and compares every event through the first new point.
 
 Seed 2 reproduced the original first point at tick 408. The fresh panel recorded 1–0, with no completed game rows. This matched the original ordered events, including positions and speeds. A final total alone could still hide a stale live score or an incorrect winner label. Next, check each point as the HUD receives it and test a far-side winner.
+
+### 6 · Verify every live score and both winner labels
+
+Cycle 5 at `cafe47d` only reviewed totals after the last rally. The dev fixture now accepts a seed from 0 to 7, checks each board update within its 16-step presentation batch, and validates starting server, game winners and match title. Run the completion command above with `7` after the URL to exercise a far-side win.
+
+Seed 7 showed all 54 updates accurately over 41,603 ticks. Player 2 won 11–8, 11–4 and 11–9, scoring 33 of 54 points. After Play again, the first decision matched tick 678 and only one point appeared in the panel. Inspected both Chromium panels at 640×360. Those three games fit on one page. The next check needs a full five-game match, both history pages and a smaller portrait layout.

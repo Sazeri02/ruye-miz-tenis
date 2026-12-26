@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { launch, localURL } = require('./browser.cjs');
 
-async function play(page) {
+async function play(page, seed) {
   await page.route(/\/src\/app\/loop\.ts(?:\?.*)?$/, async route => {
     const src = new URL(route.request().url());
     if (src.searchParams.has('qa-real')) return route.continue();
@@ -14,11 +14,14 @@ async function play(page) {
       import { PlayerInput } from '/src/controls/input.ts'
       import { commandFor } from '/src/controls/commands.ts'
       export function createLoop(engine, modules) {
-        const log = window.__series = { events: [], tick: 0, done: false, reset: false, again: [] }
+        const log = window.__series = { events: [], tick: 0, done: false, reset: false, again: [], boards: [] }
+        let lastState, dirty = false
         const original = engine.step
         engine.step = cmd => {
           const result = original(cmd)
           const { events, state } = result
+          lastState = state
+          if (events.some(e => e.kind === 'point')) dirty = true
           if (!log.done) {
             if (state.tick !== ++log.tick) throw Error('skipped WASM tick')
             for (const e of events) log.events.push({ ...e, score: state.score })
@@ -28,7 +31,7 @@ async function play(page) {
           }
           return result
         }
-        const loop = create(engine, modules, 2)
+        const loop = create(engine, modules, ${seed})
         const advance = loop.advance
         let tick = 0
         let armed = false
@@ -37,13 +40,19 @@ async function play(page) {
             // Apply commands at the control boundary before animation and UI.
             const controls = modules.find(m => typeof m.metrics === 'function')
             if (!controls) throw Error('missing controls')
-            const sample = driver(2, PlayerInput, commandFor)
+            const sample = driver(${seed}, PlayerInput, commandFor)
             controls.input = (c, s) => Object.assign(c, sample(s))
             armed = true
           }
           let result
           for (let i = 0; i < 64; ++i) {
             result = advance(Math.ceil(tick * 1e6 / 240) / 1000)
+            if (dirty) {
+              const read = selector => Array.from(document.querySelectorAll(selector), e => e.textContent)
+              log.boards.push({ tick: lastState.tick, points: read('.tt-points'), games: read('.tt-games'),
+                state: { points: lastState.score, games: lastState.games } })
+              dirty = false
+            }
             if (result.dropped) throw Error('dropped simulation steps')
             if (log.done && !log.reset) {
               if (result.tick < log.tick) {
@@ -100,17 +109,37 @@ async function run() {
     page.on('console', e => {
       if (e.type() === 'error' && !e.location().url.endsWith('/favicon.ico')) errors.push(e.text());
     });
+    const seed = Number(process.argv[3] ?? 2);
+    assert.ok(Number.isInteger(seed) && seed >= 0 && seed < 8);
     page.setDefaultTimeout(60000);
-    await play(page);
+    await play(page, seed);
     await page.goto(target);
     await page.waitForFunction(() => window.__series?.done || document.body.textContent.includes('Unable to start'),
       null, {timeout: 180000});
     assert.deepEqual(errors, []);
-    const { events, tick, done } = await page.evaluate(() => window.__series);
-    console.log({ tick, done, events: events.length });
+    const { events, tick, done, boards } = await page.evaluate(() => window.__series);
+    console.log({ seed, tick, done, events: events.length });
     assert.ok(done);
     const exp = expected(events);
+    assert.equal(events.find(e => e.kind === 'serve').side, seed % 2);
+    const points = events.filter(e => e.kind === 'point');
+    assert.equal(boards.length, points.length);
+    for (const [i, frame] of boards.entries()) {
+      assert.ok(frame.tick >= points[i].tick && frame.tick - points[i].tick < 16);
+      assert.deepEqual(frame.points, points[i].score.map(String));
+      assert.deepEqual(frame.games, frame.state.games.map(String));
+    }
     const dialog = page.getByRole('dialog');
+    const winner = events.at(-1).side;
+    const name = side => 'Player ' + (side + 1);
+    const gameEvents = events.filter(e => e.kind === 'game');
+    assert.equal(gameEvents.at(-1).side, winner);
+    assert.equal(gameEvents.filter(e => e.side === winner).length, 3);
+    for (const g of gameEvents) {
+      assert.ok(g.score[g.side] >= 11 && g.score[g.side] - g.score[1 - g.side] >= 2);
+    }
+    assert.equal(await page.locator('dialog[open]').count(), 1);
+    assert.equal(await dialog.getAttribute('aria-label'), name(winner) + ' wins');
     await dialog.getByRole('button', { name: 'Match stats' }).click();
     const cells = await dialog.locator('tbody tr').evaluateAll(rows =>
       rows.map(row => Array.from(row.querySelectorAll('td'), td => td.textContent)));
@@ -118,11 +147,13 @@ async function run() {
     if (process.env.QA_CAPTURE) await page.screenshot({ path: process.env.QA_CAPTURE });
     assert.deepEqual(cells, exp.rows);
     assert.match(await dialog.locator('.tt-longest').innerText(), new RegExp(' ' + exp.longest + ' shots?'));
-    const games = [];
+    const games = [], winners = [];
     for (let n = 0; n < exp.games.length; n += 3) {
       if (n) await dialog.getByRole('button', { name: 'More games' }).click();
+      winners.push(...await dialog.locator('.tt-result-row bdi').allTextContents());
       games.push(...await dialog.locator('.tt-result-row strong').allTextContents());
     }
+    assert.deepEqual(winners, exp.games.map(([x, y]) => name(x > y ? 0 : 1)));
     assert.deepEqual(games, exp.games.map(([x, y]) => Math.max(x, y) + '–' + Math.min(x, y)));
     await dialog.getByRole('button', { name: 'Back' }).click();
     await dialog.getByRole('button', { name: 'Play again' }).click();
@@ -139,8 +170,11 @@ async function run() {
     const fresh = await dialog.locator('tbody tr').first().locator('td').allTextContents();
     assert.deepEqual(fresh, again.at(-1).score.map(String));
     assert.equal(await dialog.locator('.tt-result-row').count(), 0);
+    if (process.env.QA_CAPTURE) {
+      await page.screenshot({ path: process.env.QA_CAPTURE + '.restart.png' });
+    }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ tick, games, fresh, firstPoint: again.at(-1).tick, rows: cells, longest: exp.longest, reset: true }));
+    console.log(JSON.stringify({ seed, tick, games, winner, winners, boardUpdates: boards.length, fresh, firstPoint: again.at(-1).tick, rows: cells, longest: exp.longest, reset: true }));
   } finally {
     await browser.close();
   }
