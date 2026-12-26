@@ -477,3 +477,13 @@ replay. All 360 hits were full-face contacts. Trial 112 had a +2.03°
 normal and 0.33 m/s upward blade speed. Trial 312 had −4.97° and 1.84 m/s.
 A deliberately shifted tick failed validation. Next, verify an actual
 low serve through browser input and check the reference timing bounds.
+
+## Service study 09 · Browser input confirmation
+
+Added real keyboard short and deep routes and a release packet verifier
+with timing, actor and position negative controls. The short route hit
+the receiving side again at 407. The deep route reached the floor at 575.
+All seven events per route matched the replay at each actual release tick,
+with zero position delta. Six service tests and 52 Python tests pass.
+Next, compare later engine changes against these command and placement
+diagnostics before recommending a specific contact adjustment.

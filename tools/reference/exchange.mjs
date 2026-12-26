@@ -30,10 +30,12 @@ function observe(modules, canvas, scene, camera) {
   window.referenceTrace = trace
   modules.push({
     input(c, state) {
-      if (c.serve || c.swing) trace.commands.push({ at: state.tick, power: c.power, spin: c.spin })
+      if (c.serve || c.swing) trace.commands.push({
+        at: state.tick, power: c.power, spin: c.spin, aimX: c.aimX, aimZ: c.aimZ,
+      })
     },
-    event({ tick, kind, side }) {
-      trace.events.push({ tick, kind, side })
+    event({ tick, kind, side, position }) {
+      trace.events.push({ tick, kind, side, point: [position.x, position.y, position.z] })
     },
     frame(state) {
       const point = camera.position.clone()
@@ -49,7 +51,9 @@ function observe(modules, canvas, scene, camera) {
 }
 
 const route = process.argv[2] ?? 'drive'
-if (!['drive', 'block', 'wide'].includes(route)) throw Error('Choose drive, block or wide')
+if (!['drive', 'block', 'wide', 'short', 'deep'].includes(route)) {
+  throw Error('Choose drive, block, wide, short or deep')
+}
 const server = await createServer({
   configFile: false, logLevel: 'error', server: { host: '127.0.0.1' },
   plugins: [{
@@ -85,7 +89,21 @@ try {
   if (route === 'drive') keys.set(1720, 'j').set(2560, 'j')
   if (route === 'block') keys.set(1720, 'u').set(2600, 'j')
   for (let ms = 0; ms < 3840; ms += 20) {
-    if (route === 'wide') await diagonal(page.keyboard, ms)
+    if (route === 'short' || route === 'deep') {
+      const short = route === 'short'
+      const aim = short ? 'ArrowDown' : 'ArrowUp'
+      const spin = short ? 'e' : 'q'
+      if (ms === 120) {
+        await page.keyboard.down(aim)
+        await page.keyboard.down(spin)
+        await page.keyboard.down('Space')
+      }
+      if (ms === (short ? 120 : 480)) {
+        await page.keyboard.up('Space')
+        await page.keyboard.up(spin)
+        await page.keyboard.up(aim)
+      }
+    } else if (route === 'wide') await diagonal(page.keyboard, ms)
     else if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
     await page.clock.fastForward(20)
   }

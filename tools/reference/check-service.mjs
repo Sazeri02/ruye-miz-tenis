@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classify, commands, summary, topspin } from './service.mjs'
+import { classify, commands, summary, topspin, verifyEvents } from './service.mjs'
 
 test('topspin follows travel direction, even on a diagonal', () => {
   assert.equal(topspin(0, -4, -80, 0), 80)
@@ -77,4 +77,14 @@ test('native replay rejects timing drift and distinguishes opposite misses', asy
   assert.ok(+results[1][4] < 0)
   assert.equal(run(rows[0].replace('own 47', 'own 48')).status, 3)
   assert.equal(run('112 own 47').status, 2)
+})
+
+test('browser point verification catches actor, landmark and timing drift', () => {
+  const expected = [{ tick: 10, kind: 'paddle', side: 1, x: 0, y: .93, z: -1.5 }]
+  const actual = { tick: 10, kind: 'paddle', side: 1, point: [0, .93, -1.5] }
+  assert.equal(verifyEvents(expected, [actual]).maxError, 0)
+  for (const change of [{ side: 0 }, { tick: 11 }, { point: [0, .94, -1.5] }]) {
+    assert.throws(() => verifyEvents(expected, [{ ...actual, ...change }]))
+  }
+  assert.throws(() => verifyEvents(expected, []))
 })

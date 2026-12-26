@@ -1,5 +1,6 @@
 // Use the production WASM packet, with no access to hidden AI decisions.
 import { resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 export function* commands() {
@@ -80,13 +81,13 @@ export function summary(rows) {
   }
 }
 
-export function run(wasm, seed, input) {
+export function run(wasm, seed, input, releaseTick = 29) {
   const kinds = ['paddle', 'table', 'net', 'floor', 'serve', 'point', 'let', 'game', 'match']
   const reset = wasm._tt_reset(seed) / 8
   let previous = wasm.HEAPF64.slice(reset, reset + 18)
   const events = []
   for (let tick = 1; tick <= 1200; tick++) {
-    const serve = tick === 29
+    const serve = tick === releaseTick
     const offset = wasm._tt_step(0, 0, serve ? input.aimX : 0, serve ? input.aimZ : 0,
       serve ? input.power : 0, serve ? input.spin : 0, 0, +serve) / 8
     const f = wasm.HEAPF64.subarray(offset, offset + 39 + 16 * 7)
@@ -107,9 +108,37 @@ export function run(wasm, seed, input) {
   throw Error('No result within five seconds. Check the engine and opponent build')
 }
 
+export function verifyEvents(expected, observed) {
+  let maxError = 0
+  if (observed.length < expected.length || !expected.length) throw Error('Incomplete point')
+  for (const [i, event] of expected.entries()) {
+    const actual = observed[i]
+    if (actual.tick !== event.tick || actual.kind !== event.kind || actual.side !== event.side) {
+      throw Error('Browser event differs at index ' + i)
+    }
+    const [x, y, z] = actual.point
+    const error = Math.hypot(x - event.x, y - event.y, z - event.z)
+    if (!(error <= 1e-8)) throw Error('Browser position differs at index ' + i)
+    maxError = Math.max(maxError, error)
+  }
+  return { events: expected.length, maxError }
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { default: init } = await import(pathToFileURL(resolve('dist/wasm/studio.mjs')).href)
   const wasm = await init()
+  if (process.argv[2] === '--verify') {
+    const trace = JSON.parse(readFileSync(process.argv[3], 'utf8'))
+    const [command] = trace.commands
+    if (trace.commands.length !== 1 || trace.events[0]?.kind !== 'serve' ||
+        trace.events[0]?.tick !== command.at + 1 ||
+        ![command.aimX, command.aimZ, command.power, command.spin].every(Number.isFinite)) {
+      throw Error('Expected one stationary near-side serve without a swing')
+    }
+    const point = run(wasm, 0, command, command.at + 1)
+    console.log(JSON.stringify({ outcome: point.outcome, ...verifyEvents(point.events, trace.events) }))
+    process.exit(0)
+  }
   const samples = []
   for (const input of commands()) {
     for (let seed = 0; seed < 16; seed += 2) samples.push(run(wasm, seed, input))

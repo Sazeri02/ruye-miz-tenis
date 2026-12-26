@@ -190,3 +190,32 @@ In the short case an upward normal alone did not ensure clearance.
 In the deep case a downward normal still produced an overshoot. Inspect
 the upward blade speed and incoming velocity with the normal rather
 than treating a face angle as an outgoing ball angle.
+
+## Verify the keyboard routes through the browser
+
+After the integrated release build, run the development observer and replay
+its first point with the production WASM artifact from the same checkout.
+
+```sh
+for route in short deep
+do
+  node tools/reference/exchange.mjs "$route" > "$PRIVATE/$route.json"
+  node tools/reference/service.mjs --verify "$PRIVATE/$route.json"
+done
+```
+
+Both routes use seed zero without movement or an intentional return.
+The short route holds ArrowDown and E while tapping Space. The deep route
+holds ArrowUp, Q and Space for 360 ms, releasing Space first. The release
+clock can differ from the fixed tick used by the parameter grid. The
+verifier uses the sampled command and actual release tick, compares all
+events through the first point or let, and checks position differences
+within 1e−8 m. Keep the trace and diagnostic output private.
+
+The short browser release occurred at tick 29. Reception at 360 was
+followed by a receiver-side bounce and point at 407. The deep release
+occurred at 116. Reception at 382 was followed by a floor hit and point
+at 575. At their respective release ticks both traces reproduced all
+seven event types, actors, ticks and positions exactly in WASM. The
+intervals relative to release match trials 112 and 312. They include
+service bounces, so they cannot supply live alternating-stroke targets.
