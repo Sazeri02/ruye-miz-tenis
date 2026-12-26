@@ -250,3 +250,249 @@ on 2,400 ticks, 801 shuffled replay packets matched, both Chromium layouts
 passed and Space produced a serve at 141 and point at 640. Next, assess
 how much a fitted air model can be distinguished at broadcast cadence
 using the same launch and camera across competing hypotheses.
+
+# Reference timing and camera checks
+
+These are offline diagnostics, outside the production source glob. Timing
+windows use the aggregate review reported by department 22 at f4153aa.
+No original video or automatic blob detection is used as ground truth.
+
+## Timing 1 · receiver-plane crossing
+
+The first-contact predictor stopped at table impact. Measuring the later
+arrival at a nominal receiver by the first full tick introduces up to
+4.17 ms of one-sided rounding. Added `calibration::track` in
+`ball/calibration/pass.hpp`. It requires one clean opposite-court bounce,
+then solves the crossing of an off-table depth plane inside the final tick.
+A crossing says nothing about the position or reach of a real paddle.
+Both GCC and Node Wasm measured under 1e-12 s peak error over 200 analytic
+vacuum returns in both directions. Net, missed court, floor and expired
+horizon returned separate outcomes. Next, test whether consecutive intervals
+actually admit a single shared set of contact times.
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/tests/calibration.cpp -o build/calibration
+build/calibration
+em++ -std=c++17 -O2 -UNDEBUG -ffp-contract=off -Inative native/ball/tests/calibration.cpp -o build/calibration.cjs
+node build/calibration.cjs
+```
+
+## Timing 2 · shared stroke windows
+
+The anonymous 25 fps window has local frame brackets 12–14, 29–31,
+39–42 and 51–54 for successive visible strokes. Independent intervals
+allow 0.60, 0.32 and 0.36 s in sequence. But the first duration forces
+the second stroke to frame 29 and the second duration requires frame 31.
+
+Added `calibration::align` to intersect the four constraints on a single
+start time. Of 210 triples with integer frame spacings that independently
+fit each pair of observations, only 108 admit a common start. GCC and
+Wasm matched the earliest and latest starts from brute-force enumeration.
+The midpoint spacings 0.68, 0.42, 0.48 s allow first-stroke times in
+[0.48, 0.56] s. Next, construct simulated three-leg sequences that also
+share their physical contact positions.
+
+## Timing 3 · feasible connected returns
+
+Independently resetting every leg to 1.05 m would teleport the ball.
+`calibration::simulate` now carries the simulated centre from one leg
+into the next and applies a prescribed outbound velocity and spin at the
+receiver plane. These assumed impulses are outside the paddle solver.
+
+For each depth, a local search considered longitudinal speed 5–20 m/s
+by 1, vertical speed −1.25–3.50 m/s by 0.25 and transverse spin −400 to
+800 rad/s by 100 relative to the direction of travel. It selected the
+clean return closest in time to each successive midpoint, requiring
+receiver height 0.85–1.25 m. X was held at zero. The selected numeric
+cases are in `tests/returns.hpp`.
+
+| Assumed depth at each end | Maximum deviation from midpoint | Shared start interval |
+| --- | --- | --- |
+| 1.60 m | 0.978 ms | 0.4800–0.5590 s |
+| 1.80 m | 1.473 ms | 0.4815–0.5600 s |
+| 2.00 m | 1.675 ms | 0.4817–0.5600 s |
+
+Native and Wasm both accepted the three distinct simulated series and
+rejected a miss and a late final stroke. The midpoint errors measure
+fit to assumed summary targets. They do not imply millisecond accuracy
+in 40 ms source frames. A physically reachable racket pose is unverified.
+Next, measure which hypotheses a calibrated camera can distinguish.
+
+## Timing 4 · projection and ambiguous observations
+
+Timing alone could not discriminate between three returned-shot scenarios.
+Added an offline comparison in `ball/calibration/observations.hpp`. It
+uses the centred perspective model and column-major world transform from
+the reference camera contract. Use manually reviewed pixel centres, one
+radial error bound per sample and actual elapsed seconds since launch.
+Omit missing samples. A camera cut or new strike requires another segment.
+
+The prototype accepted all six invalid camera cases. The updated check
+rejects all six, including a reflected basis. After npm ci, compare with
+Three.js itself using the following commands.
+
+```sh
+g++ -std=c++17 -O2 -Inative native/ball/tests/project.cpp -o build/ball-project
+node native/ball/tests/projection.mjs
+```
+
+The check measured 1.18e-13 px or less across 144 projections. The C++ and
+Wasm fixtures tested a synthetic 640 × 360 broadside camera, 22° field of
+view, 25 fps, 1 px radial tolerance, fixed launch and 15 combinations of
+drag and lift slope. Across the first six observations the numbers of
+consistent candidates were 15, 9, 5, 2, 2, 2. This is a resolution test
+using a virtual ball. No captured positions are asserted.
+
+Synced through cf14115. It still used static calibration without the
+engine, so an isolated combined build added engine e7eff58 and AI 84634f1.
+Desktop and mobile Chromium entry passed. Space served at tick 161, the
+first two bounces came at 284 and 408 and the point ended at 694. Native
+and Wasm agreed on 2,400 ticks, 23 events and three points. Next, compare
+projected trajectories against the actual release packet after a paddle hit.
+
+## Timing 5 · game packets and shifted samples
+
+Synthetic tracks did not test the C++/Wasm state layout or game clock.
+Added a numeric comparison command and a release test. The test starts
+from the public packet on the actual service strike, projects each later
+published centre through Three.js and stops before the next external
+intervention. It checks the native prediction through both table contacts.
+
+```sh
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/calibration/evaluate.cpp -o build/ball-evaluate
+npm run release
+node native/ball/tests/release.mjs
+```
+
+The release test requires the integrated match feature, including the
+engine, match and paddle adapters. The cycle 4 integration candidate
+passed 601 position checks across three serves at different powers,
+depth aims and spins. The largest reprojection difference was 1.18e-13 px.
+Subsampling at the nearest ticks to 25 fps and keeping those tick times
+worked. Shifting observations by 40 ms increased the maximum residual
+to 15.67–19.60 px, failing all three 1 px comparisons as intended.
+
+To compare one reviewed segment, pipe whitespace-separated numbers to
+`build/ball-evaluate` in this order.
+
+1. Width and height in pixels, vertical field of view in degrees and
+   the 16 entries of the Three.js world matrix in column-major order.
+2. World centre in metres, velocity in m/s and angular velocity in rad/s
+   as three XYZ triples, followed by drag and lift slope (0.47 and 0.60
+   by default in the game).
+3. One or more groups of elapsed seconds, horizontal pixel coordinate,
+   vertical pixel coordinate and positive radial tolerance in pixels.
+   Times must increase within 0–3 seconds. Use the original raster with
+   a top-left origin and one stationary camera. Restart on a paddle hit.
+
+The JSON result reports how many samples were compared, whether all fit,
+the peak pixel error and the maximum error divided by the corresponding
+tolerance. An invalid input returns exit code 2. A mismatch is a valid
+comparison. No observation names, paths or source frames are required.
+Next, bound unknown launch time with a single offset shared by the track.
+
+## Timing 6 · unknown release offset
+
+A uniform 12 ms timing error put the true model outside the 1 px bound
+on all three release serves. The evaluator now accepts a strictly increasing
+list of candidate time shifts in milliseconds as arguments after
+`--offset-ms`. Every sample receives the same shift. For example, with
+a private numeric input, run
+
+```sh
+build/ball-evaluate --offset-ms -20 -15 -10 -5 0 5 10 15 20 < "$PRIVATE/track.txt"
+```
+
+The result lists all passing offsets in `within_ms` and counts offsets
+outside the prediction horizon separately in `out_of_range`. The result
+is a sampled set. It does not assert uniqueness or continuous bounds.
+
+In the integrated release test, omitted one sample per serve and shifted
+all remaining samples by +12 ms. A −20 to +20 ms grid in 1 ms steps
+retained −12, −11 and −10 ms on each serve. Earlier offsets would place
+the first sample before the launch, so were out of range. Applying +12 ms
+only to the second half instead gave no common offset for any serve.
+The native, Wasm and 144-point Three.js projection suites also passed.
+Next, test the analysis under alternative camera poses with the same
+visible table framing.
+
+## Timing 7 · effective camera field and framing ambiguity
+
+Using the nominal field of view with a zoomed perspective camera
+misprojected the ball by up to 26.90 px on a release serve. Added
+`cameraParameters(camera, width, height)` to `calibration/camera.mjs`.
+It exports the effective angle and current world transform and rejects
+mismatched aspect, tiled views and film offsets. The C++ evaluator still
+requires a rigid camera, a centred image and square pixels.
+
+Compared 432 projections across three poses and zooms 0.8, 1 and 1.25.
+Peak error was 1.54e-13 px or less. Integrated serves at these zooms
+matched all 601 native/Wasm projected positions below 1.14e-13 px.
+A separate comparison used the three poses from the reference framing
+audit. They all meet the same approximate table bounds. Treating the
+22° hypothesis as the virtual source, the 15° and 30° poses still missed
+the ball by up to 1.85 and 2.10 px respectively on the neutral serve.
+Do not attribute such residuals to drag before checking the camera.
+Next, compare trajectories through the app's actual display path.
+
+## Timing 8 · displayed centre and stale state
+
+The release fixture projects packet positions instead of observing the
+mesh submitted by the app. Added a headless Chromium check using the
+Three.js scene observation hook and the existing QA packet observer.
+During a keyboard serve the check reads the Match ball world transform
+at render completion and projects the latest authoritative XYZ through
+the same camera in C++. The previous submitted position projected under
+that camera is a deliberate stale-frame comparison.
+
+With the cycle 4 peers, 28 active submissions from tick 147 to 579 had
+zero world-centre difference and a peak projection difference below
+8.1e-14 px. The stale comparison differed by up to 38.46 px. These are
+geometry checks. They cannot establish visibility, motion blur or pixel
+contrast after postprocessing. The current app uses a post-tick centre.
+If it adopts interpolation, the comparison must use its display time.
+
+Run after building the integrated game and `build/ball-project`. Set
+`CHROME` to the browser path if it differs from /usr/bin/chromium.
+
+```sh
+npm ci --prefix tests/qa
+node native/ball/tests/scene.mjs
+```
+
+Next, compare the error introduced by tick-quantized samples against
+the uncertainty of the 25 fps observation times.
+
+## Timing 9 · actual presentation time
+
+Rounding 25 Hz to the nearest release tick and then labelling those positions
+at exact 40 ms intervals introduced 0.728, 1.008 and 0.519 px peak errors.
+One crossed the fixture's one-pixel threshold without any physics change.
+
+Use the Python 3 standard library adapter for a single reviewed, unedited
+real-time flight. Supply CSV from `tools/reference/analyze.py --frames`
+and the JSON output of `tools/reference/calibrate.py`. Keep all local
+inputs outside the repository.
+
+```sh
+python3 native/ball/calibration/review.py pose.json review.json < frames.csv | build/ball-evaluate
+```
+
+The review JSON fields are `clock` ("real-time"), `launch_frame` (zero-based
+decoded index), three world triples `position_m`, `velocity_m_s` and
+`spin_rad_s`, coefficients `drag` and `lift_slope`, and `observations`
+(ordered arrays of frame index, u, v, radial error bound in px). Omit
+unseen centres, keep the full scan. Use the common offset search if
+launch is between frames. Do not apply this to slow-motion replays.
+
+The adapter differences rational timestamps before floating-point
+conversion. It rejects missing scan rows and cut candidates even in an
+occlusion. A scan cannot certify continuity or playback rate by itself.
+The release test replays synthetic CSV with variable frame intervals,
+a timestamp epoch above 2^53 and one omitted centre per flight. All 61
+visible centres fit with peak error below 1.03e-13 px. Changing the cut
+flag on the omitted frame, removing that scan row, or declaring a replay
+rejected each track. These are synthetic timing checks only.
+
+Next, inspect solver continuity when contact changes between adjacent ticks.
