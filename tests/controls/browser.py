@@ -147,4 +147,39 @@ with sync_playwright() as pw:
     expect(page.get_by_label("Table tennis controls")).to_be_visible()
     assert not errors, errors
     print("Keyboard, text entry, touch, serve and 320px layout passed.")
+    # Simulate docking and undocking without navigating away from a match.
+    fixture = page.url.split("?")[0]
+    page.goto(fixture + "?auto")
+    panel = page.get_by_label("Table tennis controls")
+    expect(panel).to_have_count(1)
+    page.get_by_role("button", name="Loop").hover()
+    page.mouse.down()
+    wait_for_power(True)
+
+    def touchscreen(available):
+        client.send("Emulation.setTouchEmulationEnabled", {"enabled": available})
+        page.wait_for_function("v => matchMedia('(any-pointer: coarse)').matches === v", arg=available)
+    touchscreen(False)
+    expect(panel).to_have_count(0)
+    page.mouse.up()
+    wait_for_power(False)
+    expect(out).to_have_text("0 strokes")
+    page.keyboard.down("j")
+    wait_for_power(True)
+    for available in [True, False, True]:
+        touchscreen(available)
+        expect(panel).to_have_count(int(available))
+        wait_for_power(True)
+    page.keyboard.up("j")
+    expect(out).to_have_text("1 strokes")
+    page.get_by_role("button", name="Drive").click()
+    expect(out).to_have_text("2 strokes")
+    page.goto(fixture + "?never")
+    page.wait_for_function("document.querySelector('pre').textContent.length > 0")
+    expect(panel).to_have_count(0)
+    touchscreen(False)
+    touchscreen(True)
+    expect(panel).to_have_count(0)
+    assert not errors, errors
+    print("Touch detachment, reattachment, keyboard continuity and forced-off mode passed.")
     browser.close()

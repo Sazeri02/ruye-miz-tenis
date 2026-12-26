@@ -153,3 +153,7 @@ At 37d820c, the browser polled an older RB press after a newer Space press. Rele
 ### Iteration 29 · Service reliability, cycle 14
 
 At b62102d a simultaneous RB and right-stick click in Chromium prepared power 0.76 and entered rally at tick 113. Both press and release tests failed. Process cancellation last within one gamepad reading so simultaneous shot decisions are discarded. Identical full-game input now prepared at zero and delivered no serve. Remapped button orders, footwork, rearming, all 54 controls tests and both builds passed. Next examine live input transitions on touchscreen-equipped computers.
+
+### Iteration 30 · Service reliability, cycle 15
+
+At 156680e the full game detected a new coarse input device but still displayed zero touch panels. Listen for capability changes in auto mode and tear down only the detached touch channel. With a Chromium device switch, the panel count now followed 0 → 1 → 0 → 1. Detachment during a 0.76 serve cleared the charge without serving. Reattachment enabled exactly one fresh service into rally at tick 869. Inspected the actual WebGL court at 568×320 while holding the touch service. The fixture passed repeated switches during a held keyboard stroke and forced-off mode. Both builds and 54 controls tests passed. Next inspect orientation changes during a prepared service.

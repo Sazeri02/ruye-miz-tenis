@@ -6,7 +6,7 @@ const root = document.querySelector<HTMLElement>('#app')!;
 const ctx = { root, canvas: root.querySelector('canvas') } as StudioContext;
 const params = new URLSearchParams(location.search);
 const control = createModule(ctx, {
-  touch: 'always', leftHanded: params.has('left'),
+  touch: params.has('auto') ? 'auto' : params.has('never') ? 'never' : 'always', leftHanded: params.has('left'),
   tuning: { trigger: params.has('press') ? 'press' : 'release' },
 });
 const state = { tick: 0, phase: 'rally', server: 0 } as Snapshot;

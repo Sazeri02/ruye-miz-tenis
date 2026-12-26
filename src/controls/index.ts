@@ -30,12 +30,25 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   const player = new PlayerInput(options.tuning);
   const keyboard = bindKeys(player, win, options.keys);
   const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
-  const touchEnabled = options.touch === 'always' ||
-    (options.touch !== 'never' && win.matchMedia('(any-pointer: coarse)').matches);
+  const coarse = options.touch === 'always' || options.touch === 'never'
+    ? null : win.matchMedia('(any-pointer: coarse)');
   const host = doc.createElement('div');
   host.style.cssText = 'position:absolute;inset:auto 0 0;pointer-events:none';
-  const touch = touchEnabled ? mountTouch(player, host, options.leftHanded) : null;
-  if (touch) ctx.root.append(host);
+  let touch: ReturnType<typeof mountTouch> | null = null;
+  function syncTouch() {
+    const available = options.touch === 'always' || coarse?.matches;
+    if (available && !touch) {
+      touch = mountTouch(player, host, options.leftHanded);
+      ctx.root.append(host);
+    } else if (!available && touch) {
+      // Losing a touch surface mid-gesture must not count as lifting a finger.
+      touch.dispose();
+      touch = null;
+      host.remove();
+    }
+  }
+  syncTouch();
+  coarse?.addEventListener('change', syncTouch);
   let focused = doc.hasFocus();
   let playing = true;
   let contextLost = false;
@@ -110,6 +123,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       doc.removeEventListener('visibilitychange', visibility);
       doc.removeEventListener('focusin', trackModal);
       doc.removeEventListener('close', trackModal, true);
+      coarse?.removeEventListener('change', syncTouch);
       keyboard.dispose();
       pad.cancel();
       touch?.dispose();
