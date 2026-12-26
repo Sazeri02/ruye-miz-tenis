@@ -523,3 +523,9 @@ Inspected #face and the compact game. Both irises now show a dark rim, warm midd
 The gaze stayed open throughout the match. Gave both lid strips an authored closing displacement, with separate upper-lid travel and corneal clearance. One per-venue uniform follows a repeatable asymmetric sequence from the presentation tick. No random sampling or updates to the position buffer.
 
 Inspected #blink, #face and the compact game. The closed pose covered both catchlights. Typecheck and 48 tests passed including close, hold, reopen and rewind. The upload probes reported 11,136 / 4,736 B tracking with no held writes. The hair still ends in an uneven 1 mm open ring. Next, round the crown and add direction to the hair finish.
+
+## Official portrait 05 · Crown silhouette
+
+A steep final ring terminated in an uneven open hole. Replaced that taper with a wider last two rings, a closed fan and a directional hair response that fades when undersampled. Added 90 triangles without another draw.
+
+Inspected #face and the compact game. Blue with threads is at 249,305 triangles. Graphite broadside used 61,261 in 47 calls. Typecheck, 48 tests and twelve comparisons passed. The large-scale glint forms parallel bands in the fixed portrait. Next, break their repetition and reduce the contrast.

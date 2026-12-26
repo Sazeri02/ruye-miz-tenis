@@ -226,20 +226,20 @@ export function portrait() {
   }
   // Swept crown with temples extending below the hairline.
   const hair = positions.length / 3
-  for (let j = 0; j < 5; j++) {
+  for (let j = 0; j < 6; j++) {
     for (let i = 0; i < n; i++) {
       const t = (i * 2 * Math.PI) / n
       const fringe =
         0.184 * Math.cos(t) +
         0.031 * Math.sin(3 * t) -
         0.116 * Math.exp(-(((Math.cos(t) - 0.08) / 0.21) ** 2))
-      const y = [fringe, fringe * 0.65 + 0.143, 0.333, 0.469, 0.54][j]!
-      const w = [0.49, 0.523, 0.488, 0.341, 0.006][j]!
-      const z = [0.486, 0.522, 0.491, 0.332, 0.005][j]!
+      const y = [fringe, fringe * 0.65 + 0.143, 0.33, 0.433, 0.505, 0.535][j]!
+      const w = [0.49, 0.523, 0.493, 0.409, 0.283, 0.137][j]!
+      const z = [0.486, 0.522, 0.49, 0.393, 0.262, 0.127][j]!
       const tone = 0.069 + 0.03 * Math.sin(t * 6 + j * 0.9)
       vertex(
         w * Math.sin(t) - (0.025 * j) / 4,
-        y + 0.016 * Math.sin(t),
+        y + 0.035 * w * Math.sin(t),
         z * Math.cos(t) - 0.017,
         tone,
         tone * 1.1,
@@ -247,11 +247,16 @@ export function portrait() {
       )
     }
   }
-  stitch(hair, n, 5)
+  stitch(hair, n, 6)
+  const pole = vertex(-0.034, 0.544, -0.023, 0.083, 0.093, 0.104)
+  for (let i = 0; i < n; i++) triangles.push(hair + 5 * n + i, hair + 5 * n + ((i + 1) % n), pole)
   const mesh = new BufferGeometry()
   mesh.setAttribute('position', new Float32BufferAttribute(positions, 3))
   mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
   mesh.setAttribute('lidShift', new Float32BufferAttribute(shifts, 2))
+  const scalp = new Float32Array(pole + 1)
+  scalp.fill(1, hair)
+  mesh.setAttribute('scalp', new Float32BufferAttribute(scalp, 1))
   mesh.setIndex(triangles)
   mesh.computeVertexNormals()
   return mesh
@@ -267,11 +272,35 @@ export function officialSkin() {
   skin.onBeforeCompile = (shader) => {
     shader.uniforms.closure = lid
     shader.vertexShader =
-      'uniform float closure;\nattribute vec2 lidShift;\n' +
+      'uniform float closure;\nattribute vec2 lidShift;\nattribute float scalp;\nvarying vec4 crown;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed.yz+=closure*lidShift;',
+        '#include <begin_vertex>\ntransformed.yz+=closure*lidShift;\ncrown=vec4(position,scalp);',
       )
+    shader.fragmentShader =
+      'varying vec4 crown;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      // Local strand direction bends with the sweep, independent of gaze.
+      float u=crown.x+0.51*crown.y*crown.y-0.22*crown.z+0.045*sin(11.0*crown.y-2.0*crown.z);
+      float px=fwidth(u);
+      float strand=sin(395.0*u+2.4*sin(81.0*u));
+      float waves=sin(92.0*u+0.47*sin(18.0*crown.y));
+      float locks=0.21*waves*(1.0-smoothstep(0.012,0.04,px));
+      locks+=0.24*strand*(1.0-smoothstep(0.003,0.009,px));
+      diffuseColor.rgb*=1.0+crown.w*(0.26+locks);
+    `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor-=crown.w*(0.17+0.28*locks);
+    `,
+        )
   }
   return skin
 }
