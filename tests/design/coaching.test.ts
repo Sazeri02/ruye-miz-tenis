@@ -158,3 +158,25 @@ test('an unanswered longer delivery calls for less spin variation before the nex
   expect(api.coaching()?.text).toContain('neutral')
   expect(api.read().practice).toMatchObject({ hits: 0, results: [], unanswered: 2 })
 })
+
+test.each(['loaded', 'light', 'same tick', 'stale', 'off'] as const)(
+  'containment cues use only measured spin from a completed return (%s)', mode => {
+    const api = createModule({ root: {} } as StudioContext)
+    api.configure({ guidance: mode === 'off' ? 'off' : 'practice' }, 'depth')
+    const position = { x: 0, y: 0.93, z: 1 }
+    const paddle = { position, kind: 'paddle', speed: 5 } as const
+    api.event({ ...paddle, tick: 1, side: 1 })
+    api.event({ ...paddle, kind: 'table', tick: 100, side: 1 }, {
+      phase: 'rally', tick: mode === 'stale' ? 101 : 100,
+      ball: { position, velocity: { x: 0, y: 0.1, z: 5 }, spin: { x: mode === 'light' ? 4 : 100, y: 0, z: 0 } },
+    } as Snapshot)
+    api.event({ ...paddle, tick: mode === 'same tick' ? 100 : 125, side: 0 })
+    expect(api.coaching()?.tactic).toBeUndefined()
+    api.event({ ...paddle, kind: 'point', side: 1, tick: 140 })
+    if (mode === 'loaded') expect(api.coaching()?.tactic).toContain('topspin')
+    else expect(api.coaching()?.tactic).toBeUndefined()
+    api.event({ ...paddle, kind: 'serve', side: 0, tick: 250 })
+    api.event({ ...paddle, kind: 'point', side: 1, tick: 280 })
+    expect(api.coaching()?.tactic).toBeUndefined()
+  },
+)

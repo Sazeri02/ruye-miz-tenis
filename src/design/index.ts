@@ -13,6 +13,7 @@ export interface CoachingPrompt {
   text: string
   target: Target | null
   progress?: string
+  tactic?: string
 }
 
 /** One session per arena. UI can access the same session by its root element. */
@@ -127,6 +128,7 @@ export function createModule(ctx: StudioContext) {
       const setup = canServe() && settings.guidance === 'practice'
       return {
         kind: 'instruction', ...progressLine(block),
+        ...(phase === 'point' && block.tacticCue ? { tactic: block.tacticCue } : {}),
         text: setup && block.openingCue ? block.openingCue : block.cue,
         target: settings.guidance === 'practice' ? block.target : null,
       }

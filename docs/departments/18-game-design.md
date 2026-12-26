@@ -788,3 +788,7 @@ failed first and all six balance tests passed afterwards. On d6e9485
 the sweep now gave 794 contain and 1,615 drive observations. These
 are coaching categories rather than predicted outcomes. Next, check
 new openings and ensure snapshot ordering cannot contaminate the cue.
+
+## Shot choice 4 · Between-point coaching
+
+Players could not see the reason for extra caution on low returns. After a fault, provide a compact block cue only when measured topspin changes the tactical choice. Keep the cue out of live rallies, reviews and serve setup. The loaded case failed before the change. All 128 design tests and type checking now pass, including light, same-tick, stale and disabled cases. Next recheck switch reachability on the integrated serves.

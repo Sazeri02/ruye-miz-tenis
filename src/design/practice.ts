@@ -49,6 +49,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   const services = createServiceTracker()
   let unanswered = 0
   let feedCue: string | null = null
+  let tacticCue: string | null = null
   let earlyContacts = 0
   let earlyCue: string | null = null
   let lastReceive: ReceiveReading | null = null
@@ -66,7 +67,10 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
     if (results.length >= blockSize) return
     const service = services.observe(event)
-    if (event.kind === 'serve' || event.kind === 'let') feedCue = null
+    if (event.kind === 'serve' || event.kind === 'let') {
+      feedCue = null
+      tacticCue = null
+    }
     if (service?.server === 0 && !service.returned && event.side === 0) {
       unanswered++
       feedCue = unanswered === 1
@@ -84,6 +88,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     if (!outcome) return
     unanswered = 0
     feedCue = null
+    tacticCue = null
     lastReceive = outcome.reading
     bounceToContactMs = outcome.bounceToContactMs
     const zone = target()
@@ -98,6 +103,10 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       const { recommended } = reviewOpportunity({
         setupMs: exchangeMs, heightM, marginM, topRatio: outcome.reading?.topRatio,
       })
+      if (outcome.kind === 'fault' && recommended === 'contain' && outcome.reading &&
+          reviewOpportunity({ setupMs: exchangeMs, heightM, marginM }).recommended !== 'contain') {
+        tacticCue = 'Against topspin on a low ball, keep your block compact.'
+      }
       lastOpportunity = { exchangeMs, heightM, targetMarginM: marginM, recommended }
     }
     const result = outcome.kind === 'landed'
@@ -158,7 +167,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       remaining, canPass, complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
-      target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue,
+      target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue, tacticCue,
       timing: complete ? timing.read() : null,
       receiveSplits: complete ? received.read() : null,
       bounceToContactMs, lastReceive: lastReceive && { ...lastReceive },
