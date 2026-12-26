@@ -17,5 +17,19 @@ export function summary(trials) {
     const k = t.result ?? (t.hit ? 'noSurface' : 'miss')
     outcomes[k] = (outcomes[k] ?? 0) + 1
   }
-  return { total: trials.length, outcomes, contact: intervals(contact), clean: intervals(clean) }
+  const windows = intervals(clean)
+  const longest = Math.max(0, ...windows.map(([a, b]) => b - a + 1))
+  const sampling = Object.fromEntries([30, 60, 120].map(hz => [hz, coverage(windows, 240 / hz)]))
+  return { total: trials.length, outcomes, contact: intervals(contact), clean: windows, longest, sampling }
+}
+
+// If releases are sampled once per frame, does each possible fixed tick
+// offset have a clean option? This is a sampling diagnostic. The real app
+// can queue edges and its simulation clock can diverge from display time.
+export function coverage(ranges, cadence) {
+  const offsets = new Set()
+  for (const [first, last] of ranges) {
+    for (let t = first; t <= last; ++t) offsets.add(t % cadence)
+  }
+  return { reached: offsets.size, offsets: cadence }
 }

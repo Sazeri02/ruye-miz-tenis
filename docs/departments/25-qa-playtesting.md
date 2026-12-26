@@ -381,3 +381,7 @@ After `6a935e2a`, the neutral command did not represent an actual charged shot. 
 ### 4 · Preserve the point ruling on a collected long return
 
 After `e8ba1c34`, stopping at the second CPU paddle lost the point event in that same packet. Continue through adjudication and separate collected shots from first-surface landings. On main, L at 390 and 391 produced contacts at 407 and 408. The CPU collected them beyond the end at z −1.469 and −1.470 m on ticks 508 and 510, both awarded to side 1. All 1,655 trials completed with the same clean counts. Next measure whether a short clean interval is sensitive to the input sampling phase.
+
+### 5 · Measure the longest clean timing window and sampling offsets
+
+After `15b72f97`, counting clean input ticks could hide gaps. The report now gives the longest contiguous clean interval and distinct offsets covered by ideal periodic input sampling. Main reached 8/8 at 30 Hz, 4/4 at 60 and 2/2 at 120. The failing combination with 3ec29360 reached only 6/8 at 30 Hz across 413–418. These are arithmetic projections at 240 simulation ticks per second, not browser latency measurements. Next reject malformed sweeps and test split windows.
