@@ -29,7 +29,6 @@ const fixed = args.has('frame')
 const mixed = args.has('mixed')
 const rate = mixed ? mixedRate : Math.max(15, Math.min(240, Number(args.get('rate')) || 60))
 const stop = Math.max(0, Math.min(rate * 4, Number(args.get('frame')) || 0))
-const angle = (Number(args.get('angle')) || 0) * Math.PI / 180
 const key = new DirectionalLight(0xfff1e2, 2.7)
 const rim = new DirectionalLight(0xa5d5ff, 2.2)
 key.position.set(-3, 3, -1)
@@ -52,23 +51,27 @@ const animation = characters ? peers['../../src/animation/index.ts']?.createModu
 const athletes = characters ? characters.createModule(ctx) : undefined
 const standIn = athletes ? undefined : rally(scene, true)
 const cloth = standIn?.module ?? createModule(ctx)
-const shirt = standIn?.shirt ?? scene.getObjectByName('athlete-0')?.getObjectByName('jersey')
+const side: Side = athletes && args.get('side') === '1' ? 1 : 0
+const actor = scene.getObjectByName('athlete-' + side)
+const angle = ((Number(args.get('angle')) || 0) + 180*side) * Math.PI / 180
+canvas.dataset.side = String(side)
+const shirt = standIn?.shirt ?? actor?.getObjectByName('jersey')
 if (!(shirt instanceof Mesh)) throw new Error('Missing jersey')
 if (close) {
   const map = shirt.material instanceof MeshStandardMaterial ? shirt.material.map : null
   canvas.dataset.knit = map?.name || 'untextured'
 }
-const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
+const shorts = actor?.getObjectByName('shorts')
 const belt = args.has('belt') && shirt instanceof SkinnedMesh && shorts instanceof SkinnedMesh
   ? waistband(shirt, shorts) : undefined
-const skin = scene.getObjectByName('athlete-0')?.getObjectByName('skin')
+const skin = actor?.getObjectByName('skin')
 const neck = args.has('collar') && shirt instanceof SkinnedMesh && skin instanceof SkinnedMesh
   ? neckline(shirt, skin) : undefined
 const audits = args.has('audit') && athletes
   ? [shirt, shorts].filter((m): m is Mesh => m instanceof Mesh).map(mesh => ({
     name: mesh.name, audit: auditSurface(mesh),
   })) : []
-const hidden = scene.getObjectByName('athlete-1')
+const hidden = scene.getObjectByName('athlete-' + (1-side))
 if (hidden) hidden.visible = false
 let native: Awaited<ReturnType<typeof nativeRally>> | undefined
 if (args.has('native')) {
@@ -112,9 +115,9 @@ function advance() {
   step++
 }
 function draw() {
-  const z = native ? state.players[0].position.z : athletes ? 1.93 : 0
+  const z = native ? state.players[side].position.z : athletes ? (side ? -1.93 : 1.93) : 0
   const y = athletes ? (close ? 1.10 : 1.05) : 1.25
-  const x = standIn?.root.position.x ?? state.players[0].position.x
+  const x = standIn?.root.position.x ?? state.players[side].position.x
   const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)

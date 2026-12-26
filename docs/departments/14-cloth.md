@@ -779,3 +779,13 @@ are required by the waist fit. The probe runs on the test page only.
     portrait shirt edges remained continuous. Confirmed the error
     on missing frame, all 71 tests and build passed. Next, check
     the same motion from the receiver's end in both details.
+
+67. The receiver was hidden and all rays targeted the server. Select
+    `side=1` to follow the opposing kit with actor-relative camera
+    angles and audit its own meshes. Across four browser runs the
+    red kit stayed clear on 12,336 top and 10,848 collar checks.
+    Minimum gaps were 10.76 and 5.83 mm respectively. Three middle
+    and 702 lower rays missed, with no negative matched gaps.
+    The compact profile exposes the separate seat panel join. The
+    71 tests and build passed. Next, make this browser regression
+    directly runnable rather than requiring manual dataset checks.
