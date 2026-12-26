@@ -111,10 +111,15 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
       film.material.opacity = 0.73 * onset * load * fade * fade * (3 - 2 * fade);
       film.visible = true;
     }
-    if (pixelsPerMetre <= 650) return;
+    // With clearcoat the material already provides a broad reflection.
+    // Resolve the separate beads only once a typical diameter (~1.4 mm)
+    // spans a pixel. Broaden highlights until the glints are well sampled.
+    const start = hasCoat ? 730 : 650;
+    if (pixelsPerMetre <= start) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
-    const t = Math.min(1, (pixelsPerMetre - 650) / 550);
+    const t = Math.min(1, (pixelsPerMetre - start) / (hasCoat ? 320 : 550));
+    if (hasCoat) beads.material.roughness = 0.26 + 0.12 * (1 - MathUtils.smoothstep(pixelsPerMetre, 730, 1100));
     beads.material.opacity = (hasCoat ? 0.66 : 0.32) * onset * t * t * (3 - 2 * t);
     // Grow only the newest drop. Restore the last one before advancing so
     // that a seek, frame skip or cooling interval produces the same sizes.

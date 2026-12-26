@@ -215,3 +215,7 @@ After a 210-second simulation interval the film and droplets looked dry, yet bot
 ## Cycle 5 · Held close-ups
 
 Re-presenting tick 3000 twelve times incremented the matrix version twelve times and issued twelve WebGL bufferSubData calls on the 768-byte bead buffer. Preserve the last growing site's index and radius, restoring a full-size site only if it actually changed. A second twelve-frame run recorded zero version changes and zero matching uploads. The front and oblique renders showed the same reflections. Five inspected captures matched byte for byte. Twenty tests and TypeScript passed, including repeated sampling during partial growth. Next verify this against the fully integrated character, renderer and match build.
+
+## Cycle 6 · Real reaction camera
+
+In the native game the first point cut to the winner at tick 608 and resumed the court by tick 920. Reproduced the camera with a fully exerted athlete under high-quality lighting. At 720p on clearcoated skin, the bead pass issued one draw without changing a pixel. Wait until a typical 1.4 mm droplet reaches one pixel and broaden the smallest highlights. The 540p and 720p views now need zero extra draws. The inspected 1080p view changed three green samples by more than one level, peak ten and no dimming. No radii were enlarged. Twenty tests and TypeScript passed. Next measure the remaining hidden setup cost for coated skin at 540p.
