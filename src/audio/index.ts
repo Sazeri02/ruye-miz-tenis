@@ -74,6 +74,11 @@ export function createModule(ctx: StudioContext): AudioModule {
       volumes[channel] = Math.max(0, Math.min(1, value))
       mix?.setVolume(channel, volumes[channel])
     },
+    input(_command, state) {
+      // Read only. The host can run several physics ticks per render.
+      const sink = active()
+      if (sink) court.step(state, sink.play)
+    },
     event(event, state) {
       advance(event.tick)
       const sound = court.event(event, state)

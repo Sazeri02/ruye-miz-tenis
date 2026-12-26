@@ -1,0 +1,32 @@
+import { expect, it } from 'vitest'
+import { Gait } from '../../src/audio/gait'
+import { HZ } from '../../src/contracts'
+
+function lane(speed: number, stepsPerFrame: number) {
+  const gait = new Gait()
+  const contacts: number[] = []
+  for (let i = 0; i <= HZ; i++) {
+    const p = { x: i / HZ * speed, y: 0, z: 2 }
+    if (gait.observe(i, p, true) !== undefined) contacts.push(i)
+    // Host frame repeats the last physical state when a frame is presented.
+    if (i % stepsPerFrame === 0) expect(gait.observe(i, p, true)).toBeUndefined()
+  }
+  return contacts
+}
+
+it('estimates soft shuffles and running cadence from the native root speed', () => {
+  expect(lane(0, 6)).toEqual([])
+  expect(lane(0.8, 6)).toEqual([75, 149, 223])
+  expect(lane(3, 10)).toEqual([40, 80, 119, 159, 199, 238])
+  expect(lane(3, 10)).toEqual(lane(3, 2))
+})
+
+it('avoids contacts from seeks, teleportation, gaps and outside rallies', () => {
+  const gait = new Gait()
+  for (const tick of [0, 1, 10, 11, 14, 199, 3, 4, 37, 97]) {
+    expect(gait.observe(tick, { x: tick * 2, y: 0, z: 2 }, true)).toBeUndefined()
+  }
+  for (let i = 0; i < HZ; i++) {
+    expect(gait.observe(i, { x: i * 0.01, y: 0, z: 2 }, false)).toBeUndefined()
+  }
+})

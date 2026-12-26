@@ -1,4 +1,5 @@
 import { HZ, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
+import { Gait } from './gait'
 import type { Cue } from './synthesis'
 
 export interface Sound {
@@ -41,18 +42,16 @@ export function contact(event: StudioEvent): Sound | undefined {
   }
 }
 
-type Foot = { x: number; z: number; tick: number; travel: number; last: number }
-
 export class Court {
   private lastTick = -1
   private lastHit = -Infinity
   private lastReaction = -Infinity
   private rally = 0
-  private feet: (Foot | undefined)[] = []
+  private feet = [new Gait(), new Gait()]
 
   private advance(tick: number) {
     if (tick < this.lastTick) {
-      this.feet = []
+      this.feet = [new Gait(), new Gait()]
       this.lastHit = this.lastReaction = -Infinity
       this.rally = 0
     }
@@ -92,25 +91,8 @@ export class Court {
     this.advance(tick)
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position
-      const foot = this.feet[side]
-      if (!foot || state.phase !== 'rally' || tick - foot.tick > HZ * 0.15) {
-        this.feet[side] = { x: p.x, z: p.z, tick, travel: 0, last: -Infinity }
-        continue
-      }
-      if (tick <= foot.tick) continue
-      const distance = Math.hypot(p.x - foot.x, p.z - foot.z)
-      const speed = distance * HZ / (tick - foot.tick)
-      foot.x = p.x
-      foot.z = p.z
-      foot.tick = tick
-      if (speed < 1.25 || speed > 10) {
-        foot.travel = 0
-        continue
-      }
-      foot.travel += distance
-      if (foot.travel < 0.49 || tick - foot.last < HZ * 0.21) continue
-      foot.travel = 0
-      foot.last = tick
+      const speed = this.feet[side].observe(tick, p, state.phase === 'rally')
+      if (speed === undefined) continue
       const { level, pan, room } = location(p)
       play({ cue: 'shoe', tick, room, rate: 0.86 + speed * 0.044, pan, hard: false,
         gain: level * Math.min(0.176, speed * 0.038) })

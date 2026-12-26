@@ -43,7 +43,7 @@ describe('court cues', () => {
         const players = [{ position: { ...position, x: tick / 80 } }, { position }]
         court.step({ ...state, tick, players } as Snapshot, sound => events.push(sound))
       }
-      expect(events.length).toBe(4)
+      expect(events.length).toBe(6)
       expect(events.every(s => s.cue === 'shoe')).toBe(true)
     }
   })
