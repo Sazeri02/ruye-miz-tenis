@@ -263,8 +263,11 @@ export function body(
     )
     shoes.loft(
       mirror([
+        [0, 0.0001, 0.0001, 0.143, 0.058],
         [0, 0.049, 0.123, 0.143, 0.058],
         [0.006, 0.058, 0.139, 0.143, 0.061],
+        [0.009, 0.059, 0.14, 0.143, 0.061],
+        [0.011, 0.059, 0.14, 0.143, 0.061],
         [0.014, 0.059, 0.141, 0.143, 0.061],
         [0.023, 0.058, 0.14, 0.143, 0.061],
         [0.032, 0.056, 0.138, 0.143, 0.06],
@@ -280,10 +283,73 @@ export function body(
       ivory,
       (p, a, i) => {
         p[0] = 0.143 * s + (p[0] - 0.143 * s) * (1 + 0.26 * Math.cos(a))
-        if (i < 2) p[1] += Math.max(0, Math.cos(a)) ** 7 * 0.009
-        return i < 2 || i === 8 ? k.ink : i === 4 ? k.trim : undefined
+        if (i === 0) return k.ink
+        if (i <= 5) p[1] += Math.max(0, Math.cos(a)) ** 7 * 0.009
+        if (i > 7) {
+          p[1] -= 0.01 * Math.abs(Math.sin(a)) ** 4
+          if (Math.cos(a) < -0.55) return k.shirt
+          if (i === 11 || i === 12) return k.ink
+          const throat = Math.abs(Math.sin(a)) < 0.48
+          if (i > 8 && Math.cos(a) > 0 && throat) return k.ink
+        }
+        return i <= 3 ? k.ink : i === 7 ? k.trim : undefined
       },
     )
+    const shoe = (x: number, y: number, z: number): Point => [
+      s * (0.143 + x * 0.001),
+      y * 0.001,
+      z * 0.001,
+    ]
+    // Cross laces over the tongue, with their tips buried in the upper.
+    const rows = shoes.detail === 24 ? 5 : 3
+    for (let i = 0; i < rows; i++) {
+      const z = 141 - i * (62 / (rows - 1))
+      const y = 65 + (141 - z) * 0.43
+      for (const d of [-1, 1]) {
+        const lace = [
+          shoe(-24 * d, y - 9, z + 4),
+          shoe(-16 * d, y + 1, z + 4),
+          shoe(0, y + 4 + d, z),
+          shoe(16 * d, y + 5, z - 5),
+          shoe(24 * d, y - 7, z - 5),
+        ]
+        shoes.cord(
+          lace,
+          [0.0012, 0.0022, 0.0022, 0.0022, 0.0012],
+          foot,
+          ivory,
+          5,
+        )
+      }
+    }
+    for (const d of [-1, 1]) {
+      shoes.cord(
+        [
+          shoe(34 * d, 38, -31),
+          shoe(47 * d, 48, 15),
+          shoe(54 * d, 54, 57),
+          shoe(57 * d, 38, 108),
+          shoe(49 * d, 33, 144),
+        ],
+        [0.002, 0.006, 0.008, 0.006, 0.002],
+        foot,
+        k.shirt,
+        7,
+      )
+      shoes.cord(
+        [
+          shoe(40 * d, 39, -26),
+          shoe(51 * d, 32, 17),
+          shoe(56 * d, 33, 52),
+          shoe(54 * d, 47, 97),
+          shoe(41 * d, 56, 126),
+        ],
+        [0.001, 0.003, 0.003, 0.004, 0.001],
+        foot,
+        k.trim,
+        5,
+      )
+    }
   }
 }
 

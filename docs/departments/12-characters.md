@@ -66,3 +66,10 @@ The two kit designs are original. Source frame measurements are unavailable.
    and removal of the separate nose bumps. Final close-up with animation
    c2619b3 and cloth a4d3e2b drew 29,588 athlete triangles. The eyelids and
    ears still look simplified in close-up. Next, model the footwear.
+7. At 2dd204b featureless shoe uppers and open soles showed in profile.
+   Added closed outsoles, heel counters, tongues, five rows of crossed laces
+   (three on compact) and raised side reinforcements. Inspected the
+   `?rig&foot` fixture at 5°, 50°, 72°, 110° and 185°. Lowered lace ends
+   after the first views. Six draws per athlete, 31,060 match or 19,380
+   compact triangles. The heel view shows some sock rim faceting. Next,
+   check motion, compact rendering and shoulder compression through contact.
