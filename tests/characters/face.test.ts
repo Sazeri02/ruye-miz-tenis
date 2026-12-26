@@ -44,3 +44,42 @@ it('keeps the inner and outer iris visible across the curved eye surface', () =>
     athlete.dispose()
   }
 })
+
+it('keeps both sculpted brows close to the underlying ridge', () => {
+  for (const side of [0, 1] as const)
+    for (const level of ['match', 'compact'] as const) {
+      const a = createAthlete(side, level)
+      const skin = a.meshes.skin.geometry
+      const hair = a.meshes.hair.geometry
+      const p = hair.attributes.position
+      const q = skin.attributes.position
+      const index = skin.index!.array
+      const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+      const x = new Vector3(),
+        y = new Vector3(),
+        z = new Vector3(),
+        hit = new Vector3()
+      const columns = level === 'match' ? 17 : 11
+      let maximum = -Infinity,
+        minimum = Infinity
+      for (let patch = 0; patch < 2; patch++)
+        for (let i = 1; i < columns - 1; i++) {
+          const k = (patch * 5 + 2) * columns + i
+          ray.origin.set(p.getX(k), p.getY(k), 0.2)
+          let front = -Infinity
+          for (let j = 0; j < index.length; j += 3) {
+            x.fromBufferAttribute(q, index[j])
+            y.fromBufferAttribute(q, index[j + 1])
+            z.fromBufferAttribute(q, index[j + 2])
+            if (ray.intersectTriangle(x, y, z, true, hit))
+              front = Math.max(front, hit.z)
+          }
+          minimum = Math.min(minimum, p.getZ(k) - front)
+          maximum = Math.max(maximum, p.getZ(k) - front)
+        }
+      console.info(level, side, { minimum, maximum })
+      expect.soft(minimum).toBeGreaterThan(0)
+      expect.soft(maximum).toBeLessThan(0.0035)
+      a.dispose()
+    }
+})

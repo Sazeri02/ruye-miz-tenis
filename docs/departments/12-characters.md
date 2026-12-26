@@ -212,3 +212,10 @@ The two kit designs are original. The director measured athlete height at about 
    Chromium front and 29° views show both edges of the iris. The new
    geometry costs 92 fewer match triangles and 200 fewer compact ones.
    Next, soften the sharp brow shapes and facial contours.
+2. The tubular brows cast a blocky shadow above each socket. Replaced
+   them with tapered arches keyed to the frontal bone, recessed the edges
+   and adjusted the cheek, chin and jaw transitions. Rays across both
+   brows measure 0.78–1.89 mm above the underlying ridge in the two
+   presets. Inspected the two faces at 0°, 12°, 29° and compact 48°.
+   The new brow silhouette is finer but the eyes still stare straight
+   ahead. Next, track the incoming ball within the socket.

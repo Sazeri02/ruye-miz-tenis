@@ -60,7 +60,12 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     const phi = (u - 0.5) * Math.PI * 2
     const a = phi - 0.64 * Math.sin(phi)
     const x =
-      w * Math.sin(a) * (1 + (wide ? 0.09 : 0) * gauss(y - 1.565, 0.036))
+      w *
+      Math.sin(a) *
+      (1 +
+        (wide ? 0.068 : -0.005) * gauss(y - 1.566, 0.032) +
+        (wide ? 0.024 : 0.015) * gauss(y - 1.617, 0.018) -
+        0.016 * gauss(y - 1.59, 0.016))
     const ax = Math.abs(x)
     let depth = z + d * Math.cos(a)
     let color = tone
@@ -76,10 +81,22 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       depth += 0.002 * spot(0.004, 1.587, 0.003, 0.01)
       depth += 0.004 * spot(0, 1.573, 0.021, 0.012)
       depth += 0.003 * spot(0, 1.55, 0.026, 0.01)
+      depth -= 0.0034 * spot(0.016, 1.562, 0.021, 0.005)
+      depth -= 0.0028 * spot(0.046, 1.586, 0.013, 0.019)
+      depth += 0.0016 * spot(0.027, 1.593, 0.012, 0.017)
       const shade =
         spot(0.032, 1.646, 0.022, 0.011) +
         0.65 * spot(0.01, 1.597, 0.014, 0.004)
       if (shade > 0.01) color = tone.clone().lerp(socket, shade)
+      const warmth =
+        0.34 * spot(0.043, 1.613, 0.026, 0.017) +
+        0.28 * spot(0, 1.607, 0.019, 0.013)
+      if (warmth > 0.01)
+        color = color
+          .clone()
+          .multiply(
+            new Color(1 + 0.2 * warmth, 1 - 0.21 * warmth, 1 - 0.16 * warmth),
+          )
     }
     return [[x, y, depth], 'head', color]
   })
@@ -185,17 +202,43 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     }
     skin.cord(upper, r, 'head', crease, 5)
     skin.cord(lower, r, 'head', ear, 5)
-    hair.cord(
-      [
-        [s * 0.014, 1.66, 0.097],
-        [s * 0.024, 1.663, 0.095],
-        [s * 0.036, 1.665, 0.09],
-        [s * 0.047, 1.665, 0.08],
-        [s * 0.055, 1.661, 0.069],
-      ],
-      [0.001, 0.0036, 0.003, 0.002, 0.0003],
-      'head',
-      k.hair,
+    // A tapered arch follows the brow ridge. Feather the edges into the
+    // skin and break up the silhouette instead of extruding a dark tube.
+    const brow = tone.clone().lerp(new Color(k.hair), 0.89)
+    hair.grid(
+      compact ? 10 : 16,
+      4,
+      (u, v) => {
+        const t = s > 0 ? u : 1 - u,
+          x = 0.013 + 0.044 * t
+        const arch = Math.sin((0.79 * t + 0.05) * Math.PI)
+        const archHeight = wide ? 0.0044 : 0.0058
+        const centre = 1.658 + archHeight * arch - 0.003 * t ** 4
+        const r =
+          (0.0034 - 0.0022 * t) * (0.04 + 0.96 * Math.sin(Math.PI * t) ** 0.45)
+        const y = centre + (2 * v - 1) * r + 0.00022 * Math.sin(31 * t)
+        const dy = y - 1.664
+        const z =
+          0.002 +
+          0.095 * Math.sqrt(1 - (x / 0.075) ** 2) +
+          dy * 0.15 +
+          0.005 * gauss(x - 0.031, 0.023) * gauss(y - 1.663, 0.009) -
+          0.008 * gauss(x - 0.032, 0.022) * gauss(y - 1.644, 0.01) -
+          0.0013 +
+          0.00245 * Math.sin(v * Math.PI)
+        return [
+          [s * x, y, z],
+          'head',
+          brow
+            .clone()
+            .lerp(
+              tone,
+              (v === 1 ? 0.42 : v === 0 ? 0.23 : 0.015) +
+                0.06 * Math.sin(47 * t) ** 2,
+            ),
+        ]
+      },
+      false,
     )
   }
   skin.grid(
