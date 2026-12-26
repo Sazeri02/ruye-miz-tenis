@@ -186,3 +186,13 @@ on the board, and River Open · Quarterfinal on pause. Verified the same
 labels at 760×478 and no Tournament action. The stationary background still
 drew 1,040 WebGL calls over 16 callbacks at 640×360. Next avoid idle redraws
 without interrupting navigation, resize or recovery.
+
+### 23 · Redundant draw calls on a stationary desk
+
+Keep processing module frames and navigation. Skip only GPU presentation
+while an open desk owns the pause and its first image remains valid.
+Instrument all four WebGL2 draw variants. Browser observations changed
+from 1,040 redundant calls over 16 callbacks to zero. 65 first-frame draws
+became 120 after a 390×844 rotation at tick zero, with the desk still visible.
+The full court resumed from tick 64 to 276. The menu still offered a match
+restart without a career seed. Next enforce career-only result ownership.

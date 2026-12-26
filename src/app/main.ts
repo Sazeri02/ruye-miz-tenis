@@ -96,6 +96,7 @@ async function boot() {
     const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
     function present() {
       applyBudget?.()
       screen.present()
@@ -108,7 +109,11 @@ async function boot() {
     }
     function draw(now: number) {
       try {
-        const ready = pacer.ready()
+        // Keep polling career navigation on every frame. The untouched desk
+        // background only needs a new draw after mounting, resize or recovery.
+        const hold = desk?.open && canvas.dataset.paused === 'true' &&
+          canvas.dataset.presented !== undefined && !screen.invalidated
+        const ready = !hold && pacer.ready()
         if (ready) screen.resize()
         const result = loop.advance(now)
         if (ready && pacer.present(present)) {

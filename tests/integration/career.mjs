@@ -21,7 +21,35 @@ try {
   const read = () => page.locator('canvas[data-tick]').evaluate(el => ({
     tick: Number(el.dataset.tick), paused: el.dataset.paused === 'true'
   }))
+  await page.addInitScript(() => {
+    window.drawCount = 0
+    for (const name of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) {
+      const api = WebGL2RenderingContext.prototype
+      const submit = api[name]
+      api[name] = function (...args) {
+        window.drawCount++
+        return submit.call(this, ...args)
+      }
+    }
+  })
   await page.goto(server.resolvedUrls.local[0] + '?career')
+  await page.locator('canvas[data-presented="0"]').waitFor()
+  const cost = await page.evaluate(async () => {
+    const first = window.drawCount
+    for (let i = 0; i < 16; i++) await new Promise(requestAnimationFrame)
+    return { first, extra: window.drawCount - first }
+  })
+  assert.ok(cost.first > 0)
+  assert.equal(cost.extra, 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.waitForFunction(first => {
+    const canvas = document.querySelector('canvas')
+    return canvas.width < canvas.height && window.drawCount > first
+  }, cost.first)
+  assert.deepEqual(await read(), { tick: 0, paused: true })
+  await capture('portrait')
+  await page.setViewportSize({ width: 680, height: 478 })
+  console.log({ cost, rotated: await page.evaluate(() => window.drawCount) })
   await page.getByLabel('Player name').fill('Ari Nouri')
   await button('Start career').click()
   assert.deepEqual(await read(), { tick: 0, paused: true })
