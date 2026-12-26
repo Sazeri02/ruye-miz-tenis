@@ -108,7 +108,41 @@ def repair_split(gray, previous, pair, diameter):
     return *center, *spans, a[4] + b[4]
 
 
-def track(path, start, stop, diameter):
+def streaks(gray, previous, diameter):
+    """Detect elongated positive changes with compact transverse spread."""
+    delta = cv2.subtract(gray, previous)
+    mask = cv2.bitwise_and(
+        cv2.compare(delta, 35, cv2.CMP_GE), cv2.compare(gray, 85, cv2.CMP_GE)
+    )
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+    result = []
+    for k in range(1, n):
+        x, y, w, h, area = map(int, stats[k])
+        if not (
+            0.55 * diameter**2 <= area <= 4 * diameter**2
+            and diameter <= max(w, h) <= 4.5 * diameter
+            and min(w, h) >= 0.35 * diameter
+        ):
+            continue
+        if x == 0 or y == 0 or x + w >= gray.shape[1] or y + h >= gray.shape[0]:
+            continue
+        v, u = np.nonzero(labels[y : y + h, x : x + w] == k)
+        xy = np.column_stack([u + x, v + y])
+        weights = delta[v + y, u + x].astype(float)
+        center = np.average(xy, axis=0, weights=weights)
+        vectors = xy - center
+        spread = np.sqrt(
+            np.maximum(
+                0, np.linalg.eigvalsh((vectors.T * weights) @ vectors / weights.sum())
+            )
+        )
+        minor, major = spread / diameter
+        if 0.12 <= minor <= 0.38 and 0.45 <= major <= 1.2 and major >= 1.8 * minor:
+            result.append((*center, w, h, area))
+    return result
+
+
+def track(path, start, stop, diameter, blur=False):
     if start < 0 or stop <= start or not 2 <= diameter <= 100:
         raise ValueError("Check inclusive frame range and expected diameter")
     previous = small = None
@@ -144,6 +178,12 @@ def track(path, start, stop, diameter):
                 repaired = repair_split(gray, previous, found, diameter)
                 if repaired is not None:
                     fields, state = repaired, "split"
+            if blur and state == "missing":
+                found = streaks(gray, previous, diameter)
+                if len(found) == 1:
+                    fields, state = found[0], "streak"
+                elif found:
+                    state = "ambiguous"
             yield i, seconds(pts - first), state, len(found), *fields
             previous = gray
             if i == stop:
@@ -159,9 +199,14 @@ if __name__ == "__main__":
     parser.add_argument(
         "--diameter", type=float, required=True, help="Apparent diameter in pixels"
     )
+    parser.add_argument(
+        "--blur",
+        action="store_true",
+        help="Also report lower-confidence elongated changes",
+    )
     args = parser.parse_args()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
         ["frame", "elapsed_s", "state", "count", "u", "v", "w", "h", "area"]
     )
-    writer.writerows(track(args.video, args.start, args.stop, args.diameter))
+    writer.writerows(track(args.video, args.start, args.stop, args.diameter, args.blur))

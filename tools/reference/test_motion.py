@@ -35,6 +35,22 @@ def capture(images, *options):
 
 
 class MotionTest(unittest.TestCase):
+    def test_smear(self):
+        xs = list(range(35, 280, 22))
+        for length in (12, 16, 20):
+            rows = capture([sample(x, length) for x in xs], "--blur")
+            for row, x in zip(rows[1:], xs[1:], strict=True):
+                self.assertEqual(row["state"], "streak")
+                self.assertLess(abs(float(row["u"]) - x), 0.03)
+        blank = np.full((96, 320), 45, np.uint8)
+        glare = blank.copy()
+        glare[24:35, 30:41] = 125
+        dual = np.maximum(sample(45, 16), sample(215, 16))
+        rows = capture([blank, glare, blank, dual], "--blur")
+        self.assertEqual(rows[1]["state"], "missing")
+        self.assertEqual(rows[3]["state"], "ambiguous")
+        self.assertEqual(rows[3]["u"], "")
+
     def test_slow(self):
         xs = [80, 81, 83, 86, 91, 98, 97, 95, 92, 87, 80]
         rows = capture([sample(x) for x in xs])

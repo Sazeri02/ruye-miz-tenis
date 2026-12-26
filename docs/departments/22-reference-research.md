@@ -121,3 +121,12 @@ bright component reduced peak error to zero across ten movements of 1, 2, 3,
 5 and 7 px in both directions. All 20 tests pass. A 13-sample horizontal
 exposure smear is still missed at 20 px displacement. Next, test a constrained
 blur response with explicit lower-confidence labelling.
+
+## Motion review 02 · Fast horizontal smear
+
+Eleven of eleven moving smears of length 13 were absent from the original
+scan. The optional contrast-weighted detector now recovers all 33 visible
+centres across box widths 13, 17 and 21 at 22 px displacement with under
+0.03 px error on a uniform background. A square patch remained blank and
+two smears stayed ambiguous. Both motion tests pass. Next, challenge the
+baseline with competing moving highlights and known speed changes.

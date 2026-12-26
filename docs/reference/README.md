@@ -131,3 +131,9 @@ The `overlap` state corrects a leading-edge bias when part of a bright object
 overlaps the previous frame. Here the area and bounding box cover the complete
 compact bright footprint. Components touching long lines are excluded. As with
 all candidates, verify the original images before accepting a measurement.
+
+For an opt-in check of low-contrast smear, add `--blur`. Only when the standard
+detector misses does this test positive changed components for a narrow transverse
+spread and an elongated principal axis. The `streak` center is weighted by positive
+temporal contrast. It can be displaced by overlap and background texture. Multiple
+plausible streaks remain ambiguous. Treat all such results as review prompts.
