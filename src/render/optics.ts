@@ -347,13 +347,7 @@ export class Optics {
       this.blend.blendSrc = ConstantAlphaFactor;
       this.blend.blendDst = OneMinusConstantAlphaFactor;
       this.blend.blendAlpha = 1 / (count + 1);
-      const clear = renderer.autoClear;
-      renderer.autoClear = false;
-      try {
-        this.draw(renderer, this.blend, this.image, this.history!);
-      } finally {
-        renderer.autoClear = clear;
-      }
+      this.draw(renderer, this.blend, this.image, this.history!);
     });
     return this.history!;
   }
@@ -413,7 +407,15 @@ export class Optics {
     this.quad.material = shader;
     shader.uniforms.source!.value = source.texture;
     this.bind(renderer, target);
-    renderer.render(this.quad, this.lens);
+    // Every optical pass covers its attachment with depth tests disabled.
+    // Only the history blend reads the previous colour, which must survive.
+    const automatic = renderer.autoClear;
+    renderer.autoClear = false;
+    try {
+      renderer.render(this.quad, this.lens);
+    } finally {
+      renderer.autoClear = automatic;
+    }
   }
 
   dispose() {
