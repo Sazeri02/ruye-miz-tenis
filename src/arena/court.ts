@@ -1,3 +1,4 @@
+import type { Venue } from './venue'
 import { nameplate } from './marks'
 import type { Parts } from './batches'
 
@@ -30,10 +31,10 @@ function emblem(p: Parts, x: number, z: number) {
   }
 }
 
-export function makeCourt(p: Parts) {
+export function makeCourt(p: Parts, venue: Venue) {
   const { width, length, board } = COURT
   p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
-  p.box('floor', 0x41454a, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
+  p.box('floor', venue.floor, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
   boundaries(p, (span, side) => {
     // The lit perimeter is set behind the boards. Keep the light source
     // static throughout play and out of the ball's foreground silhouette.

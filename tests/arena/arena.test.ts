@@ -3,12 +3,18 @@ import { PerspectiveCamera, LOD } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
-import { createModule } from '../../src/arena'
+import { createModule, type ArenaOptions } from '../../src/arena'
 import { TABLE, type StudioEvent, type Snapshot, type StudioContext } from '../../src/contracts'
 
-function mount(clientWidth = 1280) {
+function mount(clientWidth = 1280, options?: ArenaOptions, search = '') {
   const scene = new Scene()
-  const arena = createModule({ scene, canvas: { clientWidth } } as StudioContext)
+  const arena = createModule(
+    {
+      scene,
+      canvas: { clientWidth, ownerDocument: { defaultView: { location: { search } } } },
+    } as StudioContext,
+    options,
+  )
   const root = scene.getObjectByName('Arena')!
   function batch(name: string) {
     return root.getObjectByName(name) as InstancedMesh
@@ -20,6 +26,23 @@ function mount(clientWidth = 1280) {
 }
 
 describe('tournament venue', () => {
+  it('selects the graphite court at mount without altering hit geometry or other scenes', () => {
+    const blue = mount()
+    const alternate = mount(1280, undefined, '?camera=court&venue=graphite')
+    const forced = mount(1280, { venue: 'blue' }, '?venue=graphite')
+    const unknown = mount(1280, undefined, '?venue=constructor')
+    expect(alternate.root.userData.venue).toBe('graphite')
+    expect(forced.root.userData.venue).toBe('blue')
+    expect(unknown.root.userData.venue).toBe('blue')
+    for (const part of ['table-fields', 'table-slab', 'floor', 'table-lines']) {
+      expect(alternate.bounds(part)).toEqual(blue.bounds(part))
+      expect(alternate.batch(part).instanceColor!.array).not.toEqual(
+        blue.batch(part).instanceColor!.array,
+      )
+      expect(forced.batch(part).instanceColor!.array).toEqual(blue.batch(part).instanceColor!.array)
+    }
+    for (const scene of [blue, alternate, forced, unknown]) scene.arena.dispose!()
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

@@ -61,3 +61,9 @@ The inlay now integrates the visible paint fraction over the pixel footprint in 
 On #mesh at 640 × 360, the 205 cylinders in the weave produced false dark curves. A viewport-aware material now spreads thread coverage across a small footprint and compensates its opacity at distance. The post camera still resolves individual fibres. The underlying diameters, post and tape positions are unchanged.
 
 In a 1280 × 720 Chromium capture of the compact fixture, sampled x = [500,620) and [660,780), y = [352,370). Spatial blue-channel standard deviation fell from 12.04 to 0.77 levels, mean 138.65 to 128.74. The compact net reads as uniform mesh at distance. Also inspected #net and the combined game at /?camera=court, with WASM HTTP 200 and no browser errors. #stripe stayed 63/63, all five #cuts matched and 12 unit tests and build passed. Next, inspect lower camera angles and the table structure against the second observed palette.
+
+## Graphite 01 · Second court finish
+
+The blue court was the sole venue, despite the second set of reference observations describing charcoal, orange-red edge trim and teal floors. Added an explicit venue option and a validated ?venue=graphite browser selector using the shared materials palette. Unknown input retains blue. The existing table boundaries and seven inlays are unchanged.
+
+In the local game composition described in cycle 11, inspected broadside, three-quarter side, end and compact cameras. Broadside medians at 1280 × 720 changed from RGB (24,109,179) to (42,52,65) in x = [505,590), y = [400,420) and (54,63,73) to (54,97,102) on the floor in x = [95,290), y = [415,565). These are rendered samples only. The compact stripe fixture detected 63/63, typecheck and 13 tests passed. The V frame and blue lights still belong to the first design. Next, give graphite a dedicated crossed frame.

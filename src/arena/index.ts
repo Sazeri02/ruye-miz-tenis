@@ -1,3 +1,5 @@
+import { venueFor, type ArenaOptions } from './venue'
+export type { ArenaOptions } from './venue'
 import { ArenaLOD } from './visibility'
 import { bindApplause } from './applause'
 import { bindAudience } from './audience'
@@ -5,15 +7,19 @@ import { makeProduction, bindScore } from './production'
 import { makeCrowd } from './crowd'
 import { makeStands } from './stands'
 import { InstancedMesh, type BufferGeometry, type Material } from 'three'
-import type { CreateModule } from '../contracts'
+import type { StudioContext, StudioModule } from '../contracts'
 import { Parts } from './batches'
 import { makeCourt } from './court'
 import { makeTable } from './table'
 
-export const createModule: CreateModule = ({ scene, canvas }) => {
+export function createModule(
+  { scene, canvas }: StudioContext,
+  options: ArenaOptions = {},
+): StudioModule {
+  const venue = venueFor(canvas, options)
   const parts = new Parts()
-  makeTable(parts)
-  makeCourt(parts)
+  makeTable(parts, venue)
+  makeCourt(parts, venue)
   makeStands(parts)
   const { locks, arms } = makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
   makeProduction(parts)
@@ -22,6 +28,7 @@ export const createModule: CreateModule = ({ scene, canvas }) => {
   const animate = bindAudience(root, locks)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
   const arena = new ArenaLOD(root)
+  arena.userData.venue = venue.name
   scene.add(arena)
   return {
     event: applause?.event,

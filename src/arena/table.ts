@@ -1,3 +1,4 @@
+import type { Venue } from './venue'
 import { inlaidPaint } from './inlay'
 import { nameplate } from './marks'
 import { TABLE as SPEC } from '../contracts'
@@ -93,11 +94,11 @@ function makeNet(p: Parts) {
   }
 }
 
-export function makeTable(p: Parts) {
+export function makeTable(p: Parts, venue: Venue) {
+  const { line: white, accent: jade, table: paint } = venue
   const { border, centre, length, width } = TABLE
-  p.box('lacquer', 0x162333, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-slab', true)
+  p.box('lacquer', venue.edge, [0, H - 0.015, 0], [width, 0.026, length], undefined, 'table-slab', true)
   // Adjacent inlays finish at exactly the physics height. No coplanar decals.
-  const paint = 0x13588f
   p.registerPaint(inlaidPaint(paint, white, centre, length - 2 * border))
   const field = W - border - centre / 2
   for (const s of [-1, 1]) {
