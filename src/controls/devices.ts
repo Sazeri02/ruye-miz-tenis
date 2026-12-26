@@ -77,8 +77,9 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
   let lastPoll = 0;
   let blockMove = false, blockAim = false, blockLeft = false, blockRight = false;
   const held = new Set<string>();
-  // Process placement and precision first, independent of button numbering.
-  const bindings = Object.entries(layout).sort(([, a], [, b]) => +isShot(a) - +isShot(b));
+  // Resolve modifiers, then shots, then any simultaneous cancellation.
+  const priority = (action: Action) => action === 'cancel' ? 2 : +isShot(action);
+  const bindings = Object.entries(layout).sort(([, a], [, b]) => priority(a) - priority(b));
   const [mx, my] = axes.move ?? [0, 1];
   const [ax, ay] = axes.aim ?? [2, 3];
   const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&

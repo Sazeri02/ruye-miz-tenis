@@ -149,3 +149,7 @@ The previous real-engine diagnostic compared only longitudinal depth and left ta
 ### Iteration 28 · Service reliability, cycle 13
 
 At 37d820c, the browser polled an older RB press after a newer Space press. Releasing the keyboard left the serve waiting for the controller. Four regressions failed for preparation, queued release and cancellation. Compare physical edge timestamps for new shot decisions and cancellations as well as releases. The same mixed-input sequence now served once on keyboard release at tick 97, and the older pad release emitted no second edge. Run `CONTROLS_MIXED=1` with the entry check to exercise this sequence. 52 controls tests and both builds passed. Next investigate the simultaneous cancel and service chord in a single controller snapshot.
+
+### Iteration 29 · Service reliability, cycle 14
+
+At b62102d a simultaneous RB and right-stick click in Chromium prepared power 0.76 and entered rally at tick 113. Both press and release tests failed. Process cancellation last within one gamepad reading so simultaneous shot decisions are discarded. Identical full-game input now prepared at zero and delivered no serve. Remapped button orders, footwork, rearming, all 54 controls tests and both builds passed. Next examine live input transitions on touchscreen-equipped computers.

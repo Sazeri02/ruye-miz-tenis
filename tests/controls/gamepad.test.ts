@@ -151,3 +151,18 @@ it('rearms simultaneous menu triggers separately and accepts a new pull', () => 
     expect(p.sample(40).trim).toBe(first === 6 ? -1 : 1);
   }
 });
+
+it.each(['press', 'release'] as const)('gives Cancel the final say within a %s snapshot', trigger => {
+  for (const remap of [false, true]) {
+    const p = new PlayerInput({ trigger });
+    const pad = gamepadReader(p, remap ? { 5: 'cancel', 11: 'serve' } : undefined);
+    pad.poll([sample([])], 0);
+    pad.poll([sample([5, 11], [1, 0])], 5);
+    expect(p.sample(6)).toMatchObject({ preparing: null, strike: null, move: { x: 1 } });
+    pad.poll([sample([])], 15);
+    expect(p.sample(15).strike).toBeNull();
+    pad.poll([sample([remap ? 11 : 5])], 20);
+    pad.poll([sample([])], 25);
+    expect(p.sample(25).strike?.shot).toBe('serve');
+  }
+});
