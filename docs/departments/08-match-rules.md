@@ -67,3 +67,16 @@ node build/match/test.cjs
    start with let at 144,000, 17 versus 18 points checked, receiver wins on
    legal landing of return 13, one serve per player persists after NextGame.
    Next issue is converting physical service trajectory into observations.
+
+3. In a ballistic 240 Hz fixture with gravity 9.81 m/s², sampling heights
+   alone measured a 160.00 mm toss at 159.98979 mm. Added
+   `match/toss.hpp` with TossTracker. Supply launch state and Release at
+   TossBall, call sample each subsequent tick with pre-contact ball data,
+   visibility and arm clearance, then read the Toss for Strike. A false
+   return means invalid telemetry. Reject the tick instead of scoring.
+   Uses linear vertical velocity to interpolate the apex. The model requires
+   the full sphere above and behind the planes. Near-vertical and spin-free
+   judgements are inputs. Both builds passed 4,439 checks. All 22 cases from
+   159.95–160.05 mm at 0.01 mm spacing across both ends were adjudicated
+   correctly, with missing samples and NaN rejected. Next, atomically couple
+   a whole tick to engine state so event overflow can never advance a score.

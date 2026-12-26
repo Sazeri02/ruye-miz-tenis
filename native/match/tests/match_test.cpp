@@ -1,3 +1,4 @@
+#include "match/toss.hpp"
 #include "match/studio.hpp"
 #include <initializer_list>
 #include <cstdio>
@@ -261,7 +262,49 @@ void expedite() {
     CHECK(early.server() == right);
 }
 
+void tossTracking() {
+    constexpr Release release{true, true, true, true};
+    for (auto end : {left, right}) {
+        for (int hundredthMm = 15995; hundredthMm <= 16005; ++hundredthMm) {
+            Fixture f({3, left, end});
+            tt::BallState ball{};
+            const double v = std::sqrt(2 * 9.81 * hundredthMm / 100000);
+            ball.position = {0.15, 0.92, end == left ? 1.5 : -1.5};
+            ball.velocity.y = v;
+            TossTracker tracker(f.rules.score(), 0, ball, release);
+            for (Tick i = 1; i <= 70; ++i) {
+                const auto t = i * tt::Dt;
+                ball.position.y = 0.92 + v * t - 0.5 * 9.81 * t * t;
+                ball.velocity.y = v - 9.81 * t;
+                CHECK(tracker.sample(i, ball, true, true));
+            }
+            Toss facts{};
+            CHECK(tracker.read(facts));
+            CHECK(facts.riseMm == hundredthMm / 100);
+            auto decision = f.serve(facts);
+            CHECK(hundredthMm < 16000 ? decision.reason == Reason::TossLow
+                                      : decision.call == Call::Continue);
+        }
+    }
+    tt::BallState ball{{0, 1, 1.45}, {0, 2, 0}};
+    TossTracker tracker({}, 0, ball, release);
+    Toss facts{};
+    CHECK(tracker.read(facts) && !facts.falling);
+    ball.position = {0, 0.77, 1.38};
+    CHECK(tracker.sample(1, ball, false, false));
+    ball.position = {0, 1.25, 1.5};
+    ball.velocity.y = -1;
+    CHECK(tracker.sample(2, ball, true, true) && tracker.read(facts));
+    CHECK(!facts.visible && !facts.behindEnd && !facts.aboveSurface && !facts.freeArmClear);
+    CHECK(!tracker.sample(4, ball, true, true) && !tracker.read(facts));
+    ball.velocity.y = 2;
+    TossTracker broken({}, 3, ball, release);
+    ball.position.y = NAN;
+    CHECK(!broken.sample(4, ball, true, true) && !broken.read(facts));
+}
+
 int main() {
+    tossTracking();
     expedite();
     integration();
     service();
