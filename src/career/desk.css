@@ -87,3 +87,39 @@
 .tt-career.has-controller input:focus:placeholder-shown + .pad-hint { display:block }
 .tt-career.has-controller :is(button,input,a):focus,
 .tt-career-summary button:focus { outline:2px solid white;outline-offset:2px }
+.tt-career .rank-preview { margin-block:12px }
+.tt-career .rank-preview button { text-transform:none;display:flex;align-items:center;justify-content:space-between;font-weight:650 }
+.tt-career .rank-preview button::after { content:'+';color:#c3f75a }
+.tt-career .rank-preview button[aria-expanded=true]::after { content:'−' }
+.tt-career :is(.rank-preview,.session-editor) table { border-collapse:collapse;width:100%;font-size:14px;margin-top:12px }
+.tt-career :is(.rank-preview,.session-editor) :is(th,td) { text-align:right;font-weight:500;padding:8px 0;border-bottom:1px solid #31445a }
+.tt-career :is(.rank-preview,.session-editor) th:first-child { text-align:left }
+.tt-career :is(.rank-preview,.session-editor) thead { font-weight:700;color:#a6bdd8 }
+.tt-career :is(.rank-preview,.session-editor) td:last-child { color:#c3f75a;font-weight:750 }
+.tt-career .step { display:grid;grid-template-columns:48px 1fr 48px;text-align:center;align-items:center;margin:12px 0 }
+.tt-career .step strong { font-size:19px }
+.tt-career .step strong,.tt-career .session-editor th { text-transform:capitalize }
+.tt-career .step button { padding:2px;font-size:28px;height:46px }
+.tt-career .session-editor .actions { margin-top:18px }
+.tt-career .session-editor .actions button { margin-top:0 }
+.tt-career button.plan { margin-top:14px;border-color:#b2cb83;color:#c3f75a;text-transform:none }
+.tt-career button.swap { padding:10px 4px;font-size:15px;text-transform:none }
+.tt-career .session-editor td.same { color:#edf5ff }
+.tt-career .session-editor td.drop,.tt-career .hint.warning { color:#ffb171 }
+.tt-career .session-editor td span { font-size:12px }
+.tt-career .session-editor th,.tt-career .session-editor td { width:22% }
+.tt-career .session-editor th:first-child { width:34% }
+.tt-career .session-editor :is(button,table) { scroll-margin-block:8px 66px }
+@media (max-height:700px) {
+  .tt-career:has(.session-editor) h1 { font-size:26px;margin:9px 0 0 }
+  .tt-career:has(.session-editor) h1 + .meta { display:none }
+  .tt-career:has(.session-editor) nav { margin-top:3px }
+  .tt-career .session-editor .step { margin:6px 0 }
+  .tt-career .session-editor .caption { margin:12px 0 4px }
+  .tt-career .session-editor :is(th,td) { padding-block:5px }
+  .tt-career .session-editor table { margin-top:4px }
+  .tt-career .session-editor .hint { margin-top:8px }
+  .tt-career .session-editor .actions { margin-top:14px }
+}
+.tt-career .rank-preview .goal { color:#c3f75a;font-weight:650;font-size:17px;margin-top:10px }
+.tt-career .rank-preview td.drop { color:#ffb171 }

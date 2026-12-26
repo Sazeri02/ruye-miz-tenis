@@ -45,3 +45,12 @@ Frontend entry src/<department>/index.ts exports named createModule(ctx: StudioC
 - Architecture owns shared build, contracts, src/app and integration. Coordinate shared changes before implementation. Keep assets redistributable and keep private references out of this public repository.
 
 After both builds, `npm run test:parity` compares 2,400 native and WASM packets from identical inputs, then checks repeatability after a reset. CI uses native Clang. GCC 14 also passes locally. A checkout lacking native/engine produces static fixture packets and no events.
+
+## Tournament matches
+
+With all five simulation components and the tournament module installed, pause the match with Escape or the pause control. Choose **Tournament**, inspect the draw and select **Start circuit**. After playing, open **Tournament** from the match result to see the official games and continue the draw. **Resume circuit** reopens the unfinished fixture at its first serve. Scores persist at completed fixture boundaries in local browser storage. An older pause menu offers **Start tournament** and **Resume tournament** directly.
+
+- The optional native export `tt_engine_features()` advertises movement (1), CPU (2), ball (4), paddle (8) and match (16). The invitation requires all five. A partial build continues to support the ordinary match menu.
+- The host registers the tournament observer before UI. When the UI exports `handlesTournament`, the host supplies `{ actions, competition }` and the UI owns the only session. The compatibility installer opens the session only on older UIs. Career mode has its own match lifecycle.
+- `actions.restart(engineSeed?)` queues an unsigned 32-bit fixture seed for the next frame boundary. A restart within an active draw reuses its fixture seed. Leaving the fixture restores the original exhibition seed. `actions.setPaused(value)` never replays time spent in the menu.
+- After `npm run release` on an integrated checkout, `npm run test:tournament` plays an unattended loss, settles the other tables and reloads the second fixture. The browser test accelerates the animation clock and dispatches Space on a serve cue. WASM decides every point. `node tests/integration/tournamentRecovery.mjs` checks worker and storage failure, retry, leave and resume. Both use a fresh profile. Set `CHROME` to the local Chromium executable and optionally `CAPTURE` to a screenshot path prefix outside the repository.
