@@ -392,3 +392,14 @@ The two kit designs are original. The director measured athlete height at about 
    to 30.23°. The cuff uses 18 radial sections in match. Inspected live
    compact ticks 304 and 568 in Chromium. Next, exercise the full
    service and recovery window beyond the four saved rotations.
+5. New full-replay checks initially found 70 affected arm samples among
+   5,792 in the inner elbow region, including the far free arm at tick
+   508. Extended the tested span from 1.039–1.251 m to 0.985–1.303 m and
+   added a flexion-dependent skin offset along the separation direction.
+   The pivot and all hand vertices keep the grip transform. The four
+   720-tick WASM traces at 60 Hz now report zero crossing samples on
+   both arms of both athletes in match and compact. Checked the tightest
+   folds at ticks 508 and 452 with cloth in Chromium. To reproduce use
+   `?trace=508&scenario=centre&side=1&elbow=left&angle=80&cloth&materials`.
+   A tight bend still looks rounded. Next, check every simulation tick
+   and the cuff boundary.

@@ -144,15 +144,17 @@ export function body(
     function mirror(rings: Ring[]): Ring[] {
       return rings.map(([y, w, d, x = 0, z]) => [y, w, d, x * s, z])
     }
+    const tissue: SkinJoint = `${side}ForearmSkin`
     const bend: SkinJoint[] = [
-      lower,
+      tissue,
       `${side}ElbowLower`,
       `${side}Elbow`,
       `${side}ElbowUpper`,
       upper,
     ]
     const arm = (y: number): Weight => {
-      if (y < 1.04) return mix(wrist, lower, y, 0.885, 1.04)
+      if (y <= 0.932) return mix(wrist, lower, y, 0.885, 1.04)
+      if (y < 1.04) return mix(wrist, tissue, y, 0.885, 1.04)
       // Keep the bend wide enough to separate the flexor surfaces,
       // but complete it below the sleeve and above the wrist blend.
       const t = 4 * MathUtils.smoothstep(y, 1.024, 1.25)

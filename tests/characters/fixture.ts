@@ -96,7 +96,13 @@ if (trace === null && query.has('rig')) {
 if (trace !== null)
   Object.assign(
     state,
-    await replay(context, module, Number(trace), query.has('cloth')),
+    await replay(
+      context,
+      module,
+      Number(trace),
+      query.has('cloth'),
+      query.get('scenario') ?? 'opening',
+    ),
   )
 else for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
 scene.updateMatrixWorld(true)

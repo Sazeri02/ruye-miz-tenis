@@ -1,4 +1,4 @@
-import { Bone, Group, MathUtils, Skeleton } from 'three'
+import { Bone, Group, MathUtils, Skeleton, Vector3 } from 'three'
 
 export const sides = ['left', 'right'] as const
 type Side = (typeof sides)[number]
@@ -13,6 +13,7 @@ export type SkinJoint =
   | `${Side}Wrist`
   | `${Side}Deltoid`
   | `${Side}Elbow`
+  | `${Side}ForearmSkin`
   | `${Side}Elbow${'Upper' | 'Lower'}`
   | `knuckle${number}`
   | `middle${number}`
@@ -127,6 +128,15 @@ export function bindRig(root: Group) {
       support(bones[`${side}LowerArm`], `${side}ElbowLower`, 0.75),
     ),
   ]
+  const bend = new Vector3(),
+    axis = new Vector3()
+  const flexors = sides.map((side) => {
+    const joint = bones[`${side}LowerArm`]
+    const points = supports.filter((s) => s.arm === joint)
+    const forearm = support(joint, `${side}ForearmSkin`, 1)
+    supports.push(forearm)
+    return { joint, hand: bones[`${side}Hand`], points: [...points, forearm] }
+  })
   function supportJoints() {
     for (const { arm, helper, fraction } of supports) {
       helper.position.copy(arm.position)
@@ -137,6 +147,30 @@ export function bindRig(root: Group) {
         MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15),
       )
       helper.quaternion.identity().slerp(arm.quaternion, t)
+    }
+    // In a tight fold, the centre lines of the two limb segments pass
+    // closer than their combined radii. Offset only the soft tissue
+    // supports along the separating direction. The wrist and hand keep
+    // the unmodified IK transforms. Lengths are in metres.
+    for (const { joint, hand, points } of flexors) {
+      bend.copy(hand.position).normalize().applyQuaternion(joint.quaternion)
+      bend.add(axis.copy(joint.position).normalize())
+      // Half the difference between the two outgoing unit directions
+      // is the sine of half the opening angle, independent of axial twist.
+      const sep = 0.5 * bend.length()
+      const load = Math.min(
+        0.07,
+        Math.max(0, 0.082 - 0.132 * sep) +
+          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)),
+      )
+      if (load <= 0) continue
+      bend.normalize()
+      for (const { helper, fraction } of points) {
+        helper.position.addScaledVector(
+          bend,
+          load * MathUtils.smoothstep(fraction, 0, 1),
+        )
+      }
     }
   }
   root.updateMatrixWorld(true)

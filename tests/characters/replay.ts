@@ -1,3 +1,4 @@
+import { cases } from './cases'
 import { Matrix4, Vector3, type Object3D } from 'three'
 import type { Athlete, CharacterModule } from '../../src/characters'
 import {
@@ -54,6 +55,7 @@ export async function replay(
   characters: CharacterModule,
   tick: number,
   cloth = false,
+  scenario = 'opening',
 ) {
   const bridge = import.meta.glob<{ loadEngine: () => Promise<Engine> }>(
     '../../src/app/engine.ts',
@@ -77,7 +79,9 @@ export async function replay(
     active.push(fabric.createModule(ctx))
   }
   for (const part of active) part.resize?.(innerWidth, innerHeight, 1)
-  let state = engine.reset(0)
+  const choice = cases.find((c) => c.name === scenario)
+  if (!choice) throw Error('Unknown service replay')
+  let state = engine.reset(choice.seed)
   const handles = characters.athletes.map((_, i) =>
     ctx.scene.getObjectByName('Match paddle ' + i)!,
   )
@@ -90,11 +94,11 @@ export async function replay(
       const command = {
         moveX: 0,
         moveZ: 0,
-        aimX: 0,
-        aimZ: -0.5,
-        power: 0.7,
+        aimX: choice.x,
+        aimZ: choice.z,
+        power: choice.power,
         spin: 0.1,
-        swing: (i - 1) % 80 === 66,
+        swing: (i - 1) % 80 === 66 + choice.delay,
         serve: i === 1,
       }
       for (const part of active) part.input?.(command, state)
