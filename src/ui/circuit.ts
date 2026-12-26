@@ -33,6 +33,7 @@ interface Session {
   readonly phase: string
   readonly saveError: 'unavailable' | 'invalid' | 'conflict' | null
   readonly tour: Tour | null
+  checkHost?(): Promise<void>
   start(name: string): Promise<Appearance | null>
   resume(): Promise<Appearance | null>
   nextEvent(): Promise<Appearance | null>
@@ -77,6 +78,9 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         player: current.seeds.find(p => p.id === playerId)!,
         size: current.seeds.length,
       }
+    },
+    async check() {
+      if (!session.saveError) await session.checkHost?.()
     },
     retry() {
       session.retrySave()

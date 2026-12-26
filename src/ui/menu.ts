@@ -159,8 +159,28 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         ])
       }))
     } else {
-      buttons.push(button('Tournament', () => tournament()))
+      buttons.push(button('Tournament', verifyTables))
       if (season.participating) buttons.push(button('Start exhibition', exhibition))
+    }
+  }
+
+  async function verifyTables() {
+    if (!season) return
+    page = 'circuit'
+    const ticket = ++request
+    label(kicker, 'Tournament  /  Singles')
+    const status = element('p', '', 'Checking tournament availability on this device.')
+    status.setAttribute('role', 'status')
+    screen('Checking tables', status, [button('Cancel', back)])
+    try {
+      await season.check()
+      if (request === ticket) tournament()
+    } catch {
+      if (request !== ticket) return
+      screen('Tournament unavailable', element('p', '',
+        'The other tables could not start. Try again or return to the current match.'), [
+        button('Retry', verifyTables, 'tt-primary'), button('Back', back),
+      ])
     }
   }
 

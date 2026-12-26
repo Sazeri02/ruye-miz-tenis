@@ -22,6 +22,7 @@ with sync_playwright() as api:
         page.wait_for_selector('canvas[data-tick]')
         page.keyboard.press('Escape')
         click('Tournament')
+        page.locator('.tt-fixture').wait_for()
 
     open_draw()
     snap('intro')
@@ -73,6 +74,7 @@ with sync_playwright() as api:
         assert len(results) == 1 and len(results[0]) == 1, results
         print('First fixture', results[0][0])
         click('Tournament')
+        page.locator('.tt-fixture').wait_for()
         snap('recorded')
         assert page.locator('.tt-fixture b').all_text_contents() == scores
         page.evaluate("""() => {

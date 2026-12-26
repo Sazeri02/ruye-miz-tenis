@@ -18,6 +18,7 @@ with sync_playwright() as api:
         page.wait_for_selector('canvas[data-tick]')
         tap('Pause match')
         tap('Tournament')
+        page.locator('.tt-guide').wait_for()
 
     def snapshot(name):
         if os.getenv('CAPTURE'):

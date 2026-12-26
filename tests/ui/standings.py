@@ -20,6 +20,7 @@ with sync_playwright() as api:
         page.wait_for_selector('canvas[data-tick]')
         page.keyboard.press('Escape')
         click('Tournament')
+        page.locator('.tt-fixture').wait_for()
 
     def snap(name):
         if os.getenv('CAPTURE'):
@@ -57,6 +58,7 @@ with sync_playwright() as api:
     page.get_by_role('button', name='Resume', exact=True).wait_for()
     assert page.locator('canvas[data-paused=true]').count()
     click('Tournament')
+    page.locator('.tt-fixture').wait_for()
     snap('cancelled')
     print('After cancellation', page.locator('dialog').inner_text())
     assert not errors, errors

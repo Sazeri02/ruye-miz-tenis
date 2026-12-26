@@ -19,6 +19,7 @@ with sync_playwright() as api:
             page.screenshot(path=os.environ['CAPTURE'] + name + '.png')
 
     def choose(label):
+        page.get_by_role('button', name=label, exact=True).wait_for()
         assert page.locator(':focus').text_content() == label
         press('Enter')
 
