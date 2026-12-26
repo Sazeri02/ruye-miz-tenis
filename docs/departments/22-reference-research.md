@@ -66,3 +66,11 @@ of 30 timestamps and the time base. The H.264 stress file also agrees on
 640 × 360, 750/31 fps, 1/12800 s time base and 1.24 s duration. Unknown
 sample aspect is reported as null. Next, run the original source audit
 when accessible and validate court appearance statistics.
+
+## Court audit 01 · Stationary view retrieval
+
+A hard-cut detector cannot identify which views share a camera. Sampling 48 paired
+RGB probes per perimeter edge retrieved all 30 generated frames despite a background
+change. Masking the lower edge still left three supported sides. Horizontal shifts
+of −12, +12 and +26 px were rejected. Both court tests pass. Next, probe a false
+match with the same edges but a different playing surface.
