@@ -1,0 +1,65 @@
+import type { Side, StudioContext, StudioModule } from '../contracts'
+import { createBoard, element, label } from './board'
+import type { Pair, Score } from './score'
+import css from './hud.css?inline'
+
+export interface UIOptions {
+  names?: Pair<string>
+  bestOf?: number
+  target?: number
+}
+
+export function createModule(ctx: StudioContext, options: UIOptions = {}): StudioModule {
+  const names = options.names ?? ['Player 1', 'Player 2']
+  const hud = element('div', 'tt-hud')
+  const board = createBoard(names)
+  const flash = element('div', 'tt-flash')
+  flash.setAttribute('role', 'status')
+  flash.hidden = true
+  board.board.hidden = true
+  hud.append(element('style', '', css), board.board, flash)
+  ctx.root.append(hud)
+
+  let remaining = 0
+  let winner: Side | undefined
+  let previousTick = -1
+  const score: Score = {
+    points: [0, 0], games: [0, 0], server: 0,
+    bestOf: options.bestOf, target: options.target,
+  }
+
+  return {
+    event(event) {
+      if (event.kind === 'match') winner = event.side
+      if (event.kind !== 'let' && event.kind !== 'point' && event.kind !== 'game') return
+      remaining = event.kind === 'game' ? 2.4 : 1.4
+      label(flash, event.kind === 'let' ? 'Let · Serve again' :
+        (event.kind === 'point' ? 'Point' : 'Game') + ' · ' + names[event.side])
+      flash.hidden = false
+    },
+    frame(state, dt) {
+      if (state.tick < previousTick) remaining = 0
+      previousTick = state.tick
+      if (state.phase !== 'match') winner = undefined
+      else if (winner === undefined && state.games[0] !== state.games[1]) {
+        winner = state.games[0] > state.games[1] ? 0 : 1
+      }
+      score.points = state.score
+      score.games = state.games
+      score.server = state.server
+      score.winner = winner
+      board.update(score)
+      if (board.board.hidden) board.board.hidden = false
+      if (winner !== undefined) {
+        label(flash, names[winner] + ' wins')
+        if (flash.hidden) flash.hidden = false
+      } else {
+        remaining = state.phase === 'rally' ? 0 : Math.max(0, remaining - dt)
+        if (!remaining && !flash.hidden) flash.hidden = true
+      }
+    },
+    dispose() {
+      hud.remove()
+    },
+  }
+}
