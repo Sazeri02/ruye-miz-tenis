@@ -67,6 +67,8 @@ struct Components {
     std::uint32_t releaseTick{};
     Vec3 release{};
     InputCommand service{};
+    bool preparing{};
+    Vec3 stance{};
     PlayerState ready{};
     int pauseTicks{};
 #endif

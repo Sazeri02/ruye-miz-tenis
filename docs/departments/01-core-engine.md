@@ -400,3 +400,24 @@ passed. The largest separation was 1.222 mm (rounded up) at tick 415,
 below 20 mm. The QA Chromium contact probe at 640×360 measured less
 than 0.001 mm at tick 581. Next, verify a fresh integration tree after
 the director's review and measure serving from moved player positions.
+
+## Service cycle 1 — plant before tossing from a moving start
+
+At a7753ba, 61 of 144 neutral serves after footwork failed in a local
+integration checkout with cycle 20 peers. Eight never reached the blade.
+The ball could be released during a 4.14 m/s run. Latch a single serve
+edge and its aim. Ask biomechanics to track a nearby stance if the
+original release would be far from the table or the player is in motion.
+Issue the toss when the server is planted. Centre starts stay immediate.
+The automatic setup is an assist for the scripted service animation.
+The public packet remains v1. Local checkpoint version 4 adds the approach
+target and pending request.
+
+On the same 144 approaches all served, struck and landed two bounces.
+The maximum speed at release was zero, the longest approach 346 ticks
+(1.442 s). All 527 replay checks matched. QA passed eight view and grip
+checks and the QA input test observed a single service input after keyboard,
+emulated pad and disconnect handling. Browser Space served at 161 and a
+point followed at 685. Parity was exact over 2,400 frames, 25 events and
+two points. Next, address the 162 outward service faults when directional
+inputs are added to a 729-trial stance and spin grid.
