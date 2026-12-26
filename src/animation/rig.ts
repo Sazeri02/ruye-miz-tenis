@@ -60,6 +60,7 @@ export class PlayerRig {
   #serviceClear = 0
   #passed = 0
   #trailing = 0
+  #crossLoad = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -193,6 +194,7 @@ export class PlayerRig {
     this.#serviceClear = 0
     this.#passed = 0
     this.#trailing = 0
+    this.#crossLoad = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -292,14 +294,20 @@ export class PlayerRig {
     const short = Math.max(0, Math.min(1, (0.6 - depthGap) / 0.55))
     const space = acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
     const cross = action.stroke === 'serve' ? 0 : space
+    // The blade can cross the waistband in a few simulation ticks.
+    // Turn the shoulders promptly, but load the hips over a longer step.
+    const rate = cross > this.#crossLoad ? 8 : 6
+    const delta = cross - this.#crossLoad
+    this.#crossLoad += seek ? delta : Math.max(-rate * dt, Math.min(rate * dt, delta))
+    const support = this.#crossLoad
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * cross
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.09 * support
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * cross,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.144 * support,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
