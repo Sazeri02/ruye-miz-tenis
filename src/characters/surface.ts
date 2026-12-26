@@ -58,7 +58,9 @@ export class Surface {
     while (i < n || j < m) {
       const a = lower[i % n],
         b = upper[j % m]
-      if ((i + 1) * m <= (j + 1) * n) this.indices.push(a, lower[++i % n], b)
+      // Match angular midpoints to avoid long diagonals across the nape.
+      if ((2 * i + 1) * m <= (2 * j + 1) * n)
+        this.indices.push(a, lower[++i % n], b)
       else this.indices.push(a, upper[++j % m], b)
     }
   }
