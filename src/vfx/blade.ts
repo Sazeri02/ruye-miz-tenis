@@ -57,20 +57,26 @@ export function bladeClipper() {
   function reset() {
     last = now = -Infinity;
   }
-  function clip(interval: Vector2, ball: Motion, seconds: number, players?: Snapshot['players'], time = 0) {
+  function record(players?: Snapshot['players'], time = 0) {
     if (!players) return reset();
     const changed = now !== time;
     if (changed) {
       last = now;
       now = time;
     }
+    for (const side of [0, 1] as const) {
+      const { current, previous } = strokes[side];
+      if (changed) previous.copy(current);
+      current.copy(players[side].paddle);
+    }
+  }
+  function clip(interval: Vector2, ball: Motion, seconds: number, players?: Snapshot['players']) {
+    if (!players) return;
     const dt = now - last;
     const bound = .1 + seconds * .5 * (v.copy(ball.velocity).length() + 16);
     for (const side of [0, 1] as const) {
-      const { paddle, rotation } = players[side];
+      const { rotation } = players[side];
       const { current, previous, velocity } = strokes[side];
-      if (changed) previous.copy(current);
-      current.copy(paddle);
       p.copy(ball.position).sub(current);
       if (p.lengthSq() > bound * bound) continue;
       local.copy(rotation).normalize().conjugate();
@@ -89,5 +95,5 @@ export function bladeClipper() {
       }
     }
   }
-  return Object.assign(clip, { reset });
+  return { clip, reset, record };
 }

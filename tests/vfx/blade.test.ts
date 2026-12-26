@@ -1,6 +1,7 @@
 import { Quaternion, Vector2, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { bladeClipper } from '../../src/vfx/blade';
+import { createExposure } from '../../src/vfx/exposure';
 import { fixture } from './fixture';
 
 function sample(x: number, y: number, z: number, vz: number, angle = 0) {
@@ -11,7 +12,9 @@ function sample(x: number, y: number, z: number, vz: number, angle = 0) {
   const position = new Vector3(x, y, z).applyQuaternion(rotation).add(paddle);
   const velocity = new Vector3(0, 0, vz).applyQuaternion(rotation);
   const interval = new Vector2(-.5, .5);
-  bladeClipper()(interval, { position, velocity }, .001, state.players);
+  const clip = bladeClipper();
+  clip.record(state.players);
+  clip.clip(interval, { position, velocity }, .001, state.players);
   fx.dispose!();
   return interval;
 }
@@ -51,7 +54,8 @@ it('keeps short exposure consistent through closing strokes and resets', () => {
   function limit(z: number, time: number) {
     blade.z = z;
     const interval = new Vector2(-.5, .5);
-    clip(interval, ball, .001, state.players, time);
+    clip.record(state.players, time);
+    clip.clip(interval, ball, .001, state.players);
     return interval.y;
   }
   expect(limit(1.78, 0)).toBe(.5);
@@ -63,5 +67,25 @@ it('keeps short exposure consistent through closing strokes and resets', () => {
   expect(limit(1.80, .009)).toBe(.5);
   expect(limit(1.78, .010)).toBe(.5);
   expect(limit(1.80, 1)).toBe(.5);
+  fx.dispose!();
+});
+
+it('keeps the closing speed through a culled slow-motion sample', () => {
+  const { state, fx } = fixture();
+  const shutter = createExposure();
+  const blade = state.players[0].paddle;
+  const ball = { position: { x: 0, y: 1, z: 1.83 }, velocity: { x: 0, y: 0, z: -5 } };
+  const interval = shutter.mesh.material.uniforms.shutter.value as Vector2;
+  blade.z = 1.78;
+  shutter.update(ball, .15, undefined, 0, 0, state.players);
+  expect(shutter.mesh.visible).toBe(false);
+  blade.z = 1.8;
+  shutter.update(ball, 1, undefined, 0, .004, state.players);
+  expect(shutter.mesh.visible).toBe(true);
+  expect(interval.y).toBeCloseTo(.32);
+  shutter.reset();
+  shutter.update(ball, 1, undefined, 0, .004, state.players);
+  expect(interval.y).toBe(.5);
+  shutter.dispose();
   fx.dispose!();
 });

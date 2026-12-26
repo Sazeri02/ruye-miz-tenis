@@ -285,3 +285,7 @@ At an offset of 84 mm the centre misses the rubber face while the finite ball ca
 ## Cycle 3 · Closing motion
 
 Sampled 160 WASM serves with varied aim, power and spin on 956c56e, logging 416 paddle events. In an oblique Chromium insert from seed 137 at tick 621 the ball closed a 4.74 mm gap at 4.14 m/s while the blade travelled toward it at 4.71 m/s. A stationary surface allowed the entire 0.625 ms front shutter. Bound that side by the observed closing speed as well as the displayed surface, discarding stale, implausible and reset samples. The measured front duration fell to 0.535 ms. Variation on the blade side fell from 147 to 140 with the other side unchanged at 398. Reviewed seed 24 tick 401 as well, 527 to 517 and no change in the distal peak. Three unobstructed comparisons were unchanged. TypeScript and 28 VFX tests passed. Next check whether render cadence or slow motion loses this estimate on threshold crossings.
+
+## Cycle 4 · Speed ramps
+
+When the director ramped from 0.15× to normal speed the culled slow frames did not update blade positions. Seed 137 tick 621 went back to the full half shutter with a summed blade-side change of 147 instead of 140. Record paddle centres before rejecting low exposure. Reviewed the contact insert and compared the seven full-resolution Chromium captures against constant-rate controls. All seven now matched byte for byte. TypeScript and 30 VFX tests passed. Next check the 16-tick host catch-up interval on this same native sequence.

@@ -164,6 +164,9 @@ export function createExposure() {
   function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0, players?: Snapshot['players']) {
     mesh.visible = false;
     if (!ball || !(playbackRate > 0)) return reset();
+    // Keep blade motion across a speed ramp or a subpixel frame where
+    // the shutter mesh will be culled before fragment work is submitted.
+    clipBlades.record(players, time);
     const p = ball.position;
     const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
     mesh.position.set(p.x, p.y, p.z);
@@ -204,7 +207,7 @@ export function createExposure() {
     if (response.value < 0.005) return;
     const seconds = duration * (travel / distance) * screenLimit;
     clipShutter(interval, ball, seconds);
-    clipBlades(interval, ball, seconds, players, time);
+    clipBlades.clip(interval, ball, seconds, players);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }
