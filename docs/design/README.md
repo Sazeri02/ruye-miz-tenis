@@ -1,0 +1,282 @@
+# Reading the rally
+
+Use the exports from `src/design/index.ts`. Call `resolveSettings(saved, isPractice)`
+before a session. The default is advanced difficulty and right-handed play with review only
+between points. Live instruction is opt-in for practice. Pass the resolved difficulty
+to `opponentTuning` for opponent calibration targets. A host dispatching a separate
+CPU channel can pass `session.read().opponent.skill` as the third argument
+to the opponent module's `bind`. Use club, advanced or elite. Only the identifier
+is binding. Numeric values are design targets derived from the AI profile and
+do not reconfigure native physics. Difficulty never changes the ball,
+contact rules, score or the human player's input window. Avoid changing it mid-match.
+
+After a point, call `reviewOpportunity({ heightM, setupMs, marginM })` with contact
+height relative to the net, available preparation time and intended clearance to
+the nearest edge of the receiving half. Skip review when these measurements are missing.
+The result compares three actions.
+
+| Action | Reward | Cost | Coaching cue |
+| --- | --- | --- | --- |
+| Contain | Time to reset | Low pressure | Shorten the stroke and play through the middle. |
+| Drive | Take initiative | Needs balanced preparation | Meet the ball in front and leave room inside the line. |
+| Finish | Maximum pressure | Slowest recovery | Commit on a high ball when set and aim inside the corner. |
+
+Each shortfall from a tactic's targets contributes a bounded cost. Multiply the remaining
+margins together so a severe timing error cannot be offset by a generous target.
+Discount the pressure by that result, subtract a risk penalty and allow for recovery.
+The highest value is the suggested action. These are original coaching heuristics.
+They never determine whether a shot lands or change a player's inputs. The native engine
+retains authority over outcomes. Validate the coefficients in play before treating
+the model as representative of human decisions.
+
+## Session API
+
+The app registers `createModule(ctx)` once. A menu or coach can retrieve the same
+instance via `designFor(ctx.root)`. Call `configure(saved, drill)` at the start of a
+block and `configure(saved)` to return to a match. Use `read()` for a detached view
+of settings, opponent targets and practice status. No DOM, renderer or input ownership
+is required. The adapter listens to the ordinary studio event stream.
+
+A playable feed begins when a far serve or stroke bounces on the near half. Evaluate
+the first bounce after the near player's stroke. Use world coordinates in metres
+for the returned target. No visible target is necessary if guidance is off.
+Each block has ten chances. Depth needs seven hits in the deep central zone.
+Touch needs six first bounces within 68 cm of the net to start, then six within
+48 cm to confirm mastery. A missed confirmation returns to the wider target
+until mastery. The target stays fixed during a block. Switch needs five deep
+alternating corner hits, at least two per side and at least one pair of consecutive
+hits. Mirror the starting side for left-handed players. A switch miss still advances the target. These drills test placement only.
+
+## A practice session
+
+The `progress` in `read()` tracks best results and completion counts for the current
+difficulty. Two consecutive passes earn mastery. Missing a later target cannot erase
+a skill already shown. Changing difficulty brings up the separate records for that
+opponent level. Leaving a block early gives no credit. Records live in the arena
+session and confer no physical or scoring advantage.
+
+The block `review` recommends repeating the drill, moving to another one or testing
+the skills in a match (a null recommendation in a completed review). Use the cue
+after play stops. The largest failure category determines whether to work on
+recovery, safe contact or placement, with ties resolved in that order. Turning off
+guidance suppresses the review while retaining the result.
+
+## Match debrief
+
+With guidance enabled and practice inactive, `read().match` exposes results for the
+last 32 official points. Split by server only when the serve event was observed.
+Count missed or faulted returns only after a playable near-side bounce. Six points
+and six observed opportunities are the minimum for a drill recommendation.
+If three or more short feeds cause misses, they account for most misses and
+at least half of short feeds were missed, suggest touch first. Other frequent
+misses lead to depth work. Sustained exchanges lead to switching direction.
+Withhold a suggestion if none of these patterns is present.
+
+After a match event, suggest at most one difficulty step when at least 20 points
+have been recorded and a Wilson interval (z = 2.24) for the full match win share excludes
+50%. The interval is a heuristic for withholding weak suggestions. Match points
+can be correlated. Never apply a suggestion automatically or use it to manipulate
+the score. A new `configure` starts a fresh match sample.
+
+## Calibration playtest
+
+Run `npm test -- tests/design/playtest.test.ts --reporter=verbose`. A fixed seed generates
+2,048 best-of-five series per scenario with independent point outcomes, playing each
+game to 11 by two. The fixture sends 339,472 point events through the public adapter.
+It deliberately isolates advice from physics and opponent implementation.
+
+| Near-side point chance | Before, change at finish | Revised, change at finish | Expected |
+| --- | ---: | ---: | --- |
+| 25% | 1,782 | 1,934 | Over 80% lower, none higher |
+| 50% | 212 | 69 | Below 5% either way |
+| 75% | 1,798 | 1,949 | Over 80% higher, none lower |
+
+Keep the last 32 points for recent rally feedback. Only the full sample informs
+future difficulty, and the match event closes it. Recheck with real match traces
+for serve bias, rally length, learning effects and differences between controllers.
+
+## Placement diagnosis
+
+For a missed target, measure the larger of the bounce's lateral and depth gaps
+from the marked rectangle. Positive Z is short and positive X is right from
+the near player's view. At completion, return a direction and median distance
+in centimetres only with at least three examples in a strict majority of
+off-target landings. A tie gives no directional claim. Do not confuse missing
+the ball or hitting the net with a measured placement error.
+
+## Native placement sweep
+
+After integration of the six native departments, build this optional calibration
+from the repository root. Files below `build/` are local and disposable.
+
+```sh
+mkdir -p build/design
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/{engine,ball,paddle,biomech,ai,match}/src/*.cpp tests/design/native.cpp -o build/design/sweep
+build/design/sweep -0.5 > build/design/left
+build/design/sweep 0 > build/design/centre
+build/design/sweep 0.5 > build/design/right
+node tests/design/native.mjs build/design/left build/design/centre build/design/right
+```
+
+This samples one opening per reset, seed zero, stationary near player, power
+0.55 on serve and a single return command. Sweep nine aims, five spins, eleven
+powers and thirteen swing times. Count the first playable return through the
+public event hook. If the opponent or return timing changes, check pending
+outcomes before interpreting the results. This experiment compares targets
+under identical attempts. It does not estimate a human player's success rate.
+
+| Service aim X | Landed | Touch at 68 cm | Touch at 48 cm | Left target | Right target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| −0.5 | 1,267 | 212 | 24 | 255 | 443 |
+| 0 | 1,013 | 165 | 11 | 4 | 518 |
+| +0.5 | 516 | 59 | 14 | 296 | 4 |
+
+These were early results. Retesting with engine e7eff58 and AI b671ec5
+gave 617, 248 and zero left targets respectively. Aiming right on serve
+no longer produced a single legal return in this stationary sweep.
+
+Check the actual keyboard range with `node tests/design/strokes.mjs --openings`.
+Over four serve holds, five shots, three return aims and 31 trigger offsets,
+left, neutral and right serves produced 76, 98 and 51 left targets in 1,860
+trials each. The right targets numbered 102, 106 and 1. A total of 36 centre
+trials ended without a scored feed. Keep the switch drill's `openingCue`
+focused on recovering to play the next target. No prescribed serve direction.
+
+### Interpreting edge contacts and tempo
+
+A native table event supplies the ball centre. For confirmed edge contacts within
+one ball radius of the surface, use the closest point on the table to measure
+placement. Keep interior target lines exact. A floor or net event cannot award
+placement by itself.
+
+A short real-time sample at 25 frames/s showed apparent alternating stroke intervals
+of about 0.4–0.7 seconds, with occlusion and a 40 ms frame interval. Use this as
+context only. Across the three sweeps 14,547 first opposing paddle pairs after the
+serve ranged from 111 to 132 ticks (0.4625–0.55 s). Their narrow distribution is
+expected for a fixed opening and restricted timing sweep. Avoid assuming all rallies
+share that cadence. Neither timing limits nor contact outcomes are changed by design.
+
+## Integrated browser check
+
+After integrating the app, native teams and controls, run `npm run release` and
+`npm run dev`. With Python Playwright and Chromium installed, run
+`python3 tests/design/browser.py` against the Vite development server. Override
+`--url` or `--chromium` if needed. Space must serve through the ordinary root
+page. The check also instantiates an isolated WASM engine in that page. Two
+resets must each report one fresh point. The uncommanded return can miss or
+strike an idle blade. After a reset, a successful swing must leave only the latest
+attempt. Compare both results with the actual paddle and table events. The swing
+at tick 399 is a calibration fixture for the revisions in the department log.
+Recheck the native sweep if physics or controls change.
+
+When the event clock rewinds, discard in-flight reviews and the active block
+but keep completed progression. A serve after a completed match starts a new
+sample even on a continuous clock. Use `configure` explicitly at menu transitions.
+
+## Contact review and keyboard calibration
+
+For depth and switch practice, `lastOpportunity` evaluates the latest resolved
+return. Use it between points. It needs a far and near paddle contact in order.
+The measured interval is an upper bound on available preparation. The suggested
+action assumes aim at the requested zone centre. Neither the actual aim nor the
+player's recovery can be inferred from the v1 event alone. Give no such advice
+for touch, a missed ball or a serve with no observed paddle contact.
+
+After an integrated release run `node tests/design/strokes.mjs`. This evaluates
+controls commands through the WASM bridge on a fixed opening with a tap serve.
+Offset each trigger by 65–155 ticks after the opponent hit at three-tick
+increments. Test four hold durations and three lateral aims. These are synthetic
+keyboard states with no footwork. Recheck after movement or strike tuning.
+
+| Stroke | Landed out of 372 | Deep central targets |
+| --- | ---: | ---: |
+| Block | 53 | 15 |
+| Drive | 53 | 32 |
+| Loop | 1 | 0 |
+| Loop with reduced spin | 44 | 26 |
+| Push | 54 | 21 |
+| Smash | 49 | 26 |
+
+In the first engine revision tested, reducing loop spin with the existing backspin trim
+restored a usable return. Investigate across more incoming heights before
+changing any default. Controls and engine own the stroke bindings and response.
+
+## Moving a training record between arenas
+
+Call `exportProgress()` for a compact versioned JSON string containing completed
+practice cards only. At session setup, `restoreProgress(text)` replaces these
+records as one operation and enters a fresh match. On invalid data it returns
+false and leaves the current session unchanged. Neither live rallies, partial
+blocks, scores nor external player identifiers are included. The host owns storage.
+
+## Displaying coaching prompts
+
+Call `session.coaching()` for a displayable cue. A null result means hide the
+prompt. Use `read()` for menus and detailed statistics. Only opt-in practice
+guidance provides target geometry during the rally. Only show the serve
+suggestion when the local player is ready to serve. A review waits until the
+rally ends, even if the tenth attempt resolved earlier. Quiet mode hides every
+prompt and still records the practice result.
+
+## Reading the incoming spin
+
+`measureReceive(event, state)` uses the post-tick ball velocity and spin on the
+near bounce. Project angular velocity onto the horizontal axis perpendicular to
+the path. If horizontal travel is (vx, vz), that axis is (vz, 0, −vx) divided
+by horizontal speed. A positive component denotes topspin. The vertical component
+describes sidespin. Ignore rotation about the direction of horizontal travel.
+Multiply each component by ball radius and divide by 3D speed to compare rotation
+with translation.
+
+`practice.lastReceive` is available after the return resolves, including a miss.
+A missing or mismatched snapshot produces no reading. A same-tick blade response
+can overwrite the bounce state, so exclude it from analysis without discarding
+the official outcome. Only `practice.receiveSplits` after a full block groups
+measured attempts, stroke faults, landings and targets. Counts need not sum
+to ten if samples were missing.
+
+The strongest absolute ratio below 0.15 means light spin. A second component
+at least 70% as large means mixed spin. Otherwise use the dominant component.
+These are coaching categories. They have no effect on contact, ball flight or
+scoring. When faults dominate a failed block, suggest a spin adjustment only
+on a repeated pattern in a single clear group. No cue comes from whiffs alone.
+
+After integration run `node tests/design/strokes.mjs --vary-serve` to compare
+the same loop with and without a spin reduction. Repeat 60 attempts per setting
+at each of seven serve holds from 0 to 360 ms. The initial sweep found 32/420
+landings with the normal loop and 104/420 with reduced spin. All seven openings
+improved. They share a seed, return direction and stationary starting stance.
+An integrated retest with engine e7eff58, AI b671ec5 and main cf14115 found
+85/420 landings under **both** settings. The opening-specific advantage did
+not persist. Compare the compact block with the player's current return in
+practice. Avoid prescribing a spin change based on this benchmark.
+
+## Testing depth control
+
+After an integrated release, run `node tests/design/strokes.mjs --depth`.
+Pair all five strokes at offsets 82–112 ticks by three, four holds and three
+lateral aims. Change only the depth input. For engine e7eff58 and AI b671ec5
+the short, neutral and deep controls landed 211, 200 and 192 of 660 attempts.
+They hit the depth target 145, 153 and 153 times. Among 133 sets with three
+legal landings, 129 deep returns went farther than the short return. The median
+paired gain was 32.51 cm. Require at least 50 complete sets, 80% positive
+comparisons and a median gain over 10 cm before relying on the direction cue.
+
+After repeated short or deep misses, try one depth adjustment at the same
+stroke effort. This tests a direction without promising a target hit. The
+landing rates include all timings. Matched distances omit failed returns.
+
+### Contact before the bounce
+
+A pre-bounce contact gives no placement attempt. When the near blade meets
+the incoming ball clearly over the table, immediately followed by a lost
+point on the same tick, `practice.earlyContacts` increments. The between-point
+prompt reminds the player to wait for the bounce. No timing inference follows
+a win, delay or contact within one ball radius of the edges. Use the outcome
+from the engine for scoring. The advisor does not judge obstruction.
+
+In the 5,580 keyboard trials, 33 of the 36 unscored feeds met these criteria.
+All other unscored contacts had Z from 1.351 to 1.355 m, within the end-line
+uncertainty region. `--openings` labels those three as pending. The benchmark
+stops on the first resolved attempt to avoid assigning a later contact review
+to an earlier landing.

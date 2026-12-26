@@ -1,0 +1,118 @@
+import { createReceiveSummary, type ReceiveReading } from './reception'
+import { createPlacementReview } from './placement'
+import { createReturnObserver, shortZoneM } from './return'
+import { TABLE, type Snapshot, type StudioEvent } from '../contracts'
+import { reviewOpportunity, type DesignSettings, type Tactic } from './balance'
+
+export const drills = ['depth', 'touch', 'switch'] as const
+export type Drill = (typeof drills)[number]
+export type Challenge = 'build' | 'confirm'
+export type Result = 'target' | 'outside' | 'miss' | 'fault'
+export interface Target {
+  /** World X and Z limits of a rectangle on the far half, in metres. */
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+const end = TABLE.length / 2
+const side = TABLE.width / 2
+const plans = {
+  depth: { title: 'Hold the baseline', cue: 'Send the return deep through the middle.', goal: 7 },
+  touch: { title: 'Take off the pace', cue: 'Land the first bounce close to the net.', goal: 6 },
+  switch: { title: 'Change direction', cue: 'Alternate deep corners. Recover to the centre.', goal: 5 },
+} as const
+export const blockSize = 10
+export function practiceGoal(drill: Drill) { return plans[drill].goal }
+
+export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness'], challenge: Challenge = 'build'): Target {
+  switch (drill) {
+    case 'depth': return { minX: -0.52, maxX: 0.52, minZ: -end, maxZ: -0.81 }
+    case 'touch': return { minX: -side, maxX: side, minZ: challenge === 'confirm' ? -shortZoneM : -0.68, maxZ: 0 }
+    case 'switch': {
+      const right = (attempt % 2 === 0) === (hand === 'right')
+      return { minX: right ? 0.19 : -side, maxX: right ? side : -0.19, minZ: -end, maxZ: -0.72 }
+    }
+  }
+}
+
+export function insideTarget(target: Target, x: number, z: number) {
+  return x >= target.minX && x <= target.maxX && z >= target.minZ && z <= target.maxZ
+}
+
+/** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
+export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
+  const results: Result[] = []
+  let earlyContacts = 0
+  let earlyCue: string | null = null
+  let lastReceive: ReceiveReading | null = null
+  let lastOpportunity: {
+    exchangeMs: number, heightM: number, targetMarginM: number, recommended: Tactic
+  } | null = null
+  const observer = createReturnObserver()
+  const placement = createPlacementReview()
+  const received = createReceiveSummary()
+  const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
+  const target = () => practiceTarget(drill, results.length, hand, challenge)
+
+  function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
+    if (results.length >= blockSize) return
+    const outcome = observer.observe(event, state)
+    if (event.kind === 'serve' || event.kind === 'paddle' || event.kind === 'let') earlyCue = null
+    if (observer.earlyLoss()) {
+      earlyContacts++
+      earlyCue = 'Wait for the bounce on your side before meeting the ball.'
+    }
+    if (!outcome) return
+    lastReceive = outcome.reading
+    const zone = target()
+    lastOpportunity = null
+    // Touch has a prescribed soft stroke. For the other drills compare options
+    // using the time between strokes and the centre of the requested zone.
+    if (outcome.contact && drill !== 'touch') {
+      const x = (zone.minX + zone.maxX) / 2
+      const depth = -(zone.minZ + zone.maxZ) / 2
+      const marginM = Math.min(side - Math.abs(x), depth, end - depth)
+      const { exchangeMs, heightM } = outcome.contact
+      const { recommended } = reviewOpportunity({ setupMs: exchangeMs, heightM, marginM })
+      lastOpportunity = { exchangeMs, heightM, targetMarginM: marginM, recommended }
+    }
+    const result = outcome.kind === 'landed'
+      ? insideTarget(zone, outcome.x, outcome.z) ? 'target' : 'outside'
+      : outcome.kind
+    if (outcome.kind === 'landed' && result === 'outside') {
+      placement.outside(zone, outcome.x, outcome.z)
+    }
+    if (result === 'target' && drill === 'switch') {
+      corners[zone.minX > 0 ? 'right' : 'left']++
+      if (results.at(-1) === 'target') corners.changes++
+    }
+    if (lastReceive) received.record(lastReceive, result)
+    results.push(result)
+    return result
+  }
+
+  function read() {
+    const hits = results.filter(x => x === 'target').length
+    const complete = results.length === blockSize
+    const plan = plans[drill]
+    const alternated = Math.min(corners.left, corners.right) >= corners.minimumEach && corners.changes > 0
+    const needsSwitch = drill === 'switch' && !alternated
+    const next = complete ? null : target()
+    const openingCue = drill === 'switch' && next
+      ? `Recover after serving. Aim your next stroke into the ${next.minX > 0 ? 'right' : 'left'} corner.`
+      : null
+    return {
+      drill, ...plan, stage: observer.stage(), results: results.slice(), hits, blockSize,
+      complete, passed: complete && hits >= plan.goal && !needsSwitch,
+      corners: drill === 'switch' ? { ...corners } : null,
+      needsSwitch, placement: complete ? placement.read() : null,
+      target: next, challenge, openingCue, earlyContacts, earlyCue,
+      receiveSplits: complete ? received.read() : null,
+      lastReceive: lastReceive && { ...lastReceive },
+      lastOpportunity: lastOpportunity && { ...lastOpportunity },
+    }
+  }
+  return { observe, read }
+}

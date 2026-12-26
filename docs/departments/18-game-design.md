@@ -1,0 +1,297 @@
+# 18 · Game design
+
+Use `npm test -- tests/design` and `npm run build` after npm ci. Tests exercise the public
+`src/design/index.ts` entry point. The department does not change physics, score or bindings.
+
+## 1 · Establish tradeoffs
+
+A single best stroke would make positioning irrelevant. The shot review now contrasts pressure
+with preparation, height, placement margin and time to recover. Four independent AI presets
+and sanitized settings keep difficulty separate from live guidance.
+
+Four tests passed against the initial repository at bf60b5b. A synthetic grid of 14,858
+opportunities selected contain 10,015 times, drive 3,962 and finish 881. Each exceeded
+the 500-case minimum. Added preparation never raised risk. This grid includes impossible
+or desperate contacts and does not estimate real shot frequency. The baseline had no game
+entry point yet. Next, score bounded practice blocks against engine-reported outcomes.
+
+## 2 · Make the module usable through the studio contract
+
+The first revision (e22478a) lacked the new entry hook. Aligned to 103eb86,
+moved tests to Vitest, and attached a three-drill observer to studio events.
+Ten playable feeds close each block. A let cancels the feed, a net clip stays live,
+and a double bounce counts once. A left-handed player starts on the mirrored corner.
+
+All 11 Vitest tests and the production build passed. A Chromium check on the Vite
+root page dynamically imported the module, used its real DOM root and delivered
+30 scripted on-target returns. Each drill scored 10/10. No page errors. The app
+itself still only shows the startup banner, so this is an adapter check, not a
+live engine run. Next, close the gap between a block result and a coaching plan.
+
+## 3 · Reward repeatable skill
+
+At 915365f a single ten-ball result disappeared at the next block. Added separate
+records per drill and difficulty, two-pass mastery and error-specific reviews.
+All 14 tests, production build and the 30-return Chromium adapter check passed.
+A 7/6/8/7/3 depth sequence promoted only on the fourth block and kept its
+8/10 best after a setback. Six consecutive perfect blocks recommended match play.
+Dropping a nine-attempt block awarded zero completions. Next, measure performance
+under match pressure without intervening during the point.
+
+## 4 · Measure match performance
+
+At 0025758 match events had no review path. Added a bounded 32-point window,
+server splits, evidence-based drill selection and a guarded next-level suggestion.
+A test initially counted one missed return on a feed with no table bounce. Sharing
+the practice return observer fixed that result to zero. A 14/20 sample suggested
+no change and 20/20 suggested one step. A 100-point trace retained only the final
+32. All 19 tests, build and three-drill browser fixture passed. Next, quantify
+false recommendations from repeated sampling and refine advice timing.
+
+## 5 · Validate recommendation stability
+
+At 1dda20a the rolling window suggested a level change during 732 of 2,048 balanced
+series and at the finish of 212 (10.35%). Wait for the native match event, use
+all points and widen the uncertainty band. Across 6,144 seeded best-of-five
+series the mid-match count dropped to zero. End-of-match false suggestions
+fell to 69/2,048 (3.37%). The two skewed samples detected 1,934/2,048 and
+1,949/2,048 mismatches, both above 80%, with zero reversed suggestions.
+22 tests, production build and Chromium adapter checks passed. See docs/design
+for the reproduction command. Next, test drill criteria for unintended shortcuts.
+
+## 6 · Require an actual change of direction
+
+At b794303 aiming at a single corner for every attempt passed the switch drill.
+Reproduced the false pass, then required two hits per corner and a consecutive
+pair on opposite sides. Kept the five-hit goal and added a corrective cue.
+Across all 1,024 binary result patterns per hand, passing patterns fell from
+638 to 574. Neither fixed corner passed for either hand. All 24 tests, build
+and 30-return Chromium check passed. The studio app does not yet load modules.
+Next, validate the hook with the native event path as integration becomes available.
+
+## 7 · Match the opponent interface
+
+The CPU adapter at 3bd7d2a recognized only one of four initial difficulty names.
+An isolated test invoked its actual TypeScript bind method and captured reset
+arguments with a test double. After aligning the choices to club, advanced
+(default) and elite, all three yielded the expected IDs 0, 1 and 2. No sibling
+source is included in this change. All 25 tests, build and Chromium fixture
+passed. The host must still connect the CPU dispatcher. Next, inspect practice
+difficulty and feedback using less regular placement traces.
+
+## 8 · Diagnose consistent placement errors
+
+At 81fe26b every misplaced return got the same cue. Five new traces initially
+failed. Added dominant-axis gap measurement, a strict-majority check and a median
+for resistance to outliers. Synthetic blocks recovered short, left, right and
+deep offsets of 20, 10, 20 and 25 cm respectively. A left/right tie returned
+no diagnosis. All 30 tests, production build and Chromium checks passed, including
+a 23 cm short block. Next, assess short-feed versus deep-feed recommendations.
+
+## 9 · Select a drill from observed feeds
+
+At f028626 six missed short serves suggested depth, and six clean one-shot wins
+suggested touch. Three regression tests failed. Capture the first near-side
+bounce depth for each feed, require repeated short-feed misses before suggesting
+touch and suppress advice with insufficient evidence. The revised traces returned
+touch and no suggestion respectively. A third trace counted all 18 short feeds
+without a miss and suggested switching. All 33 tests, build and browser fixture
+passed. Next, replay a native trace to check observer assumptions.
+
+## 10 · Validate against real native trajectories
+
+Combined read-only native sources in an isolated fixture. Tested engine cb1ad35,
+ball c132d71, paddle e0a4351, biomechanics b5911dd, AI 4252015, match c0eea4b
+and contracts f2385f6. No sibling code is committed here. In 19,305 rallies
+2,796 first returns landed. Only 49 reached the 48 cm touch zone. The new
+68 cm opening block admits 435 while keeping 48 cm for confirmation.
+Centre serves produced four left targets, rightward serves 293. Offer serve
+setup cues and keep the same physical target. No pending returns at 800 ticks.
+The neutral rerun matched byte for byte. All 35 tests, build and browser fixture
+passed. Next, evaluate the gap between landing on an edge and the reported
+ball centre, using table events rather than inferring legality.
+
+## 11 · Edge contact and exchange tempo
+
+At d8cf039 confirmed edge contacts 3 mm beyond an end line scored outside.
+Project verified ball centres onto the physical surface within one radius.
+The sweep recovered six depth hits, one touch hit, and eighteen corner hits
+across both corner projections. No new landings and no interior margins changed.
+Added an exchange interval report. 14,547 first opposing contact pairs were
+111–132 ticks apart, consistent with the approximate 0.4–0.7 s observed sample.
+36 tests and build passed. In an isolated release build of the cycle 10 native
+peers, architecture f2385f6, controls 4b18032 and design, Chromium at 1280×720
+and 390×844 used Space to serve. Both registered one actual WASM point and one
+miss in the app's design session with no page errors. Physical gamepad feel remains
+unverified. Next, exercise the same entry after a real reset and successful swing.
+
+## 12 · Reset session evidence without losing mastery
+
+At 4235b97 a completed match ignored subsequent points and an abandoned return
+became a false miss after a restart. Three new tests failed. Reset the working
+sample on event-clock rewind or the first new serve after match end. Retain
+settings and earned skills. All 39 tests and both standalone and integrated
+builds passed. The integrated bundle has a Vite chunk-size warning at 503 kB.
+The new Python browser fixture passed on both cycle 11 viewports. It registered
+the Space serve, then two independent one-point resets. An isolated WASM swing
+at tick 399 contacted at 425 and landed on target at 530. No old miss carried
+over. Next, verify whether each keyboard stroke has a usable timing window.
+
+## 13 · Tie tactical review to real contact evidence
+
+At f3fcff8 the opportunity calculator still required a caller to supply all
+measurements. Four new tests failed. Connect it to observed paddle pairs and
+requested target geometry, omitting advice when either contact is missing.
+43 tests, build, native replay and both integrated browser sizes passed.
+The new controls-to-WASM fixture completed all 2,232 attempts on the cycle 11
+peers. For this low opening, loop landings improved from 1/372 to 44/372 with
+the existing spin trim. This is a tuning lead, not a global controls change.
+Next, validate fresh-session behaviour against the newer pause and restart hooks.
+
+## 14 · Clear the menu restart before the next serve
+
+With architecture 09a1d75, controls a4facae, UI 7c222e5, engine 6c8228f and
+the other cycle 10 native peers, a real menu restart retained one stale point
+at tick 64. Check the frame clock as well as event ticks. Both viewports now
+keep the point during pause and clear it when the new match loads. The browser
+fixture supports `--menu`. 44 tests passed. Standalone and isolated integrated
+builds passed, with a 523 kB Vite bundle warning in the latter. The 2,232-stroke
+calibration reproduced the prior loop result on the updated peers. Next, check
+whether settings and results survive a full arena replacement.
+
+## 15 · Transfer earned progress between arenas
+
+At deaf2e0 arena replacement lost earned skills. Add a versioned record of
+completed cards and validate it fully before restoring. No external persistence
+is assumed. All 46 tests and production build passed. On the cycle 14 browser
+fixture, 20 separately reset WASM returns replayed on a continuous event clock
+produced two perfect depth blocks. A new arena restored mastery from 126 bytes
+with no active block. Invalid records left existing data unchanged. Next, check
+old and malformed records against all difficulty and skill combinations.
+
+## 16 · Reject impossible restored records
+
+At f4256f2 field validation accepted 58 impossible histories out of 1,320
+candidate combinations. Enumerate all reachable summary states for the first
+five blocks per drill. Reject impossible single-block histories and mastery
+streaks missing the required prior pair. All 1,320 classifications now agree
+with the event model. Nine skill cards round-trip across three difficulties.
+48 tests, production build and the 20-return WASM transfer passed. Next, check
+whether menu guidance can be read independently of the active rally.
+
+## 17 · Separate live cues from menus
+
+At 463c16f a UI consumer had to infer when it was safe to show the data from
+read(). Added a phase-aware coaching() selector. All 52 tests and both builds
+passed. Chromium measured nine combinations of ready, rally and point across
+three guidance modes in the integrated app. Only live practice returned target
+geometry. Between-points guidance suppressed the rally cue. Quiet mode returned
+zero cues. These are API checks. The menu still needs a practice selector from
+the UI host. Next, evaluate practice pressure and input consistency under more
+than one return pattern.
+
+## Receive analysis 1 · Follow the incoming flight direction
+
+The earlier design captured depth and contact time but could not compare spin
+across diagonal feeds. Added a post-bounce snapshot reader. A sweep of 355
+angle and spin pairs recovered the component perpendicular to horizontal
+flight and ignored rotation about the travel direction. An integrated WASM
+trial repeated seven serve durations across 2,100 attempts on the cycle 14
+peers. All 2,100 yielded measurements, with 107.09–116.83 rad/s topspin
+and 5.02–5.11 m/s speed. These are seven openings, not independent feeds.
+54 tests and production build passed. Next, associate a single reading with each
+return and reject stale snapshot data.
+
+## Receive analysis 2 · Attribute one reading per attempt
+
+Associate the first near-side bounce with the resolved return. Ignore the
+local service bounce, incomplete attempts, lets and missing snapshots. A
+second near bounce cannot replace the first. New tests verified retained
+110 rad/s against a later −90 rad/s reading and no carry-over after a let.
+All 56 tests and build passed. The 2,232-attempt integrated keyboard sweep
+produced a final receive reading for every trial with unchanged outcomes.
+Next, present a concise post-block breakdown without projecting spin during play.
+
+## Receive analysis 3 · Distinguish a miss from imprecise placement
+
+Last-attempt readings could not explain patterns across the block. Added a
+post-block split by measured rotation relative to speed. Count attempts,
+landed returns and targets separately. A ten-ball fixture with one missing
+snapshot reported five topspin and four backspin attempts. A Chromium WASM
+replay correctly ignored all mismatched event timestamps. On a consistent
+clock it reported ten measured topspin feeds and ten targets. All 58 tests
+and build passed. Next, test whether realistic openings support useful advice
+without drawing conclusions from one or two samples.
+
+## Receive analysis 4 · Require repeated faults before giving spin advice
+
+Generic fault feedback ignored repeated spin patterns. Issue a targeted cue
+only if the block failed, faults dominate the error breakdown and one clear
+spin family has at least four measured attempts, at least three faults, at
+least 50% faults and a strict majority of all stroke faults. Whiffs, ties and
+sparse samples suppress it. A Chromium WASM ten-fault block returned the
+topspin cue. With seven serve durations, normal loop landings totalled 32/420
+and reduced spin 104/420. Each of the seven setups improved. This supports an
+optional cue on these feeds rather than a physics change. Run
+`node tests/design/strokes.mjs --vary-serve` after integration. 60 tests and
+build passed. Next, audit whether mixed axes and same-tick events leak advice.
+
+## Receive analysis 5 · Keep ambiguous spin out of coaching
+
+Two tests exposed a same-tick bounce and paddle response counted as a clean
+spin reading, and non-finite ratios from extreme input. Suppress ambiguous
+readings without changing the target result. Ten mixed-axis faults gave no
+single-axis cue. 63 tests, build and Chromium WASM checks passed. Ten actual
+topspin faults produced the expected cue and ten target hits retained mastery.
+Next, verify compatibility with the newly integrated departments on main.
+
+## Receive analysis 6 · Recheck against a changed engine
+
+Rebuilt a temporary integration from cf14115 plus engine e7eff58, AI b671ec5,
+animation f1040a0, lighting 0c6defe, arena 9667abd, characters ea60df3,
+cloth eecdf19, broadcast 2d26989 and performance 8e5ff51. The previous loop
+advantage vanished. Both spin settings landed 85/420 across seven setups.
+Changed the cue to ask players to compare a compact block with their usual
+return. No forced spin adjustment. Browser probes now compare the measured
+outcome with the actual contact sequence. A static paddle fault and an
+off-target legal return replaced the previous miss and target. The first
+30-second smoke timed out under software WebGL. With a 90-second point
+budget, Chromium passed keyboard serve, pause, menu restart and both WASM
+replays at 1280×720 and 390×844. Wide software rendering sometimes exceeded
+1.4 seconds per frame. This does not verify hardware frame rates.
+All 63 design tests and 218 tests in the full integration passed. Vite flagged
+the 717 kB bundle. Next, compare paired depth-control outcomes across strokes.
+
+## Placement update 1 · Isolate aim from power
+
+Generic advice to carry or soften the return left players guessing which input
+to change. Added a controlled WASM comparison and a cue to test depth aim while
+holding the swing steady. Among 660 matched inputs, 133 landed at all three
+depths. Deep beat short for distance in 129 sets with a 32.51 cm median gain.
+Short landed more often overall (211 vs 192). No guarantee of a legal return.
+63 design and 218 integration tests passed plus build and 4,212 keyboard
+trials. Next, correct the switch serve hint after retesting opening angles.
+
+## Placement update 2 · Keep serve instruction independent of return angles
+
+The old recommendation to serve right for the left target went from 296 hits
+to zero in 6,435 trials at X = 0.5. On the keyboard at X = 0.88, only 51 of
+1,860 setups hit the left target against 98 with a neutral serve. Removed the
+fixed direction and named the recovery target instead. Both mirrored cues are
+tested. 63 standalone and 218 integration tests passed plus both builds.
+Among 5,580 keyboard trials, 36 ended without a scored attempt. One trace
+showed a near blade contact at tick 383 before the first bounce, then an
+immediate point loss. Next, distinguish these interruptions from a timeout.
+
+## Placement update 3 · Identify losses before the bounce
+
+Of 36 unscored points on the long neutral serve, 33 ended with a near blade
+over the table before the bounce and an immediate official point for the
+opponent. Added a between-point cue without charging a placement attempt.
+Three blade positions inside the end-line uncertainty region (1.351 to
+1.355 m from net) received no cue. Resolved attempts now stop the keyboard
+benchmark before a later stroke can replace the first review. Verified with
+9,792 WASM trials, 68 design and 223 integrated tests and both builds.
+Software WebGL timed out clicking Restart after the point was measured.
+Changed the menu check to keyboard navigation with explicit focus checks.
+Next, verify that path and measure advice on complete native matches.

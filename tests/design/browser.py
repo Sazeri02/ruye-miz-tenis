@@ -1,0 +1,113 @@
+"""Optional integrated Vite smoke. Requires Playwright and browser binaries."""
+
+import argparse
+
+from playwright.sync_api import sync_playwright
+
+
+def check(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(url)
+    page.wait_for_function("Number(document.querySelector('canvas')?.dataset.tick) > 10")
+    page.evaluate("""
+      async () => {
+        const modules = performance.getEntriesByType('resource')
+        const design = modules.find(r => r.name.includes('/src/design/index.ts'))
+        const { designFor } = await import(design.name)
+        window.sessionUnderTest = designFor(document.querySelector('#app'))
+        if (!window.sessionUnderTest) throw Error('Design session missing')
+      }
+    """)
+    page.keyboard.press("Space")
+    page.wait_for_function("sessionUnderTest.read().match.played > 0", timeout=90000)
+    match = page.evaluate("sessionUnderTest.read().match")
+    assert match["played"] == 1 and match["serving"]["played"] == 1, match
+    assert not errors, errors
+    print(page.viewport_size, match)
+
+
+def restart_from_menu(page):
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('canvas').dataset.paused === 'true'")
+    assert page.evaluate("sessionUnderTest.read().match.played") == 1
+    # Wrap to the final option from Resume and again from Keep playing.
+    for expected in ["Resume", "Keep playing"]:
+        assert page.evaluate("document.activeElement.textContent") == expected
+        page.keyboard.press("ArrowUp")
+        assert page.evaluate("document.activeElement.textContent") == "Restart match"
+        page.keyboard.press("Enter")
+    page.wait_for_function("Number(document.querySelector('canvas').dataset.tick) < 300")
+    assert page.evaluate("sessionUnderTest.read().match.played") == 0
+
+
+def replay(page):
+    # Spin up a second engine instance without interrupting the app's live match.
+    data = page.evaluate("""
+      async () => {
+        const modules = performance.getEntriesByType('resource')
+        const design = modules.find(r => r.name.includes('/src/design/index.ts'))
+        const { createModule } = await import(design.name)
+        const { loadEngine } = await import('/src/app/engine.ts')
+        const engine = await loadEngine()
+        const session = createModule({ root: document.createElement('div') })
+        function run(swing) {
+          engine.reset(0)
+          let received = false
+          let contact = false
+          let expected = null
+          for (let tick = 1; tick <= 800; tick++) {
+            const strike = tick === swing
+            const next = engine.step({
+              serve: tick === 1, swing: strike, power: strike ? 0.1 : 0.55,
+              spin: strike ? -1 : 0, aimX: strike ? -1 : 0, aimZ: 0, moveX: 0, moveZ: 0,
+            })
+            for (const event of next.events) {
+              session.event(event, next.state)
+              if (event.kind === 'paddle' && event.side === 1) received = true
+              if (!received || expected !== null) continue
+              if (event.kind === 'paddle' && event.side === 0) contact = true
+              if (contact && event.kind === 'table') {
+                const { x, z } = event.position
+                expected = z > 0 ? 'fault' : z <= -0.81 && Math.abs(x) <= 0.52 ? 'target' : 'outside'
+              }
+              if (event.kind === 'point' && expected === null) expected = contact ? 'fault' : 'miss'
+            }
+            if (next.state.phase === 'point') break
+          }
+          return { ...session.read(), expected }
+        }
+        const matches = [run(-1).match.played, run(-1).match.played]
+        session.configure({ guidance: 'practice' }, 'depth')
+        const attempts = [run(-1), run(399)]
+        const blocks = attempts.map(run => run.practice.results)
+        const expected = attempts.map(run => [run.expected])
+        session.dispose()
+        return { matches, blocks, expected }
+      }
+    """)
+    print(data)
+    assert data["matches"] == [1, 1], data
+    assert data["blocks"] == data["expected"], data
+    assert data["blocks"][0][0] in ("miss", "fault"), data
+    assert data["blocks"][1][0] in ("target", "outside"), data
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--url", default="http://127.0.0.1:5173/")
+    parser.add_argument("--chromium")
+    parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
+    args = parser.parse_args()
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(
+            executable_path=args.chromium, args=["--enable-unsafe-swiftshader"]
+        )
+        for width, height in [(1280, 720), (390, 844)]:
+            tab = browser.new_page(viewport={"width": width, "height": height})
+            check(tab, args.url)
+            if args.menu:
+                restart_from_menu(tab)
+            replay(tab)
+            tab.close()
+        browser.close()

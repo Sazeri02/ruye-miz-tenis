@@ -1,0 +1,166 @@
+import { expect, test } from 'vitest'
+import { createModule, type Difficulty } from '../../src/design'
+import type { Side, StudioContext, StudioEvent } from '../../src/contracts'
+
+function match(level: Difficulty = 'advanced') {
+  const api = createModule({ root: {} } as StudioContext)
+  api.configure({ difficulty: level })
+  let tick = 0
+  function send(kind: StudioEvent['kind'], side: Side, z = 0) {
+    const event = { kind, side, tick: ++tick, position: { x: 0, y: 0.78, z }, speed: 7 }
+    api.event(event)
+    return event
+  }
+  return { api, send, read: () => api.read().match! }
+}
+
+test('official point events alone count, with separate service and receipt samples', () => {
+  const { send, api, read } = match()
+  send('serve', 1)
+  send('table', 1, -1)
+  send('table', 1, 1)
+  send('let', 1)
+  expect(read().played).toBe(0)
+  send('serve', 0)
+  send('table', 0, 1)
+  send('table', 0, -1)
+  send('paddle', 1)
+  send('table', 1, 1)
+  send('paddle', 0)
+  send('net', 0)
+  send('table', 0, -1)
+  api.event(send('point', 0))
+  send('serve', 1)
+  send('table', 1, -1)
+  send('table', 1, 1)
+  send('point', 1)
+  send('game', 1)
+  expect(read()).toMatchObject({
+    played: 2, wins: 1, serving: { played: 1, won: 1 },
+    receiving: { played: 1, won: 0 }, returns: 1, misses: 1,
+  })
+})
+
+test('no advice from a short streak, balanced sample, or beyond the playable levels', () => {
+  for (const [level, won, expected] of [
+    ['advanced', 20, 'elite'], ['advanced', 0, 'club'], ['advanced', 14, null],
+    ['elite', 20, null], ['club', 0, null],
+  ] as const) {
+    const { read, send, api } = match(level)
+    for (let n = 0; n < 20; n++) {
+      expect(read().suggestedDifficulty).toBeNull()
+      send('point', n < won ? 0 : 1)
+    }
+    expect(read().suggestedDifficulty).toBeNull()
+    send('match', won > 10 ? 0 : 1)
+    expect(read().suggestedDifficulty).toBe(expected)
+    expect(api.read().settings.difficulty).toBe(level)
+  }
+})
+
+test('last 32 points replace old results, guidance off and practice suppress advice', () => {
+  const { api, read, send } = match()
+  for (let i = 0; i < 100; i++) send('point', i < 68 ? 0 : 1)
+  send('match', 0)
+  expect(read()).toMatchObject({
+    played: 32, wins: 0, suggestedDifficulty: 'elite', fullMatch: { played: 100, wins: 68 },
+  })
+  api.configure({ guidance: 'off' })
+  expect(api.read().match).toBeNull()
+  api.configure({}, 'depth')
+  expect(api.read().match).toBeNull()
+})
+
+test('an unplayable far feed is not a missed return', () => {
+  const { read, send } = match()
+  send('serve', 0)
+  send('paddle', 1)
+  send('floor', 1)
+  send('point', 1)
+  expect(read().misses).toBe(0)
+})
+
+test('practice advice requires six observed opportunities and addresses repeat misses', () => {
+  const { read, send } = match()
+  for (let n = 0; n < 6; n++) {
+    send('serve', 1)
+    send('table', 1, 0.9)
+    send('floor', 1)
+    expect(read().practice).toBeNull()
+    send('point', 1)
+  }
+  expect(read().practice).toBe('depth')
+})
+
+test('a run of short-feed misses recommends touch instead of deep targets', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    send('serve', 1)
+    send('table', 1, -0.63)
+    send('table', 1, 0.35)
+    send('table', 1, 0.87)
+    send('point', 1)
+  }
+  expect(read().practice).toBe('touch')
+  expect(read().shortFeeds).toEqual({ played: 6, misses: 6 })
+})
+
+test('clean one-shot wins alone do not imply weak touch', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    send('paddle', 1)
+    send('table', 1, 1)
+    send('paddle', 0)
+    send('table', 0, -1)
+    send('point', 0)
+  }
+  expect(read().practice).toBeNull()
+})
+
+test('sustained exchanges without repeated misses suggest changing direction', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 6; i++) {
+    for (let n = 0; n < 3; n++) {
+      send('paddle', 1)
+      send('table', 1, 0.48)
+      send('paddle', 0)
+      send('table', 0, -1)
+    }
+    send('point', 0)
+  }
+  expect(read().practice).toBe('switch')
+  expect(read().shortFeeds).toEqual({ played: 18, misses: 0 })
+})
+
+test('a new match after a terminal event starts fresh with or without a clock reset', () => {
+  for (const newTick of [1, 300]) {
+    const { api, send, read } = match('elite')
+    for (let i = 0; i < 7; i++) send('point', 0)
+    send('match', 0)
+    expect(read().complete).toBe(true)
+    const position = { x: 0, y: 1, z: 1.54 }
+    api.event({ kind: 'serve', tick: newTick, side: 0, speed: 2, position })
+    api.event({ kind: 'point', tick: newTick + 50, side: 1, speed: 0, position })
+    expect(read()).toMatchObject({ played: 1, wins: 0, complete: false })
+    expect(api.read().settings.difficulty).toBe('elite')
+  }
+})
+
+test('a manual restart drops old match results even before the terminal event', () => {
+  const { api, send, read } = match()
+  send('point', 0)
+  send('point', 0)
+  api.event({ tick: 1, side: 0, speed: 0, position: { x: 0, y: 0, z: 0 }, kind: 'serve' })
+  expect(read().played).toBe(0)
+})
+
+test('pause retains the current review, restart clears it before the next serve', () => {
+  const { api, send, read } = match()
+  send('point', 0)
+  const frame = (tick: number) => api.frame({ tick } as Parameters<typeof api.frame>[0])
+  frame(630)
+  frame(630)
+  expect(read().played).toBe(1)
+  frame(0)
+  expect(read().played).toBe(0)
+})

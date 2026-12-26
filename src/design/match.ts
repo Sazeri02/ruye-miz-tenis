@@ -1,0 +1,102 @@
+import { createReturnObserver, shortZoneM } from './return'
+import type { Side, StudioEvent } from '../contracts'
+import { difficulties, type Difficulty } from './balance'
+import type { Drill } from './practice'
+
+interface Point {
+  server?: Side
+  won: boolean
+  returns: number
+  missed: boolean
+  shortFeeds: number
+  shortMisses: number
+}
+
+const windowSize = 32
+const minimumSample = 20
+
+/** Wilson interval provides a conservative signal for the next match, never an automatic change. */
+function recommend(level: Difficulty, wins: number, count: number): Difficulty | null {
+  if (count < minimumSample) return null
+  const p = wins / count
+  const z = 2.24
+  const adjustment = z * z / count
+  const centre = (p + adjustment / 2) / (1 + adjustment)
+  const span = z * Math.sqrt((p * (1 - p) + adjustment / 4) / count) / (1 + adjustment)
+  const step = centre - span > 0.5 ? 1 : centre + span < 0.5 ? -1 : 0
+  return step ? difficulties[difficulties.indexOf(level) + step] ?? null : null
+}
+
+function newPoint(server?: Side): Point {
+  return { server, won: false, returns: 0, missed: false, shortFeeds: 0, shortMisses: 0 }
+}
+
+/** Read-only match review. Report the last 32 point events, not a shadow scoreboard. */
+export function createMatchReview() {
+  const points: Point[] = []
+  let current = newPoint()
+  const observer = createReturnObserver()
+  let lastPointTick = -1
+  let played = 0
+  let winsTotal = 0
+  let complete = false
+
+  function observe(event: StudioEvent) {
+    if (complete || (event.kind === 'point' && lastPointTick === event.tick)) return
+    if (event.kind === 'match') {
+      complete = true
+      return
+    }
+    const outcome = observer.observe(event)
+    if (outcome && outcome.feedDepthM <= shortZoneM) {
+      current.shortFeeds++
+      if (outcome.kind !== 'landed') current.shortMisses++
+    }
+    if (outcome?.kind === 'landed') current.returns++
+    else if (outcome) current.missed = true
+    switch (event.kind) {
+      case 'serve':
+      case 'let':
+        current = newPoint(event.kind === 'serve' ? event.side : undefined)
+        break
+      case 'point':
+        lastPointTick = event.tick
+        current.won = event.side === 0
+        played++
+        if (current.won) winsTotal++
+        points.push(current)
+        if (points.length > windowSize) points.shift()
+        current = newPoint()
+        break
+    }
+  }
+
+  function read(level: Difficulty) {
+    const wins = points.filter(p => p.won).length
+    const misses = points.filter(p => p.missed).length
+    const returns = points.reduce((sum, p) => sum + p.returns, 0)
+    const split = (side: Side) => {
+      const subset = points.filter(p => p.server === side)
+      return { played: subset.length, won: subset.filter(p => p.won).length }
+    }
+    const shortFeeds = {
+      played: points.reduce((sum, p) => sum + p.shortFeeds, 0),
+      misses: points.reduce((sum, p) => sum + p.shortMisses, 0),
+    }
+    const strugglingShort = shortFeeds.misses >= 3 && shortFeeds.misses > misses / 2
+      && shortFeeds.misses >= shortFeeds.played / 2
+    let practice: Drill | null = null
+    if (points.length >= 6 && returns + misses >= 6) {
+      if (strugglingShort) practice = 'touch'
+      else if (misses >= points.length / 2) practice = 'depth'
+      else if (returns >= points.length * 2) practice = 'switch'
+    }
+    return {
+      played: points.length, wins, serving: split(0), receiving: split(1),
+      returns, misses, shortFeeds, practice, complete,
+      fullMatch: { played, wins: winsTotal },
+      suggestedDifficulty: complete ? recommend(level, winsTotal, played) : null,
+    }
+  }
+  return { observe, read, finished: () => complete }
+}
