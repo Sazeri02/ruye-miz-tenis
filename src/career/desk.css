@@ -66,3 +66,11 @@
   .tt-career::backdrop {background:linear-gradient(180deg,#081628 0%,#081628aa 11%,transparent 35%)}
   .tt-career .columns {margin-top:10px}
 }
+.tt-career .actions { display:flex;gap:8px }
+.tt-career .storage button,.tt-career button.restore { font-size:14px;text-transform:none }
+.tt-career .warning:empty { display:none }
+.tt-career button.restore { background:none;border:0;text-decoration:underline;color:#c4d6ea;margin-top:4px }
+.tt-career .storage p { margin-bottom:8px }
+@media (max-width:620px) {
+  .tt-career::backdrop { background:linear-gradient(180deg,#081628 0 124px,transparent 240px) }
+}

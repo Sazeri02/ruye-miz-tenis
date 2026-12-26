@@ -226,7 +226,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   if (ctx.root) {
     instances.get(ctx.root)?.dispose?.()
     instances.set(ctx.root, module)
-    if (ctx.canvas && new URLSearchParams(location.search).has('career')) removeDesk = mountCareerDesk(ctx.root, module)
+    if (ctx.canvas && typeof location !== 'undefined' && new URLSearchParams(location.search).has('career')) removeDesk = mountCareerDesk(ctx.root, module)
   }
   return module
 }

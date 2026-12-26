@@ -83,8 +83,63 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     strip.append(node('span', kicker), exit)
     section.replaceChildren(strip, node('h1', title))
   }
+  function backup() {
+    const link = node('a')
+    const blob = new Blob([career.backup()], { type: 'application/json' })
+    link.href = URL.createObjectURL(blob)
+    link.download = 'ruye-miz-tenis-career.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
+
+  function storageNotice() {
+    const status = career.status
+    const box = node('div', '', 'storage')
+    if (status === 'corrupt') {
+      box.append(node('p', 'Both saves are damaged. Choose a backup to restore your career.', 'warning'))
+    } else if (status === 'conflict' || status === 'unavailable') {
+      const text = status === 'conflict' ? 'Another tab changed your save.' : 'Local save unavailable.'
+      box.append(node('p', text + ' Progress in this tab may be lost on reload.', 'warning'))
+      const actions = node('div', '', 'actions')
+      if (career.state) actions.append(button('Download backup', backup))
+      actions.append(button('Retry', () => { career.retryStorage(); render(); navActive() }))
+      box.append(actions)
+    } else if (status === 'recovered') {
+      box.append(node('p', 'Recovered your last valid local save. Check your latest results.', 'warning'))
+    }
+    return box
+  }
+
+  function restore() {
+    const file = node('input')
+    file.type = 'file'
+    file.accept = '.json,application/json'
+    file.hidden = true
+    const choose = button('Restore backup', () => file.click(), 'restore')
+    file.onchange = async () => {
+      const data = file.files?.[0]
+      if (!data) return
+      choose.disabled = true
+      try {
+        const encoded = await data.text()
+        if (!file.isConnected) return
+        career.recover(encoded)
+        alert.textContent = ''
+        render()
+        navActive()
+      } catch {
+        alert.textContent = 'Could not restore this backup. Check the file and try again.'
+      } finally {
+        file.value = ''
+        choose.disabled = false
+      }
+    }
+    section.append(file, choose, alert)
+  }
   function profile() {
     heading('CAREER   /   PLAYER SETUP', 'Your player')
+    section.append(storageNotice())
+    if (career.status === 'corrupt') return restore()
     const form = node('form')
     let hand: Hand = 'right'
     let style: Style = 'balanced'
@@ -119,13 +174,14 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     start.type = 'submit'
     form.append(label, choices<Hand>('Playing hand', ['left', 'right'], hand, v => hand = v),
       choices<Style>('Style', ['attack', 'balanced', 'control'], style, v => style = v),
-      skills, start, alert)
+      skills, start)
     form.onsubmit = e => {
       e.preventDefault()
       try { career.start({ name: name.value, style, hand }); render(); navActive() }
       catch (error) { alert.textContent = (error as Error).message }
     }
     section.append(form)
+    restore()
   }
   function navActive() {
     section.querySelector<HTMLElement>('nav [aria-current]')?.focus({ preventScroll: true })
@@ -154,10 +210,16 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
       if (name === page) item.setAttribute('aria-current', 'page')
       nav.append(item)
     }
-    section.append(line, nav)
+    section.append(line, nav, storageNotice())
     desk.scrollTop = 0
     if (page === 'Calendar') return section.append(schedule(state))
-    if (page === 'Record') return section.append(record(state))
+    if (page === 'Record') {
+      section.append(record(state))
+      if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
+        section.append(node('p', 'Saved on this device', 'caption'), button('Download backup', backup))
+      }
+      return
+    }
     const match = nextMatch(state)
     if (match) {
       const rivals = node('div', '', 'rivals')
