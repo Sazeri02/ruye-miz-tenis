@@ -268,6 +268,16 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
           burst(out, random, t + 0.0031, 0.011, 0.63 * volume, 0.11);
           mode(out, palm * (1 + random() * 0.065), 0.0056, 0.49 * volume, t);
           mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
+          // In the front rows the broad palm cavity closes an instant
+          // after finger contact. Distinct doublets emerge as the more
+          // distant crowd settles. Keep the other claps diffuse.
+          if (person < 4) {
+            const closure = t + 0.0025 + 0.00062 * person;
+            const detail = volume * Math.min(0.85, Math.max(0.12, (t - 0.86) * 2.8));
+            mode(out, 1350 + 0.46 * palm, 0.0024, 1.35 * detail, t);
+            mode(out, 650 + 0.41 * palm, 0.0042, 1.1 * detail, closure);
+            mode(out, 2330 + 0.38 * palm, 0.0015, 0.57 * detail, closure + 0.00045);
+          }
         }
       }
       // The hand bank represents a whole stand. Two low-pass

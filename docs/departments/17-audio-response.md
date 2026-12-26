@@ -51,3 +51,16 @@ production game scheduled one response and had no page errors.
 FFmpeg reported one repeated timestamp in this MediaRecorder capture,
 so use it for audition only. The 61 audio tests and build passed.
 The new swell masks the last few hands. Next separate those attacks.
+
+## 5 · Nearby hands
+
+The last few claps blurred into the cheer. Model short finger
+and palm transients 2.5–4.36 ms apart for the four foreground
+spectators per side. The first attempt failed the 25 ms level
+spread check at 10.66 dB. Let the extra detail emerge as the swell
+subsides. The worst spread fell to 9.77 dB against the original
+10 dB limit. In the 1.05–1.55 s window, the 95th percentile 5 ms
+level in the 950–2400 Hz band rose above the median by 7.26 and
+8.35 dB, up from 6.22 and 5.67 dB. All 61 checks and the build
+passed. Production response peak 0.071. Next inspect successive
+point reactions for an obvious repetition.
