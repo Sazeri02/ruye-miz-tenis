@@ -131,8 +131,29 @@ it('keeps the inner flexor crease free of skin crossings', () => {
 })
 
 it('maintains separation with rapid forearm roll on the balance arm', () => {
-  // Three posed frames from the late centre and wide service traces.
+  // Retain earlier centre and wide traces alongside the updated opening
+  // and wide poses on either side of a half-turn in the lower-arm frame.
   const frames = [
+    [
+      564,
+      [0.984758588, -0.102158273, -0.122458554, -0.069412628],
+      [0.052136069, -0.351536697, 0.047049329],
+    ],
+    [
+      604,
+      [0.929236038, -0.342906958, 0.132730002, 0.036303585],
+      [0.051612664, -0.351606978, 0.046776472],
+    ],
+    [
+      416,
+      [0.914616936, -0.222091734, -0.336965309, -0.024606975],
+      [0.052032314, -0.351635163, 0.045859143],
+    ],
+    [
+      496,
+      [-0.523608235, 0.530425294, 0.66375531, 0.062548486],
+      [0.049711758, -0.351578695, 0.047153042],
+    ],
     [
       512,
       [0.882322498, -0.206508273, 0.355847337, -0.228547621],

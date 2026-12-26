@@ -136,7 +136,6 @@ export function body(
   for (const side of sides) {
     const s = side === 'left' ? 1 : -1
     const upper: Joint = `${side}UpperArm`,
-      lower: Joint = `${side}LowerArm`,
       wrist: SkinJoint = `${side}Wrist`
     const thigh: Joint = `${side}UpperLeg`,
       shin: Joint = `${side}LowerLeg`,
@@ -153,7 +152,6 @@ export function body(
       upper,
     ]
     const arm = (y: number): Weight => {
-      if (y <= 0.932) return mix(wrist, lower, y, 0.885, 1.04)
       if (y < 1.04) return mix(wrist, tissue, y, 0.885, 1.04)
       // Keep the bend wide enough to separate the flexor surfaces,
       // but complete it below the sleeve and above the wrist blend.

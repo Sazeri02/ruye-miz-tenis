@@ -1,4 +1,4 @@
-import { Bone, Group, MathUtils, Skeleton, Vector3 } from 'three'
+import { Bone, Group, MathUtils, Quaternion, Skeleton, Vector3 } from 'three'
 
 export const sides = ['left', 'right'] as const
 type Side = (typeof sides)[number]
@@ -77,7 +77,7 @@ export function bindRig(root: Group) {
     joint(`${side}LowerLeg`, `${side}UpperLeg`, s * 0.031, -0.409, 0.01)
     joint(`${side}Foot`, `${side}LowerLeg`, s * 0.019, -0.419, -0.01)
   }
-  // Translation-only helpers preserve forearm volume through grip twists.
+  // Independent wrist supports follow the palm base through grip twists.
   const wrists = sides.map((side) => {
     const helper = new Bone()
     helper.name = side + 'Wrist'
@@ -130,15 +130,22 @@ export function bindRig(root: Group) {
   ]
   const bend = new Vector3(),
     axis = new Vector3()
-  const flexors = sides.map((side) => {
+  const swing = new Quaternion()
+  const shoulders = supports.slice(0, sides.length)
+  const flexors = sides.map((side, index) => {
     const joint = bones[`${side}LowerArm`]
     const points = supports.filter((s) => s.arm === joint)
     const forearm = support(joint, `${side}ForearmSkin`, 1)
     supports.push(forearm)
-    return { joint, hand: bones[`${side}Hand`], points: [...points, forearm] }
+    return {
+      joint,
+      wrist: wrists[index],
+      hand: bones[`${side}Hand`],
+      points: [...points, forearm],
+    }
   })
   function supportJoints() {
-    for (const { arm, helper, fraction } of supports) {
+    for (const { arm, helper, fraction } of shoulders) {
       helper.position.copy(arm.position)
       // Fade the bisector at the antipode where its two paths exchange.
       const t = MathUtils.lerp(
@@ -152,8 +159,20 @@ export function bindRig(root: Group) {
     // closer than their combined radii. Offset only the soft tissue
     // supports along the separating direction. The wrist and hand keep
     // the unmodified IK transforms. Lengths are in metres.
-    for (const { joint, hand, points } of flexors) {
-      bend.copy(hand.position).normalize().applyQuaternion(joint.quaternion)
+    for (const { joint, hand, wrist, points } of flexors) {
+      // The elbow bends about a hinge. Axial roll belongs to the grip,
+      // and interpolating that roll at the crease reverses the half-angle
+      // path whenever the IK frame crosses 180 degrees.
+      axis.copy(hand.position).normalize()
+      bend.copy(axis).applyQuaternion(joint.quaternion)
+      swing.setFromUnitVectors(axis, bend)
+      for (const { helper, fraction } of points) {
+        helper.position.copy(joint.position)
+        helper.quaternion.identity().slerp(swing, fraction)
+      }
+      // The distal ring shares the swing frame with the forearm. Leave
+      // its translation and the original hand transform under IK control.
+      wrist.quaternion.copy(joint.quaternion).invert().multiply(swing)
       bend.add(axis.copy(joint.position).normalize())
       // Half the difference between the two outgoing unit directions
       // is the sine of half the opening angle, independent of axial twist.
