@@ -1009,3 +1009,21 @@ node native/ball/tests/serves.mjs --decisions
 ```
 
 Next, estimate end height from the visible position history alone.
+
+## Receive 15 · Handle contacts after integration
+
+On assembled main c79e832 the old head-only time limit failed against
+the new shaft contacts. Bound all rolls using the 107 mm grip extension
+and the 18.1 mm band radius from paddle geometry. For a head-only
+claim explicitly disable the grip in the bound. Roll the static test
+paddle sideways to keep the handle above the table and sweep at two
+lateral offsets that separate head and grip hits.
+
+GCC and Wasm agreed on 5,580 sweeps, 1,456 hits including 362 grip hits.
+The bound enclosed every hit, excluding 2,492 attempts with known tilt
+versus 600 unrestricted. All 30 arcs exclude a head at 1.35 m. Six
+nominal parallel head hits at 1.10 m leave 19.939–23.162 ms before
+the next bounce. The 2,074 integrated replay commands retained their
+decision and intervention counts. Chromium matched the Wasm ball on
+32 scene submissions, peak 1.8e-13 px projection discrepancy. Next,
+audit clearance of the moving shaft in the blade interventions.

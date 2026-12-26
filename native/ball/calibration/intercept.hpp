@@ -34,9 +34,17 @@ inline Intercept intercept(const State& after, const Receive& r, double depth,
     // ellipse with its containing disc, then maximize over permitted
     // normals. The maximum occurs at the unconstrained peak or the
     // lower endpoint if that peak is excluded.
-    const double radial = std::max(blade.halfWidth,blade.halfHeight);
-    const double c = std::max(minAbsNormalZ,blade.halfDepth/std::hypot(radial,blade.halfDepth));
-    const double reach = radius+blade.halfDepth*c+radial*std::sqrt(1-c*c);
+    double radial = std::max(blade.halfWidth,blade.halfHeight);
+    double axial = blade.halfDepth;
+    if (blade.includeHandle) {
+        // The local -Y grip extends 107 mm beyond the lower head.
+        // The 18.1 mm band also encloses the tapered shaft. Enclose
+        // the union in one cylinder centred on the head for all rolls.
+        radial = std::max(radial,std::hypot(blade.halfHeight+.107,.0181));
+        axial = std::max(axial,.73*.0181);
+    }
+    const double c = std::max(minAbsNormalZ,axial/std::hypot(radial,axial));
+    const double reach = radius+axial*c+radial*std::sqrt(1-c*c);
     const double deepest = side*r.next.centre.z+reach;
     // Once within range the centre must keep moving towards the end
     // at least at the lower speed until the last possible contact.
