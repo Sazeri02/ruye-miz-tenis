@@ -41,7 +41,9 @@ Trial trace(const Scenario& c,bool use) {
             auto accepted=advance(b.ball,{},prefix);
             if(!accepted.count||accepted.exhausted)return {};
             const auto& last=accepted.contacts[accepted.count-1];
-            if(use)support.observe(last.centre,last.normal);
+            if (use && last.kind==Impact::Table)
+                support.observeTable(last.centre,last.normal,halfWidth,halfLength);
+            else if (use) support.observe(last.centre,last.normal);
             events+=accepted.count;
             t+=prefix;
         }else{
@@ -53,8 +55,11 @@ Trial trace(const Scenario& c,bool use) {
             t+=h.time;
         }
     }
+    const auto centre=b.ball.position;
+    const Vec3 closest{std::clamp(centre.x,-halfWidth,halfWidth),tableY,
+                       std::clamp(centre.z,-halfLength,halfLength)};
     return {t>=Dt && events<16,events,hits,settles,
-            energy(b.ball)-energy(a.ball)-work,tableY+radius-b.ball.position.y};
+            energy(b.ball)-energy(a.ball)-work,radius-norm(centre-closest)};
 }
 int main() {
     int total=0,failed=0,baseline=0,peak=0,unsettled=0;
@@ -82,6 +87,7 @@ int main() {
             }
             if(!std::isfinite(test.energyError))return 2;
             energyError=std::max(energyError,test.energyError);
+            if (test.depth>depth) std::printf("depth %u k %d j %d %.8g\n",scenario.seed,k,j,test.depth);
             depth=std::max(depth,test.depth);
         }
     }

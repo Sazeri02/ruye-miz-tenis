@@ -13,6 +13,7 @@ class Support {
     double previousGap_ = 0;
     double envelope_=0;
     int shrinking_ = 0;
+    double halfWidth_=0, halfLength_=0;
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
     }
@@ -29,6 +30,10 @@ class Support {
         // sustain pressure if the ball still covers its witness point.
         constexpr double r = .020;
         const auto p = hit.outgoing.position;
+        // While rolling across a finite tabletop the supported point
+        // follows the centre. Outside it, keep the original witness test.
+        if (halfWidth_>0 && std::abs(p.x)<=halfWidth_ && std::abs(p.z)<=halfLength_)
+            return std::abs(p.y-centre_.y+r)<=r+limit;
         const Vec3 d{p.x-centre_.x+r*normal_.x,
                      p.y-centre_.y+r*normal_.y,
                      p.z-centre_.z+r*normal_.z};
@@ -46,13 +51,27 @@ public:
         }
         normal={normal.x/length,normal.y/length,normal.z/length};
         if (dot(normal_,normal)<.99) *this={};
+        halfWidth_=halfLength_=0;
         centre_=centre;
         normal_=normal;
         pinned_=-1;
         return true;
     }
+    // For the horizontal playing surface only. Finite boundaries and
+    // outward normal come from the caller's accepted surface result.
+    // Oblique edge normals receive ordinary point support.
+    bool observeTable(Vec3 centre, Vec3 normal, double halfWidth, double halfLength) {
+        if (!observe(centre,normal)) return false;
+        if (normal_.x==0 && normal_.z==0 && normal_.y>0 &&
+            std::abs(centre.x)<=halfWidth && std::abs(centre.z)<=halfLength &&
+            std::isfinite(halfWidth) && std::isfinite(halfLength)) {
+            halfWidth_=halfWidth;
+            halfLength_=halfLength;
+        }
+        return true;
+    }
     bool sustained(int player, const Contact& hit) const {
-        return player>=0 && pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
+        return hit.time==0 && player>=0 && pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
                opposed(hit,envelope_);
     }
     // After applying a blade impulse, cancel only the component pressing
