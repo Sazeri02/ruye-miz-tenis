@@ -147,3 +147,14 @@ The new controls-to-WASM fixture completed all 2,232 attempts on the cycle 11
 peers. For this low opening, loop landings improved from 1/372 to 44/372 with
 the existing spin trim. This is a tuning lead, not a global controls change.
 Next, validate fresh-session behaviour against the newer pause and restart hooks.
+
+## 14 · Clear the menu restart before the next serve
+
+With architecture 09a1d75, controls a4facae, UI 7c222e5, engine 6c8228f and
+the other cycle 10 native peers, a real menu restart retained one stale point
+at tick 64. Check the frame clock as well as event ticks. Both viewports now
+keep the point during pause and clear it when the new match loads. The browser
+fixture supports `--menu`. 44 tests passed. Standalone and isolated integrated
+builds passed, with a 523 kB Vite bundle warning in the latter. The 2,232-stroke
+calibration reproduced the prior loop result on the updated peers. Next, check
+whether settings and results survive a full arena replacement.

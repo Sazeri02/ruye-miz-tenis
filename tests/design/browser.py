@@ -27,6 +27,16 @@ def check(page, url):
     print(page.viewport_size, match)
 
 
+def restart_from_menu(page):
+    page.keyboard.press("Escape")
+    page.wait_for_function("document.querySelector('canvas').dataset.paused === 'true'")
+    assert page.evaluate("sessionUnderTest.read().match.played") == 1
+    page.get_by_role("button", name="Restart match", exact=True).click()
+    page.get_by_role("button", name="Restart match", exact=True).click()
+    page.wait_for_function("Number(document.querySelector('canvas').dataset.tick) < 300")
+    assert page.evaluate("sessionUnderTest.read().match.played") == 0
+
+
 def replay(page):
     # Spin up a second engine instance without interrupting the app's live match.
     data = page.evaluate("""
@@ -66,6 +76,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5173/")
     parser.add_argument("--chromium")
+    parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
     args = parser.parse_args()
     with sync_playwright() as driver:
         browser = driver.chromium.launch(
@@ -74,6 +85,8 @@ if __name__ == "__main__":
         for width, height in [(1280, 720), (390, 844)]:
             tab = browser.new_page(viewport={"width": width, "height": height})
             check(tab, args.url)
+            if args.menu:
+                restart_from_menu(tab)
             replay(tab)
             tab.close()
         browser.close()

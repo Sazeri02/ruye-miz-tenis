@@ -153,3 +153,14 @@ test('a manual restart drops old match results even before the terminal event', 
   api.event({ tick: 1, side: 0, speed: 0, position: { x: 0, y: 0, z: 0 }, kind: 'serve' })
   expect(read().played).toBe(0)
 })
+
+test('pause retains the current review, restart clears it before the next serve', () => {
+  const { api, send, read } = match()
+  send('point', 0)
+  const frame = (tick: number) => api.frame({ tick } as Parameters<typeof api.frame>[0])
+  frame(630)
+  frame(630)
+  expect(read().played).toBe(1)
+  frame(0)
+  expect(read().played).toBe(0)
+})

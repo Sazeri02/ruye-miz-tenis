@@ -38,6 +38,11 @@ export function createModule(ctx: StudioContext) {
       activeDrill = drill
       restart()
     },
+    frame(state: Snapshot) {
+      // A menu restart renders the reset frame before any new serve is emitted.
+      if (state.tick < lastTick) restart()
+      lastTick = state.tick
+    },
     event(event: StudioEvent, _state?: Snapshot) {
       if (event.tick < lastTick || (event.kind === 'serve' && match.finished())) restart()
       lastTick = event.tick
