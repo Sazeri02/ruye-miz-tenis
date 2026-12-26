@@ -1,3 +1,4 @@
+import { initialScore } from '../../src/broadcast/score'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
@@ -484,4 +485,24 @@ it('protects the left shoe during a retreat with larger broadcast graphics', () 
     const shoe = new Vector3(foot.x + 0.46, 0, foot.z - 0.22).project(camera)
     expect((1 - shoe.y) / 2).toBeLessThan(score.top - 0.0179)
   }
+})
+
+it('starts the enlarged sideline shot within a pixel of the first measured layout', () => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const project = (score: ReturnType<typeof initialScore>) => {
+    const camera = rig.frame({ shot: 'sideline', subjects, score }, 740 / 440)
+    return new Vector3(0, 0.76, 0).project(camera).y * 220
+  }
+  const initial = project(initialScore(740, 440, 17, true))
+  const measured = project({ top: 318 / 440, bottom: 422 / 440, right: 281 / 740 })
+  expect(Math.abs(initial - measured)).toBeLessThan(1)
+  expect(project(initialScore(740, 440, 17, false))).toBe(project(undefined))
+  expect(initialScore(740, 0, 17, true)).toBeUndefined()
+})
+
+it('preserves calibrated TV height under the compact 640×360 score', () => {
+  const score = initialScore(640, 360, 12, true)
+  const camera = new BroadcastRig().frame({ shot: 'sideline', subjects: state(1).players, score }, 640 / 360)
+  expect((1 - new Vector3(0.7625, 0.76, 0).project(camera).y) * 180).toBeCloseTo(241, 0)
 })

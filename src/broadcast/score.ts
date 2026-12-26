@@ -6,6 +6,18 @@ export interface ScoreRect {
   right: number
 }
 
+// The UI reveals the board only after the first camera pass. Use its
+// computed typography for that one frame, then take actual measurements.
+export function initialScore(width: number, height: number, font: number, lower: boolean): ScoreRect | undefined {
+  if (!(width > 0 && height > 0 && font > 0)) return
+  // Compact desktop scores use a narrower footer on short landscapes.
+  const compact = lower && height <= 430 && font <= 12
+  const inset = compact ? 10 / height : Math.max(12, 0.04 * height) / height
+  const span = (compact ? 5.92 : 6.12) * font / height
+  const top = lower ? 1 - inset - span : inset
+  return { top, bottom: top + span, right: Math.min(1, 0.035 + 17 * font / width) }
+}
+
 /** Read overlay geometry only after layout changes. Never move or style the UI. */
 export function observeScore({ root, canvas }: StudioContext) {
   let rect: ScoreRect | undefined
@@ -19,7 +31,9 @@ export function observeScore({ root, canvas }: StudioContext) {
       const viewport = canvas.getBoundingClientRect()
       const panel = board.getBoundingClientRect()
       if (!(viewport.width && viewport.height && panel.width && panel.height)) {
-        rect = undefined
+        const style = board.ownerDocument.defaultView?.getComputedStyle(board)
+        rect = style ? initialScore(viewport.width, viewport.height,
+          parseFloat(style.fontSize), style.bottom !== 'auto') : undefined
         return
       }
       rect = {

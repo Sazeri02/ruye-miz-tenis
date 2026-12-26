@@ -82,7 +82,7 @@ export class BroadcastRig {
         fov = 21.416
         const normal = Math.atan2(eye.y - 1.31, 12)
         const limit = cue.score && cue.score.top > 0.5
-          ? MathUtils.clamp(cue.score.top - 0.018, 0.6, 0.77) : 0.77
+          ? MathUtils.clamp(cue.score.top - 0.018 + 0.013 * MathUtils.smoothstep(cue.score.top, 0.73, 0.775), 0.6, 0.77) : 0.77
         const reserve = Math.atan((2 * limit - 1) * Math.tan(MathUtils.degToRad(fov / 2)))
         let tilt = 0
         if (cue.subjects) {

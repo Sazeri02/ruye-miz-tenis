@@ -254,3 +254,7 @@ In the 640×360 composite the exact broadside view projected both posts onto the
 ## Live framing 2 · Accessible score panel
 
 On a 740×440 desktop view with large text, the score panel began at row 318. It covered the left shoe both at rest and on diagonal retreat. Observe the existing board and canvas using ResizeObserver, read rectangles only on layout changes, and increase foot clearance for a taller bottom panel. A 61-pose retreat stayed at least 1.79% above the panel. Chromium showed the shoe bottom at roughly rows 305 and 302 at ticks 31 and 172. All 44 tests and type checks passed. At tick zero the UI board was initially hidden and the first frame used the default clearance. Next address that first-frame jump, then constrain tilt near the arena edge.
+
+## Live framing 3 · Opening-frame stability
+
+Previously a 740×440 large-text view moved the near table edge about 25 pixels when the board became visible. Estimate the initial score rectangle from typography only until layout reports the actual bounds, including the compact footer for 640×360. Tune the margin to retain the default table height on compact broadcasts. Inspected opening and tick 31 in both layouts. Large-text views kept the athlete's shoe fully above the score, with less than a pixel of projected table motion in the initial-layout test. The compact near edge returned to row 241. All 46 tests passed. Next reduce unnecessary downward tilt when the player is clear of the board horizontally.
