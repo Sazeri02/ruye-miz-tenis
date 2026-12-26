@@ -40,6 +40,8 @@ try {
     }
     const root = document.querySelector('#app')
     const career = api.careerFor(root)
+    const design = (await import('/src/design/index.ts')).designFor(root)
+    design.configure({ guidance: 'off' })
     const observer = tournament.tournamentModule(root)
     const cpu = ai.createModule()
     let appliedSeed
@@ -57,7 +59,7 @@ try {
     }
     const outcomes = []
     const driver = { input(c, s) { Object.assign(c, cpu.command(s)) } }
-    career.start({ name: 'Sia', style: 'balanced', hand: 'right' })
+    career.start({ name: 'Sia', style: 'balanced', hand: 'left' })
     const seeds = new Set()
     for (let week = 1; week <= api.calendar.length; week++) {
       if (career.state.week !== week) throw Error('Wrong week after settlement')
@@ -74,6 +76,10 @@ try {
           setPaused: loop.setPaused
         }, binding)
         if (request.seed !== match.engineSeed || request.skill !== match.skill) throw Error('Launch request mismatch')
+        const { settings, opponent } = design.read()
+        if (settings.handedness !== 'left' || settings.guidance !== 'off' || opponent.skill !== request.skill) {
+          throw Error('Incorrect design profile ' + JSON.stringify(settings) + ', requested ' + request.skill)
+        }
         if (seeds.has(request.seed)) throw Error('Repeated match seed')
         seeds.add(request.seed)
         if (match.engineSeed !== tournament.fixtureSeed(binding.matchId)) throw Error('Seed mismatch')

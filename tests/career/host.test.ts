@@ -169,3 +169,29 @@ it('preserves the full event and round for menus with a separate round label', a
   expect(labels).toEqual(['River Open · Quarterfinal', 'Quarterfinal'])
   menu.dispose!()
 })
+
+it('binds career hand and skill to the same tactical review without enabling guidance', async () => {
+  const design = await import('../../src/design')
+  const { ctx, root } = setup()
+  const review = design.createModule(ctx)
+  review.configure({ guidance: 'off' })
+  const actions = { restart() {}, setPaused() {} }
+  expect(() => launchCareerMatch(root, { ...actions, restart() { throw Error('No reset') } })).toThrow('No reset')
+  expect(review.read().settings).toEqual({ difficulty: 'advanced', guidance: 'off', handedness: 'right' })
+  const match = launchCareerMatch(root, actions)
+  expect(review.read().settings).toEqual({ difficulty: match.skill, guidance: 'off', handedness: 'left' })
+  expect(review.read().opponent.skill).toBe('club')
+  review.dispose()
+})
+
+it('respects an independent practice session when a host starts career play', async () => {
+  const design = await import('../../src/design')
+  const { ctx, root } = setup()
+  const review = design.createModule(ctx)
+  review.configure({ guidance: 'practice', difficulty: 'elite' }, design.drills[0])
+  const before = review.read()
+  expect(before.practice).not.toBeNull()
+  launchCareerMatch(root, { restart() {}, setPaused() {} })
+  expect(review.read()).toEqual(before)
+  review.dispose()
+})

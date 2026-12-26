@@ -1,3 +1,4 @@
+import { designFor } from '../design'
 import { careerHost } from './host'
 import { describeFixture } from './fixture'
 import type { CareerMatch, MatchActions } from './fixture'
@@ -47,6 +48,16 @@ export function careerFor(root: HTMLElement) {
   return instances.get(root)
 }
 
+// The design module owns tactical review. Preserve existing guidance, and
+// never replace a separate training drill. A native CPU still needs its own
+// tier on the engine reset for opponent behavior to change.
+function configureReview(root: HTMLElement, match: CareerMatch) {
+  const design = designFor(root)
+  if (!design) return
+  const { practice, settings } = design.read()
+  if (!practice) design.configure({ ...settings, difficulty: match.skill, handedness: match.player.hand })
+}
+
 // Supply the registered tournament preview when playing a seeded appearance.
 // Omit it for the independent schedule. Only the host owns the native reset.
 export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prepared?: PreparedAppearance): CareerMatch {
@@ -67,6 +78,7 @@ export function launchCareerMatch(root: HTMLElement, actions: MatchActions, prep
     verify()
     host?.present(match)
     verify()
+    configureReview(root, match)
     actions.setPaused(false)
     return match
   } catch (error) {
@@ -272,9 +284,10 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       desk = mountCareerDesk(ctx.root, module, prepared => {
         const host = careerHost(ctx.root)
         if (host) return launchCareerMatch(ctx.root, host, prepared)
-        if (!prepared) return module.beginMatch()
-        prepared.begin()
+        if (prepared) prepared.begin()
+        else module.beginMatch()
         if (!module.active) throw new Error('Fixture interrupted')
+        configureReview(ctx.root, module.active)
         return module.active
       })
     }
