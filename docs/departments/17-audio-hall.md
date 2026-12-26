@@ -119,3 +119,14 @@ Build and 56 checks passed. On the production worker-denied route the
 wash started after 20 ms and the complete venue after 6.74 s. There
 were no gaps in 2464 observed blocks. Next make the early point and
 restart behaviour repeatable in the browser fixture.
+
+## 11 · Repeatable point coverage
+
+The earlier point and restart checks required manual instrumentation.
+Extend the delayed delivery test to count source starts and compare mix
+levels before and after a reset. The point measured −35.57 dBFS versus
+−48.21 dBFS after reset. Both scheduled one source and the subsequent
+level matched the room-only output at −47.74 dBFS. A separate normal
+production service test reported a one-quantum gap of 128 samples at
+8.205 s after startup. Next add diagnostics for missing input blocks
+and timestamp regressions, keeping the strict gap check.
