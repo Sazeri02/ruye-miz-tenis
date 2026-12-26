@@ -55,3 +55,15 @@ Analytic vacuum, spin directions, rim, tape, around-net, 60 m/s net and
 70 m/s table cases passed. Native studio and npm run release built on
 103eb86. The app presently displays only startup information. Next, test
 settling and simultaneous contacts and verify gameplay once wired.
+
+## Cycle 2 · resting contact
+
+In the first build a stationary ball exhausted the eight-impact limit on
+all 240 ticks of one second. A 10-second drop exhausted 1,321 ticks. A
+normal rebound below 0.03 m/s now transitions to support on horizontal
+contacts. Sustained support cancels downward velocity with a friction-limited
+impulse while permitting rolling, lift and departure from an edge. GCC and
+Wasm passed 2,400 ticks at rest on table and tape with no events, 44 real
+bounces in the 10-second drop with no exhaustion, and a rolling departure
+over the end. The sampled first apex and rally endpoint were unchanged.
+Next, quantify and eliminate false rim results for very fast near-tangencies.

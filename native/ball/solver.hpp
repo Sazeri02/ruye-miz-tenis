@@ -125,6 +125,21 @@ inline void resolve(State& b, Vector n, Surface surface) {
     b.spin = b.spin + cross(arm,tangent) * (1.5/(radius*radius));
 }
 
+// Impacts that would rebound less than ~46 micrometres transition to
+// sustained support. Do not report resting reaction forces as new bounces.
+inline constexpr double settleSpeed = 0.03;
+inline bool supported(const State& b, const Rectangle& rect) {
+    const auto d = b.position - rect.nearest(b.position);
+    return d.x == 0 && d.z == 0 && std::abs(d.y-radius) < 2e-9
+        && b.velocity.y == 0;
+}
+
+inline void support(State& b, double height, double friction) {
+    if (b.velocity.y >= 0) return; // aerodynamic lift can break contact
+    resolve(b,{0,1,0},{0,friction});
+    b.position.y = height + radius;
+}
+
 } // namespace detail
 
 // Fixed tick in the game. Shorter intervals allow the engine to split at a
@@ -135,9 +150,13 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     double elapsed = 0;
     while (elapsed < dt) {
         const double step = std::min(dt-elapsed, fixedStep*0.5);
-        const State end = flight(b,step,m.air);
-        auto hit = detail::sweep(b,end,step,m.air,detail::table,true);
-        const auto net = detail::sweep(b,end,step,m.air,detail::net,false);
+        const bool rolling = detail::supported(b,detail::table);
+        const bool balanced = detail::supported(b,detail::net);
+        State end = flight(b,step,m.air);
+        if (rolling) detail::support(end,tableY,m.table.friction);
+        if (balanced) detail::support(end,netY,m.tape.friction);
+        auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true);
+        const auto net = balanced ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);
         if (net.time < hit.time) hit = net;
         if (hit.time > step) {
             b = end;
@@ -151,6 +170,8 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         const Vector before = b.velocity;
         detail::resolve(b,hit.normal,hit.kind == Impact::Table ? m.table :
                         hit.kind == Impact::Net ? m.mesh : m.tape);
+        if (hit.normal.y == 1 && b.velocity.y < detail::settleSpeed)
+            b.velocity.y = 0;
         out.contacts[out.count++] = {hit.kind,elapsed,b.position,hit.normal,before,b.velocity};
     }
     return out;

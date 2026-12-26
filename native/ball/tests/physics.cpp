@@ -81,6 +81,25 @@ void slip() {
     assert(back.velocity.z < 6 && back.spin.x > -500);
 }
 
+void settle() {
+    State rest{{0,tableY+radius,0.5},{},{}};
+    State dropped{{0,tableY+radius+0.30,0.5},{},{}};
+    State tape{{0,netY+radius,0},{},{}};
+    unsigned count = 0;
+    for (int i=0; i<2400; ++i) {
+        auto r = advance(dropped);
+        count += r.count;
+        assert(!r.exhausted && (i < 1200 || !r.count));
+        assert(advance(rest).count == 0 && advance(tape).count == 0);
+    }
+    assert(close(rest.position.y,tableY+radius) && close(tape.position.y,netY+radius));
+    assert(dropped.velocity.y == 0 && close(dropped.position.y,tableY+radius));
+    std::printf("10 s drop settled after %u impacts\n",count);
+    State rolling{{0,tableY+radius,0.5},{0,0,2},{}};
+    for (int i=0; i<240; ++i) assert(!advance(rolling).exhausted);
+    assert(rolling.position.z > halfLength && rolling.position.y < tableY);
+}
+
 State rally() {
     tt::Snapshot s{};
     s.ball = {{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
@@ -104,6 +123,7 @@ int main() {
     drop();
     contacts();
     slip();
+    settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
     std::printf("Rally endpoint %.9f %.9f %.9f\n",a.position.x,a.position.y,a.position.z);
