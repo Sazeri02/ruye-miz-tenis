@@ -29,10 +29,10 @@ For installed Chromium omit the browser download and export `QA_CHROMIUM=/usr/bi
 | Delivery | Clean install, tests, build and release, no failed application resources or WebGL errors | CI and local browser |
 | Visibility | Live WebGL2 surface covers ≥40% of viewport without clipping at 1280×720 and 844×390. Central 70% on each axis has luma p95−p05 ≥15 | Browser |
 | Motion | At least two frame pairs with ≥0.02% of central pixels changing by ≥12 in an RGB channel across ≥2 screen tiles | Browser in active play |
-| Replay | Repeated seed and inputs produce identical ordered snapshots and events at 240 Hz | Native and WASM comparison pending |
-| Physics | Finite positions, normalized rotations, bounded contact speed, correct bounce and no tunnelling | Native scenarios pending |
-| Competition | Legal serve and let outcomes, two-serve alternation, deuce, two-point margin, match end | Rules integration pending |
-| Control | Keyboard and controller inputs register once per trigger, release on blur and disconnect | Input integration pending |
+| Replay | Repeated seed and inputs produce identical ordered snapshots and events at 240 Hz | Replay and rally tests on assembled builds |
+| Physics | Finite positions, normalized rotations, bounded contact speed, correct bounce and no tunnelling | Service fixture, wider contact stress pending |
+| Competition | Legal serve and let outcomes, two-serve alternation, deuce, two-point margin, match end | Rules publication fixture |
+| Control | Keyboard and controller inputs register once per trigger, release on blur and disconnect | Browser input trace, hardware pending |
 | Broadcast | Table, players and ball readable during rally, continuous tracking and no visible limb discontinuity | Projection and human review pending |
 | Presentation | No HUD overlap, clipping or unreadable scores after resize, replay or match transition | Human review pending |
 
@@ -131,3 +131,29 @@ Run `bash tests/qa/rally.sh --wasm` from an assembled tree with ball, paddle and
 The full candidate with engine `c7a117ee` passed both Chromium entry sizes but still produced no rallies in the strict replay. Visual inspection at 844×390 showed both athletes, the court, shadow and upper-left scoreboard. Combined tests passed 174/175. The sole failure reproduced with only animation `931d7ebd` and characters `426303df` layered on `103eb86`, and persisted with characters `1d1e3e7e`. The grip assertion measured 0.085 m error. After animation `34bf711` avoided the second pose writer, both revised athlete tests passed with characters `1d1e3e7e`. The revised tests separate the stand-in from the actual mesh, so the original 1 µm assertion on the mesh still needs independent verification.
 
 Next, trace keyboard and controller signals at the real WASM boundary and verify input handling independently of court motion.
+
+## Cycle 5 · Browser input delivery
+
+Motion cannot identify lost actions or stuck input. The Playwright workflow now observes eight command fields at the production WASM boundary through an in-memory wrapper around the original release loader. It forwards the original arguments and return pointer. WebGL and WASM stay real. A standard gamepad is emulated. Hardware timing remains unverified.
+
+```sh
+node tests/qa/inputs.cjs http://127.0.0.1:4173/
+node tests/qa/inputs.cjs http://127.0.0.1:4173/ --serve
+```
+
+Use the first command on an interactive opening court. The second additionally requires the near player to serve first. Run against a built preview after installing browser dependencies. The log includes the dispatch and first-poll ages of the Space release. Delayed input is a failure even when drawing and replay pass.
+
+On this 25-department candidate from base `103eb86` (ordered 01–25):
+
+```
+7359e6456 c132d7108 8ac737515 1d54c7600 34bf71180 9ca32746c 42520154f fe59ce445 9d1d33979 bb6bd0845
+fd7989688 0645b0514 5406ce05d a4d3e2b19 88845170e 4b1bfa2ec 46a7ecf0f 81fe26be4 b8c4ac75e c13d7cedd
+c4468287d 792d1ec58 f2385f672 92cec9125 0b1bfd5d6
+```
+
+* 214 Vitest tests, 16 header probes, native executable, release and both Chromium entry viewports passed. Visual inspection at 800×450 showed both players, paddles, court and scoreboard. No conclusion about image quality on other GPUs.
+* Replay now passes the strict gate. All 5,764 packet pairs matched. Each seed emitted two serves, two paddle contacts, four table bounces, two floor contacts and two points. No multi-hit rally demonstrated here.
+* KeyD reached +1. Gamepad move −1 and aim +0.74475 arrived together. ArrowLeft aim reached −0.88. Blur, resume, keyboard release and disconnect yielded neutral movement and aim. The near player moved in both directions.
+* **Open input defect.** At 512×288 in software Chromium, two service tests failed. The instrumented run measured 147.7 ms before event dispatch and 148.1 ms from keyup timestamp to first observed poll, exceeding the 75 ms buffer. Zero service pulses reached the engine. This is evidence under slow rendering only. Retest after input and rendering changes, alongside a timely-release positive control.
+
+Next, check the next candidate against the same input trace, exercise a complete visible rally and independently measure grip and court framing.
