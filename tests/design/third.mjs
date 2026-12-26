@@ -25,7 +25,9 @@ try {
     return c
   }
 
-  function run(seed, serve, stroke, delay) {
+  function run(seed, serve, stroke, delay, gesture) {
+    const input = gesture && new PlayerInput()
+    let held = false
     coach.configure({}, 'depth')
     game._tt_reset(seed)
     let due = Infinity
@@ -34,7 +36,27 @@ try {
     let replyTick = null
     let net = false, own = false
     for (let tick = 1; tick <= 1400; tick++) {
-      const command = tick === 1 ? serve : tick === due ? stroke : idle
+      let command = tick === 1 ? serve : tick === due ? stroke : idle
+      if (input && tick <= due) {
+        const release = due * 1000 / HZ
+        const time = tick * 1000 / HZ
+        const start = release - gesture.hold
+        if (!held && time >= start) {
+          for (const code of [...gesture.aim, 'KeyU']) {
+            input.button('keyboard', code, keyboardLayout[code], true, start)
+          }
+          held = true
+        }
+        if (held) {
+          if (tick === due) input.button('keyboard', 'KeyU', 'block', false, release)
+          command = commandFor(input.sample(time), { phase: 'rally', server: 0 })
+          if (tick === due) {
+            assert.ok(command.swing)
+            assert.equal(command.aimZ, stroke.aimZ)
+            assert.ok(Math.abs(command.power - stroke.power) < 1e-9)
+          }
+        }
+      }
       const { moveX, moveZ, aimX, aimZ, power, spin, swing, serve: serving } = command
       const ptr = game._tt_step(moveX, moveZ, aimX, aimZ, power, spin, +swing, +serving)
       const { state, events } = decode(game.HEAPF64, ptr)
@@ -115,18 +137,45 @@ try {
     }
     tests.sort((a, b) => b.landed - a.landed)
     console.table(tests.slice(0, 8))
-    const winner = tests[0]
-    const stroke = shot(winner.code, winner.aim, winner.hold, 'rally')
-    let fed = 0, landed = 0, baseline = 0
-    for (let i = 8; i < 88; i++) {
-      const t = run(i * 2, serve, stroke, winner.delay)
-      const control = run(i * 2, serve, shot('KeyU', [], 60, 'rally'), 35)
-      if (t.result === 'noFeed' || t.result === 'let') continue
-      fed++
-      if (t.result === 'target' || t.result === 'outside') landed++
-      if (control.result === 'target' || control.result === 'outside') baseline++
+    if (tests[0].landed === 0) {
+      console.info('No successful calibration command. No candidate selected.')
+    } else {
+      const winner = tests[0]
+      const stroke = shot(winner.code, winner.aim, winner.hold, 'rally')
+      let fed = 0, landed = 0, baseline = 0
+      for (let i = 8; i < 88; i++) {
+        const t = run(i * 2, serve, stroke, winner.delay)
+        const control = run(i * 2, serve, shot('KeyU', [], 60, 'rally'), 35)
+        if (t.result === 'noFeed' || t.result === 'let') continue
+        fed++
+        if (t.result === 'target' || t.result === 'outside') landed++
+        if (control.result === 'target' || control.result === 'outside') baseline++
+      }
+      console.info({ fed, landed, baseline })
     }
-    console.info({ fed, landed, baseline })
+  }
+  if (process.argv.includes('--paired')) {
+    // These start after the sweep's 8 calibration and 80 evaluation seeds.
+    const trials = []
+    const serve = shot('Space', ['ArrowDown'], 0, 'ready')
+    for (const aim of [[], ['ArrowUp']]) {
+      for (const hold of [60, 120]) {
+        for (const delay of [30, 35]) {
+          const stroke = shot('KeyU', aim, hold, 'rally')
+          const counts = { aim: aim[0] ?? 'flat', hold, delay, fed: 0, landed: 0, early: 0 }
+          for (let i = 88; i < 168; i++) {
+            const t = run(i * 2, serve, stroke, delay, { aim, hold })
+            if (t.result === 'noFeed' || t.result === 'let') continue
+            counts.fed++
+            if (t.before) counts.early++
+            if (t.result === 'target' || t.result === 'outside') counts.landed++
+          }
+          trials.push(counts)
+        }
+      }
+    }
+    console.table(trials)
+    assert.ok(trials.every(row => row.fed === trials[0].fed), 'Gestures affected the feed selection')
   }
   coach.dispose()
 } finally {

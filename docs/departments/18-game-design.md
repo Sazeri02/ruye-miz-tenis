@@ -733,3 +733,15 @@ feeds. On 69 unseen playable feeds it landed 15 compared with zero
 for a neutral block held for 60 ms and released on tick 35. This
 comparison changes three variables together. Next, isolate them and
 check the real keyboard timing before offering advice.
+
+## Third-ball feedback 5 · Paired keyboard gestures
+
+The selected hold, depth and trigger were confounded. Test all eight
+combinations using a keyboard press and release on their actual simulation
+timeline across 80 new seeds. On the peer combination, 69 playable
+replies per setting produced zero early contacts. At 120 ms hold and a
+30-tick delay, deeper aim landed 18 returns versus zero with neutral aim.
+At the same depth and delay, a 60 ms hold landed 14. At deep aim and a
+120 ms hold, waiting another five ticks reduced the count to five. The
+baseline supplied no short feeds, so suppress selection if calibration
+gives no successes. Next, deliver the targeted cue and verify its limits.
