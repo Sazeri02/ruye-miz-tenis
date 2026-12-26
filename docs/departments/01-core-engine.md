@@ -466,3 +466,23 @@ passed. QA passed eight release views. The browser input fixture sent
 one Space command after movement and simulated pad use, entered rally
 and observed 5.8 ms from key release to polling in that run. Next,
 profile signed rotation immediately after contact for the controls team.
+
+## Service cycle 5 — signed cut and topspin
+
+New integration snapshot on 0b0176b with opponent 32eb579. The controls
+diagnostic tests/controls/depth.mjs from 0aa1013 reported 0/45 opposite
+spin pairs on engine a7753ba. The downward component of the backspin
+command did not exceed the incoming vertical speed of the toss relative
+to the moving blade. Compared 108 combinations of brush, pitch and drive
+on the paddle and ball solvers. For a full cut, increase downward brush
+by 2 m/s, open the blade and reduce forward drive by 0.4 m/s. Preserve
+the zero-spin service and positive command. No direct spin edits.
+
+The same controls diagnostic with CONTROLS_REQUIRE_REVERSAL=1 now reported
+45/45 reversals. Median X-spin separation was 134.66 rad/s. All depth
+and lateral pairs remained ordered. Both targets passed 180 signed
+serves including mirrored ends, 657,790 stress ticks and 10,537 restores.
+The release landed 729 placement and 144 moving-start trials. Parity on
+2,400 frames was exact. All three QA grip widths passed and Chromium
+Space served at 161, with point at 687. Next, examine low returns that
+hit the mesh or sail long without changing the ball solver.

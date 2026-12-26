@@ -87,18 +87,23 @@ void service_pose(const Components& c, Snapshot& s) {
     const auto age = s.tick - c.releaseTick;
     const double sign = s.server ? -1 : 1;
     const double depth = -sign * c.service.aimZ;
-    const double speed = 3.55 + .55*c.service.power + .38*depth;
+    // Brush underneath a falling toss on a cut serve. Open the blade
+    // and trade forward drive for downward travel. The paddle solver
+    // remains responsible for all spin and impulse transfer.
+    const double cut = std::max(0., -c.service.spin);
+    const double speed = 3.55 + .55*c.service.power + .38*depth - .4*cut;
+    const double brush = c.service.spin - 2*cut;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
     const auto& a = c.ready.paddle;
     player.paddle = {a.x + (c.release.x - a.x)*u,
-                     a.y + (1.105 - a.y + t*c.service.spin)*u,
+                     a.y + (1.105 - a.y + t*brush)*u,
                      a.z + (c.release.z + sign*(.026 - t*speed) - a.z)*u};
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
-    const double pitch = -.14*u;
+    const double pitch = (-.14 + .08*cut)*u;
     // From a wide stance turn slightly back toward the court. Do not
     // change central service or adjust the ball after it leaves the blade.
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
