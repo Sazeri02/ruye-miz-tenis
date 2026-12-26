@@ -48,8 +48,8 @@ std::optional<ServiceEvidence> serviceEvidence(const Replay& r, Tick oldest, Tic
         }
         if (release != (tick == r.begin) || strike != (tick == result.contact))
             return std::nullopt;
+        if (!rallyFrameMatches(r, frame, contacts)) return std::nullopt;
         if (strike) break;
-        if (frame.server != server || frame.phase != tt::Phase::rally) return std::nullopt;
         const auto& p = frame.ball.position;
         const double y = p.y, vy = frame.ball.velocity.y;
         const double end = 1000 * (sign * p.z - 1.39);

@@ -35,7 +35,7 @@ std::optional<FailedReturn> failedReturnEvidence(const Replay& r, Tick oldest, T
     if (ownHalf && !bounce) return std::nullopt;
     if (!read(*r.lastStrike, state, events) || state.tick != *r.lastStrike ||
         events.count < 0 || events.count > static_cast<int>(std::size(events.items)) ||
-        !std::isfinite(state.ball.velocity.y)) return std::nullopt;
+        !rallyFrameMatches(r, state, events) || !std::isfinite(state.ball.velocity.y)) return std::nullopt;
     const int receiver = static_cast<int>(other(r.before.server));
     for (int i = 0; i < events.count; ++i) {
         const auto& e = events.items[i];

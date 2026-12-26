@@ -91,6 +91,12 @@ match::Replay play(unsigned seed, InputCommand serve, Evidence& total, Evidence&
             auto review = match::failedReturnEvidence(r, history.oldest(), state.tick, read);
             CHECK(review && !match::failedReturnEvidence(r, *r.lastStrike + 1, state.tick, read));
             CHECK(!match::failedReturnEvidence(r, history.oldest(), state.tick-1, read));
+            auto stale = [&](match::Tick tick, Snapshot& s, Events& e) {
+                if (!read(tick, s, e)) return false;
+                if (tick == *r.lastStrike) ++s.games[0];
+                return true;
+            };
+            CHECK(!match::failedReturnEvidence(r, history.oldest(), state.tick, stale));
             CHECK(review->liveNet == bool(r.nets));
             total.add(*review);
             if (serve.aimZ > 0 && serve.power < .2) shortTap.add(*review);

@@ -1270,6 +1270,14 @@ void serviceEvidenceChecks() {
         return true;
     };
     CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, stale));
+    for (Tick corrupt : {r.begin, *r.serviceStrike}) {
+        auto mismatch = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
+            frames(tick, state, events);
+            if (tick == corrupt) state.score[1] = 1;
+            return true;
+        };
+        CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, mismatch));
+    }
 }
 
 void interruptedService() {
