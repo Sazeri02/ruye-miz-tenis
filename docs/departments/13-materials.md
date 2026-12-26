@@ -220,3 +220,9 @@ Type checking, 40 material tests and both detail views passed. The 800×450 brow
 The first two-axis projection put a visible woven grid over the crown. Replaced it with a single radial flow in the bind pose, deformed by low-frequency angular variation. A footprint filter fades unresolved fibres. In the same blue fringe the horizontal detail measure recovered from 1.76 to 2.13, with mean red 22.70 → 22.71 and no extra maps. Re-rendered both subfrusta and the full reaction. The new strands were visible in close-up and unobtrusive at 960×540. Some ran across the swept locks on the red athlete. Next address that mismatch.
 
 Type checking and 40 material tests passed. The 800×450 entry advanced 112 → 256 with no console errors.
+
+## Reactions 3 · swept locks
+
+The second haircut sweeps across the default radial direction. Measure bending along and across the projected fibres, suppress conflicting strands, and calculate the angular derivative explicitly across the rear seam. A first browser pass caught a GLSL name collision. After correcting it, type checking, 40 tests, the 800×450 browser entry at ticks 112 → 256 and three reaction views passed.
+
+Using the first iteration's local red gradient as the normal to the locks, measured the mean absolute gradient of the added pattern along the locks. In x420–559, y85–169 of the red athlete's detail view it fell from 0.854 to 0.460 levels/pixel over 7,696 samples with base gradient magnitude above 1.2. The blue fringe's across-lock measure held at 1.18 → 1.16. The swept hair had fewer diagonal marks. Hair still appeared completely dry under full film. Next couple dampness to the existing contact response.

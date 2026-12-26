@@ -156,7 +156,7 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
 // lock in view space. Fade anisotropy near the crown's singular direction.
 export function applyHairFlow(material: MeshStandardMaterial) {
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v2';
+  material.customProgramCacheKey = () => 'studio.hair.flow.v3';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -175,11 +175,24 @@ export function applyHairFlow(material: MeshStandardMaterial) {
         vec2 radial = hairBind.xz;
         float radius2 = dot(radial, radial);
         float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
-        float phase = angle * 173.0 + hairBind.y * 214.0;
-        phase += 1.38 * sin(angle * 29.0 + hairBind.y * 43.0);
-        phase += 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
-        float fade = 1.0 - smoothstep(0.85, 3.1, fwidth(phase));
-        float fiber = sin(phase) * fade;
+        float warp = hairBind.y * 214.0 + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
+                   + 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
+        // Differentiate angle analytically across the atan branch cut.
+        vec2 slope = vec2(radial.y, -radial.x) * (173.0 / max(radius2, 1e-9));
+        vec2 gradient = vec2(dot(slope, dFdx(radial)) + dFdx(warp),
+                             dot(slope, dFdy(radial)) + dFdy(warp));
+        float footprint = abs(gradient.x) + abs(gradient.y);
+        float fade = 1.0 - smoothstep(0.85, 3.1, footprint);
+        #ifndef FLAT_SHADED
+          // A lock bends mostly across its width. Suppress fibres that
+          // would cut across it, leaving a soft response on flatter areas.
+          vec3 dx = dFdx(vNormal), dy = dFdy(vNormal);
+          vec3 alongBend = dx * gradient.y - dy * gradient.x;
+          float bend = dot(dx,dx) + dot(dy,dy);
+          float crosswise = dot(alongBend,alongBend) / max(bend * dot(gradient,gradient), 1e-8);
+          fade *= 1.0 - smoothstep(0.03, 0.48, crosswise) * smoothstep(0.0008, 0.005, bend);
+        #endif
+        float fiber = sin(angle * 173.0 + warp) * fade;
         roughnessFactor *= 1.0 - 0.11 * fiber;
         diffuseColor.rgb *= 1.0 + 0.145 * fiber;
       `)
