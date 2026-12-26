@@ -393,3 +393,16 @@ cf14115 with engine 017e181e and AI d25878e passed Chromium D/W/A/S,
 and 2,400 native/WASM parity frames with zero difference. The packet test
 uses commands from the native tracker. The AI selects its own commands.
 Next, remove acceleration spikes in pursuit of a slowly moving target.
+
+### 2 · Continuous input filtering
+
+Tracking a target oscillating laterally by ±0.1 m at 8 rad/s for ten
+seconds produced 613 changes in acceleration over 5 m/s² per tick
+after the one-second warm-up. The binary filter repeatedly released and
+re-engaged. Fade its effect with both speed and requested change while
+retaining immediate release and strong direction changes. The same probe
+now counted 11 spikes. Gait changes fell from 325 to 68 and peak error
+from 23.6 to 23.162 mm. Existing analog jitter and immediate release tests
+passed. The combined build again matched 7,200 release samples and seeks,
+640 restores and 2,400 parity frames. Browser movement passed. Next, check
+for false ready stances when controls reverse through zero velocity.

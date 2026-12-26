@@ -232,12 +232,13 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   // release, low-speed placement and boundary braking stay immediate.
   const Vec3 raw{lateral * x / scale, 0, (s * z > 0 ? retreat : toward) * z / scale};
   const double change = norm(raw.x - m.driveRequest.x, raw.z - m.driveRequest.z);
-  if (change < .045 && norm(raw.x, raw.z) > .25) {
-    m.driveRequest.x += (raw.x - m.driveRequest.x) * Dt / .03;
-    m.driveRequest.z += (raw.z - m.driveRequest.z) * Dt / .03;
-  } else {
-    m.driveRequest = raw;
-  }
+  // Fade the filter continuously. A binary change threshold lets
+  // a smoothly drifting target alternate between lag and full drive.
+  const double cruise = std::clamp((norm(raw.x, raw.z) - .15) / .15, 0., 1.);
+  const double smooth = std::clamp((.07 - change) / (.07 - .021), 0., 1.);
+  const double lag = (1 - Dt / .03) * smooth * cruise;
+  m.driveRequest.x = raw.x + (m.driveRequest.x - raw.x) * lag;
+  m.driveRequest.z = raw.z + (m.driveRequest.z - raw.z) * lag;
   const Vec3 v = m.velocity;
   const Court court = corridor(p, v, m.driveRequest, s);
   double vx = constrain(m.driveRequest.x, p.x, court.left, court.right);

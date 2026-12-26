@@ -108,6 +108,27 @@ void aroundTable() {
   }
 }
 
+void pursuit() {
+  Motion m{};
+  auto p = athlete(.65);
+  p.position.x = 1.2025;
+  int changes = 0, spikes = 0;
+  double peak = 0;
+  for (int i = 1; i <= Hz * 10; ++i) {
+    const Vec3 goal{1.1025 + .1 * std::cos(8. * i / Hz), 0, .65};
+    const auto old = m;
+    step(m, p, 0, track(m, p, 0, goal));
+    assert(p.position.x >= 1.0025 && valid(m));
+    if (i <= Hz) continue;
+    peak = std::max(peak, std::abs(p.position.x - goal.x));
+    changes += m.gait != old.gait;
+    spikes += std::abs(m.acceleration.x - old.acceleration.x) > 5.;
+  }
+  assert(changes < 85 && spikes < 24 && peak < .025);
+  std::printf("pursuit changes %d, acceleration spikes %d, peak error %.3f mm\n",
+              changes, spikes, peak * 1000);
+}
+
 void laneEntry() {
   for (const double sign : {-1., 1.}) {
     Motion m{};
@@ -664,6 +685,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  pursuit();
   laneEntry();
   cornerPrecision();
   boundarySteering();
