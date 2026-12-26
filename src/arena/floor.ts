@@ -1,0 +1,57 @@
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial } from 'three'
+import { COURT } from './court'
+
+// Original, metre-space roll flooring. Bake only static material variations
+// and local contact darkening. The lighting department supplies all lights,
+// dynamic shadows and tone mapping. No DOM, URL or asynchronous texture load.
+export function sportsFloor() {
+  const width = 512,
+    height = 1024
+  const pixels = new Uint8Array(width * height * 4)
+  const sq = (n: number) => n * n
+  const w = COURT.width + 0.15,
+    h = COURT.length + 0.15
+  // Evaluate separable Gaussian contacts per axis. Keep transcendentals
+  // out of the 524,288 sample loop so startup stays responsive.
+  const column = Array.from({ length: width }, (_, i) => {
+    const worldX = ((i + 0.5) / width - 0.5) * w
+    const x = Math.abs(worldX)
+    const weld = worldX / 1.68 - Math.round(worldX / 1.68)
+    return {
+      foot: 0.59 * Math.exp(-sq((x - 0.522) / 0.065)),
+      base: 0.44 * Math.exp(-sq(Math.max(x - 0.524, 0) / 0.094)),
+      table: 0.326 * Math.exp(-sq(x / 0.91)),
+      border: 1 - 0.39 * Math.exp(-(w / 2 - x) * 3.7),
+      strip: 1 - 0.065 * Math.exp(-sq(weld / 0.006)) - 0.021 * (Math.round(worldX / 1.68) & 1),
+      dye: 0.964 + 0.012 * Math.sin(worldX * 47),
+    }
+  })
+  let seed = 11
+  for (let row = 0; row < height; row++) {
+    const z = Math.abs(((row + 0.5) / height - 0.5) * h)
+    const foot = Math.exp(-sq((z - 0.745) / 0.065))
+    const bar = Math.exp(-sq((z - 0.745) / 0.123))
+    const table = Math.exp(-sq(z / 1.33))
+    const edge = 1 - 0.39 * Math.exp(-(h / 2 - z) * 3.7)
+    for (let col = 0; col < width; col++) {
+      const c = column[col]!
+      const border = Math.min(c.border, edge)
+      const contact = (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
+      const i = 4 * (row * width + col)
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = Math.round(255 * dye * c.strip * contact * border)
+      pixels[i + 3] = 255
+    }
+  }
+  const map = new DataTexture(pixels, width, height)
+  map.name = 'arena/roll-grain'
+  map.magFilter = LinearFilter
+  map.minFilter = LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  const material = new MeshStandardMaterial({ map, roughness: 0.638 })
+  material.name = 'arena/sports-floor'
+  material.addEventListener('dispose', () => map.dispose())
+  return material
+}

@@ -1,0 +1,119 @@
+import { compareCuts, stripeCoverage, apronOcclusion } from './probe'
+import { broadside } from './broadcast'
+import {
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+  PCFSoftShadowMap,
+} from 'three'
+import { createModule } from '../../src/arena'
+
+const scene = new Scene()
+const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+const renderer = new WebGLRenderer({ antialias: true })
+renderer.setSize(1280, 720, false)
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = PCFSoftShadowMap
+const canvas = renderer.domElement
+document.body.appendChild(canvas)
+const light = new DirectionalLight(0xfff8f0, 1.45)
+light.position.set(-1.1, 8, 1.2)
+light.castShadow = true
+light.shadow.mapSize.set(2048, 2048)
+light.shadow.normalBias = 0.002
+const fill = new DirectionalLight(0xe9efff, 1.05)
+fill.position.set(3, 7, -3)
+scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
+const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
+switch (location.hash) {
+  case '#apron':
+    canvas.dataset.apron = JSON.stringify(apronOcclusion(scene, camera, renderer))
+    break
+  case '#stripe':
+    canvas.dataset.stripe = JSON.stringify(stripeCoverage(scene, camera, renderer))
+    break
+  case '#cuts':
+    canvas.dataset.cuts = JSON.stringify(compareCuts(scene, camera, renderer, arena))
+    break
+  case '#broadcast':
+    broadside(camera)
+    break
+  case '#clap':
+  case '#rest': {
+    camera.position.set(3.3, 1.9, 0.05)
+    camera.lookAt(7, 1.6, 0.09)
+    if (location.hash === '#clap')
+      arena.event?.(
+        { kind: 'point', tick: 120 } as import('../../src/contracts').StudioEvent,
+        {} as import('../../src/contracts').Snapshot,
+      )
+    arena.frame?.(
+      { score: [6, 3], tick: 324, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+    break
+  }
+  case '#left':
+  case '#right': {
+    camera.position.set(3.3, 1.9, 0.05)
+    camera.lookAt(7, 1.6, 0.09)
+    const position = { x: 0, y: 0.97, z: location.hash === '#left' ? -1.7 : 1.7 }
+    arena.frame?.(
+      {
+        score: [5, 3],
+        tick: 324,
+        phase: 'rally',
+        ball: { position },
+      } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+    break
+  }
+  case '#desk':
+    camera.position.set(-1.12, 1.46, 0.62)
+    camera.lookAt(-3.7, 1.12, 0)
+    arena.frame?.({ score: [10, 8] } as import('../../src/contracts').Snapshot, 0, 0)
+    break
+  case '#platform':
+    camera.position.set(-1.36, 1.97, -6.59)
+    camera.lookAt(0, 1.73, -10)
+    break
+  case '#stand':
+    camera.position.set(-2, 2.25, -5.6)
+    camera.lookAt(1, 1.6, -10)
+    break
+  case '#mesh':
+    renderer.setSize(640, 360, false)
+    camera.position.set(0, 3.05, 5.1)
+    camera.lookAt(0, 0.836, 0)
+    break
+  case '#net':
+    camera.position.set(1.16, 1.06, 0.68)
+    camera.lookAt(0.69, 0.8, 0)
+    break
+  case '#wide':
+    camera.position.set(5.7, 5.9, 8.1)
+    camera.lookAt(0, 1.25, 0)
+    break
+  case '#side':
+    camera.position.set(3.85, 1.4, 1.8)
+    camera.lookAt(0, 0.72, 0)
+    break
+  default:
+    camera.position.set(0.22, 2.9, 6.05)
+    camera.lookAt(0, 0.66, 0)
+}
+renderer.render(scene, camera)
+canvas.dataset.stats = JSON.stringify(renderer.info.render)
+window.addEventListener(
+  'pagehide',
+  () => {
+    arena.dispose?.()
+    renderer.dispose()
+  },
+  { once: true },
+)
