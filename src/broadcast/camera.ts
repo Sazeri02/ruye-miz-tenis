@@ -320,11 +320,14 @@ export class BroadcastRig {
     if (this.lateral) {
       // Taper the permitted pan continuously across a square resize.
       const room = 0.3 * (1 - expansion)
-      tangent = Math.max(tangent,
+      // Share the first move out of the service lane between pan and
+      // widening. A pan alone would snap the net sideways on the first step.
+      const centred = Math.max(this.left / (camera.aspect * (1 - 2 * left)),
+        this.right / (camera.aspect * (1 - 2 * right)))
+      tangent = Math.max(tangent, MathUtils.lerp(tangent, centred, 0.48),
         this.left / (2 * camera.aspect * (0.5 - left + room)),
         this.right / (2 * camera.aspect * (0.5 - right + room)),
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
-
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
     if ('subjects' in cue && cue.subjects) {

@@ -868,3 +868,18 @@ it('avoids a lens jump on a one-pixel resize across square during recovery', () 
     last = x
   }
 })
+
+it('shares a fast sidestep between pan and zoom on a tall phone', () => {
+  const rig = new BroadcastRig()
+  const score = { top: 0.04, bottom: 0.14, right: 0.57 }
+  const subjects = state(0).players
+  let last: number | undefined
+  for (let frame = 0; frame <= 32; frame++) {
+    const x = 0.045 * frame
+    subjects[0].position = { x, y: 0, z: 1.92 + x * 0.63 }
+    const camera = rig.frame({ shot: 'wide', subjects, score, dt: 1 / 60 }, 390 / 844)
+    const netX = new Vector3(0, 0.76, 0).project(camera).x * 195
+    if (last !== undefined) expect(Math.abs(netX - last)).toBeLessThan(4.9)
+    last = netX
+  }
+})

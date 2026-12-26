@@ -349,3 +349,7 @@ A single full-height court box shifted the centre of the net to x=161 on a 390 p
 ## Portrait 3 · Square resize
 
 A new one-pixel resize test reproduced a 116.65 pixel net jump. Blend lane dimensions and pan allowance through the tablet transition. All 231 consecutive heights passed the 1.75 pixel step limit. In the native right retreat the 0.999→1.000 change now moves the net by 0.25 pixels at 390 pixels wide. Browser inspection at 520×521, 520×520 and 520×519 showed a consistent angle during D+S recovery. All 81 tests passed. At 390×844 the net still travels up to 8.15 pixels per 60 Hz sample at the beginning of that retreat. Next smooth the initial pan.
+
+## Portrait 4 · Pan onset
+
+At the beginning of the native D+S retreat the net accelerated sharply sideways before the lens opened. Split the extra space between pan and widening as the first step leaves the static service lane. At 60 Hz the largest measured 390×844 step went from 8.15 pixels to 3.72 on the right and stayed at 4.11 on the left. Inspected the browser at 0, 63, 94, 141 and 235. All 82 tests passed. The wide field on the last frame still reduces the table to a small patch of the screen. Next test a longer lens and a higher mount.
