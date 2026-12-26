@@ -683,3 +683,16 @@ browser low drive still cleared the jersey with 50 planted pairs and
 no two-ankle rises over 10 mm in 37 frames. Perturbing each request by
 1 mm still changed the speed-limited first step by up to 24.026 mm.
 Next, soften this response as the player moves around the table.
+
+### 10 · Ease the step around the table corner
+
+Blend in additional low-reach clearance over 80 mm above the tabletop
+as the athlete moves beside it. A 1 mm target perturbation in the same
+million corner requests now changed the first speed-limited blade
+displacement by at most 3.065 mm. The proposed endpoint can still shift
+by 283 mm when a grazing route becomes blocked. The speed-limited
+movement is the relevant quantity for the game. The two committed
+10,000-case sweeps measured peaks of 0.937 mm and 1.166 mm. The low
+browser drive still had 50 planted pairs, no sampled shirt intrusion
+and 708 mm minimum blade height. Next, inspect native pelvis response
+during the lowest strokes.

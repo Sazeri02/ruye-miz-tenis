@@ -871,6 +871,7 @@ void leaningClearance() {
 }
 
 void routeStability(bool corner) {
+  double peakChange = 0;
   unsigned seed = 193;
   auto unit = [&]() {
     seed = seed * 1664525u + 1013904223u;
@@ -898,6 +899,17 @@ void routeStability(bool corner) {
         : Vec3{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
     auto mirror = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
     const auto r = reach(m, p, 0, aim);
+    // Compare the first actual 240 Hz blade displacement, as the
+    // controller limits how far it moves toward the proposed target.
+    auto firstStep = [&](Vec3 v) {
+      const double x = v.x - p.paddle.x, y = v.y - p.paddle.y, z = v.z - p.paddle.z;
+      const double length = std::hypot(x, y, z);
+      const double k = length > 8.5 * Dt ? 8.5 * Dt / length : 1.;
+      return Vec3{k * x, k * y, k * z};
+    };
+    const auto a = firstStep(r.closest);
+    const auto b = firstStep(reach(m, p, 0, {aim.x + .001, aim.y, aim.z}).closest);
+    peakChange = std::max(peakChange, std::hypot(b.x - a.x, b.y - a.y, b.z - a.z));
     const auto q = reach(m, p, 0, r.closest);
     assert(q.reachable);
     assert(std::hypot(q.closest.x - r.closest.x, q.closest.y - r.closest.y,
@@ -910,7 +922,9 @@ void routeStability(bool corner) {
     if (r.bodyLimited) ++count;
   }
   assert(count > 1000);
-  std::printf("10000 mirrored active routes, %d body limited\n", count);
+  assert(peakChange < .005);
+  std::printf("10000 mirrored active routes, %d body limited, peak step change %.3f mm\n",
+              count, 1000 * peakChange);
 }
 
 void bodyClearance() {

@@ -462,11 +462,15 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   // Where the blade drops below the tabletop at the end line, start
   // tapering early enough to keep the low reach outside the table.
   const double endHem = .76 + std::max(0., .228 + .6 * lean - .235) / 1.5;
-  const double sideApproach = std::clamp((endLine - s * p.z) / .12, 0., 1.);
-  const double hem = endHem + (.84 - endHem) * sideApproach;
+  const double sideApproach = std::clamp((endLine - s * p.z) / 1.5, 0., .24);
+  // Reaching around the end of the table needs extra room below
+  // tabletop height, while a chest-high stroke keeps the same margin.
+  // Blend the flank allowance over the 80 mm above the table.
+  const double hem = endHem + (.84 - endHem) * sideApproach / (.08 + sideApproach);
   auto front = [&](double x, double y) {
     const double lateralGap = std::max(0., std::abs(x) - .19);
-    const double verticalGap = std::max({0., hem - y, y - 1.34});
+    const double room = sideApproach * std::clamp((.84 - y) / .08, 0., 1.);
+    const double verticalGap = std::max({0., endHem + room - y, y - 1.34});
     return .228 + .6 * lean - 1.65 * lateralGap - 1.5 * verticalGap;
   };
   // The engine prescribes a service path relative to the toss through
@@ -523,7 +527,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const Vec3 result = output.closest;
   // The blade follows a speed-limited line toward the new target.
   // Clearance along that line is piecewise linear. Visit its four
-  // possible slope changes and steer forward to clear them all.
+  // main slope changes and the table height when beside the table.
   const auto from = player.paddle;
   const double x0 = from.x - p.x;
   const double z0 = s * (p.z - from.z);
@@ -544,6 +548,7 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
       if (dxArm != 0) check((dir * .19 - x0) / dxArm);
       if (dyArm != 0) check(((dir < 0 ? hem : 1.34) - from.y) / dyArm);
     }
+    if (dyArm != 0 && sideApproach > 0) check((.76 - from.y) / dyArm);
     if (slope > dzArm + 1e-9 && project(from).reachable) {
       const double cap = std::max(.295, z0 + dzArm);
       const double amount = z0 + slope > cap ? (cap - z0) / slope : 1.;
