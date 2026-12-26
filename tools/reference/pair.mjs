@@ -3,29 +3,36 @@ import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-async function instance(root) {
+export async function instance(root) {
   const {default:init} = await import(pathToFileURL(resolve(root,'dist/wasm/studio.mjs')))
   return init()
 }
 
 export function sample(game,pilot,seed,level) {
   assert.notEqual(game,pilot)
-  const result = []
-  const view = p => game.HEAPF64.subarray(p/8,p/8+39+16*7)
-  let packet = view(game._tt_reset(seed))
   pilot._tt_ai_reset(Math.imul(seed,881)>>>0,level,0)
-  let serve
   const cmd = new Float64Array(8)
-  for (let i=0; i<200000 && packet[3]!==4; i++) {
-    const p=packet
+  const data = drive(game,seed,p=>{
     const bits=pilot._tt_ai_step(p[2],p[3],p[4],p[5],p[6],p[9],p[10],p[11],p[18],p[20],p[28],p[30])
     for (let j=0;j<6;j++) cmd[j]=pilot._tt_ai_axis(j)
     cmd[6]=bits&1
     cmd[7]=(bits>>1)&1
+    return cmd
+  })
+  return {seed,level,ticks:data.ticks,result:data.result}
+}
+
+export function drive(game,seed,control) {
+  const result = []
+  const view = p => game.HEAPF64.subarray(p/8,p/8+39+16*7)
+  let packet = view(game._tt_reset(seed))
+  let serve
+  for (let i=0; i<200000 && packet[3]!==4; i++) {
+    const cmd=control(packet)
     packet=view(game._tt_step(...cmd))
     const n=packet[38]
     if (packet[0]!==1 || packet[1]!==240 || packet[2]!==i+1 ||
-        !Number.isInteger(n) || n<0 || n>16) throw Error('Bad gameplay clock')
+        !Number.isInteger(n) || n<0 || n>16) throw Error('Invalid packet on seed '+seed+' at tick '+(i+1))
     for (let k=0;k<n;k++) {
       const off=39+7*k
       const [tick,kind,side,x,y,z,speed]=packet.subarray(off,off+7)
@@ -47,7 +54,7 @@ export function sample(game,pilot,seed,level) {
   }
   assert.equal(packet[3],4,'Match did not finish')
   assert.ok(!serve && result.length)
-  return {seed,level,ticks:packet[2],result}
+  return {seed,ticks:packet[2],result}
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {

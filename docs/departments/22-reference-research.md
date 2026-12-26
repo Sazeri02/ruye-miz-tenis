@@ -797,3 +797,13 @@ flight model. Maximum Z refinement was under .067 mm. Main short +X
 median overshoot was 460.5 mm. The revised opponent's remaining miss
 was 6.26 mm long on both engines. Four Node tests passed. Next,
 compare larger scripted QA samples by control pattern.
+
+## Rally diagnosis 10 · Isolate control-pattern changes
+
+CPU matches did not predict scripted gamepad results. Extended the
+WASM observer to replay the QA driver and verify every game score,
+then split the sample by pattern and server. Seven analysis tests pass.
+Each 128-seed sweep finished. For 3ec2936 alone versus the 9ee00e6
+combination the push pattern fell from 25/32 matches to zero. Own-serve
+points reaching a fourth hit fell from 484/1,303 to 183/967. Next,
+verify the exact published branch and isolate that third-shot change.

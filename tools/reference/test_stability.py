@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from control_report import breakdown
 from stability import matched, strokes
 
 
@@ -76,6 +77,31 @@ class Stability(unittest.TestCase):
             for invalid in [[1, 1], [5]]:
                 with self.assertRaises(ValueError):
                     matched([a, source("bad", invalid)])
+
+    def test_paired_control_patterns(self):
+        serve = {**rally((0, 1), (1, 1), (1, 0)), "winner": 1}
+        near = {**rally((0, 0), (1, 0), (1, 1), (0, 1)), "winner": 0, "server": 0}
+        data = [
+            json.dumps(
+                {
+                    "seed": i,
+                    "profile": i // 2,
+                    "games": [3, 0],
+                    "result": [serve, near, {**serve, "winner": None}],
+                }
+            )
+            for i in range(8)
+        ]
+        for profile in breakdown(data):
+            self.assertEqual((profile["serve"], profile["receive"]), (2, 2))
+            self.assertEqual((profile["serve_won"], profile["receive_won"]), (2, 0))
+            self.assertEqual(
+                (profile["serve_second"], profile["receive_second"]), (2, 0)
+            )
+            self.assertEqual(profile["serve_stop_2_terminal_blade"], 2)
+        for invalid in [data[1:], data[:-1], data[::-1]]:
+            with self.assertRaises(ValueError):
+                breakdown(invalid)
 
     def test_pair(self):
         self.assertIsNone(strokes(rally((0, 1), (0, 1))))

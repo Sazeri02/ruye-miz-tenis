@@ -179,3 +179,36 @@ to −.000007. These tiny negative values count as negative in the
 strict sign check. The separate world X component had magnitude
 below .00004 rad/s. Keep the distinction between numerical sign and
 meaningful underspin. The clip annotations supply no signed axes.
+
+## Scripted control sensitivity
+
+From each build run the QA driver under Node 24. Use the same checkout
+as the release, including the controls source and the QA driver.
+
+```sh
+node tests/qa/series.mjs --stress > "$PRIVATE/qa.log"
+node tools/reference/driver.mjs . "$PRIVATE/qa.log" > "$PRIVATE/points.jsonl"
+python -B tools/reference/control_report.py "$PRIVATE/points.jsonl"
+```
+
+The replay checks every completed game score and each terminal match
+tick. Ignore an incomplete run. Split the point record by the four
+control patterns in tests/qa/intent.mjs and by which side served. Each
+pattern has 32 seeds. Match wins below are for the scripted near side.
+
+| Engine / controller | Block −X | Block +X | Push | Drive | Total |
+|---|---|---|---|---|---|
+|956c56e|32|20|0|2|54|
+|956c56e / 5e761b6|32|27|0|0|59|
+|956c56e / 3ec2936|0|0|25|3|28|
+|9ee00e6 / 3ec2936|0|0|0|3|3|
+
+With 3ec2936 on its own, the push pattern won 487/1,350 points when
+serving and 954/1,343 receiving. With 9ee00e6 as well, the same
+pattern won 184/968 and 547/951 respectively. In eligible own-service
+points the number reaching a fourth hit dropped from 484/1,303 to
+183/967. The third shot ending directly on the floor rose from 427
+to 539 cases. This shows dependence on the control pattern and
+service model. Scripted timed swings do not measure human skill.
+The profiles are tied to different seeds. Compare each pattern across
+builds, not as a randomized comparison among strokes.
