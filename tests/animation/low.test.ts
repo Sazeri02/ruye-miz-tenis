@@ -153,3 +153,18 @@ it('avoids flipping the trunk as a low grip passes just behind the hip axis', ()
     expect(rig.gripError).toBeLessThan(1e-6)
   }
 })
+
+it('paces free hand withdrawal as the blade traverses the lead knee', () => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  const prior = new Vector3(),
+    current = new Vector3()
+  animation.cue(0, 'block', 486, 468)
+  for (let n = 0; n <= 8; n++) {
+    state.players[0].paddle = { x: -0.427 - 0.0275 * n, y: 0.9 - 0.0136 * n, z: 2 - 0.269 + 0.0174 * n }
+    frame(475 + n)
+    rig.leftArm.end.getWorldPosition(current)
+    if (n) expect(current.distanceTo(prior)).toBeLessThan(0.042)
+    prior.copy(current)
+  }
+})

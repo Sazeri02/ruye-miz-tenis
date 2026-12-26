@@ -58,6 +58,7 @@ export class PlayerRig {
   #nextService = Infinity
   #released = -Infinity
   readonly #releasePoint = new Vector3()
+  readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
   readonly #wrist = new Vector3()
   readonly #openPalm = new Quaternion()
@@ -380,6 +381,13 @@ export class PlayerRig {
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
+    // Bound the guide arm's travel in the moving player's frame.
+    // Directly follow an authoritative toss or a seek without lag.
+    const offset = this.#shoulder.subVectors(target, this.#balanceTarget)
+    const stride = 10 * Math.max(0, dt)
+    if (!seek && !weight && offset.lengthSq() > stride * stride)
+      target.copy(this.#balanceTarget).add(offset.setLength(stride))
+    this.#balanceTarget.copy(target)
     this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
