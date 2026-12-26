@@ -11,8 +11,9 @@ assert(counts)
 const [, probes, lets, faults, repeats] = counts.map(Number)
 assert.equal(probes, 864)
 assert.equal(lets, repeats)
-assert.equal(rows.length, lets + faults)
-assert(lets && faults, 'No replayable let/fault pair in this calibration')
+assert.equal(rows.length, probes)
+assert.equal(rows.filter(row => row.startsWith('net ')).length, lets + faults)
+if (!lets || !faults) console.warn('No natural let/fault pair. Also run the controlled officiating test.')
 
 const server = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
@@ -25,11 +26,13 @@ try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const wasm = await init()
   const hz = wasm._tt_hz()
-  let silence = 0, letCount = 0
+  let silence = 0, letCount = 0, planted = 0
   const unique = new Set()
   for (const line of rows) {
-    assert(line.startsWith('net '))
-    const [steps, x, z, spin, hold, net, award, scored, again] = line.slice(4).split(' ').map(Number)
+    const recovery = line.startsWith('net ')
+    assert(recovery || line.startsWith('flight '))
+    const [steps, x, z, spin, hold, release, net, award, scored, again] =
+      line.split(' ').slice(1).map(Number)
     unique.add([steps, x, z, spin, hold].join('/'))
     const input = new PlayerInput()
     const button = (key, down, at) => input.button('keyboard', key, keyboardLayout[key], down, at)
@@ -54,10 +57,16 @@ try {
     if (!hold) button('Space', true, 360)
     button('Space', false, 360)
     assert(step(360).serve)
-    assert.equal(frame.events[0].kind, 'serve')
     for (const key of aim) button(key, false, 360)
+    if (release > steps + 1) ++planted
+    while (frame.state.tick < release) {
+      assert.equal(frame.state.phase, 'ready')
+      assert.equal(frame.events.length, 0)
+      step(360 + (frame.state.tick - steps) * dt)
+    }
+    assert.deepEqual(frame.events.map(e => [e.kind, e.side]), [['serve', 0]])
     let netTick = 0
-    for (let tick = steps + 2; tick < again; ++tick) {
+    for (let tick = release + 1; tick <= (recovery ? award + hz : award); ++tick) {
       const c = step(360 + (tick - steps - 1) * dt)
       assert(!c.serve && !c.swing)
       assert.equal(frame.state.tick, tick)
@@ -66,6 +75,9 @@ try {
       for (const e of frame.events) if (e.kind === 'net') netTick = e.tick
       if (tick < award) {
         assert.equal(frame.state.phase, 'rally', line)
+      } else if (!recovery) {
+        assert.equal(frame.state.phase, scored ? 'point' : 'rally')
+        if (!scored) assert(frame.events.some(e => e.kind === 'table' && e.side === 1))
       } else if (tick === award) {
         assert.equal(frame.state.phase, 'point')
         assert.equal(netTick, net)
@@ -80,17 +92,23 @@ try {
         ++silence
       }
     }
-    const tap = 360 + (again - steps - 1) * dt
+    if (!recovery) continue
+    const tap = 360 + (award + hz - steps) * dt
     button('Space', true, tap)
     button('Space', false, tap)
     assert(step(tap).serve)
+    while (frame.state.tick < again) {
+      assert.equal(frame.state.phase, 'ready')
+      assert.equal(frame.events.length, 0)
+      step(360 + (frame.state.tick - steps) * dt)
+    }
     assert.equal(frame.state.tick, again)
     assert.deepEqual(frame.events.map(e => [e.kind, e.side]), [['serve', 0]])
   }
   assert.equal(unique.size, rows.length)
   assert.equal(letCount, lets)
-  assert.equal(silence, hz * rows.length)
-  console.log(JSON.stringify({ probes, lets, faults, repeats, silence }))
+  assert.equal(silence, hz * (lets + faults))
+  console.log(JSON.stringify({ probes, lets, faults, repeats, silence, planted }))
 } finally {
   await server.close()
 }

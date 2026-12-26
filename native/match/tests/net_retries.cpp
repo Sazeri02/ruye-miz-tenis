@@ -1,7 +1,7 @@
 // Reach the net using normal game commands only. Independent of the
 // controlled trajectory perturbations in the officiating stress test.
 #include "engine/replay.hpp"
-#include "match/return_review.hpp"
+#include "match/umpire.hpp"
 #include "match/service_review.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -38,23 +38,41 @@ int main() {
             serve.spin = spin;
             const double base = hold ? 1 : .28;
             serve.power = .76 * (base - serve.aimZ * .25 * base);
-            unsigned net = 0;
+            unsigned net = 0, release = 0;
             Events events{};
             for (int t = 0; t < Hz*4; ++t) {
                 const auto cmd = t ? InputCommand{} : serve;
                 events = {};
                 CHECK(engine::tick(state, world, cmd, events));
                 CHECK(history.record(cmd, state, world));
-                for (int i = 0; i < events.count; ++i)
+                if (state.phase == Phase::ready) {
+                    CHECK(!release && !events.count && !world.rules.live());
+                    CHECK(!state.score[0] && !state.score[1]);
+                    continue;
+                }
+                for (int i = 0; i < events.count; ++i) {
+                    if (events.items[i].kind == Kind::serve) {
+                        CHECK(!release && events.items[i].side == 0);
+                        release = state.tick;
+                    }
                     if (events.items[i].kind == Kind::net) net = state.tick;
+                }
                 if (!world.rules.live() || world.rules.phase() == match::Phase::Playable) break;
             }
-            if (world.rules.live()) {
-                CHECK(world.rules.phase() == match::Phase::Playable);
+            CHECK(release);
+            // Keep every launch in the trace. Automatic stance adjustments
+            // can remove all net contacts for a given input calibration.
+            const bool live = world.rules.live();
+            const auto r = live ? world.rules.currentRally() : world.rules.lastRally();
+            CHECK(r.begin == release);
+            if (!r.nets) {
+                if (live) CHECK(world.rules.phase() == match::Phase::Playable && r.receiverBounce);
+                else CHECK(r.call == match::Call::Point && state.score[1] == 1);
+                std::printf("flight %u %d %d %d %d %u 0 %u %d 0\n",
+                            steps, x, z, spin, hold, release, state.tick, state.score[1]);
                 continue;
             }
-            const auto r = world.rules.lastRally();
-            if (!r.nets) continue;
+            CHECK(!live);
             CHECK(r.lastNet == net && r.serverBounce && r.serviceStrike);
             CHECK(match::rulingMatches(r, state, events));
             const auto cue = match::archivedCue(r);
@@ -86,15 +104,19 @@ int main() {
             }
             CHECK(state.phase == Phase::ready && state.tick == award + Hz);
             InputCommand retry{};
-            retry.power = .55;
+            retry.power = .76 * .28;
             retry.serve = true;
-            events = {};
-            CHECK(engine::tick(state, world, retry, events));
+            do {
+                events = {};
+                CHECK(engine::tick(state, world, retry, events));
+                retry = {};
+                CHECK(!events.count || world.rules.live());
+            } while (state.phase == Phase::ready && state.tick < award + 4*Hz);
             CHECK(events.count == 1 && events.items[0].kind == Kind::serve && events.items[0].side == 0);
             CHECK(world.rules.currentRally().id == 2 && state.score[1] == end.score[1]);
             repeats += r.call == match::Call::Let;
-            std::printf("net %u %d %d %d %d %u %u %d %u\n",
-                        steps, x, z, spin, hold, net, award, end.score[1], state.tick);
+            std::printf("net %u %d %d %d %d %u %u %u %d %u\n",
+                        steps, x, z, spin, hold, release, net, award, end.score[1], state.tick);
         }
     }
     std::printf("probes=%u lets=%u faults=%u repeats=%u\n", probes, lets, faults, repeats);
