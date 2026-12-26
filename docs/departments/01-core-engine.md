@@ -781,3 +781,8 @@ The solver continues to integrate their impulses and residual motion.
 
 Four invalid standalone requests reported success on non-finite poses or flight overflow. Reject invalid start and end states and roll back any non-finite result.
 Four rejections with no emitted events. Verify main and both compiled targets on the final head.
+
+## Pressure cycle 10 — Track the supported ball across the finite playing surface
+
+The new paddle replay exposed an absent finite table witness. Supply the playing surface dimensions to observeTable and point support to the net.
+All 115,200 completed with paddle fd6fb2f but only 400 of 3,528 replay packets matched. Check event order before compressing.

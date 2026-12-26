@@ -108,7 +108,10 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
                 events.items[events.count++] = event;
             }
             const auto& last = segment.contacts[segment.count-1];
-            if (!support.observe(last.centre, last.normal)) return reject();
+            if (last.kind == ball::Impact::Table) {
+                if (!support.observeTable(last.centre, last.normal,
+                                          ball::halfWidth, ball::halfLength)) return reject();
+            } else if (!support.observe(last.centre, last.normal)) return reject();
             elapsed += prefix;
             continue;
         }
