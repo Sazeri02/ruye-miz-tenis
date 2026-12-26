@@ -274,7 +274,7 @@ InputCommand Opponent::step(const Snapshot& state) {
             // For a sharply dropping ball carry the stroke over the
             // table edge. The reach solver still controls hand travel.
             const float stepOver = hit.speed < 2.8f
-                ? std::clamp((-1.f - hit.rise) * .22f, 0.f, .15f) : 0.f;
+                ? std::clamp((-1.f - hit.rise) * .26f, 0.f, .20f) : 0.f;
             const float advance = std::min(.21f + stepOver, -hit.rise * hit.speed / 9.81f);
             const auto earlier = flight.predict(state.tick * Dt, 1.56f - advance);
             if (earlier.playable) hit = earlier;

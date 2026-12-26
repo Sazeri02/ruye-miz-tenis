@@ -490,3 +490,21 @@ levels won 30/44/80 of 96 against advanced. Median gaps were 106/107/108
 ticks at 240 Hz. The timing, cadence, controlled rally and full-match
 fixtures passed. Next, investigate lower clearance on the fastest short
 placements and the abrupt end of longer exchanges.
+
+### 7. Positive-trim short taps and physical clearance
+
+I checked the low-return hypothesis with the same integrated engine plus
+the 5022c200 ball solver. No unopposed second bounce occurred on 1,440
+short placements. In 96 positive-trim taps, the original AI returned
+zero cleanly. Median elevation at the first tick after impact was 4.17°.
+Replaying a copy of the ball from that tick at fixed speed, horizontal
+direction and spin, the median first clean angle in a 0.25° grid was
+18.25°. This diagnostic never runs in the controller. At iteration 6,
+54/96 cleared without touching the net.
+
+Additional power or opening the face further did not improve this case.
+Allow up to 5 cm more approach only for steep drops. The 96 taps now all
+clear, with median post-hit height 0.979 m and elevation 2.32° against
+a median first clean sample of 1.75°. On the original peer set the short
+grid rose to 1,438/1,440, neutral and deep held at 1,427 and 1,420.
+Next, test the low fourth-ball counters separately by pace and height.
