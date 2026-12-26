@@ -10,7 +10,11 @@ export type LightingQuality = 'low' | 'medium' | 'high'
 
 /** Attach once to the app scene. A narrow viewport gets contact shadows only. */
 export function createModule(ctx: StudioContext): StudioModule {
-  return createLighting(ctx)
+  // Honour the same explicit launch profile as the renderer. With no
+  // override the app can still move between CSS tiers during a match.
+  const search = ctx.canvas.ownerDocument?.defaultView?.location.search ?? ''
+  const tier = new URLSearchParams(search).get('render')
+  return createLighting(ctx, tier === 'low' || tier === 'medium' || tier === 'high' ? tier : undefined)
 }
 
 /** Supply a fixed tier for managed quality profiles, or omit it to follow CSS width. */

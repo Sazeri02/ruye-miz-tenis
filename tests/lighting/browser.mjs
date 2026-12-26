@@ -23,7 +23,12 @@ try {
     await page.goto(server.resolvedUrls.local[0] + 'tests/lighting/court.html?view=' + view)
     await page.waitForSelector('canvas[data-meter]')
     const data = await page.locator('canvas').evaluate(c => ({ ...c.dataset }))
-    assert.equal(data.shadow, String(width >= 720))
+    const profile = new URLSearchParams('view=' + view).get('render')
+    const mapped = profile ? profile !== 'low' : width >= 720
+    const high = profile ? profile === 'high' : width >= 1280
+    assert.equal(data.shadow, String(mapped))
+    assert.equal(data.probe, String(mapped))
+    assert.equal(Number(data.shadowSize), mapped ? high ? 2048 : 1024 : 0)
     console.log(width, view, data.stripe || data.wide || data.meter)
     if (process.env.CAPTURE) {
       const suffix = view.replace(/[^a-zA-Z0-9-]/g, '-')
@@ -63,6 +68,10 @@ try {
       assert(Math.min(...readings.map(luma)) > 185)
       assert(Math.min(...dips) >= 6 && Math.max(...dips) < 24)
     }
+  }
+  for (const profile of ['low', 'medium', 'high']) {
+    const { ball, table } = await sample(960, 'play&render=' + profile)
+    assert(luma(ball) > luma(table) + 65)
   }
   assert.deepEqual(errors, [])
 } finally {

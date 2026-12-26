@@ -165,3 +165,5 @@ if (mode === 'edge') {
   canvas.dataset.stripe = JSON.stringify(sample(TABLE.width / 2 - 0.006, top + 0.0005, 0.865))
 }
 canvas.dataset.shadow = String(renderer.shadowMap.enabled)
+canvas.dataset.probe = String(scene.environment !== null)
+canvas.dataset.shadowSize = String((scene.getObjectByName('Court key') as import('three').SpotLight).shadow.map?.width ?? 0)

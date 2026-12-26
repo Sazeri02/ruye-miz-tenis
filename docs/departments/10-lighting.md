@@ -1,6 +1,6 @@
 # 10 · Tournament lighting
 
-The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering calls resize with CSS dimensions and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
+The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering, calls resize with CSS dimensions and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
 
 ## Reproduction
 
@@ -34,9 +34,11 @@ Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lightin
 
 13. In a half-float buffer, black contact blended before tone mapping and nearly vanished on white paint. Applied a linear-target transmittance correction with stronger attenuation for edge highlights. At 640×360 the green-channel difference on paint fell from 59 to 9 and the red-channel difference under the table fell from 25 to 3. Inspected direct and HDR floor, edge and court renders. All 14 browser cases passed in composite 2 along with 20 Vitest checks. The branch passed its own 14 tests and build. Next check allocation stability on repeated tier switches and teardown.
 
+14. A wide low-profile launch re-enabled expensive targets. Followed the renderer’s explicit render query and kept adaptive CSS tiers for default launches. Inspected low, medium and high at 960×540 through composite 3’s root. Table medians were 93.28, 95.98 and 96.06. Fixture maps were absent, 1024 and 2048 pixels respectively. All 17 browser cases, 15 branch tests, 22 composite tests and the release passed. A separate four-mount resource check showed stable post-teardown counts (12 geometries, one texture, seven programs) and no GL errors over 20 tier renders. The next target is the open-floor difference between low and medium (47.88 vs 57.81 Y′).
+
 ## Limits and integration
 
-The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, physical mobile devices, and direct source-footage matching remain unverified. The static probe reads the floor and table-fields meshes once at attachment. A central viewpoint above a blue table on a red court is the fallback for unnamed surfaces. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Larger tiers omit the probe if EXT_color_buffer_float is absent. A fixed quality preset can be selected via createLighting(ctx, tier). The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
+The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, physical mobile devices, and direct source-footage matching remain unverified. The static probe reads the floor and table-fields meshes once at attachment. A central viewpoint above a blue table on a red court is the fallback for unnamed surfaces. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Larger tiers omit the probe if EXT_color_buffer_float is absent. A fixed quality preset can be selected via createLighting(ctx, tier) or with the rendering module’s ?render=low, medium or high launch profile. With no valid override, the tiers follow CSS width below 720, below 1280 and at least 1280 pixels. The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
 
 ### Local cross-department verification
 
@@ -51,3 +53,8 @@ The studio review identified a blue table on matte charcoal flooring under cool 
 ### Browser regression check
 
 Run `node tests/lighting/browser.mjs` in an integration checkout with the architecture team's playwright-core dependency (tested with 1.58.2). The original 103eb86 seed does not include that dependency. Use `CHROME` to override /usr/bin/chromium. Supply `CAPTURE` only for a local screenshot prefix outside the repository. The runner starts an isolated Vite server, verifies the gray grid and edge transition, compares the default framebuffer against half-float rendering with Three OutputPass, and checks both broadside palettes. The browser assertions assume WebGL 2 with floating-point target support and 4× antialiasing. Tests use display-code tolerances to accommodate changes in subpixel coverage.
+
+
+### Sideline integration
+
+A third local composite kept the other cycle 11 sources and advanced architecture to 48e0af8, rendering to 345676f, arena to 8ff796e and broadcast to b449cb1. At 960×540 the default camera framed the table across about 31.5% of the screen, with a neutral charcoal floor and cool audience tiers. Median display Y′ at cycle 13 was 96.0 on the table, 57.8 on open floor, 43.9 under the table and 16.8 in the stands. Pixel bounds in order were (370,295)–(464,330), (96,245)–(211,360), (434,393)–(483,419), and (32,4)–(881,83), excluding the upper limits. These samples reflect a software WebGL render of the game.

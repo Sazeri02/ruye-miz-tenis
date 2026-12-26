@@ -281,3 +281,16 @@ it('models the longer bank axis and strengthens only nearby unmapped penumbrae',
   expect(profile.getZ(0)).toBeLessThan(0.01)
   rig.dispose!()
 })
+
+it('honours explicit rendering profiles through resizes and ignores unknown tiers', () => {
+  for (const profile of ['low', 'medium', 'high', 'invalid']) {
+    const { scene, ctx, renderer } = fixture(1440)
+    Object.assign(ctx.canvas, { ownerDocument: { defaultView: { location: { search: '?render=' + profile } } } })
+    const rig = createModule(ctx)
+    expect(renderer.shadowMap.enabled).toBe(profile !== 'low')
+    rig.resize!(390, 844, 2)
+    expect(renderer.shadowMap.enabled).toBe(profile === 'medium' || profile === 'high')
+    expect(Boolean(scene.environment)).toBe(renderer.shadowMap.enabled)
+    rig.dispose!()
+  }
+})
