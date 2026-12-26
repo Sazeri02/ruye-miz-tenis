@@ -19,7 +19,7 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   const a = new Vector3(), b = new Vector3(), c = new Vector3();
   const normal = new Vector3(), up = new Vector3(0, 0, 1);
   const pose = new Object3D();
-  const samples: Matrix4[] = [];
+
   let seed = side + 1;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -28,6 +28,15 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   // Classify each shared vertex once. Reject triangles wholly above or
   // below the brow before transforming their three positions and normals.
   const low = 0.099, high = 0.112;
+  // Seed sites in head space, independently of mesh tessellation and index
+  // order. The compact rig must keep the same sites when the viewport rotates.
+  const sites: { x: number; y: number; radius: number; transform?: Matrix4 }[] = [];
+  for (let i = 0; i < 96 && sites.length < 36; i++) {
+    const x = (random() - 0.5) * 0.084;
+    const y = low + random() * (high - low);
+    if (sites.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < 0.003 ** 2)) continue;
+    sites.push({ x, y, radius: 0.00046 + random() * 0.00062 });
+  }
   const masks = new Uint8Array(position.count);
   for (let i = 0; i < position.count; i++) {
     if (joints.getX(i) !== joint || weights.getX(i) < 0.999) continue;
@@ -37,34 +46,31 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   for (let i = 0; i < index.count; i += 3) {
     const ia = index.getX(i), ib = index.getX(i + 1), ic = index.getX(i + 2);
     if (!masks[ia] || !masks[ib] || !masks[ic]) continue;
-    // Uniform area sampling in barycentric coordinates avoids following the
-    // head mesh's latitude rings. Every point stays within its skin triangle.
-    const area = random(), v = random();
     if ((masks[ia] | masks[ib] | masks[ic]) !== 3) continue;
     a.fromBufferAttribute(position, ia).applyMatrix4(bind);
     b.fromBufferAttribute(position, ib).applyMatrix4(bind);
     c.fromBufferAttribute(position, ic).applyMatrix4(bind);
-    const u = Math.sqrt(area);
-    pose.position.copy(a).multiplyScalar(1 - u)
-      .addScaledVector(b, u * (1 - v)).addScaledVector(c, u * v);
-    const { x, y, z } = pose.position;
-    if (y < low || y > high || z < 0.056 || Math.abs(x) > 0.044) continue;
-    normal.crossVectors(b.sub(a), c.sub(a)).normalize();
-    if (normal.z < 0.5) continue;
-    if (samples.some(({ elements: m }) =>
-      (x - m[12]) ** 2 + (y - m[13]) ** 2 + (z - m[14]) ** 2 < 0.003 ** 2)) continue;
-    const radius = 0.00046 + random() * 0.00062;
-    pose.scale.set(radius, radius * 1.15, radius * 0.65);
-    pose.quaternion.setFromUnitVectors(up, normal);
-    pose.updateMatrix();
-    samples.push(pose.matrix.clone());
+    normal.crossVectors(b.sub(a), c.sub(a));
+    const determinant = normal.z;
+    if (determinant <= 1e-12 || normal.normalize().z < 0.5) continue;
+    // Project along the forward axis onto the real triangle using barycentric
+    // coordinates. Only the depth changes as skin resolution changes.
+    for (const site of sites) {
+      const { x, y, radius } = site;
+      const u = ((x - a.x) * c.y - (y - a.y) * c.x) / determinant;
+      const v = ((y - a.y) * b.x - (x - a.x) * b.y) / determinant;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const z = a.z + u * b.z + v * c.z;
+      if (z < 0.056 || (site.transform && site.transform.elements[14] >= z)) continue;
+      pose.position.set(x, y, z);
+      pose.scale.set(radius, radius * 1.15, radius * 0.65);
+      pose.quaternion.setFromUnitVectors(up, normal);
+      pose.updateMatrix();
+      site.transform = pose.matrix.clone();
+    }
   }
+  const samples = sites.flatMap(site => site.transform ?? []);
   if (!samples.length) return;
-  // A stable shuffled order avoids a band forming across the brow as load grows.
-  for (let i = samples.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [samples[i], samples[j]] = [samples[j], samples[i]];
-  }
   const count = Math.min(12, samples.length);
   // Water reflects incident light while the athlete's own skin supplies
   // the diffuse response. Never paint a second skin tone over the face.

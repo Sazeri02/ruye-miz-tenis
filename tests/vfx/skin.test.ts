@@ -66,12 +66,19 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   render(248);
   expect(detail.visible).toBe(true);
   const compact = geometry.clone().translate(0, 0, -0.002);
+  // Reorder faces as a compact mesh generator would, preserving winding.
+  const indices = Array.from(compact.index!.array);
+  compact.setIndex([...indices.slice(21), ...indices.slice(0, 21)]);
   skin.geometry = compact;
   render(249);
   const replacement = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const shifted = new Matrix4();
-  replacement.getMatrixAt(0, shifted);
-  expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
+  for (let i = 0; i < replacement.count; i++) {
+    replacement.getMatrixAt(i, shifted);
+    expect(shifted.elements[12]).toBeCloseTo(sites[i].x, 7);
+    expect(shifted.elements[13]).toBeCloseTo(sites[i].y, 7);
+    expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
+  }
   expect(head.children).toHaveLength(2);
   const film = head.getObjectByName('vfx.skinFilm') as Mesh;
   expect(film.geometry.index!.count).toBe(geometry.index!.count);
