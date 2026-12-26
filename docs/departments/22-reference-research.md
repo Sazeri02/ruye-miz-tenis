@@ -807,3 +807,65 @@ Each 128-seed sweep finished. For 3ec2936 alone versus the 9ee00e6
 combination the push pattern fell from 25/32 matches to zero. Own-serve
 points reaching a fourth hit fell from 484/1,303 to 183/967. Next,
 verify the exact published branch and isolate that third-shot change.
+
+## Scoring pressure 01 · Test completed packets at game point
+
+A complete contact step did not establish enough capacity for the
+decision. Shared the measured interval between the original probe and
+a new match adapter test. Constructed three controlled contexts per
+accepted step using the public match actions. On 956c56e, 62/82
+steps completed. Of 186 score checks, four were rejected. The
+−700 µm offset produced 15 raw events on both ends, leaving room
+only for a single point. Next, determine when the decisive event
+occurs and which later contacts belong to an already dead ball.
+
+## Scoring pressure 02 · Locate the decisive contact
+
+A full packet hid the first decisive contact. Fed each accepted
+sequence through a copy of the public rules adapter one event at a
+time, stopping at the decision. In all 186 scenarios the second event
+decided the point. The shorter diagnostic packet occupied at most
+five slots, with identical winners, scores, phases and award kinds for
+all 182 successful full-packet calls. This does not complete rejected
+physics. Next, test the actual pre-impact rules state on seed 19.
+
+## Scoring pressure 03 · Test the failed rally's own rules
+
+Prepared match-point contexts did not establish what the rules
+could see at the original failure. Captured the rejected tick using
+the native observer, then evaluated a copy of the rules only.
+The last accepted event was a side-0 bounce at tick 47612. Player
+0 was next at 4–4 in game three. The second provisional event would
+give player 1 the point, but nothing was committed. The successful
+seed 4 control match remained identical. Next, count actual packet
+occupancy in completed native and QA runs.
+
+## Scoring pressure 04 · Measure full-match packet occupancy
+
+Single-tick edge fixtures cannot estimate frequency. Added a best-of-five
+score reconstruction including serves, lets, deuce and all decision
+slots. Three tests passed. Across 512 completed QA matches and 144
+completed pilot matches from the earlier sweeps the inferred maximum
+was nine occupied slots, six physical. These successful runs cannot
+exclude failed contact loops. Next, compare inferred counts to packets
+read directly at the release WASM boundary.
+
+## Scoring pressure 05 · Prevent partial success from masking rejections
+
+The score rows contained only accepted physics. Added explicit totals,
+an assertion-enabled build requirement and optional strict verification
+covering both failure modes. The native and WASM CSVs matched all
+186 contexts. Both reported 20/82 physics rejections, four overflows
+and peak prefix five. The strict exit was 1. The refactored original
+edge CSV remained byte-identical. Next, compare event accounting
+against actual release packets for the scripted patterns.
+
+## Scoring pressure 06 · Compare recorded and reconstructed packets
+
+Earlier occupancy totals were inferred. Added an optional WASM
+packet recorder with per-tick category checks. The four 128-match
+QA sweeps agreed at all 311,201 populated packets. A deliberately
+removed award was rejected. All four pressure tests passed, and
+the normal no-recorder path reproduced 24 native matches and 20,888
+physical events exactly. Next, rerun the edge and scoring fixtures
+on the next integrated build, with both normal and strict results.

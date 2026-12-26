@@ -22,7 +22,7 @@ export function sample(game,pilot,seed,level) {
   return {seed,level,ticks:data.ticks,result:data.result}
 }
 
-export function drive(game,seed,control) {
+export function drive(game,seed,control,observe) {
   const result = []
   const view = p => game.HEAPF64.subarray(p/8,p/8+39+16*7)
   let packet = view(game._tt_reset(seed))
@@ -33,6 +33,7 @@ export function drive(game,seed,control) {
     const n=packet[38]
     if (packet[0]!==1 || packet[1]!==240 || packet[2]!==i+1 ||
         !Number.isInteger(n) || n<0 || n>16) throw Error('Invalid packet on seed '+seed+' at tick '+(i+1))
+    if (n && observe) observe(i+1, n, packet.slice(39,39+7*n))
     for (let k=0;k<n;k++) {
       const off=39+7*k
       const [tick,kind,side,x,y,z,speed]=packet.subarray(off,off+7)
