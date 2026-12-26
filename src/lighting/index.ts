@@ -1,5 +1,5 @@
 import {
-  Color, Group, HemisphereLight, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace,
+  Color, Group, HemisphereLight, LightProbe, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace, Vector3,
 } from 'three'
 import { TABLE, type StudioContext, type StudioModule } from '../contracts'
 import { ceilingProbe, hangCeiling, height, railX } from './ceiling'
@@ -38,6 +38,18 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   // shadows without requiring a second shadow-map pass.
   const keyPower = 100
   const fillPower = 54
+  // Diffuse return from the gallery. In Three's convolved SH basis this
+  // evaluates to 0.01 + .42 (1 - y²) + .09 x, for a unit world normal.
+  // The small lift keeps the lobe nonnegative at grazing incidence. Boards
+  // get the strongest return, with no extra specular stripe across the floor.
+  const gallery = new LightProbe()
+  gallery.name = 'Gallery return'
+  const tint = new Vector3().fromArray(new Color(0xfff6ee).toArray())
+  const c = gallery.sh.coefficients
+  c[0].copy(tint).multiplyScalar((0.01 + 0.42 * 2 / 3) / 0.886227)
+  c[3].copy(tint).multiplyScalar(0.09 / 1.023328)
+  c[6].copy(tint).multiplyScalar(0.21 / 0.743125)
+  c[8].copy(tint).multiplyScalar(0.21 / 0.429043)
   const key = new SpotLight(0xfff8ed, keyPower, 18, 0.85, 0.48, 2)
   const fill = new SpotLight(0xe3efff, fillPower, 18, 0.91, 0.48, 2)
   key.name = 'Court key'
@@ -57,7 +69,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   // into the fallback, whose hemisphere also replaces the overhead probe.
   const boardReturn = new Color(0xffeee0).multiplyScalar(0.56 * 1.12)
   const sky = new HemisphereLight()
-  rig.add(key, key.target, fill, fill.target, sky)
+  rig.add(key, key.target, fill, fill.target, sky, gallery)
   scene.add(rig)
   let disposed = false
   let tier: LightingQuality | undefined
@@ -139,6 +151,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       rig.removeFromParent()
       key.dispose()
       fill.dispose()
+      gallery.dispose()
       contacts.dispose()
       releaseCeiling()
       releaseProbe()

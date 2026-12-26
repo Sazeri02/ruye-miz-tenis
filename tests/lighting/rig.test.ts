@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { venuePalette } from '../../src/lighting/palette'
 import { soleContacts } from '../../src/lighting/soles'
@@ -505,5 +505,22 @@ it('connects both ends of each lighting bridge to its roof chord without free ca
       expect(chain.filter(other => other !== cable && cable.intersectsBox(other))).toHaveLength(2)
     }
   }
+  rig.dispose!()
+})
+
+it('keeps the gallery return directional and nonnegative without raising the tabletop', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const probe = scene.getObjectByName('Gallery return') as LightProbe
+  const irradiance = (x: number, y: number, z: number) =>
+    probe.sh.getIrradianceAt(new Vector3(x, y, z).normalize(), new Vector3())
+  for (let i = -100; i <= 100; i++) {
+    const x = i / 100
+    const value = irradiance(x, Math.sqrt(1 - x * x), 0)
+    expect(Math.min(value.x, value.y, value.z)).toBeGreaterThanOrEqual(0)
+  }
+  expect(irradiance(0, 1, 0).x).toBeLessThan(0.015)
+  expect(irradiance(1, 0, 0).x).toBeGreaterThan(irradiance(-1, 0, 0).x)
+  expect(irradiance(0, 0, 1).x).toBeCloseTo(irradiance(0, 0, -1).x)
   rig.dispose!()
 })
