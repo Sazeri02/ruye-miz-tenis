@@ -1,8 +1,7 @@
 // Offline adapter. Read a stream of post-bounce states from a running
 // game. Emit one classification per input, preserving order.
-#include "ball/calibration/serve.hpp"
+#include "ball/calibration/height.hpp"
 #include "ball/calibration/bounds.hpp"
-#include "ball/calibration/angles.hpp"
 #include <cstdio>
 #include <string_view>
 
@@ -44,8 +43,11 @@ int main(int argc, char** argv) {
             case Carry::crossedBack: name = "crossed"; break;
             case Carry::unresolved: name = "unresolved"; break;
         }
-        std::printf("%s %.17g %.17g %.17g %.17g %.17g %d %.17g %.17g %d %.17g\n",name,r.apexY,r.next.seconds,
+        std::printf("%s %.17g %.17g %.17g %.17g %.17g %d %.17g %.17g %d %.17g",name,r.apexY,r.next.seconds,
                     r.line.seconds,r.line.height,r.line.tickHeight,plane.bounded,plane.low,plane.high,
                     plane.bounded && plane.maxAbsX<netX,plane.slopeFloor);
+        for (const double width : {0.,fixedStep/2,.020})
+            std::printf(" %d",static_cast<int>(timing(b,width).label()));
+        std::puts("");
     }
 }

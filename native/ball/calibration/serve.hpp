@@ -13,6 +13,7 @@ struct EndLine {
     double seconds = -1; // absent if already past the line or blocked
     double height{};
     double tickHeight{};
+    double vertical{};
 };
 
 struct Receive {
@@ -45,7 +46,7 @@ inline Receive receive(State b, const Model& model = {}) {
             }
             State crossing{};
             if (!Trajectory(start,1,model).sample(hi,crossing)) return {};
-            line = {i*fixedStep+hi,crossing.position.y,b.position.y};
+            line = {i*fixedStep+hi,crossing.position.y,b.position.y,crossing.velocity.y};
         }
         if (r.count) {
             auto c = r.contacts[0];

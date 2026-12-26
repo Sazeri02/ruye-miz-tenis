@@ -104,9 +104,10 @@ const input = valid.map(s => s.after.concat(s.launchState || Array(9).fill(0)).j
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
-  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside,slope] = rows[i].split(' ')
+  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside,slope,...labels] = rows[i].split(' ')
+  assert.equal(labels.length,3)
   assert.ok(Number.isFinite(+apex))
-  Object.assign(valid[i],{carry,apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
+  Object.assign(valid[i],{carry,labels:labels.map(Number),apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
     bounded:+bounded,min:+min,max:+max,inside:+inside,slope:+slope})
 }
 
@@ -176,6 +177,25 @@ if (forward.length) {
     const [before,after] = row.trim().split(/\s+/).map(Number)
     assert.ok([before,after].every(n=>Number.isInteger(n) && n>=-1 && n<=5))
     Object.assign(forward[i],{before,after})
+  }
+  for (const [i,halfWidthMs] of [0,500/240,20].entries()) {
+    const group = forward.filter(s=>s.z>=.5)
+    const selected = group.filter(s=>s.labels[i]===1)
+    for (const s of group) {
+      const label = s.labels[i]
+      assert.ok([0,1,2,3].includes(label))
+      if (label===1 || label===2) {
+        assert.equal(label===1,low(s))
+        if (i) assert.equal(label,s.labels[i-1])
+      }
+    }
+    const comparable = selected.filter(s=>s.before>=0 && s.after>=0)
+    console.log({ halfWidthMs, selected:selected.length,
+      ambiguous:group.filter(s=>s.labels[i]===3).length,
+      unknown:group.filter(s=>!s.labels[i]).length,
+      comparable:comparable.length,
+      gains:comparable.filter(s=>s.before!==5 && s.after===5).length,
+      losses:comparable.filter(s=>s.before===5 && s.after!==5).length })
   }
   for (const below of [true,false]) {
     const group = forward.filter(s=>s.z>=.5 && low(s)===below)

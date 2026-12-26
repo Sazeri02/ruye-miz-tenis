@@ -959,3 +959,25 @@ node native/ball/tests/serves.mjs --holdout
 
 Next, quantify the reliability of identifying the low group when launch
 or crossing measurements carry timestamp uncertainty.
+
+## Receive 13 · Timing uncertainty
+
+The nominal classification hides sensitivity to both timing and air
+parameters. With the same post-bounce state, solve each of five
+air models to its own crossing and expand the height using
+|vy| dt + ½ [g + ρ A (Cd + Cl,max) vmax² / (2m)] dt². Drag dissipates
+energy and lift does no work, so vmax² = v₀² + 2g(y₀ − 0.76).
+Withhold a result if any carry is interrupted, the lower bound reaches
+table height, or the window begins before the packet. These are
+conditional scenarios, with no confidence probability or pixel error.
+
+Native and Wasm vacuum checks enclosed all 82 sampled times across
+both sides and detected a 2 mm margin changing from high to uncertain.
+The earlier calibration suite also passed. The two release command
+grids retained respectively 16 and 12 of 18 nominal low cases under
+air variation alone. At ±2.083 ms, 14 and 10 stayed low. At ±20 ms
+(half a 25 Hz frame) just 7 and 2 stayed low, with 34 and 58 ambiguous
+among the shallow commands. Only applying the offset to definite lows
+produced one gain per selection with no lost baseline successes.
+These selections assume the post-bounce packet is available. Next,
+measure whether it can even be observed before committing a swing.

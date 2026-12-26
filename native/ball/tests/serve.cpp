@@ -1,6 +1,5 @@
-#include "ball/calibration/serve.hpp"
+#include "ball/calibration/height.hpp"
 #include "ball/calibration/bounds.hpp"
-#include "ball/calibration/angles.hpp"
 #include <cassert>
 #include <cstdio>
 
@@ -89,6 +88,22 @@ int main() {
         assert(std::abs(crossing.line.seconds-t)<1e-11);
         assert(std::abs(crossing.line.height-expectedY)<1e-10);
         assert(std::abs(crossing.line.tickHeight-expectedY)>.001);
+        std::array<Model,5> models{};
+        models.fill(vacuum);
+        assert(std::abs(crossing.line.vertical-(1.4-gravity*t))<1e-10);
+        assert(timing(b,.02,models).label()==Height::unknown);
+        assert(timing(longBall,t+.001,models).label()==Height::unknown);
+        const auto band = timing(longBall,.020,models);
+        assert(band.label()==Height::low);
+        for (int j=-20; j<=20; ++j) {
+            const double time = t+j*.001;
+            const double h = tableY+radius+1.4*time-.5*gravity*time*time;
+            assert(h>=band.lower && h<=band.upper);
+        }
+        auto close = longBall;
+        close.position.y += netY+radius-expectedY+.002;
+        assert(timing(close,fixedStep/2,models).label()==Height::high);
+        assert(timing(close,.020,models).label()==Height::ambiguous);
         auto past = longBall;
         past.position.z = sign*(halfLength+.005);
         assert(receive(past).line.seconds<0);
