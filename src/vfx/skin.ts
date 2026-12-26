@@ -79,12 +79,18 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   const film = skinFilm(skin, bind, masks);
   head.add(beads, film);
   beads.visible = false;
-  const centre = new Vector3();
+  const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
   function update(frame: EffectsFrame, load: number) {
     beads.visible = film.visible = false;
     const { camera, height } = frame;
     if (!camera || !height || frame.lowPower || frame.reducedMotion || load < 0.16 || !skin.visible) return;
-    head.getWorldPosition(centre).applyMatrix4(camera.matrixWorldInverse);
+    head.getWorldPosition(centre);
+    // Behind a turning athlete both layers are hidden by the skull. Restrict
+    // culling to a narrow rear cone so sideline angles still see the temple.
+    forward.setFromMatrixColumn(head.matrixWorld, 2).normalize();
+    viewer.setFromMatrixPosition(camera.matrixWorld).sub(centre).normalize();
+    if (forward.dot(viewer) < -0.88) return;
+    centre.applyMatrix4(camera.matrixWorldInverse);
     if (centre.z >= 0) return;
     const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
     if (pixelsPerMetre <= 360) return;

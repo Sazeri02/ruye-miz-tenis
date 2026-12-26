@@ -66,6 +66,14 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   expect(head.children).toHaveLength(2);
   const film = head.getObjectByName('vfx.skinFilm')!;
   expect(film.visible).toBe(true);
+  head.rotation.y = Math.PI;
+  render(22);
+  expect(film.visible).toBe(false);
+  expect(replacement.visible).toBe(false);
+  head.rotation.y = Math.PI / 2;
+  render(23);
+  expect(film.visible).toBe(true);
+  expect(replacement.visible).toBe(true);
   fx.reset();
   expect(replacement.visible).toBe(false);
   expect(film.visible).toBe(false);

@@ -119,3 +119,7 @@ Tested with character ea60df3 and broadcast c7b7544 in a local combined checkout
 ## Cycle 2 · Reaction distance
 
 A film sampled from the actual head-weighted triangles now reflects a broad highlight under the smaller beads. Inspected front, angled and reaction-camera views. The peak wet-minus-dry green-channel difference rose from 0 to 4 at 720p and from 2 to 5 at 1080p. In the close view, 5,896 of 256,000 samples exceeded three code levels, with a peak difference of 19. No darkened samples. Thirteen tests, TypeScript and the rig probe passed with both motion preferences. The film is invisible beyond the close-up distance. Next remove the two redundant draws observed from directly behind the athlete.
+
+## Cycle 3 · Rear camera cost
+
+A rear camera drew both sweat layers even though the head hid all fragments. Head-space orientation now rejects a conservative cone behind the athlete before either draw. Real Chromium captures matched byte-for-byte for the frontal, oblique, 720p reaction, 1080p reaction and rear views. Rear draws fell from two to zero. Inspected the rear and angled frames. Tested a turning head plus standard and reduced motion. Thirteen tests and TypeScript passed. Next measure how abruptly beads appear at the first exertion threshold.

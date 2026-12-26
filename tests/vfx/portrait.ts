@@ -31,9 +31,9 @@ export function portrait() {
     return renderer.info.render.calls;
   }
   try {
-    return ['front', 'angle'].map(view => {
+    return ['front', 'angle', 'rear'].map(view => {
       if (view === 'angle') camera.position.set(0.36, 1.665, 0.42);
-      else camera.position.set(0, 1.665, 0.55);
+      else camera.position.set(0, 1.665, view === 'rear' ? -0.55 : 0.55);
       camera.lookAt(0, 1.665, 0.065);
       fx.reset();
       const base = draw(0);
@@ -51,7 +51,7 @@ export function portrait() {
       }
       const result = { view, draws, dim, bright, peak };
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (dim || (reduced ? draws || peak : !bright || draws !== 2)) throw new Error(JSON.stringify(result));
+      if (dim || (reduced || view === 'rear' ? draws || peak : !bright || draws !== 2)) throw new Error(JSON.stringify(result));
       return result;
     });
   } finally {
