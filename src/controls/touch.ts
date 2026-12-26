@@ -171,13 +171,19 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     move = neutral();
     resetShot();
   }
-  // Rotation moves the shot grid under captured pointers. Reject the old
+  // Rotation or a height breakpoint moves the grid. Reject the old
   // gesture without discarding the selected spin or tap-mode placement.
   const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
-  let horizontal = landscape.matches;
+  const side = doc.defaultView!.matchMedia(
+    '(orientation: portrait) and (min-height: 440px) and (max-height: 740px)');
+  const layout = () => landscape.matches ? 'landscape' : side.matches ? 'side' : 'portrait';
+  let current = layout();
+  panel.classList.toggle('tt-touch-side', current === 'side');
   function checkLayout() {
-    if (horizontal === landscape.matches) return;
-    horizontal = landscape.matches;
+    const next = layout();
+    if (current === next) return;
+    current = next;
+    panel.classList.toggle('tt-touch-side', current === 'side');
     if (pressing === null && moving === null) return;
     input.cancel('touch');
     moving = null;
@@ -185,6 +191,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     resetShot();
   }
   landscape.addEventListener('change', checkLayout);
+  side.addEventListener('change', checkLayout);
   function position(e: PointerEvent) {
     if (e.pointerId === moving) {
       const rect = movePad.getBoundingClientRect();
@@ -325,6 +332,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     restrictShots,
     dispose() {
       landscape.removeEventListener('change', checkLayout);
+      side.removeEventListener('change', checkLayout);
       cancel();
       panel.remove();
     },

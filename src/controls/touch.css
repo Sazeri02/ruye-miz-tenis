@@ -51,20 +51,16 @@
 }
 /* On short phones the near athlete stands behind a bottom shot grid.
    Keep all six positions stable beside the court and park spin below it. */
-@media (orientation: portrait) and (max-height: 740px) {
-  .tt-touch {
-    grid-template-areas: "aux . shots" "aux spin spin";
-  }
-  .tt-touch-left { grid-template-areas: "shots . aux" "spin spin aux"; }
-  .tt-touch-shots { grid-template-columns: clamp(50px, 17vw, 64px); }
-  .tt-touch-shots button { min-height: 44px; }
-  .tt-touch-spin {
-    justify-self: end;
-    grid-template-columns: repeat(3, clamp(44px, 15vw, 60px));
-  }
-  .tt-touch-left .tt-touch-spin { justify-self: start; }
-  .tt-touch-place { height: clamp(52px, 10vh, 72px); }
+.tt-touch-side { grid-template-areas: "aux . shots" "aux spin spin"; }
+.tt-touch-side.tt-touch-left { grid-template-areas: "shots . aux" "spin spin aux"; }
+.tt-touch-side .tt-touch-shots { grid-template-columns: clamp(50px, 17vw, 64px); }
+.tt-touch-side .tt-touch-shots button { min-height: 44px; }
+.tt-touch-side .tt-touch-spin {
+  justify-self: end;
+  grid-template-columns: repeat(3, clamp(44px, 15vw, 60px));
 }
+.tt-touch-side.tt-touch-left .tt-touch-spin { justify-self: start; }
+.tt-touch-side .tt-touch-place { height: clamp(52px, 10vh, 72px); }
 .tt-touch-spin button {
   display: grid;
   align-content: center;

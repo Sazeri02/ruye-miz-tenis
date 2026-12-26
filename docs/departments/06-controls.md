@@ -327,3 +327,9 @@ The frontend build, 89 controls tests and all 36 layout cases passed. Inspected 
 Real 320×568 portrait screenshots showed the near athlete's torso and legs obscured by Back, Base and the shot grid. On a short portrait screen, arrange six shots down the outer edge, place the spin row below the court and keep movement and placement together at the opposite side. Keep the previous configuration on taller phones.
 
 Inspected 320×568 and 390×844 ready frames for standard hold and mirrored tap in the integrated Chromium game. The gap between the movement and shot areas grew from 58.8 to 174.4 CSS px at 320×568, clearing the near athlete. The tall layout retained its 85.4 px gap. All 44 layout configurations, 89 tests, the build and real-browser fixture passed, including two-finger placement (+0.88, +0.88), three-finger aim retention and mirrored activation. Next test layout changes during a captured shot and square viewport clearance.
+
+### Iteration 60 · Touch availability, cycle 7
+
+At 7ad1ab5 a resize from 375×750 to 375×725 kept a captured Serve armed after the buttons moved. Releasing it entered a rally without a fresh gesture. A square 320×320 frame clipped the top shot by 16 px and covered Pause. Share one matchMedia decision for the side placement class and cancellation, including a 440 px lower bound. Keep deliberate spin selection. Check both breakpoints, square screens and rotation.
+
+In the real browser the resize cleared the held marker and release left the game waiting for Serve. The square grid moved to y=216 and cleared Pause. Inspection still showed it in front of the near player, so a separate compact arrangement is needed there. All 64 layout checks and 89 controls tests passed, as did the build. The first browser fixture run missed a Push. An unchanged rerun passed all cases, including the new resize and three-finger controls. Next improve square-screen clearance without reducing target size.

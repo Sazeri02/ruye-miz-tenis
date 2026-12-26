@@ -235,6 +235,18 @@ with sync_playwright() as pw:
     expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Smash").click()
     expect(out).to_have_text("3 strokes")
+    # Portrait height changes can also move the entire grid.
+    page.set_viewport_size({"width": 375, "height": 750})
+    expect(page.locator(".tt-touch-side")).to_have_count(0)
+    page.get_by_role("button", name="Drive").hover()
+    page.mouse.down()
+    wait_for_power(True)
+    page.set_viewport_size({"width": 375, "height": 725})
+    expect(page.locator(".tt-touch-side")).to_have_count(1)
+    page.mouse.up()
+    wait_for_power(False)
+    expect(out).to_have_text("3 strokes")
+    expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
     page.goto(fixture + "?press")
     page.get_by_role("button", name="Drive").focus()
     for i in range(7):
