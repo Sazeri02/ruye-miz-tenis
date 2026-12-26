@@ -28,3 +28,7 @@ On 1483e6f the 128² eye map looked stair-stepped at 190 screen pixels. Changed 
 ## Iteration 3 · skin and droplets
 
 On 188a634 the isolated sweat sphere centre was RGB (91,96,103) over (32,39,50), obscuring skin. Added view-dependent single-pass bead coverage driven by incident angle and the actual GGX light response. High skin now redistributes directional diffuse light with a normalized per-channel wrap. The local shader patch leaves other surfaces and global chunks unchanged. On the new `?view=skin` fixture under both front and side keys (`&key=side`), highlights follow the lamp while pores remain visible through the drops. The isolated centre fell to (40,47,57). Nine tests, build, root smoke check and 30/30 WebGL samples passed. Next, inspect the conspicuously regular wood bands on paddle-scale geometry.
+
+## Iteration 4 · paddle and handle
+
+On 6efb397 the wood resembled equally spaced bands and stock box UVs placed side grain across the handle. Added a physical-scale equipment fixture, a continuous lengthwise grip UV direction, separate dark veneers, shadow reception and a wandering grain field with elongated vessels. The `?view=gear` front and side captures show lengthwise fibers on both grip faces and distinguishable laminated layers. The test requires average transverse albedo differences above twice the longitudinal differences. Ten tests, build, root smoke check and 30/30 WebGL samples passed. The ball still lacks a visible orientation cue for spin in a replay. Address that next.

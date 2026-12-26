@@ -110,13 +110,18 @@ export function bakeSurface(kind: Surface, size: number, seed: number, repeat: r
           break;
         }
         case 'wood': {
-          const s = u + 0.024 * patch + 0.013 * Math.sin(tau * v);
-          const ring = Math.pow(0.5 + 0.5 * Math.sin(11 * tau * s), 6);
-          const fiber = field(s, v, 58, 4, seed + 5) - 0.5;
-          value = 236 - 34 * ring + 26 * fiber + 8 * grain;
-          warmth = 9 * ring;
-          height = 0.4 * fiber - 0.18 * ring;
-          rough = 0.87 - fiber * 0.18;
+          // A wandering growth front plus elongated vessels. Low-frequency
+          // phase noise breaks up the telltale comb of evenly spaced rings.
+          const drift = field(u, v, 3, 2, seed + 8) - 0.5;
+          const s = u + 0.048 * drift + 0.014 * patch;
+          const phase = 7 * s + 0.75 * field(s, v, 6, 2, seed + 3);
+          const ring = Math.pow(0.5 + 0.5 * Math.sin(tau * phase), 5);
+          const fiber = field(s, v, 56, 3, seed + 5) - 0.5;
+          const vessel = ramp(0.67, 0.96, field(s, v, 74, 9, seed + 6));
+          value = 235 + 23 * drift - (22 + 21 * patch) * ring + 45 * fiber - 37 * vessel + 8 * grain;
+          warmth = 8 * ring + 5 * vessel;
+          height = 0.45 * fiber - 0.12 * ring - 0.17 * vessel;
+          rough = 0.86 - fiber * 0.16 + 0.06 * vessel;
           break;
         }
         case 'textile': {

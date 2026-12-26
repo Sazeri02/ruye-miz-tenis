@@ -1,3 +1,4 @@
+import { equipment } from './equipment';
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, Mesh,
   PerspectiveCamera, Scene, SphereGeometry, WebGLRenderer,
@@ -24,7 +25,15 @@ rim.position.set(2, 3, -4);
 scene.add(key, rim, new HemisphereLight(0xe6f1ff, 0xd6aea0, 1.17));
 const module = createModule({ canvas, root, scene, camera, renderer }, { quality });
 const sphere = new SphereGeometry(0.93, 96, 64);
-surfaces.forEach((surface, i) => {
+if (params.get('view') === 'gear') {
+  renderer.shadowMap.enabled = true;
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -0.24, right: 0.24, top: 0.24, bottom: -0.24 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 0.00035;
+  equipment(scene, camera, module);
+} else surfaces.forEach((surface, i) => {
   const mesh = new Mesh(sphere, materialsFor(scene).get(surface));
   mesh.position.set((i % 5 - 2) * 2.16, i < 5 ? 1.08 : -1.08, 0);
   mesh.lookAt(camera.position);
@@ -50,6 +59,10 @@ document.querySelector('output')!.textContent =
 
 window.addEventListener('pagehide', () => {
   module.dispose();
+  scene.traverse(child => {
+    if (child instanceof Mesh && child.geometry !== sphere) child.geometry.dispose();
+  });
   sphere.dispose();
+  key.shadow.dispose();
   renderer.dispose();
 }, { once: true });

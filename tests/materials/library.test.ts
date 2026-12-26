@@ -111,3 +111,18 @@ it('applies local shader edits without modifying other surfaces or global shader
   expect(ShaderChunk.lights_physical_pars_fragment).toBe(original);
   lib.dispose();
 });
+
+it('keeps grain contrast across the handle stronger than along its length', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const { data, width, height } = (lib.get('wood').map as DataTexture).image;
+  let across = 0, along = 0;
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      const i = 4 * (y * width + x);
+      across += Math.abs(data[i] - data[i + 4]);
+      along += Math.abs(data[i] - data[i + 4 * width]);
+    }
+  }
+  expect(across).toBeGreaterThan(along * 2);
+  lib.dispose();
+});
