@@ -1,6 +1,6 @@
 import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
-import { applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
+import { applyPaintedEye, applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -157,6 +157,8 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       material.bumpMap = textures.get(kind)!.relief;
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
+    } else if (!uv && kind === 'eye' && vertexColors) {
+      applyPaintedEye(material);
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
       if (groomed) material.anisotropyRotation = 0;

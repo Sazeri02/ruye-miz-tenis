@@ -244,3 +244,9 @@ Synced with 8537f4f and rerendered the three detail views using the integrated n
 The still fixture used the non-tracking reaction angle and never earned a point. The `winner` query now sends a single service command through the app loop, waits for the engine to award a point and lets the broadcast module choose the actual winner. The initial cut caught the blink, so sample a quarter second later. A true subfrustum tracks the animated head for `winner&detail`. The fixture does not simulate scoring or render the HUD.
 
 Synchronized with a079f7d including the animated lids, native gameplay, broadcast and lighting. At tick 511 in the three winner views, clipped whites were zero. The mean red of the crown at (420,42), 150×68, fell from 35.6 to 32.7 under forced full moisture. The adjacent fringe fell from 17.5 to 15.0, with distinct highlights. Release and entry at ticks 160/432 passed, including pause 592 and restart 131. The combined suite passed 639 with seven skips. Next study the corneal glint and sclera inside these animated lids under the integrated bank lights.
+
+## Eyes 1 · lid occlusion
+
+The integrated winner close-up exposed a flat, overly bright band below the upper lid. Use `winner&detail&eyes` to inspect a narrower camera subfrustum. With the a079f7d lighting, the upper sclera's mean green at (595,351), 25×4, was 160.3 against 151.3 in the central 25×6 at (595,361). A bind-normal occlusion gradient brought the upper band to 150.1 and held the central sample at 151.3. The unchanged glint mesh also darkened (peak green 236 → 209). Next separate its reflection from the iris pigment.
+
+Checked the winner, both studio athletes and 800×450 entry at ticks 112 → 256. Type checking and 44 material tests passed. The stand-alone UV globe keeps its existing finish.

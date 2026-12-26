@@ -94,7 +94,9 @@ if (broadcast) {
     const anchor = head.getWorldPosition(new Vector3());
     anchor.y += 0.03;
     anchor.project(camera);
-    camera.setViewOffset(3840, 2160, (1 + anchor.x) * 1920 - 480, (1 - anchor.y) * 1080 - 270, 960, 540);
+    const zoom = params.has('eyes') ? 2.75 : 1;
+    camera.setViewOffset(3840 * zoom, 2160 * zoom, (1 + anchor.x) * 1920 * zoom - 480,
+      (1 - anchor.y) * 1080 * zoom - 270, 960, 540);
   }
 } else {
   let state = engine.reset(0);

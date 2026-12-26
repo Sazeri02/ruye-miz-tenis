@@ -232,3 +232,23 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `);
   };
 }
+
+// The skinned eye is vertex-painted with no UV coordinates. Its outward
+// normal in bind space follows the curvature of the exposed sclera and
+// remains independent of the current head turn.
+export function applyPaintedEye(material: MeshStandardMaterial) {
+  const varying = 'varying float lidSlope;\n';
+  material.customProgramCacheKey = () => 'studio.eye.painted.v1';
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      #include <begin_vertex>
+      lidSlope = normal.y;
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader.replace('#include <color_fragment>', /* glsl */ `
+      #include <color_fragment>
+      float upperLid = smoothstep(0.035, 0.285, lidSlope);
+      float lowerLid = smoothstep(0.115, 0.28, -lidSlope);
+      diffuseColor.rgb *= 1.0 - 0.42 * upperLid - 0.15 * lowerLid;
+    `);
+  };
+}

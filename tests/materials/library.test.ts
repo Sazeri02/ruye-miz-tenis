@@ -468,3 +468,13 @@ it('uses a transported growth axis for painted hair without a UV or tangent attr
   groomed.dispose();
   lib.dispose();
 });
+
+it.each(['high', 'medium', 'low'] as const)('keeps painted %s socket shading separate from UV globes', quality => {
+  const lib = createMaterialLibrary({ quality });
+  const painted = lib.instantiate('eye', { uv: false, vertexColors: true });
+  expect(painted.map).toBeNull();
+  expect(painted.vertexColors).toBe(true);
+  expect(painted.customProgramCacheKey()).not.toBe(lib.get('eye').customProgramCacheKey());
+  painted.dispose();
+  lib.dispose();
+});
