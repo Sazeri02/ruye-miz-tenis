@@ -89,3 +89,17 @@ Space + D passed with two paddle sources, four shoes and three bounces.
 The later composite used host 48e0af8, engine 9d2f01a, ball 3fbc483,
 paddle ee23263, biomechanics fb2dac3, controls da9f0bd, AI 82d7f39 and
 match c8f9f24. Next check support agreement on this revision.
+
+## 7 · Native cross-check
+
+Counts alone did not expose which step drifted. Added an optional C++17
+oracle covering five motion paths both with and without split cues. It
+compares every support change and plant by scenario and tick. The newer
+fb2dac3 revision changed the native trajectories to 54 ordinary contacts
+and 63 in the split set, including 11 plants. All 117 matched their original
+tick. This verifies these paths only. Run `AUDIO_NATIVE=1 npm test` with
+native/biomech present and a host C++17 compiler. The browser-only tree
+passes 24 tests with this check skipped, the combined tree passes 33 with
+it enabled. Both builds passed. Chromium Space + D produced four shoes,
+two blades and three board contacts. Next verify with merged departments
+and address any changes in their timing or module lifecycle.
