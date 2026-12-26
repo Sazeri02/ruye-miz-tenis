@@ -548,3 +548,25 @@ across 152 samples and 95 unchanged anchor pairs. Simultaneous raised
 ankles persisted for 26 samples. This needs a presentation-side check.
 Next, exercise recovery immediately after a rally stroke and compare grip
 and foot anchors across the point transition.
+
+## Fifth series · Cross-body paddle clearance
+
+### 1 · Keep late returns in front of the jersey
+
+A real browser serve followed by W, D and a late J drive on tick 432
+showed the paddle disappearing behind the torso. On the combined build
+(0b0176b, core a7753ba4, AI 32eb5798 and motion f7fce29), the posed
+jersey had eight vertex samples inside the paddle cylinder at ticks
+468, 475, 480 and 486. Reserve space in front of the trunk with tapered
+side and height margins. Report body limitation separately from table
+obstruction. On repeat the blade remained visible and no jersey vertex
+was inside the cylinder across 37 sampled frames. This checks sampled
+vertices, not all triangle intersections or the rendered cloth shader.
+
+In a separate scripted sweep of 760 lateral approaches and drive timings,
+near-player non-service paddle events fell from 246 to 238. Of eight
+lost contacts, seven had had the blade centre behind the root. The eighth
+was 22.5 mm in front and 264.6 mm out to the side. A million generated
+endpoint projections were stable on reprojection. The event changes need
+review together with approach timing. Next, inspect the segment between
+the prior position and a constrained target.

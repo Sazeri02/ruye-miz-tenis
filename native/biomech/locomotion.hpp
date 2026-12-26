@@ -58,10 +58,11 @@ InputCommand track(const Motion&, const PlayerState&, int side, Vec3 target,
                    InputCommand = {}) noexcept;
 
 struct Reach {
-  Vec3 closest{};    // closest feasible paddle centre along the requested ray
+  Vec3 closest{};    // constrained centre after reach and body clearance
   double effort{};   // ellipsoid radius fraction, >1 means unreachable
   bool reachable{};
   bool obstructed{}; // clipped at the tabletop or limited by edge clearance
+  bool bodyLimited{}; // deflected to keep the blade in front of the torso
 };
 
 Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;

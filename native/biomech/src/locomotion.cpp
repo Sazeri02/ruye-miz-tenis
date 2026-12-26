@@ -461,8 +461,16 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   const double limit = 1 / std::max(1., effort);
   const double k = tableLimit(center, {dx, dy, dz}, limit);
   const bool obstructed = k < limit;
-  return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
-          effort, !obstructed && effort <= 1 + 1e-12, obstructed};
+  Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
+  // A late cross-body swing must pass in front of the jersey. Taper
+  // the clearance for a wide backswing or a high/low reach.
+  const double lateralGap = std::max(0., std::abs(result.x - p.x) - .19);
+  const double verticalGap = std::max(0., std::abs(result.y - 1.09) - .25);
+  const double clearance = .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
+  const bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
+  if (bodyLimited) result.z = p.z - s * clearance;
+  return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,
+          obstructed, bodyLimited};
 }
 
 ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,

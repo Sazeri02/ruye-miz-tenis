@@ -791,6 +791,17 @@ void edgeContinuity() {
   std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
+void bodyClearance() {
+  const auto p = athlete();
+  const auto r = reach({}, p, 0, {-.154, .952, 2.046});
+  assert(!r.reachable && r.bodyLimited && !r.obstructed);
+  assert(r.closest.z <= 1.8 && reach({}, p, 0, r.closest).reachable);
+  const auto far = reach({}, athlete(-2), 1, {.154, .952, -2.046});
+  assert(far.closest.z == -r.closest.z && far.bodyLimited);
+  assert(reach({}, p, 0, {.55, 1., 2.02}).reachable);
+  std::printf("body clearance %.3f m\n", p.position.z - r.closest.z);
+}
+
 void reachGrid() {
   const Motion m{};
   const auto p = athlete(1.61);
@@ -874,6 +885,7 @@ int main() {
   midStepReplay();
   forecastTiming();
   edgeContinuity();
+  bodyClearance();
   reachGrid();
   cuesAndReach();
 }
