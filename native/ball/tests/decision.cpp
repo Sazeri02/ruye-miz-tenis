@@ -17,11 +17,15 @@ int main() {
         tt::engine::initialize(state,c,seed);
         int receive = 0, decision = 0, impact = 0;
         double height = 0;
+        tt::InputCommand stroke{};
         for (int t=1; t<=600; ++t) {
             tt::Events events{};
             if (!tt::engine::tick(state,c,t==1 ? command : tt::InputCommand{},events))
                 return 2;
-            if (c.command[1].swing) decision = t;
+            if (c.command[1].swing) {
+                decision = t;
+                stroke = c.command[1];
+            }
             bool finished = false;
             for (int j=0; j<events.count; ++j) {
                 const auto& e = events.items[j];
@@ -37,6 +41,7 @@ int main() {
         // Engine advances the tick number before the AI reads the previous
         // snapshot. At swing tick d the latest visible position is d-L-1.
         const int latency = tt::ai::profile(tt::ai::Skill::advanced).latencyTicks;
-        std::printf("%d %d %.17g %d %d\n",receive,impact,height,decision,latency);
+        std::printf("%d %d %.17g %d %d %.17g %.17g\n",receive,impact,height,
+                    decision,latency,stroke.spin,stroke.power);
     }
 }

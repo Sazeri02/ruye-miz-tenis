@@ -1087,3 +1087,20 @@ The offset tested against the old engine achieved just 16/350 and
 reuse the old offset as a universal correction. These staged outcomes
 are separate from merged main. Next, connect those velocities with
 the actual swing command and test a native change in isolation.
+
+## Receive 19 · Command saturation
+
+Height alone did not explain the downward blade motion. Capture the
+last receiver swing's power and spin in the native decision replay
+after checking both impact ticks and hit height against the Wasm run.
+Separate the same command on long and double-bouncing balls.
+
+On the staged engine d3eb84f plus opponent 5e761b6, all 258 double
+bounces used spin −1 and power 1. The low-contact lift factor in this
+engine version vanishes for spin ≤ −0.72. The same command also appeared
+on 172 long carries and 97 landed directly. An unconditional correction
+could damage those cases. A seed 0 reproducer uses first-tick aim
+(−1, 1), power 0, spin −1. Both grids passed on a079f7d too, without any
+double bounces. Both browser builds matched all 32 observed ball centres
+with peak projection difference under 2e-13 px. Next, check the newer
+over-table slice action separately for edge, net and grip clearance.

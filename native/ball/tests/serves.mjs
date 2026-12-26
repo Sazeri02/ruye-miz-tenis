@@ -174,16 +174,32 @@ if (process.argv.includes('--decisions')) {
   }).trim().split('\n')
   assert.equal(recorded.length,grid.length)
   for (const [i,row] of recorded.entries()) {
-    const [receive,hit,y,decision,latency] = row.split(' ').map(Number)
+    const [receive,hit,y,decision,latency,spin,power] = row.split(' ').map(Number)
     const s = grid[i]
     assert.equal(receive,s.receive||0)
     assert.equal(hit,s.returned||0)
     assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
     if (hit && receive && decision) {
       assert.ok(decision<=hit)
+      assert.ok(Math.abs(spin)<=1 && power>=0 && power<=1)
+      s.shotSpin = spin
+      s.shotPower = power
       s.lead = hit-decision
       s.available = decision-1-latency-receive+1
     }
+  }
+  // Compare the same command across carry classes. The incoming ball
+  // determines the class. Do not infer a short ball from a command.
+  for (const carry of ['double','long']) {
+    const measured = valid.filter(s=>s.carry===carry && s.launchState && s.shotSpin!==undefined)
+    const fullCut = measured.filter(s=>s.shotSpin===-1 && s.shotPower===1)
+    if (!measured.length) continue
+    console.log({ commandCarry:carry, measurements:measured.length,
+      spin:range(measured.map(s=>s.shotSpin)), power:range(measured.map(s=>s.shotPower)),
+      fullCut:fullCut.length, own:fullCut.filter(s=>s.first==='own').length,
+      net:fullCut.filter(s=>s.first==='net').length,
+      target:fullCut.filter(s=>s.first==='target').length,
+      upMps:range(fullCut.map(s=>s.surfaceVy)) })
   }
   for (const below of [true,false]) {
     const group = measurable.filter(s=>s.z>=.5 && low(s)===below && s.returned)
