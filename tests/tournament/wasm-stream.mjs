@@ -11,7 +11,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage()
+  const page = await browser.newPage({ viewport: { width: 480, height: 270 } })
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(server.resolvedUrls.local[0])
@@ -58,7 +58,7 @@ try {
     // A separate WASM engine controls the far opponent. A second native AI controls the near end.
     const { createModule: createOpponent } = await import('/src/ai/index.ts')
     const { default: init } = await import('/wasm/studio.mjs')
-    const { advanceToPlayer, nativeTable } = await import('/src/tournament/index.ts')
+    const { advanceToPlayer, nativeTable, createWorkerTable } = await import('/src/tournament/index.ts')
     const cpu = createOpponent(ctx)
     const wasm = await init()
     const other = await loadEngine()
@@ -73,22 +73,38 @@ try {
       step(command) { ticks++; return other.step(command) },
     })
     const snapshots = []
-    const run = async () => {
+    const run = async (runner = resolve) => {
       const draw = new Tour('p1', field(6), spec.startsAt, 5)
-      const step = await advanceToPlayer(draw.current, draw.playerId, resolve, {
+      const step = await advanceToPlayer(draw.current, draw.playerId, runner, {
         onRecorded: () => snapshots.push(draw.save()),
       })
       if (step.kind !== 'play' || draw.current.results.length !== 2) throw Error('Incorrect player route')
       return { opponent: step.appearance.opponent.id, saved: draw.save() }
     }
+    const start = performance.now()
     const a = await run()
-    const b = await run()
+    const split = performance.now()
+    const background = createWorkerTable()
+    const b = await run(background.run)
+    const end = performance.now()
+    const stop = new AbortController()
+    const retry = new Tour('p1', field(6), spec.startsAt, 5)
+    const pending = advanceToPlayer(retry.current, retry.playerId, background.run, { signal: stop.signal })
+    await Promise.resolve()
+    stop.abort()
+    await pending.then(() => { throw Error('Missed cancellation') }, error => {
+      if (error.name !== 'AbortError') throw error
+    })
+    if (retry.current.results.length) throw Error('Aborted job committed')
+    await advanceToPlayer(retry.current, retry.playerId, background.run)
+    if (retry.save() !== a.saved) throw Error('Aborted worker did not restart deterministically')
+    background.dispose()
     if (a.saved !== b.saved || snapshots.some(save => Tour.load(save).save() !== save)) {
       throw Error('Non-reproducible background table')
     }
     return {
       results, decisions, complete: tour.complete, backgroundTicks: ticks,
-      checkpoints: snapshots.length, opponent: a.opponent,
+      checkpoints: snapshots.length, opponent: a.opponent, inlineMs: split - start, workerMs: end - split,
     }
   })
   console.log(JSON.stringify(report))
