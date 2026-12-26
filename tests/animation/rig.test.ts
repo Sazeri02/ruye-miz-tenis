@@ -48,7 +48,7 @@ it.each(Object.keys(strokes) as Stroke[])(
           Math.abs(b.distanceTo(c) - chain.solve.lower),
         )
         if (chain === rig.leftLeg || chain === rig.rightLeg)
-          maxFloorError = Math.max(maxFloorError, Math.abs(c.y - 0.092))
+          maxFloorError = Math.max(maxFloorError, Math.abs(c.y - 0.083))
       }
     }
     expect([...stages]).toEqual([
@@ -116,4 +116,41 @@ it('tracks six scripted moving paddle paths throughout the swing', () => {
     }
   }
   expect(errors).toEqual(Object.fromEntries(Object.keys(strokes).map((k) => [k, expect.closeTo(0, 6)])))
+})
+
+it.each([1, 4, 8])('anchors support feet while travelling, sampling every %i ticks', (step) => {
+  const { animation, state, frame } = fixture()
+  let slide = 0,
+    peak = 0,
+    plants = 0,
+    steps = 0
+  const prev = [new Vector3(), new Vector3()]
+  const rig = animation.rigs[0]
+  const p = state.players[0]
+  for (let i = 0; i <= 720; i += step) {
+    const t = Math.min(i / HZ, 2)
+    p.position.x = 0.68 * Math.sin(Math.PI * t)
+    p.position.z = 2 + 0.18 * Math.sin(Math.PI * t * 2)
+    p.paddle.x = p.position.x + 0.31
+    p.paddle.z = p.position.z - 0.4
+    frame(i)
+    for (const [j, limb] of [rig.leftLeg, rig.rightLeg].entries()) {
+      const at = limb.end.getWorldPosition(new Vector3())
+      const lift = at.y - 0.083
+      peak = Math.max(peak, lift)
+      if (i && lift < 1e-6 && prev[j].y < 0.083001) {
+        slide = Math.max(slide, prev[j].distanceTo(at))
+        plants++
+      }
+      if (i && lift > 1e-6 && prev[j].y < 0.083001) steps++
+      prev[j].copy(at)
+    }
+  }
+  expect({ slide, peak, plants, steps }).toMatchObject({
+    slide: expect.closeTo(0, 6),
+    peak: expect.closeTo(0.048, 2),
+  })
+  expect(plants).toBeGreaterThan(350 / step)
+  expect(steps).toBeGreaterThan(9)
+  expect(rig.feet.left.swing || rig.feet.right.swing).toBe(false)
 })

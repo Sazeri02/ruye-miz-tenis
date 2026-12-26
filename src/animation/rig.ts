@@ -1,5 +1,6 @@
 import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
 import { HZ, type Side, type Snapshot } from '../contracts'
+import { Footwork } from './feet'
 import { Limb } from './limb'
 import { Motion } from './strokes'
 
@@ -40,6 +41,7 @@ export class PlayerRig {
   readonly leftLeg = chain(this.hips, 'Left', true)
   readonly rightLeg = chain(this.hips, 'Right', true)
   readonly motion = new Motion()
+  readonly feet = new Footwork()
   readonly skeleton: Skeleton
   readonly side: Side
   readonly gripTarget = new Vector3()
@@ -128,6 +130,16 @@ export class PlayerRig {
     const lean = -0.34 - action.compression * 1.4
     this.hips.position.set(action.shift, 0.815 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
+    this.feet.update(player.position, direction, tick)
+    for (const limb of [this.leftLeg, this.rightLeg]) {
+      const offset = this.#target.copy(limb.top.position).applyQuaternion(this.hips.quaternion)
+      this.feet.constrain(
+        this.hips.position,
+        offset,
+        limb.solve.upper + limb.solve.lower,
+        Math.sign(limb.top.position.x),
+      )
+    }
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
     this.chest.rotation.set(-0.07, action.yaw * 0.2, 0, 'YXZ')
@@ -176,7 +188,7 @@ export class PlayerRig {
     this.#apply(this.leftArm, chest, q, this.#rotation.setFromAxisAngle(xAxis, -1.15 * action.toss))
 
     for (let sign = -1; sign <= 1; sign += 2) {
-      target.set(sign * 0.32, 0.092, sign * 0.065)
+      target.copy((sign < 0 ? this.feet.left : this.feet.right).local)
       this.#pole.set(sign * 0.27, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,

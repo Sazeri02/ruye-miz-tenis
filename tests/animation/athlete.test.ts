@@ -39,7 +39,7 @@ const actual = Object.values(
 )[0]
 
 it('maps the +Z skinned bind pose to mirrored player grips and ankles', () => {
-  const { scene, frame, animation, state } = fixture(actual?.createModule ?? model)
+  const { scene, frame, animation, state } = fixture(model)
   animation.cue(0, 'forehand', 240, 0)
   const point = new Vector3()
   let worst = 0
@@ -59,3 +59,21 @@ it('maps the +Z skinned bind pose to mirrored player grips and ankles', () => {
   animation.dispose!()
   expect(scene.getObjectByName('athlete-0')).toBeDefined()
 })
+
+if (actual) {
+  it('publishes the current pose for the character-owned retargeter during scene traversal', () => {
+    const { scene, frame, animation, state } = fixture(actual.createModule)
+    animation.cue(0, 'forehand', 240, 0)
+    const point = new Vector3()
+    for (const tick of [0, 180, 215, 240, 280, 360]) {
+      swing(state.players[0], 'forehand', tick)
+      frame(tick)
+      scene.updateMatrixWorld(true)
+      const root = scene.getObjectByName('athlete-0')!
+      const hand = root.getObjectByName('rightHand')!
+      const foot = root.getObjectByName('leftFoot')!
+      expect(hand.getWorldPosition(point).distanceTo(animation.rigs[0].gripTarget)).toBeLessThan(0.105)
+      expect(foot.getWorldPosition(point).y).toBeCloseTo(0.092, 4)
+    }
+  })
+}

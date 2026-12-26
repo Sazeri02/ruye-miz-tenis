@@ -53,7 +53,7 @@ if (!characters) {
     const end = new Mesh(new CapsuleGeometry(leg ? 0.065 : 0.05, leg ? 0.145 : 0.03), leg ? shoe : skin)
     if (leg) {
       end.rotation.x = Math.PI / 2
-      end.position.set(0, -0.027, -0.055)
+      end.position.set(0, -0.018, -0.055)
     }
     limb.end.add(end)
   }
@@ -88,6 +88,7 @@ if (!characters) {
 }
 const stroke = document.querySelector<HTMLSelectElement>('#stroke')!
 const view = document.querySelector<HTMLSelectElement>('#view')!
+const travel = document.querySelector<HTMLSelectElement>('#travel')!
 const tick = document.querySelector<HTMLInputElement>('#tick')!
 const output = document.querySelector('output')!
 for (const key of Object.keys(strokes)) stroke.add(new Option(key, key))
@@ -96,13 +97,25 @@ function draw() {
   const action = stroke.value as Stroke
   rig.motion.reset()
   animation.cue(0, action, 240, 0)
-  swing(state.players[0], action, f)
+  rig.feet.reset()
+  const p = state.players[0]
+  p.position.x = 0
+  p.position.z = 2
+  if (travel.value === 'shuffle') {
+    // Replay from the same start for deterministic scrubbing and reverse seeks.
+    for (let i = 0; i <= f; i++) {
+      p.position.x = 0.68 * Math.sin((Math.PI * i) / 240)
+      p.position.z = 2 + 0.18 * Math.sin((Math.PI * i) / 120)
+      rig.feet.update(p.position, 1, i)
+    }
+  }
+  swing(p, action, f)
   blade.position.copy(state.players[0].paddle)
   blade.quaternion.copy(state.players[0].rotation)
   frame(f)
   const a = view.value === 'side' ? Math.PI / 2 : view.value === 'rear' ? Math.PI - 0.32 : 0.23
-  camera.position.set(Math.sin(a) * 2.9, 1.26, 2 - Math.cos(a) * 2.9)
-  camera.lookAt(0, 0.83, 2)
+  camera.position.set(p.position.x + Math.sin(a) * 2.9, 1.26, p.position.z - Math.cos(a) * 2.9)
+  camera.lookAt(p.position.x, 0.83, p.position.z)
   output.value = f + ' · ' + rig.motion.stage + ' · ' + (rig.gripError * 1000).toFixed(1) + ' mm'
   renderer.render(scene, camera)
 }

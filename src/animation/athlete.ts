@@ -35,6 +35,9 @@ function link(source: Chain, top: Bone, middle: Bone, end: Bone, leg: boolean) {
 
 /** Resolve once, then write only pose transforms. No ownership of meshes, materials or disposal. */
 export function bindAthlete(root: Object3D, rig: PlayerRig) {
+  // Newer AthleteRoot versions retarget during scene traversal. Never
+  // perform a second write, which would fight their wrist and sole offsets.
+  if ('follow' in root) return undefined
   const b = {} as Bones
   for (const name of jointNames) {
     const joint = root.getObjectByName(name)
@@ -70,6 +73,7 @@ export function bindAthlete(root: Object3D, rig: PlayerRig) {
       top.position
         .copy(source.top.getWorldPosition(point))
         .applyMatrix4(inverse.copy(base.matrixWorld).invert())
+      if (leg) top.position.y += 0.009
       base.getWorldQuaternion(parent)
       q.copy(rig.root.quaternion).multiply(source.solve.proximal).multiply(facing).multiply(upper)
       top.quaternion.copy(parent).invert().multiply(q)
