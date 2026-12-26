@@ -90,11 +90,17 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     const dead = input.tuning.triggerDeadZone;
     return raw > dead ? (raw - dead) / (1 - dead) : 0;
   };
+  // Some accessible controllers report pressure without a digital edge.
+  // Handoff and activation must agree on what counts as a fresh press.
+  function pressed(pad: Pad, id: string, wasDown = false) {
+    const button = pad.buttons[Number(id)];
+    return !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+  }
   function deliberate(pad: Pad) {
     const threshold = Math.max(0.35, input.tuning.deadZone);
     return [mx, my, ax, ay].some(i => Math.abs(pad.axes[i] ?? 0) > threshold) ||
       [6, 7].some(i => trigger(pad, i) > 0.4) ||
-      bindings.some(([key]) => pad.buttons[Number(key)]?.pressed);
+      bindings.some(([key]) => pressed(pad, key));
   }
   function cancel() {
     idle.clear();
@@ -151,9 +157,8 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
     if (blockAim) aim.x = aim.y = 0;
     input.analog('gamepad', move, aim, trim, observed);
     for (const [id, action] of bindings) {
-      const button = pad.buttons[Number(id)];
       const wasDown = held.has(id);
-      const down = !!button && (button.pressed || button.value > (wasDown ? 0.4 : 0.6));
+      const down = pressed(pad, id, wasDown);
       if (wasDown === down) continue;
       if (down) held.add(id);
       else held.delete(id);

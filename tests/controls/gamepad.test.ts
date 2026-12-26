@@ -166,3 +166,33 @@ it.each(['press', 'release'] as const)('gives Cancel the final say within a %s s
     expect(p.sample(25).strike?.shot).toBe('serve');
   }
 });
+
+it('uses the mapped pressure threshold for secondary pad handoff and hysteresis', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  const pressure = (value: number, time: number) => {
+    const second = sample([], [], 1);
+    second.buttons[5].value = value;
+    pad.poll([sample([]), second], time);
+    return p.sample(time);
+  };
+  expect(pressure(0, 0).preparing).toBeNull();
+  expect(pressure(0.58, 2).preparing).toBeNull();
+  expect(pressure(0.8, 5).preparing).toBe('serve');
+  expect(pressure(0.42, 10).preparing).toBe('serve');
+  expect(pressure(0.38, 180).strike?.shot).toBe('serve');
+  expect(pressure(0, 200).strike).toBeNull();
+});
+
+it('treats a pressure button held at connection as occupied before stick handoff', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  const second = sample([], [], 1);
+  second.buttons[5].value = 0.85;
+  pad.poll([sample([]), second], 0);
+  second.axes = [1, 0];
+  pad.poll([sample([]), second], 3);
+  expect(p.sample(3).preparing).toBeNull();
+  pad.poll([sample([]), sample([], [], 1)], 25);
+  expect(p.sample(25).strike).toBeNull();
+});

@@ -217,3 +217,7 @@ At bd8f60b the integrated game received aimX 0.0242 after a full-stick selection
 ### Iteration 41 · Device accessibility, cycle 11
 
 At 5dae8f9 a 457.5 ms browser gap discarded an otherwise valid gamepad serve because the reader passed only its physical timestamp. Forward the actual poll time separately, matching the existing bounded keyboard and touch allowance for a stationary toss. The same release was accepted once after 458.9 ms. With DROP_FRAMES=1 and CONTROLS_PAD=1 the full service retained (-0.88, -0.88) aim and -1 spin after 467.6 ms. Tests reject a 1001 ms serve and 76 ms rally delay while retaining physical charge and age. Both builds and 81 controls tests passed. Next check pressure-only activation on an adapted controller when another pad is idle.
+
+### Iteration 42 · Device accessibility, cycle 12
+
+At ef016d5 a second controller reporting pressure 0.8 without a pressed bit never prepared a service. A button already held on connection could instead become a false service after moving the stick. Apply the same pressure threshold to both handoff and activation. Both regressions passed with hysteresis 0.6 to activate, 0.4 to release. The same browser sequence now prepared at 0.76 and sent one service to the actual Wasm engine at tick 113. All 83 controls tests and both builds passed. Next inspect sustained controller intent on connection loss and reconnection with an idle pad still present.
