@@ -25,6 +25,7 @@ export type Finish =
   | 'floor'
   | 'display'
   | 'face'
+  | 'apron'
   | 'lacquer'
   | 'alloy'
   | 'glass'
@@ -99,6 +100,16 @@ function makeSurface(finish: Finish) {
     return material
   }
   const properties = {
+    // A subpixel depth slope on edge-on vertical rails can put individual
+    // MSAA samples in front of the playing field. Bias just these rails by
+    // half the depth change across a pixel. Geometry and shadows stay fixed.
+    apron: {
+      roughness: 0.56,
+      metalness: 0.12,
+      polygonOffset: true,
+      polygonOffsetFactor: 0.5,
+      polygonOffsetUnits: 1,
+    },
     lacquer: { roughness: 0.56, metalness: 0.12 },
     alloy: { roughness: 0.35, metalness: 0.62 },
     glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },

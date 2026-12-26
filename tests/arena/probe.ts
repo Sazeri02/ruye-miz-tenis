@@ -91,3 +91,45 @@ export function stripeCoverage(scene: Scene, camera: PerspectiveCamera, renderer
   }
   return { sampled, visible }
 }
+
+// Interior samples must be unchanged when rails beneath an opaque tabletop
+// are hidden. Omit the net and screen boundary. Use the studio sideline pose.
+export function apronOcclusion(scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+  renderer.setSize(640, 360, false)
+  camera.position.set(12, 7.2, 0)
+  camera.lookAt(0, 1.31, 0)
+  camera.fov = 21.435
+  camera.near = 0.04
+  camera.far = 120
+  camera.updateProjectionMatrix()
+  const gl = renderer.getContext()
+  const apron = scene.getObjectByName('apron-block-shadow')!
+  function capture(visible: boolean) {
+    apron.visible = visible
+    renderer.render(scene, camera)
+    const data = new Uint8Array(640 * 360 * 4)
+    gl.readPixels(0, 0, 640, 360, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    return data
+  }
+  const absent = capture(false)
+  const present = capture(true)
+  let sampled = 0,
+    leaked = 0
+  for (let y = 194; y < 237; y++) {
+    if (Math.abs(214 - y) < 2) continue
+    const edge = Math.round(229 - 0.2 * (y - 191))
+    for (let dx = 3; dx < 16; dx++) {
+      for (const x of [edge + dx, 639 - edge - dx]) {
+        const base = 4 * (x + (359 - y) * 640)
+        sampled++
+        for (let c = 0; c < 3; c++) {
+          if (Math.abs(absent[base + c]! - present[base + c]!) > 2) {
+            leaked++
+            break
+          }
+        }
+      }
+    }
+  }
+  return { sampled, leaked }
+}

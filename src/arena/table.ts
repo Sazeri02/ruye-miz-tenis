@@ -192,7 +192,7 @@ export function makeTable(p: Parts, venue: Venue) {
       'table-lines',
     )
     p.box(
-      'lacquer',
+      'apron',
       black,
       [s * (W - 0.064), H - 0.06, 0],
       [0.033, 0.064, length - 0.1],
@@ -201,7 +201,7 @@ export function makeTable(p: Parts, venue: Venue) {
       true,
     )
     p.box(
-      'lacquer',
+      'apron',
       black,
       [0, H - 0.06, s * (L - 0.066)],
       [width - 0.16, 0.064, 0.033],

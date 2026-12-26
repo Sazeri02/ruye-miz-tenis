@@ -1,4 +1,4 @@
-import { compareCuts, stripeCoverage } from './probe'
+import { compareCuts, stripeCoverage, apronOcclusion } from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -28,6 +28,9 @@ fill.position.set(3, 7, -3)
 scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#apron':
+    canvas.dataset.apron = JSON.stringify(apronOcclusion(scene, camera, renderer))
+    break
   case '#stripe':
     canvas.dataset.stripe = JSON.stringify(stripeCoverage(scene, camera, renderer))
     break
