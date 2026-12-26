@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
+  const requireRally = process.env.REQUIRE_RALLY === '1';
+  const adapter = existsSync('src/app/engine.ts');
+  if (requireRally && !adapter) throw Error('Rally check requested without app engine adapter');
   await server.listen();
   browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
+    executablePath: process.env.CHROME ?? process.env.CHROMIUM ?? '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
   });
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
@@ -18,7 +21,7 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => document.querySelector('#app')?.childNodes.length);
   console.log('Entry:', (await page.locator('#app').textContent())?.slice(0, 120));
-  if (existsSync('src/app/engine.ts')) {
+  if (adapter) {
     await page.waitForSelector('#app canvas[data-tick]');
     const game = await page.evaluate(async () => {
       const { measureGame } = await import('/tests/perf/pressure.mjs');
@@ -31,7 +34,7 @@ try {
   }
   // Unload the game before replay and control runs so its render loop cannot skew them.
   await page.goto(new URL('tests/perf/control.html', server.resolvedUrls.local[0]).href);
-  if (existsSync('src/app/engine.ts')) {
+  if (adapter) {
     const replay = await page.evaluate(async () => {
       const { loadEngine } = await import('/src/app/engine.ts');
       const { measureReplay } = await import('/tests/perf/replay.ts');
@@ -40,6 +43,8 @@ try {
     console.log('Replay', replay);
     assert.equal(replay.simulationMs.count, 600);
     assert.equal(replay.ticks, 2400);
+    assert.equal(replay.throughput.ticks, 57600);
+    if (requireRally) assert.ok(replay.coveredRally, 'Expected serve, paddle and table coverage');
   }
   const result = await page.evaluate(async () => {
     const { measureFixture } = await import('/tests/perf/fixture.mjs');

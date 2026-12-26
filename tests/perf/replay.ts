@@ -27,6 +27,8 @@ export function measureReplay(engine: Engine, seed = 42) {
   // Equality pass outside timed spans includes events, discontinuities and every snapshot.
   const expected: string[] = [];
   let events = 0;
+  let rallyTicks = 0;
+  const kinds: Partial<Record<StudioEvent['kind'], number>> = {};
   for (let run = 0; run < 2; run++) {
     if (engine.reset(seed).tick !== 0) throw Error('Reset failed');
     for (let i = 0; i < ticks; i++) {
@@ -35,6 +37,8 @@ export function measureReplay(engine: Engine, seed = 42) {
       if (!run) {
         expected.push(actual);
         events += result.events.length;
+        if (result.state.phase === 'rally') rallyTicks++;
+        for (const event of result.events) kinds[event.kind] = (kinds[event.kind] ?? 0) + 1;
       } else if (actual !== expected[i]) throw Error('Replay diverged at tick ' + (i + 1));
     }
   }
@@ -47,5 +51,22 @@ export function measureReplay(engine: Engine, seed = 42) {
   }
   const elapsedMs = performance.now() - started;
   const { simulationMs, meetsP95 } = profiler.report();
-  return { seed, ticks, events, batch, elapsedMs, simulationMs, meetsBudget: meetsP95.simulation };
+  // A timer quantum may be longer than an entire batch. Time whole replays as
+  // a second metric. Divide after measurement, never substitute this for p95.
+  const passes = 24;
+  let totalMs = 0;
+  for (let pass = 0; pass < passes; pass++) {
+    engine.reset(seed);
+    const before = performance.now();
+    for (let i = 0; i < ticks; i++) advance(i);
+    totalMs += performance.now() - before;
+  }
+  const meanUsPerTick = totalMs > 0 ? totalMs * 1000 / (passes * ticks) : null;
+  const coveredRally = rallyTicks > 0 && !!kinds.serve && !!kinds.paddle && !!kinds.table;
+  const measured = simulationMs && simulationMs.p95 > 0;
+  return {
+    seed, ticks, events, kinds, rallyTicks, coveredRally, batch, elapsedMs, simulationMs,
+    meetsBudget: measured ? meetsP95.simulation : null,
+    throughput: { ticks: passes * ticks, totalMs, meanUsPerTick },
+  };
 }

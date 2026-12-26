@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { Snapshot } from '../../src/contracts';
 import { measureReplay } from './replay';
 
@@ -24,4 +24,17 @@ test('measures 600 four-tick batches without mixing equality work into timings',
   expect(r.ticks).toBe(2400);
   expect(r.batch).toBe(4);
   expect(r.simulationMs?.count).toBe(600);
+});
+
+test('idle tick advancement and sub-resolution timings cannot pass as rally coverage or latency', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(8);
+  try {
+    const r = measureReplay(stub(false));
+    expect(r.coveredRally).toBe(false);
+    expect(r.throughput.ticks).toBe(57600);
+    expect(r.throughput.meanUsPerTick).toBeNull();
+    expect(r.meetsBudget).toBeNull();
+  } finally {
+    now.mockRestore();
+  }
 });

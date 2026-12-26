@@ -138,3 +138,23 @@ before disposal, 19 browser listeners before/after, stable backing storage
 Replay emitted no events and p95 was below clock resolution. Next step is
 to measure amortized latency over longer sample spans and distinguish idle
 engine coverage from rally coverage.
+
+## Cycle 7 | rally workload and clock resolution
+
+Base 92cec91 could report a successful latency budget when the measured p95
+was zero or only idle ticks had run. The runner now reports null for a zero
+p95 budget result, tracks event kinds and rally ticks, and separately times
+24 complete ten-second input sequences to estimate amortized microseconds
+per tick. Use `REQUIRE_RALLY=1 node tests/perf/browser.mjs` after release to
+require actual serve, paddle contact, table bounce and rally phase coverage.
+
+Branch build, control and 16/16 tests passed. In the cycle 6 compatibility
+workspace layout, architecture f2385f6 and engine 7359e64 with match fe59ce4
+and render 9d1d339 passed WASM build, 21 tests, both entry viewport checks and
+strict rally coverage. The 2400-tick replay matched 1243 rally ticks and 20
+events (4 serves, 4 paddle contacts, 6 table, 3 floor and 3 points).
+Four-tick batch p95 0.10 ms. Longer pass 57,600 ticks in 76.70 ms, mean
+1.33 µs/tick including JS command setup and snapshot decoding. At 640×360
+with renderer module and calibration court, 49 draws, steady interval p95
+53.30 ms and eight observed long tasks. Vite warned about a >500 kB chunk.
+Next step is to identify resource pressure with athlete, arena and lighting modules.
