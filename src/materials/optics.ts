@@ -34,6 +34,15 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
           // air interface has F0 = ((1.333 - 1) / (1.333 + 1))^2.
           float grain = smoothstep(0.46, 0.58, roughnessFactor);
           float spread = studioMoisture * (1.0 - 0.34 * grain);
+          #ifdef STUDIO_PROJECTED
+            // A slower, oblique lookup breaks up the continuous strip from
+            // the overhead light bank. Reuse the same filtered relief field.
+            if (studioMoisture > 0.0) {
+              vec2 filmUV = (skinBindPosition.xy + skinBindPosition.z * vec2(-0.61, 0.37)) * 0.215;
+              float coverage = texture2D(bumpMap, filmUV).g;
+              spread *= mix(0.28, 0.82, smoothstep(0.82, 0.91, coverage));
+            }
+          #endif
           material.clearcoat = mix(material.clearcoat, 0.46, spread);
           material.clearcoatF0 = mix(material.clearcoatF0, vec3(0.02037), spread);
           float filmRoughness = min(1.0, 0.205 + 0.055 * grain + geometryRoughness);
@@ -86,7 +95,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v5';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v6';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -96,7 +105,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
       vec3 weights = normal * normal;
       skinPlaneWeight = weights * weights;
     `);
-    shader.fragmentShader = varying + shader.fragmentShader
+    shader.fragmentShader = '#define STUDIO_PROJECTED\n' + varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
         vec4 side = texture2D(bumpMap, skinBindPosition.zy);
