@@ -3,15 +3,15 @@ import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot } from '../contracts'
 
 // Keep a bind pose so seeking, pausing and restarting a match never accumulate
-// drift. The supported compact path has no close-up heads and skips these writes.
-export function bindAudience(root: Group, locks: Map<number, number>, scalps: number[]) {
-  const heads = root.getObjectByName('crowd-heads') as InstancedMesh | undefined
-  if (!heads) return
+// drift. The compact path limits movement to the first two rows.
+export function bindAudience(root: Group, locks: Map<number, number>, scalps: number[], gaze: number[]) {
+  const heads = (root.getObjectByName('crowd-heads') ??
+    root.getObjectByName('gallery-heads')) as InstancedMesh
   const hair = root.getObjectByName('fabric-hair') as InstancedMesh
   const extras = root.getObjectByName('fabric-oval') as InstancedMesh
-  const layers = [heads, hair, extras]
+  const layers = locks.size ? [heads, hair, extras] : [heads, hair]
   const pivot = new Vector3()
-  for (let i = 0; i < heads.count; i++) {
+  for (const i of gaze) {
     pivot.fromArray(heads.instanceMatrix.array, i * 16 + 12)
     pivot.y -= 0.087
     // Bound the tracking term by the diagonal of the clamped ball box.
@@ -37,7 +37,7 @@ export function bindAudience(root: Group, locks: Map<number, number>, scalps: nu
     const seconds = step / 24
     const bx = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.x)) : 0
     const bz = phase === 'rally' ? Math.max(-2, Math.min(2, ball.position.z)) : 0
-    for (let i = 0; i < heads.count; i++) {
+    for (const i of gaze) {
       const base = i * 16
       const x = rest[0]![base + 12]!,
         y = rest[0]![base + 13]! - 0.087,

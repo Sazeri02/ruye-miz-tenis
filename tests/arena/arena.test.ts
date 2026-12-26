@@ -778,6 +778,47 @@ describe('tournament venue', () => {
     expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
   })
 
+  it('moves compact heads and their matching scalps together only in the lower tiers', () => {
+    const { arena, batch } = mount(640)
+    const heads = batch('gallery-heads'),
+      caps = batch('fabric-hair')
+    const base = heads.instanceMatrix.array.slice(),
+      hair = caps.instanceMatrix.array.slice()
+    const seek = (tick: number) =>
+      arena.frame!(
+        {
+          tick,
+          phase: 'rally',
+          score: [0, 0],
+          ball: { position: { x: 0.4, y: 1, z: 1.7 } },
+        } as Snapshot,
+        1 / 60,
+        0,
+      )
+    seek(120)
+    const m = new Matrix4(),
+      a = new Matrix4(),
+      b = new Matrix4()
+    let moved = 0
+    for (let i = 0; i < heads.count; i++) {
+      heads.getMatrixAt(i, m)
+      if (!m.equals(a.fromArray(base, 16 * i))) moved++
+      a.invert().multiply(b.fromArray(hair, 16 * i))
+      caps.getMatrixAt(i, b)
+      m.invert().multiply(b)
+      expect(Math.max(...m.elements.map((v, k) => Math.abs(v - a.elements[k]!)))).toBeLessThan(0.00001)
+    }
+    expect(moved).toBeGreaterThan(120)
+    expect(moved).toBeLessThan(200)
+    const version = heads.instanceMatrix.version,
+      pose = heads.instanceMatrix.array.slice()
+    seek(120)
+    expect(heads.instanceMatrix.version).toBe(version)
+    seek(300)
+    seek(120)
+    expect(heads.instanceMatrix.array).toEqual(pose)
+    arena.dispose!()
+  })
   it('rotates joined gallery hands at fixed elbows and cancels them on rewind', () => {
     const { arena, batch } = mount(640)
     const arms = batch('fabric-forearm')

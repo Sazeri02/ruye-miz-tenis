@@ -421,3 +421,9 @@ At 1280×720 inspected the blue game, the 640×360 game, #seats and #gallery. In
 Every compact spectator held their wrists level. A bind-pose scan found 491 compact arm vectors outside our 225–335 mm design interval, ranging from 145 to 365 mm. Added folded arms, single wrists across the lap and independently offset resting palms. Clamp reach from the transformed cuff, retaining the applause hinges.
 
 Inspected #gallery and the compact game. 234 of 728 paired wrists now differ by more than 40 mm in elevation. Both detail modes measure 226–334 mm and all cuff positions remain attached. Typecheck, 39 tests and six compact comparisons passed. Compact heads still face forward during play. Next, carry neck tracking to the lower compact rows.
+
+## Broadcast audience 03 · Compact neck motion
+
+Small displays had no tracking heads. Registered compact lower-row head and matching hair indices with the same neck pivot and motion bounds as the desktop gaze, leaving the five upper rows still. The same compact head and hair buffers survive a camera cut.
+
+Inspected the 640×360 graphite game and #galleryLeft / #galleryRight. 152 of 728 heads moved. 27,245 fixture pixels changed by over one level in at least one channel with none in the first 200 rows. The WebGL probe measured 4,736 tracking bytes and zero held bytes. Six comparisons matched, typecheck and 40 tests passed. A repeated tick with a changed target still kept all previous poses. Next, handle in-step seeks.

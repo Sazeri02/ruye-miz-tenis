@@ -29,6 +29,7 @@ scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#galleryUploads':
   case '#uploads':
     canvas.dataset.uploads = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
     break
@@ -83,11 +84,14 @@ switch (location.hash) {
     )
     break
   }
+  case '#galleryLeft':
+  case '#galleryRight':
   case '#left':
   case '#right': {
+    canvas.style.width = ''
     camera.position.set(3.3, 1.9, 0.05)
     camera.lookAt(7, 1.6, 0.09)
-    const position = { x: 0, y: 0.97, z: location.hash === '#left' ? -1.7 : 1.7 }
+    const position = { x: 0, y: 0.97, z: location.hash.toLowerCase().endsWith('left') ? -1.7 : 1.7 }
     arena.frame?.(
       {
         score: [5, 3],

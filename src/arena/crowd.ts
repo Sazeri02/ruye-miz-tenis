@@ -300,7 +300,8 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
   const arms: Arm[] = [],
     gallery: Arm[] = []
   const locks = new Map<number, number>()
-  const scalps: number[] = []
+  const scalps: number[] = [],
+    gaze: number[] = []
   let seed = 911
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -369,7 +370,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           [tilt, yaw, 0],
           'gallery-heads',
         )
-        p.solid(
+        const scalp = p.solid(
           'hair',
           'fabric',
           cut,
@@ -377,6 +378,10 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           [0.198 + 0.008 * part, crown, 0.227],
           [tilt - 0.054, yaw, sweep * 0.7],
         )
+        if (compact && row < 2) {
+          gaze.push(actor)
+          scalps[actor] = scalp
+        }
         for (const s of [-1, 1]) {
           const angle = Math.cos(2 * x + side + row)
           const elbow = new Vector3(...cuff(s))
@@ -428,6 +433,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         [tilt, yaw, 0],
         'crowd-heads',
       )
+      gaze.push(headIndex)
       scalps.push(
         p.solid(
           'hair',
@@ -499,5 +505,5 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       }
     })
   })
-  return { locks, arms, scalps, gallery }
+  return { locks, arms, scalps, gallery, gaze }
 }
