@@ -6,6 +6,7 @@ import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
 import { rally } from './fixture'
 import { auditSurface } from './surface'
+import { sampleTime, mixedRate } from './cadence'
 import { neckline } from './neckline'
 
 // Vite resolves only the optional departments present in the checkout.
@@ -23,7 +24,8 @@ const scene = new Scene()
 const ctx = { scene, camera, renderer, canvas, root: document.body }
 const args = new URLSearchParams(location.search)
 const fixed = args.has('frame')
-const rate = Math.max(20, Math.min(240, Number(args.get('rate')) || 60))
+const mixed = args.has('mixed')
+const rate = mixed ? mixedRate : Math.max(15, Math.min(240, Number(args.get('rate')) || 60))
 const stop = Math.max(0, Math.min(rate * 4, Number(args.get('frame')) || 0))
 const angle = (Number(args.get('angle')) || 0) * Math.PI / 180
 const key = new DirectionalLight(0xfff1e2, 2.7)
@@ -70,8 +72,7 @@ let next = 0
 let peak = 0
 let initial: Float32Array | undefined
 function advance() {
-  const dt = step ? 1/rate : 0
-  const t = step/rate
+  const { dt, time: t } = sampleTime(step, rate, mixed)
   state.tick = Math.round(HZ*t)
   if (standIn) standIn.drive(t, dt)
   else {
@@ -119,6 +120,7 @@ function draw() {
     canvas.dataset.audit = JSON.stringify(reports)
     output.textContent += ' · reversed ' + reports.reduce((n,r) => n+r.reversed, 0)
   }
+  canvas.dataset.tick = String(state.tick)
   canvas.dataset.frame = String(step-1)
 }
 function resize() {
@@ -137,9 +139,9 @@ if (fixed) {
 } else {
   let then = performance.now()
   renderer.setAnimationLoop(now => {
-    if (now - then < 1000/rate) return
+    if (now - then < 1000*sampleTime(step, rate, mixed).dt) return
     then = now
-    if (step > 3.2*rate) step = next = 0
+    if (sampleTime(step, rate, mixed).time > 3.2) step = next = 0
     advance()
     draw()
   })

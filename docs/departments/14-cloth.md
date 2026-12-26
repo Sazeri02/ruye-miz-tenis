@@ -620,6 +620,22 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     concurrent software rendering. Post-point close-up showed a strong
     sleeve join. Next, make mixed intervals reproducible in the fixture.
 
+53. The public fixture could only run uniform rates at or above
+    20 Hz. Added a 15 Hz setting, a repeating sequence of seven
+    intervals spanning 40 engine ticks and a canvas tick readout.
+    The four-second timing test passed without lost ticks. Build
+    and 59 tests passed. Inspected desktop frames 22 and 69 with
+    mixed timing, 32 at 15 Hz and portrait 134 with mixed timing.
+    Peak jersey travel stayed below 28 mm in these views. No
+    reversals or collapses across 829,440 posed triangle samples.
+    The front view reveals a navy patch near the hem despite the
+    healthy face counts. Next, identify the surface at this patch
+    and audit posed contact independently of face orientation.
+
+Use `/tests/cloth/?knit&audit&mixed&frame=22&angle=17` for the front
+view. Substitute `rate=15` for `mixed` to use the slowest uniform
+app interval. Read `data-tick` and `data-audit` on the canvas.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
