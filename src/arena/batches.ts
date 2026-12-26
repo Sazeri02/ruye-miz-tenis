@@ -1,3 +1,4 @@
+import { netYarn } from './thread'
 import { sportsFloor } from './floor'
 import { head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
@@ -19,7 +20,17 @@ import {
 
 export type Point = [number, number, number]
 export type Finish =
-  'paint' | 'floor' | 'display' | 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+  | 'yarn'
+  | 'paint'
+  | 'floor'
+  | 'display'
+  | 'face'
+  | 'lacquer'
+  | 'alloy'
+  | 'glass'
+  | 'diode'
+  | 'vinyl'
+  | 'fabric'
 
 type Shape =
   'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
@@ -67,6 +78,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'yarn') return netYarn()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')
   if (finish === 'floor') return sportsFloor()
   if (finish === 'display') {

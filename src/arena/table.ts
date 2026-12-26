@@ -34,7 +34,7 @@ function makeNet(p: Parts) {
   for (let i = 1; i < strands; i++) {
     const x = half * ((2 * i) / strands - 1)
     p.span(
-      'fabric',
+      'yarn',
       black,
       [x, H + 0.002, 0.00032],
       [x, top - tape, 0.00032],
@@ -48,7 +48,7 @@ function makeNet(p: Parts) {
   for (let i = 1; i < rows; i++) {
     const y = H + 0.002 + ((TABLE.netHeight - tape - 0.002) * i) / rows
     p.span(
-      'fabric',
+      'yarn',
       black,
       [-half, y, -0.00032],
       [half, y, -0.00032],
