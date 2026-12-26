@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { loadEngine } from '../../src/app/engine';
 import { matchBall } from '../../src/app/matchBall';
 import { paddles } from '../../src/app/paddles';
@@ -9,7 +9,8 @@ import { createModule as createLighting } from '../../src/lighting';
 import { createModule as createAnimation } from '../../src/animation';
 import { createModule as createCharacters } from '../../src/characters';
 import { createModule as createCloth } from '../../src/cloth';
-import { BroadcastRig } from '../../src/broadcast';
+import { createLoop } from '../../src/app/loop';
+import { BroadcastRig, createModule as createBroadcast } from '../../src/broadcast';
 import { DT, type StudioModule } from '../../src/contracts';
 
 const params = new URLSearchParams(location.search);
@@ -61,30 +62,64 @@ if (params.has('paint')) {
   restore.push(() => { Object.assign(ink, prior); });
 }
 const modules: StudioModule[] = [render, library, ball, arena, lighting, animation, characters, cloth, rackets];
-for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
-let state = engine.reset(0);
-const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, swing: false, serve: false };
-for (let i = 0; i < 12; i++) {
-  for (const module of modules) module.input?.(command, state);
-  const next = engine.step(command);
-  state = next.state;
-  for (const event of next.events) for (const module of modules) module.event?.(event, state);
-  for (const module of modules) module.frame?.(state, DT, 0);
-}
-const rig = new BroadcastRig(1, camera);
-const side = params.get('side') === '1' ? 1 : 0;
-const player = state.players[side];
 const shot = params.get('shot');
-if (shot === 'reaction') rig.frame({ shot, player: player.position, elapsed: 2.5 }, aspect);
-else if (shot === 'contact' || shot === 'follow' || shot === 'approach') rig.frame({
-  shot, impact: player.paddle, ball: state.ball.position, relativeTime: 0,
-}, aspect);
-else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
-if (params.has('moisture')) library.setMoisture(Number(params.get('moisture')));
-// Re-render a true subfrustum of a 4K reaction camera.
-if (shot === 'reaction' && params.has('detail')) {
-  camera.setViewOffset(3840, 2160, (side ? 522 : 446) * 4 - 480, 228 * 4 - 270, 960, 540);
+const broadcast = shot === 'winner' ? createBroadcast(ctx) : undefined;
+if (broadcast) modules.push(broadcast);
+for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
+if (broadcast) {
+  // Use a single service command, the engine's decisions and the app's
+  // ordinary update order. Let the broadcast director make the cut.
+  let winner: number | undefined;
+  const service: StudioModule = {
+    input(command, state) { command.serve = state.tick === 12; },
+    event(event) { if (event.kind === 'point') winner = event.side; },
+  };
+  const loop = createLoop(engine, [service, ...modules], 0);
+  // At the cut the winner can still be blinking. Inspect the settled
+  // reaction 0.25 s into the shot without bypassing the eyelid animation.
+  let cut: number | undefined;
+  for (let frame = 0; frame <= 360; frame++) {
+    const { tick } = loop.advance(frame * 1000 / 60);
+    if (broadcast.shot === 'reaction') cut ??= frame;
+    if (cut !== undefined && frame >= cut + 15) {
+      canvas.dataset.reactionTick = String(tick);
+      break;
+    }
+  }
+  if (!canvas.dataset.reactionTick || winner === undefined || broadcast.shot !== 'reaction') throw new Error('No native point reaction');
+  const head = scene.getObjectByName('studio.animation.' + winner)?.getObjectByName('Head');
+  if (!head) throw new Error('No animated head for the winning player');
+  if (params.has('detail')) {
+    camera.updateMatrixWorld();
+    const anchor = head.getWorldPosition(new Vector3());
+    anchor.y += 0.03;
+    anchor.project(camera);
+    camera.setViewOffset(3840, 2160, (1 + anchor.x) * 1920 - 480, (1 - anchor.y) * 1080 - 270, 960, 540);
+  }
+} else {
+  let state = engine.reset(0);
+  const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, swing: false, serve: false };
+  for (let i = 0; i < 12; i++) {
+    for (const module of modules) module.input?.(command, state);
+    const next = engine.step(command);
+    state = next.state;
+    for (const event of next.events) for (const module of modules) module.event?.(event, state);
+    for (const module of modules) module.frame?.(state, DT, 0);
+  }
+  const rig = new BroadcastRig(1, camera);
+  const side = params.get('side') === '1' ? 1 : 0;
+  const player = state.players[side];
+  if (shot === 'reaction') rig.frame({ shot, player: player.position, elapsed: 2.5 }, aspect);
+  else if (shot === 'contact' || shot === 'follow' || shot === 'approach') rig.frame({
+    shot, impact: player.paddle, ball: state.ball.position, relativeTime: 0,
+  }, aspect);
+  else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
+  // A fixed subfrustum keeps the earlier still comparisons repeatable.
+  if (shot === 'reaction' && params.has('detail')) {
+    camera.setViewOffset(3840, 2160, (side ? 522 : 446) * 4 - 480, 228 * 4 - 270, 960, 540);
+  }
 }
+if (params.has('moisture')) library.setMoisture(Number(params.get('moisture')));
 render.present();
 canvas.dataset.ready = library.quality;
 window.addEventListener('pagehide', () => {
