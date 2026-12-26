@@ -34,3 +34,13 @@ Both native and Emscripten 4.0.10 pass 40 checks including a 64 mm approach
 within 0.2 ns of analytic time, plus five m/s upward brush resulting in
 +150 rad/s X spin under the default test profile. Native CMake smoke and
 npm run release passed. Next, measure narrow-phase cost and grazing stability.
+
+### Cycle 2 · Translation fast path
+
+On 30,000 known moving-face crossings, the initial recursive solver missed
+none but took 1,968 ns per call on this host with 7.75e-12 s maximum time error.
+Solved the translating slab entry directly when inside the ellipse. The same
+native run measured 300 ns per call, 1.58e-16 s maximum error and no misses.
+The WebAssembly fixture also missed none with the same maximum time error.
+These are individual local measurements, not browser timing guarantees.
+All 40 original checks and release build passed. Next, measure rim transitions.

@@ -158,6 +158,24 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds) {
     const double distance = std::max(norm(offset),norm(offset+speed*seconds));
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
                              omega*(2*norm(speed)+omega*distance)};
+    // No point on the blade can reach a sphere outside its expanded
+    // normal slab. On a translating blade the slab entry time is exact.
+    if (omega == 0) {
+        const double height = dot(offset,z);
+        const double side = height<0 ? -1 : 1;
+        const double gap = std::abs(height)-blade.halfDepth-radius;
+        if (gap>1e-12) {
+            const double closing = -side*dot(speed,z);
+            if (closing<=1e-8 || closing*seconds<gap-1e-12) return {};
+            const double time = std::min(seconds,gap/closing);
+            Vec p = path.axes.local(offset+speed*time);
+            const double u = p.x/blade.halfWidth, v = p.y/blade.halfHeight;
+            if (u*u+v*v<=1) {
+                p.z = side*blade.halfDepth;
+                return resolve(path,{time,0,-closing,p,z*side});
+            }
+        }
+    }
     auto sample = path.sample(0);
     if (sample.gap<=1e-12) {
         if (sample.rate < -1e-8) return resolve(path,sample);
