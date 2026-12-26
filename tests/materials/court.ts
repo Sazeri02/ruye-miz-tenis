@@ -44,8 +44,8 @@ export function court(scene: Scene, camera: PerspectiveCamera, library: Material
   scene.add(ball);
   camera.aspect = 16 / 9;
   camera.fov = 24;
-  camera.position.set(10.65, 5.3, 0.43);
-  camera.lookAt(0, 1.22, 0);
+  camera.position.set(11.02, 6.05, 0.21);
+  camera.lookAt(0, 1.32, 0);
   camera.updateProjectionMatrix();
   return () => {
     net.geometry.dispose();

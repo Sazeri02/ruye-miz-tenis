@@ -151,11 +151,15 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           value = 246 + 7 * grain + 7 * patch;
           rough = 0.86 + grain * 0.14 + patch * 0.12;
           break;
-        case 'floor':
-          height = grain * 0.48 + patch * 0.44;
-          value = 246 + 8 * grain + 10 * patch;
-          rough = 0.86 + patch * 0.2 + grain * 0.07;
+        case 'floor': {
+          // Keep embossing in the normal response. Large albedo differences
+          // produce obvious tiles when viewed across a full court.
+          const dimple = field(u + 0.011 * patch, v, 37, 41, seed + 7) - 0.5;
+          height = grain * 0.34 + dimple * 0.62;
+          value = 246 + 7 * grain + 3 * dimple + 2 * patch;
+          rough = 0.94 + patch * 0.045 + dimple * 0.055 + grain * 0.02;
           break;
+        }
         case 'table':
           value = 250 + 6 * grain + 3 * patch;
           rough = 0.92 + 0.08 * grain + 0.05 * patch;

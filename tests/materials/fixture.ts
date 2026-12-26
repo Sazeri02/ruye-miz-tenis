@@ -44,7 +44,9 @@ const view = params.get('view') ?? 'swatches';
 if (view === 'court') {
   renderer.setSize(960, 540, false);
   renderer.shadowMap.enabled = true;
-  key.position.set(2, 7, 2);
+  key.position.set(2, 7, params.get('key') === 'side' ? -4 : 2);
+  key.shadow.intensity = 0.51;
+  key.shadow.radius = 4;
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 });

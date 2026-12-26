@@ -275,3 +275,26 @@ it('separates court palettes while reusing the same finish maps and maintaining 
   }
   library.dispose();
 });
+
+it('keeps flooring matte and limits coarse colour variation across the entire tile', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const floor = lib.get('floor');
+  const { data, width, height } = (floor.map as DataTexture).image;
+  const relief = (floor.roughnessMap as DataTexture).image.data;
+  const means = [];
+  let min = 255;
+  for (let y = 0; y < height; y += 16) {
+    for (let x = 0; x < width; x += 16) {
+      let total = 0;
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+        const index = (y + j) * width + x + i;
+        total += data[index * 4];
+        min = Math.min(min, relief[index * 2 + 1]);
+      }
+      means.push(total / 256);
+    }
+  }
+  expect(Math.max(...means) - Math.min(...means)).toBeLessThan(2.5);
+  expect(floor.roughness * min / 255).toBeGreaterThan(0.62);
+  lib.dispose();
+});
