@@ -123,6 +123,17 @@ try {
       if (paired.saved !== b.saved || snapshots[4] !== snapshots[2] || snapshots[5] !== snapshots[3]) {
         throw Error('Parallel worker changed checkpoint order')
       }
+      const partial = new Tour('p1', field(6), spec.startsAt, 5)
+      const interrupt = new AbortController()
+      await advanceToPlayer(partial.current, partial.playerId, background.run, {
+        secondTable: extra.run, signal: interrupt.signal, onRecorded: () => interrupt.abort(),
+      }).then(() => { throw Error('Missed paired cancellation') }, e => {
+        if (e.name !== 'AbortError') throw e
+      })
+      if (partial.save() !== snapshots[0]) throw Error('Lost earlier table on abort')
+      const restored = Tour.load(partial.save())
+      await advanceToPlayer(restored.current, restored.playerId, background.run, { secondTable: extra.run })
+      if (restored.save() !== a.saved) throw Error('Paired recovery changed the final score')
     } finally { extra.dispose() }
     const stop = new AbortController()
     const retry = new Tour('p1', field(6), spec.startsAt, 5)

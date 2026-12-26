@@ -81,11 +81,13 @@ export async function advanceToPlayer(
       const stop = new AbortController()
       const signal = options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal
       try {
-        const [a, b] = await Promise.all([
-          interruptible(() => resolve(first, draw.event, signal), signal),
+        const [, b] = await Promise.all([
+          interruptible(() => resolve(first, draw.event, signal), signal).then(games => {
+            signal.throwIfAborted()
+            record(first, games)
+          }),
           interruptible(() => extra(second, draw.event, signal), signal),
         ])
-        record(first, a)
         record(second, b)
       } catch (error) {
         stop.abort()

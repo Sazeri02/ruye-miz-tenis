@@ -146,3 +146,45 @@ test('concurrent tables overlap but checkpoint in draw order even when the secon
   expect(parallel.results.map(r => r.matchId)).toEqual(order)
   expect(step.kind).toBe('play')
 })
+
+test('the earlier fixture is durable while its partner is still being simulated', async () => {
+  const draw = fixture()
+  const stop = new AbortController()
+  let cancelled = false
+  let writes = 0
+  const attempt = advanceToPlayer(draw, 'p1', match => result(match).games, {
+    signal: stop.signal,
+    secondTable: (_match, _event, signal) => new Promise(() => {
+      signal!.addEventListener('abort', () => { cancelled = true })
+    }),
+    onRecorded: () => { writes++; stop.abort() },
+  })
+  const cancelledAttempt = expect(attempt).rejects.toMatchObject({ name: 'AbortError' })
+  await new Promise<void>(resolve => setImmediate(resolve))
+  if (!stop.signal.aborted) stop.abort()
+  await cancelledAttempt
+  expect(cancelled).toBe(true)
+  expect(writes).toBe(1)
+  expect(draw.results).toHaveLength(1)
+  const retry = Tournament.load(draw.save())
+  const step = await advanceToPlayer(retry, 'p1', m => result(m).games)
+  expect(step.kind).toBe('play')
+  expect(retry.results).toHaveLength(2)
+})
+
+test('a failing second worker cancels an unresolved peer and ignores its late score', async () => {
+  const draw = fixture()
+  let finish!: () => void
+  let firstSignal: AbortSignal | undefined
+  const attempt = advanceToPlayer(draw, 'p1', (match, _event, signal) => {
+    firstSignal = signal
+    return new Promise(resolve => { finish = () => resolve(result(match).games) })
+  }, {
+    secondTable: () => { throw Error('Failed peer') },
+  })
+  await expect(attempt).rejects.toThrow('Failed peer')
+  expect(firstSignal?.aborted).toBe(true)
+  finish()
+  await Promise.resolve()
+  expect(draw.results).toHaveLength(0)
+})
