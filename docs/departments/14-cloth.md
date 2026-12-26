@@ -587,3 +587,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     collar in all three WebGL views, with zero failures in 22,656
     probes and minimum gap 6.75 mm. 53 of 55 tests passed. Next,
     account for the raised inner fold on the two new collar rows.
+
+61. Rows 23 and 24 now rise by 1.5 mm along the V. Recognize the
+    two authored fold profiles, then validate every column against
+    its profile with the same 0.1 mm tolerance. All 55 cloth tests
+    passed. The earlier front corner at frame 98 is rounder, the
+    side and rear piping remain visible, and the smallest gap across
+    the three camera runs is 6.74 mm. Next, verify that changing the
+    storage order of helper weights cannot change sleeve motion.

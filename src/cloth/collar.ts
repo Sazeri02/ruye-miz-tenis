@@ -29,13 +29,23 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
       p.getZ(end) - p.getZ(end + n/2) > width*0.6) return
   // The two yoke rows below the binding must also be chest-weighted.
   const yoke = start - 2*stride
+  // The inner two folds on the connected-neck kit rise 1.5 mm
+  // towards the V. The rest of the profile is shared. Validate
+  // either cut against the same 0.1 mm manufacturing tolerance.
+  const raised = start + 3*stride
+  const rise = drop - (p.getY(raised+n/2)-p.getY(raised))
+  const lift = Math.abs(rise) < 0.0001 ? 0 : 0.0015
   for (let v = yoke; v <= end; v += stride) {
     if (Math.abs(uv.getY(v)-v/end) > 1e-6 ||
         p.getX(v) !== p.getX(v+n) || p.getY(v) !== p.getY(v+n) || p.getZ(v) !== p.getZ(v+n)) return
     for (let c = 0; c <= n; c++) {
       const i = v+c
       if (Math.abs(uv.getX(i)-c/n) > 1e-6 || uv.getY(i) !== uv.getY(v)) return
-      if (v >= start && Math.abs(p.getY(i)-p.getY(v)-p.getY(start+c)+p.getY(start)) > 0.0001) return
+      if (v >= start) {
+        const fold = v === raised || v === raised+stride
+        const profile = (p.getY(start+c)-p.getY(start)) * (fold ? 1-lift/drop : 1)
+        if (Math.abs(p.getY(i)-p.getY(v)-profile) > 0.0001) return
+      }
       const anchored = skinIndex.getX(i) === chest && skinWeight.getX(i) === 1 ||
         skinIndex.getY(i) === chest && skinWeight.getY(i) === 1
       if (!anchored) return
