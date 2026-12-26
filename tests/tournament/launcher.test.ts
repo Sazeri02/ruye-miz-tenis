@@ -255,3 +255,27 @@ test('two menus cannot claim the same court while the first is still preparing',
   first.leave()
   await expect(second.start('Another', spec.startsAt)).resolves.toMatchObject({ names: ['Another', 'Dara Veil'] })
 })
+
+test('disposing the registered observer aborts a table job before any stale result can be saved', async () => {
+  const { root, actions, calls, observer } = setup()
+  const storage = memory()
+  const key = 'unmounted'
+  const initial = new Tour('p1', field(3), spec.startsAt, 5).save()
+  storage.setItem(key, initial)
+  let finish!: () => void
+  const session = openTournament(root, actions, {
+    storage, key,
+    otherTable: () => new Promise(resolve => {
+      finish = () => resolve([[11, 4], [11, 6], [11, 7]])
+    }),
+  })
+  const attempt = session.resume()
+  await Promise.resolve()
+  observer.dispose!()
+  createModule({ root } as StudioContext)
+  finish()
+  await expect(attempt).rejects.toMatchObject({ name: 'AbortError' })
+  expect(storage.getItem(key)).toBe(initial)
+  expect(session.tour!.current.results).toHaveLength(0)
+  expect(calls).toEqual([])
+})

@@ -249,6 +249,14 @@ try {
     return [stale.phase, stale.saveError, previous === localStorage.getItem(key)]
   })
   assert.deepEqual(conflict, ['blocked', 'conflict', true])
+  const teardown = await page.evaluate(async () => {
+    const { tournamentModule } = await import('/src/tournament/index.ts')
+    const root = document.getElementById('app')
+    const check = window.session.checkHost()
+    tournamentModule(root).dispose()
+    return check.then(() => 'unexpected startup', error => error.name)
+  })
+  assert.equal(teardown, 'AbortError')
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
 } finally {

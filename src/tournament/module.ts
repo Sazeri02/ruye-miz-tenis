@@ -72,6 +72,8 @@ export async function beginAppearance(
 }
 
 export interface TournamentModule extends StudioModule {
+  /** Ends when the app removes this observer, even if no local match is bound. */
+  readonly lifetime: AbortSignal
   /** Bind before reset. nearIndex is stable native player 0's position in the draw. */
   bind(draw: Tournament, matchId: string, nearIndex?: Side, onRecorded?: () => void, order?: ScoreOrder): AbortSignal
   readonly error: string | null
@@ -97,6 +99,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     tick: number
     onRecorded?: () => void
   } | null = null
+  const lifetime = new AbortController()
   let error: string | null = null
   let notificationError: string | null = null
 
@@ -107,6 +110,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
   }
 
   const module: TournamentModule = {
+    lifetime: lifetime.signal,
     get error() { return error },
     get activeMatchId() { return active?.matchId ?? null },
     get notificationError() { return notificationError },
@@ -175,6 +179,7 @@ export function createModule(ctx: StudioContext): TournamentModule {
     dispose() {
       if (registered.get(key) === module) registered.delete(key)
       cancel()
+      lifetime.abort()
     },
   }
   registered.set(key, module)

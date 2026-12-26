@@ -82,7 +82,9 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   let pending: AbortController | null = null
   const worker = options.otherTable ? null : createWorkerTable()
   const resolve = options.otherTable ?? worker!.run
-  function notify() { root.dispatchEvent(new Event('tournamentchange')) }
+  function notify() {
+    if (!disposed) root.dispatchEvent(new Event('tournamentchange'))
+  }
 
   function live() {
     if (disposed || tournamentModule(root) !== observer) throw new Error('Tournament menu detached')
@@ -164,6 +166,15 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     notify()
   }
 
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    observer!.lifetime.removeEventListener('abort', dispose)
+    leave()
+    worker?.dispose()
+  }
+  observer.lifetime.addEventListener('abort', dispose, { once: true })
+
   return {
     get phase() {
       if (saveError) return 'blocked'
@@ -242,6 +253,6 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       return resume()
     },
     leave,
-    dispose() { disposed = true; leave(); worker?.dispose() },
+    dispose,
   }
 }
