@@ -25,3 +25,19 @@ with side 0 on the left, the earliest available match uses seed 6,
 pilot level 0 and ticks 13479, 13626, 13740, 13844. Its possible
 frame-zero interval is [13344.6, 13347.6]. Fitting the timing cannot
 establish how the bodies looked or moved.
+
+## Verify the pilot in the release build
+
+```sh
+python -B tools/reference/compare.py --fits "$PRIVATE"/matches/*.csv > "$PRIVATE/fits.json"
+node tools/reference/pilot.mjs "$PRIVATE/fits.json"
+```
+
+The fixture runs the near pilot on the exported AI bridge using only
+tick, phase, server, score and positions, with the same seed multiplier
+as the native probe. The game retains full control of the other player.
+It checks the serve ID, all four paddle events and both X/Z root ranges.
+The latter allow six micrometres for native decimal serialization and
+the report's five-place rounding. All eight candidate windows reproduced
+with maximum range difference below 4.87 micrometres. This checks the
+release simulation, not the camera, animation or physical scanout.

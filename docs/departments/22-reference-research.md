@@ -644,3 +644,11 @@ Added a per-fit record with a fractional source origin interval, player
 order and root ranges. Ten comparison tests pass. None of 290 main
 windows fit, eight of 281 candidate windows did. Only two began on
 side 0. Next, verify each selected rally through browser WASM.
+
+## Alignment test 02 · Check the native sample against WASM
+
+Re-ran the pilot through the release AI and gameplay bridges. All eight
+windows matched their exact paddle ticks, players and serve boundaries.
+Largest root-range error was below 4.87 micrometres. Wrong serve, actor
+and 1 mm root drift were rejected. Next, inspect the actual presented
+character geometry in the earliest left-first exchange.
