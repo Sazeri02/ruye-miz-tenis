@@ -8,9 +8,13 @@ namespace {
 using namespace tt;
 using namespace tt::ball;
 
-void check(bool valid) {
-    if (!valid) std::abort();
+void verify(bool valid,int line) {
+    if (!valid) {
+        std::fprintf(stderr,"engine_placement failed on line %d\n",line);
+        std::abort();
+    }
 }
+#define check(expr) verify((expr),__LINE__)
 
 Vec3 turn(Vec3 v) { return {-v.x,v.y,-v.z}; }
 BallState turn(BallState b) {
@@ -192,9 +196,44 @@ void measure(const Snapshot& before, const Snapshot& after, double spin) {
 
 
 }
+// The known receive tick alone cannot rule out a hit during the approach.
+// Exercise a complete translated path and an approach with a premature hit.
+void forecast() {
+    for (int actor : {0,1}) {
+        const double s=actor ? -1. : 1.;
+        const BallState start={{0,1.04,s*1.18},{0,.3,s*5},{s*120,20,0}};
+        auto centre=start;
+        for (int i=0;i<17;++i) check(!advance(centre).count);
+        centre=flight(centre,.002);
+        std::array<PlayerState,34> path{};
+        for (int i=0;i<=33;++i) {
+            const double time=(i-17)*Dt-.002;
+            path[i].paddle=centre.position+Vec3{0,time*1.2,s*(.026-time*2.8)};
+            path[i].rotation=actor ? Quat{} : Quat{0,1,0,0};
+        }
+        const auto plan=paddle::planCounter(start,path,actor,{},8.5);
+        check(plan && plan->contactTick==18);
+        check(!paddle::planCounter(start,path,actor,{},2));
+        check(!paddle::planCounter(start,path,actor,{},NAN));
+        check(!paddle::planCounter(start,path,actor,{.05,1e5},8.5));
+        check(!paddle::planCounter(start,path,2,{},8.5));
+        auto probe=start;
+        for (int i=1;i<=18;++i) {
+            auto next=probe;
+            check(!advance(next).count);
+            const auto h=paddle::sweepFlight(probe,next,plan->sample(path[i-1],i-1),
+                                            plan->sample(path[i],i));
+            check(h.hit==(i==18));
+            probe=next;
+        }
+        path[4].paddle=start.position;
+        check(!paddle::planCounter(start,path,actor,{},8.5));
+    }
+}
 } // namespace
 
 int main() {
+    forecast();
     static_assert(engine::Features==31, "Run with full gameplay adapters");
     check(!paddle::spinFrame({{}, {0,3,0},{10,20,30}}));
     check(!paddle::spinFrame({{}, {0,0,1},{NAN,0,0}}));

@@ -2,6 +2,7 @@
 #include "paddle/paddle.hpp"
 #include "ball/solver.hpp"
 #include "paddle/src/rotation_math.hpp"
+#include <array>
 #include <cmath>
 #include <optional>
 
@@ -202,6 +203,54 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
         if (result && (!goal.tolerance ||
                        (robust(*result,-goal.tolerance) && robust(*result,goal.tolerance))))
             return result;
+    }
+    return std::nullopt;
+}
+
+// Project ONE candidate swing at commitment using poses on the game grid.
+// The caller owns the base path, including reach/footwork prediction.
+// A missing forecast, an earlier impact, a partial ramp, or excessive
+// blade speed invalidates the plan. Do not retroactively edit a live pose.
+struct CounterPlan {
+    int contactTick{}; // offset of the tick end from path[0]
+    CounterMotion motion{};
+    PlayerState sample(PlayerState base, int tick) const {
+        return motion.sample(base,(double(tick)-contactTick+1)*Dt);
+    }
+};
+
+template<std::size_t N>
+inline std::optional<CounterPlan> planCounter(BallState state,
+        const std::array<PlayerState,N>& path, int actor, CounterGoal goal,
+        double maxSpeed, const Equipment& gear={}, const ball::Model& model={}) {
+    static_assert(N>=26 && N<=Hz+1, "Supply the complete stroke at simulation frequency");
+    if (!(maxSpeed>0 && std::isfinite(maxSpeed))) return std::nullopt;
+    const auto initial=state;
+    for (int i=1;i+12<int(N);++i) {
+        auto end=state;
+        const auto surfaces=ball::advance(end,model);
+        if (surfaces.exhausted || surfaces.count) return std::nullopt;
+        const auto hit=sweepFlight(state,end,path[i-1],path[i],Dt,gear);
+        if (!hit.hit) { state=end; continue; }
+        if (i<13) return std::nullopt;
+        const auto trial=counter(state,path[i-1],path[i],actor,goal,gear,model);
+        if (!trial) return std::nullopt;
+        const CounterPlan plan{i,trial->motion};
+        auto ballState=initial;
+        auto a=path[0];
+        for (int j=1;j<=i+12;++j) {
+            const auto b=plan.sample(path[j],j);
+            using namespace tt::ball;
+            if (!(norm(b.paddle-a.paddle)<=maxSpeed*Dt+1e-12)) return std::nullopt;
+            if (j<i) {
+                auto free=ballState;
+                if (advance(free,model).exhausted ||
+                    sweepFlight(ballState,free,a,b,Dt,gear).hit) return std::nullopt;
+                ballState=free;
+            }
+            a=b;
+        }
+        return plan;
     }
     return std::nullopt;
 }

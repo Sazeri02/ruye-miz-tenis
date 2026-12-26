@@ -686,3 +686,8 @@ Next, screen obvious misses before exact placement evaluation.
 
 Detailed landing checks cost a median 253–266 µs on local WASM. Add optional coarse rejection with exact verification of all accepted trials. Identical choices on 360. Median 212–240 µs across three runs. Tail improvement unproven. Browser serve 173 led to point 697.
 Next, validate a complete forecast path before stroke commitment.
+
+### Placement cycle 9 · Validate a complete forecast path before stroke commitment
+
+A single-tick solution ignored early collisions and motion limits. Resweep the approach and check the complete adjustment against a caller speed limit. Both ends accepted the 18th-tick case and rejected an early hit and speed violations. Staged game landed 355 of 360. Browser serve 161 led to point 685.
+Next, handle a clear table bounce during early stroke preparation.
