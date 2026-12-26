@@ -151,9 +151,15 @@ void depthTurn() {
     const double prior = m.acceleration.z;
     step(m, p, 0, input);
     maxChange = std::max(maxChange, std::abs(m.acceleration.z - prior));
+    if (i == 648) {
+      assert(m.velocity.z == 0 && m.depthPlant > .3 && m.compression > .01);
+      assert(m.stanceWidth > .61);
+      std::printf("depth turn hold %.3f mm, stance %.3f m\n", m.compression * 1000, m.stanceWidth);
+    }
     if (i >= 250 && i <= 310) minCrouch = std::min(minCrouch, m.compression);
     assert(valid(m) && !m.airborne);
   }
+  assert(m.depthPlant == 0 && std::abs(m.compression) < .001 && m.stanceWidth < .58);
   assert(maxChange < 14 && p.position.z >= 1.45 && p.position.z < 1.50);
   std::printf("depth turn peak acceleration change %.3f m/s^2, final z %.4f m\n",
               maxChange, p.position.z);
@@ -655,7 +661,7 @@ void missingData() {
   assert(p.position.x == -1.75 && p.position.z == 3.8);
   for (auto field : {&Motion::balance, &Motion::forefootLoad, &Motion::rightLoad,
                      &Motion::forwardShift, &Motion::shiftVelocity, &Motion::compression,
-                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::lift,
+                     &Motion::compressionVelocity, &Motion::stanceWidth, &Motion::depthPlant, &Motion::lift,
                      &Motion::stepPhase, &Motion::stepIn, &Motion::strokeLoad, &Motion::strokeDrive}) {
     m.*field = bad;
     assert(!valid(m));

@@ -173,7 +173,7 @@ bool valid(const Motion& m) noexcept {
       && within(m.balance, 0, 1) && within(m.rightLoad, 0, 1) && within(m.forefootLoad, 0, 1)
       && within(m.forwardShift, -.056, .081) && within(m.shiftVelocity, -3, 3)
       && within(m.compression, -.1, .25) && within(m.compressionVelocity, -3, 3)
-      && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01)
+      && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01) && within(m.depthPlant, 0, 1)
       && within(m.plantTicks, 0, plantDuration) && within(m.splitTicks, 0, splitDuration)
       && within(m.strokeTicks, m.service ? 1 : 0, m.service ? serviceDuration : strokeDuration)
       && within(m.strokeDrive, 0, 1) && within(m.stepIn, 0, 1) && within(m.strokeLoad, -1, 1);
@@ -399,12 +399,23 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   if (m.splitTicks || (!stopping && lateralSpeed > .65)) m.plantTicks = 0;
   const double retreating = std::max(0., s * m.velocity.z) / retreat;
   const double plant = std::min(1., m.plantTicks / 16.);
-  const double stance = .57 + .16 * plant + .06 * retreating;
+  // Retain knee flexion while the last step is settling. Store the
+  // incoming load through braking, then unload over the next stance.
+  // A fresh push or split takes over the support earlier.
+  if (m.splitTicks) m.depthPlant = 0;
+  else if (v.z * m.acceleration.z < 0 && std::abs(m.acceleration.z) > .5 * braking) {
+    const double load = std::clamp((std::abs(v.z) - .5) / 1.65, 0., 1.);
+    m.depthPlant = std::max(m.depthPlant, load);
+  } else {
+    const double time = speed > .2 ? .055 : .16;
+    m.depthPlant = std::max(0., m.depthPlant - Dt / time);
+  }
+  const double stance = .57 + std::max(.16 * plant, .06 * m.depthPlant) + .06 * retreating;
   const double preparation = m.strokeTicks > strokeDuration ? .015 : m.strokeTicks ? .034 : 0.;
   // Maintain flexion on a fast step in, even after reaching cruise
   // speed. Blend with the braking crouch instead of summing both.
   const double advancing = std::max(0., -s * m.velocity.z) / toward;
-  const double crouch = std::max(.043 * effort, .032 * advancing) + preparation
+  const double crouch = std::max({.043 * effort, .032 * advancing, .025 * m.depthPlant}) + preparation
                        + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
   if (!m.airborne) {
     // Limit the vertical drop before extending against the ground.

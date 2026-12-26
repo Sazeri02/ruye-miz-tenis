@@ -514,3 +514,17 @@ and parity over 2,400 frames passed. Five court views and 152 samples
 showed a similar low turn and upright recovery, with 95 grounded pairs
 under 0.01 mm slip and unchanged overlap. Next, align the native
 settling interval with the observed post-stop step.
+
+### 4 · Hold the settling stance after a hard stop
+
+At tick 648 the presentation was still taking a settling step, while
+native compression had fallen to 0.8 mm. Retain the depth braking load,
+unloading over as much as 160 ms when stopped or 55 ms during a new push.
+A split transfers support immediately. At tick 648 the motion retained
+12.446 mm compression and 0.625 m stance width, returning to neutral
+by tick 724. Added this load to validation and rollback comparisons.
+All 640 restores, 7,200 release ticks and seeks, 2,400 parity frames and
+both movement builds passed. All five inspected views showed comparable
+turn and release poses. The unchanged court sample recorded 95 grounded
+pairs below 0.01 mm slip and 26 raised-ankle samples. Next, check whether
+a fresh depth push starts from the foot already carrying the load.
