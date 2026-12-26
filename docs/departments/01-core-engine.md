@@ -722,3 +722,82 @@ for the two 10,000-command cohorts. The browser probe takes one of
 --short-cut, --short-top, --pad-cut or --pad-top as an argument to
 node tests/engine/keyboard.mjs. The pad options emulate only the
 standard controller API. Browser keypresses and the app loop are real.
+
+## Pressure cycle 1 — React to the last accepted court support during an opposed blade contact
+
+The regression harness used main 956c56e with AI 5e761b6 to reproduce
+seven rejected ticks on seeds 19, 95, 117 and 176 at club, 159 and 173
+at advanced, and 39 at elite. The pilot uses seed times 881. Reproduction
+was independent of the browser driver, which passed seeds 0 to 127.
+No real-world data or raw gameplay logs are needed for the fixtures.
+
+The baseline exhausted 16 events in 242 of 28,800 opposed net trials. Engage the paddle support reaction only after a committed court contact.
+Zero net failures, one of seven historical WASM stalls recovered. Table pressure still stalled 1,760 times.
+
+## Pressure cycle 2 — Resolve repeated blade and surface impacts independently of the packet limit
+
+A narrowing table gap could generate more impacts than packet slots. Separate the integration budget from published alternating contact pairs.
+All 57,600 standard paths resolved. Seven rejected ticks replayed successfully in WASM. Inspect smaller gaps.
+
+## Pressure cycle 3 — Retain an opposing witness through a continuing zero-time reaction
+
+The compressed blade reappeared at zero time after a tape reaction. Keep the previous compression witness for a continuing zero-time hit.
+Thin net failures fell from 14 to 8 in 28,800. Inspect consecutive hits on one blade.
+
+## Pressure cycle 4 — Preserve first taps and final rebound during repeated blade contact
+
+A rotating blade could generate dozens of tiny same-side taps. Keep the initial two and most recent taps in a continuous same-blade sequence.
+All 115,200 thin and standard paths completed. Verify the surface normal on rim contacts.
+
+## Pressure cycle 5 — Read each support normal from the actual accepted prefix
+
+The observed normal came from a longer sweep than the committed segment. Read events and support normals from the same accepted prefix.
+Seven historical paths completed. The stricter root check exposed 30 thin net failures. Re-sweep positive flight prefixes.
+
+## Pressure cycle 6 — Continue free flight when a shortened prefix ends before the contact root
+
+A shorter flight could end just before a predicted root. Advance by the actual free-flight duration and retry from the resulting state.
+All 115,200 paths resolved with at most nine events. Check rejection with occupied packet slots.
+
+## Pressure cycle 7 — Roll back rejected contact batches with pre-existing events
+
+A rejected direct adapter call changed the ball and partly filled the packet. Restore the incoming ball and original event count on failure.
+All 21 insufficient-capacity probes preserve their callers. Confirm final travel and passive energy.
+
+## Pressure cycle 8 — Verify residual travel, edge support and passive energy on both targets
+
+A final-state check alone would miss a truncated residual flight. Check final displacement, rounded end support and static energy on both targets.
+All seven frames kept over 0.3 mm of remaining horizontal travel. Native and WASM agreed on 115,200 paths with no energy gain on 11,520 stationary blade cases.
+
+Run bash tests/engine/run.sh for the native and Emscripten regression
+fixtures. To run all 115,200 opposed paths pass --full to pressure.cpp
+after linking it with native/*/src/*.cpp using C++20 and -ffp-contract=off.
+The standard test uses 9,600 paths. The 96-pass guard fails transactions
+that cannot consume the whole fixed step. Only repeated taps or alternating
+contacts between the same actors are compacted for the event packet.
+The solver continues to integrate their impulses and residual motion.
+
+## Pressure cycle 9 — Reject malformed or overflowing direct contact calls transactionally
+
+Four invalid standalone requests reported success on non-finite poses or flight overflow. Reject invalid start and end states and roll back any non-finite result.
+Four rejections with no emitted events. Verify main and both compiled targets on the final head.
+
+## Pressure cycle 10 — Track the supported ball across the finite playing surface
+
+The new paddle replay exposed an absent finite table witness. Supply the playing surface dimensions to observeTable and point support to the net.
+All 115,200 completed with paddle fd6fb2f but only 400 of 3,528 replay packets matched. Check event order before compressing.
+
+## Pressure cycle 11 — Preserve distinct physical events until the packet needs space
+
+Early packet compaction removed legitimate audible blade and table events. Keep all events up to the 13 physical slots and move the incoming velocities with any repeated events.
+All eight original snapshots and 3,524 of 3,528 variations matched. Investigate four mismatches at seed 175.
+
+## Pressure cycle 12 — Release the previous compression witness at a new table reaction
+
+A stale held witness suppressed the next impact after a table rebound, changing spin by up to 30.34 rad/s. Release that witness at each new table reaction while retaining zero-time tape protection.
+All eight paddle snapshots and 3,528 perturbations matched the independent replay. All 115,200 stress trials completed with a peak of 13 events. Recheck on the exact release build.
+
+Use bash native/paddle/tests/engine_pressure.sh --require-live to
+compare the live engine with the independent paddle replay. These
+eight original snapshots are a different cohort from the seven above.
+No changes to contact coefficients, input commands or scoring.
