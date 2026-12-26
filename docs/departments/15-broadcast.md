@@ -194,3 +194,15 @@ contact cut clipped the top of the head and the follow was close to
 the screen edges. This fixture does not add a playback button to the
 app. 30 tests and branch build passed. Next, protect the two players
 in the follow shot and make the contact crop intentional.
+
+## Replay 1 · Shot composition
+
+After the buffer fix, the native serve fixture at impact clipped the
+athlete's head and the follow cropped the nearest shoe. Added player
+volume checks to approach and follow, moved the follow mount back
+0.9 m, and reduced the contact half-height to 0.285 m to isolate
+the ball, paddle and hands. Checked all three 720×405 Chromium WebGL
+views at the same replay offsets. Both shoes now clear the bottom in
+follow. The contact field of view changed from 12.15° to 6.55°.
+32 broadcast tests and the composite type check passed. Next, reduce
+zoom variation during the close-up for fast strokes.

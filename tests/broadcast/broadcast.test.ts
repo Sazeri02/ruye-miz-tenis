@@ -331,3 +331,34 @@ it('does not bind the buffer as the receiver of a browser snapshot function', ()
   history.record(0, 1)
   expect(history.sample(0)?.before).toBe(1)
 })
+
+it('holds both athlete volumes through replay approach and follow', () => {
+  const sample = state(HZ)
+  const rig = new BroadcastRig()
+  sample.players[0].position.z = 3.3
+  sample.players[1].position.z = -2.15
+  for (const shot of ['approach', 'follow'] as const) {
+    for (const aspect of [0.52, 16/9]) {
+      const camera = rig.frame({
+        shot, athletes: sample.players, ball: sample.ball.position, impact: event.position, relativeTime: 0.2,
+      }, aspect)
+      for (const player of sample.players) {
+        for (const corner of [new Vector3(0.46, 0, 0.22), new Vector3(-0.46, 2, -0.22)]) {
+          const screen = corner.add(player.position).project(camera)
+          expect(Math.abs(screen.x)).toBeLessThanOrEqual(0.90001)
+          expect(screen.y).toBeGreaterThanOrEqual(-0.88001)
+          expect(screen.y).toBeLessThanOrEqual(0.84001)
+        }
+      }
+    }
+  }
+})
+
+it('uses a tight insert with a readable 40 mm ball at contact', () => {
+  const camera = new BroadcastRig().frame({
+    shot: 'contact', impact: event.position, ball: event.position, relativeTime: 0,
+  }, 16/9)
+  const top = new Vector3().copy(event.position).add(new Vector3(0, .02, 0)).project(camera)
+  const bottom = new Vector3().copy(event.position).add(new Vector3(0, -.02, 0)).project(camera)
+  expect((top.y - bottom.y) / 2).toBeGreaterThan(0.065)
+})

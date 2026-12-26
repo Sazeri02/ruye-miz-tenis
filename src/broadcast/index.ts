@@ -30,7 +30,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
         z: a.z + (b.z - a.z) * sample.mix,
       }
       const cue: CameraCue = {
-        shot: edit.shot, impact: centre, ball, relativeTime: edit.sourceTime - impact,
+        shot: edit.shot, athletes: sample.before.players, impact: centre, ball, relativeTime: edit.sourceTime - impact,
       }
       return { ...sample, cue, done: edit.done, ball }
     },

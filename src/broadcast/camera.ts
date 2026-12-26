@@ -7,7 +7,7 @@ export type CameraCue =
   | { shot: 'wide' | 'sideline'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
-  | { shot: ReplayShot; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -144,12 +144,12 @@ export class BroadcastRig {
         // follow the ball away with a two-subject frame on either side.
         const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime), 0.01, 0.09)
         aim.set(x, y, z).lerp(cue.ball, blend)
-        fov = MathUtils.radToDeg(2 * Math.atan(0.53 / eye.distanceTo(aim)))
+        fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
         break
       }
       case 'follow':
-        eye.set(side * 4.75, 1.74, side * 0.8)
-        aim.set(cue.ball.x * 0.2, 1.04, MathUtils.clamp(cue.ball.z, -2, 2) * 0.32)
+        eye.set(side * 5.65, 1.68, side * 1.16)
+        aim.set(0, 0.91, MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
         fov = 27
         bounds = table
         break
@@ -171,6 +171,13 @@ export class BroadcastRig {
       }
     }
     if ('impact' in cue) {
+      if (cue.athletes && cue.shot !== 'contact') {
+        for (const athlete of cue.athletes) {
+          for (const point of body) {
+            tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(athlete.position), safe))
+          }
+        }
+      }
       if (cue.shot === 'contact') {
         for (const corner of contactZone) {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe))
