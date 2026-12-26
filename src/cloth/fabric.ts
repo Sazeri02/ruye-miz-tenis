@@ -95,9 +95,13 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   // sides of a turned cuff can have almost opposite normals. Taper the
   // authored relief by the shortest adjacent rest edge before fitting.
   const relief = new Float32Array(count).fill(1)
+  // Reuse the original edge lengths when grouping the turned trim.
+  // These differ from constraint rest lengths, which include relief.
+  const cut = new Float64Array(edges.length / 5)
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
     const length = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    cut[e/5] = length
     const detail = smooth((length - 0.004) / 0.009)
     relief[a/3] = Math.min(relief[a/3], detail)
     relief[b/3] = Math.min(relief[b/3], detail)
@@ -173,7 +177,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     edges[e+4] = wb * gain
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
-  const constrainTrim = trimConstraint(rest, edges, boundary, fit, normals, clearance, weight, spec.travel)
+  const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')

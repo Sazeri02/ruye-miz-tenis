@@ -353,3 +353,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     include discovery and one zero-time update. Build and 36 tests
     passed, with three unchanged textured views. Next, remove
     repeated edge measurements during fitting.
+
+29. Reused the cut dimensions from relief fitting when grouping trim,
+    removing a full repeat measurement pass. Singleton vertices no
+    longer allocate a group array. In a fresh alternating test the
+    match median moved from 25.4 to 22.5 ms and compact from 16.1
+    to 14.2 ms. Match p95 worsened from 46.0 to 51.2 ms in this
+    small sample, so no tail-latency improvement is claimed. Build,
+    36 tests and all three textured image comparisons passed.
+    Next, reduce adjacency allocation and retest against the
+    published baseline in alternating order.
