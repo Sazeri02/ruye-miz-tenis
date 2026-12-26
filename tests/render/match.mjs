@@ -46,7 +46,19 @@ try {
   const settled = await page.evaluate(() => window.sampleCourt());
   assert.equal(settled.tick, paused.tick);
   assert.equal(settled.paused, 'true');
-  if (live.hdr) assert.equal(settled.targetBytes - live.targetBytes, 16 * live.width * live.height);
+  // The performance controller may switch to a smaller surface between
+  // the two measurements. Verify the allocation for each actual size.
+  const bytes = frame => {
+    if (!frame.hdr) return 0;
+    const scene = frame.width * frame.height * 12 * (1 + frame.samples);
+    const glare = Math.ceil(frame.width / 4) * Math.ceil(frame.height / 4) * 16;
+    return scene + glare;
+  };
+  assert.equal(live.targetBytes, bytes(live));
+  if (live.hdr) {
+    assert.equal(settled.targetBytes - bytes(settled), 16 * settled.width * settled.height);
+    assert.ok(settled.targetBytes <= 128 * 1024 * 1024);
+  }
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'paused.png' });
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.waitForFunction(tick => {
@@ -55,7 +67,7 @@ try {
   }, settled.tick);
   const resumed = await page.evaluate(() => window.sampleCourt());
   assert.equal(resumed.paused, 'false');
-  assert.equal(resumed.targetBytes, live.targetBytes);
+  assert.equal(resumed.targetBytes, bytes(resumed));
   assert.deepEqual(errors, []);
   console.log({ live, settled, resumed });
 } finally {

@@ -112,6 +112,11 @@ export class Optics {
   // A cached halo depends on radiance and exposure. Its presentation strength
   // is applied later, so changing only that value needs no blur pass.
   private haloExposure?: number;
+  private shadowMode?: number;
+  private environment?: number;
+  private environmentVersion?: number;
+  private environmentIntensity?: number;
+  private layers?: number;
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
@@ -134,7 +139,7 @@ export class Optics {
     this.display.uniforms.halo!.value = null;
   }
 
-  private releaseHistory() {
+  releaseHistory() {
     this.sequence.reset();
     this.history?.dispose();
     this.next?.dispose();
@@ -162,6 +167,20 @@ export class Optics {
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
       return this.image;
+    }
+    // A host can change lighting between frames while the simulation stays
+    // paused. Compare resource IDs so a replaced venue texture can be freed.
+    const mode = renderer.shadowMap.enabled ? renderer.shadowMap.type : -1;
+    const env = scene.environment;
+    if (mode !== this.shadowMode || this.layers !== camera.layers.mask ||
+        this.environment !== env?.id || this.environmentVersion !== env?.version ||
+        this.environmentIntensity !== scene.environmentIntensity) {
+      this.sequence.reset();
+      this.shadowMode = mode;
+      this.layers = camera.layers.mask;
+      this.environment = env?.id;
+      this.environmentVersion = env?.version;
+      this.environmentIntensity = scene.environmentIntensity;
     }
     if (!accumulate) {
       if (this.history) this.releaseHistory();

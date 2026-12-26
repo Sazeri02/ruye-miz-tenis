@@ -43,6 +43,7 @@ try {
     ['high', 640, 360, 'shot=end&still&recover'],
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
+    ['high', 640, 360, 'shot=end&still&relight'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
     ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
@@ -94,6 +95,10 @@ try {
       assert.ok(trace[10].triangles < 10);
       assert.equal(trace[10].targetBytes - trace[0].targetBytes, 16 * width * height);
       assert.deepEqual(trace[12], trace[0]);
+    }
+    if (params.includes('relight') && report.hdr) {
+      const trace = JSON.parse(await canvas.getAttribute('data-relight'));
+      assert.deepEqual(trace, [8, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8]);
     }
     if (params.includes('switch')) {
       const trace = JSON.parse(await canvas.getAttribute('data-trace'));

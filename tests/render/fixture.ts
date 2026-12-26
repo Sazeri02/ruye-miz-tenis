@@ -25,6 +25,7 @@ const stack = createModule(ctx, {
 const isBroadside = query.get('shot') === 'broadside';
 const modules: StudioModule[] = [];
 const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting,characters}/index.ts');
+let calibrationKey: ReturnType<typeof makeCourt>['key'] | undefined;
 async function setup() {
   if (query.has('studio')) {
     const requested = ['arena', 'lighting'];
@@ -36,7 +37,9 @@ async function setup() {
     }
     return makeBall(scene);
   }
-  return makeCourt(scene).ball;
+  const court = makeCourt(scene);
+  calibrationKey = court.key;
+  return court.ball;
 }
 
 const corners: Vector3[] = [];
@@ -164,4 +167,25 @@ if (query.has('limited')) {
   const first = stack.stats();
   stack.present();
   canvas.dataset.limited = JSON.stringify([first, stack.stats()]);
+}
+
+// Match the venue hook which synchronizes its casting light with the map.
+if (query.has('relight') && calibrationKey) {
+  const trace: number[] = [];
+  function sample() {
+    stack.present('calibration');
+    trace.push(stack.stats().accumulated);
+  }
+  sample();
+  stack.configure({ shadows: false });
+  calibrationKey.castShadow = false;
+  sample();
+  scene.environmentIntensity = .8;
+  sample();
+  camera.layers.enable(2);
+  sample();
+  stack.invalidateStill();
+  sample();
+  for (let i = 1; i < 8; ++i) sample();
+  canvas.dataset.relight = JSON.stringify(trace);
 }

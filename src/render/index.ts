@@ -14,6 +14,8 @@ export interface RenderModule extends StudioModule {
   configure(options: RenderOptions): void;
   /** Called exactly once after all simulation and camera updates, in the app's animation loop. */
   present(stillId?: StillId): void;
+  /** Notify the presenter of a scene edit outside the simulation, lens or venue settings. */
+  invalidateStill(): void;
   stats(): {
     tier: RenderTier; width: number; height: number; hdr: boolean; samples: number;
     exposure: number; fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
@@ -213,5 +215,5 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   reports.set(canvas, stats);
   canvas.addEventListener('webglcontextlost', lost);
   canvas.addEventListener('webglcontextrestored', restore);
-  return { frame, resize, configure, present, stats, dispose };
+  return { frame, resize, configure, present, stats, dispose, invalidateStill: () => optics?.releaseHistory() };
 }
