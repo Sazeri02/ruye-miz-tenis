@@ -44,6 +44,13 @@ export class Gait {
       }
       this.cue = -Infinity
     }
+    // A split request may now be rejected by the native compression or
+    // boundary guard. During ballistic flight the root travels at constant
+    // horizontal velocity. A steering or braking impulse disproves flight.
+    const flight = tick >= this.splitUntil - 25 && tick < this.splitUntil - 9
+    if (flight && tick === this.tick + 1 && Math.hypot(vx - this.vx, vz - this.vz) > 1e-5) {
+      this.splitUntil = -Infinity
+    }
     const landed = tracking && this.tick < this.splitUntil - 9 && tick >= this.splitUntil - 9
     this.tick = tick
     this.x = p.x
@@ -52,12 +59,15 @@ export class Gait {
     const braking = (vx - this.vx) * this.vx + (vz - this.vz) * this.vz < -1e-7
     this.vx = vx
     this.vz = vz
-    if (tick <= this.splitUntil) {
+    // Continue tracking a possible grounded cadence through preparation.
+    // Suppress its cues until takeoff can be tested from consecutive roots.
+    const preparing = tick < this.splitUntil - 25
+    if (!preparing && tick <= this.splitUntil) {
       this.phase = 0
       this.crossing = false
       this.supportX = 0
       // First grounded tick after the 16-tick split flight. The V1
-      // observer cannot see a boundary-cancelled takeoff or CPU stroke.
+      // observer still cannot disambiguate stationary rejected takeoffs.
       if (landed) return { speed: 1.5, lateral: 0, loaded: false, plant: true }
       return
     }
@@ -65,7 +75,7 @@ export class Gait {
       this.phase = 0
       this.crossing = false
       this.supportX = 0
-      this.vx = this.vz = 0
+      if (!preparing) this.vx = this.vz = 0
       return
     }
     // Start by pushing off from the opposite foot. Root motion is already
@@ -77,6 +87,7 @@ export class Gait {
     if (this.phase < 1) return
     this.phase %= 1
     this.supportX *= -1
+    if (preparing) return
     return { speed, lateral: this.supportX * 0.285, plant: false, loaded: (braking && speed > 1.15) || this.crossing }
   }
 }
