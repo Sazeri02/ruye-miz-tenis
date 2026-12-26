@@ -188,6 +188,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     }))
     const next = new Vector3(), velocity = new Vector3()
     let trunk = 0, drift = 0, peak = 0, plants = 0
+    let hinge = Infinity
     for (let tick = 1; tick <= 500; tick++) {
       const c = retreat(tick)
       animation.input!(c, state)
@@ -196,6 +197,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
       for (const e of step.events) animation.event!(e, state)
       animation.frame!(state, 1 / HZ, 0)
       for (const [i, node] of nodes.entries()) {
+        if (i === 0 && tick >= 220 && tick <= 330)
+          hinge = Math.min(hinge, rig.root.position.z - rig.chest.getWorldPosition(next).z)
         node.joint.getWorldPosition(next)
         velocity.subVectors(next, node.point).multiplyScalar(HZ)
         if (tick > 145) {
@@ -212,7 +215,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
         node.speed.copy(velocity)
       }
     }
-    console.info({ trunk, peak, drift, plants })
+    console.info({ trunk, peak, drift, plants, hinge })
+    expect(hinge).toBeGreaterThan(0.03)
     expect(state.players[0].position.x).toBeGreaterThan(1)
     expect(trunk).toBeLessThan(40)
     expect(peak).toBeLessThan(9)

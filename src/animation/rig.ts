@@ -237,7 +237,9 @@ export class PlayerRig {
     const service = (tick - this.#released - 95) / HZ
     const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.06 - service) / 0.16))
     const room = fold * fold * (3 - 2 * fold)
-    const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
+    // Preserve the hip hinge during a retreat. In the observed wide
+    // exchanges a planted, low stance precedes the next return.
+    const lean = 0.09 * depth - 0.34 - 0.13 * load - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
