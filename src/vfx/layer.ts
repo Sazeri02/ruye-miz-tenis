@@ -55,6 +55,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     setCrowd(0);
     shoe.reset();
     sweat.reset();
+    exposure.reset();
     exposure.mesh.visible = dip.visible = false;
   }
 
@@ -77,7 +78,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     if (time < lastTime) reset();
     lastTime = time;
     if (frame.height) frame.camera?.updateWorldMatrix(true, false);
-    exposure.update(ball, playbackRate, frame.camera, frame.height);
+    exposure.update(ball, playbackRate, frame.camera, frame.height, time);
     if (lowPower) {
       sweat.reset();
       shoe.reset();
