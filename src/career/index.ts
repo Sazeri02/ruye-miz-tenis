@@ -20,6 +20,7 @@ export * from './draw'
 export * from './drawPreview'
 export * from './planner'
 export * from './history'
+export { headToHead, type RivalRecord } from './rival'
 
 export * from './fixture'
 export * from './host'
