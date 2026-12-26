@@ -92,22 +92,22 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     float attack = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (shortBall || (hit.spinCue < -.35f && draw > attack)) {
+    if (hit.speed < 4.7f && shortBall) {
         shot = Stroke::push;
-        output.power = .33;
-        output.spin = -.65;
-    } else if (gap > .45f || hit.speed > 8.5f || (draw > attack && hit.speed > 5.f)) {
+        output.power = .27;
+        output.spin = -.18;
+    } else if (shortBall || gap > .45f || hit.speed > 6.f || (draw > attack && hit.speed > 5.f)) {
         shot = Stroke::block;
-        output.power = .46;
-        output.spin = .12;
+        output.power = .42;
+        output.spin = .25;
     } else if (hit.ball.y > .33f && draw < attack) {
         shot = Stroke::smash;
         output.power = .90;
         output.spin = .26;
     } else {
         shot = Stroke::loop;
-        output.power = .57f + .2f * attack;
-        output.spin = hit.spinCue < -.15f ? .91 : .71;
+        output.power = .73 + .08f * attack;
+        output.spin = .73f - .06 * attack + .06f * choice;
     }
     // Vary a wide angle into open space with a jam at the playing elbow.
     const float line = std::abs(rivalX) > .12f ? -rivalX : -hit.ball.x;
@@ -115,7 +115,9 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float lane = choice < -.57f ? rivalX / .76f + .1f : wide;
     const float direction = side ? 1.f : -1.f;
     output.aimX = axis(lane + targetError);
-    output.aimZ = direction * (shortBall ? .32f : .80f + .09f * choice);
+    // Give a braking bounce more depth margin and keep short-ball touches short.
+    const float depth = shortBall ? .32f : .80f + .09f * choice + .06f * hit.spinCue;
+    output.aimZ = direction * depth;
 }
 
 InputCommand Opponent::step(const Snapshot& state) {
@@ -171,7 +173,9 @@ InputCommand Opponent::step(const Snapshot& state) {
                 targetError = noise() * ability.aimError * (1.f + .35f * strain);
             }
         }
-        const auto hit = flight.predict(state.tick * Dt, 1.56f);
+        // Once moving in the exchange, take the counter near the table.
+        const float stepIn = load > .1f ? .06f * ability.attack : 0.f;
+        const auto hit = flight.predict(state.tick * Dt, 1.56f - stepIn);
         if (hit.playable && !committed && recovery == 0) {
             desiredX = std::clamp(hit.ball.x + error, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);

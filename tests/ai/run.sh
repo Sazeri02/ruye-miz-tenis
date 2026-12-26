@@ -22,7 +22,9 @@ if [[ ${INTEGRATION:-0} == 1 ]]; then
     run_case games "$dep/biomech/src/locomotion.cpp" "$dep/ball/src/ball.cpp"
 fi
 if [[ ${ENGINE:-0} == 1 ]]; then
-    run_case engine "$dep"/{engine,biomech,ball,paddle,match}/src/*.cpp
+    for fixture in engine matches; do
+        run_case "$fixture" "$dep"/{engine,biomech,ball,paddle,match}/src/*.cpp
+    done
 fi
 if [[ ${WASM:-0} == 1 ]]; then
     npm run release

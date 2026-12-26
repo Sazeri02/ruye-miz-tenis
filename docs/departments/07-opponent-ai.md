@@ -13,18 +13,29 @@ For hosts dispatching both input streams in TypeScript, bind the studio WASM
 instance to `createModule(ctx).bind(wasm, seed, 'advanced', 1)` and call that
 module’s `command(snapshot)`. This optional bridge supports one browser CPU per
 WASM instance. Use a single dispatcher to avoid issuing duplicate commands.
-The v1 frontend input hook is reserved for the human player. The v1 engine
-step signature currently carries one command. Native engine integration needs
-to supply the second internally or expose a second stream.
+The v1 frontend input hook is reserved for the human player. Engine 5343ce6
+steps its own CPU in the far-side command slot and rotates the court for
+changes of ends, so no extra dispatcher or changeEnds call is needed there.
+Its shared stroke action uses a fixed contact target for either player's swing.
+The AI cannot inspect that target or future ball state. That revision consumes
+power, spin and lateral aim during a return. The generated depth command is
+available to the host but that stroke action does not consume it yet.
 
 ## Reproduction
 
 ```sh
-g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ai/src/*.cpp tests/ai/rallies.cpp -o build/rallies
-build/rallies
-npm run release
-node tests/ai/smoke.mjs
+npm ci
+bash tests/ai/run.sh
+# Activate Emscripten 4.0.10 before running the release checks.
+WASM=1 bash tests/ai/run.sh
+# After the engine, biomechanics, paddle, ball and match modules land
+INTEGRATION=1 ENGINE=1 WASM=1 bash tests/ai/run.sh
+node tests/ai/entry.mjs
 ```
+
+The launcher compares native and WASM summaries. For separate peer snapshots
+set `DEPS` to their native directory. Build a combined release before running
+`entry.mjs` so the production bridge includes those departments.
 
 ### Cycle 1 · Observation and command path
 
@@ -162,3 +173,26 @@ timed reaches. A browser Space serve at tick 119 produced a CPU strike at
 425, return bounce at 503 and a point at 618. All seven fixture summaries
 agreed across native and WASM. Next compare actual CPU-vs-CPU stroke cadence
 and skill separation through the latest production engine.
+
+### Cycle 9 · Full matches and counter timing
+
+The new `matches.cpp` test passes one CPU through the human command slot
+against the production advanced CPU. The engine handles every serve,
+physical contact and point. In the first 24 best-of-five matches, the
+elite preset won only 1/8 and put 450 returns on the table in 793 swings.
+Fast pushes often went long. The controller now pushes only a slow short
+ball, absorbs quicker approaches with a block and steps into counters by
+up to about 52 mm. Adjusted drive pace, spin and depth selection.
+
+With engine 5343ce6 and match de30e69 plus the other cycle 7 peers, the
+24 matches completed 84 games and 1,468 points. Club / advanced / elite won
+0 / 5 / 6 of 8 each. Elite landed 472 returns in 727 swings. Held-out
+seeds 101–108 also gave elite 6 wins. These are small seeded comparisons.
+Median alternating stroke gaps excluding service reception were 112 / 112 /
+111 ticks (0.46–0.47 s), consistent with a supplied 25 fps, 80-frame
+observation of apparent 0.4–0.7 s gaps. That short sample has occlusions and
+40 ms sampling and does not establish a population range or exact impact
+times. A compact step-in was informed by observed close-table recovery.
+The integrated keyboard check served at tick 96, saw a CPU paddle hit at
+402, the legal return bounce at 479 and a point at 594. Next inspect weak
+club service reception and out-of-range command inputs.
