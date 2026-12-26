@@ -51,7 +51,8 @@ export async function prepareAppearance<T>(career: CareerModule, observer: Obser
       draw,
       begin() {
         available()
-        const binding = career.beginDrawMatch(draw)
+        let detach: (() => void) | undefined
+        const binding = career.beginDrawMatch(draw, () => detach?.())
         try {
           if (appearance.matchId !== binding.matchId || appearance.nearIndex !== binding.nearIndex) {
             throw new Error('Draw changed')
@@ -68,9 +69,10 @@ export async function prepareAppearance<T>(career: CareerModule, observer: Obser
           function cancel() {
             if (!stream.aborted && observer.activeMatchId === binding.matchId) observer.cancel()
           }
+          detach = cancel
           stream.addEventListener('abort', interrupted, { once: true })
           signal.addEventListener('abort', cancel, { once: true })
-          if (signal.aborted || stream.aborted) {
+          if (signal.aborted || stream.aborted || career.active !== binding.fixture) {
             cancel()
             throw new Error('Match interrupted')
           }

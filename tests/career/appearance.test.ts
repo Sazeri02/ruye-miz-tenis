@@ -73,3 +73,25 @@ it('rolls back a failed host binding and keeps the same fixture available', asyn
   expect(career.active).toBeNull()
   expect(career.backup()).toBe(before)
 })
+
+it.each(['leaveMatch', 'dispose'] as const)('detaches the tournament stream on %s', async method => {
+  const { career, adapter, observer, operation, stream } = setup()
+  const appearance = await prepareAppearance(career, observer, adapter, operation.signal)
+  appearance.begin()
+  expect(stream.signal.aborted).toBe(false)
+  career[method]!()
+  expect(stream.signal.aborted).toBe(true)
+  expect(observer.activeMatchId).toBeNull()
+  expect(career.active).toBeNull()
+})
+
+it('retains the fixture without credit when the tournament cancels a scoring stream', async () => {
+  const { career, adapter, observer, operation } = setup()
+  const before = career.backup()
+  const appearance = await prepareAppearance(career, observer, adapter, operation.signal)
+  appearance.begin()
+  observer.cancel()
+  await Promise.resolve()
+  expect(career.active).toBeNull()
+  expect(career.backup()).toBe(before)
+})

@@ -177,3 +177,9 @@ The full-length check passed on a disposable copy of cf14115 with these changes 
 At 30207ac the career knew how to read a draw but no single operation restored the correct round, ran other tables and bound the human. Added prepareAppearance to reuse department 20's registered observer, Tournament.load, createWorkerTable and advanceToPlayer. A preview owns no score stream until begin. Preparation releases the temporary worker, including on cancellation.
 
 Type checking and 38 career tests passed. With gameplay engine eb70eca, AI d25878e (including src/ai) and tournament 7c3eb48, `node tests/career/appearances.mjs` ran a native CPU on the test player's side to exercise four complete draws in Chromium. The registered career and tournament modules processed 12 matches, 43 games, 781,176 ticks and 16 other-table fixtures. The adapter exactly matched the manually chained APIs on opponents, draw positions, scores and ticks, including two deciding games. This is a simulation regression, not an estimate of human difficulty. Next, verify explicit leave and teardown during a bound match.
+
+### Shared launch pass 2
+
+Two of six observer tests failed. Both leaveMatch and dispose kept the tournament binding active. The career now owns an explicit cancellation callback for that binding. Completion clears it before notifying listeners. A failed or cancelled stream releases the fixture without advancing the career, including cancellation signalled just before normal settlement.
+
+Type checking and all 41 career tests passed. Repeated the four-draw Chromium integration against the same peers. All 12 match results, 16 secondary fixtures, 781,176 player ticks and final rank 56 were identical to the pre-fix run. Next, pass the seeded fixture identity, player names and difficulty to shared host actions.

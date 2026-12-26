@@ -29,7 +29,7 @@ export interface CareerModule extends StudioModule {
   trainPlan(sessions: readonly Practice[]): void
   beginMatch(): Fixture
   restoreDraw<T extends CareerDraw>(load: (encoded: string) => T): T | null
-  beginDrawMatch(draw: CareerDraw): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
+  beginDrawMatch(draw: CareerDraw, onCancel?: () => void): NonNullable<ReturnType<typeof drawFixture>> & { onRecorded(): void }
   leaveMatch(): void
 }
 
@@ -74,6 +74,12 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
   let desk: ReturnType<typeof mountCareerDesk> | undefined
   let disposed = false
   let drawBound = false
+  let cancelDraw: (() => void) | undefined
+  function detachDraw() {
+    const cancel = cancelDraw
+    cancelDraw = undefined
+    cancel?.()
+  }
   let lastInputTick = -1
   function ensureMounted() {
     if (disposed) throw new Error('Career module disposed')
@@ -174,13 +180,14 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
       drawFixture(save.state, draw)
       return draw
     },
-    beginDrawMatch(draw) {
+    beginDrawMatch(draw, onCancel) {
       ensureMounted()
       if (active || !save) throw new Error('Fixture unavailable')
       const binding = drawFixture(save.state, draw)
       if (!binding) throw new Error('Waiting for the bracket')
       scoringError = null
       drawBound = true
+      cancelDraw = onCancel
       active = binding.fixture
       notify()
       return {
@@ -191,6 +198,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
           // A single journal write preserves both sides of a mid-event win.
           const bracket = next.state.round > 0 ? draw.save?.() : undefined
           active = null
+          cancelDraw = undefined
           update(bracket ? { ...next, draw: bracket } : next)
         }
       }
@@ -198,6 +206,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     leaveMatch() {
       if (!active) return
       active = null
+      detachDraw()
       notify()
     },
     input(command, state) {
@@ -233,6 +242,7 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     dispose() {
       active = null
       disposed = true
+      detachDraw()
       desk?.dispose()
       if (ctx.root && instances.get(ctx.root) === module) instances.delete(ctx.root)
     }
