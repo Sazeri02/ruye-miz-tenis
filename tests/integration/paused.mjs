@@ -55,6 +55,20 @@ try {
   assert.ok(baseline.extra <= 1)
   assert.equal(await page.locator('canvas').getAttribute('data-tick'), baseline.tick)
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'pause.png' })
+  const before = await page.locator('canvas').evaluate(canvas => {
+    const count = window.draws
+    canvas.dispatchEvent(new Event('studio:request-frame'))
+    canvas.dispatchEvent(new Event('studio:request-frame'))
+    if (window.draws !== count) throw Error('Direct draw from a DOM event')
+    return count
+  })
+  await page.waitForFunction(count => window.draws > count, before)
+  const after = await page.evaluate(async () => {
+    for (let i = 0; i < 8; ++i) await window.next()
+    return { tick: document.querySelector('canvas').dataset.tick, count: window.draws }
+  })
+  console.log({ requests: 2, draws: after.count - before, tick: after.tick })
+  assert.deepEqual(after, { tick: baseline.tick, count: before + 1 })
   // A browser toolbar can resize the dynamic viewport without changing
   // window.innerWidth or dispatching a window resize. Exercise CSS only.
   const resized = await page.locator('canvas').evaluate(async canvas => {

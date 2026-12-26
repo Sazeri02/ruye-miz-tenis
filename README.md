@@ -81,3 +81,10 @@ A paused match still services controls, audio, menus and session state.
 The renderer completes its still samples before the host skips unchanged
 scene work. Resize, context restoration and a new score overlay request
 a fresh camera layout on the next available GPU frame.
+
+After a lighting edit or to sample an unchanged paused court, dispatch
+`canvas.dispatchEvent(new Event('studio:request-frame'))`. This retires the
+previous still history and requests a frame on the next available GPU slot.
+Multiple requests coalesce. It leaves the clock, score, and viewport unchanged.
+Observe the next `data-presented` attribute write for submission, even if the
+tick value has stayed the same.

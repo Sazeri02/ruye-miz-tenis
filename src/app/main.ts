@@ -146,6 +146,12 @@ async function boot() {
         report(error)
       }
     }
+    // Diagnostics and explicit lighting edits can request a fresh image.
+    // Keep it asynchronous and coalesce requests while the GPU is busy.
+    canvas.addEventListener('studio:request-frame', () => {
+      settled = false
+      presenter?.invalidateStill?.()
+    }, options)
     screen.observe(controller.signal)
     window.addEventListener('resize', screen.invalidate, options)
     document.addEventListener('visibilitychange', resume, options)

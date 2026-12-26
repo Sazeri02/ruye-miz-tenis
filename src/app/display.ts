@@ -3,6 +3,7 @@ import { fitCourt } from './framing'
 
 export interface Presenter extends StudioModule {
   present?(): void
+  invalidateStill?(): void
   stats?(): { tier: string; accumulated?: number }
 }
 
