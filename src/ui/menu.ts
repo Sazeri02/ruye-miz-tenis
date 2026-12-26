@@ -154,14 +154,18 @@ export function createMenu(
           ? 'The current score will be lost. Return to your career to play this fixture again.'
           : 'Return to your career to review your results and prepare for the next fixture.'
         const note = element('p', '', message)
+        const save = button('Return to career', () => {
+          const status = career.resume()
+          if (status === 'saved') return
+          note.setAttribute('role', 'alert')
+          label(note, status === 'conflict'
+            ? 'Your career changed in another tab. This tab is still open. No saved results were replaced.'
+            : 'Could not save. Keep this tab open, allow site storage or free up space and retry.')
+          label(save, 'Retry save')
+          save.focus()
+        }, pending ? '' : 'tt-primary')
         screen(pending ? 'Leave this fixture?' : 'Return to career?', note, [
-          button(pending ? 'Keep playing' : 'Keep results', back, pending ? 'tt-primary' : ''),
-          button('Return to career', () => {
-            if (!career.resume()) {
-              note.setAttribute('role', 'alert')
-              label(note, 'Unable to save your career. Your progress is still in this tab. Check storage and retry.')
-            }
-          }, pending ? '' : 'tt-primary'),
+          button(pending ? 'Keep playing' : 'Keep results', back, pending ? 'tt-primary' : ''), save,
         ], pending ? 0 : 1)
       }))
       return

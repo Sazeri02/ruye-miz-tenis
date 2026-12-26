@@ -63,7 +63,21 @@ with sync_playwright() as api:
     click('Keep playing')
     assert page.locator(':focus').text_content() == 'Leave fixture'
     click('Leave fixture')
+    page.set_viewport_size(dict(width=360, height=640))
+    tick = canvas.get_attribute('data-tick')
+    page.evaluate('''() => {
+      const read = Storage.prototype.getItem
+      Storage.prototype.getItem = () => { throw new DOMException('Blocked','SecurityError') }
+      window.restoreReads = () => { Storage.prototype.getItem = read }
+    }''')
     click('Return to career')
+    assert 'allow site storage' in page.locator('.tt-menu [role=alert]').text_content()
+    assert page.locator(':focus').text_content() == 'Retry save'
+    assert canvas.get_attribute('data-tick') == tick
+    assert canvas.get_attribute('data-paused') == 'true'
+    snap('blocked')
+    page.evaluate('restoreReads()')
+    page.keyboard.press('Enter')
     page.get_by_role('button', name='Play match', exact=True).wait_for()
     assert page.locator('.tt-career .rivals h2').all_text_contents() == names
     assert int(canvas.get_attribute('data-tick')) == 0

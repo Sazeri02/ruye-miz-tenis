@@ -59,9 +59,13 @@ export function careerFeed(
     },
     resume() {
       const view = root.ownerDocument.defaultView
-      if (!view || !desk || !id || career.retryStorage() !== 'saved') return false
-      view.location.reload()
-      return true
+      if (!view || !desk || !id) return 'unavailable'
+      try {
+        const status = career.retryStorage()
+        if (status !== 'saved') return status
+        view.location.reload()
+        return 'saved'
+      } catch { return 'unavailable' }
     },
     get active() { return !!id },
     dispose() {
