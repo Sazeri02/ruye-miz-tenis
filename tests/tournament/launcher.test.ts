@@ -239,3 +239,19 @@ test('native reset seed depends on the fixture and survives abandonment and relo
   expect(resets[0]).not.toBe(resets[2])
   expect(resets.every(s => (s >>> 0) === s)).toBe(true)
 })
+
+test('two menus cannot claim the same court while the first is still preparing', async () => {
+  const { root, actions, calls } = setup()
+  const storage = memory()
+  const first = openTournament(root, actions, { storage, key: 'one' })
+  const second = openTournament(root, actions, { storage, key: 'two' })
+  const start = first.start('Hana', spec.startsAt)
+  const duplicate = second.start('Another', spec.startsAt)
+  await expect(duplicate).rejects.toThrow('already active')
+  expect(storage.getItem('two')).toBeNull()
+  expect(second.phase).toBe('empty')
+  await start
+  expect(calls).toEqual(['reset', 'resume'])
+  first.leave()
+  await expect(second.start('Another', spec.startsAt)).resolves.toMatchObject({ names: ['Another', 'Dara Veil'] })
+})

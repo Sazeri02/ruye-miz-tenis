@@ -1,4 +1,4 @@
-import { beginAppearance, tournamentModule, type PlayerMatch } from './module'
+import { beginAppearance, tournamentModule, type PlayerMatch, type TournamentModule } from './module'
 import { advanceToPlayer, playerRoute, type OtherTable } from './player'
 import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
@@ -58,6 +58,10 @@ export interface SessionOptions {
   otherTable?: OtherTable
 }
 
+// A menu may be mounted more than once on the same observer. Reserve the
+// court during async preparation, before the native scoring bind can protect it.
+const preparing = new WeakMap<TournamentModule, AbortController>()
+
 /** Open once when installing the menu. Loading the slot never starts a match. */
 export function openTournament(root: HTMLElement, actions: TournamentActions, options: SessionOptions = {}) {
   const observer = tournamentModule(root)
@@ -95,7 +99,18 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   function idle() {
     live()
-    if (pending || active || observer?.activeMatchId) throw new Error('Match already active')
+    if (pending || active || observer?.activeMatchId || preparing.has(observer!)) throw new Error('Match already active')
+  }
+
+  function reserve() {
+    const operation = pending = new AbortController()
+    preparing.set(observer!, operation)
+    return operation
+  }
+
+  function release(operation: AbortController) {
+    if (pending === operation) pending = null
+    if (preparing.get(observer!) === operation) preparing.delete(observer!)
   }
 
   async function resume() {
@@ -103,7 +118,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (!tour) throw new Error('No tournament in progress')
     if (saveError) throw new Error('Retry tournament save first')
     checkpoint() // Confirm another tab has not progressed before starting a match.
-    const operation = pending = new AbortController()
+    const operation = reserve()
     notify()
     try {
       const step = await advanceToPlayer(tour.current, tour.playerId, resolve, {
@@ -128,14 +143,17 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       active = request
       return request
     } finally {
-      if (pending === operation) pending = null
+      release(operation)
       notify()
     }
   }
 
   function leave() {
-    pending?.abort()
-    pending = null
+    if (pending) {
+      const operation = pending
+      release(operation)
+      operation.abort()
+    }
     if (playing) {
       const ownsMatch = active && observer?.activeMatchId === active.id
       playing.abort()
@@ -160,7 +178,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       idle()
       signal?.throwIfAborted()
       if (!worker) return
-      const operation = pending = new AbortController()
+      const operation = reserve()
       const gate = signal ? AbortSignal.any([signal, operation.signal]) : operation.signal
       notify()
       try {
@@ -168,7 +186,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         gate.throwIfAborted()
         live()
       } finally {
-        if (pending === operation) pending = null
+        release(operation)
         notify()
       }
     },

@@ -106,9 +106,16 @@ try {
   if (process.argv.includes('--partial')) assert.match(capability.problem, /Missing engine|Incomplete native/)
   console.log('Native capability', capability.problem ?? 'ready')
   const opening = await page.evaluate(async () => {
-    const { tournamentModule } = await import('/src/tournament/index.ts')
+    const { openTournament, tournamentModule } = await import('/src/tournament/index.ts')
     const root = document.getElementById('app')
-    const match = await window.session.start('Hana', Date.UTC(2027, 0, 1))
+    const duplicate = openTournament(root, window.menuActions, { key: 'second-menu' })
+    const launching = window.session.start('Hana', Date.UTC(2027, 0, 1))
+    const duplicateError = await duplicate.start('Another').catch(e => e.message)
+    if (duplicateError !== 'Match already active' || localStorage.getItem('second-menu') !== null) {
+      throw Error('A competing menu wrote a second slot')
+    }
+    duplicate.dispose()
+    const match = await launching
     return { ids: match.ids, active: tournamentModule(root).activeMatchId, id: match.id }
   })
   assert.deepEqual(opening.ids, ['local', 'guest-1'])
