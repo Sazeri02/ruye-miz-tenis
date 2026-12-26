@@ -8,16 +8,23 @@ const strokes = [
   [0.012, -0.171, -0.014, -0.171], [-0.014, -0.171, -0.034, -0.151],
   [-0.034, -0.151, -0.034, -0.07], [-0.034, -0.07, -0.014, -0.05],
   [0.07, -0.11, 0.15, -0.11], [0.11, -0.07, 0.11, -0.15],
-] as const;
+].map(([x, y, endX, endY]) => {
+  const dx = endX - x, dy = endY - y;
+  return { x, y, dx, dy, inverse: 1 / (dx * dx + dy * dy) };
+});
 
 export function stampDistance(x: number, y: number): number {
   if (Math.abs(x) > 0.26 || Math.abs(y) > 0.26) return 1;
-  let distance = 1;
-  for (const [ax, ay, bx, by] of strokes) {
-    const dx = bx - ax, dy = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    distance = Math.min(distance, Math.hypot(x - ax - t * dx, y - ay - t * dy) - 0.011);
+  // Only the closest segment needs a square root. Segment lengths and
+  // directions are fixed across every texel, seed and quality tier.
+  let nearest = 1;
+  for (const stroke of strokes) {
+    const px = x - stroke.x, py = y - stroke.y;
+    const t = Math.max(0, Math.min(1, (px * stroke.dx + py * stroke.dy) * stroke.inverse));
+    const rx = px - t * stroke.dx, ry = py - t * stroke.dy;
+    nearest = Math.min(nearest, rx * rx + ry * ry);
   }
+  let distance = Math.sqrt(nearest) - 0.011;
   // Two broken arcs and a dot give slow-motion rotation a directional cue.
   const radius = Math.hypot(x, y + 0.066);
   // Intersect each annulus with a half plane so arc tips also retain a

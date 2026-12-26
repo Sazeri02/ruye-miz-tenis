@@ -1,0 +1,90 @@
+import { Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { loadEngine } from '../../src/app/engine';
+import { matchBall } from '../../src/app/matchBall';
+import { paddles } from '../../src/app/paddles';
+import { createModule as createRender } from '../../src/render';
+import { createModule as createLibrary, paddleFinish, tableCoating } from '../../src/materials';
+import { createModule as createArena } from '../../src/arena';
+import { createModule as createLighting } from '../../src/lighting';
+import { createModule as createAnimation } from '../../src/animation';
+import { createModule as createCharacters } from '../../src/characters';
+import { createModule as createCloth } from '../../src/cloth';
+import { BroadcastRig } from '../../src/broadcast';
+import { DT, type StudioModule } from '../../src/contracts';
+
+const params = new URLSearchParams(location.search);
+const engine = await loadEngine();
+const root = document.querySelector('main')!;
+const canvas = document.querySelector('canvas')!;
+const scene = new Scene();
+const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+const aspect = innerWidth / innerHeight;
+const camera = new PerspectiveCamera(34, aspect, 0.04, 120);
+const ctx = { root, canvas, renderer, scene, camera };
+const render = createRender(ctx);
+const library = createLibrary(ctx);
+const ball = matchBall(ctx, library);
+const arena = createArena(ctx);
+const lighting = createLighting(ctx);
+const animation = createAnimation(ctx);
+const characters = createCharacters(ctx);
+const cloth = createCloth(ctx);
+const rackets = paddles(ctx);
+// Opt-in fixture only. Keep the host's meshes, UVs, inlay shader, lights
+// and transforms. Surface ownership remains with the original modules.
+const restore: Array<() => void> = [];
+if (params.has('equipment')) {
+  const { wood, red, black } = paddleFinish(library);
+  const finishes = [wood, red, black, wood];
+  for (const side of [0, 1]) {
+    const paddle = scene.getObjectByName('Match paddle ' + side);
+    finishes.forEach((finish, index) => {
+      const part = paddle?.children[index];
+      if (!(part instanceof Mesh)) throw new Error('Match paddle layout changed');
+      const original = part.material;
+      part.material = finish;
+      restore.push(() => { part.material = original; });
+    });
+  }
+}
+if (params.has('paint')) {
+  const panel = scene.getObjectByName('table-fields');
+  if (!(panel instanceof Mesh) || !(panel.material instanceof MeshStandardMaterial)) {
+    throw new Error('Arena table fields unavailable');
+  }
+  const ink = panel.material;
+  const prior = {
+    map: ink.map, bumpMap: ink.bumpMap, bumpScale: ink.bumpScale,
+    roughnessMap: ink.roughnessMap, roughness: ink.roughness,
+  };
+  Object.assign(ink, tableCoating(library));
+  restore.push(() => { Object.assign(ink, prior); });
+}
+const modules: StudioModule[] = [render, library, ball, arena, lighting, animation, characters, cloth, rackets];
+for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
+let state = engine.reset(0);
+const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, swing: false, serve: false };
+for (let i = 0; i < 12; i++) {
+  for (const module of modules) module.input?.(command, state);
+  const next = engine.step(command);
+  state = next.state;
+  for (const event of next.events) for (const module of modules) module.event?.(event, state);
+  for (const module of modules) module.frame?.(state, DT, 0);
+}
+const rig = new BroadcastRig(1, camera);
+const side = params.get('side') === '1' ? 1 : 0;
+const player = state.players[side];
+const shot = params.get('shot');
+if (shot === 'reaction') rig.frame({ shot, player: player.position, elapsed: 2.5 }, aspect);
+else if (shot === 'contact' || shot === 'follow' || shot === 'approach') rig.frame({
+  shot, impact: player.paddle, ball: state.ball.position, relativeTime: 0,
+}, aspect);
+else rig.frame({shot: 'sideline', subjects: state.players, ball: state.ball.position}, aspect);
+if (params.has('moisture')) library.setMoisture(Number(params.get('moisture')));
+render.present();
+canvas.dataset.ready = library.quality;
+window.addEventListener('pagehide', () => {
+  for (const reset of restore) reset();
+  for (const module of modules.reverse()) module.dispose?.();
+  renderer.dispose();
+}, { once: true });
