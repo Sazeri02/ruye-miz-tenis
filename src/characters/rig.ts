@@ -193,7 +193,8 @@ export function bindRig(root: Group) {
         helper.position.addScaledVector(
           bend,
           load * MathUtils.smoothstep(fraction, 0, 1) +
-            (fraction === 1 ? pad : 0),
+            // Draw the two quarter supports toward the crease evenly.
+            (fraction === 1 ? pad : 6 * (0.5 - fraction) * pad),
         )
       }
     }
