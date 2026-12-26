@@ -222,3 +222,31 @@ Object.assign(window, {
     return shadowContrast()
   },
 })
+
+// Re-present the same pose without the near-field pass. This leaves
+// the camera, material, depth buffer policy and source packet unchanged.
+function measureImpact() {
+  const receiver = scene.getObjectByName('Ball on rubber')!
+  const visible = receiver.visible
+  const unshaded = new Uint8Array(pixels.length)
+  try {
+    receiver.visible = false
+    presenter.present()
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, unshaded)
+  } finally {
+    receiver.visible = visible
+  }
+  let loss = 0, peak = 0, count = 0, brightened = 0
+  for (let i = 0; i < pixels.length; i += 4) {
+    const r = unshaded[i], g = unshaded[i + 1], b = unshaded[i + 2]
+    const delta = 0.2126 * (r - pixels[i]) + 0.7152 * (g - pixels[i + 1]) + 0.0722 * (b - pixels[i + 2])
+    // Exclude highlights on the white ball and mixed samples at its edge.
+    if (r <= 95 || g >= 40 || b >= 80) continue
+    if (delta < -1) brightened++
+    loss += delta
+    peak = Math.max(peak, delta)
+    if (delta > 0.9) count++
+  }
+  return { peak, loss: loss / (canvas.width * canvas.height), count, brightened }
+}
+Object.assign(window, { measureImpact })
