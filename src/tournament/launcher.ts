@@ -172,7 +172,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     throw new Error('Provide independent resolvers to advanceToPlayer for a custom pair')
   }
   const worker = options.otherTable ? null : createWorkerTable()
-  const second = options.workerCount === 2 ? createWorkerTable() : null
+  let second = options.workerCount === 2 ? createWorkerTable() : null
   let verified = !worker
   const resolve = options.otherTable ?? worker!.run
   function notify() {
@@ -231,6 +231,17 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   async function verify(gate: AbortSignal) {
     try {
       await worker!.check(gate)
+      gate.throwIfAborted()
+      if (second) {
+        try { await second.check(gate) }
+        catch {
+          gate.throwIfAborted()
+          // The first engine is usable. A device may refuse a second worker.
+          // Only startup can fall back. Never hide a rejected match result.
+          second.dispose()
+          second = null
+        }
+      }
       gate.throwIfAborted()
       live()
       verified = true
@@ -340,6 +351,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
         notify()
       }
     },
+    get workerCount() { return second ? 2 : worker ? 1 : 0 },
     get hostError() { return hostError },
     get matchError() { return matchError },
     get saveError() { return saveError },

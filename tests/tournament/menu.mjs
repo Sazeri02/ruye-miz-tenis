@@ -79,7 +79,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
   const errors = []
   const variation = process.argv.includes('--variation')
-  const parallel = process.argv.includes('--parallel')
+  const fallback = process.argv.includes('--fallback')
+  const parallel = process.argv.includes('--parallel') || fallback
   let peak = 0
   const workers = new Set()
   page.on('worker', worker => {
@@ -88,13 +89,16 @@ try {
     worker.on('close', () => workers.delete(worker))
     peak = Math.max(peak, workers.size)
   })
-  await page.addInitScript(({ variation, parallel }) => {
+  await page.addInitScript(({ variation, parallel, fallback }) => {
     // Browser close events can arrive after a replacement worker is ready.
     // Count only constructed, non-terminated table workers on this page.
     window.tableWorkers = { live: 0, peak: 0 }
     const NativeWorker = window.Worker
     window.Worker = class ObservedWorker extends NativeWorker {
       constructor(url, options) {
+        if (fallback && String(url).includes('table.worker') && window.tableWorkers.live) {
+          throw new DOMException('Worker budget exhausted', 'QuotaExceededError')
+        }
         super(url, options)
         this.tracked = String(url).includes('table.worker')
         if (this.tracked) {
@@ -110,7 +114,8 @@ try {
     }
     window.variation = variation
     window.tournamentOptions = { workerCount: parallel ? 2 : 1 }
-  }, { variation, parallel })
+    window.expectedWorkers = parallel && !fallback ? 2 : 1
+  }, { variation, parallel, fallback })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForFunction(() => window.menuActions && Number(document.querySelector('canvas')?.dataset.tick) > 100)
@@ -273,7 +278,7 @@ try {
             await session.resume()
           }
         }
-        if (window.tableWorkers.peak !== window.tournamentOptions.workerCount) {
+        if (window.tableWorkers.peak !== window.expectedWorkers || session.workerCount !== window.expectedWorkers) {
           throw Error('Incorrect table worker budget ' + JSON.stringify(window.tableWorkers))
         }
         return {
@@ -383,7 +388,7 @@ try {
   assert.equal(teardown, 'AbortError')
   if (parallel) {
     console.log('Peak table workers', peak)
-    assert.ok(peak >= 2)
+    assert.ok(peak >= (fallback ? 1 : 2))
   }
   assert.deepEqual(errors, [])
   console.log('Menu root, pause and launch passed', opening)
