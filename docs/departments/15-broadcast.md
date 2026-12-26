@@ -433,3 +433,7 @@ WIDTH=630 PORTRAIT=1 failed the departure check on the ordinary return. At 630×
 ## Phone review 7 · Tablet follow
 
 A linear interpolation between opposite ends shortened the lens throw and produced 90.08° at 630×844. Interpolating radius and angle instead gives 67.3° in the same routine review. Chromium showed both athletes, table and landing with less rigging along the top. The far vertical remained above the floor ball and clear of the score. The new regression sweep covers both ends and 55 widths, with throw above 5.75 m. 101 tests passed. Next check these replays against the latest native trajectory updates.
+
+## Phone review 8 · Recalibrate the native fixture
+
+After the simulation update, the previous command peaked below 1.26 m. A new command sweep found a four-stroke point with 2.746 m apex. Run a native prepass to select the inspection ticks for high and WIDE=1 shots, then deliver commands again through the host loop. At 800×450, the high ball was visible at 671, left of the player at 875, and the near winner clear of the title at 941. No live misses or score overlaps. The 390×844 replay read 877 native packets, rewound to hit 528, included pose 875 and resumed the held display at 930. 101 tests passed. The new far-side hit leaves a chin near the score. Check this against the coordinated baseline and verify the whole high trajectory.

@@ -27,7 +27,7 @@ export async function mount(root, high = false) {
   const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
     const command = { ...idle, serve: step === 1 }
-    if (high && step === 372) Object.assign(command, drive)
+    if (high) strike(command, step, 'high')
     const { state, events } = engine.step(command)
     stepNative(command)
     tape.push(...events)
@@ -110,11 +110,41 @@ function court(root) {
   return { camera, renderer, scene, layers, hud, director: createModule(ctx) }
 }
 
-const drive = { swing: true, power: 1, aimZ: -1, spin: -0.75 }
+// Exercise native paddle responses through controls. No pose injection.
+function strike(command, step, mode) {
+  if (mode === 'high' && step === 404) Object.assign(command, { swing: true, power: 1, spin: 0.8 })
+  if (mode === 'wide' && step === 402) Object.assign(command, { swing: true, power: 0.85, aimZ: 1 })
+}
+
+// Find sample times from a separate native run. Physics refinements can change
+// the winning side, contact tick and time to the next ready pose.
+async function trace(mode) {
+  const engine = await loadEngine()
+  engine.reset(0)
+  let height = 0
+  let apex = 0
+  let point = 0
+  for (let step = 1; step <= HZ * 6; ++step) {
+    const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: step === 1 }
+    strike(command, step, mode)
+    const { state, events } = engine.step(command)
+    if (state.ball.position.y > height && state.phase === 'rally') {
+      height = state.ball.position.y
+      apex = step
+    }
+    if (events.some(e => e.kind === 'point')) point = step
+    if (point && state.phase === 'ready') {
+      if (apex <= 404 || apex >= point - 1) throw Error('Missing post-return apex')
+      return { apex, point, ready: step }
+    }
+  }
+  throw Error('No complete native exchange')
+}
 
 // Feed commands, never positions, into the actual host loop. The C++
 // engine resolves the high return, landing, winner and restart.
-export async function mountFlight(root) {
+export async function mountFlight(root, mode = 'high') {
+  const times = await trace(mode)
   const engine = await loadEngine()
   const { scene, camera, renderer, layers, hud, director } = court(root)
   let misses = 0
@@ -126,9 +156,8 @@ export async function mountFlight(root) {
   const measure = {
     input(command, pose) {
       command.serve = pose.tick === 0
-      command.swing = pose.tick === 371
       command.power = 0.45
-      if (command.swing) Object.assign(command, drive)
+      strike(command, pose.tick + 1, mode)
     },
     event(event) {
       if (event.kind === 'point') calls++
@@ -148,7 +177,7 @@ export async function mountFlight(root) {
   loop.advance(0)
   director.resize(innerWidth, innerHeight)
   board = root.querySelector('.tt-board').getBoundingClientRect()
-  return tick => {
+  function advance(tick) {
     while (state.tick < tick) {
       const previous = state.tick
       loop.advance((previous + 1.1) * 1000 / HZ)
@@ -162,4 +191,5 @@ export async function mountFlight(root) {
     return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
       ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
+  return { times, advance }
 }

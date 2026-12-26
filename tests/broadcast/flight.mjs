@@ -23,23 +23,27 @@ try {
     await page.addInitScript(() => { window.requestAnimationFrame = () => 0 })
     await page.goto(server.resolvedUrls.local[0] + '?camera=' + view)
     await page.waitForSelector('canvas', { state: 'attached' })
-    await page.evaluate(async () => {
+    const mode = process.env.WIDE ? 'wide' : 'high'
+    const { apex, point, ready } = await page.evaluate(async mode => {
       const { mountFlight } = await import('/tests/broadcast/fixture.js')
-      window.advanceFlight = await mountFlight(document.querySelector('#app'))
-    })
+      const { times, advance } = await mountFlight(document.querySelector('#app'), mode)
+      window.advanceFlight = advance
+      return times
+    }, mode)
+    const reaction = point + 65
     let last
-    for (const tick of [513, 684, 685, 750, 925]) {
+    for (const tick of [apex, point - 1, point, reaction, ready]) {
       const frame = await page.evaluate(tick => window.advanceFlight(tick), tick)
       console.log(view, frame.tick, frame.phase, frame.shot, frame.peak, frame.misses, frame.blocked, frame.clearance, frame.ball)
       if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + view + tick + '.png' })
       assert.equal(frame.tick, tick)
-      if ((tick === 685 || tick === 925) && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
+      if ((tick === point || tick === ready) && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
       const master = view === 'broadcast' ? 'sideline' : view === 'court' ? 'wide' : 'player'
-      assert.equal(frame.shot, tick === 750 && view !== 'player' ? 'reaction' : master)
-      assert.equal(frame.phase, tick < 685 ? 'rally' : tick < 925 ? 'point' : 'ready')
+      assert.equal(frame.shot, tick === reaction && view !== 'player' ? 'reaction' : master)
+      assert.equal(frame.phase, tick < point ? 'rally' : tick < ready ? 'point' : 'ready')
       last = frame
     }
-    assert(last.peak > 2)
+    assert(last.peak > (mode === 'high' ? 2 : 1.3))
     assert.equal(last.calls, 1)
     assert.equal(last.misses, 0)
     assert.equal(last.blocked, 0)
