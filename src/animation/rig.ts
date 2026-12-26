@@ -12,7 +12,9 @@ function joint(parent: Bone | Group, name: string, x: number, y: number, z = 0) 
 }
 
 function chain(parent: Bone, side: 'Left' | 'Right', leg: boolean) {
-  const solve = leg ? new Limb(0.44, 0.43) : new Limb(0.316, 0.325)
+  const solve = leg
+    ? new Limb(Math.hypot(0.031, 0.409, 0.01), Math.hypot(0.019, 0.419, 0.01))
+    : new Limb(Math.hypot(0.08, 0.286, 0.014), Math.hypot(0.038, 0.252, 0.034) + 0.085)
   const x = (side === 'Right' ? 1 : -1) * (leg ? 0.102 : 0.192)
   const top = joint(parent, side + (leg ? 'Thigh' : 'UpperArm'), x, 0)
   const middle = joint(top, side + (leg ? 'Shin' : 'Forearm'), 0, -solve.upper)
@@ -124,7 +126,7 @@ export class PlayerRig {
     action.sample(tick)
     const t = tick / HZ
     const lean = -0.34 - action.compression * 1.4
-    this.hips.position.set(action.shift, 0.84 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
+    this.hips.position.set(action.shift, 0.815 - action.compression + 0.004 * Math.sin(t * 4.8), 0.055)
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
     this.spine.position.set(0, 0.22, 0)
     this.spine.rotation.set(lean, action.yaw * 0.42, 0, 'YXZ')
@@ -174,7 +176,7 @@ export class PlayerRig {
     this.#apply(this.leftArm, chest, q, this.#rotation.setFromAxisAngle(xAxis, -1.15 * action.toss))
 
     for (let sign = -1; sign <= 1; sign += 2) {
-      target.set(sign * 0.32, 0.083, sign * 0.065)
+      target.set(sign * 0.32, 0.092, sign * 0.065)
       this.#pole.set(sign * 0.27, 0, -1)
       this.#apply(
         sign < 0 ? this.leftLeg : this.rightLeg,

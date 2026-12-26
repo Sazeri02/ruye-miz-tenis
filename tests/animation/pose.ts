@@ -11,11 +11,16 @@ import {
   Group,
   WebGLRenderer,
 } from 'three'
+import type { CreateModule } from '../../src/contracts'
 import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
 
-const { scene, animation, state, frame } = fixture()
+const characters = Object.values(
+  import.meta.glob<{ createModule: CreateModule }>('../../src/characters/index.ts', { eager: true }),
+)[0]
+const { scene, animation, state, frame } = fixture(characters?.createModule)
+if (characters) scene.getObjectByName('athlete-1')!.visible = false
 const rig = animation.rigs[0]
 const renderer = new WebGLRenderer({ antialias: true })
 document.body.append(renderer.domElement)
@@ -29,33 +34,35 @@ scene.add(
   new HemisphereLight(0xe1f1ff, 0x8491aa, 1.65),
   new GridHelper(10, 40, 0x6699bb, 0x455566),
 )
-const skin = new MeshStandardMaterial({ color: 0xe09e76 })
-const kit = new MeshStandardMaterial({ color: 0x448dda })
-const shoe = new MeshStandardMaterial({ color: 0xeeeeee })
-const shorts = new MeshStandardMaterial({ color: 0x303857 })
-for (const limb of [rig.leftLeg, rig.rightLeg, rig.leftArm, rig.rightArm]) {
-  const leg = limb === rig.leftLeg || limb === rig.rightLeg
-  const upper = new Mesh(
-    new CapsuleGeometry(leg ? 0.085 : 0.057, limb.solve.upper - 0.08),
-    leg ? shorts : kit,
-  )
-  upper.position.y = -limb.solve.upper / 2
-  limb.top.add(upper)
-  const lower = new Mesh(new CapsuleGeometry(leg ? 0.062 : 0.046, limb.solve.lower - 0.06), skin)
-  lower.position.y = -limb.solve.lower / 2
-  limb.middle.add(lower)
-  const end = new Mesh(new CapsuleGeometry(leg ? 0.065 : 0.05, leg ? 0.145 : 0.03), leg ? shoe : skin)
-  if (leg) {
-    end.rotation.x = Math.PI / 2
-    end.position.set(0, -0.018, -0.055)
+if (!characters) {
+  const skin = new MeshStandardMaterial({ color: 0xe09e76 })
+  const kit = new MeshStandardMaterial({ color: 0x448dda })
+  const shoe = new MeshStandardMaterial({ color: 0xeeeeee })
+  const shorts = new MeshStandardMaterial({ color: 0x303857 })
+  for (const limb of [rig.leftLeg, rig.rightLeg, rig.leftArm, rig.rightArm]) {
+    const leg = limb === rig.leftLeg || limb === rig.rightLeg
+    const upper = new Mesh(
+      new CapsuleGeometry(leg ? 0.085 : 0.057, limb.solve.upper - 0.08),
+      leg ? shorts : kit,
+    )
+    upper.position.y = -limb.solve.upper / 2
+    limb.top.add(upper)
+    const lower = new Mesh(new CapsuleGeometry(leg ? 0.062 : 0.046, limb.solve.lower - 0.06), skin)
+    lower.position.y = -limb.solve.lower / 2
+    limb.middle.add(lower)
+    const end = new Mesh(new CapsuleGeometry(leg ? 0.065 : 0.05, leg ? 0.145 : 0.03), leg ? shoe : skin)
+    if (leg) {
+      end.rotation.x = Math.PI / 2
+      end.position.set(0, -0.027, -0.055)
+    }
+    limb.end.add(end)
   }
-  limb.end.add(end)
+  const body = new Mesh(new CapsuleGeometry(0.185, 0.265), kit)
+  body.scale.z = 0.66
+  body.position.y = 0.03
+  rig.spine.add(body)
+  rig.head.add(new Mesh(new CapsuleGeometry(0.105, 0.05), skin))
 }
-const body = new Mesh(new CapsuleGeometry(0.185, 0.265), kit)
-body.scale.z = 0.66
-body.position.y = 0.03
-rig.spine.add(body)
-rig.head.add(new Mesh(new CapsuleGeometry(0.105, 0.05), skin))
 const paddle = new Mesh(
   new CylinderGeometry(0.084, 0.084, 0.014, 36),
   new MeshStandardMaterial({ color: 0xe44c46 }),
@@ -71,11 +78,14 @@ paddle.add(handle)
 const blade = new Group()
 blade.add(paddle)
 scene.add(blade)
-const shoulders = new Mesh(new CapsuleGeometry(0.072, 0.35), kit)
-shoulders.rotation.z = Math.PI / 2
-rig.chest.add(shoulders)
-rig.neck.add(new Mesh(new CapsuleGeometry(0.056, 0.105), skin))
-
+if (!characters) {
+  const kit = new MeshStandardMaterial({ color: 0x448dda })
+  const skin = new MeshStandardMaterial({ color: 0xe09e76 })
+  const shoulders = new Mesh(new CapsuleGeometry(0.072, 0.35), kit)
+  shoulders.rotation.z = Math.PI / 2
+  rig.chest.add(shoulders)
+  rig.neck.add(new Mesh(new CapsuleGeometry(0.056, 0.105), skin))
+}
 const stroke = document.querySelector<HTMLSelectElement>('#stroke')!
 const view = document.querySelector<HTMLSelectElement>('#view')!
 const tick = document.querySelector<HTMLInputElement>('#tick')!

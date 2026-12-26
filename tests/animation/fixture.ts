@@ -1,5 +1,5 @@
 import { Scene } from 'three'
-import type { Snapshot, StudioContext } from '../../src/contracts'
+import type { CreateModule, Snapshot, StudioContext } from '../../src/contracts'
 import { createModule } from '../../src/animation'
 
 export function rally(): Snapshot {
@@ -29,12 +29,14 @@ export function rally(): Snapshot {
   }
 }
 
-export function fixture() {
+export function fixture(characters?: CreateModule) {
   const scene = new Scene()
+  const skin = characters?.({ scene } as StudioContext)
   const animation = createModule({ scene } as StudioContext)
   const state = rally()
   function frame(tick: number) {
     state.tick = tick
+    skin?.frame?.(state, 1 / 60, 0)
     animation.frame!(state, 1 / 60, 0)
   }
   return { animation, state, frame, scene }

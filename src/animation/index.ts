@@ -1,3 +1,4 @@
+import { bindAthlete } from './athlete'
 import { HZ, type Side, type StudioContext, type StudioModule } from '../contracts'
 import { PlayerRig } from './rig'
 import { classify, strokes, type Stroke } from './strokes'
@@ -13,6 +14,10 @@ export interface AnimationModule extends StudioModule {
 export function createModule(ctx: StudioContext): AnimationModule {
   const rigs = [new PlayerRig(0), new PlayerRig(1)] as const
   ctx.scene.add(rigs[0].root, rigs[1].root)
+  const bindings = rigs.map((rig) => {
+    const athlete = ctx.scene.getObjectByName('athlete-' + rig.side)
+    return athlete ? bindAthlete(athlete, rig) : undefined
+  })
   let lastTick = -1
   function advance(tick: number) {
     if (tick < lastTick) for (const rig of rigs) rig.motion.reset()
@@ -45,6 +50,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
     frame(state, _dt, alpha) {
       advance(state.tick)
       for (const rig of rigs) rig.update(state, state.tick + alpha)
+      for (const apply of bindings) apply?.()
     },
     dispose() {
       for (const rig of rigs) rig.dispose()

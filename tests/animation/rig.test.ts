@@ -48,7 +48,7 @@ it.each(Object.keys(strokes) as Stroke[])(
           Math.abs(b.distanceTo(c) - chain.solve.lower),
         )
         if (chain === rig.leftLeg || chain === rig.rightLeg)
-          maxFloorError = Math.max(maxFloorError, Math.abs(c.y - 0.083))
+          maxFloorError = Math.max(maxFloorError, Math.abs(c.y - 0.092))
       }
     }
     expect([...stages]).toEqual([
