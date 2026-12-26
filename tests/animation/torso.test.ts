@@ -59,3 +59,30 @@ it.each(Object.keys(strokes) as Stroke[])(
     expect(rig.motion.pelvis).toBe(0)
   },
 )
+
+it.each(['forehand', 'backhand', 'smash'] as const)(
+  'counterbalances the %s with a three-dimensional palm path',
+  (shot) => {
+    const { state, frame, animation } = fixture()
+    const rig = animation.rigs[0]
+    const load = Math.round(HZ * (1 - strokes[shot][1]))
+    const release = Math.round(HZ * (1 + strokes[shot][2]))
+    const palm = new Vector3(),
+      other = new Vector3()
+    let loaded = 0,
+      clearance = Infinity,
+      extension = 0
+    animation.cue(0, shot, HZ, 0)
+    for (let i = 0; i <= release; i++) {
+      swing(state.players[0], shot, i)
+      frame(i)
+      rig.leftArm.end.getWorldPosition(palm)
+      if (i === load) loaded = palm.z
+      clearance = Math.min(clearance, palm.distanceTo(rig.rightArm.end.getWorldPosition(other)))
+      extension = Math.max(extension, palm.distanceTo(rig.leftArm.top.getWorldPosition(other)))
+    }
+    expect((palm.z - loaded) * (shot === 'backhand' ? -1 : 1)).toBeGreaterThan(0.09)
+    expect(clearance).toBeGreaterThan(0.2)
+    expect(extension).toBeLessThan(0.6)
+  },
+)

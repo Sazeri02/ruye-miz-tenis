@@ -312,6 +312,10 @@ export class PlayerRig {
     // Leave space for the fingers between the off shoulder and the
     // temple when the torso leans over a very wide backhand.
     const open = clear * lateral * lateral
+    // Let the free hand lead the load, then draw its elbow in as the
+    // racket advances. Reduce the arc on deep reaches and during toss.
+    const guide =
+      (0.12 * action.yaw + 0.056 * action.pelvis) * (1 - open) * (1 - counter) * (1 - action.toss)
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
@@ -323,7 +327,7 @@ export class PlayerRig {
         0.14 * open -
         0.145 * counter -
         0.65 * drop,
-      -0.41 - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
+      -0.41 - guide - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
