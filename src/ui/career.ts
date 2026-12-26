@@ -10,8 +10,22 @@ interface Fixture {
   bestOf: number
 }
 
+interface RecordState {
+  rank: number
+  season: number
+  week: number
+  results: readonly { id: string; points: number }[]
+}
+
+interface CareerSession {
+  active: Fixture | null
+  state: RecordState | null
+  backup(): string
+  retryStorage(): string
+}
+
 interface Career {
-  careerFor(root: HTMLElement): { active: Fixture | null; retryStorage(): string; backup(): string } | undefined
+  careerFor(root: HTMLElement): CareerSession | undefined
 }
 
 /** Observe department 21's mounted career. It owns selection, results and persistence. */
@@ -29,10 +43,12 @@ export function careerFeed(
     actions.setPaused?.(true)
   }
   let id: string | undefined
+  let initialRank: number | undefined
   function update() {
     const fixture = career?.active
     if (!fixture || fixture.id === id) return
     id = fixture.id
+    initialRank = career?.state?.rank
     apply({
       names: [fixture.player.name, fixture.opponent],
       eventTitle: fixture.event.name + ' · ' + fixture.round,
@@ -80,6 +96,15 @@ export function careerFeed(
         view.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
         return true
       } catch { return false }
+    },
+    outcome() {
+      const state = career.state
+      const entry = state?.results.at(-1)
+      if (!state || !entry || entry.id !== id) return
+      const rank = initialRank && initialRank !== state.rank
+        ? 'Rank ' + initialRank + ' → ' + state.rank : 'Rank ' + state.rank
+      const award = entry.points ? entry.points + ' event points' : 'Next round'
+      return { rank, award, season: state.season, week: state.week }
     },
     get active() { return !!id },
     dispose() {

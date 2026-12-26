@@ -426,3 +426,16 @@
     grid-column: 1 / -1;
   }
 }
+
+.tt-rewards {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4em;
+  border-block: 1px solid var(--line);
+  padding-block: .75em;
+  margin-bottom: .75em;
+}
+.tt-rewards strong { color: var(--signal); }
+/* The desk exposes its own result actions on View court. Show just one set in a modal. */
+.tt-career-summary:has(~ .tt-hud .tt-menu[open]) { visibility: hidden; }

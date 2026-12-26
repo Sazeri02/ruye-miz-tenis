@@ -150,10 +150,19 @@ export function createMenu(
         page = 'career'
         label(kicker, eventTitle?.() || 'Career')
         const pending = result === undefined
+        const outcome = pending ? undefined : career.outcome()
         const message = pending
           ? 'The current score will be lost. Return to your career to play this fixture again.'
-          : 'Return to your career to review your results and prepare for the next fixture.'
+          : outcome ? 'Up next · Season ' + outcome.season + ', week ' + outcome.week
+            : 'Result not recorded. Return to your career to replay this fixture.'
         const note = element('p', '', message)
+        const recap = element('div')
+        if (outcome) {
+          const rewards = element('div', 'tt-rewards')
+          rewards.append(element('strong', '', outcome.award), element('span', '', outcome.rank))
+          recap.append(rewards)
+        }
+        recap.append(note)
         const backup = button('Download backup', () => {
           if (!career.download()) label(note, 'The backup could not be created. Keep this tab open and retry the save.')
         })
@@ -162,13 +171,13 @@ export function createMenu(
           if (status === 'saved') return
           note.setAttribute('role', 'alert')
           label(note, status === 'conflict'
-            ? 'Your career changed in another tab. This tab is still open. No saved results were replaced.'
+            ? 'The saved career changed or is damaged. No results were replaced. Download a backup before leaving.'
             : 'Could not save. Keep this tab open, allow site storage or free up space and retry.')
           if (!backup.isConnected) list.append(backup)
           label(save, 'Retry save')
           save.focus()
         }, pending ? '' : 'tt-primary')
-        screen(pending ? 'Leave this fixture?' : 'Return to career?', note, [
+        screen(pending ? 'Leave this fixture?' : 'Career result', recap, [
           button(pending ? 'Keep playing' : 'Keep results', back, pending ? 'tt-primary' : ''), save,
         ], pending ? 0 : 1)
       }))

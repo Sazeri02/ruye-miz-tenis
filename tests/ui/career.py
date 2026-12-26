@@ -99,7 +99,7 @@ with sync_playwright() as api:
       }
     }''')
     click('Retry save')
-    assert 'another tab' in page.locator('.tt-menu [role=alert]').text_content()
+    assert 'No results were replaced' in page.locator('.tt-menu [role=alert]').text_content()
     assert page.locator('.tt-menu button').count() == 3
     snap('conflict')
     page.evaluate('restoreSlots()')
@@ -108,5 +108,53 @@ with sync_playwright() as api:
     assert page.locator('.tt-career .rivals h2').all_text_contents() == names
     assert int(canvas.get_attribute('data-tick')) == 0
     snap('restored')
+    if os.getenv('RUN_MATCH') == '1':
+        click('Play match')
+        page.wait_for_selector('canvas[data-paused=false]')
+        # Capture the native game's score at each set boundary without changing simulation time.
+        page.on('console', lambda msg: print(msg.text) if msg.text.startswith('Games ') else None)
+        page.evaluate("""() => {
+          const scores = () => Array.from(document.querySelectorAll('.tt-games'), node => Number(node.textContent))
+          const observer = new MutationObserver(() => {
+            const games = scores()
+            console.log('Games ' + games.join('–') + ' at tick ' + document.querySelector('canvas').dataset.tick)
+          })
+          document.querySelectorAll('.tt-games').forEach(node => observer.observe(node, {childList:true}))
+          let frame = 0
+          function serve() {
+            if (document.querySelector('.tt-menu[open]')) return
+            const edge = ++frame % 5
+            if (edge < 2) {
+              const type = edge ? 'keyup' : 'keydown'
+              window.dispatchEvent(new KeyboardEvent(type, {code:'Space', key:' ', bubbles:true}))
+            }
+            requestAnimationFrame(serve)
+          }
+          requestAnimationFrame(serve)
+        }""")
+        menu = page.locator('dialog.tt-menu[open]')
+        menu.wait_for(timeout=1200000)
+        snap('result')
+        print('Recorded result', menu.inner_text())
+        assert '3' in page.locator('.tt-games').all_text_contents()
+        assert not menu.get_by_role('button', name='Play again').count()
+        summary = page.locator('.tt-career-summary')
+        assert names[1] in summary.text_content()
+        assert summary.is_hidden()
+        print('Career summary', summary.text_content())
+        menu.get_by_role('button', name='Continue career', exact=True).click()
+        assert page.locator(':focus').text_content() == 'Return to career'
+        rewards = menu.locator('.tt-rewards')
+        assert rewards.locator('span').inner_text() in summary.text_content()
+        assert rewards.locator('strong').inner_text() in summary.text_content() or 'Advanced' in summary.text_content()
+        print('Player progress', rewards.inner_text())
+        snap('continue')
+        click('Return to career')
+        desk = page.locator('dialog.tt-career[open]')
+        desk.wait_for()
+        snap('progressed')
+        print('Next fixture', desk.locator('h1').inner_text())
+        assert int(canvas.get_attribute('data-tick')) == 0
+        assert desk.locator('h1').inner_text() != 'River Open' or 'Semifinal' in desk.text_content()
     assert not errors, errors
     browser.close()
