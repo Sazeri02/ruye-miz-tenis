@@ -44,7 +44,7 @@ Frontend entry src/<department>/index.ts exports named createModule(ctx: StudioC
 - docs/design and docs/reference by design and reference. tests/qa by QA, tests/perf by performance. Each team owns docs/departments/NN-*.md and its tests.
 - Architecture owns shared build, contracts, src/app and integration. Coordinate shared changes before implementation. Keep assets redistributable and keep private references out of this public repository.
 
-After both builds, `npm run test:parity` compares 2,400 native and WASM packets from identical inputs, then checks repeatability after a reset. CI uses native Clang. GCC 14 also passes locally. A checkout lacking native/engine produces static fixture packets and no events.
+After both builds, `npm run test:parity` compares 6,400 native and WASM packets across six fixtures and checks repeatability after each reset. The original 2,400-tick seed-zero trace still runs first. Use `build/native/studio --trace [seed]` with decimal unsigned 32-bit seeds for an individual native trace. CI uses native Clang. GCC 14 also passes locally. A checkout lacking native/engine produces static fixture packets and no events.
 
 ## Tournament matches
 

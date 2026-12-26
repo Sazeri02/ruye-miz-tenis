@@ -67,14 +67,24 @@ const double* tt_step(double mx, double mz, double ax, double az,
 }
 
 #ifndef __EMSCRIPTEN__
+#include <charconv>
 #include <cstdio>
 #include <string_view>
 
 int main(int argc, char** argv) {
-  if (argc == 2 && std::string_view(argv[1]) == "--trace") {
+  if (argc >= 2 && std::string_view(argv[1]) == "--trace") {
+    // Preserve --trace with no seed for existing single-fixture clients.
+    if (argc > 3) return 6;
+    std::uint32_t seed = 0;
+    if (argc == 3) {
+      const std::string_view text(argv[2]);
+      const auto end = text.data() + text.size();
+      const auto parsed = std::from_chars(text.data(), end, seed);
+      if (parsed.ec != std::errc{} || parsed.ptr != end) return 6;
+    }
     double x, z, ax, az, power, spin;
     int swing, serve;
-    tt_reset(0);
+    tt_reset(seed);
     while (std::scanf("%lf%lf%lf%lf%lf%lf%d%d", &x, &z, &ax, &az,
                       &power, &spin, &swing, &serve) == 8) {
       const auto p = tt_step(x, z, ax, az, power, spin, swing, serve);
