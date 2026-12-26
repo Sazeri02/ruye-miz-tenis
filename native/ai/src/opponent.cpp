@@ -157,6 +157,13 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         shot = absorb < .45f ? Stroke::loop : Stroke::block;
         output.power = .77f + absorb * (-.55f + .09f * choice);
         output.spin = .69f + .06f * choice + absorb * (-.17f + .06f * choice);
+    } else if (flight.receiving() && hit.ball.z < 1.25f && hit.rise < -1.8f) {
+        // The early pickup still meets a steeply falling serve.
+        // Use a compact open-face touch here. A full cutting swing
+        // on this drop kills the rebound on the other side.
+        shot = Stroke::push;
+        output.power = .27;
+        output.spin = -.18;
     } else if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
         // Open the face to lift a falling serve. The shared action
         // couples blade pitch and brush direction through spin.

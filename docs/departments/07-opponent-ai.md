@@ -761,3 +761,29 @@ ce52c8e still found opposite signed spin on 37/360 returns with the
 first build and 48/360 with the second. The 2,000 analog inputs found
 143 and 261 respectively. Each build landed every first reply on
 these two samples. No contact assistance was enabled.
+
+### Final QA correction — reachable reply after a short serve
+
+QA found a regression that the neutral third ball did not cover. Using
+the unchanged match fixture from 10ce2063 with engine 2b597c1e and
+paddle 34f70a0c, I reproduced 4 clean third balls from 5,440 stationary
+keyboard attempts at b93b8bf7. Of 2,722 accepted third contacts, 1,871
+landed on the striker's own half. A traced short pickup used maximum
+power and full cut together. In seed 0 the outgoing ball had −75 rad/s
+of X rotation, and a drive at tick 460 bounced on its own side.
+
+Keep the early step in. When the estimated contact is over the table
+and still descending steeply, use the existing compact push. The seed 0
+example now leaves with +84 rad/s and the same drive reaches the far
+half. The timing sweep now gives 1,706 legal landings out of 5,440 and
+209 own-half errors. Thirty late attempts had a contact before the
+command. None of these landed. No changes to physics, controls, timing,
+rules or fixtures. These are deterministic input sweeps, not win odds.
+
+The CPU short service grid retained 1,440/1,440 correct replies and
+96/96 on positive-trim taps. The neutral test retained 64/64 contacts
+and 62/64 landings. The unchanged low test gave 2,607/3,377 clean
+below 1 m and 1,184/1,353 at or above it. For the paired release run
+native/match/tests/replies.cpp --keyboard and pipe its output to
+node native/match/tests/replies.mjs --keyboard. See PR #64 for final
+parity and pressure results.
