@@ -14,7 +14,9 @@ export function spectatorCloth() {
         `
       #include <begin_vertex>
       garment = position;
-      style = floor(4.0 * fract(dot(instanceMatrix[3].xyz,vec3(4.83,3.26,5.47))));
+      vec3 seed = fract(instanceMatrix[3].xyz * vec3(0.137,0.183,0.199));
+      seed += dot(seed,seed.yzx+17.81);
+      style = floor(4.0*fract((seed.x+seed.y)*seed.z));
     `,
       )
     shader.fragmentShader =
@@ -27,9 +29,9 @@ export function spectatorCloth() {
       float y = garment.y;
       vec2 aa = clamp(fwidth(garment.xy),vec2(0.002),vec2(0.095));
       float front = smoothstep(0.09,0.27,garment.z);
-      float neck = y + 0.91*x*x - (style < 0.5 ? 0.31 : 0.39);
+      float neck = y - 1.94*x*x - (style < 0.5 ? 0.316 : 0.378);
       float rim = smoothstep(-0.009-aa.y,-0.009+aa.y,neck);
-      float placket = (1.0-smoothstep(0.018-aa.x,0.018+aa.x,x))*front;
+      float placket = (1.0-smoothstep(0.011-aa.x,0.011+aa.x,x))*front;
       float raglan = smoothstep(0.49-aa.x,0.49+aa.x,x+0.58*y);
       float band = 1.0-smoothstep(0.038-aa.y,0.038+aa.y,abs(y-0.131));
       vec3 fabric = diffuseColor.rgb;
@@ -43,6 +45,8 @@ export function spectatorCloth() {
       } else if(style < 2.5) {
         fabric *= 1.0-0.57*placket;
       }
+      float seam = 1.0-smoothstep(0.012-aa.x,0.012+aa.x,abs(x+0.58*y-0.49));
+      fabric *= 1.0-0.21*seam;
       float shade = mix(0.52,1.0,smoothstep(-0.5,0.21,y));
       shade *= 1.0-0.47*rim;
       diffuseColor.rgb = fabric*shade;

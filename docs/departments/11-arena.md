@@ -211,3 +211,9 @@ Inspected the close view and actual 1280×720 game. Irises are now distinct at t
 The jacket fronts remained featureless after the faces changed. Added four deterministic garment finishes with plackets, shoulder panels and bands. Pattern selection uses each instance's fixed seat position, preserving the same garment through visibility compaction. The shader is restricted to audience torsos.
 
 Inspected the front row, aisle and compact game in Chromium. The full view has clothing variation with unchanged geometry and six matching camera cuts. Typecheck and 23 tests passed. The separate uniform for the umpire adds one colour draw, bringing the broadside back to 42. The yoke curves too far down the sides and the adjacent jackets in the front probe repeat. Next, correct the contour and vary the phase of the clothing pattern.
+
+## Stands 07 · Clothing variation
+
+The collar shading curved away from the neck and repeated jacket patterns clustered along the seat pitch. Reoriented the neckline, narrowed plackets, added a shoulder seam and mixed the position components before selecting from four cuts. The material still works with the same visibility buffers.
+
+A CPU approximation over 540 seat pairs separated by 550 ± 18 mm horizontally and under 110 mm vertically counted 217 identical neighbouring styles before and 145 after. Approximate cut counts now range from 176 to 192 of 728. This is a distribution diagnostic, not a GPU precision guarantee. Inspected the front-row and 640×360 views. Typecheck, 23 tests and six camera cut checks passed without increasing geometry or draw count. Next, verify both venues through the latest production host and measure the default camera envelope.
