@@ -1,0 +1,154 @@
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  MathUtils,
+  MeshStandardMaterial,
+  Skeleton,
+  SkinnedMesh,
+  Uint16BufferAttribute,
+  Vector3,
+} from 'three'
+import type { Joint } from './rig'
+
+export type Point = [number, number, number]
+export type Pigment = number | Color
+export type Weight = Joint | [Joint, Joint, number]
+type Sample = (u: number, v: number) => [Point, Weight, Pigment]
+// Ring centre y, x and z radii, x and z offsets. Stack bottom to top.
+export type Ring = [number, number, number, number?, number?]
+export const mix = (
+  from: Joint,
+  to: Joint,
+  value: number,
+  lo: number,
+  hi: number,
+): Weight => [from, to, MathUtils.smoothstep(value, lo, hi)]
+
+/** One indexed surface and one draw per physical material, including trims.
+ * Weld each longitudinal seam so normals interpolate across it. */
+export class Surface {
+  private positions: number[] = []
+  private colors: number[] = []
+  private joints: number[] = []
+  private weights: number[] = []
+  private indices: number[] = []
+  private boneIndices: Map<string, number>
+  private color = new Color()
+
+  constructor(
+    private skeleton: Skeleton,
+    readonly detail: number,
+  ) {
+    this.boneIndices = new Map(skeleton.bones.map((b, i) => [b.name, i]))
+  }
+
+  grid(around: number, rows: number, sample: Sample, loop = true) {
+    const offset = this.positions.length / 3
+    const stride = loop ? around : around + 1
+    for (let i = 0; i <= rows; i++)
+      for (let j = 0; j < stride; j++) {
+        const [point, weight, tint] = sample(j / around, i / rows)
+        this.positions.push(...point)
+        const c = this.color.set(tint)
+        this.colors.push(c.r, c.g, c.b)
+        const [a, b, t] =
+          typeof weight === 'string' ? ([weight, weight, 0] as const) : weight
+        this.joints.push(
+          this.boneIndices.get(a)!,
+          this.boneIndices.get(b)!,
+          0,
+          0,
+        )
+        this.weights.push(1 - t, t, 0, 0)
+        if (i === rows || j === around) continue
+        const p = offset + i * stride + j,
+          q = offset + i * stride + ((j + 1) % stride)
+        this.indices.push(p, q, p + stride, q, q + stride, p + stride)
+      }
+  }
+
+  loft(
+    rings: Ring[],
+    weight: Weight | ((y: number, angle: number) => Weight),
+    color: Pigment,
+    sculpt?: (p: Point, angle: number, row: number) => Pigment | undefined,
+    around = this.detail,
+  ) {
+    this.grid(around, rings.length - 1, (u, v) => {
+      const row = Math.round(v * (rings.length - 1))
+      const [y, width, depth, x = 0, z = 0] = rings[row]!
+      const a = u * Math.PI * 2
+      const p: Point = [x + Math.sin(a) * width, y, z + Math.cos(a) * depth]
+      const paint = sculpt?.(p, a, row) ?? color
+      return [p, typeof weight === 'function' ? weight(y, a) : weight, paint]
+    })
+  }
+
+  oval(
+    [x, y, z]: Point,
+    [w, h, d]: Point,
+    bone: Weight,
+    tint: Pigment,
+    around = this.detail / 2,
+  ) {
+    this.grid(around, Math.max(5, Math.ceil(around * 0.65)), (u, v) => {
+      const a = u * Math.PI * 2,
+        b = (v - 0.5) * Math.PI,
+        r = Math.cos(b)
+      return [
+        [x + w * Math.sin(a) * r, y + h * Math.sin(b), z + d * Math.cos(a) * r],
+        bone,
+        tint,
+      ]
+    })
+  }
+
+  /** Variable-radius sweep. Transport a tangent frame along the curve. */
+  cord(path: Point[], radii: number[], bone: Weight, tint: Pigment, n = 6) {
+    const points = path.map((p) => new Vector3(...p))
+    let axis = new Vector3(0, 0, 1)
+    const frames = points.map((_, i) => {
+      const t = points[Math.min(i + 1, points.length - 1)]!.clone()
+        .sub(points[Math.max(0, i - 1)]!)
+        .normalize()
+      if (Math.abs(t.dot(axis)) > 0.995) axis = new Vector3(1, 0, 0)
+      const x = new Vector3().crossVectors(t, axis).normalize()
+      axis = new Vector3().crossVectors(x, t)
+      return { x, z: axis }
+    })
+    this.grid(n, points.length - 1, (u, v) => {
+      const i = Math.round(v * (points.length - 1)),
+        { x, z } = frames[i]!
+      const a = 2 * Math.PI * u,
+        r = radii[i]!
+      return [
+        points[i]!.clone()
+          .addScaledVector(x, r * Math.sin(a))
+          .addScaledVector(z, r * Math.cos(a))
+          .toArray() as Point,
+        bone,
+        tint,
+      ]
+    })
+  }
+
+  finish(name: string, roughness: number) {
+    const g = new BufferGeometry()
+    g.setIndex(this.indices)
+    g.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
+    g.setAttribute('color', new Float32BufferAttribute(this.colors, 3))
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(this.joints, 4))
+    g.setAttribute('skinWeight', new Float32BufferAttribute(this.weights, 4))
+    g.computeVertexNormals()
+    const m = new MeshStandardMaterial({ vertexColors: true, roughness })
+    m.name = name
+    const mesh = new SkinnedMesh(g, m)
+    mesh.name = name
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.bind(this.skeleton)
+    // Avoid culling against a stale bind-pose AABB during lunges.
+    mesh.frustumCulled = false
+    return mesh
+  }
+}
