@@ -81,7 +81,7 @@ export function summary(rows) {
   }
 }
 
-export function run(wasm, seed, input, releaseTick = 29) {
+export function run(wasm, seed, input, releaseTick = 29, sample) {
   const kinds = ['paddle', 'table', 'net', 'floor', 'serve', 'point', 'let', 'game', 'match']
   const reset = wasm._tt_reset(seed) / 8
   let previous = wasm.HEAPF64.slice(reset, reset + 18)
@@ -100,6 +100,7 @@ export function run(wasm, seed, input, releaseTick = 29) {
       const bracket = f[38] === 1 ? { before: flight(previous), after: flight(f) } : null
       events.push({ tick, kind: kinds[code], side, x, y, z, speed, bracket })
     }
+    if (sample) sample(tick, previous, f, events)
     previous.set(f.subarray(0, 18))
     if (events.some(e => e.kind === 'point' || e.kind === 'let')) {
       return { seed, ...input, outcome: classify(events), events }

@@ -3,6 +3,7 @@
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 import { diagonal } from './diagonal.mjs'
+import { pad } from './analog.mjs'
 
 function observe(modules, canvas, scene, camera) {
   const rigs = modules.find(m => m.rigs)?.rigs
@@ -51,8 +52,8 @@ function observe(modules, canvas, scene, camera) {
 }
 
 const route = process.argv[2] ?? 'drive'
-if (!['drive', 'block', 'wide', 'short', 'deep'].includes(route)) {
-  throw Error('Choose drive, block, wide, short or deep')
+if (!['drive', 'block', 'wide', 'short', 'deep', 'pad'].includes(route)) {
+  throw Error('Choose drive, block, wide, short, deep or pad')
 }
 const server = await createServer({
   configFile: false, logLevel: 'error', server: { host: '127.0.0.1' },
@@ -78,6 +79,12 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
   await page.clock.pauseAt(new Date('2026-01-01T00:00:02Z'))
+  if (route === 'pad') {
+    await page.addInitScript(neutral => {
+      window.referencePad = neutral
+      Object.defineProperty(navigator, 'getGamepads', {value: () => [window.referencePad]})
+    }, pad(0, 0, 0, false))
+  }
   await page.goto(server.resolvedUrls.local[0] + '?render=low')
   await page.waitForSelector('canvas[data-presenter], #app:not(:has(canvas)):not(:empty)', { state: 'attached' })
   if (!await page.evaluate(() => window.referenceTrace != null)) {
@@ -103,9 +110,17 @@ try {
         await page.keyboard.up(spin)
         await page.keyboard.up(aim)
       }
+    } else if (route === 'pad') {
+      if (ms === 120 || ms === 140 || ms === 160) {
+        const sample = ms === 160 ? pad(0, 0, 0, false) :
+          pad(Math.SQRT1_2, Math.SQRT1_2, -.55, ms === 120)
+        await page.evaluate(raw => { window.referencePad = raw }, sample)
+      }
     } else if (route === 'wide') await diagonal(page.keyboard, ms)
     else if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
     await page.clock.fastForward(20)
+    if (route === 'pad' && ms > 1300 &&
+        await page.evaluate(() => window.referenceTrace.events.some(e => e.kind === 'point'))) break
   }
   if (errors.length) throw Error(errors.join('\n'))
   const trace = await page.evaluate(() => window.referenceTrace)
