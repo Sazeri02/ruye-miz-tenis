@@ -96,6 +96,31 @@ with sync_playwright() as api:
     assert page.locator('.tt-flash').is_hidden()
     stored = page.evaluate("JSON.parse(localStorage.getItem('ruye.ui.v1'))")
     assert stored == dict(large=True, contrast=True, announcements=False)
+    page.evaluate('''() => {
+        Object.assign(fixture.state,{phase:'game',score:[11,9]})
+        fixture.paint()
+    }''')
+    assert page.locator('.tt-game').text_content() == 'Game 01'
+    assert page.locator('.tt-serving').count() == 0
+    page.evaluate('''() => {
+        Object.assign(fixture.state,{phase:'match',games:[2,0]})
+        fixture.ui.event({kind:'match', side:0}, fixture.state)
+        fixture.paint()
+    }''')
+    assert page.locator('h2').text_content() == 'A. Kaya wins'
+    assert page.locator('.tt-game').text_content() == 'Game 02'
+    page.get_by_text('View court').click()
+    page.evaluate('fixture.paint()')
+    assert not dialog.is_visible()
+    page.get_by_label('Match result').click()
+    page.get_by_text('Play again').click()
+    assert page.evaluate("fixture.calls.at(-1)") == 'restart'
+    page.evaluate('''() => {
+        Object.assign(fixture.state,{phase:'ready',games:[0,0],score:[0,0]})
+        fixture.paint()
+    }''')
+    assert page.locator('.tt-serving').count() == 1
+    assert page.locator('.tt-flash').is_hidden()
     press('Escape')
     page.evaluate("fixture.ui.dispose()")
     assert page.evaluate("fixture.calls.slice(-2)") == [True,False]

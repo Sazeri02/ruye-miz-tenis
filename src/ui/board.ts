@@ -49,7 +49,7 @@ export function createBoard(names: Pair<string>) {
   function update(score: Score) {
     const { server, games, points, winner, bestOf, target } = score
     if (previous && previous.server === server && previous.winner === winner &&
-        previous.bestOf === bestOf && previous.target === target &&
+        previous.betweenGames === score.betweenGames && previous.bestOf === bestOf && previous.target === target &&
         previous.games[0] === games[0] && previous.games[1] === games[1] &&
         previous.points[0] === points[0] && previous.points[1] === points[1]) return
     label(game, 'Game ' + String(gameNumber(score)).padStart(2, '0'))
@@ -58,7 +58,7 @@ export function createBoard(names: Pair<string>) {
       const row = rows[side]
       label(row.games, String(games[side]))
       label(row.points, String(points[side]))
-      row.row.classList.toggle('tt-serving', winner === undefined && server === side)
+      row.row.classList.toggle('tt-serving', winner === undefined && !score.betweenGames && server === side)
       row.row.classList.toggle('tt-winner', winner === side)
     }
     paint(0)

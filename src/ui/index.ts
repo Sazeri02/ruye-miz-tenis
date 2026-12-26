@@ -51,12 +51,14 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.points = state.score
       score.games = state.games
       score.server = state.server
+      score.betweenGames = state.phase === 'game'
       score.winner = winner
       board.update(score)
       menu.update(score)
       if (board.board.hidden) board.board.hidden = false
       if (winner !== undefined) {
-        flash.classList.remove('tt-point')
+        remaining = 0
+        if (flash.classList.contains('tt-point')) flash.classList.remove('tt-point')
         label(flash, names[winner] + ' wins')
         if (flash.hidden) flash.hidden = false
       } else {

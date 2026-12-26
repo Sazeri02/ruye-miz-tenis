@@ -241,3 +241,4 @@
   .tt-menu[open] { grid-template-columns: 1.14fr 1fr; }
   .tt-actions { gap: .6em; }
 }
+.tt-menu h2 { overflow-wrap: anywhere; }

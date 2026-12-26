@@ -21,6 +21,14 @@ test('short games and announced service come from match data', () => {
 test('finished match does not announce a new game or serve', () => {
   const final: import('../../src/ui/score').Score = {...base, games:[2,0], winner:0}
   assert.equal(gameNumber(final), 2)
-  assert.equal(stakes(final), 'Full time')
+  assert.equal(stakes(final), 'Final')
   assert.match(spokenScore(final, ['Sky','River']), /Sky wins the match\.$/)
+})
+
+test('game phase keeps the finished game number until the next ready state', () => {
+  const score = {...base, betweenGames:true}
+  assert.equal(gameNumber(score), 1)
+  assert.equal(stakes(score), 'Game over')
+  assert.doesNotMatch(spokenScore(score, ['Sky','River']), /to serve/)
+  assert.equal(gameNumber({...score, betweenGames:false}), 2)
 })

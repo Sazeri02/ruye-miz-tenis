@@ -43,6 +43,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   dialog.append(kicker, title, body, list)
   hud.append(mount, dialog)
 
+  let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
   let page: 'match' | 'restart' | 'guide' | 'settings' = 'match'
@@ -60,6 +61,16 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function home(focus = 0) {
     page = 'match'
+    if (result !== undefined) {
+      label(kicker, 'Match complete  /  Singles')
+      const buttons = [button('View court', close)]
+      if (actions.restart) buttons.unshift(button('Play again', () => {
+        actions.restart?.()
+        close()
+      }, 'tt-primary'))
+      screen(names[result] + ' wins', summary, buttons)
+      return
+    }
     label(kicker, 'Ruye Miz Tenis  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
@@ -154,7 +165,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function toggle() {
     if (dialog.open) return close()
     previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    paused = !!actions.setPaused
+    paused = result === undefined && !!actions.setPaused
     if (paused) actions.setPaused?.(true)
     home()
   }
@@ -207,11 +218,21 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   window.addEventListener('keydown', key)
   return {
     update(score: Score) {
-      poll()
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
       }
+      if (result !== score.winner) {
+        result = score.winner
+        if (dialog.open) close()
+        const final = result !== undefined
+        mount.dataset.icon = final || !actions.setPaused ? 'menu' : 'pause'
+        const text = final ? 'Match result' : actions.setPaused ? 'Pause match' : 'Match menu'
+        mount.setAttribute('aria-label', text)
+        mount.title = text + ' (Esc)'
+        if (final) toggle()
+      }
+      poll()
     },
     dispose() {
       window.removeEventListener('keydown', key)
