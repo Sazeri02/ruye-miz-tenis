@@ -14,3 +14,14 @@ geometry, not measured venue acoustics. All 57 audio checks, build
 and a production player-view exchange passed. The sideline return
 had 1.4 dB more relative treble than the direct path. Next soften
 the returning attack.
+
+## 2 · Absorption
+
+In a Chromium subtraction render the reflected field's 3–8 kHz to
+300–1500 Hz energy ratio was −4.6, −4.2 and −4.2 dB against dry
+plus diffuse values of −4.2, −5.6 and −5.1. Filter only the image
+paths with a 2950 Hz low pass. The return measured −10.2, −9.8 and
+−9.8 dB after filtering. First arrivals were unchanged to a sample.
+The production keyboard rally had distinct paddle, table and shoe
+attacks at a decoded peak of 0.231. The three-angle check still
+misses jumps between angles. Next sweep the full camera orbit.

@@ -300,6 +300,14 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     // downstream of the source makes arrival independent of pitch.
     const paths: AudioNode[] = []
     if (send && sound.returns?.length) {
+      // Cloth and occupied seats absorb the upper shell click. Feed
+      // both paths from one filter so the dry attack stays unmodified.
+      const seating = ctx.createBiquadFilter()
+      seating.type = 'lowpass'
+      seating.frequency.value = 2950
+      seating.Q.value = -3
+      fader.connect(seating)
+      paths.push(seating)
       for (const path of sound.returns) {
         const delay = ctx.createDelay(0.1)
         const level = ctx.createGain()
@@ -307,7 +315,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
         delay.delayTime.value = path.seconds
         level.gain.value = path.gain
         angle.pan.value = path.pan
-        fader.connect(delay).connect(level).connect(angle).connect(channel)
+        seating.connect(delay).connect(level).connect(angle).connect(channel)
         paths.push(delay, level, angle)
       }
     }
