@@ -167,9 +167,13 @@ try {
         const m = coach.read().match
         assert.ok(m.complete)
         assert.deepEqual(m.fullMatch, { played: points, wins })
-        if (m.serviceAdvice) assert.equal(m.suggestedDifficulty, null)
+        if (m.serviceAdvice || m.thirdBallAdvice) assert.equal(m.suggestedDifficulty, null)
+        if (served >= 8 && serviceWins === served && m.followUp.serving.returned === 0 &&
+            points - served >= 20 && wins - served <= 0.6 * (points - served)) {
+          assert.ok(m.serviceAdvice)
+        }
         matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
-          ...m.followUp.serving, games: state.games.join('–'), cause: m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
+          ...m.followUp.serving, games: state.games.join('–'), cause: m.thirdBallAdvice ? 'third ball' : m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }

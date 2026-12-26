@@ -85,6 +85,28 @@ export function createOpeningReview() {
     if (winner === sample.server && !sample.returned) row.unreturnedWins++
   }
 
+  // A small lead on the remaining points is weak evidence of a broader
+  // advantage. Use the score test against a 50% share on that subset.
+  function supportedElsewhere(winner: Side, played: number, nearWins: number, openingWins: number) {
+    const wins = winner === 0 ? nearWins : played - nearWins
+    const remaining = played - openingWins
+    const lead = 2 * (wins - openingWins) - remaining
+    return remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)
+  }
+
+  function thirdBallAdvice(winner: Side, played: number, nearWins: number) {
+    const server: Side = winner === 0 ? 1 : 0
+    const row = sides[server]
+    const { thirdBallLosses } = row
+    const deliveries = row.close.played + row.beyond.played
+    if (thirdBallLosses < 8 || thirdBallLosses < deliveries * 0.8 ||
+        supportedElsewhere(winner, played, nearWins, thirdBallLosses)) return null
+    const cue = server === 0
+      ? 'Recover as soon as you serve. Meet the return with a compact stroke through the middle.'
+      : 'Your returns often won the point. Try sustaining the next exchange with a controlled block.'
+    return { server, deliveries, thirdBallLosses, cue }
+  }
+
   function read(winner: Side, played: number, nearWins: number) {
     const row = sides[winner]
     const bands = {
@@ -99,12 +121,7 @@ export function createOpeningReview() {
       bands[name].unreturnedWins >= 8 && bands[name].unreturnedWins >= bands[name].played * 0.8)
     if (!band) return null
     const { unreturnedWins } = bands[band]
-    const wins = winner === 0 ? nearWins : played - nearWins
-    // A small lead on the remaining points is weak evidence of a broader
-    // advantage. Use the score test against a 50% share on that subset.
-    const remaining = played - unreturnedWins
-    const lead = 2 * (wins - unreturnedWins) - remaining
-    if (remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)) return null
+    if (supportedElsewhere(winner, played, nearWins, unreturnedWins)) return null
     const cue = band === 'mixed'
       ? winner === 0
         ? 'You won directly on serves of both lengths. Practise building a rally after the serve.'
@@ -122,5 +139,5 @@ export function createOpeningReview() {
     const { returned, thirdBalls, thirdBallLosses } = sides[server]
     return { returned, thirdBalls, thirdBallLosses }
   }
-  return { record, read, followUp }
+  return { record, read, followUp, thirdBallAdvice }
 }

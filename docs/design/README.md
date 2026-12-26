@@ -327,9 +327,10 @@ mismatches. Adjacent CPU levels can have similar observed point shares.
 After integrating the engine, opponent and controls run
 `node tests/design/service.mjs --matches`. Keyboard and simulated standard
 gamepad commands must agree across 108 combinations. The WASM fixture plays
-16 even seeds for each, then four paired full matches using a stationary
-near player. Each match compares short aim with neutral aim. Both use a tap
-serve and a 60 ms block command 35 ticks after a playable near bounce.
+16 even seeds for each, then four full match seeds per pattern with a
+stationary near player. Compare short and neutral flat taps, deep and
+neutral backspin taps and alternating short flat and deep backspin taps.
+Use a 60 ms block command 35 ticks after a playable near bounce.
 
 Read `match.servicePatterns` for the most recent 32 points. Each side has
 close and beyond bands. The 68 cm line describes the first receiver bounce.
@@ -338,20 +339,31 @@ second bounce. Require observed service bounces on both halves and discard
 lets. Count a reply only after a receiver contact and return bounce on the
 server's half. All won counts use the near player's perspective.
 
-If eight or more close serves went unanswered and won the point for the match
-winner, and that accounts for at least 80% of their close serves, check the
-remaining points. Require at least 20 remaining points and a lead greater
-than 1.96 times the square root of that count before recommending a level
-change. Otherwise give `serviceAdvice` instead. Break the rematch series
-so later advice cannot reuse the same pattern. Official points and the
-opponent's physical behavior do not change.
+Use `match.followUp` for the full match. The two rows track service by
+the near player (serving) and the far player (receiving). Read `returned`
+for playable replies, `thirdBalls` for replies the server played back
+legally and `thirdBallLosses` for losses before that third shot landed.
 
-In a build combining main 0b0176b, engine a7753ba and AI 32eb579, short aim
-produced 28 CPU replies in 576 openings. None of 416 close landings came
-back. Short aim won all 86 service points across four matches. Neutral aim
-won 68 of 154. These automated openings identify a CPU weakness. The
-advisor avoids interpreting the imbalance as broad player skill. The AI
-and engine still need to address the underlying response.
+After the match, first check for unanswered winning deliveries in both
+bands together, then individually. Next check for the losing server
+repeatedly losing before landing the third shot on a playable reply.
+Each pattern requires at least eight wins for the match winner and at
+least 80% of deliveries in the relevant sample. Exclude these wins
+and check whether the remaining lead exceeds 1.96 times the square
+root of the remaining point count with at least 20 points left.
+If evidence elsewhere is insufficient, show `serviceAdvice.cue` for
+unanswered serves or `thirdBallAdvice.cue` for a follow-up weakness
+and break rematch pooling. Keep the official outcome unchanged.
+
+On main a079f7d the CPU contacted every close opening but returned
+none of 416. Hold ArrowDown and tap Space. With this setup and the block
+above, the server won 86/86 service points on seeds 0–3. ArrowUp with
+Q and a Space tap also gave 86/86, as did alternating the two. A neutral
+flat tap produced 78/168. Q without a depth modifier gave 0/89 and the
+stationary block landed zero third balls. These automated probes identify
+specific weaknesses to investigate in the native response and in recovery
+after service. They measure neither human win rates nor physical controller
+latency. The advisor never changes the opponent or difficulty automatically.
 
 For browser verification, add `--menu --short-serve` to the Chromium check.
 If software rendering is too slow, `--compact` uses 640×360 for the wide

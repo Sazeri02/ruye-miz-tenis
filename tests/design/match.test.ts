@@ -381,3 +381,26 @@ test.each([0, 1] as const)('separate third-ball failure from a later rally loss 
   const { serving, receiving } = read().followUp
   expect(server === 0 ? serving : receiving).toEqual({ returned: 2, thirdBalls: 1, thirdBallLosses: 1 })
 })
+
+test.each([0, 1] as const)('a single third-ball weakness on side %d gets practice advice first', server => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (let i = 0; i < 20; i++) {
+    send('serve', server)
+    send('table', server, sign)
+    send('table', other, -sign)
+    send('paddle', other)
+    send('table', server, sign)
+    send('point', other)
+    send('serve', other)
+    send('point', i % 2 ? 0 : 1)
+  }
+  send('match', other)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().thirdBallAdvice).toMatchObject({ server, thirdBallLosses: 20 })
+  send('serve', other)
+  for (let i = 0; i < 40; i++) send('point', i < 22 ? other : server)
+  send('match', other)
+  expect(read().difficultySample?.matches).toBe(1)
+})

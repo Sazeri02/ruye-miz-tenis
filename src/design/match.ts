@@ -102,7 +102,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     if (!complete || played < minimumSample || repeated) return history
     if (played > maxPooledPoints) return []
     const review = read(level)
-    if (review.serviceAdvice) return []
+    if (review.serviceAdvice || review.thirdBallAdvice) return []
     const suggested = review.suggestedDifficulty !== null
     return [...history, { played, wins: winsTotal, suggested, pointLog }].slice(-2)
   }
@@ -117,7 +117,9 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     // A win on game count can coexist with a deficit on point count. Require
     // both the official result and this match's points to support the change.
     const serviceAdvice = complete ? openings.read(wonMatch ? 0 : 1, played, winsTotal) : null
-    const candidate = difficultySample && !serviceAdvice && !repeated && !history.at(-1)?.suggested
+    const thirdBallAdvice = complete && !serviceAdvice
+      ? openings.thirdBallAdvice(wonMatch ? 0 : 1, played, winsTotal) : null
+    const candidate = difficultySample && !serviceAdvice && !thirdBallAdvice && !repeated && !history.at(-1)?.suggested
       ? recommend(level, difficultySample.wins, difficultySample.played) : null
     const sign = wonMatch ? 1 : -1
     const supported = candidate && sign * (2 * winsTotal - played) > 0 &&
@@ -145,7 +147,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
       played: points.length, wins, serving: split(0), receiving: split(1),
       returns, misses, shortFeeds, practice, complete, servicePatterns: servicePatterns(points),
       fullMatch: { played, wins: winsTotal },
-      difficultySample, serviceAdvice,
+      difficultySample, serviceAdvice, thirdBallAdvice,
       followUp: { serving: openings.followUp(0), receiving: openings.followUp(1) },
       suggestedDifficulty: supported ? candidate : null,
     }

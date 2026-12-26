@@ -563,3 +563,16 @@ with 32 match tests. In the neutral backspin set, the CPU returned all
 club suggestions. In the neutral flat set, 90 replies led to 90 third-ball
 losses out of 168 serves. Next, isolate concentrated third-ball losses
 from evidence of a skill gap elsewhere.
+
+## Service and stroke validation 5 · Recovery before difficulty
+
+Two mirrored regressions failed before separating third-ball breakdowns.
+For at least eight such losses and a share of at least 80% of deliveries,
+check whether the winner still has a convincing advantage elsewhere.
+Offer recovery practice and clear the biased rematch sample when that
+evidence is weak. All four neutral backspin matches now get a cue in
+place of a club suggestion. TypeScript and all 104 design tests passed.
+Over 72 native matches the review matched 5,507 official points and gave
+four advice prompts, all in the expected direction. No equal pairing
+prompted a change. Next, recheck the integrated keyboard navigation
+after the new tournament menu joined main.
