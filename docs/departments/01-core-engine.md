@@ -233,3 +233,33 @@ The 2,400-frame parity check had 24 events, three points and zero peak
 difference. Replay passed, desktop/mobile reached ticks 176/444 and Space
 initiated one serve and one point. Next, inspect the 27 missed return pairs
 and preserve the incoming direction through multi-impact ticks.
+
+## Cycle 13 — review 7 grip at tick 568
+
+Reproduced 78.0503 mm near-hand separation, two misses per width, using
+engine 9d2f01a on main cf14115 with AI 84634f1, animation f27b800,
+characters b2f6355 and broadcast 2d26989. The swing at 547 mirrored the
+height of a departing ball behind the far baseline onto the local wrist.
+Keep speculative swings near the athlete. Only use an incoming ball's
+predicted position if it will still be approaching on the player's half.
+The blade centre and local (0, −0.13, 0) metre grip contract are unchanged.
+
+Applying only that change to 9d2f01a preserved impacts 96, 125, 247,
+291, 384 and 404 and the point at 571. The unchanged QA_RELEASE=1
+tests/qa/view.test.ts found zero misses, maximum under 0.001 mm across
+1280×720, 844×390 and 390×844 on both this reproduction and the updated
+engine. On the latter trace the point is at 403, before tick 568.
+Run node tests/engine/grip-browser.mjs with those peer sources and a
+release build for a real WebGL app pass. It supplies the QA inputs,
+measures each rightHand bone against the rendered grip and changes no
+poses. Chromium measured zero misses in 200 rally samples per width
+over 181 rendered frames each. Native and WASM mirror the departing
+swing regression for both ends. The peer build passed 16 stress matches
+in 353,342 ticks and a keyboard serve at 161 through point 658.
+
+Synced main cf14115. Clean both CMake builds when adding or removing
+optional peer headers. A stale incremental build gave a tick 1 packet
+length mismatch. Clean native and WASM builds agreed over 2,400 frames
+with 12 events, two points and maximum field delta 0 without the AI.
+Desktop/mobile reached ticks 176/444 and pause/reset passed. Next, test
+whether a surface rebound can create an unpredicted blade hit in one tick.

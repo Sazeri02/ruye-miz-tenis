@@ -1,0 +1,258 @@
+/** Input uses monotonic milliseconds. Positive X is right, positive Y is forward. */
+export type Stick = { x: number; y: number };
+export type Source = 'keyboard' | 'gamepad' | 'touch';
+export type Shot = 'drive' | 'loop' | 'push' | 'block' | 'smash' | 'serve';
+export type Action = Shot | 'left' | 'right' | 'forward' | 'back' |
+  'aimLeft' | 'aimRight' | 'deep' | 'short' | 'backspin' | 'topspin' | 'precision' | 'cancel';
+
+export interface Tuning {
+  /** Aim compression towards centre, never automatic ball tracking. */
+  margin: number;
+  /** Proportion of available charge range controlled by forward/back aim. */
+  depthPower: number;
+  /** Retain a released digital direction for one stroke, never for movement. */
+  aimHoldMs: number;
+  deadZone: number;
+  response: number;
+  /** Maximum age of a strike while waiting for the next simulation step. */
+  bufferMs: number;
+  /** Separate deadline for initiating a toss while the ball is stationary. */
+  serveBufferMs: number;
+  chargeMs: number;
+  trigger: 'press' | 'release';
+  tapPower: number;
+}
+
+export const defaults: Readonly<Tuning> = Object.freeze({
+  margin: 0.12, depthPower: 0.25, aimHoldMs: 32, deadZone: 0.14, response: 1.35,
+  bufferMs: 75, serveBufferMs: 250, chargeMs: 360, trigger: 'release', tapPower: 0.6,
+});
+
+const clamp = (v: number, min = -1, max = 1) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min <= 0 ? 0 : min;
+
+export function settings(options: Partial<Tuning> = {}): Tuning {
+  const t = { ...defaults, ...options };
+  return {
+    margin: clamp(t.margin, 0, 0.5),
+    aimHoldMs: clamp(t.aimHoldMs, 0, 1500),
+    depthPower: clamp(t.depthPower, 0, 0.5),
+    deadZone: clamp(t.deadZone, 0, 0.6),
+    response: clamp(t.response, 0.5, 3),
+    bufferMs: clamp(t.bufferMs, 0, 150),
+    serveBufferMs: clamp(t.serveBufferMs, 0, 400),
+    chargeMs: clamp(t.chargeMs, 100, 1500),
+    trigger: t.trigger === 'press' ? 'press' : 'release',
+    tapPower: clamp(t.tapPower, 0, 1),
+  };
+}
+
+export function shapeStick(x: number, y: number, tuning = defaults): Stick {
+  x = clamp(x);
+  y = clamp(y);
+  const length = Math.hypot(x, y);
+  if (length <= tuning.deadZone) return { x: 0, y: 0 };
+  const gain = ((Math.min(1, length) - tuning.deadZone) / (1 - tuning.deadZone)) ** tuning.response / length;
+  return { x: x * gain, y: y * gain };
+}
+
+/** Project the stick rim onto the rectangular set of reachable table targets. */
+export function shapeAim(x: number, y: number, tuning = defaults): Stick {
+  const stick = shapeStick(x, y, tuning);
+  const peak = Math.max(Math.abs(stick.x), Math.abs(stick.y));
+  if (!peak) return stick;
+  const radius = Math.hypot(stick.x, stick.y);
+  return { x: clamp(stick.x / peak * radius), y: clamp(stick.y / peak * radius) };
+}
+
+const neutral = () => ({ x: 0, y: 0 });
+const channel = () => ({
+  keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
+  mx: 0, my: 0, ax: 0, ay: 0,
+});
+const directions: readonly Action[] = ['deep', 'short', 'aimLeft', 'aimRight'];
+const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
+export function isShot(action: Action): action is Shot {
+  return shots.includes(action);
+}
+
+type Stroke = { source: Source; id: string; shot: Shot; start: number };
+type Target = { aim: Stick; trim: number };
+export type Strike = Target & { shot: Shot; power: number; time: number; source: Source };
+export interface InputMetrics {
+  delivered: number;
+  expired: number;
+  superseded: number;
+  lastAgeMs: number;
+  maxAgeMs: number;
+}
+
+export type Intent = Target & {
+  move: Stick;
+  preparing: Shot | null;
+  charge: number;
+  strike: Strike | null;
+};
+
+function strongest(a: Stick, b: Stick): Stick {
+  return b.x * b.x + b.y * b.y > a.x * a.x + a.y * a.y ? b : a;
+}
+
+/** One active backswing and at most one pending strike per player. */
+export class PlayerInput {
+  readonly tuning: Readonly<Tuning>;
+  private devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+  private counters: InputMetrics = { delivered: 0, expired: 0, superseded: 0, lastAgeMs: 0, maxAgeMs: 0 };
+  /** Event-to-poll timings, excluding engine and display latency. */
+  metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
+
+  private active: Stroke | null = null;
+  private pending: Strike | null = null;
+  private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
+  private axes: (Target & { move: Stick }) | null = null;
+
+  constructor(options?: Partial<Tuning>) {
+    this.tuning = Object.freeze(settings(options));
+  }
+
+  analog(source: Source, move: Stick, aim: Stick, trim = 0) {
+    const device = this.devices[source];
+    // Physical devices often report identical readings on several simulation ticks.
+    if (device.mx !== move.x || device.my !== move.y) {
+      device.mx = move.x;
+      device.my = move.y;
+      device.move = shapeStick(move.x, move.y, this.tuning);
+      this.axes = null;
+    }
+    if (device.ax !== aim.x || device.ay !== aim.y) {
+      device.ax = aim.x;
+      device.ay = aim.y;
+      device.aim = shapeAim(aim.x, aim.y, this.tuning);
+      this.axes = null;
+    }
+    if (device.trim !== trim) {
+      device.trim = clamp(trim);
+      this.axes = null;
+    }
+  }
+
+  /** IDs identify physical buttons, so multiple bindings can share one action. */
+  button(source: Source, id: string, action: Action, down: boolean, time: number) {
+    if (!Number.isFinite(time)) return;
+    this.axes = null;
+    const keys = this.devices[source].keys;
+    if (down) {
+      if (keys.has(id)) return;
+      keys.set(id, action);
+      if (action === 'cancel') {
+        this.active = null;
+        this.pending = null;
+        this.releasedAim = null;
+        return;
+      }
+      if (directions.includes(action)) this.releasedAim = null;
+      if (!isShot(action)) return;
+      const stroke = { source, id, shot: action, start: time };
+      if (this.tuning.trigger === 'press') this.commit(stroke, time);
+      else this.active = stroke;
+    } else {
+      // Preserve the full chord on its first release, including diagonals.
+      if (keys.has(id) && directions.includes(action) && this.tuning.aimHoldMs &&
+          (!this.releasedAim || this.releasedAim.source !== source ||
+            time - this.releasedAim.time > this.tuning.aimHoldMs)) {
+        this.releasedAim = { source, time, aim: this.controls().aim };
+      }
+      keys.delete(id);
+      this.axes = null;
+      if (this.active?.source === source && this.active.id === id) {
+        this.commit(this.active, time);
+        this.active = null;
+      }
+    }
+  }
+
+  /** Aborted gestures, focus loss and disconnection must never count as releases. */
+  cancel(source?: Source) {
+    this.axes = null;
+    if (source) this.devices[source] = channel();
+    else this.devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+    if (!source || this.releasedAim?.source === source) this.releasedAim = null;
+    if (!source || this.active?.source === source) this.active = null;
+    if (!source || this.pending?.source === source) this.pending = null;
+  }
+
+  /** Discard an illegal backswing without dropping held footwork or aim. */
+  restrictShots(allowed: (shot: Shot) => boolean) {
+    if (this.active && !allowed(this.active.shot)) this.active = null;
+    if (this.pending && !allowed(this.pending.shot)) this.pending = null;
+  }
+
+  private controls() {
+    if (this.axes) return this.axes;
+    const held = new Set<Action>();
+    let move = neutral(), aim = neutral(), trim = 0;
+    for (const device of Object.values(this.devices)) {
+      for (const key of device.keys.values()) held.add(key);
+      move = strongest(move, device.move);
+      aim = strongest(aim, device.aim);
+      if (Math.abs(device.trim) > Math.abs(trim)) trim = device.trim;
+    }
+    const axis = (positive: Action, negative: Action) => +held.has(positive) - +held.has(negative);
+    const x = axis('right', 'left'), y = axis('forward', 'back');
+    if (x || y) move = shapeStick(x, y, this.tuning);
+    const ax = axis('aimRight', 'aimLeft'), ay = axis('deep', 'short');
+    if (ax || ay) aim = { x: ax, y: ay };
+    trim = axis('topspin', 'backspin') || trim;
+    const range = (1 - this.tuning.margin) * (held.has('precision') ? 0.5 : 1);
+    this.axes = { move, aim: { x: aim.x * range, y: aim.y * range }, trim };
+    return this.axes;
+  }
+
+  private charge(stroke: Stroke, time: number, depth: number) {
+    const base = this.tuning.trigger === 'press' ? this.tuning.tapPower
+      : 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+    // Bias effort toward the selected depth while preserving charge ordering.
+    // Neither contact distance nor opponent position enters this mapping.
+    const trim = depth * this.tuning.depthPower;
+    return base + trim * (trim > 0 ? 1 - base : base);
+  }
+
+  private deadline(strike: Strike) {
+    return strike.shot === 'serve' ? this.tuning.serveBufferMs : this.tuning.bufferMs;
+  }
+
+  private commit(stroke: Stroke, time: number) {
+    const live = this.controls();
+    const recent = this.releasedAim;
+    const aim = recent && recent.source === stroke.source && time >= recent.time &&
+      time - recent.time <= this.tuning.aimHoldMs ? recent.aim : live.aim;
+    this.releasedAim = null;
+    if (this.pending) {
+      if (time < this.pending.time) {
+        this.counters.superseded++;
+        return;
+      }
+      if (time - this.pending.time > this.deadline(this.pending)) this.counters.expired++;
+      else this.counters.superseded++;
+    }
+    this.pending = { shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim: live.trim,
+      time, power: this.charge(stroke, time, aim.y) };
+  }
+
+  sample(time: number): Intent {
+    let strike = null;
+    if (this.pending && time >= this.pending.time) {
+      const age = time - this.pending.time;
+      if (age <= this.deadline(this.pending)) {
+        strike = this.pending;
+        this.counters.delivered++;
+        this.counters.lastAgeMs = age;
+        this.counters.maxAgeMs = Math.max(age, this.counters.maxAgeMs);
+      } else this.counters.expired++;
+      this.pending = null;
+    }
+    const { move, aim, trim } = this.controls();
+    return { move: { ...move }, aim: { ...aim }, trim, preparing: this.active?.shot ?? null,
+      charge: this.active ? this.charge(this.active, time, aim.y) : 0, strike };
+  }
+}

@@ -1,0 +1,200 @@
+import styles from './touch.css?inline';
+import type { PlayerInput, Shot, Stick } from './input';
+
+/** First thumb positions the player. Drag a shot with the second to place it, then lift. */
+export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = false) {
+  const doc = host.ownerDocument;
+  const panel = doc.createElement('div');
+  panel.setAttribute('role', 'group');
+  panel.setAttribute('aria-label', 'Table tennis controls');
+  const style = doc.createElement('style');
+  style.textContent = styles;
+  panel.className = 'tt-touch';
+  panel.classList.toggle('tt-touch-left', leftHanded);
+  panel.append(style);
+  const movePad = doc.createElement('div');
+  movePad.setAttribute('role', 'img');
+  movePad.setAttribute('aria-label', 'Drag to move');
+  const moveLabel = doc.createElement('span');
+  moveLabel.textContent = 'Move';
+  moveLabel.className = 'tt-touch-move-label';
+  movePad.append(moveLabel);
+  movePad.className = 'tt-touch-move';
+  const marker = doc.createElement('span');
+  marker.className = 'tt-touch-marker';
+  movePad.append(marker);
+  const shots = doc.createElement('div');
+  shots.className = 'tt-touch-shots';
+  const auxiliary = doc.createElement('div');
+  auxiliary.className = 'tt-touch-aux';
+  const spin = doc.createElement('div');
+  spin.className = 'tt-touch-spin';
+  spin.setAttribute('role', 'group');
+  spin.setAttribute('aria-label', 'Spin adjustment');
+  auxiliary.append(movePad);
+  panel.append(auxiliary, spin, shots);
+  host.append(panel);
+  const neutral = () => ({ x: 0, y: 0 });
+  let move = neutral(), aim = neutral();
+  let moving: number | null = null;
+  let pressing: number | null = null;
+  let held: HTMLElement | null = null;
+  let origin: Stick = neutral();
+  let radius = 1;
+  let aborting = false;
+  let trim = 0;
+  const spinButtons: HTMLButtonElement[] = [];
+  const tap = input.tuning.trigger === 'press';
+  const aimPad = doc.createElement('div');
+  if (tap) {
+    aimPad.className = 'tt-touch-place';
+    aimPad.textContent = 'Place';
+    aimPad.setAttribute('role', 'img');
+    aimPad.setAttribute('aria-label', 'Tap to set placement');
+    aimPad.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const rect = aimPad.getBoundingClientRect();
+      aim = { x: 2 * (e.clientX - rect.left) / rect.width - 1,
+        y: 1 - 2 * (e.clientY - rect.top) / rect.height };
+      sync();
+    };
+    auxiliary.prepend(aimPad);
+  }
+  for (const [value, label] of [[-1, 'Back'], [0, 'Base'], [1, 'Top']] as const) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-label', value === 0 ? 'Base spin' : label + 'spin');
+    button.dataset.spin = String(value);
+    const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 16');
+    icon.setAttribute('aria-hidden', 'true');
+    const glyph = doc.createElementNS(icon.namespaceURI, 'path');
+    glyph.setAttribute('d', value === 0
+      ? 'M6 6H18M6 10H18'
+      : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
+    icon.append(glyph);
+    button.prepend(icon);
+    button.onclick = () => { trim = value; sync(); };
+    spinButtons.push(button);
+    spin.append(button);
+  }
+  function travel(delta: number, start: number, size: number) {
+    // Reserve a few pixels for the system gesture area on a narrow screen.
+    const space = (delta < 0 ? start : size - start) - 6;
+    return Math.max(-1, Math.min(1, delta / Math.max(12, Math.min(radius, space))));
+  }
+
+  function sync() {
+    movePad.classList.toggle('tt-touch-moving', moving !== null);
+    marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
+    if (held && !tap) {
+      held.style.setProperty('--aim-x', 50 + 36 * aim.x + '%');
+      held.style.setProperty('--aim-y', 50 - 33 * aim.y + '%');
+    }
+    if (tap) {
+      const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
+      aimPad.style.backgroundImage = 'radial-gradient(circle at ' + x + '% ' + y + '%, #6ae0d4 5px, transparent 6px)';
+    }
+    spinButtons.forEach((button, i) => {
+      const selected = trim === i - 1;
+      if (button.getAttribute('aria-pressed') === String(selected)) return;
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    input.analog('touch', move, aim, trim);
+  }
+  function resetShot() {
+    held?.classList.remove('tt-touch-held', 'tt-touch-placing', 'tt-touch-abort');
+    aborting = false;
+    held = null;
+    pressing = null;
+    if (!tap) aim = neutral();
+    sync();
+  }
+  function cancel() {
+    input.cancel('touch');
+    moving = null;
+    trim = 0;
+    aim = neutral();
+    move = neutral();
+    resetShot();
+  }
+  function position(e: PointerEvent) {
+    if (e.pointerId === moving) {
+      const rect = movePad.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * 2 / rect.width - 1;
+      const y = 1 - (e.clientY - rect.top) * 2 / rect.height;
+      const length = Math.max(1, Math.hypot(x, y));
+      move = { x: x / length, y: y / length };
+    } else if (!tap && e.pointerId === pressing) {
+      // A deliberate long slide towards the centre aborts on lift.
+      const inward = (origin.x - e.clientX) * (leftHanded ? -1 : 1);
+      aborting = inward > radius * 2.5;
+      held?.classList.toggle('tt-touch-abort', aborting);
+      aim = {
+        x: travel(e.clientX - origin.x, origin.x, doc.documentElement.clientWidth),
+        y: -travel(e.clientY - origin.y, origin.y, doc.documentElement.clientHeight),
+      };
+    } else return;
+    sync();
+  }
+  function abort(e: PointerEvent) {
+    if (e.pointerId === pressing) {
+      input.cancel('touch');
+      resetShot();
+    } else if (e.pointerId === moving) {
+      moving = null;
+      move = neutral();
+      sync();
+    }
+  }
+  panel.onpointercancel = panel.onlostpointercapture = abort;
+  panel.onpointermove = position;
+  panel.oncontextmenu = e => e.preventDefault();
+  movePad.onpointerdown = e => {
+    if (moving !== null || e.button !== 0) return;
+    e.preventDefault();
+    movePad.setPointerCapture(e.pointerId);
+    moving = e.pointerId;
+    position(e);
+  };
+  movePad.onpointerup = abort;
+  const labels: Record<Shot, string> = {
+    block: 'Block', push: 'Push', serve: 'Serve', loop: 'Loop', drive: 'Drive', smash: 'Smash',
+  };
+  for (const shot of Object.keys(labels) as Shot[]) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.textContent = labels[shot];
+    button.onpointerdown = e => {
+      if (pressing !== null || e.button !== 0) return;
+      e.preventDefault();
+      button.setPointerCapture(e.pointerId);
+      pressing = e.pointerId;
+      held = button;
+      button.classList.add('tt-touch-held');
+      button.classList.toggle('tt-touch-placing', !tap);
+      sync();
+      origin = { x: e.clientX, y: e.clientY };
+      radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
+      input.button('touch', shot, shot, true, e.timeStamp);
+    };
+    button.onpointerup = e => {
+      if (pressing !== e.pointerId) return;
+      position(e);
+      if (aborting) return abort(e);
+      input.button('touch', shot, shot, false, e.timeStamp);
+      resetShot();
+    };
+    button.onclick = e => {
+      // Keyboard and assistive technology activation has no pointer contact.
+      if (e.detail || pressing !== null) return;
+      input.button('touch', shot, shot, true, e.timeStamp);
+      input.button('touch', shot, shot, false, e.timeStamp);
+    };
+    shots.append(button);
+  }
+  sync();
+  return { cancel, dispose() { cancel(); panel.remove(); } };
+}

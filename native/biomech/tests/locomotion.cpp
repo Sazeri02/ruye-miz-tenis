@@ -1,0 +1,412 @@
+#include "biomech/locomotion.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+#include <limits>
+
+using namespace tt;
+using namespace tt::biomech;
+
+namespace {
+PlayerState athlete(double z = 2.) {
+  return {{0, 0, z}, {.18, 1, 1.7}, {.5, 0, 0, .5}};
+}
+
+void sprint() {
+  Motion m{};
+  PlayerState p = athlete();
+  InputCommand command{};
+  command.moveX = 1;
+  int ticks = 0;
+  while (p.position.x < 1 && ++ticks < Hz) {
+    step(m, p, 0, command);
+    assert(m.acceleration.x <= 10.800001);
+    assert(m.velocity.x <= 4.2);
+    if (ticks == 24) assert(m.gait == Gait::shuffle && m.rightLoad < .3);
+  }
+  assert(ticks > 90 && ticks < 130);
+  assert(m.gait == Gait::crossover);
+  int stop = 0;
+  while (m.velocity.x > 0 && ++stop < Hz) {
+    step(m, p, 0, {});
+    assert(m.acceleration.x >= -14.000001);
+  }
+  assert(stop <= 73 && p.position.x < 1.7);
+  assert(p.paddle.x == .18 && p.rotation.w == .5);
+  std::printf("1m %d ticks, stop %d ticks, total %.6fm\n", ticks, stop, p.position.x);
+  for (int i = 0; i < Hz; ++i) step(m, p, 0, {});
+  assert(m.gait == Gait::ready && m.balance > .999 && std::abs(m.rightLoad - .5) < 1e-6);
+}
+
+void targets() {
+  PlayerState a = athlete(), b = athlete(-2);
+  Motion near{}, far{};
+  for (Vec3 goal : {Vec3{.6, 0, 2.4}, Vec3{-1.8, 0, 1.7}, Vec3{3, 0, 5.2}}) {
+    for (int i = 0; i < 3 * Hz; ++i) {
+      step(near, a, 0, track(near, a, 0, goal));
+      step(far, b, 1, track(far, b, 1, {-goal.x, 0, -goal.z}));
+      assert(a.position.x == -b.position.x && a.position.z == -b.position.z);
+      assert(near.rightLoad == far.rightLoad && near.balance == far.balance);
+      assert(a.position.y == 0 && a.position.z >= 1.61 && a.position.z <= 5.2);
+      assert(std::abs(a.position.x) <= 3);
+    }
+    assert(std::abs(a.position.x - goal.x) < 1e-6 && std::abs(a.position.z - goal.z) < 1e-6);
+  }
+}
+
+void retarget() {
+  const Vec3 goal{.35, 0, 3.7};
+  for (int runUp : {0, 40}) {
+    PlayerState p = athlete();
+    Motion m{};
+    for (int i = 0; i < runUp; ++i) step(m, p, 0, {1});
+    const double dx = goal.x - p.position.x;
+    const double dz = goal.z - p.position.z;
+    double over = 0, deviation = 0;
+    int settling = 0;
+    for (int i = 0; i < Hz * 2; ++i) {
+      InputCommand shot{};
+      shot.spin = -.6;
+      const auto input = track(m, p, 0, goal, shot);
+      assert(input.spin == shot.spin && std::hypot(input.moveX, input.moveZ) <= 1.000001);
+      step(m, p, 0, input);
+      const double x = p.position.x - goal.x, z = p.position.z - goal.z;
+      over = std::max(over, x);
+      deviation = std::max(deviation, std::abs(x * dz - z * dx) / std::hypot(dx, dz));
+      if (std::hypot(x, z) > .005 || std::hypot(m.velocity.x, m.velocity.z) > .05)
+        settling = i + 1;
+    }
+    assert(settling <= 216 && over < .005 && deviation < (runUp ? .18 : 1e-9));
+    std::printf("run-up %d, deviation %.6fm, overshoot %.6fm, settle %d ticks\n",
+                runUp, deviation, over, settling);
+  }
+}
+
+void aroundTable() {
+  Motion m{};
+  PlayerState p = athlete();
+  for (Vec3 goal : {Vec3{1.2, 0, .84}, Vec3{-.5, 0, 2}, Vec3{-1.1, 0, .65},
+                    Vec3{1.1, 0, .65}, Vec3{0, 0, 2}}) {
+    int arrival = 0;
+    for (int i = 1; i <= 540; ++i) {
+      step(m, p, 0, track(m, p, 0, goal));
+      assert(std::hypot(m.acceleration.x, m.acceleration.z) <= 14.000001);
+      assert(p.position.z >= 1.61 || std::abs(p.position.x) >= 1.0025);
+      if (std::hypot(p.position.x - goal.x, p.position.z - goal.z) > .005)
+        arrival = i;
+    }
+    assert(arrival < 480);
+    if (goal.z < 1.37) {
+      const Vec3 low{std::copysign(.72, goal.x), .7, goal.z};
+      assert(reach(m, p, 0, low).obstructed);
+    }
+    std::printf("corner %.2f %.2f, settle %d ticks\n", goal.x, goal.z, arrival);
+  }
+}
+
+void cornerPrecision() {
+  for (double sign : {-1., 1.}) {
+    for (double z : {.58, .95, 1.54}) {
+      Motion motion{};
+      auto p = athlete(1.61);
+      p.position.x = sign * 1.005;
+      const Vec3 goal{sign * 1.0025, 0, z};
+      for (int i = 0; i < Hz * 2; ++i)
+        step(motion, p, 0, track(motion, p, 0, goal));
+      assert(std::hypot(p.position.x - goal.x, p.position.z - z) < 1e-6);
+    }
+  }
+}
+
+void boundarySteering() {
+  Motion m{};
+  PlayerState p = athlete();
+  InputCommand input{};
+  unsigned seed = 40;
+  auto axis = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return int(seed >> 29) % 3 - 1;
+  };
+  double peak = 0;
+  for (int i = 0; i < 240000; ++i) {
+    if (i % 113 == 0) {
+      input.moveX = axis();
+      input.moveZ = axis();
+    }
+    step(m, p, 0, input);
+    const double a = std::hypot(m.acceleration.x, m.acceleration.z);
+    peak = std::max(a, peak);
+    assert(a <= 14.000001);
+    assert(std::hypot(m.velocity.x / 4.2, m.velocity.z / (m.velocity.z > 0 ? 2.65 : 3.15))
+           <= 1.000001);
+    assert(p.position.z >= .55 && p.position.z <= 5.2 && std::abs(p.position.x) <= 3);
+    assert(p.position.z >= 1.61 || std::abs(p.position.x) >= 1.0025);
+  }
+  std::printf("240000 ticks, peak acceleration %.6f m/s^2\n", peak);
+}
+
+void analogStability() {
+  for (double axis : {.45, .7, .9}) {
+    Motion m{};
+    PlayerState p = athlete();
+    p.position.x = -1.5;
+    double peak = 0;
+    for (int i = 1; i <= 205; ++i) {
+      const auto previous = m.gait;
+      step(m, p, 0, {axis + ((i % 2) ? .004 : -.004)});
+      if (i > 120) {
+        assert(m.gait == previous && m.gait != Gait::brake);
+        peak = std::max(peak, std::abs(m.acceleration.x));
+      }
+    }
+    assert(peak < .65 && std::abs(m.velocity.x - 4.2 * axis) < .002);
+    step(m, p, 0, {});
+    assert(m.gait == Gait::brake && m.acceleration.x < -13.99);
+    std::printf("analog %.2f peak %.3f m/s^2, release %.3f\n", axis, peak, m.acceleration.x);
+  }
+}
+
+void weightTransfer() {
+  for (double axis : {.45, 1.}) {
+    PlayerState a = athlete(), b = athlete(-2);
+    Motion m{}, mirror{};
+    a.position.x = -1;
+    b.position.x = 1;
+    double lo = 1, hi = 0;
+    int changes = 0;
+    for (int tick = 1; tick <= 170; ++tick) {
+      const auto previous = m.support;
+      step(m, a, 0, {axis});
+      step(mirror, b, 1, {-axis});
+      assert(m.stepPhase >= 0 && m.stepPhase < 1);
+      assert(m.rightLoad == mirror.rightLoad && m.support == mirror.support);
+      if (m.support != previous && previous != Support::both) ++changes;
+      if (tick > 120) {
+        assert(m.gait == (axis < 1 ? Gait::shuffle : Gait::crossover));
+        lo = std::min(lo, m.rightLoad);
+        hi = std::max(hi, m.rightLoad);
+      }
+    }
+    assert(changes >= 2 && hi - lo > .4);
+    std::printf("axis %.2f, load %.3f..%.3f, %d support changes\n", axis, lo, hi, changes);
+  }
+}
+
+void splitFlight() {
+  for (double start : {0., 2.99}) {
+    PlayerState p = athlete();
+    p.position.x = start;
+    Motion m{};
+    int airTicks = 0;
+    double peak = 0;
+    for (int i = 0; i < 36; ++i) {
+      const auto previous = m;
+      InputCommand command{};
+      command.moveX = i < 10 || start > 0 ? 1 : -1;
+      command.swing = i == 17;
+      step(m, p, 0, command, i == 0);
+      assert(p.position.x <= 3 && m.lift >= 0);
+      if (m.airborne) {
+        assert(m.support == Support::flight);
+        ++airTicks;
+        assert(m.velocity.x == previous.velocity.x && m.acceleration.x == 0);
+        assert(m.rightLoad == previous.rightLoad && m.compression == previous.compression);
+        peak = std::max(peak, m.lift);
+      }
+    }
+    if (start == 0) {
+      assert(airTicks == 16 && std::abs(peak - .00545) < 1e-12 && m.velocity.x < 0);
+    } else {
+      assert(airTicks == 0);
+    }
+    std::printf("split x=%.2f, %d airborne ticks, apex %.3fmm\n", start, airTicks, peak * 1000);
+  }
+}
+
+void plantedStroke() {
+  for (bool service : {false, true}) {
+    auto right = athlete(), left = athlete(), far = athlete(-2);
+    right.paddle.x = .31;
+    left.paddle.x = far.paddle.x = -.31;
+    Motion a{}, b{}, other{};
+    const int impact = service ? 95 : 17;
+    double contactLoad = 0, followLoad = 0;
+    for (int t = 0; t <= impact + 105; ++t) {
+      InputCommand shot{};
+      shot.power = .9;
+      shot.serve = service && t == 0;
+      shot.swing = !service && t == 0;
+      step(a, right, 0, shot);
+      step(b, left, 0, shot);
+      step(other, far, 1, shot);
+      assert(a.rightLoad == other.rightLoad);
+      assert(std::abs(a.rightLoad + b.rightLoad - 1) < 1e-12);
+      if (t == impact) {
+        contactLoad = a.rightLoad;
+        assert(a.strokeTicks == 38 && a.compression > .025 && a.rightLoad > .6);
+      }
+      if (t == impact + 15) followLoad = a.rightLoad;
+    }
+    assert(followLoad < .4 && std::abs(a.rightLoad - .5) < .001);
+    assert(a.strokeTicks == 0 && a.strokeLoad == 0 && right.position.x == 0);
+    std::printf("stroke at %d, right load %.4f to %.4f\n", impact + 1, contactLoad, followLoad);
+  }
+}
+
+void retreatAndPlant() {
+  Motion m{}, other{};
+  PlayerState near = athlete(), far = athlete(-2);
+  near.position.x = -.9;
+  far.position.x = .9;
+  double low = 0, planted = 0;
+  for (int i = 1; i <= 380; ++i) {
+    step(m, near, 0, i <= 145 ? InputCommand{1, .7} : InputCommand{});
+    step(other, far, 1, i <= 145 ? InputCommand{-1, -.7} : InputCommand{});
+    assert(m.stanceWidth == other.stanceWidth && m.compression == other.compression);
+    if (i == 145) {
+      assert(m.gait == Gait::crossover && m.compression > .02 && !m.plantTicks);
+      low = m.compression;
+    }
+    if (i == 210) {
+      assert(m.plantTicks > 0 && m.support == Support::both);
+      assert(m.stanceWidth > .7 && m.rightLoad > .75);
+      planted = m.stanceWidth;
+    }
+  }
+  assert(!m.plantTicks && m.compression < .001 && m.stanceWidth < .571);
+  std::printf("retreat compression %.3fmm, plant %.3fm, recovery %.3fm\n",
+              low * 1000, planted, m.stanceWidth);
+}
+
+void midStepReplay() {
+  PlayerState player = athlete();
+  Motion motion{};
+  for (int i = 0; i < 18; ++i) step(motion, player, 0, {.1}, i == 0);
+  assert(motion.airborne);
+  auto replay = motion;
+  auto copy = player;
+  for (int i = 0; i < 480; ++i) {
+    InputCommand input{};
+    input.moveX = i < 225 ? .6 : -.92;
+    input.moveZ = i % 101 < 60 ? .4 : -.5;
+    input.swing = i == 7 || i == 350;
+    step(motion, player, 0, input);
+    // Interleave another world to detect accidental static controller state.
+    PlayerState other = athlete(-2);
+    Motion spare{};
+    step(spare, other, 1, {-1}, true);
+    step(replay, copy, 0, input);
+    assert(player.position.x == copy.position.x && player.position.z == copy.position.z);
+    assert(motion.support == replay.support && motion.gait == replay.gait);
+    assert(motion.balance == replay.balance && motion.rightLoad == replay.rightLoad);
+    assert(motion.stepPhase == replay.stepPhase && motion.lift == replay.lift);
+  }
+}
+
+void forecastTiming() {
+  Motion m{};
+  PlayerState p = athlete();
+  constexpr Vec3 stance{1.75, 0, 2};
+  std::array<Vec3, Hz + 1> targets{};
+  targets.fill({1.8, 1.05, 1.5});
+  const auto wide = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(wide.first == 108 && wide.last == Hz);
+  assert(forecast(m, p, 0, stance, targets.data(), wide.first).first == -1);
+  assert(forecast(m, p, 0, stance, nullptr, 1).first == -1);
+  targets.fill({.1, 1.05, 1.5});
+  const auto near = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(near.first == 0 && near.last == 99);
+  assert(p.position.x == 0 && m.velocity.x == 0);
+  for (int i = 0; i < 80; ++i) step(m, p, 0, {1});
+  assert(forecast(m, p, 0, stance, targets.data(), targets.size()).last == 19);
+  // A trajectory with a one-tick gap must yield two distinct opportunities.
+  targets[8].y = 3;
+  assert(forecast(m, p, 0, stance, targets.data(), targets.size()).last == 7);
+  // Validate moving-target prediction from halfway through a split step
+  // against a complete independent tick run on the same inputs.
+  m = {};
+  p = athlete();
+  for (int i = 0; i < 18; ++i) step(m, p, 0, {}, i == 0);
+  for (int i = 0; i <= Hz; ++i) targets[i] = {1.45, 1.1, .4 + .01 * i};
+  const auto crossing = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(crossing.first > 0 && crossing.last < Hz);
+  for (int i = 0; i <= Hz; ++i) {
+    if (i > 0) step(m, p, 0, track(m, p, 0, stance));
+    assert(reach(m, p, 0, targets[i]).reachable == (i >= crossing.first && i <= crossing.last));
+  }
+  std::printf("reach ticks wide %d..%d, near %d..%d, moving %d..%d\n",
+              wide.first, wide.last, near.first, near.last, crossing.first, crossing.last);
+}
+
+void reachGrid() {
+  const Motion m{};
+  const auto p = athlete(1.61);
+  int samples = 0, blocked = 0;
+  for (int i = -10; i <= 10; ++i) {
+    for (int j = 2; j <= 20; ++j) {
+      for (int k = 5; k <= 20; ++k) {
+        const Vec3 v{i * .1, j * .1, k * .1};
+        const auto r = reach(m, p, 0, v);
+        const auto far = reach(m, athlete(-1.61), 1, {-v.x, v.y, -v.z});
+        assert(r.reachable == far.reachable && r.obstructed == far.obstructed);
+        assert(r.closest.x == -far.closest.x && r.closest.z == -far.closest.z);
+        assert(r.closest.y >= .76 || std::abs(r.closest.x) >= .7625 || r.closest.z >= 1.37);
+        assert(reach(m, p, 0, r.closest).reachable);
+        if (r.obstructed) ++blocked;
+        ++samples;
+      }
+    }
+  }
+  assert(reach(m, p, 0, {0, .76, 1}).reachable);
+  assert(reach(m, p, 0, {0, .6, 1.38}).reachable);
+  assert(reach(m, p, 0, {0, .6, 1.36}).obstructed);
+  auto wide = p;
+  wide.position.x = .9;
+  assert(reach(m, wide, 0, {.85, .6, 1.2}).reachable);
+  assert(reach(m, wide, 0, {.55, .6, 1.2}).obstructed);
+  std::printf("reach grid %d mirrored pairs, %d clipped per side\n", samples, blocked);
+}
+
+void cuesAndReach() {
+  PlayerState p = athlete();
+  Motion m{};
+  for (int i = 0; i < 36; ++i) {
+    step(m, p, 0, {}, i == 0);
+    assert(m.gait == Gait::split);
+  }
+  step(m, p, 0, {});
+  assert(m.gait == Gait::ready);
+  InputCommand hit{};
+  hit.swing = true;
+  hit.moveZ = std::numeric_limits<double>::quiet_NaN();
+  step(m, p, 0, hit, true);
+  assert(m.strokeTicks && !m.splitTicks && p.position.z == 2);
+  assert(reach(m, p, 0, {.4, 1, 1.5}).reachable);
+  const auto wide = reach(m, p, 0, {2, 1, 1.5});
+  assert(!wide.reachable && wide.closest.x < 1);
+  assert(std::abs(reach(m, p, 0, wide.closest).effort - 1) < 1e-12);
+  assert(!reach(m, p, 0, {0, 1, 2.7}).reachable);
+}
+} // namespace
+
+int main() {
+  sprint();
+  targets();
+  retarget();
+  aroundTable();
+  cornerPrecision();
+  boundarySteering();
+  analogStability();
+  weightTransfer();
+  splitFlight();
+  plantedStroke();
+  retreatAndPlant();
+  midStepReplay();
+  forecastTiming();
+  reachGrid();
+  cuesAndReach();
+}

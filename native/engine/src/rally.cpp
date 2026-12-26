@@ -86,13 +86,28 @@ void returns(Components& c, Snapshot& s) {
         auto& player = s.players[side];
         const double sign = side ? -1 : 1;
         if (!stroke.age && c.command[side].swing && !c.toss) {
-            auto prediction = s.ball;
-            for (int i = 0; i < impact; ++i)
-                if (ball::advance(prediction).exhausted) break;
             stroke.age = 1;
             stroke.command = c.command[side];
-            stroke.target = prediction.position;
-            stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
+            // A late or speculative swing is still visible, but never
+            // remap a departing ball onto the striker's own half. This
+            // previously carried remote floor height into the wrist IK.
+            const auto root = player.position;
+            stroke.target = {root.x + sign*.26, 1, root.z - sign*.35};
+            if (sign * s.ball.velocity.z > 0) {
+                auto prediction = s.ball;
+                bool complete = true;
+                for (int i = 0; i < impact; ++i) {
+                    if (ball::advance(prediction).exhausted) {
+                        complete = false;
+                        break;
+                    }
+                }
+                if (complete && sign * prediction.position.z > 0 &&
+                    sign * prediction.velocity.z > 0) {
+                    stroke.target = prediction.position;
+                    stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
+                }
+            }
         }
         const auto root = player.position;
         Vec3 target{root.x + sign*.31, 1, root.z - sign*.35};
