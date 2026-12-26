@@ -47,7 +47,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     keyboard.cancel();
     pad.cancel();
     touch?.cancel();
-    player.cancel();
+    player.resume(win.performance.now());
   }
   function refresh() {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;

@@ -25,7 +25,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (interactive(event)) cancel();
   }
   function onKey(event: KeyboardEvent) {
-    if (!enabled || !Object.hasOwn(keys, event.code)) return;
+    if (!enabled || !input.accepts(event.timeStamp) || !Object.hasOwn(keys, event.code)) return;
     const action = keys[event.code];
     if (!action) return;
     const down = event.type === 'keydown';

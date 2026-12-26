@@ -107,6 +107,16 @@ export class PlayerInput {
   metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
 
   private active: Stroke | null = null;
+  private resumedAt = -Infinity;
+  /** Events queued while a modal had focus cannot initiate play on its dismissal. */
+  resume(time: number) {
+    this.cancel();
+    this.resumedAt = time;
+  }
+
+  accepts(time: number) {
+    return Number.isFinite(time) && time >= this.resumedAt;
+  }
   private pending: (Strike & { expires: number }) | null = null;
   private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
   private axes: (Target & { move: Stick }) | null = null;
@@ -138,7 +148,7 @@ export class PlayerInput {
 
   /** IDs identify physical buttons, so multiple bindings can share one action. */
   button(source: Source, id: string, action: Action, down: boolean, time: number, received = time) {
-    if (!Number.isFinite(time)) return;
+    if (!this.accepts(time)) return;
     this.axes = null;
     const keys = this.devices[source].keys;
     if (down) {

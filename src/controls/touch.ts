@@ -53,7 +53,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     aimPad.setAttribute('role', 'img');
     aimPad.setAttribute('aria-label', 'Tap to set placement');
     aimPad.onpointerdown = e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       const rect = aimPad.getBoundingClientRect();
       aim = { x: 2 * (e.clientX - rect.left) / rect.width - 1,
@@ -77,7 +77,11 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
     icon.append(glyph);
     button.prepend(icon);
-    button.onclick = () => { trim = value; sync(); };
+    button.onclick = e => {
+      if (!input.accepts(e.timeStamp)) return;
+      trim = value;
+      sync();
+    };
     spinButtons.push(button);
     spin.append(button);
   }
@@ -154,7 +158,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   panel.onpointermove = position;
   panel.oncontextmenu = e => e.preventDefault();
   movePad.onpointerdown = e => {
-    if (moving !== null || e.button !== 0) return;
+    if (moving !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
     e.preventDefault();
     movePad.setPointerCapture(e.pointerId);
     moving = e.pointerId;
@@ -169,7 +173,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.type = 'button';
     button.textContent = labels[shot];
     button.onpointerdown = e => {
-      if (pressing !== null || e.button !== 0) return;
+      if (pressing !== null || e.button !== 0 || !input.accepts(e.timeStamp)) return;
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;

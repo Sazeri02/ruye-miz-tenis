@@ -42,7 +42,8 @@ with sync_playwright() as pw:
             callback(t)
           })
         """)
-    p.goto("http://127.0.0.1:4199/")
+    port = int(getenv("CONTROLS_PORT", "4199"))
+    p.goto(f"http://127.0.0.1:{port}/")
     p.wait_for_function("window.calls?.length > 8")
 
     def advance():
@@ -54,6 +55,8 @@ with sync_playwright() as pw:
     advance()
     moved = p.evaluate("calls.at(-1).x")
     assert moved > 0
+    p.evaluate("""window.edges=['keydown','keyup'].map(type =>
+      new KeyboardEvent(type,{ key:' ', code:'Space', bubbles:true }))""")
     p.keyboard.press("Escape")
     p.locator("dialog[open]").wait_for()
     # Older hosts continue stepping under the menu. Newer hosts pause simulation.
@@ -73,7 +76,9 @@ with sync_playwright() as pw:
     else:
         assert p.evaluate("calls.slice(start).every(c => c.args.every(n => n === 0))")
     p.keyboard.press("Escape")
+    p.evaluate("() => { for (const e of edges) document.body.dispatchEvent(e) }")
     advance()
+    assert p.evaluate("calls.every(c => !c.args[7])"), "a pre-menu release started play"
     p.evaluate("window.start=calls.length")
     p.keyboard.down("ArrowRight")
     p.keyboard.down("q")

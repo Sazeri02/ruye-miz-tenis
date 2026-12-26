@@ -158,3 +158,14 @@ it('bounds dispatch allowance and never applies it to rally shots or strict mode
     expect(p.sample(10 + queued).strike).toBeNull();
   }
 });
+
+it('drops pre-resume events even inside the queue allowance and accepts the next fresh pair', () => {
+  const p = new PlayerInput({ serveBufferMs: 400 });
+  p.resume(550);
+  p.button('keyboard', 'Space', 'serve', true, 50, 600);
+  p.button('keyboard', 'Space', 'serve', false, 60, 601);
+  expect(p.sample(602).strike).toBeNull();
+  p.button('keyboard', 'Space', 'serve', true, 610, 620);
+  p.button('keyboard', 'Space', 'serve', false, 645, 655);
+  expect(p.sample(660).strike?.shot).toBe('serve');
+});
