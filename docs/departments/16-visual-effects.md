@@ -251,3 +251,7 @@ Replayed the seed-zero WASM rally through the broadcast selector, arena, court l
 ## Cycle 5 · Sub-tick detail
 
 Through the native review adapter the ball moved 33.50 mm along Z between ticks 314 and 315. A controlled three-droplet fixture stayed stationary through eight subframes and jumped 5.894 mm along X at tick 315. Accept the optional source timestamp only within the selected native tick. The same eight substeps now cover 0.737 mm each with the same final transform. Inspected the 640×360 contact frame, where the millimetre-scale drops remain barely perceptible. This measures transforms on an opt-in test emission, not detection of sweat from native strikes. Twenty-four tests and TypeScript passed. Next check repeats, discontinuities and resume through a durable native review test.
+
+## Cycle 6 · Frozen emissions
+
+Holding the native contact frame for nine presentations increased instance matrix version every frame even though no particle moved. Reuse the sample until source time changes or a new emission arrives. Nine version increments became one. All eighteen before and after captures matched byte for byte. Inspected the held angle. Twenty-five tests and TypeScript passed, including a 120-frame hold, a second emission at the same tick, expiry and a backwards seek. Next turn the native point sequence into a repeatable browser check.

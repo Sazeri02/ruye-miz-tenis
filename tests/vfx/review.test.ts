@@ -58,3 +58,27 @@ it('samples droplets between ticks in sync with broadcast interpolation', () => 
   director.dispose();
   fx.dispose!();
 });
+
+it('reuses held world transforms until another event reaches the same tick', () => {
+  const { fx, scene, render, position, velocity } = fixture();
+  const mesh = scene.getObjectByName('vfx.sweat') as InstancedMesh;
+  const event = { kind: 'sweat' as const, origin: position, velocity, strength: .8, seed: 29 };
+  fx.replay(0);
+  fx.emit(event, 12);
+  render(12);
+  const version = mesh.instanceMatrix.version;
+  for (let i = 0; i < 120; ++i) render(12);
+  expect(mesh.instanceMatrix.version).toBe(version);
+  fx.emit(event, 12);
+  render(12);
+  expect(mesh.instanceMatrix.version).toBe(version + 1);
+  expect(mesh.count).toBe(6);
+  render(200);
+  expect(mesh.visible).toBe(false);
+  render(12);
+  expect(mesh.count).toBe(6);
+  fx.reset();
+  render(12);
+  expect(mesh.visible).toBe(false);
+  fx.dispose!();
+});
