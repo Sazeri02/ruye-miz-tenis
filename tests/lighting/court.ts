@@ -17,7 +17,7 @@ const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
 camera.position.set(1.2, 3.55, 7.6)
 camera.lookAt(0, 0.73, 0)
 const mode = new URLSearchParams(location.search).get('view')
-if (mode === 'wide') {
+if (mode === 'wide' || mode === 'penumbra') {
   // Broadside test framing approximates the reviewed 31–32% table width.
   camera.position.set(10.2, 3.45, 0)
   camera.lookAt(0, 1.18, 0)
@@ -244,4 +244,18 @@ if (mode === 'stream') {
   })
   context.bufferSubData = upload
   canvas.dataset.frames = JSON.stringify(frames)
+}
+if (mode === 'penumbra') {
+  // Read a vertical cut through the near cast edge, away from legs and net.
+  const rgb = new Uint8Array(4 * 32 * 48)
+  gl.readPixels(440, 540 - 450, 32, 48, gl.RGBA, gl.UNSIGNED_BYTE, rgb)
+  const values = Array.from({ length: 48 }, (_, row) => {
+    let total = 0
+    for (let column = 0; column < 32; column++) {
+      const i = ((47 - row) * 32 + column) * 4
+      total += 0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2]
+    }
+    return Math.round(total / 32 * 10) / 10
+  })
+  canvas.dataset.cut = JSON.stringify(values)
 }

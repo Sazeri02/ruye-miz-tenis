@@ -49,6 +49,13 @@ try {
       assert(frames[0].textures > frames[1].textures)
       assert.deepEqual(frames.slice(0, 2), frames.slice(2))
     }
+    if (data.cut) {
+      const cut = JSON.parse(data.cut)
+      const peak = Math.max(...cut.slice(1).map((value, index) => value - cut[index]))
+      assert(peak < 5.6)
+      assert(cut.at(-1) - cut[0] > 17)
+      console.log('edge', peak, cut[0], cut.at(-1))
+    }
     if (data.torso) {
       const [first, clear, last] = JSON.parse(data.torso)
       assert.deepEqual(first, last)
@@ -99,6 +106,7 @@ try {
     const { ball, table } = await sample(960, 'play&render=' + profile)
     assert(luma(ball) > luma(table) + 65)
   }
+  for (const tier of ['medium', 'high']) await sample(960, 'penumbra&court=cool&render=' + tier)
   await sample(640, 'torso')
   await sample(960, 'stream')
   await sample(960, 'switch')

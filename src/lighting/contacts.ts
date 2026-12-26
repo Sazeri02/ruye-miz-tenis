@@ -148,7 +148,7 @@ export function contactShadows(parent: Group) {
       hasMap = mapped
       previous[0] = NaN
       geometry.setDrawRange(0, (mapped ? 9 : 13) * 6)
-      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.125 : -0.29)
+      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.155 : -0.29)
       upload(profile)
     },
     frame(state: Snapshot) {

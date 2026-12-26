@@ -49,7 +49,9 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   key.shadow.camera.far = 18
   key.shadow.bias = -0.00012
   key.shadow.normalBias = 0.003
-  key.shadow.intensity = 0.68
+  // Keep the broad floor component in the contact pass. A concentrated
+  // depth silhouette alone gives the banks a hard point-source edge.
+  key.shadow.intensity = 0.56
   const sky = new HemisphereLight()
   rig.add(key, key.target, fill, fill.target, sky)
   scene.add(rig)
@@ -85,7 +87,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     key.shadow.map = null
     const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
     key.shadow.mapSize.set(size, size)
-    key.shadow.radius = 1.45 * size / 1024
+    key.shadow.radius = 2.1 * size / 1024
     renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
     contacts.setMapped(key.castShadow)
 
