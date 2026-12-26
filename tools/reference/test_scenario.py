@@ -53,6 +53,24 @@ class ScenarioTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "inclusive"):
             audit(data)
 
+    def test_broadside(self):
+        import subprocess
+        from pathlib import Path
+
+        out = json.loads(
+            subprocess.check_output(["node", Path(__file__).with_name("broadside.mjs")])
+        )
+        self.assertEqual([r["vertical_fov_deg"] for r in out], [15, 22, 30])
+        self.assertGreater(out[0]["position_m"][0] - out[-1]["position_m"][0], 8)
+        for row in out:
+            self.assertAlmostEqual(row["width_fraction"], 0.315)
+            self.assertAlmostEqual(row["center_u"], 0.5)
+            self.assertAlmostEqual(row["top_v"], 0.53)
+            self.assertAlmostEqual(row["bottom_v"], 0.67)
+            self.assertTrue(0.25 <= row["proxy_height_fraction"] <= 0.30)
+            for landmark in ("proxy_head_uv", "proxy_foot_uv"):
+                self.assertTrue(all(0.1 < x < 0.9 for x in row[landmark]))
+
     def test_metadata(self):
         report = json.loads(run_cli("scenario.py"))
         residuals = [row["duration_residual_ms"] for row in report["cadence"]]

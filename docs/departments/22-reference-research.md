@@ -166,3 +166,13 @@ live sample gives three alternating phase envelopes of 0.60–0.76, 0.32–0.52
 and 0.36–0.60 s. We widened the first approximate mark by ±1 frame. Distinct
 retreat, close-table and replay movement notes are in the calibration guide.
 Next, solve a feasible broadcast camera against uncertain screen bounds.
+
+## Observations 05 · Framing ambiguity
+
+The reported broadside bounds leave focal length undetermined. Added an
+analytic camera construction and checked its landmarks with Three.js. Five
+scenario tests pass. Vertical fields of 15°, 22° and 30° each reproduce the
+assumed width 0.315 and vertical range 0.53–0.67. A synthetic 1.6 m reference
+segment spans 26.84–27.99% height. These are projection checks only. Next,
+validate against moving game geometry when available and obtain reviewed ball
+locations before assigning any image-space sample to an actual rally.

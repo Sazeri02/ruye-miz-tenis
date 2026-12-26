@@ -5,6 +5,7 @@
     {"view": "counter_loop", "size": [640, 360], "frames": 1307, "encoded_fps": 29.97, "duration_s": 43.61, "marked_capture_fps": 1500},
     {"view": "impact_montage", "size": [640, 360], "frames": 5398, "encoded_fps": 30, "duration_s": 179.93, "marked_capture_fps": 5000}
   ],
+  "broadside": {"view":"cool", "width_fraction":[0.31,0.32],"top_v":0.53,"bottom_v":0.67,"player_height_fraction":[0.25,0.30]},
   "review_windows": [
     {
       "view": "cool", "mode": "live", "start_s": 2819.00, "end_s": 2822.16, "frames": 80,

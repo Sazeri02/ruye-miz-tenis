@@ -101,3 +101,33 @@ rotation and weight transfer. Playback speed is unknown. Use the pose sequence
 only. A separate close-table sample (1500.20–1501.36 s, 30 frames) shows compact
 reach, small in-and-out steps, forward lean and recovery. Preserve this contrast
 when selecting footwork based on available space.
+
+## Camera and environment checks
+
+At the start of the cool-court window, the broadside tabletop occupies roughly
+31–32% of image width and spans approximately y = 0.53–0.67 from the top.
+Player silhouettes occupy about 25–30% of image height. For 640 × 360 this
+corresponds to a tabletop about 198–205 px wide around rows 191–241, and
+athlete heights around 90–108 px. The table is horizontal and centred. Keep
+the official behind the net visible and preserve both athletes during retreats
+using a small, smooth widening. Allow a compact event graphic above the score
+side at top left. Check all graphics against moving silhouettes.
+
+Run `node tools/reference/broadside.mjs` with project dependencies installed.
+The calculation treats the observed width as the projection of the nearer
+long edge, assumes zero roll and an optical axis perpendicular to that edge
+in plan, and puts the camera at +X looking toward X = 0. World +Z then
+projects to screen left. With a 22° vertical field at 16:9, try camera
+(11.708, 7.029, 0) m looking toward (0, 1.313, 0) m. A synthetic upright
+1.6 m segment at (0, 0, 2.4) projects to 27.45% height. This is a consistency
+check only. In the same simplified model 15° and 30° also fit, at X = 17.06
+and 8.62 m. The screen bounds constrain composition better than lens choice.
+Recheck framing with actual moving rigs, the active viewport and safe margins.
+
+* **Cool court.** Compare bright players and blue tabletop against darker
+  cool-tier seating. Use charcoal matte flooring, restrained floor highlights,
+  soft shadows and a continuous blue strip behind dark perimeter boards.
+* **Warm court.** Compare crisp charcoal surface contours with warm red-orange
+  trim and an angled crossing support. Use a muted teal-gray matte floor, warm
+  seated audience against black stands, thin red aisle accents and a neutral
+  overhead key with subtle contact shadows. Keep graphics original.

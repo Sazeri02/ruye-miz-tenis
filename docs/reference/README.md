@@ -137,3 +137,5 @@ detector misses does this test positive changed components for a narrow transver
 spread and an elongated principal axis. The `streak` center is weighted by positive
 temporal contrast. It can be displaced by overlap and background texture. Multiple
 plausible streaks remain ambiguous. Treat all such results as review prompts.
+
+For coordinator-reported facts and derived studio checks see [calibration observations](calibration.md). The full test suite also needs Node and the project dependencies from `npm ci`.
