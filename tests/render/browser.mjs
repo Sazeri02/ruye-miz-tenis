@@ -25,7 +25,7 @@ try {
     ['high', 640, 360, 'shot=end&still&recover'],
     ['high', 640, 360, 'shot=end&switch'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
-    ['high', 640, 360, 'compare&still'],
+    ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'shot=broadside'],
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto(server.resolvedUrls.local[0] + 'tests/render/?tier=' + tier + '&' + params);
@@ -37,6 +37,12 @@ try {
     assert.deepEqual(report.active, report.calibration);
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);
+    if (params === 'shot=broadside') {
+      const { width, top, bottom, ballDiameterPx } = report.court;
+      assert.ok(width >= .31 && width <= .32);
+      assert.ok(Math.abs(top - .53) < .005 && Math.abs(bottom - .67) < .005);
+      assert.ok(ballDiameterPx > 2.5 && ballDiameterPx < 3);
+    }
     if (recover) {
       const after = JSON.parse(await canvas.getAttribute('data-recovered'));
       assert.equal(after.error, 0);

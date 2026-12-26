@@ -4,7 +4,7 @@ import type { StillId } from './temporal';
 import { Optics } from './optics';
 import { commonSamples, settings, targetBytes, viewport, type RenderOptions } from './settings';
 
-export { framingFov } from './framing';
+export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
 
 export interface RenderModule extends StudioModule {

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { TABLE, type CreateModule } from '../../src/contracts';
-import { createModule, framingFov, type RenderTier } from '../../src/render';
+import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
+import { createModule, framingFov, measureCourt, type RenderTier } from '../../src/render';
+import { broadside } from './broadside';
 import { makeBall, makeCourt } from './court';
 
 const root = document.querySelector('main')!;
@@ -20,13 +21,17 @@ const stack = createModule(ctx, {
 });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
-const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting}/index.ts');
+const isBroadside = query.get('shot') === 'broadside';
+const modules: StudioModule[] = [];
+const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting,characters}/index.ts');
 async function setup() {
   if (query.has('studio')) {
-    for (const name of ['arena', 'lighting']) {
+    const requested = ['arena', 'lighting'];
+    if (isBroadside && siblings['../../src/characters/index.ts']) requested.push('characters');
+    for (const name of requested) {
       const load = siblings['../../src/' + name + '/index.ts'];
       if (!load) throw Error('Integration requires src/' + name);
-      (await load()).createModule(ctx);
+      modules.push((await load()).createModule(ctx));
     }
     return makeBall(scene);
   }
@@ -39,11 +44,24 @@ for (const x of [-1, 1]) for (const z of [-1, 1]) {
   corners.push(new Vector3(.6 * x, 0, z * .96));
 }
 const ball = await setup();
+const player = (z: number) => ({
+  position: { x: 0, y: 0, z }, paddle: { x: .3, y: 1, z }, rotation: { x: 0, y: 0, z: 0, w: 1 },
+});
+const zero = { x: 0, y: 0, z: 0 };
+const pose: Snapshot = {
+  tick: 0, phase: 'ready', score: [0, 0], games: [0, 0], server: 0,
+  players: [player(2.08), player(-2.08)], ball: { position: ball.position, velocity: zero, spin: zero },
+};
 const calibration = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type];
 stack.configure({ resolutionScale: 1 });
 function draw() {
   stack.resize(innerWidth, innerHeight, devicePixelRatio);
-  camera.fov = Math.max(30, framingFov(camera, corners, .055));
+  for (const module of modules) {
+    module.resize?.(innerWidth, innerHeight, devicePixelRatio);
+    module.frame?.(pose, 0, 0);
+  }
+  if (isBroadside) broadside(camera, innerWidth, innerHeight);
+  else camera.fov = Math.max(30, framingFov(camera, corners, .055));
   camera.updateProjectionMatrix();
   if (still) {
     for (let i = 0; i < 8; ++i) stack.present('calibration');
@@ -55,6 +73,7 @@ function draw() {
   }));
   canvas.dataset.report = JSON.stringify({
     ...stack.stats(), ballX: (1 + p.x) * innerWidth / 2, ballY: (1 - p.y) * innerHeight / 2,
+    court: measureCourt(camera, canvas.height, ball.position),
     extent, calibration, active: [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type],
     error: renderer.getContext().getError(),
   });
