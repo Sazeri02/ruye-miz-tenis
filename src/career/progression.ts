@@ -1,3 +1,4 @@
+import { finishPoints, rankFor } from './standings'
 /** The match engine owns points, games and wins. Career consumes completed matches only. */
 export type Hand = 'left' | 'right'
 export type Style = 'attack' | 'control' | 'balanced'
@@ -46,7 +47,19 @@ export interface Result extends MatchResult {
   readonly won: boolean
   readonly points: number
 }
+export interface SeasonRecord {
+  readonly season: number
+  readonly wins: number
+  readonly losses: number
+  readonly titles: number
+  readonly gamesWon: number
+  readonly gamesLost: number
+  readonly points: number
+  readonly closingRank: number
+  readonly finishes: readonly Result[]
+}
 export interface Career {
+  readonly seasons: readonly SeasonRecord[]
   readonly player: Player
   readonly attributes: Attributes
   readonly energy: number
@@ -76,7 +89,7 @@ export function createCareer(profile: Player): Career {
   return {
     player: { name, hand, style }, attributes: { ...starting[style] }, energy: 100,
     season: 1, week: 1, round: 0, sessions: 2, points: [], rank: 100, bestRank: 100,
-    wins: 0, losses: 0, titles: 0, results: [], achievements: []
+    wins: 0, losses: 0, titles: 0, results: [], achievements: [], seasons: []
   }
 }
 
@@ -120,6 +133,19 @@ export function rankingPoints(c: Career): number {
   return c.points.reduce((sum, value) => sum + value, 0)
 }
 
+function closeSeason(state: Career, season: number): SeasonRecord {
+  // A full season has at most eight draws of three matches, all inside the form window.
+  const matches = state.results.filter(r => r.season === season)
+  const finishes = matches.filter(r => !r.won || r.round === 'Final')
+  const wins = matches.filter(r => r.won).length
+  return {
+    season, wins, losses: matches.length - wins, titles: finishes.filter(r => r.won).length,
+    gamesWon: matches.reduce((n, r) => n + r.games[0], 0),
+    gamesLost: matches.reduce((n, r) => n + r.games[1], 0),
+    points: rankingPoints(state), closingRank: state.rank, finishes
+  }
+}
+
 export function recordResult(c: Career, result: MatchResult): Career {
   const match = nextMatch(c)
   check(match && match.id === result.id, 'No matching fixture')
@@ -131,7 +157,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
   const won = home === target
   const title = won && c.round === rounds.length - 1
   const complete = !won || title
-  const points = title ? match.event.points : won ? 0 : Math.floor(match.event.points / (8 >> c.round))
+  const points = complete ? finishPoints(match.event.points, c.round + Number(won)) : 0
   const rival = result.rival
   if (rival !== undefined) check(opponents.some(name => name === rival), 'Unknown rival')
   const entry: Result = {
@@ -142,7 +168,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
   const endSeason = complete && c.week === calendar.length
   const scores = complete ? [...c.points, points].slice(-calendar.length) : c.points
   // Fictional ladder, one rolling season. A perfect season is worth 960 points.
-  const rank = Math.max(1, 100 - Math.floor(scores.reduce((sum, x) => sum + x, 0) / 9))
+  const rank = rankFor(scores.reduce((sum, x) => sum + x, 0))
   let next: Career = {
     ...c, energy: complete ? Math.min(100, c.energy + 18) : Math.max(0, c.energy - 12),
     week: endSeason ? 1 : c.week + Number(complete), season: c.season + Number(endSeason),
@@ -151,6 +177,7 @@ export function recordResult(c: Career, result: MatchResult): Career {
     points: scores, rank, bestRank: Math.min(c.bestRank, rank),
     results: [...c.results, entry].slice(-calendar.length * rounds.length)
   }
+  if (endSeason) next = { ...next, seasons: [...c.seasons, closeSeason(next, c.season)] }
   if (won) next = reward(next, 'first-win')
   if (title) next = reward(next, 'first-title')
   if (title && next.results.slice(-3).every(r => r.games[1] === 0)) next = reward(next, 'clean-sweep')

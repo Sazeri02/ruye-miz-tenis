@@ -111,3 +111,4 @@ export function createModule(ctx: StudioContext, storage: SaveStorage | undefine
     dispose() { active = null }
   }
 }
+export * from './planner'

@@ -32,3 +32,9 @@ Cycle 2 commit `f1c789d7b8c558f05f843d978b783142c46955fd`. Autosave replayed bot
 Cycle 3 commit `10e0c635b2de2f71b3e9c979be10f21b5c7d67b6`. A Chromium test reached a dead end after both slots were damaged. `career.backup()` now exports even an offline session, and `career.recover(encoded)` restores only into an empty or damaged slot after replay validation and conflict checking. A damaged sibling is replaced on the next action. Already occupied careers stay intact.
 
 `npm test` passed 12/12 and `npm run build` passed. With Playwright available, run `npm run dev` then `node tests/career/browser.cjs` (optional VITE_PORT and CHROMIUM_PATH). In an isolated Chromium context the script loaded the Vite entry, imported the career module, sent a scripted 3–2 result, damaged both test slots, restored the backup, and verified the full state after three reloads. No actual match was simulated by the baseline banner. Next, expose preparation tradeoffs and persistent season records to the UI.
+
+## Cycle 5 · Planning and season history
+
+Cycle 4 commit `cc4b8b842cdaafaff82f391e3481121dd7a6acea`. The form window discarded a season after 24 subsequent matches and provided no way to compare fatigue before training. `state.seasons` now archives all eight finishes, rank, points, match and game records per season. `trainingPlans(state)` previews legal sequences and both permanent and effective attributes. `rankingForecast(state)` lists reachable finishes, payouts and expiring points. Both are read-only projections.
+
+`npm test` passed 15/15 including all 25 opening training orders and 96 finish forecasts across three seasons. Build, Chromium recovery and all 32 compatibility draws against department 20 commit `b1277661dcaf16102875b9245dc416e09c7e6dc1` passed. Next, test the actual native scoring stream end to end. The shared app still needs career navigation and fixture launch wiring.
