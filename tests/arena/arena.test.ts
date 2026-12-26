@@ -684,6 +684,32 @@ describe('tournament venue', () => {
     expect(separated).toBeGreaterThan(arms.count / 8)
     arena.dispose!()
   })
+  it.each([640, 1280])(
+    'keeps both applause wrists aligned at the compact gallery cuffs at %i',
+    (width) => {
+      const { batch, arena } = mount(width)
+      const hands = batch('fabric-forearm'),
+        m = new Matrix4()
+      const wrist = (i: number) => {
+        hands.getMatrixAt(i, m)
+        return new Vector3(0, 0.5, 0).applyMatrix4(m)
+      }
+      const rest = Array.from({ length: hands.count }, (_, i) => wrist(i))
+      const state = { score: [0, 1], tick: 324, phase: 'point' } as Snapshot
+      arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+      arena.frame!(state, 1 / 60, 0)
+      let count = 0
+      for (let i = 0; i < hands.count; i += 2) {
+        if (wrist(i).distanceTo(rest[i]!) < 0.000001) continue
+        expect(rest[i]!.distanceTo(rest[i + 1]!)).toBeCloseTo(0.054, 5)
+        expect(Math.abs(rest[i]!.y - rest[i + 1]!.y)).toBeLessThan(0.006)
+        count++
+      }
+      expect(count).toBeGreaterThan(150)
+      arena.dispose!()
+    },
+  )
+
   it('builds one continuous gallery shirt panel above each seated lap', () => {
     const { batch, arena } = mount(640)
     const geometry = batch('wardrobe-jacket').geometry

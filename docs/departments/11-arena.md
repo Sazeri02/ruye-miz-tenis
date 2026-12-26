@@ -551,3 +551,7 @@ In #uniform, dark interruptions below luma 55 in the 9×403 central strip at (60
 ## Geometry 01 · Channel returns
 
 The mounted lettering submitted full end caps embedded in opaque panels. Retained the front faces and complete metal returns, removing 1,122 hidden triangles across the blue venue (249,497 to 248,375). Typecheck and 49 arena tests passed. Browser comparisons of the graphite word, board and badge showed zero changed pixels per 1280 × 720 image. Six camera cuts matched the uncropped render, and the broadcast fixture fell from 61,453 to 60,859 triangles in 47 calls. Inspected the game at 1280 × 720 and 640 × 360. Next check which spectator surfaces can use the recovered budget.
+
+## Geometry 02 · Applause alignment
+
+Compact applause wrists ended 25 to 74 mm apart with 22 mm maximum vertical mismatch because each arm clamped its reach separately. Projected each target onto the elbow bisector and solved a common radial distance. All 249 compact and 168 rear desktop pairs sampled at tick 324 now rest 54 mm apart, within 4 mm vertically to nearest millimetre. Forearms remain 226 to 326 mm long in this group. Typecheck, 51 tests, and all six compact camera comparisons passed. Inspected the 640 game and gallery applause. The triangular hands still pinch to tips and need a contact surface.

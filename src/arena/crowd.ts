@@ -301,6 +301,20 @@ const clothes = [
   0x68604b, 0x28323f,
 ]
 
+// The closed pose must be reachable from both cuffs at once. Project the
+// desired contact onto the perpendicular bisector of the elbows, then use
+// the common in-plane distance to enforce the forearm length limits.
+function clapCentre(left: Vector3, right: Vector3, target: Vector3) {
+  const mid = left.clone().lerp(right, 0.5)
+  const axis = right.clone().sub(left)
+  const span = axis.length() * 0.5 - 0.027
+  axis.normalize()
+  const radial = target.sub(mid).projectOnPlane(axis)
+  const distance = (length: number) => Math.sqrt(Math.max(0, length * length - span * span))
+  radial.clampLength(distance(0.226), distance(0.334))
+  return { centre: mid.add(radial), axis }
+}
+
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
@@ -389,18 +403,29 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           gaze.push(actor)
           scalps[actor] = scalp
         }
+        const angle = Math.cos(2 * x + side + row)
+        const toSeat = new Euler(...rotation)
+        const scale = new Vector3(...size),
+          origin = new Vector3(...centre)
+        const joint = (s: number) =>
+          new Vector3(...cuff(s)).multiply(scale).applyEuler(toSeat).add(origin)
+        const left = joint(-1),
+          right = joint(1)
+        const meeting = together
+          ? clapCentre(
+              left,
+              right,
+              new Vector3(x, shoulder - 0.167 + 0.038 * angle, z + 0.235 + 0.028 * angle),
+            )
+          : undefined
         for (const s of [-1, 1]) {
-          const angle = Math.cos(2 * x + side + row)
-          const elbow = new Vector3(...cuff(s))
-            .multiply(new Vector3(...size))
-            .applyEuler(new Euler(...rotation))
-            .add(new Vector3(...centre))
+          const elbow = s < 0 ? left : right
           // Some viewers fold their arms or rest one wrist on the other thigh.
           // Keep both palms together for the spectators that applaud.
           const folded = !together && actor % 5 === 1
           const offset = !together && !folded && actor % 3 === 1 && s === (actor % 2 ? -1 : 1)
-          const wrist = together
-            ? new Vector3(x + s * 0.027, shoulder - 0.167 + 0.038 * angle, z + 0.235 + 0.028 * angle)
+          const wrist = meeting
+            ? meeting.centre.clone().addScaledVector(meeting.axis, s * 0.027)
             : folded
               ? new Vector3(x - s * 0.062, shoulder - 0.2 + s * 0.051, z + 0.196 + lean * 0.38)
               : new Vector3(
