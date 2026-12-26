@@ -82,12 +82,34 @@ export type TourSlot =
   | { status: 'empty' | 'unavailable' | 'invalid' }
   | { status: 'loaded', tour: Tour }
 
-/** Inject Storage so private browsing, denied access and quotas can be handled by the host. */
+/** Compare canonical transcripts without trusting the current state of a previously saved object. */
+function extendsHistory(before: string, after: string): boolean {
+  const { events: previous, ...oldHeader } = JSON.parse(before)
+  const { events: current, ...newHeader } = JSON.parse(after)
+  if (JSON.stringify(oldHeader) !== JSON.stringify(newHeader) || previous.length > current.length) return false
+  return previous.every((results: Result[], i: number) =>
+    JSON.stringify(results) === JSON.stringify(current[i].slice(0, results.length)))
+}
+
+/** Read before writing. A normal save may only extend the last accepted history. */
 export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
   let previous: string | null | undefined
+  let canonical: string | undefined
+
+  function commit(tour: Tour, replace: boolean): 'saved' | 'conflict' | 'unavailable' {
+    try {
+      if (storage.getItem(key) !== previous || previous === undefined) return 'conflict'
+      const data = tour.save()
+      if (!replace && canonical && data !== canonical && !extendsHistory(canonical, data)) return 'conflict'
+      if (previous !== data) storage.setItem(key, data)
+      previous = canonical = data
+      return 'saved'
+    } catch { return 'unavailable' }
+  }
+
   return {
     read(): TourSlot {
-      previous = undefined
+      previous = canonical = undefined
       let raw: string | null
       try { raw = storage.getItem(key) } catch { return { status: 'unavailable' } }
       if (raw === null) {
@@ -97,17 +119,12 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
       try {
         const tour = Tour.load(raw)
         previous = raw
+        canonical = tour.save()
         return { status: 'loaded', tour }
       } catch { return { status: 'invalid' } }
     },
-    write(tour: Tour): 'saved' | 'conflict' | 'unavailable' {
-      try {
-        if (storage.getItem(key) !== previous) return 'conflict'
-        const data = tour.save()
-        storage.setItem(key, data)
-        previous = data
-        return 'saved'
-      } catch { return 'unavailable' }
-    },
+    write(tour: Tour) { return commit(tour, false) },
+    /** Explicit new season or recovery. Still rejects unseen, invalid or externally changed saves. */
+    replace(tour: Tour) { return commit(tour, true) },
   }
 }

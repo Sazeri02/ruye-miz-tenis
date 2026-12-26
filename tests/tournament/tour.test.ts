@@ -109,3 +109,33 @@ test('a fixed-length native host can complete a circuit without changing the def
   expect(() => Tour.load(JSON.stringify(invalid))).toThrow('length')
   expect(() => new Tour('p1', field(2), 8_000_000_000_000_000)).toThrow('start time')
 })
+
+test('one slot cannot silently rewind, fork a score or replace a player after saving', () => {
+  let raw: string | null = null
+  let writes = 0
+  const storage = {
+    getItem() { return raw },
+    setItem(_key: string, value: string) { raw = value; writes++ },
+  }
+  const slot = tourSlot(storage)
+  const original = new Tour('p1', field(4), spec.startsAt)
+  const stale = Tour.load(original.save())
+  expect(slot.replace(original)).toBe('conflict')
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(original)).toBe('saved')
+  original.current.record(result(original.current.next[0]))
+  expect(slot.write(original)).toBe('saved')
+  expect(slot.write(stale)).toBe('conflict')
+  stale.current.record(result(stale.current.next[0], 3, 1))
+  expect(slot.write(stale)).toBe('conflict')
+  expect(raw).toBe(original.save())
+  expect(slot.write(Tour.load(original.save()))).toBe('saved')
+  expect(writes).toBe(2)
+  const replacement = new Tour('p2', field(4), spec.startsAt)
+  expect(slot.write(replacement)).toBe('conflict')
+  expect(slot.replace(replacement)).toBe('saved')
+  raw = '{'
+  expect(slot.replace(original)).toBe('conflict')
+  expect(slot.read().status).toBe('invalid')
+  expect(slot.replace(original)).toBe('conflict')
+})
