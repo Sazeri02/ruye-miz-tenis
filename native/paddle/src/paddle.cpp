@@ -140,6 +140,47 @@ struct Sweep {
     }
 };
 
+// In the optional free-blade model K maps a unit impulse to the change
+// of relative contact velocity. K is symmetric positive definite. Its
+// three columns include translational and rotational terms of both bodies.
+struct Recoil {
+    Vec impulse, deltaVelocity, deltaOmega;
+};
+
+Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
+                 double restitution, double friction, double grip) {
+    const auto& b = path.blade;
+    const double m = b.effectiveMass;
+    const double a = b.halfWidth, h = b.halfHeight, d = b.halfDepth;
+    const Vec moment{m*(h*h/4+d*d/3),m*(a*a/4+d*d/3),m*(a*a+h*h)/4};
+    const Basis frame{rotate(path.axes.x,b.omega,hit.t),rotate(path.axes.y,b.omega,hit.t),
+                      rotate(path.axes.z,b.omega,hit.t)};
+    const Vec n = hit.normal;
+    auto spin = [&](Vec impulse) {
+        const Vec t = frame.local(cross(arm,impulse));
+        return frame.world({t.x/moment.x,t.y/moment.y,t.z/moment.z});
+    };
+    auto response = [&](Vec j) {
+        const Vec tangent = j-n*dot(j,n);
+        return j*(1/mass+1/m)+tangent*(1.5/mass)+cross(spin(j),arm);
+    };
+    const Vec x = response({1,0,0}), y = response({0,1,0}), z = response({0,0,1});
+    const double det = dot(x,cross(y,z));
+    const Vec stop = Vec{dot(rel,cross(y,z)),dot(rel,cross(z,x)),dot(rel,cross(x,y))}*(-1/det);
+    const Vec compression = n*(-dot(rel,n)/dot(n,response(n)));
+
+    // stop and compression both remove the closing normal velocity. Their
+    // difference adds tangential braking without altering normal restitution.
+    // Scaling this correction in [0,1] cannot increase total kinetic energy.
+    const Vec brake = (stop-compression)*grip;
+    const Vec bounce = compression*(1+restitution);
+    const double normalBrake = dot(n,brake);
+    const double demand = norm(brake-n*normalBrake)-friction*normalBrake;
+    const double cap = friction*dot(n,bounce);
+    const Vec j = bounce+brake*(demand>cap ? cap/demand : 1);
+    return {j,j*(-1/m),spin(j)*(-1)};
+}
+
 inline Contact resolve(const Sweep& path, Sample hit) {
     const Blade& blade = path.blade;
     BallState ball = path.ball;
@@ -168,24 +209,34 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const Rubber material{blend(blade.rim.restitution,rubber.restitution),
                           blend(blade.rim.friction,rubber.friction),
                           blend(blade.rim.grip,rubber.grip)};
-    // A prescribed rigid surface has infinite effective mass. For the ball's
-    // thin shell, I = 2mr²/3, so a tangential impulse sees inverse mass 2.5/m.
-    const double jn = -(1+std::clamp(material.restitution,0.0,1.0))*mass*vn;
-    const double jt = std::min(std::max(0.0,material.friction)*jn,
-        std::clamp(material.grip,0.0,1.0)*mass*slipSpeed/2.5);
-    const Vec impulse = n*jn - slip*(slipSpeed>0 ? jt/slipSpeed : 0);
+    const double e = std::clamp(material.restitution,0.0,1.0);
+    const double mu = std::max(0.0,material.friction);
+    const double grip = std::clamp(material.grip,0.0,1.0);
+    Recoil response{};
+    if (blade.effectiveMass>0) {
+        response = freeBlade(path,hit,arm,rel,e,mu,grip);
+    } else {
+        // For a prescribed surface and thin shell I = 2mr²/3 the
+        // tangential inverse mass is 2.5/m.
+        const double jn = -(1+e)*mass*vn;
+        const double jt = std::min(mu*jn,grip*mass*slipSpeed/2.5);
+        response.impulse = n*jn-slip*(slipSpeed>0 ? jt/slipSpeed : 0);
+    }
+    const Vec impulse = response.impulse;
     BallState out = ball;
     out.position = point-r;
     out.velocity = out.velocity + impulse*(1/mass);
     out.spin = out.spin + cross(r,impulse)*(1.5/(mass*radius*radius));
-    return {true,hit.t,side,point,n,surfaceV,impulse,out,weight};
+    return {true,hit.t,side,point,n,surfaceV,impulse,out,weight,
+            response.deltaVelocity,response.deltaOmega};
 }
 
 
 // Returns the first closing contact on a linear or cubic flight segment.
 // Each segment must be uninterrupted by other collisions.
 Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc) {
-    if (!(blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
+    if (!(blade.effectiveMass>=0 && std::isfinite(blade.effectiveMass) &&
+          blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
           std::isfinite(blade.halfWidth+blade.halfHeight+blade.halfDepth))) return {};
     const Vec offset = ball.position-blade.center;
     const Vec speed = ball.velocity-blade.velocity;
@@ -278,6 +329,7 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
     const Contact hit = solve(ball,blade,seconds,arc);
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
+                     finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
     return hit;
 }

@@ -15,6 +15,9 @@ inline constexpr Rubber antiSpin{0.68, 0.18, 0.38};
 struct Equipment {
     double halfWidth = 0.075, halfHeight = 0.079, halfDepth = 0.006;
     Rubber front = inverted, back = inverted, rim{0.53,0.30,0.60};
+    // Positive mass (kg) allows recoil of a uniform elliptic cylinder.
+    // Zero prescribes a motion unaffected by the contact impulse.
+    double effectiveMass{};
 };
 
 enum class Surface { Front, Back, Edge };
@@ -26,6 +29,7 @@ struct Contact {
     Vec3 impulse{}; // N s applied to ball
     BallState outgoing{}; // at contact, before integrating the rest of the tick
     double faceWeight{}; // 0 for pure rim, 1 for pure rubber
+    Vec3 deltaVelocity{}, deltaOmega{}; // optional blade recoil in world space
 };
 
 // First closing contact. Ball center travels at constant velocity; paddle

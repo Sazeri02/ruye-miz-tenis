@@ -105,3 +105,19 @@ including a 100 nm inward offset. The native group took 0.045 ms versus
 was 3.22e-10 s. All prior tests, release and the isolated 250-shot engine
 comparison passed. Next, compare centered and off-axis responses with
 finite blade inertia.
+
+### Cycle 8 · Off-axis impacts and finite blade inertia
+
+A prescribed face returned 8.1 m/s both at the center and 70 mm off axis
+for a 10 m/s incident test. Added optional `Equipment.effectiveMass` in kg.
+A positive value uses an elliptical cylinder's inertia tensor and a coupled
+impulse solve with friction limits. `Contact.deltaVelocity` and `deltaOmega`
+give the instantaneous world-space blade response for the caller. The
+prescribed-pose path stays the default. The model approximates the held
+blade and excludes the hand and handle.
+
+With an illustrative 0.17 kg mass the two rebound speeds became 7.817 and
+6.904 m/s. Of 4,096 native and Wasm tests, none exceeded energy or friction
+bounds. Maximum momentum residuals were 5.56e-17 kg m/s and 9.34e-18 kg m²/s.
+Maximum relative normal velocity error was 2.84e-14 m/s. All existing
+suites, CMake and release passed. Next, evaluate driven swing trajectories.
