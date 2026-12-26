@@ -21,7 +21,7 @@ export function audit(grid) {
     serverSpinRadS:quantiles(grid.map(s=>s.serveSpin)),
     receiverSamples:grid.filter(s=>s.reply).length,
     receiverSpinRadS:quantiles(grid.filter(s=>s.reply).map(s=>Math.hypot(...s.reply.slice(6)))) })
-  const key = (s,x)=>[x,s.z,s.power,s.spin].join(',')
+  const key = (s,x)=>[s.seed,x,s.z,s.power,s.spin].join(',')
   const commands = new Map(grid.map(s=>[key(s,s.x),s]))
   assert.equal(commands.size,grid.length)
   const pairs = grid.filter(s=>s.x>0).map(s=>[s,commands.get(key(s,-s.x))])
@@ -32,6 +32,17 @@ export function audit(grid) {
   approach(outcomes.flat())
   swapMotion(outcomes.filter(pair=>pair.every(s=>s.impact)))
   swapAim(outcomes.filter(pair=>pair.every(s=>s.lead>0 && s.reply)))
+  const seeds = new Set(grid.map(s=>s.seed))
+  if (seeds.size>1) {
+    for (const seed of seeds) {
+      const sample = pairs.filter(([s])=>s.seed===seed)
+      const count = test=>sample.filter(([a,b])=>test(a.first,b.first)).length
+      console.log({seed,pairs:sample.length,both:count((a,b)=>a==='target' && b==='target'),
+        positiveFloor:count((a,b)=>a==='floor' && b==='target'),
+        negativeFloor:count((a,b)=>a==='target' && b==='floor'),
+        neither:count((a,b)=>a!=='target' && b!=='target')})
+    }
+  }
   const decisive = pairs.filter(([a,b])=>a.first==='floor' && b.first==='target')
   const measured = decisive.filter(pair=>pair.every(s=>s.launchState && s.launchState[5]>0))
   console.log({decisive:decisive.length,measured:measured.length})
@@ -74,7 +85,7 @@ function compare(pairs) {
     reflectedAimXError:quantiles(recorded.map(([a,b])=>Math.abs(a.shotX+b.shotX))),
     sameSwing:recorded.filter(([a,b])=>a.shotPower===b.shotPower && a.shotSpin===b.shotSpin).length,
     sameLead:recorded.filter(([a,b])=>a.lead===b.lead).length,
-    example:recorded[0]?.map(s=>({serve:[s.x,s.z,s.power,s.spin],
+    example:recorded[0]?.map(s=>({seed:s.seed,serve:[s.x,s.z,s.power,s.spin],
       swing:[s.shotX,s.shotZ,s.shotPower,s.shotSpin],tick:s.returned-s.lead,
       hit:s.returned,margin:s.margin.end}))}))
   const delta = f=>quantiles(long.map(([a,b])=>f(a)-f(b)))

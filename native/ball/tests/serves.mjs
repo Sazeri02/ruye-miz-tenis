@@ -6,11 +6,13 @@ import init from '../../../dist/wasm/studio.mjs'
 
 const holdout = process.argv.includes('--holdout')
 const paired = process.argv.includes('--paired')
+const outer = process.argv.includes('--outer')
+assert.ok(!outer || (paired && !holdout),'Use --outer only with --paired and without --holdout')
 const game = await init()
 assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
 
-function serve(x, z, power, spin) {
-  const shot = { x, z, power, spin, seed:holdout ? 2 : 0 }
+function serve(x, z, power, spin, seed=holdout ? 2 : 0) {
+  const shot = { x, z, power, spin, seed }
   game._tt_reset(shot.seed)
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
@@ -83,7 +85,14 @@ function serve(x, z, power, spin) {
 }
 
 const grid = []
-if (holdout) {
+if (outer) {
+  // Deliberately stress lateral travel while changing both the seed and
+  // the command coordinates. Keep the same inputs across all seeds.
+  for (const seed of [4,6,8,10]) for (const x of [.625,.775,.875,.975])
+    for (const z of [-.375,.375,.625,.925]) for (const power of [.08,.42])
+      for (const spin of [-.72,-.22,.22,.72]) for (const side of [-1,1])
+        grid.push(serve(x*side,z,power,spin,seed))
+} else if (holdout) {
   // A separate near-side server seed and previously untested combinations.
   // Focus on shallower commands, keeping both spin directions and misses.
   for (const x of [-.9,-.3,.3,.9]) for (const z of [.55,.7,.85,.95])
