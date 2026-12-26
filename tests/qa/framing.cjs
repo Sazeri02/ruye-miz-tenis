@@ -10,6 +10,7 @@ async function frame(page) {
     const surface = canvas.getBoundingClientRect();
     const tick = Number(canvas.dataset.tick);
     const subjects = [];
+    let shoeGap = Infinity, sampleCount = 0, overlaps = 0;
     const project = (object, name) => {
       const p = object.getWorldPosition(camera.position.clone()).project(camera);
       const x = surface.x + (p.x + 1) * surface.width / 2;
@@ -24,9 +25,21 @@ async function frame(page) {
         project(root.getObjectByName(name), side + '/' + name);
       }
       project(scene.getObjectByName('Match paddle ' + side), side + '/blade');
+      const mesh = root.getObjectByName('shoes');
+      const point = camera.position.clone();
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld).project(camera);
+        const x = surface.x + (point.x + 1) * surface.width / 2;
+        const y = surface.y + (1 - point.y) * surface.height / 2;
+        const distance = Math.hypot(Math.max(board.left - x, 0, x - board.right),
+          Math.max(board.top - y, 0, y - board.bottom));
+        sampleCount++;
+        if (!distance) overlaps++;
+        shoeGap = Math.min(shoeGap, distance);
+      }
     }
     project(scene.getObjectByName('Match ball'), 'ball');
-    return { subjects, tick, board: board.toJSON(), width: innerWidth, height: innerHeight };
+    return { shoeGap, sampleCount, overlaps, subjects, tick, board: board.toJSON(), width: innerWidth, height: innerHeight };
   });
 }
 
@@ -66,6 +79,8 @@ async function run() {
       for (const f of [start, end]) {
         const nearest = f.subjects.reduce((a, b) => a.gap < b.gap ? a : b);
         console.log({ width, height, tick: f.tick, nearest: nearest.name, gapPx: nearest.gap });
+        console.log({ shoeGap: f.shoeGap, vertices: f.sampleCount, overlaps: f.overlaps });
+        if (!f.sampleCount || !(f.shoeGap > 0)) failures.push({ width, tick: f.tick, overlap: f.overlaps });
         const board = f.board;
         assert.ok(board.width > 0 && board.height > 0 && board.x >= 0 && board.y >= 0 &&
           board.right <= width + 1 && board.bottom <= height + 1, 'scoreboard outside viewport');

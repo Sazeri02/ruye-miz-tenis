@@ -221,3 +221,17 @@ Candidate heads, department order 01–25, base `103eb86`:
 ```
 
 The 66 projected centres across six samples remained on screen and outside the scoreboard. Minimum distance was 26.59 CSS px at 960×540, 9.79 at 640×360 and 174.86 at 390×844. The 640×360 near shoe needs a silhouette check. Default tests passed 337 with one opt-in test skipped. Native, release, pause/restart, strict replay and history comparisons passed. Explicit view test still detected 102.1 mm of near-hand displacement. The new rally's post-serve alternating contacts were 454 and 458 ms apart. Next, measure the visible shoe silhouette and verify the live HUD on the next integrated baseline.
+
+## Cycle 10 · Deformed shoe geometry
+
+Joint clearance overestimated the actual gap. Extended the same browser entry check to skin and project both players' shoe vertices with the current skeleton and geometry at each sampled instant. The gate now rejects any sampled vertex inside the scoreboard and reports the nearest distance. This is a conservative geometric probe. It does not model depth occlusion, pixels between vertices or motion between samples.
+
+On base `103eb86`, department heads 01–25 were:
+
+```
+879b1473b f211bfe08 ee2326315 eafbaf2d8 04511f677 29147e007 89c5e1cf2 c8f9f24ce ad3113a6e 75f517d68
+8ff796e2d 16f066b2f d5c29413d 67f8731e2 fa3865e87 80ab180bf 8a184b994 f3fcff863 7c222e58f 915514c46
+e8f04a3c6 f4153aa73 48e0af828 5e974cc01 0f5034cae
+```
+
+With the new probe applied to this build, zero of 18,032 projected shoe vertices overlapped the score in six samples. At 640×360 tick 244, the ankle centre cleared by 9.78 px while the closest shoe vertex cleared by only 2.02 px. The minimum shoe gaps at 960×540 and 390×844 were 15.56 and 242.23 px. The combined candidate passed 348 default tests with the opt-in release test skipped, 18 C++17 header checks, native executable, release, both entry sizes, pause/restart, strict replay and history rollover. The explicit view check still measured the same 102.1 mm hand error at tick 260. Next, retest that defect on the integrated main line and sample motion between pose endpoints.
