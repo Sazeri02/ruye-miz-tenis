@@ -690,3 +690,8 @@ Cross-court half-trim serves clipped the net. Add drive proportional to lateral 
 
 Broad stationary commands missed 97/6150 serves. Open the neutral blade and compensate for angled touch strokes.
 6150/6150 ordered and signed within 0.151 rad/s of neutral at zero input. Check mixed motion.
+
+## Analog cycle 6 — Limit outward blade turn near each sideline
+
+495/10000 misses all started wide and aimed farther outward. Reduce the outward turn smoothly as sideline room decreases.
+10000/10000 landed, 12 wrong signs on very gentle brushes. Inspect yaw and impact timing.

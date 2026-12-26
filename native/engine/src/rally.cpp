@@ -122,7 +122,10 @@ void service_pose(const Components& c, Snapshot& s) {
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
     const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + (.2*faceCut + .15*reserve)*cross;
-    const double turn = .09*c.service.aimX - .08*offset;
+    // The available sideline angle narrows from a wide stance.
+    // Preserve the full cross-court turn when aiming inward.
+    const double outward = std::max(0., offset*c.service.aimX);
+    const double turn = .09*c.service.aimX - (.08 + .12*outward)*offset;
     const double speed = drive + touch*(soft - drive + soft*turn*turn*reserve);
     const double face = -.14 + .08*faceCut;
     const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
