@@ -30,5 +30,23 @@ export function standPaths(p: Vec3, view?: CourtView): ReturnPath[] {
     image(-2 * xPlane - p.x, p.z), image(2 * xPlane - p.x, p.z),
     image(p.x, -2 * zPlane - p.z), image(p.x, 2 * zPlane - p.z),
   ]
-  return paths.sort((a, b) => a.seconds - b.seconds).slice(0, 2)
+  paths.sort((a, b) => a.seconds - b.seconds)
+  // A hard switch at the second path can move an entire return across
+  // the listener. Taper in a 4 ms window around the selection boundary.
+  // With a single pair crossing, cos² + sin² preserves reflected power.
+  const cut = (paths[1].seconds + paths[2].seconds) / 2
+  const active: ReturnPath[] = []
+  let power = 0
+  for (const path of paths) {
+    const t = (path.seconds - cut) / 0.004 + 0.5
+    if (t >= 1) break
+    const weight = t <= 0 ? 1 : Math.cos(t * Math.PI / 2)
+    power += weight ** 2
+    path.gain *= weight
+    active.push(path)
+  }
+  // Three-way ties can include two rows on the same side of the cut.
+  const scale = Math.sqrt(2 / power)
+  for (const path of active) path.gain *= scale
+  return active
 }

@@ -25,3 +25,16 @@ paths with a 2950 Hz low pass. The return measured −10.2, −9.8 and
 The production keyboard rally had distinct paddle, table and shoe
 attacks at a decoded peak of 0.231. The three-angle check still
 misses jumps between angles. Next sweep the full camera orbit.
+
+## 3 · Crossings
+
+Selecting exactly two rows moved the return by 2.98 dB between
+350.75° and 351° in a sweep of independent path powers. Fade over
+4 ms around the second and third path boundary and normalize the
+weights. The largest modelled step in three complete 0.25° sweeps
+was 0.081 dB. Phase matters in actual samples. In Chromium, the
+isolated reflected waveform measured −0.424, −0.224 and −0.369 dB
+right over left at 350.75°, 351° and 351.25°. The latest integrated
+build passed all 58 audio checks. The same browser subtraction on
+a planted pair and a single landing showed identical samples with
+the paths toggled. Next include footwork in the early field.
