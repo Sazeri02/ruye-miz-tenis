@@ -99,3 +99,22 @@ test('each other entrant occurs once on each opening route, including byes', () 
     }
   }
 })
+
+test('a hung background table can be cancelled and retried before its late result arrives', async () => {
+  const draw = fixture()
+  const stop = new AbortController()
+  let finish!: () => void
+  const task = advanceToPlayer(draw, 'p1', (match, event, signal) => {
+    expect(signal).toBe(stop.signal)
+    return new Promise(resolve => { finish = () => resolve(result(match, event.bestOf, 1).games) })
+  }, { signal: stop.signal })
+  await Promise.resolve()
+  expect(finish).toBeTypeOf('function')
+  stop.abort()
+  await expect(task).rejects.toMatchObject({ name: 'AbortError' })
+  const step = await advanceToPlayer(draw, 'p1', match => result(match).games)
+  expect(step).toMatchObject({ kind: 'play', appearance: { opponent: { id: 'p4' } } })
+  finish()
+  await Promise.resolve()
+  expect(draw.results.length).toBe(2)
+})

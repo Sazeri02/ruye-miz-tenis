@@ -20,18 +20,19 @@ A separate engine can call `draw.record({matchId, games})` with terminal game sc
 7. At 85ab058 the largest circuit scheduled 210 of 381 starts or finishes outside a ten-hour daily session. The circuit now fits each wave inside a ten-hour UTC window and preserves minimum rest across overnight breaks. Standalone events may set `dailyMinutes` or leave it unset for continuous play. The three 128-player draws finished in three, three and six days with zero violations and zero table collisions. Build, 15 tests and Chromium reloads passed. The browser fixture now uses a dedicated test storage key. Next, expose upcoming opponents and time slots for entrants awaiting results.
 8. On 7a4d350 a player awaiting a bye or another table could only see the immediate wave or decode the entire bracket. `playerRoute(draw, playerId)` now returns dates, potential opponents, feeder IDs, player-first scores and conditional rounds. A loss ends the route. Checked 406 opening paths across eight sizes. Each contained exactly one guaranteed fixture and every other entrant exactly once. Build, 17 tests and Chromium reloads passed. Next, profile the cost of repeated saves and restores for the largest circuit.
 9. At c13d7ce every recorded result rescanned and copied the draw even during replay. Index the current wave, scan each scheduled position once and materialize frozen rankings and match views on demand. On Chromium 156, 40 timed reloads after three warmups, all 381 decisions in a 35,663-byte save remained identical. Median reload fell from 4.9 to 1.2 ms and p95 from 8.9 to 2.2 ms. Build, 18 tests, browser progression and native interop against department 08 fe59ce4 passed. Next, protect concurrent UI operations during asynchronous host resets and external result delivery.
+10. At 5f5535c a hung host worker blocked all retries and a rejected asynchronous reset could leave an observer bound. Race host requests against cancellation, ignore scoring during preparation and release only the cancelled observer. Build, 20 tests, Chromium reloads and native interop passed. An older failed reset and a late external result could not corrupt a replacement operation. Next, check long-running play against the latest combined architecture and match adapters.
 
 ## Host sequence
 
-The architecture loader calls `createModule(ctx)` once. From a later UI action, use the same context with `beginAppearance`. Bind only one mode per native match. The host must synchronously reset with the requested length and stable player order.
+The architecture loader calls `createModule(ctx)` once. From a later UI action, use the same context with `beginAppearance`. Bind only one mode per native match. Await the reset before starting the native scoring stream. Pass the supplied abort signal to the host, which must discard any late reset.
 
 ```ts
 const step = await advanceToPlayer(tour.current, tour.playerId, runOtherTable, {
   signal, onRecorded: persist,
 })
 if (step.kind === 'play') {
-  beginAppearance(ctx, tour, ({ names, ids, bestOf }) => {
-    resetNativeMatch({ names, ids, bestOf })
+  await beginAppearance(ctx, tour, ({ names, ids, bestOf }, signal) => {
+    return resetNativeMatch({ names, ids, bestOf, signal })
   }, persist)
 } else {
   showResults(step.player, step.champion)

@@ -4,18 +4,18 @@ import { beginAppearance, createModule, Tour, tournamentModule } from '../../src
 import { field, spec } from './fixture'
 import { runCheckpoint } from './host'
 
-test('one registered observer per app context, reset failure releases the binding', () => {
+test('one registered observer per app context, reset failure releases the binding', async () => {
   const ctx = {} as StudioContext
   const tour = new Tour('p8', field(8), spec.startsAt)
   const module = createModule(ctx)
   expect(createModule(ctx)).toBe(module)
-  expect(() => beginAppearance(ctx, tour, () => { throw Error('Engine offline') })).toThrow('Engine offline')
-  const match = beginAppearance(ctx, tour, () => {})
+  await expect(beginAppearance(ctx, tour, () => { throw Error('Engine offline') })).rejects.toThrow('Engine offline')
+  const match = await beginAppearance(ctx, tour, () => {})
   expect(match).toMatchObject({ names: ['Player 8', 'Player 1'], ids: ['p8', 'p1'], table: 1, bestOf: 3 })
-  expect(() => beginAppearance(ctx, tour, () => {})).toThrow('unavailable')
+  await expect(beginAppearance(ctx, tour, () => {})).rejects.toThrow('unavailable')
   module.dispose?.()
   expect(tournamentModule(ctx)).toBeUndefined()
-  expect(() => beginAppearance(ctx, tour, () => {})).toThrow('registered')
+  await expect(beginAppearance(ctx, tour, () => {})).rejects.toThrow('registered')
 })
 
 test('host can reload at each human appearance through the entire three-event season', async () => {
@@ -30,4 +30,24 @@ test('host can reload at each human appearance through the entire three-event se
     expect(state.complete).toBe(i === 8)
     if (state.complete) expect(state).toMatchObject({ count: 21, stops: 3, champion: 'p8', leader: 'p8', points: 1 + 250 + 500 + 1000 })
   }
+})
+
+test('a cancelled asynchronous reset cannot consume old scores or clear a new binding', async () => {
+  const ctx = {} as StudioContext
+  const tour = new Tour('p8', field(8), spec.startsAt)
+  const module = createModule(ctx)
+  let rejectOld!: (reason: Error) => void
+  const old = beginAppearance(ctx, tour, () => new Promise<void>((_, reject) => { rejectOld = reject }))
+  await Promise.resolve()
+  expect(rejectOld).toBeTypeOf('function')
+  module.event!({ kind: 'match' } as never, {} as never)
+  expect(module.error).toBeNull()
+  module.cancel()
+  const next = beginAppearance(ctx, tour, async () => {})
+  await expect(old).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(next).resolves.toMatchObject({ ids: ['p8', 'p1'] })
+  rejectOld(Error('late failure'))
+  await expect(beginAppearance(ctx, tour, () => {})).rejects.toThrow('unavailable')
+  expect(tour.current.results).toHaveLength(0)
+  module.dispose?.()
 })

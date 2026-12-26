@@ -20,7 +20,7 @@ export async function runCheckpoint(storage: Storage) {
   const step = await advanceToPlayer(tour.current, tour.playerId,
     (m, event) => result(m, event.bestOf).games, { onRecorded: persist })
   if (step.kind === 'play') {
-    const fixture = beginAppearance(ctx, tour, match => {
+    const fixture = await beginAppearance(ctx, tour, match => {
       if (match.ids[0] !== 'p8') throw Error('Wrong player assigned')
     }, persist)
     const target = (fixture.bestOf + 1) / 2

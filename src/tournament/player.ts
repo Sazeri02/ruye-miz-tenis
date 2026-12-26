@@ -1,3 +1,4 @@
+import { interruptible } from './operation'
 import type { Side } from '../contracts'
 import type { DrawMatch, EventSpec, GameScore, Seed, Standing, Tournament } from './index'
 
@@ -14,7 +15,7 @@ export type PlayerStep =
   | { kind: 'finished', champion: Seed, player: Standing }
 
 export type OtherTable = (
-  fixture: DrawMatch, event: EventSpec,
+  fixture: DrawMatch, event: EventSpec, signal?: AbortSignal,
 ) => readonly GameScore[] | Promise<readonly GameScore[]>
 
 /** Other tables are delegated to a host match runner. No outcome is inferred from ranking. */
@@ -55,7 +56,7 @@ export async function advanceToPlayer(
       const step = playerStep(draw, playerId)
       if (step.kind !== 'otherTables') return step
       const match = step.fixtures[0]
-      const games = await resolve(match, draw.event)
+      const games = await interruptible(() => resolve(match, draw.event, options.signal), options.signal)
       options.signal?.throwIfAborted()
       draw.record({ matchId: match.id, games })
       options.onRecorded?.(draw)
