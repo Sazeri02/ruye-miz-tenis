@@ -51,6 +51,8 @@ After a release build run `node tests/tournament/menu.mjs` on the merged shell. 
 
 Run `node tests/tournament/win.mjs` to play the integrated menu path with a reproducible UTC start and native elite local opponent. This Vite test driver supplies player input through the app loop. The engine decides all points. Set CAPTURE to a local filename prefix to save Chromium screenshots. Keep these test captures outside the repository.
 
+The win test also abandons a real game through Restart match, cancels at the first rival checkpoint and reloads the draw. Run `node tests/tournament/seeds.mjs` to test eight additional rival pairings with randomly sampled opening dates. It replays each on a fresh engine and compares complete transcripts. Set TOURNAMENT_SAMPLE to the printed integer to reproduce a run.
+
 ## Background table capacity
 
 The default session uses one native worker. On a host with spare capacity, pass `{ workerCount: 2 }` as the third argument to openTournament. A second worker that fails initialization leaves the verified primary available. Read session.workerCount to see the resulting budget. Live score errors still reject. The session releases both engines on leave and can reload them on resume. Use `--native --parallel` in the menu probe or `--native --fallback` to deny a second worker.
@@ -134,6 +136,7 @@ Add `--career` to the browser entry probe to exercise real career launch, reset 
 54. The production loss smoke could not verify the winner card or advancement to a new opponent. Added a real menu probe with elite native input, the merged match loop and no injected decisions. Chromium showed the eighth seed coming back from 0–2 to win 3–2, including 16–14, then displayed Mei Arden at 0–0 in the semifinal with four decisions saved. The result heading reads “You wins” in the UI department’s code. Next, restart after one completed game and verify that its score cannot leak into the new attempt.
 55. Restart coverage had only an empty scoreboard. Interrupt after losing a real game, use Restart match in the live menu and compare every native game against the player-first card. Chromium preserved seed 657480565, cleared the game counters, retained zero decisions and recorded precisely the five games of the subsequent 3–2 win. Type check and 68 tests passed. Next, interrupt the other tables from the result screen and reopen the saved draw.
 56. Prior cancellation coverage invoked the session directly. The browser test now activates Cancel at the first native rival checkpoint and reloads the page before continuing. The card retained all five game scores and displayed 2 of 7 complete. Resuming preserved both prior results, added two unique rivals and reached the same semifinal. Next, compare randomly sampled rival scores before and after full worker replacement.
+57. Earlier worker reproducibility checks used a fixed draw date. The new Chromium probe opens the integrated tournament preview and generates eight random rival fixtures in isolation. Sample 2286377969 produced eight distinct seeds and transcripts, with all 31 games identical after replacing the worker and restoring the original draw. No player save was created. Next, rerun release and integrated checks on the published head.
 
 ## Host sequence
 
