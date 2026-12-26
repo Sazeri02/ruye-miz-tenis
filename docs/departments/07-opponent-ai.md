@@ -521,3 +521,16 @@ of 108/109/110 ticks. The keyboard cases landed at 499, 476 and 578.
 Only 11 of 51 sixth-shot trials admitted a clean landing at any of 130
 sampled timing and stroke settings. Next, vary the preceding contacts
 while preserving short serve recognition and normal swing constraints.
+
+### 9. Variation before the rally and a skill regression
+
+All 512 opening CPU serves against a centred receiver had previously
+landed between 20 and 50 cm from the centreline. Spread the aimed lanes
+from elbow to wide and vary both serve pace and spin within the existing
+speed budget. Of 512 serves, 40 now landed inside 20 cm and 94 outside
+50 cm. All 506 directional serves landed on their chosen half, with mean
+lateral error 50 mm. The 20-match sample averaged 3.93 contacts and
+included two points with at least eight contacts. All three keyboard
+cases passed. However, a 288-match sweep gave 51/45/74 wins per 96,
+failing the skill-order gate. The wider angles also lowered club's
+correct-side returns to 140/184. Keep investigating before release.

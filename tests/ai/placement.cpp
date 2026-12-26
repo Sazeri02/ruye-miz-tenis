@@ -7,6 +7,7 @@ using namespace tt;
 
 int main() {
     int shortCount = 0, deepCount = 0, aimed = 0, correct = 0, served = 0, leftCount = 0;
+    int elbow = 0, wide = 0;
     double shortTotal = 0, deepTotal = 0, error = 0, left = 0, right = 0;
     for (unsigned seed = 1; seed < 1024; seed += 2) {
         engine::Components world;
@@ -26,6 +27,8 @@ int main() {
                 auto hit = e.items[j];
                 if (hit.kind != Kind::table || hit.side != 0) continue;
                 landed = true;
+                elbow += std::abs(hit.position.x) < .20;
+                wide += std::abs(hit.position.x) >= .50;
                 if (std::abs(plan.aimZ) < .5) {
                     ++shortCount;
                     shortTotal += hit.position.z;
@@ -47,6 +50,8 @@ int main() {
         }
     }
     assert(served == 512 && aimed >= 500 && correct == aimed);
+    std::printf("Centred receiver: %d serves inside 20 cm, %d outside 50 cm\n",elbow,wide);
+    assert(elbow >= 20 && wide >= 50);
     assert(leftCount > 0 && leftCount < aimed && error/aimed < .08);
     assert(shortCount > 100 && deepCount > 100);
     assert(deepTotal / deepCount - shortTotal / shortCount > .10);

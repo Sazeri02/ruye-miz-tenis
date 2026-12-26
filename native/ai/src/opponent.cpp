@@ -97,21 +97,26 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     const float direction = side ? 1.f : -1.f;
     float draw = noise();
     bool open = std::abs(rivalX) > .14f && draw < ability.attack * .82f;
+    // A centred receiver leaves two lanes. Use the magnitude of the
+    // same symmetric draw for a continuum from elbow to wide placement.
+    const float width = .55f + .24f * (2.f * std::abs(draw) - 1.f);
     float lane = open ? -std::copysign(.72f, rivalX) :
-                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(.55f, draw);
+                 std::abs(rivalX) > .14f ? rivalX : direction * std::copysign(width, draw);
     bool shortServe = noise() < (pressure ? .51f : .23f);
     int zone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     servicePlan.aimX = axis(lane + direction * noise() * ability.aimError);
     servicePlan.aimZ = direction * ((shortServe ? .20f : .68f) + noise() * .06f);
-    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
-    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
+    servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .06f;
+    servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .24f;
     // The shared service pose now contributes 0.38 m/s per unit of
     // depth and 0.55 m/s per unit of power. Budget the two together
     // before correcting for the effect of brushing the ball.
     servicePlan.power += .14 * servicePlan.spin - (.38 / .55) * std::abs(servicePlan.aimZ);
-    servicePlan.power = std::clamp(servicePlan.power, 0., 1.);
+    const double depthPace = .38 * std::abs(servicePlan.aimZ);
+    servicePlan.power = std::clamp(servicePlan.power, std::max(0., (.085 - depthPace)/.55),
+                                   (.525 - depthPace)/.55);
     servicePlan.serve = true;
 }
 
