@@ -10,11 +10,28 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
   const { skinIndex, skinWeight } = mesh.geometry.attributes
   const indices = new Uint32Array(panel.length)
   for (let v = 0; v < particle.length; v++) indices[particle[v]] = v
+  // A rigid region rotates its surface normal exactly. Only a face
+  // spanning different transforms contributes a weight-gradient term.
+  const rigid = new Int32Array(panel.length).fill(-1)
+  for (let j = 0; j < rigid.length; j++) {
+    const v = indices[j]
+    for (let c = 0; c < 4; c++) {
+      if (skinWeight.getComponent(v,c) === 1) rigid[j] = skinIndex.getComponent(v,c)
+    }
+  }
+  const affected = new Uint8Array(panel.length)
+  for (let t = 0; t < triangles.length; t += 3) {
+    const a = triangles[t], b = triangles[t+1], c = triangles[t+2]
+    if (!panel[a] && !panel[b] && !panel[c]) continue
+    if (rigid[a] >= 0 && rigid[a] === rigid[b] && rigid[a] === rigid[c]) continue
+    affected[a] = affected[b] = affected[c] = 1
+  }
+  // Include adjacent rigid faces in the area-weighted sum.
   const list: number[] = []
   const needed = new Uint8Array(panel.length)
   for (let t = 0; t < triangles.length; t += 3) {
     const a = triangles[t], b = triangles[t+1], c = triangles[t+2]
-    if (!panel[a] && !panel[b] && !panel[c]) continue
+    if (!affected[a] && !affected[b] && !affected[c]) continue
     list.push(a,b,c)
     needed[a] = needed[b] = needed[c] = 1
   }
@@ -23,7 +40,7 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
   for (let j = 0; j < needed.length; j++) {
     if (!needed[j]) continue
     vertices.set(j,new Vector3())
-    if (panel[j]) inverse.set(j,new Matrix3())
+    if (affected[j]) inverse.set(j,new Matrix3())
   }
   const skeleton = mesh.skeleton
   const m = new Matrix4(), bone = new Matrix4()

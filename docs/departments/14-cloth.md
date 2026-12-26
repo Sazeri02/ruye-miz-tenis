@@ -527,3 +527,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     tests passed. During concurrent builds the initial compact median
     rose from 1.5 to 4.5 ms over 480 updates on two athletes. Next,
     restrict correction to the region with changing weights.
+
+45. Restricted the correction to particles touching triangles with
+    differing skin transforms, keeping the surrounding faces in the
+    normal sum. Three fixed camera comparisons changed just two pixels
+    by one channel level. No dark speckles returned. The browser measured
+    290 matrix inversions per match jersey and 194 compact. In the loaded
+    480-frame paired trial, median CPU cost relative to the preceding
+    uncorrected kit was +2.2 ms match and +1.6 ms compact. Build and 53
+    tests passed. Next, reuse identical skin blends around each ring.
