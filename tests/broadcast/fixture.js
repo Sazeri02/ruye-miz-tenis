@@ -120,8 +120,8 @@ function court(root) {
 
 // Exercise native paddle responses through controls. No pose injection.
 function strike(command, step, mode) {
-  if (mode === 'high' && step === 404) Object.assign(command, { swing: true, power: 1, spin: 0.8 })
-  if (mode === 'wide' && step === 402) Object.assign(command, { swing: true, power: 0.85, aimZ: 1 })
+  if (mode === 'high' && step === 401) Object.assign(command, { swing: true, power: 1, spin: 0.6, aimZ: 0.5 })
+  if (mode === 'wide' && step === 396) Object.assign(command, { swing: true, power: 0.75 })
 }
 
 // Find sample times from a separate native run. Physics refinements can change

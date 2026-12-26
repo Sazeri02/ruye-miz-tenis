@@ -1218,7 +1218,7 @@ it('clears the near shoulder in the high portrait lead-in without changing the l
   const rig = new BroadcastRig()
   const cue = { shot: 'approach', impact: event.position, ball: event.position, relativeTime: -0.7 } as const
   const phone = rig.frame(cue, 390 / 844)
-  expect(phone.position.y).toBeGreaterThan(6)
+  expect(phone.position.y).toBeGreaterThan(6.68)
   const tablet = rig.frame(cue, 630 / 844)
   expect(tablet.position.y).toBeGreaterThan(4.6)
   expect(rig.frame(cue, 740 / 440).position.y).toBeCloseTo(2.88)
@@ -1281,4 +1281,19 @@ it('spends the empty side of a tablet replay on the recorded deep finish without
   const matrix = landing.projectionMatrix.clone()
   const rewind = rig.frame({ ...cue, ball: apex, coverage }, 630 / 844)
   expect(rewind.projectionMatrix.equals(matrix)).toBe(true)
+})
+
+it('keeps the lower-score insert stable on a rising return past 1.25 m', () => {
+  const impact = { x: 0.75, y: 0.92, z: -1.4 }
+  const rig = new BroadcastRig()
+  const fields = []
+  for (let i = 0; i <= 40; ++i) {
+    const t = i / 40
+    const ball = { x: 0.75, y: 0.92 + 0.343 * t, z: -1.4 + 0.32 * t }
+    const camera = rig.frame({ shot: 'contact', impact, ball, halfSpan: 0.045, relativeTime: 0.045 * t,
+      score: { top: 0.774, bottom: 0.96, right: 0.3 } }, 740 / 440)
+    fields.push(camera.fov)
+    expect(new Vector3().copy(ball).project(camera).y).toBeLessThan(0.8)
+  }
+  expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.5)
 })
