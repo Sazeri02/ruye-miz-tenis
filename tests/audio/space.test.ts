@@ -32,3 +32,20 @@ it('keeps distant spectators dark and the loop splice close to neighbouring samp
     expect(seam).toBeLessThan(2 * Math.sqrt(changes / samples.length))
   }
 })
+
+it('avoids large holes between claps during the main audience response', () => {
+  for (const channel of renderSpace(48000).reactions.flat()) {
+    // 25 ms windows over 0.35–1.10 s in the 24 kHz effect bank.
+    const levels = Array.from({ length: 30 }, (_, i) => {
+      const start = 8400 + 600 * i
+      const power = channel.subarray(start, start + 600).reduce((s, v) => s + v * v, 0)
+      return 10 * Math.log10(power / 600)
+    }).sort((a, b) => a - b)
+    const percentile = (x: number) => {
+      const u = x * (levels.length - 1)
+      const i = Math.floor(u)
+      return levels[i] + (u - i) * (levels[i + 1] - levels[i])
+    }
+    expect(percentile(0.95) - percentile(0.05)).toBeLessThan(10)
+  }
+})

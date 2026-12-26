@@ -60,3 +60,14 @@ the four windows were −35.72, −31.56, −27.81 and −25.08 dBFS. The
 strongest peak was 0.336. All 34 tests, production build and a keyboard
 point passed. A separate audition of three reactions exposed clumps of
 claps, particularly on the final point. Next measure palm density.
+
+## 6 · Clap density
+
+At 24 kHz, measure the 95th–5th percentile spread of 25 ms RMS windows
+over 0.35–1.10 s. The four synthesized channels spanned 10.10–11.12 dB
+with audible clumps. Vary 39 spectators per side in start, inter-clap
+interval, resonant pitch, distance and stopping time. Spread fell to
+7.94–9.28 dB, and the fast-serve probe retained 13.20 dB separation.
+The integrated build, 35 tests, keyboard exchange (mono peak −13.0 dBFS)
+and three-reaction audition passed. The first pair now leans left by
+2.38 dB in RMS. Next balance reaction channels across seeds.

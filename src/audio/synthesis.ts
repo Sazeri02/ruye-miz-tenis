@@ -214,17 +214,17 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         lower += 0.073 * (upper - lower);
         out[i] = (upper - lower) * (1.42 + 0.39 * Math.sin(6 * t)) + 0.19 * body;
       }
-      for (let person = 0; person < 17; person++) {
+      for (let person = 0; person < 39; person++) {
         yield;
-        const step = 0.235 + 0.068 * random();
-        const level = person < 3 ? 0.82 : 0.31 + 0.13 * random();
-        const palm = 965 + 470 * random();
-        const end = 1.69 + 0.50 * random();
-        for (let t = 0.19 + 0.17 * random(); t < end; t += step + 0.032 * random()) {
+        const step = 0.248 + 0.079 * random();
+        const level = person < 4 ? 0.52 : 0.265 + 0.09 * random();
+        const palm = 1160 + 620 * random();
+        const end = 1.55 + 0.56 * random();
+        for (let t = 0.11 + 0.31 * random(); t < end; t += step + 0.041 * random()) {
           const volume = level * (0.9 + 0.15 * random());
-          burst(out, random, t, 0.0056, volume, 0.09);
-          burst(out, random, t + 0.0031, 0.0072, 0.64 * volume, 0.11);
-          mode(out, palm * (1 + random() * 0.065), 0.006, 0.6 * volume, t);
+          burst(out, random, t, 0.0063, volume, 0.09);
+          burst(out, random, t + 0.0031, 0.011, 0.63 * volume, 0.11);
+          mode(out, palm * (1 + random() * 0.065), 0.0056, 0.49 * volume, t);
           mode(out, palm * 1.72, 0.004, 0.31 * volume, t + 0.001);
         }
       }
