@@ -425,3 +425,7 @@ The phone score overlaid the near athlete’s face. The overhead insert now prio
 ## Phone review 5 · Ball versus blade
 
 The moving ball carried the same 140 mm envelope as the striking hand. Interpolate to 45 mm around the ball on a phone and reduce the contact pan. This retains the blade allowance at impact. At 60 Hz, the native high insert’s field varied 12.3–13.8° instead of 12.3–16.4°, peak optical rate 9.6 instead of 13.8°/s. On the routine replay the range changed from 10.9–15.1° to 10.9–12.2°. Chromium at 390×844 now also samples 0.66 s past impact. The outgoing ball is clear on both replays and rewinding restores the contact projection. 100 tests passed. Next inspect intermediate display shapes, where blending toward the inside corner can shorten the camera throw.
+
+## Phone review 6 · Tablet contact
+
+WIDTH=630 PORTRAIT=1 failed the departure check on the ordinary return. At 630×844, only part of the portrait angle remained and the lens jumped 1.94° between the impact and departure samples. Apply the overhead geometry through a wider range of aspects, independently of the approach and follow. Chromium showed the white ball clear on red rubber at tick 299, then separated from the blade at departure. The difference fell to 0.63°. All 100 tests passed. The following shot used 90.08° and showed trusses along the top. Improve interpolation between the follow mounts next.

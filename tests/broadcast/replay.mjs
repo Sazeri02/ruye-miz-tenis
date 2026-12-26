@@ -13,7 +13,7 @@ try {
     args: ['--enable-unsafe-swiftshader'],
   })
   const portrait = !!process.env.PORTRAIT
-  const viewport = portrait ? { width: 390, height: 844 } : { width: 740, height: 440 }
+  const viewport = portrait ? { width: Number(process.env.WIDTH || 390), height: 844 } : { width: 740, height: 440 }
   const page = await browser.newPage({ viewport })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
