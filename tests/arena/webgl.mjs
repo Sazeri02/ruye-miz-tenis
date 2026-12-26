@@ -42,6 +42,7 @@ try {
     ]) {
       const page = await open(fixture.href + '?venue=' + venue + '#' + shot)
       const data = await page.locator('canvas[data-stats]').evaluate((c) => ({ ...c.dataset }))
+      assert.ok(data[shot], `Missing ${shot} measurement for ${venue}`)
       const result = JSON.parse(data[shot])
       console.log(venue, shot, result)
       if (shot === 'uploads' || shot === 'galleryUploads') {

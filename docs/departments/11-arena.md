@@ -493,3 +493,9 @@ Inspected the desk camera and the compact game. The desktop portrait fell from 4
 Three lateral camera offsets exposed partial dropout on the graphite emitter. 573 of 576 projected samples exceeded the red/blue contrast threshold of 80 in the 640×360 fixture. Increased the recessed backing lens from 30 to 33 mm and adjusted its tint, retaining the original 15 mm emitter. Added both palettes to the WebGL checks.
 
 Inspected #ribbon and both compact games. All 576 samples in each colour now exceed 80, with minima 99 graphite and 147 blue. Typecheck and 46 tests passed. The fixture cameras are deterministic and separate from the live camera. Next, validate multi-venue gameplay on the updated production build.
+
+## Court boards 08 · Full runner
+
+Individual browser probes recorded the compact uploads correctly, but the release runner attempted to read the compact sample under its camera name while the fixture had written the desktop key. Publish under the selected probe key and name any missing measurements explicitly.
+
+The original release presented both game sizes with 869 tests passing and 10 skipped, zero parity delta in 2,400 frames and 29 events. The corrected runner read blue compact tracking at 4,736 B and celebration at 12,544 B, followed by 576 visible ribbon samples. Next, inspect the original official portrait and verify both palettes again before submission.

@@ -41,7 +41,9 @@ switch (location.hash) {
     break
   case '#galleryUploads':
   case '#uploads':
-    canvas.dataset.uploads = JSON.stringify(matrixUploads(scene, camera, renderer, arena))
+    canvas.dataset[location.hash.slice(1)] = JSON.stringify(
+      matrixUploads(scene, camera, renderer, arena),
+    )
     break
   case '#ink':
     canvas.dataset.ink = JSON.stringify(printCoverage(scene, camera, renderer))
