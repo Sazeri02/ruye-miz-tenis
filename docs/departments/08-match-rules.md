@@ -291,3 +291,14 @@ node build/match/test.cjs
    Next, test whether marker selection can retain meaningful ending contacts
    during unusually long rallies and whether recorded strokes belong to the
    served point rather than a previous retained clip.
+
+7. A stale lastStrike from pre-roll was accepted for the current rally
+   and two matches ending at the same tick could share an edit. Check
+   completed metadata and marker bounds before indexing or editing.
+   Bind each clip to the attempt, seed, decision, winner and reason.
+   Neighbour records must be adjacent attempts in the same match.
+   Native ASan/UBSan and Wasm passed 1,326,186 checks. The same 1,619
+   real event anchors still passed broadcast timing. The release-enabled
+   combined tests passed all 156 cases. Next, verify scoreboard outcomes
+   on practice sessions and the replay distinction between a failed feed
+   and a missed return.

@@ -841,7 +841,45 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void clipIdentity() {
+    Fixture f;
+    f.point(left);
+    const Replay r = f.rules.lastRally();
+    const auto cut = *clip(r, 0, 30, 20, 20);
+    auto bad = r;
+    bad.lastStrike = r.begin - 1;
+    CHECK(!focus(bad, cut));
+    CHECK(!clip(bad, 0, 30));
+    RecentRallies<3> recent;
+    CHECK(!recent.record(bad));
+    bad = r;
+    bad.lastBounce = r.end + 1;
+    CHECK(!recent.record(bad));
+    bad = r;
+    bad.seed++;
+    CHECK(!focus(bad, cut) && !finishClip(bad, cut, 10));
+    bad = r;
+    bad.id++;
+    CHECK(!finishClip(bad, cut, 10));
+    bad = r;
+    bad.winner = right;
+    CHECK(!focus(bad, cut));
+    bad = r;
+    bad.begin = r.end + 2;
+    CHECK(!finishClip(bad, cut, 10, 0));
+    CHECK(recent.record(r));
+    f.point(right);
+    auto next = f.rules.lastRally();
+    next.seed++;
+    CHECK(!isolatedClip(next, 0, 30, 60, 60, &r, nullptr));
+    next.seed = r.seed;
+    next.id += 1;
+    CHECK(!isolatedClip(next, 0, 30, 60, 60, &r, nullptr));
+    CHECK(recent.size() == 1 && recent.at(0)->winner == left);
+}
+
 int main() {
+    clipIdentity();
     contactsInClip();
     finishingSequence();
     recentRallies();
