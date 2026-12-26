@@ -333,3 +333,7 @@ Seed 2 reproduced the original first point at tick 408. The fresh panel recorded
 Cycle 5 at `cafe47d` only reviewed totals after the last rally. The dev fixture now accepts a seed from 0 to 7, checks each board update within its 16-step presentation batch, and validates starting server, game winners and match title. Run the completion command above with `7` after the URL to exercise a far-side win.
 
 Seed 7 showed all 54 updates accurately over 41,603 ticks. Player 2 won 11–8, 11–4 and 11–9, scoring 33 of 54 points. After Play again, the first decision matched tick 678 and only one point appeared in the panel. Inspected both Chromium panels at 640×360. Those three games fit on one page. The next check needs a full five-game match, both history pages and a smaller portrait layout.
+
+### 7 · Cover the deciding game and responsive results
+
+The three-game run at `724e3fc` never opened a second history page. The browser probe now reads all five winners and scores across both pages, navigates back and checks clipping and overlap at 640×360, 390×844 and 960×540. Run `node tests/qa/completion.cjs http://127.0.0.1:5173/ 5` against a development server with built WASM. In Chromium on the same base, seed 5 reached tick 65,440 with 696 events. All 85 score updates and 81 box checks passed. Player 1 won games 1, 2 and 5. The rematch repeated the opening decision at 658, with fresh 1–0 totals and no old results. Next verify short placement with an unopposed flight and check paired spin inputs on the integrated candidates.

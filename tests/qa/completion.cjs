@@ -99,6 +99,24 @@ function expected(events) {
     speed.map(n => n ? Math.round(n * 3.6) + ' km/h' : '—')] };
 }
 
+async function layout(dialog) {
+  const info = await dialog.evaluate(node => {
+    const clipped = [];
+    const boxes = [...node.querySelectorAll('button, .tt-result-row, tbody td, thead th')];
+    for (const el of boxes) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.left < -1 || r.right > innerWidth + 1 ||
+        r.top < -1 || r.bottom > innerHeight + 1 || el.scrollWidth > el.clientWidth + 1) {
+        clipped.push({ text: el.textContent, x: r.left, y: r.top, w: r.width, h: r.height });
+      }
+    }
+    return { width: innerWidth, height: innerHeight, boxes: boxes.length, clipped };
+  });
+  assert.ok(info.boxes >= 10);
+  assert.deepEqual(info.clipped, [], 'statistics layout ' + JSON.stringify(info));
+  return info.boxes;
+}
+
 async function run() {
   const target = localURL(process.argv[2]);
   const browser = await launch();
@@ -148,10 +166,19 @@ async function run() {
     assert.deepEqual(cells, exp.rows);
     assert.match(await dialog.locator('.tt-longest').innerText(), new RegExp(' ' + exp.longest + ' shots?'));
     const games = [], winners = [];
+    let boxes = 0;
     for (let n = 0; n < exp.games.length; n += 3) {
       if (n) await dialog.getByRole('button', { name: 'More games' }).click();
+      for (const [width, height] of [[640, 360], [390, 844], [960, 540]]) {
+        await page.setViewportSize({ width, height });
+        boxes += await layout(dialog);
+      }
       winners.push(...await dialog.locator('.tt-result-row bdi').allTextContents());
       games.push(...await dialog.locator('.tt-result-row strong').allTextContents());
+    }
+    if (exp.games.length > 3) {
+      await dialog.getByRole('button', { name: 'First games' }).click();
+      assert.deepEqual(await dialog.locator('.tt-result-row strong').allTextContents(), games.slice(0, 3));
     }
     assert.deepEqual(winners, exp.games.map(([x, y]) => name(x > y ? 0 : 1)));
     assert.deepEqual(games, exp.games.map(([x, y]) => Math.max(x, y) + '–' + Math.min(x, y)));
@@ -174,7 +201,7 @@ async function run() {
       await page.screenshot({ path: process.env.QA_CAPTURE + '.restart.png' });
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ seed, tick, games, winner, winners, boardUpdates: boards.length, fresh, firstPoint: again.at(-1).tick, rows: cells, longest: exp.longest, reset: true }));
+    console.log(JSON.stringify({ seed, tick, games, winner, winners, boxes, boardUpdates: boards.length, fresh, firstPoint: again.at(-1).tick, rows: cells, longest: exp.longest, reset: true }));
   } finally {
     await browser.close();
   }
