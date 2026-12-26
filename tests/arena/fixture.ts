@@ -24,6 +24,10 @@ light.shadow.normalBias = 0.002
 scene.add(light, new HemisphereLight(0xdde7ff, 0xffc4be, 1.2))
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#stand':
+    camera.position.set(-2, 2.25, -5.6)
+    camera.lookAt(1, 1.6, -10)
+    break
   case '#net':
     camera.position.set(1.16, 1.06, 0.68)
     camera.lookAt(0.69, 0.8, 0)

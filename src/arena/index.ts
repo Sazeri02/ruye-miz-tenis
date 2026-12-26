@@ -1,3 +1,4 @@
+import { makeStands } from './stands'
 import { InstancedMesh, type BufferGeometry, type Material } from 'three'
 import type { CreateModule } from '../contracts'
 import { Parts } from './batches'
@@ -8,6 +9,7 @@ export const createModule: CreateModule = ({ scene }) => {
   const parts = new Parts()
   makeTable(parts)
   makeCourt(parts)
+  makeStands(parts)
   const root = parts.build()
   scene.add(root)
   return {
