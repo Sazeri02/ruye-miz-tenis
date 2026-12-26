@@ -253,3 +253,21 @@ it('respects only cancellation at or after the start of a stroke', () => {
   p.button('gamepad', '11', 'cancel', true, 70);
   expect(p.sample(80).preparing).toBeNull();
 });
+
+it.each([
+  ['serve', 450, true], ['serve', 1001, false], ['drive', 450, false], ['drive', 76, false],
+] as const)('applies the same %s dispatch budget to a gamepad sampled %d ms late', (shot, delay, allowed) => {
+  const p = new PlayerInput({ serveBufferMs: 400 });
+  const pad = gamepadReader(p, { 0: shot });
+  pad.poll([event(1, false)], 1);
+  pad.poll([event(10, true)], 15);
+  pad.poll([event(100, false)], 100 + delay);
+  const strike = p.sample(100 + delay).strike;
+  expect(!!strike).toBe(allowed);
+  if (allowed) {
+    expect(strike?.time).toBe(100);
+    expect(strike?.power).toBeCloseTo(0.46);
+    expect(p.metrics().lastAgeMs).toBe(delay);
+  }
+  expect(p.sample(101 + delay).strike).toBeNull();
+});

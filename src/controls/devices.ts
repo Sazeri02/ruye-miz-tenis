@@ -158,7 +158,7 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
       if (down) held.add(id);
       else held.delete(id);
       if (!resuming && (!connected || (!isShot(action) && action !== 'cancel'))) {
-        input.button('gamepad', id, action, down, observed);
+        input.button('gamepad', id, action, down, observed, time);
       }
     }
   }

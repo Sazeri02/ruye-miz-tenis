@@ -32,6 +32,7 @@ On a complete engine build, run `npm run release`, start `npm run preview -- --p
 | --- | --- |
 | CONTROLS_CONTEXT | Lose and restore WebGL during a held service |
 | CONTROLS_PAD | Simultaneous stick, trigger and Serve release on the second pad |
+| DROP_FRAMES | Skip 100 ms after keyboard release and 450 ms after the gamepad edge with CONTROLS_PAD enabled |
 | CONTROLS_MIXED | A keyboard command wins over an older controller reading |
 | CONTROLS_TAP | Left-hand placement and one-time consumption of a modifier |
 | CONTROLS_SPIN | Compare held and tapped signed spin at native service contact |
@@ -212,3 +213,7 @@ At de742a4 focusing Serve and holding Enter tossed immediately at power 0.2128 i
 ### Iteration 40 · Device accessibility, cycle 10
 
 At bd8f60b the integrated game received aimX 0.0242 after a full-stick selection returned to centre over several readings. Preserve the selected target for an inward movement lasting up to 50 ms in tap mode. A turn, renewed pressure, pause at a smaller value or cancellation overrides the selection. The same simulated controller sequence delivered aimX 0.88 at tick 42, only on an explicit Serve. Four previously failing cardinal and diagonal cases plus reversal, turn, settling and cancellation passed. Both builds and 77 controls tests passed. The complete entry test now includes the spring trajectory. Next verify this across the full build and test dropped-frame behavior during active rallies.
+
+### Iteration 41 · Device accessibility, cycle 11
+
+At 5dae8f9 a 457.5 ms browser gap discarded an otherwise valid gamepad serve because the reader passed only its physical timestamp. Forward the actual poll time separately, matching the existing bounded keyboard and touch allowance for a stationary toss. The same release was accepted once after 458.9 ms. With DROP_FRAMES=1 and CONTROLS_PAD=1 the full service retained (-0.88, -0.88) aim and -1 spin after 467.6 ms. Tests reject a 1001 ms serve and 76 ms rally delay while retaining physical charge and age. Both builds and 81 controls tests passed. Next check pressure-only activation on an adapted controller when another pad is idle.

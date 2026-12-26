@@ -14,6 +14,7 @@ export default async function() {
   window.impacts = []
   engine._tt_step = (...args) => {
     if (window.lift) {gaps.push(performance.now()-lift); window.lift=0}
+    if (window.padRelease && !window.padDelay) window.padDelay = performance.now() - padRelease
     const issued = window.issues?.at(-1)
     if (issued && !issued.stepTime) issued.stepTime = performance.now()
     const ptr = step(...args)
@@ -47,6 +48,7 @@ with sync_playwright() as pw:
           const schedule = window.requestAnimationFrame.bind(window)
           window.requestAnimationFrame = callback => schedule(function deliver(t) {
             if (window.lift && t - lift < 100) return schedule(deliver)
+            if (window.padRelease && t - padRelease < 450) return schedule(deliver)
             callback(t)
           })
         """)
@@ -146,8 +148,12 @@ with sync_playwright() as pw:
           pad.buttons[6] = {pressed: true, value: 1}
         }""")
         advance()
-        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
+        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]; window.padRelease=pad.timestamp=performance.now()")
         advance()
+        if getenv("DROP_FRAMES"):
+            delay = p.evaluate("padDelay")
+            assert delay >= 450, delay
+            print("Gamepad sample age (ms)", delay)
         pad_serves = p.evaluate("calls.filter(c => c.args[7])")
         assert len(pad_serves) == 1 and pad_serves[0]["phase"] == 1
         shot = pad_serves[0]["args"]
