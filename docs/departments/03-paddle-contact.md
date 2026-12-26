@@ -825,3 +825,35 @@ Retain the umpire approach sample and emit the selected blade event exactly once
 Run `bash native/paddle/tests/engine_pressure.sh` for native and WebAssembly coverage. By default the fixture enforces physical and event constraints on the supported replay, runs eight complete engine matches and reports direct engine agreement. Pass `--require-live` to additionally fail on any direct engine mismatch. On main 956c56e the controller completes all eight matches over 606,092 ticks, while the raw engine rejects all eight original inputs. The opt-in wiring in a separate build matched all eight inputs and all 3,528 perturbations on both targets. This wiring remains an engine-owner change.
 
 The grid varies both start and end blade height by up to 1 mm and the vertical speed by up to 0.20 m/s. Acceptance requires completion within one 240 Hz tick, at most 13 physical events, no more than 10 nm residual penetration into the finite playing surface and at most 1 nJ energy gain after subtracting prescribed blade work. The overlap and contraction envelopes are numerical policies. They do not measure rubber deformation.
+
+## Table edges under repeated pressure
+
+The small pressure grid checks the eight stalled inputs and 3,528 variations. Tripling both ranges to ±3 mm and ±0.60 m/s at the original spacing exposed 338 unfinished ticks and 1,169 other packets with fewer than three scoring slots on fd6fb2f. This is a synthetic stress test. It does not establish a failure rate in real matches.
+
+Each step below exercised native and WASM plus a staged support-enabled release of 956c56e in Chromium. All seven keyboard points completed. Each release matched 2,400 parity frames and the separate 8,192 paddle queries. First four iterations compared the numerical traces. From W5 the strict engine check also compared emitted events and the residual ball in both builds.
+
+|Round|Observed|Change|Result|Serve to point ticks|Next check|
+|---|---|---|---|---|---|
+|W1|Uneven contractions made the old ratio check reset|Track uninterrupted reductions and their total drop on the tabletop|1,507 to 331 budget violations, including 191 incomplete ticks|161 to 680|Inspect rounding at the rim|
+|W2|All 191 remaining stalls occurred near a moving rim contact on seed 175|Follow the nearest point and its radial normal along the finite rectangle|No incomplete ticks, 123 packets above 13 physical events|161 to 680|Check loss of normal speed|
+|W3|On shallow returns the gap could rise slightly while normal speed kept falling|Track four successive normal speed losses greater than 10 percent|123 to 78 packets above 13 physical events|177 to 700|Compare slow-contact tolerances|
+|W4|Several slow returns still left too little capacity for scoring|Compare ten gap tolerances and allow 0.35 mm after repeated slowing below 1.8 m/s|78 to 11 packets above 13 events, all on seed 175|161 to 680|Inspect remaining edge cases|
+|W5|A sharp contraction at the rim produced a second sequence against the top|Permit the same envelope on the rim after two strong decreases totaling over 60 percent|All 29,768 complete, peak 13 events, strict native and WASM agreement|161 to 683|Challenge stale rim constraints|
+|W6|A previous rim witness could lift 512 deep and 512 reversed centres|Check direction and bound recovery by the actual displacement of the ball|Zero false constraints, 512 tangential responses preserved to 1.09e-14|161 to 684|Validate the supplied normal|
+|W7|512 stale rim normals inconsistent with the reported position were accepted|Validate horizontal offset from the nearest table point against the observed normal|Zero stale observations accepted, 29,768 cases within budget|161 to 681|Recheck combined controller builds|
+
+Reproduce with `bash native/paddle/tests/engine_pressure.sh --wide`. Add `--require-live` to require the engine to use compatible support handling. The seven-step test never advances time past a contact to avoid a failure. Positive-time impacts remain eligible for a normal blade response. Numerical tolerances depend on a repeated loss of clearance or normal speed at a compatible support. They are engineering limits for this integrator, without a claim of measured material behavior.
+
+The additional `support_rim` test checks four edges at 128 approach angles each, including inconsistent prior observations, over-deep correction, reversal through the rim, and preservation of tangential velocity and spin. The 28,800 earlier opposed-net cases also remain within limits.
+
+### W8 · Check player-end symmetry
+
+Swap sides, including the correct world half-turn of each paddle quaternion and ball spin. Four of 29,768 cases produced different event counts at opposite ends on the earlier build, three after the updated ball solver. One extra strike appeared 12.5 picoseconds after settling. Extend the zero-time test solely on a held curved edge, requiring the same actor and opposed response within both 0.1 ns and 1 nm of the pinned ball centre. All other later hits remain eligible. The keyboard route served at tick 161 and reached a point at 684. Both builds returned zero mismatched counts or event order on the rotated grid, peak position difference 1.18e-10 m, velocity 3.36e-8 m/s and spin 6.02e-7 rad/s. Next compare to the engine implementation using its accepted surface interval.
+
+### W9 · Verify the committed interval against the shared engine
+
+The expected support previously came from the speculative sweep, whose rim normal can differ from a shorter segment. Independently advance the committed interval and check the number of emitted events and the final position against the ball adapter. Use only the last committed normal. An interval with no response consumes its flight time without creating a contact.
+
+On 8c8f392c the original engine still lacks the support calls. The separate build with published core 2b597c1e and AI b93b8bf7 passed `bash native/paddle/tests/engine_pressure.sh --wide --require-live` on native and WASM. It matched the eight original inputs and all 29,768 pairs in both directions, including ordered event metadata, speed, position, and residual velocity and spin, with a maximum of 13 physical events. All eight full matches also completed. No peer files are changed here.
+
+With core 2f948831 and AI 3ec2936, the release keyboard route served at tick 177 and reached a point at 727, with zero parity error on 2,400 frames. The QA bridge replay completed eight matches over 905,540 ticks and 9,885 events with zero native/WASM difference. Next recheck strict agreement on main when the engine calls are merged.
