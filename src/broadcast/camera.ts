@@ -49,8 +49,8 @@ export class BroadcastRig {
     let bounds: readonly Vector3[] | undefined
     switch (cue.shot) {
       case 'wide':
-        eye.set(0, 4.5, 9.4 * side)
-        aim.set(0, 0.72, 0.15 * side)
+        eye.set(1.05 * side, 6.35, 9.4 * side)
+        aim.set(0, 0.77, 0.15 * side)
         fov = 24
         bounds = court
         break

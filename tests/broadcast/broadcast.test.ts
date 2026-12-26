@@ -96,3 +96,15 @@ describe('time-shifted coverage', () => {
     expect(() => planReplay(0, 3, 2)).toThrow()
   })
 })
+
+it('leaves the projected net tape above the near head on both ends', () => {
+  for (const side of [1, -1] as const) {
+    const camera = new BroadcastRig(side).frame({ shot: 'wide' }, 16 / 9)
+    const crown = new Vector3(0, 1.82, 1.86 * side).project(camera)
+    const tape = new Vector3(0, 0.9125, 0).project(camera)
+    expect(tape.y - crown.y).toBeGreaterThan(0.035)
+    const centreLine = new Vector3(0, 0.76, 1.37 * side).project(camera)
+    const edge = new Vector3(0.7625 * side, 0.76, 1.37 * side).project(camera)
+    expect(edge.x - centreLine.x).toBeGreaterThan(0.16)
+  }
+})

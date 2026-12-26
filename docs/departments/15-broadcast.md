@@ -36,3 +36,14 @@ overwrite the authoritative state. The integration fixture lives in
 - These are authored settings and computed projections. No source footage
   was available for calibration. Next, test dynamic framing during wide
   recoveries and close-up subject tracking, including narrow displays.
+
+## Iteration 2 · Net visibility
+
+On the initial branch revision `b0f0b69`, Chromium WebGL renders with a 3D
+test court and standing pose proxies showed the near head covering the net.
+A 1.72 m offset trial skewed the end lines while the head still crossed the
+tape. Raising the eye to 6.35 m with a 1.05 m offset separated the head from
+the net in the 768×432 and 270×540 views. The regression check requires a
+gap above 0.035 normalized device units for a 1.82 m crown at 1.86 m depth.
+All 12 tests and type checks passed. Tradeoff: the near edge is smaller.
+Next, handle recovery movement outside the default volume.
