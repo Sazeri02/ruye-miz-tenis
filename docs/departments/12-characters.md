@@ -200,3 +200,15 @@ The two kit designs are original. The director measured athlete height at about 
     solver. The 13 local tests pass, as do 105 tests with cloth 491050e,
     animation da1f829 and materials 53479a1. Next, inspect the moving cloth
     in the production view and address visible faceting in close-ups.
+
+## Broadcast close-ups
+
+1. At c5fde23, the sclera obscured the nose-side edge of each iris.
+   A ray 3.5 mm off the eye centre hit a light surface with linear red
+   0.571 instead of the dark iris. Modelled pupils and irises concentrically
+   on the curved eye surface, eased the lid arcs and shaded the limbus.
+   The new ray test passes in both detail levels, keeping sampled iris
+   red below 0.15 with at least 0.2 contrast against the sclera.
+   Chromium front and 29° views show both edges of the iris. The new
+   geometry costs 92 fewer match triangles and 200 fewer compact ones.
+   Next, soften the sharp brow shapes and facial contours.

@@ -106,13 +106,15 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       crease,
       8,
     )
-    // Curved eyelid opening set into the socket rather than a protruding globe.
+    // The iris and the sclera follow the same curved socket. Flat iris
+    // discs disappear behind the nasal edge at three-quarter angles.
+    const arc = (t: number) => Math.max(0, 1 - t * t) ** 0.74
     const eye = (t: number, h: number): Point => {
-      const arc = Math.max(0, 1 - t * t)
+      const opening = arc(t)
       return [
-        s * (0.032 + t * 0.015),
-        1.643 + t * 0.001 + h * arc,
-        0.086 - 0.007 * t - 0.004 * t * t,
+        s * (0.032 + t * 0.014),
+        1.644 + t * 0.00045 + h * opening,
+        0.0866 - 0.0062 * t - 0.0045 * t * t - 34 * h * h * opening,
       ]
     }
     const upper: Point[] = [],
@@ -121,51 +123,61 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     const count = compact ? 8 : 12
     for (let i = 0; i <= count; i++) {
       const t = (i / count) * 2 - 1
-      upper.push(eye(t, 0.0039))
-      lower.push(eye(t, -0.0036))
-      r.push(0.0004 + 0.00085 * (1 - t * t))
+      upper.push(eye(t, 0.0046))
+      lower.push(eye(t, -0.0042))
+      r.push(0.00026 + 0.00057 * arc(t))
     }
     eyes.grid(
       count,
       4,
       (u, v) => {
         const t = (2 * u - 1) * s
-        const pt = eye(t, (v - 0.5) * 0.0085)
-        pt[2] += 0.0005 * Math.sin(v * Math.PI)
-        return [pt, 'head', v > 0.8 || v < 0.2 ? 0x876951 : 0xc7b5a5]
+        const pt = eye(t, v * 0.0088 - 0.0042)
+        const sclera = new Color(wide ? 0xd4bba8 : 0xe1cbbb)
+        sclera.lerp(
+          ear,
+          0.3 * Math.abs(t) ** 3 + (v === 1 ? 0.52 : v === 0 ? 0.23 : 0),
+        )
+        return [pt, 'head', sclera]
       },
       false,
     )
-    eyes.oval(
-      [s * 0.032, 1.643, 0.0866],
-      [0.0048, 0.0037, 0.0014],
-      'head',
-      wide ? 0x38241c : 0x59402a,
-      10,
-    )
-    eyes.oval(
-      [s * 0.032, 1.643, 0.0877],
-      [0.0022, 0.0026, 0.0008],
-      'head',
-      0x110d0b,
-      8,
-    )
-    eyes.oval(
-      [s * 0.032 + 0.001, 1.6445, 0.0882],
-      [0.00055, 0.00055, 0.0004],
-      'head',
-      0xf8f4da,
-      6,
-    )
+    const iris = new Color(wide ? 0x523628 : 0x76533b)
+    const rim = new Color(0x251811)
+    const pupil = new Color(0x120d0a)
+    const radii = [0, 0.39, 0.46, 0.69, 0.87, 1]
+    eyes.grid(compact ? 12 : 18, 5, (u, v) => {
+      const ring = Math.round(v * 5)
+      const a = u * 2 * Math.PI
+      const radius = radii[ring]
+      const t = s * radius * Math.sin(a) * 0.375
+      const h = 0.0002 + 0.0044 * radius * Math.cos(a)
+      const point = eye(t, h)
+      point[2] += 0.00023 + 0.00037 * (1 - radius * radius)
+      const color =
+        ring <= 1
+          ? pupil
+          : ring === 5
+            ? rim
+            : iris
+                .clone()
+                .multiplyScalar(
+                  (1 - 0.32 * Math.cos(a)) * (1 + 0.18 * Math.sin(a * 7)),
+                )
+      return [point, 'head', color]
+    })
+    const glint = eye(s * 0.096, 0.00145)
+    glint[2] += 0.00076
+    eyes.oval(glint, [0.00047, 0.00048, 0.00032], 'head', 0xf1e8d1, 6)
     for (const direction of [-1, 1]) {
       skin.grid(
         count,
         3,
         (u, v) => {
           const t = (u * 2 - 1) * s * direction
-          const pt = eye(t, direction * 0.0038)
-          pt[1] += v * direction * 0.007 * (1 - t * t)
-          pt[2] += 0.001 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * t * t
+          const pt = eye(t, direction > 0 ? 0.0046 : -0.0042)
+          pt[1] += v * direction * 0.007 * arc(t)
+          pt[2] += 0.001 * Math.sin(v * Math.PI) - 0.006 * v - 0.002 * v * t * t
           return [pt, 'head', v === 0 ? socket : v === 1 ? socket : k.tone]
         },
         false,
