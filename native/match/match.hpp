@@ -90,6 +90,7 @@ struct Replay {
     // The initial attempt may legitimately start at tick 0. Absent contacts are
     // distinct from zero so a missed toss cannot create a replay marker.
     std::optional<Tick> serviceStrike, serverBounce, receiverBounce, lastStrike;
+    std::optional<Tick> lastBounce, lastNet;
     Toss strokeToss{};
     bool gameWon = false, matchWon = false, changedEnds = false;
     Score before{}, after{};
@@ -256,6 +257,7 @@ private:
     }
     Decision bounce(const Event& e) {
         if (!valid(e.player)) return {};
+        current_.lastBounce = e.tick;
         switch (phase_) {
         case Phase::Tossing: return finish(e.tick, Reason::MissedToss, other(score_.server));
         case Phase::ServerBounce:
@@ -357,6 +359,7 @@ private:
                 || config_.mode == Mode::RallyPractice) return {};
             return finish(e.tick, Reason::Unready);
         case Action::Net:
+            current_.lastNet = e.tick;
             ++current_.nets;
             if (phase_ == Phase::Tossing) return finish(e.tick, Reason::MissedToss, other(score_.server));
             return {Call::Continue};

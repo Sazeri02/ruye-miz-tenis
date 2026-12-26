@@ -816,7 +816,33 @@ void finishingSequence() {
     CHECK(outcome && outcome->first == miss.begin && outcome->last == miss.end);
 }
 
+void contactsInClip() {
+    Fixture f;
+    f.land();
+    f.send(A::Strike, right);
+    const auto hit = f.tick;
+    f.send(A::Net);
+    f.send(A::TopBounce, left);
+    f.send(A::Out);
+    const auto& r = f.rules.lastRally();
+    for (Tick from = hit; from <= hit + 3; ++from) {
+        const auto marker = focus(r, *clip(r, from, r.end));
+        if (from == hit + 3) CHECK(!marker);
+        else {
+            CHECK(marker && marker->tick == from);
+            CHECK(marker->kind == (from == hit ? tt::Kind::paddle :
+                                  from == hit + 1 ? tt::Kind::net : tt::Kind::table));
+        }
+    }
+    Fixture miss;
+    miss.send(A::TossBall, left);
+    miss.send(A::Out);
+    const auto& fault = miss.rules.lastRally();
+    CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
+}
+
 int main() {
+    contactsInClip();
     finishingSequence();
     recentRallies();
     reviewWindow();

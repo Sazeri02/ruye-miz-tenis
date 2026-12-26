@@ -10,6 +10,7 @@ using namespace tt;
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
 int main() {
+    unsigned anchors = 0;
     unsigned lastHits = 0, highlights = 0, overBudget = 0;
     unsigned overlap = 0, retainedCalls = 0, evictions = 0;
     unsigned complete = 0, clipped = 0, expired = 0, points = 0;
@@ -61,6 +62,18 @@ int main() {
                 REQUIRE(cut && cut->last - cut->first < 2 * Hz);
                 REQUIRE(cut->contains(recorded.end));
                 REQUIRE(history.read(cut->first, 1, frame, calls));
+                if (const auto marker = match::focus(recorded, *cut)) {
+                    REQUIRE(history.read(marker->tick, 1, frame, calls));
+                    bool found = false;
+                    for (int i = 0; i < calls.count; ++i)
+                        found |= calls.items[i].kind == marker->kind;
+                    REQUIRE(found);
+                    ++anchors;
+#ifdef TT_MATCH_EXPORT_CUTS
+                    std::printf("cut %.12f %.12f %.12f\n", cut->first * Dt,
+                                marker->tick * Dt, cut->last * Dt);
+#endif
+                }
                 ++highlights;
                 overBudget += segment->last - segment->first >= 2 * Hz;
                 lastHits += cut->contains(recorded.lastStrike);
@@ -81,6 +94,7 @@ int main() {
         }
         REQUIRE(state.phase == Phase::match);
     }
+    std::printf("%u verified camera anchors\n", anchors);
     std::printf("%u highlights, %u initially over two seconds, %u include last hit\n",
                 highlights, overBudget, lastHits);
     std::printf("prior awards within pre-roll: %u before, %u after\n", overlap, retainedCalls);

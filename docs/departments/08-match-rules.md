@@ -273,3 +273,21 @@ node build/match/test.cjs
    g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/window.cpp native/*/src/*.cpp -o build/match/window
    build/match/window
    ```
+
+6. On merged base cf14115 with engine e7eff58 and AI 84634f1 the 637-point
+   run yielded 1,747 playable segments. 155 lacked a retained blade strike.
+   Preserve the last table and net times in the decision record. focus()
+   prefers a blade hit, falls back to a recorded net or table event, and
+   returns empty when no real contact is available or the cut has one frame.
+   Native and Wasm traces agreed on 1,619 markers including 27 fallbacks.
+   Verified each against its replayed event kind. All 1,619 passed the actual
+   broadcast 2d26989 planReplay impact-time check. For the remaining 128,
+   omit a contact edit. No camera hook or UI playback was installed.
+   Use the window command above with -DTT_MATCH_EXPORT_CUTS and pipe its
+   output to `node native/match/tests/camera.mjs` with broadcast and Vite
+   present. GCC and Wasm passed 1,326,162 standalone checks. The integrated
+   release with characters b2f6355 and animation 98148d9 passed all 156 tests
+   using QA_RELEASE=1, and two keyboard serves advanced the score to 0–2.
+   Next, test whether marker selection can retain meaningful ending contacts
+   during unusually long rallies and whether recorded strokes belong to the
+   served point rather than a previous retained clip.

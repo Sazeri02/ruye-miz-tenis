@@ -70,6 +70,23 @@ inline std::optional<Clip> finishClip(const Replay& rally, Clip source,
     return source;
 }
 
+struct ContactMarker {
+    Tick tick;
+    Kind kind;
+};
+
+// Choose an observed contact inside a nonempty camera interval. When the
+// blade frame has expired, a net deflection or bounce may still be in range.
+// No marker means the presentation should skip this contact edit.
+inline std::optional<ContactMarker> focus(const Replay& rally, const Clip& cut) {
+    if (cut.first >= cut.last || cut.decision != rally.end || !cut.contains(rally.end))
+        return std::nullopt;
+    if (cut.contains(rally.lastStrike)) return ContactMarker{*rally.lastStrike, Kind::paddle};
+    if (cut.contains(rally.lastNet)) return ContactMarker{*rally.lastNet, Kind::net};
+    if (cut.contains(rally.lastBounce)) return ContactMarker{*rally.lastBounce, Kind::table};
+    return std::nullopt;
+}
+
 // Optional broadcast-side index. The authoritative simulation need not copy
 // it every tick. Record completed attempts only, including lets and warnings.
 template<std::size_t Capacity>
