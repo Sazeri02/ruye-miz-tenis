@@ -373,3 +373,7 @@ The native assertion at tests/engine/rally.cpp:64 could identify a missed stroke
 ### 2 · Distinguish reachable input intervals from clean landings
 
 After `7eb63e3f`, one hit still said little about difficulty. Added `node tests/qa/timing.mjs --sweep`, replaying every edge from the tick after the first opponent strike through 650 from an independent reset. Main gave 364 trials, 301 misses, two own-half contacts, 51 clean and ten floor-first. Contact spanned 352–414 but only 354–404 landed cleanly. Next check how keyboard profiles alter these intervals.
+
+### 3 · Exercise every mapped rally key through the production controller
+
+After `6a935e2a`, the neutral command did not represent an actual charged shot. `node tests/qa/timing.mjs --keyboard` holds Space 75 ms then the chosen key 25 ms in simulation time via the real key map, PlayerInput and commandFor. All 1,655 main trials ran against release WASM with the expected edge. J, K, L, U and I produced 36, 16, 35, 50 and 55 clean ticks respectively. Two L contacts ended before a surface. Next inspect their scoring packets. This measures mapping and playability, not browser event delivery.
