@@ -5,7 +5,7 @@ import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
 import { lateReturn } from './late'
-import { lowReplay } from './lowReplay'
+import { findLowReplay, lowReplay } from './lowReplay'
 import { retreat, serveVariant } from './serve'
 
 interface Engine {
@@ -318,19 +318,28 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
     const animation = createModule({ scene: new Scene() } as StudioContext)
     const rig = animation.rigs[0]
-    let { state } = packet(wasm._tt_reset(2))
+    const replay = findLowReplay({
+      reset: seed => packet(wasm._tt_reset(seed)).state,
+      step: c => packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)),
+    })
+    let { state } = packet(wasm._tt_reset(replay.seed))
     animation.frame!(state, 0, 0)
     const wrist = new Vector3(), elbow = new Vector3(), point = new Vector3()
     const inverse = new Quaternion()
     let bladeGap = Infinity, grip = 0, low = Infinity
-    for (let tick = 1; tick <= 516; tick++) {
-      const c = lowReplay(tick)
+    for (let tick = 1; tick <= replay.tick + 15; tick++) {
+      const c = lowReplay(tick, replay)
       animation.input!(c, state)
       const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve))
       state = step.state
       for (const e of step.events) animation.event!(e, state)
       animation.frame!(state, 1 / HZ, 0)
-      if (tick < 488) continue
+      if (tick < replay.tick - 13) continue
+      if (tick === replay.tick) {
+        expect(state.phase).toBe('rally')
+        expect(state.players[0].paddle.y).toBeLessThan(0.78)
+        expect(state.ball.position.z - state.players[0].position.z).toBeGreaterThan(0.7)
+      }
       const player = state.players[0]
       rig.rightArm.end.getWorldPosition(wrist)
       rig.rightArm.middle.getWorldPosition(elbow)
@@ -345,7 +354,7 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
         bladeGap = Math.min(bladeGap, Math.hypot(radial, axial))
       }
     }
-    console.info({ bladeGap, low, grip })
+    console.info({ replay, bladeGap, low, grip })
     expect(low).toBeLessThan(0.65)
     expect(bladeGap).toBeGreaterThan(0.025)
     expect(grip).toBeLessThan(1e-5)
