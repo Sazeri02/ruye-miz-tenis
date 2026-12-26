@@ -348,3 +348,17 @@ finished with median rally gaps of 107/108/107 ticks. Chromium Space
 at 80 led to CPU contact at 383 and landing at 463. The new locomotion
 balance model separately reduced the club cadence score to 321/600,
 below the existing 380 gate. Next restore compact stroke balance.
+
+### Cycle 19 · Compact counter balance
+
+The added weight-transfer cost in the cycle 18 locomotion model put only
+321/381/499 of 600 contacts per skill above .75 balance. Reduced the
+need to move the entire stance on the grip side, fading the adjustment
+from 580 to 780 mm off centre. Increasing across-body reach as well hurt
+service reception, so the original cross-body limit remains. The same
+tests now gave 392/434/500 balanced contacts and 430/600/600 timed reaches.
+Wide feeds retained 401/451/480 reachable strokes of 480. All 108 recovery
+runs settled, 24 physical matches finished and Chromium showed a strike
+at 385 and landing at 465. In a separate 20-match probe, 741 of 793
+near-player serve receptions landed, but only 46.2% of those landed in
+the intended half. Next account for lateral contact offset in return aim.

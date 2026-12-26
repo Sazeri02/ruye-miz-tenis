@@ -244,7 +244,10 @@ InputCommand Opponent::step(const Snapshot& state) {
             // Leave close balls to the arm. The V1 grip is offset towards
             // +X on the near side and -X on the far side, so the time
             // available for an across-body transfer is shorter.
-            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f);
+            // Keep weight over the planted foot on compact counters.
+            // Fade the arm allowance before the wide crossover region.
+            const float extra = .12f * std::clamp((.78f - std::abs(hit.ball.x)) * 5.f, 0.f, 1.f);
+            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f + extra);
             desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {
