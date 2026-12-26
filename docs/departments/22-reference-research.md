@@ -807,3 +807,14 @@ Each 128-seed sweep finished. For 3ec2936 alone versus the 9ee00e6
 combination the push pattern fell from 25/32 matches to zero. Own-serve
 points reaching a fourth hit fell from 484/1,303 to 183/967. Next,
 verify the exact published branch and isolate that third-shot change.
+
+## Scoring pressure 01 · Test completed packets at game point
+
+A complete contact step did not establish enough capacity for the
+decision. Shared the measured interval between the original probe and
+a new match adapter test. Constructed three controlled contexts per
+accepted step using the public match actions. On 956c56e, 62/82
+steps completed. Of 186 score checks, four were rejected. The
+−700 µm offset produced 15 raw events on both ends, leaving room
+only for a single point. Next, determine when the decisive event
+occurs and which later contacts belong to an already dead ball.
