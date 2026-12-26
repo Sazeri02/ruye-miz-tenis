@@ -506,3 +506,16 @@ it('preserves calibrated TV height under the compact 640×360 score', () => {
   const camera = new BroadcastRig().frame({ shot: 'sideline', subjects: state(1).players, score }, 640 / 360)
   expect((1 - new Vector3(0.7625, 0.76, 0).project(camera).y) * 180).toBeCloseTo(241, 0)
 })
+
+it('holds the master through footwork when the top or distant score is clear', () => {
+  for (const score of [{ top: 0.04, bottom: 0.28, right: 0.38 }, { top: 0.78, bottom: 0.96, right: 0.19 }]) {
+    const subjects = state(0).players
+    const rig = new BroadcastRig()
+    const aspect = score.top > 0.5 ? 2.4 : 16 / 9
+    const start = rig.frame({ shot: 'sideline', score, subjects }, aspect).matrixWorld.clone()
+    for (let i = 1; i <= 20; i++) {
+      subjects[0].position.x = i * 0.035
+      expect(rig.frame({ shot: 'sideline', score, subjects, dt: 1 / 60 }, aspect).matrixWorld.equals(start)).toBe(true)
+    }
+  }
+})

@@ -1,3 +1,4 @@
+import { MathUtils } from 'three'
 import type { StudioContext } from '../contracts'
 
 export interface ScoreRect {
@@ -48,4 +49,13 @@ export function observeScore({ root, canvas }: StudioContext) {
     measure()
   }
   return { connect, get rect() { return rect }, dispose() { observer?.disconnect() } }
+}
+
+/** Allow the normal shot to hold when the score is entirely clear of play. */
+export function shoeLimit(score: ScoreRect | undefined, left: number) {
+  if (!score) return 0.77
+  if (score.bottom < 0.5) return 0.875
+  const margin = 0.018 - 0.013 * MathUtils.smoothstep(score.top, 0.73, 0.775)
+  const protectedY = MathUtils.clamp(score.top - margin, 0.6, 0.77)
+  return MathUtils.lerp(protectedY, 0.875, MathUtils.smoothstep(left - score.right, 0.02, 0.10))
 }

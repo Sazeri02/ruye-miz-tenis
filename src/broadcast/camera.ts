@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
-import type { ScoreRect } from './score'
+import { shoeLimit, type ScoreRect } from './score'
 import type { ReplayShot } from './replay'
 
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
@@ -81,9 +81,7 @@ export class BroadcastRig {
         eye.set(12 * side * along, 7.2, 12 * side * across)
         fov = 21.416
         const normal = Math.atan2(eye.y - 1.31, 12)
-        const limit = cue.score && cue.score.top > 0.5
-          ? MathUtils.clamp(cue.score.top - 0.018 + 0.013 * MathUtils.smoothstep(cue.score.top, 0.73, 0.775), 0.6, 0.77) : 0.77
-        const reserve = Math.atan((2 * limit - 1) * Math.tan(MathUtils.degToRad(fov / 2)))
+        const tangent = Math.tan(MathUtils.degToRad(fov / 2))
         let tilt = 0
         if (cue.subjects) {
           // The scoreboard sits below the left end. Protect the shoe closest
@@ -92,6 +90,12 @@ export class BroadcastRig {
             if (side * position.z < 0) continue
             const depth = (side * position.x + 0.46) * along + (side * position.z - 0.22) * across
             const foot = Math.atan2(eye.y - position.y, 12 - depth)
+            // Estimate the leftmost shoe at the normal pitch. The margin
+            // starts blending before it reaches the edge of the score.
+            const viewZ = (12 - depth) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
+            const viewX = (side * position.x + 0.46) * across - (side * position.z + 0.22) * along
+            const left = 0.5 + viewX / (2 * viewZ * camera.aspect * tangent)
+            const reserve = Math.atan((2 * shoeLimit(cue.score, left) - 1) * tangent)
             tilt = Math.max(tilt, foot - reserve - normal)
           }
         }
