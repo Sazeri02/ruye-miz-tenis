@@ -70,10 +70,20 @@ Trial trace(const Scenario& c, bool enable) {
         if (surfaces.count && (!blade.hit || surfaces.contacts[0].seconds<=blade.time)) {
             const double prefix=std::min(remaining,surfaces.contacts[0].seconds+1e-9);
             const int prior=events.count;
+            // The shortened segment may have a different rim normal
+            // from the original probe. Verify the event adapter against
+            // an independent replay of precisely the accepted interval.
+            auto check=state.ball;
+            const auto segment=advance(check,{},prefix);
             if (!step(state.ball,c.tick,events,prefix)) return {};
             const int committed=events.count-prior;
-            if (committed<=0 || unsigned(committed)>surfaces.count) return {};
-            const auto& last=surfaces.contacts[committed-1];
+            if (segment.exhausted || committed<0 || unsigned(committed)!=segment.count ||
+                norm(state.ball.position-check.position)>1e-12) return {};
+            if (!committed) {
+                elapsed+=prefix;
+                continue;
+            }
+            const auto& last=segment.contacts[committed-1];
             if (enable && last.kind==Impact::Table)
                 support.observeTable(last.centre,last.normal,halfWidth,halfLength);
             else if (enable) support.observe(last.centre,last.normal);

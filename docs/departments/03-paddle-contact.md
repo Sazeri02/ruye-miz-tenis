@@ -849,3 +849,11 @@ The additional `support_rim` test checks four edges at 128 approach angles each,
 ### W8 · Check player-end symmetry
 
 Swap sides, including the correct world half-turn of each paddle quaternion and ball spin. Four of 29,768 cases produced different event counts at opposite ends on the earlier build, three after the updated ball solver. One extra strike appeared 12.5 picoseconds after settling. Extend the zero-time test solely on a held curved edge, requiring the same actor and opposed response within both 0.1 ns and 1 nm of the pinned ball centre. All other later hits remain eligible. The keyboard route served at tick 161 and reached a point at 684. Both builds returned zero mismatched counts or event order on the rotated grid, peak position difference 1.18e-10 m, velocity 3.36e-8 m/s and spin 6.02e-7 rad/s. Next compare to the engine implementation using its accepted surface interval.
+
+### W9 · Verify the committed interval against the shared engine
+
+The expected support previously came from the speculative sweep, whose rim normal can differ from a shorter segment. Independently advance the committed interval and check the number of emitted events and the final position against the ball adapter. Use only the last committed normal. An interval with no response consumes its flight time without creating a contact.
+
+On 8c8f392c the original engine still lacks the support calls. The separate build with published core 2b597c1e and AI b93b8bf7 passed `bash native/paddle/tests/engine_pressure.sh --wide --require-live` on native and WASM. It matched the eight original inputs and all 29,768 pairs in both directions, including ordered event metadata, speed, position, and residual velocity and spin, with a maximum of 13 physical events. All eight full matches also completed. No peer files are changed here.
+
+With core 2f948831 and AI 3ec2936, the release keyboard route served at tick 177 and reached a point at 727, with zero parity error on 2,400 frames. The QA bridge replay completed eight matches over 905,540 ticks and 9,885 events with zero native/WASM difference. Next recheck strict agreement on main when the engine calls are merged.
