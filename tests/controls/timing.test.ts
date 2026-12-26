@@ -271,3 +271,27 @@ it.each([
   }
   expect(p.sample(101 + delay).strike).toBeNull();
 });
+
+it('reports physical-to-handler and handler-to-poll delays on expired strokes too', () => {
+  const p = new PlayerInput({ trigger: 'press' });
+  expect(p.timing()).toBeNull();
+  p.button('touch', 'J', 'drive', true, 10, 541);
+  expect(p.sample(542).strike).toBeNull();
+  const timing = p.timing()!;
+  expect(timing).toEqual({ source: 'touch', shot: 'drive', outcome: 'expired',
+    dispatchMs: 531, pollMs: 1, budgetMs: 75 });
+  Object.assign(timing, { outcome: 'delivered' });
+  p.sample(600);
+  expect(p.timing()?.outcome).toBe('expired');
+  p.button('keyboard', 'K', 'loop', true, 630, 634);
+  expect(p.sample(641).strike?.shot).toBe('loop');
+  expect(p.timing()).toEqual({ source: 'keyboard', shot: 'loop', outcome: 'delivered',
+    dispatchMs: 4, pollMs: 7, budgetMs: 75 });
+});
+
+it('reports only the bounded dispatch allowance in a late serve budget', () => {
+  const p = new PlayerInput({ trigger: 'press', serveBufferMs: 400 });
+  p.button('gamepad', '5', 'serve', true, 10, 840);
+  p.sample(880);
+  expect(p.timing()).toMatchObject({ outcome: 'delivered', dispatchMs: 830, pollMs: 40, budgetMs: 1000 });
+});

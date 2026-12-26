@@ -245,6 +245,17 @@ with sync_playwright() as pw:
     touchscreen(False)
     touchscreen(True)
     expect(panel).to_have_count(0)
+    page.keyboard.press("j")
+    expect(out).to_have_text("1 strokes")
+    result = page.evaluate("""async () => {
+      const {readInputTiming} = await import(performance.getEntriesByType('resource')
+                .find(e => new URL(e.name).pathname === '/src/controls/index.ts').name)
+      const canvas = document.querySelector("canvas")
+      const active = readInputTiming(canvas)
+      dispatchEvent(new PageTransitionEvent("pagehide"))
+      return [active, readInputTiming(canvas)]
+    }""")
+    assert result[0]["shot"] == "drive" and result[1] is None, result
     assert not errors, errors
     print("Touch detachment, reattachment, keyboard continuity and forced-off mode passed.")
     browser.close()

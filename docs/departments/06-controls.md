@@ -241,3 +241,9 @@ The first probe used repeated role lookups and did not check the power delivered
 ### Iteration 46 · Browser timing, cycle 3
 
 Timing alone did not distinguish waiting on long browser tasks from waiting on input processing. The natural probe now collects buffered PerformanceObserver intervals and clips overlap to the physical release to browser listener interval. On the default SwiftShader release 3,874.3 of 3,898.3 ms (99.4%) of touch wait overlapped long tasks. Six rally taps expired, median dispatch 521.4 ms and poll 0.7 ms. All ten keyboard commands reached the ABI, 0 of 26.2 ms launch wait overlapped long tasks. Correlation does not identify a particular renderer or extrapolate to hardware. Next expose expired strike timing within the module, where the delivered-only age counters previously concealed those delays.
+
+### Iteration 47 · Browser timing, cycle 4
+
+Existing counters showed only the age of successful commands, so delayed touch releases were invisible. PlayerInput.timing() and readInputTiming(canvas) now return a detached last poll result with source, shot, delivery or expiry, dispatch delay, subsequent poll delay and budget. Neither user identifiers nor raw input history are retained. Disposal clears access. No buffer, spin or charge rule changed.
+
+87 controls tests and the release frontend build passed. The Vite fixture verified lookup and disposal, including hot-reloaded module URLs. CONTROLS_DEV=1 CONTROLS_PORT=5174 python tests/controls/latency.py compared 16 valid-phase decisions against actual Wasm calls on the running Vite game, including all six expired touch returns and six delivered keyboard returns out of seven. Concurrent software rendering during this correctness check precludes comparing absolute performance to prior runs. Next check mismatched event clock domains without refreshing stale timestamps.

@@ -77,6 +77,14 @@ with sync_playwright() as pw:
     for device in ("touch", "key"):
         p.goto(f"http://127.0.0.1:{port}/{tier}")
         p.wait_for_function("window.gameTick > 8")
+        inspect = os.getenv("CONTROLS_DEV")
+        if inspect:
+            p.evaluate("""async () => {
+              const {readInputTiming} = await import(performance.getEntriesByType('resource')
+                .find(e => new URL(e.name).pathname === '/src/controls/index.ts').name)
+              window.readTiming = () => readInputTiming(document.querySelector('canvas[data-tick]'))
+            }""")
+            assert p.evaluate('readTiming()') is None
         shots = [("j", "Drive"), ("k", "Loop"), ("l", "Push"), ("u", "Block"), ("i", "Smash")]
         rows = []
         targets = p.locator(".tt-touch-shots button").evaluate_all("""buttons =>
@@ -117,6 +125,15 @@ with sync_playwright() as pw:
                 power, spin = profiles[button]
                 expected = power * (0.28 + 0.72 * min(1, held / 360))
                 assert abs(row["power"] - expected) < 1e-8 and row["spin"] == spin, row
+            if inspect and row["phase"] == (0 if button == "Serve" else 1):
+                timing = p.evaluate("readTiming()")
+                assert timing and timing["shot"] == button.lower(), (row, timing)
+                assert timing["source"] == ("keyboard" if device == "key" else "touch")
+                assert (timing["outcome"] == "delivered") == row["delivered"], (row, timing)
+                age = timing["dispatchMs"] + timing["pollMs"]
+                assert timing["dispatchMs"] + .2 >= row["receipt"] - row["physical"], (row, timing)
+                assert age <= row["next"] - row["physical"] + .2, (row, timing)
+                assert (age <= timing["budgetMs"]) == row["delivered"], (row, timing)
             rows.append(row)
             print(device, button, row["tick"], row["phase"], "held", round(held, 1),
                   "dispatch down/up", round(row["downReceipt"]-row["down"], 1),
