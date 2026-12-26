@@ -473,3 +473,23 @@ updates yielded 12 marker changes and no stale samples. During six held
 polls the browser recorded five stale updates, zero changes and an unfinished
 52-tick backlog over 79.4 ms. Other browser tests overlapped this fault test.
 Next ensure bundled builds enforce progress through the same observation.
+
+## Cycle 26 | Production progress checks
+
+The bundle check previously accepted simulation ticks even if presentation
+never advanced. Sample a bounded trace in page context and validate it after
+the run with the same freshness tracker. A stationary marker now fails. Use
+PERF_GATE=1 to additionally enforce cadence and stale-age limits in release
+mode. The default release target follows the host width threshold.
+
+PERF_SAMPLES=35 node tests/perf/release.mjs on assembled main 0b0176b plus
+this department produced 35 fresh ticks, 154.5 ms p95, 512×288 buffer at
+640×360 CSS. With local #1 a7753ba and #18 32eb579 and PERF_WIDTH=960
+PERF_HEIGHT=540 the production bundle recorded 35 fresh ticks, 706 ms p95,
+768×432 buffer, 81,293 decoded WASM bytes. Both missed timing goals. They
+differ in viewport, lighting and engine, so no attribution to any one factor.
+
+Chromium 156.0.8078.79, ANGLE Vulkan SwiftShader Subzero, Linux KVM EPYC
+9V74, five visible cores, four-core quota, 16 GB memory limit. No hardware
+GPU, physical pad, mobile silicon or scanout validation. Next isolate the
+cost of shadow casters and direct lighting with identical profiles.
