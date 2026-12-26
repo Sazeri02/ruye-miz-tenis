@@ -327,3 +327,24 @@ of 256. A wider trial interval cost too much reception accuracy at the
 first two levels. All 14 native checks passed and Chromium registered a
 CPU strike at 390 and landing at 467 after a Space serve at 84. Next
 check larger match samples and pressure-dependent return placement.
+
+Cycle 17 follow-up with the same peers. All 14 native and WebAssembly
+fixture summaries matched. Release and both browser viewport probes passed.
+In 288 production matches with seeds 1–96 per skill, near-side club,
+advanced and elite won 13/63/69 of 96 against advanced (21,261 points).
+Near-side advanced exceeded 50%, so this is not a claim of balanced play.
+
+### Cycle 18 · Joint power and depth control
+
+Rebuilt with same-repository peers 1d85306 (architecture), d27f091
+(engine), 01b92ed (ball), 4bb2915 (paddle), 710048b (locomotion),
+7da7e61 (match) and 4590d3b (controls). The engine now drives the
+blade with both aimZ and power. Deep serves landed at 1.083 m on
+average and only 156/169/169 of 256 receptions landed by skill.
+Accounted for both contributions and added drive-range checks. Service
+means returned to .790/.913 m, and 199/244/252 receptions landed.
+All 512 services landed on the intended half. The 24 physical matches
+finished with median rally gaps of 107/108/107 ticks. Chromium Space
+at 80 led to CPU contact at 383 and landing at 463. The new locomotion
+balance model separately reduced the club cadence score to 321/600,
+below the existing 380 gate. Next restore compact stroke balance.

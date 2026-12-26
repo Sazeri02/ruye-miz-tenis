@@ -101,12 +101,14 @@ void Opponent::prepareServe(float rivalX, bool pressure) {
     if (zone == lastZone && noise() < .33f) shortServe = !shortServe;
     lastZone = (lane > 0 ? 1 : 2) + (shortServe ? 2 : 0);
     servicePlan.aimX = axis(lane + noise() * ability.aimError);
-    servicePlan.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .31f : .82f) + noise() * .07f);
+    servicePlan.aimZ = (side ? 1.f : -1.f) * ((shortServe ? .20f : .68f) + noise() * .06f);
     servicePlan.power = (shortServe ? 0.32f : 0.8f) + noise() * .04f;
     servicePlan.spin = (noise() < (shortServe ? .46f : -.13f) ? -.71f : .52f) + noise() * .13f;
-    // Compensate for depth drift from brushing. aimZ remains the target
-    // while the shared blade action consumes power and spin.
-    servicePlan.power += 0.14f * servicePlan.spin;
+    // The shared service pose now contributes 0.38 m/s per unit of
+    // depth and 0.55 m/s per unit of power. Budget the two together
+    // before correcting for the effect of brushing the ball.
+    servicePlan.power += .14 * servicePlan.spin - (.38 / .55) * std::abs(servicePlan.aimZ);
+    servicePlan.power = std::clamp(servicePlan.power, 0., 1.);
     servicePlan.serve = true;
 }
 

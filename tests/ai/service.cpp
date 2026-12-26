@@ -25,6 +25,10 @@ int main() {
             for (int i = 0; i < 300; ++i, ++s.tick) {
                 auto c = cpu.step(s);
                 if (!c.serve) continue;
+                assert(c.power >= 0 && c.power <= 1);
+                assert(c.aimZ * (side ? 1 : -1) > 0);
+                const double drive = .55 * c.power + .38 * std::abs(c.aimZ);
+                assert(drive > .07 && drive < .53);
                 ++served;
                 ++total;
                 wide += rivalX * c.aimX < 0;
