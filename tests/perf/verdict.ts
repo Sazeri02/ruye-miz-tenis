@@ -1,7 +1,7 @@
 import { budgets, type Target } from '../../src/perf';
 
 interface Evidence {
-  steady: { p95: number } | null;
+  submitted: { p95: number } | null;
   simulation: { p95: number } | null;
   calls: { p95: number } | null;
   triangles: { p95: number } | null;
@@ -16,7 +16,7 @@ export function assess(target: Target, capture: Evidence) {
     pass: value == null || !Number.isFinite(value) || value < 0 ? null : value <= limit,
   });
   const checks = {
-    p95IntervalMs: compare(capture.steady?.p95, 1100 / limits.fps),
+    p95IntervalMs: compare(capture.submitted?.p95, 1100 / limits.fps),
     p95SimulationMs: compare(capture.simulation?.p95 || undefined, limits.simulationMs),
     p95Calls: compare(capture.calls?.p95, limits.calls),
     p95Triangles: compare(capture.triangles?.p95, limits.triangles),

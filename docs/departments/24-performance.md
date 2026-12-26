@@ -328,3 +328,24 @@ also missed target. A single pair cannot quantify instrumentation overhead,
 but the slow rendering reproduces in the built app.
 Next step is to validate against the merged host and measure graphics workloads
 at production presets on a hardware-backed browser when available.
+
+## Cycle 16 | distinguish callbacks from submitted frames
+
+The new host 48e0af8 can skip rendering behind a WebGL fence while still
+advancing the match. Base 7656a8d counted all callbacks as draws. The passive
+profiler now checks renderer.info.render.frame before crediting a submission.
+intervalMs and callbacksPerSecond measure updates. submittedIntervalMs, fps,
+pacing checks and quality adaptation measure render cadence at the next hook.
+These are submission observations, not physical scanout times. release.mjs
+reports changes in the host's submitted tick marker, which can undercount
+draws above 240 Hz or during pauses.
+
+Build, 26 tests and both branch browser checks passed. A real Three control
+deliberately alternated 20 callbacks and 10 renders, recording 9 render intervals.
+A synthetic 62.5 Hz callback stream with alternate submissions reported
+31.25 fps and triggered a downgrade. A refreshed local compatibility set using
+48e0af8 plus departments 01–19 (engine 9d2f01a, render 345676f, UI 0738c5b)
+passed 34 tests, strict replay and production entry. All 30 measured callbacks
+changed the submitted tick in the latter run. P95 174.7 ms on software GL,
+480 updates in 3483.2 ms. The dev replay matched 18 events across 2400 ticks.
+Next verify integration checks on the latest shared branch when published.

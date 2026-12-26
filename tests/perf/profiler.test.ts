@@ -62,3 +62,18 @@ test('correlates a new local serve without confusing unrelated events or the opp
   p.recordEvent({ ...event, kind: 'serve', side: 0, tick: 900 }, 1000);
   assert.deepEqual(p.report().localServe, { count: 2, tick: 900, timestampMs: 1000 });
 });
+
+test('a fast update loop does not disguise skipped render submissions', () => {
+  const p = new FrameProfiler();
+  for (let i = 0; i <= 160; i++) p.sample(i * 16, undefined, i % 2 === 0);
+  const r = p.report();
+  assert.equal(r.callbacksPerSecond, 62.5);
+  assert.equal(r.fps, 31.25);
+  assert.equal(r.submittedIntervalMs?.count, 80);
+  assert.equal(r.lateFrames, 80);
+  assert.equal(r.meetsP95.pacing, false);
+  assert.equal(r.recommendedTier, 'balanced');
+  p.interrupt();
+  p.sample(5000);
+  assert.equal(p.report().submittedIntervalMs?.max, 32);
+});

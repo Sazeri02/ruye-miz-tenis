@@ -44,16 +44,30 @@ try {
       const start = last;
       let previous = performance.now();
       const firstTick = Number(canvas.dataset.tick);
+      // The paced host publishes the latest submitted tick independently of updates.
+      // Equal tick values can also occur above the simulation refresh rate.
+      const stamped = canvas.hasAttribute('data-presented');
+      let marker = canvas.dataset.presented;
+      let changed = 0;
+      const submissions = new Float64Array(samples);
+      let previousSubmit = NaN;
       for (let i = 0; i < samples; i++) {
         last = await next();
         const now = performance.now();
         intervals[i] = now - previous;
         previous = now;
+        if (stamped && canvas.dataset.presented !== marker) {
+          marker = canvas.dataset.presented;
+          if (changed > 0) submissions[changed - 1] = now - previousSubmit;
+          changed++;
+          previousSubmit = now;
+        }
         if (document.hidden || gl.isContextLost() || canvas.dataset.paused === 'true')
           throw Error('Discontinuous session');
       }
       const lastTick = Number(canvas.dataset.tick);
       intervals.sort();
+      const submitted = submissions.subarray(0, Math.max(changed - 1, 0)).sort();
       const rank = p => intervals[Math.ceil(samples * p) - 1];
       const resources = performance.getEntriesByType('resource');
       const bytes = suffix => resources.filter(r => new URL(r.name).pathname.endsWith(suffix))
@@ -61,6 +75,8 @@ try {
       return {
         device, buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], firstObservedMs,
         firstTick, lastTick, wallMs: last - start, samples,
+        distinctSubmittedTicks: stamped ? changed : null,
+        changedTickP95Ms: stamped && changed > 1 ? submitted[Math.ceil((changed - 1) * 0.95) - 1] : null,
         p50Ms: rank(0.5), p95Ms: rank(0.95), p99Ms: rank(0.99), maxMs: rank(1),
         loadedBytes: { scripts: bytes('.js') + bytes('.mjs'), wasm: bytes('.wasm') },
       };

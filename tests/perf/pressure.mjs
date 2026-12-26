@@ -48,7 +48,8 @@ export async function measureGame(canvas, samples, target) {
     const summary = steady.report();
     const observed = {
       first, last, maxBatch, progress: tickProgress(firstMs, first, lastMs, last), steady: summary.intervalMs,
-      late: summary.lateFrames, startupInclusive: capture.intervalMs, calls: window.calls,
+      submitted: window.submittedIntervalMs, late: window.lateFrames,
+      callbackLate: summary.lateFrames, startupInclusive: capture.intervalMs, calls: window.calls,
       simulation: window.simulationMs, longTasks,
       triangles: window.triangles, resources: readMeshResources(canvas),
       textures: window.textures, recommendedTier: capture.recommendedTier,

@@ -46,7 +46,8 @@ try {
     verdict = game.verdict;
     console.log('Studio', JSON.stringify(game, null, 2));
     assert.ok(game.resources?.bytes > 0);
-    assert.equal(game.calls?.count, samples);
+    assert.ok(game.calls?.count > 0 && game.calls.count <= samples);
+    assert.equal(game.submitted?.count ?? 0, game.calls.count - 1);
     assert.ok(game.simulation?.count <= samples);
     assert.equal(game.progress?.observed, game.last - game.first);
     if (keyboardServe) await measureKeyboardServe(page);
@@ -121,6 +122,9 @@ try {
     assert.ok(readings.every(r => r.exposure === readings[0].exposure && r.aspect === 16 / 9 &&
       r.error === 0 && r.calls > 0 && r.triangles >= 12));
   }
+  const alternate = await page.evaluate(async () => (await import("/tests/perf/fixture.mjs")).alternateDraws());
+  console.log("Alternating draws", alternate);
+  assert.deepEqual(alternate, { callbacks: 20, intervals: 9, renders: 10 });
   const cdp = await page.context().newCDPSession(page);
   const control = await page.evaluateHandle(async () =>
     (await import('/tests/perf/pressure.mjs')).lifecycleControl());

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { assess } from './verdict';
 
 const capture = {
-  steady: { p95: 1000 / 30 }, calls: { p95: 91 }, triangles: { p95: 250000 },
+  submitted: { p95: 1000 / 30 }, calls: { p95: 91 }, triangles: { p95: 250000 },
   simulation: { p95: 1 }, progress: { minMissing: 0 },
 };
 
@@ -15,7 +15,7 @@ test('selects thresholds explicitly and does not imply unobserved hardware cover
 });
 
 test('does not pass unavailable timings or slow simulation progression', () => {
-  const trace = { ...capture, steady: { p95: 16 }, simulation: { p95: 0 } };
+  const trace = { ...capture, submitted: { p95: 16 }, simulation: { p95: 0 } };
   expect(assess('desktop', trace).status).toBe('incomplete');
   const verdict = assess('desktop', { ...trace, progress: { minMissing: 1 } });
   expect(verdict.failed).toEqual(['minMissingTicks']);

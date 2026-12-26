@@ -174,3 +174,23 @@ export async function verifyPresenter(createRenderer) {
     renderer.dispose();
   }
 }
+
+// Deliberate submission back-pressure on the control page only.
+export async function alternateDraws() {
+  const renderer = new THREE.WebGLRenderer();
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera();
+  const monitor = createModule({ renderer, scene, camera, canvas: renderer.domElement, root: document.body });
+  try {
+    for (let i = 0; i <= 20; i++) {
+      await new Promise(requestAnimationFrame);
+      monitor.frame();
+      if (i % 2 === 0 && i < 20) renderer.render(scene, camera);
+    }
+    const { intervalMs, submittedIntervalMs, calls } = monitor.report();
+    return { callbacks: intervalMs.count, intervals: submittedIntervalMs.count, renders: calls.count };
+  } finally {
+    monitor.dispose();
+    renderer.dispose();
+  }
+}

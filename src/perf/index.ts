@@ -66,6 +66,8 @@ export interface RenderCounters {
  */
 export class FrameProfiler {
   private readonly intervals: Samples;
+  private readonly submissions: Samples;
+  private lastSubmission = NaN;
   private readonly cpu: Samples;
   private readonly simulation: Samples;
   private readonly gpu: Samples;
@@ -87,6 +89,7 @@ export class FrameProfiler {
     this.target = target;
     this.quality = new QualityController(target === 'desktop' ? 'high' : 'balanced', budgets[target].fps);
     this.intervals = new Samples(capacity);
+    this.submissions = new Samples(capacity);
     this.cpu = new Samples(capacity);
     this.simulation = new Samples(capacity);
     this.gpu = new Samples(capacity);
@@ -125,14 +128,17 @@ export class FrameProfiler {
     this.started = NaN;
   }
 
-  /** Passive capture has no claim to know how much time was spent on the CPU. */
-  sample(now: number, info?: RenderCounters) {
-    if (now > this.previous) {
-      const delta = now - this.previous;
-      this.intervals.add(delta);
+  /** Set submitted=false on update-only callbacks. Submission is not scanout. */
+  sample(now: number, info?: RenderCounters, submitted = true) {
+    if (now > this.previous) this.intervals.add(now - this.previous);
+    this.previous = now;
+    if (!submitted) return;
+    if (now > this.lastSubmission) {
+      const delta = now - this.lastSubmission;
+      this.submissions.add(delta);
       this.quality.observe(delta);
     }
-    this.previous = now;
+    this.lastSubmission = now;
     if (info) {
       this.calls.add(info.render.calls);
       this.triangles.add(info.render.triangles);
@@ -145,12 +151,13 @@ export class FrameProfiler {
 
   interrupt() {
     this.quality.interrupt();
-    this.started = this.previous = NaN;
+    this.started = this.previous = this.lastSubmission = NaN;
   }
 
   report() {
     const budget = budgets[this.target];
     const intervalMs = this.intervals.summarize();
+    const submittedIntervalMs = this.submissions.summarize();
     const period = 1000 / budget.fps;
     const cpuMs = this.cpu.summarize();
     const gpuMs = this.gpu.summarize();
@@ -164,13 +171,15 @@ export class FrameProfiler {
       localServe: this.serveCount ? {
         count: this.serveCount, tick: this.serveTick, timestampMs: this.serveTimestamp,
       } : null,
-      fps: intervalMs ? 1000 / intervalMs.mean : null,
-      lateFrames: this.intervals.above(period * 1.5),
-      stallsOver50ms: this.intervals.above(50),
+      callbacksPerSecond: intervalMs ? 1000 / intervalMs.mean : null,
+      submittedIntervalMs,
+      fps: submittedIntervalMs ? 1000 / submittedIntervalMs.mean : null,
+      lateFrames: this.submissions.above(period * 1.5),
+      stallsOver50ms: this.submissions.above(50),
       cpuMs, gpuMs, simulationMs, calls, triangles,
       geometries: this.geometries.summarize(), textures: this.textures.summarize(),
       meetsP95: {
-        pacing: meets(intervalMs, period * 1.1), cpu: meets(cpuMs, budget.cpuMs),
+        pacing: meets(submittedIntervalMs, period * 1.1), cpu: meets(cpuMs, budget.cpuMs),
         simulation: meets(simulationMs, budget.simulationMs), gpu: meets(gpuMs, budget.gpuMs),
         calls: meets(calls, budget.calls), triangles: meets(triangles, budget.triangles),
       },
@@ -270,8 +279,8 @@ export function createModule(ctx: StudioContext, options: {
       batchStart = NaN;
       const info = ctx.renderer.info;
       const completed = info.render.frame !== lastRender ? info : undefined;
-      profiler.sample(now, completed);
-      active.window?.sample(now, completed);
+      profiler.sample(now, completed, completed !== undefined);
+      active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
       applyTier?.(profiler.recommendedTier);
     },
