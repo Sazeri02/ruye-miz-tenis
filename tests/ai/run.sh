@@ -6,7 +6,7 @@ dep=${DEPS:-native}
 run_case() {
     local name=$1
     shift
-    local args=(-std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Werror -I"$dep" -Inative
+    local args=(-std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Werror -Inative -I"$dep"
                 native/ai/src/opponent.cpp "tests/ai/$name.cpp" "$@")
     "${CXX:-c++}" "${args[@]}" -o "build/ai/$name"
     "build/ai/$name" | tee "build/ai/$name.log"

@@ -39,6 +39,9 @@ class Flight {
     bool falling{};
     float speedBeforeBounce{};
     int sinceBounce{};
+    bool serverBounce{};
+    float observedLoss{};
+    bool sawGrip{};
 
     Position estimate() const {
         const auto& last = history[count - 1];
@@ -80,12 +83,18 @@ public:
             reversal = dz > 0 ? 1 : -1;
             bounces = 0;
             sinceBounce = 0;
+            serverBounce = false;
             spinCue = 0;
             falling = false;
             count = 1;
             history[0] = prev;
         }
-        if (falling && dy > .08f && prev.ball.y < .105f && prev.ball.z > 0 && dz > .6f) {
+        // A visible service bounce supplies extra evidence of a low, slow
+        // flight. It can also be the first observed sample after a cut.
+        if (dz > .6f && prev.ball.z < 0 && prev.ball.y < .048f && dy > .08f)
+            serverBounce = true;
+        if (falling && dy > .08f && prev.ball.y < .105f &&
+            prev.ball.z * dz > 0 && std::abs(dz) > .6f) {
             ++bounces;
             // Either segment touching the sampled minimum can straddle
             // impact. Compare clean segments on both sides of that interval.
@@ -104,7 +113,15 @@ public:
             ++sinceBounce;
             if (sinceBounce == 2) {
                 float ratio = dz / std::max(.6f, speedBeforeBounce);
-                spinCue = std::clamp((ratio - .92f) * 4.f, -1.f, 1.f);
+                if (dz > 0) spinCue = std::clamp((ratio - .92f) * 4.f, -1.f, 1.f);
+                // Infer a bounded rolling/sliding loss from either visible
+                // half of the rally. Keep some uncertainty about the next spin.
+                if (std::abs(speedBeforeBounce) > 1 && dy > .4f) {
+                    float loss = std::clamp((std::abs(speedBeforeBounce) - std::abs(dz))
+                                            / dy * .88f, .04f, .46f);
+                    observedLoss = sawGrip ? .6f * observedLoss + .4f * loss : loss;
+                    sawGrip = true;
+                }
                 // Refit from the first fully post-impact segment.
                 count = 1;
                 history[0] = prev;
@@ -127,6 +144,7 @@ public:
         if (v.z < .6f || v.z > 35.f || std::abs(v.x) > 30 || std::abs(v.y) > 20) return {};
         float age = static_cast<float>(now - history[count - 1].seconds);
         int hits = bounces;
+        bool service = serverBounce;
         Intercept best{};
         float bestCost = 100.f;
         for (int i = 1; i <= 240; ++i) {
@@ -139,11 +157,17 @@ public:
             if (oldZ < 0 && p.z >= 0 && p.y < .17f && std::abs(p.x) < .92f) break;
             if (p.y <= surface && v.y < 0) {
                 if (std::abs(p.x) > .7625f || std::abs(p.z) > 1.37f || hits) break;
-                if (p.z > 0) ++hits; // a service can first bounce on the server's side
+                if (p.z > 0) ++hits;
+                else service = true;
                 p.y = surface + (surface - p.y) * .88f;
+                // Approximate sliding loss for a steep incoming service.
+                // Unknown rally spin retains a conservative rebound prior.
+                float loss = service ? .33f : .15f + .45f * observedLoss;
+                float kick = service || sawGrip
+                    ? std::clamp(1.f + loss * v.y / v.z, .64f, .96f) : .92f;
                 v.y *= -.88f;
-                v.x *= .92f;
-                v.z *= .92f;
+                v.x *= kick;
+                v.z *= kick;
             }
             if (p.z > contactDepth + .36f) break;
             const float eta = i * step - age;

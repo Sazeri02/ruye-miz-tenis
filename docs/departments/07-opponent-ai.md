@@ -131,3 +131,21 @@ entry passed at desktop and mobile sizes (ticks 151 and 354). Use
 `ENGINE=1` with the full peer source directory for `tests/ai/engine.cpp`.
 Use `node tests/ai/entry.mjs` after an integrated release to replay the
 service sweep via the production WASM packet interface.
+
+### Cycle 7 · Observable grip and a physical return
+
+A constant 8% bounce loss missed the steeper service and higher table friction
+in c132d71. Infer a sliding-loss prior from service angle and update it from
+clean pre/post-bounce speeds observed on either side. In the 60-game fixture
+the new peers went from 624/1,847 timed reaches to 3,995/4,799. First-feed
+timing stayed unchanged. A probe against the old eaf9ae3 solver revealed
+a separate failure with two advanced players, reaching 1,922 exchanges
+without a point. Next test effort and precision over long rallies.
+
+With engine cb1ad35 providing a return pose, 256/256 human-side service
+variations now received a physical CPU paddle contact and a return bounce on
+the human side. The Emscripten command and engine suites matched native.
+In the combined browser release with controls 1dee5b0, Space served at
+tick 133, followed by strikes at 228 and 439, a CPU return landing at 517
+and a point at 632. Other peer versions match cycle 6. Future checks should
+include a broader service and spin sweep.
