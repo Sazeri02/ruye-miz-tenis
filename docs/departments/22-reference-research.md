@@ -818,3 +818,13 @@ steps completed. Of 186 score checks, four were rejected. The
 −700 µm offset produced 15 raw events on both ends, leaving room
 only for a single point. Next, determine when the decisive event
 occurs and which later contacts belong to an already dead ball.
+
+## Scoring pressure 02 · Locate the decisive contact
+
+A full packet hid the first decisive contact. Fed each accepted
+sequence through a copy of the public rules adapter one event at a
+time, stopping at the decision. In all 186 scenarios the second event
+decided the point. The shorter diagnostic packet occupied at most
+five slots, with identical winners, scores, phases and award kinds for
+all 182 successful full-packet calls. This does not complete rejected
+physics. Next, test the actual pre-impact rules state on seed 19.

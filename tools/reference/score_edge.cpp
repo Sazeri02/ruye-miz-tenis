@@ -44,18 +44,57 @@ static match::Match prepare(int actor,int extra) {
     return rules;
 }
 
+struct DecisionTrace {
+    int decisive{};
+    Events packet{};
+    Snapshot state{};
+};
+
+static DecisionTrace find_end(match::Match rules, Snapshot state, const Events& raw) {
+    DecisionTrace trace;
+    for (int i=0; i<raw.count; ++i) {
+        Events step{};
+        step.items[step.count++]=raw.items[i];
+        const auto decision=match::consumeContacts(rules,state,step,nullptr,
+            match::Flight::Unknown,match::View::FollowA);
+        assert(decision.ok());
+        assert(trace.packet.count+step.count<=16);
+        for (int j=0; j<step.count; ++j) trace.packet.items[trace.packet.count++]=step.items[j];
+        if (decision.last.rallyEnded()) {
+            trace.decisive=i+1;
+            trace.state=state;
+            return trace;
+        }
+    }
+    return trace;
+}
+
 static void inspect(int actor,int shift) {
     auto [start,end]=reference::sample(actor,shift);
     Events packet{};
     if (!engine::contacts(start,end,packet)) return;
     for (int extra=1;extra<=3;++extra) {
         auto rules=prepare(actor,extra);
+        const auto trace=find_end(rules,end,packet);
+        assert(trace.decisive && trace.packet.count==trace.decisive+extra);
+        assert(trace.packet.items[trace.decisive].side==1-actor);
+        assert(engine::valid_events(trace.packet,end.tick));
         auto state=end;
         auto events=packet;
         const auto decision=match::consumeContacts(rules,state,events,nullptr,
             match::Flight::Unknown,match::View::FollowA);
         if (decision.ok()) {
             assert(decision.last.rallyEnded());
+            assert(state.phase==trace.state.phase && state.server==trace.state.server);
+            for (int player=0; player<2; ++player) {
+                assert(state.score[player]==trace.state.score[player]);
+                assert(state.games[player]==trace.state.games[player]);
+            }
+            for (int i=0; i<extra; ++i) {
+                const auto& a=events.items[packet.count+i];
+                const auto& b=trace.packet.items[trace.decisive+i];
+                assert(a.tick==b.tick && a.side==b.side && a.kind==b.kind);
+            }
             assert(events.count==packet.count+extra);
             assert(events.items[packet.count].kind==Kind::point);
             assert(events.items[packet.count].side==1-actor);
@@ -65,12 +104,13 @@ static void inspect(int actor,int shift) {
             assert(decision.status==match::Status::Overflow);
             assert(events.count==packet.count && rules.live());
         }
-        std::printf("%d,%d,%d,%d,%d\n",actor,shift*100,packet.count,extra,int(decision.ok()));
+        std::printf("%d,%d,%d,%d,%d,%d,%d\n",actor,shift*100,packet.count,extra,
+                    int(decision.ok()),trace.decisive,trace.packet.count);
     }
 }
 
 int main() {
-    std::puts("side,offset_um,physical,awards,accepted");
+    std::puts("side,offset_um,physical,awards,accepted,decisive,prefix_count");
     for (int actor=0;actor<2;++actor)
         for (int shift=-20;shift<=20;++shift)
             inspect(actor,shift);
