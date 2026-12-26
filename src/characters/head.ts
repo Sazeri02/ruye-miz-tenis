@@ -159,6 +159,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       },
       false,
     )
+    const pupilJoint = s > 0 ? 'leftIris' : 'rightIris'
     const iris = new Color(wide ? 0x523628 : 0x76533b)
     const rim = new Color(0x251811)
     const pupil = new Color(0x120d0a)
@@ -181,11 +182,11 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
                 .multiplyScalar(
                   (1 - 0.32 * Math.cos(a)) * (1 + 0.18 * Math.sin(a * 7)),
                 )
-      return [point, 'head', color]
+      return [point, pupilJoint, color]
     })
     const glint = eye(s * 0.096, 0.00145)
     glint[2] += 0.00076
-    eyes.oval(glint, [0.00047, 0.00048, 0.00032], 'head', 0xf1e8d1, 6)
+    eyes.oval(glint, [0.00047, 0.00048, 0.00032], pupilJoint, 0xf1e8d1, 6)
     for (const direction of [-1, 1]) {
       skin.grid(
         count,

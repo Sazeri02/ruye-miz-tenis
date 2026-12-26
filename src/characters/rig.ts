@@ -6,7 +6,11 @@ type Limb = 'UpperArm' | 'LowerArm' | 'Hand' | 'UpperLeg' | 'LowerLeg' | 'Foot'
 export type Joint =
   'hips' | 'spine' | 'chest' | 'neck' | 'head' | `${Side}${Limb}`
 export type SkinJoint =
-  Joint | `${Side}Wrist` | `knuckle${number}` | `middle${number}`
+  | Joint
+  | `${Side}Iris`
+  | `${Side}Wrist`
+  | `knuckle${number}`
+  | `middle${number}`
 
 // Distances in free hand coordinates. Separating the two flexion axes gives
 // the fingers a low profile under the ball and a loose curl in recovery.
@@ -86,7 +90,19 @@ export function bindRig(root: Group) {
     base.add(mid)
     return [base, mid]
   })
+  const irises = sides.map((side) => {
+    const bone = new Bone()
+    bone.name = side + 'Iris'
+    bone.position.set(side === 'left' ? 0.032 : -0.032, 0.0662, 0.0722)
+    bones.head.add(bone)
+    return bone
+  })
   root.updateMatrixWorld(true)
-  const skeleton = new Skeleton([...Object.values(bones), ...wrists, ...digits])
+  const skeleton = new Skeleton([
+    ...Object.values(bones),
+    ...wrists,
+    ...digits,
+    ...irises,
+  ])
   return { bones, skeleton }
 }

@@ -219,3 +219,10 @@ The two kit designs are original. The director measured athlete height at about 
    presets. Inspected the two faces at 0°, 12°, 29° and compact 48°.
    The new brow silhouette is finer but the eyes still stare straight
    ahead. Next, track the incoming ball within the socket.
+3. A fixed pupil could not converge on a close ball. The two iris bones
+   now follow the ball in head space, after the animation pass. Movement
+   is bounded to ±3.2 mm horizontal and ±0.85 mm vertical. An off-axis
+   unit sweep tests convergence, recentering and the bounds after parent
+   rotations. 16 character tests passed. Chromium at look −1.8 and 1.8
+   showed the gaze following the head turn, with the near iris visible
+   from both sides. Next, close the eyelids during breaks in play.

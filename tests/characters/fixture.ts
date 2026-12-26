@@ -63,6 +63,7 @@ const state = {
     spin: { x: 0, y: 0, z: 0 },
   },
 } as Snapshot
+if (query.has('look')) state.ball.position.x = Number(query.get('look'))
 if (palm) {
   state.phase = 'ready'
   state.server = side

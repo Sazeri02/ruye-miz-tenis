@@ -83,3 +83,35 @@ it('keeps both sculpted brows close to the underlying ridge', () => {
       a.dispose()
     }
 })
+
+it('tracks in head space, converges on a nearby ball and recentres behind play', () => {
+  const athlete = createAthlete(0)
+  const { root, bones } = athlete
+  root.rotation.y = 1.2
+  bones.head.rotation.set(0.3, -0.27, 0.09)
+  root.updateMatrixWorld(true)
+  const eyes = ['rightIris', 'leftIris'].map((name) =>
+    bones.head.getObjectByName(name)!,
+  )
+  const bind = eyes.map((m) => m.position.clone())
+  function aim(x: number, y: number, z: number) {
+    root.gaze!.aim(bones.head.localToWorld(new Vector3(x, y, z)))
+    root.updateMatrixWorld(true)
+    return eyes.map((m, i) => m.position.clone().sub(bind[i]))
+  }
+  for (const sign of [1, -1]) {
+    for (const diff of aim(sign * 3, sign * 1.4, 1)) {
+      expect(diff.x * sign).toBeCloseTo(0.0032, 6)
+      expect(diff.y * sign).toBeCloseTo(0.00085, 6)
+      expect(diff.length()).toBeLessThan(0.004)
+    }
+  }
+  const [a, b] = aim(0, 0.066, 0.44)
+  expect(a.x).toBeGreaterThan(0)
+  expect(b.x).toBeCloseTo(-a.x, 6)
+  for (const diff of aim(1, 1, -1)) expect(diff.length()).toBeLessThan(1e-6)
+  root.gaze!.aim()
+  root.updateMatrixWorld(true)
+  expect(eyes.map((eye) => eye.position)).toEqual(bind)
+  athlete.dispose()
+})

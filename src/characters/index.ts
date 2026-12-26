@@ -1,6 +1,7 @@
 import { AthleteRoot, retarget } from './retarget'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { body, kits } from './body'
+import { gaze } from './gaze'
 import { head } from './head'
 import { bindRig, sides } from './rig'
 import { Surface } from './surface'
@@ -17,6 +18,7 @@ export function createAthlete(
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
   const { bones, skeleton } = bindRig(root)
+  root.gaze = gaze(bones.head)
   function model(detail: Detail) {
     const layer = (uv = false) =>
       new Surface(skeleton, detail === 'match' ? 24 : 16, uv)
@@ -73,6 +75,7 @@ export function createAthlete(
     if (disposed) return
     disposed = true
     root.follow = undefined
+    root.gaze = undefined
     root.removeFromParent()
     for (const m of Object.values(meshes)) {
       m.geometry.dispose()
@@ -142,6 +145,11 @@ export function createModule(ctx: StudioContext): CharacterModule {
       for (const side of [0, 1] as const) {
         const { root, bones } = athletes[side]
         root.position.copy(state.players[side].position)
+        root.gaze?.aim(
+          state.phase === 'rally' || state.phase === 'ready'
+            ? state.ball?.position
+            : undefined,
+        )
         if (!root.follow) {
           const source = ctx.scene.getObjectByName('studio.animation.' + side)
           if (source) root.follow = retarget(source, bones)
