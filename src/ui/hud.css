@@ -177,11 +177,10 @@
 .tt-summary-row:first-child { color: #b8cada; }
 .tt-summary-row:not(:first-child) > :last-child { color: var(--signal); }
 .tt-guide p { color: #c5d5e7; line-height: 1.5; }
-.tt-guide p + strong { margin-top: .8em; display: block; }
 @media (prefers-reduced-motion: reduce) { .tt-hud button { transition: none; } }
 .tt-hud:has(.tt-menu[open]) :is(.tt-board,.tt-open,.tt-flash) { visibility: hidden; }
 @media (max-height: 480px) and (min-width: 520px) {
-  .tt-menu[open]:not([data-page=guide]) {
+  .tt-menu[open] {
     width: min(40em, calc(100% - 2 * var(--inset-x)));
     display: grid;
     grid-template-columns: 1.35fr 1fr;
@@ -193,3 +192,22 @@
   .tt-summary-row { font-size: .92em; }
   .tt-menu h2 { font-size: 1.55em; }
 }
+.tt-bind {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: .5em;
+  align-items: center;
+  padding: .44em 0;
+  border-bottom: 1px solid var(--line);
+}
+.tt-guide p { margin-bottom: .65em; }
+.tt-bind kbd {
+  background: #203650;
+  color: #f6fcff;
+  padding: .23em;
+  font: 650 .87em system-ui;
+  border-radius: .25em;
+  text-align: center;
+}
+.tt-bind kbd:last-child { color: var(--signal); }
+.tt-menu.tt-pad button:focus { outline: 3px solid white; outline-offset: 3px; }

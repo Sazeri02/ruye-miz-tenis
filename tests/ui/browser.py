@@ -48,7 +48,7 @@ with sync_playwright() as api:
     assert page.locator(':focus').text_content() == 'Resume'
     press('ArrowDown')
     press('Enter')
-    assert page.locator('h2').text_content() == 'How to play'
+    assert page.locator('h2').text_content() == 'First serve'
     press('Escape')
     assert page.locator(':focus').text_content() == 'How to play'
     press('ArrowDown')
@@ -63,6 +63,26 @@ with sync_playwright() as api:
     page.get_by_role('button',name='Restart match').click()
     page.get_by_role('button',name='Restart match').click()
     assert page.evaluate("fixture.calls") == [True,False,True,'restart',False]
+    page.evaluate('''() => {
+        const buttons = Array.from({length:16}, () => ({pressed:false}))
+        navigator.getGamepads = () => [{id:'Test',index:0,connected:true,mapping:'standard',axes:[],buttons}]
+        fixture.paint()
+        fixture.hit = i => {
+            buttons[i].pressed = true
+            fixture.paint()
+            fixture.paint()
+            buttons[i].pressed = false
+            fixture.paint()
+        }
+    }''')
+    page.evaluate('fixture.hit(9);fixture.hit(13);fixture.hit(0)')
+    for title in ['First serve','Play a return','Vary the spin','Read the score']:
+        assert page.locator('h2').text_content() == title
+        assert dialog.evaluate('el => el.scrollHeight === el.clientHeight && el.scrollTop === 0')
+        page.evaluate('fixture.hit(0)')
+    assert page.locator(':focus').text_content() == 'How to play'
+    page.evaluate('fixture.hit(1)')
+    assert not dialog.is_visible()
     press('Escape')
     page.evaluate("fixture.ui.dispose()")
     assert page.evaluate("fixture.calls.slice(-2)") == [True,False]

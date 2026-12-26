@@ -1,3 +1,4 @@
+import { navigation } from './navigation'
 import { element, label } from './board'
 import type { Pair, Score } from './score'
 
@@ -60,23 +61,38 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     label(kicker, 'Ruye Miz Tenis  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
-      button('How to play', guide),
+      button('How to play', () => guide(0)),
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
-  function guide() {
+  function guide(index: number) {
     page = 'guide'
-    label(kicker, 'Court guide  /  Singles')
+    const sections = [
+      ['First serve', 'The bright ball marks the server. Hold to build power, then release to serve.',
+        ['Serve', 'Space', 'RB'], ['Aim', 'Arrows', 'Right stick']],
+      ['Play a return', 'Move into position and release your shot after the first bounce.',
+        ['Move', 'WASD', 'Left stick'], ['Drive', 'J', 'A'], ['Loop', 'K', 'X']],
+      ['Vary the spin', 'Push low with backspin or block a fast shot. Smash a high ball.',
+        ['Push', 'L', 'B'], ['Block', 'U', 'LB'], ['Smash', 'I', 'Y']],
+      ['Read the score', 'Games appear first, then points. At deuce, service changes every point. Win by two.',
+        ['Menu', 'Esc', 'Start'], ['Select', 'Enter', 'A'], ['Back', 'Esc', 'B']],
+    ] as const
+    const [name, tip, ...controls] = sections[index]
+    label(kicker, 'How to play  /  ' + (index + 1) + ' of ' + sections.length)
     const content = element('div', 'tt-guide')
-    for (const [term, tip] of [
-      ['Scoreboard', 'The bright ball marks the server. Read games first, then points.'],
-      ['Serve', 'Bounce once on your side, then once on the other side.'],
-      ['Return', 'After the first bounce, play the ball back before it bounces again.'],
-      ['Deuce', 'At ten all, service switches every point. Win by two.'],
-    ]) content.append(element('strong', '', term), element('p', '', tip))
-    screen('How to play', content, [button('Back', back, 'tt-primary')])
+    content.append(element('p', '', tip))
+    for (const [term, keyboard, pad] of controls) {
+      const row = element('div', 'tt-bind')
+      row.append(element('span', '', term), element('kbd', '', keyboard), element('kbd', '', pad))
+      content.append(row)
+    }
+    const last = index === sections.length - 1
+    screen(name, content, [
+      button(last ? 'Done' : 'Next', () => last ? back() : guide(index + 1), 'tt-primary'),
+      button(index ? 'Previous' : 'Back', () => index ? guide(index - 1) : back()),
+    ])
   }
 
   function confirm() {
@@ -113,6 +129,29 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     home()
   }
 
+  function move(step: number) {
+    const items = Array.from(list.querySelectorAll('button'))
+    const i = items.findIndex(item => item === document.activeElement)
+    items[(i + step + items.length) % items.length].focus()
+  }
+
+  const navigate = navigation()
+  function poll() {
+    let pad: Gamepad | null | undefined
+    try {
+      pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
+    } catch { /* Gamepad access can be unavailable in embedded players. */ }
+    const key = navigate(pad)
+    if (!key) return
+    dialog.classList.add('tt-pad')
+    if (key === 'toggle') return toggle()
+    if (!dialog.open) return
+    if (key === 'back') back()
+    if (key === 'select' && document.activeElement instanceof HTMLButtonElement &&
+        list.contains(document.activeElement)) document.activeElement.click()
+    if (key === 'next' || key === 'previous') move(key === 'next' ? 1 : -1)
+  }
+
   function key(event: KeyboardEvent) {
     if (event.defaultPrevented || event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return
     if (event.key === 'Escape') {
@@ -121,14 +160,12 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       return
     }
     if (!dialog.open) return
-    const items = Array.from(list.querySelectorAll('button'))
-    const i = items.findIndex(item => item === document.activeElement)
     let step = 0
     if (event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey)) step = -1
     if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey)) step = 1
     if (step) {
       event.preventDefault()
-      items[(i + step + items.length) % items.length].focus()
+      move(step)
     }
   }
 
@@ -136,9 +173,11 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     event.preventDefault()
     back()
   }
+  dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
   window.addEventListener('keydown', key)
   return {
     update(score: Score) {
+      poll()
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
