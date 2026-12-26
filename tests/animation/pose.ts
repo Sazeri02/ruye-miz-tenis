@@ -8,6 +8,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  SphereGeometry,
   Group,
   WebGLRenderer,
 } from 'three'
@@ -75,6 +76,8 @@ const handle = new Mesh(
 handle.rotation.x = Math.PI / 2
 handle.position.z = 0.13
 paddle.add(handle)
+const ball = new Mesh(new SphereGeometry(0.02), new MeshStandardMaterial({ color: 0xffffff }))
+scene.add(ball)
 const blade = new Group()
 blade.add(paddle)
 scene.add(blade)
@@ -96,7 +99,10 @@ function draw() {
   const f = Number(tick.value)
   const action = stroke.value as Stroke
   rig.motion.reset()
-  animation.cue(0, action, 240, 0)
+  ball.visible = travel.value === 'receive'
+  if (!ball.visible) animation.cue(0, action, 240, 0)
+  state.ball.velocity.z = 0
+  state.ball.position = { x: 0, y: 1, z: 0 }
   rig.feet.reset()
   const p = state.players[0]
   p.position.x = 0
@@ -108,6 +114,23 @@ function draw() {
       p.position.z = 2 + 0.18 * Math.sin((Math.PI * i) / 120)
       rig.feet.update(p.position, 1, i)
     }
+  }
+  if (ball.visible) {
+    swing(p, action, 240)
+    const { x, y, z } = p.paddle
+    for (let i = 0; i <= f; i++) {
+      swing(p, action, i)
+      state.ball.position = { x, y, z: z - 0.04 - (Math.abs(i - 240) * 9) / 240 }
+      state.ball.velocity.z = i < 240 ? 9 : -9
+      state.tick = i
+      if (i === 240)
+        animation.event!(
+          { kind: 'paddle', tick: i, side: 0, position: state.ball.position, speed: 9 },
+          state,
+        )
+      frame(i)
+    }
+    ball.position.copy(state.ball.position)
   }
   swing(p, action, f)
   blade.position.copy(state.players[0].paddle)

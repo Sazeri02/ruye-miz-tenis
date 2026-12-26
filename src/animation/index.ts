@@ -49,7 +49,10 @@ export function createModule(ctx: StudioContext): AnimationModule {
     },
     frame(state, _dt, alpha) {
       advance(state.tick)
-      for (const rig of rigs) rig.update(state, state.tick + alpha)
+      for (const rig of rigs) {
+        rig.motion.anticipate(state, rig.side)
+        rig.update(state, state.tick + alpha)
+      }
       for (const apply of bindings) apply?.()
     },
     dispose() {

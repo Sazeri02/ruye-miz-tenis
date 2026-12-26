@@ -72,7 +72,7 @@ if (actual) {
       const root = scene.getObjectByName('athlete-0')!
       const hand = root.getObjectByName('rightHand')!
       const foot = root.getObjectByName('leftFoot')!
-      expect(hand.getWorldPosition(point).distanceTo(animation.rigs[0].gripTarget)).toBeLessThan(0.105)
+      expect(hand.getWorldPosition(point).distanceTo(animation.rigs[0].gripTarget)).toBeLessThan(1e-6)
       expect(foot.getWorldPosition(point).y).toBeCloseTo(0.092, 4)
     }
   })

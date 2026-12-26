@@ -1,4 +1,4 @@
-import { HZ, type InputCommand, type PlayerState, type Side } from '../contracts'
+import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } from '../contracts'
 
 export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
 export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
@@ -39,8 +39,37 @@ export class Motion {
   toss = 0
   #previous = [0, 0, 0, 0, 0]
   #transition = -Infinity
+  #receiving = false
+
+  /** Only prepare for an incoming ball. A prediction never authorizes a swing. */
+  anticipate(state: Snapshot, side: Side) {
+    const { tick, ball } = state
+    const player = state.players[side]
+    const sign = side === 0 ? 1 : -1
+    const closing = ball.velocity.z * sign
+    const seconds = closing > 0.8 ? (player.paddle.z - ball.position.z) / ball.velocity.z : Infinity
+    const x = (ball.position.x + seconds * ball.velocity.x - player.position.x) * sign
+    const incoming =
+      state.phase === 'rally' &&
+      seconds > 0 &&
+      seconds <= 0.3 &&
+      Math.abs(x) < 1.05 &&
+      ball.position.y > 0.35
+    if (this.#receiving) {
+      if (!incoming) this.cue(this.stroke, -Infinity, tick)
+      else this.impact = tick + HZ * seconds
+      return
+    }
+    if (!incoming || tick <= this.impact + HZ * strokes[this.stroke][3]) return
+    const stroke = x < 0 ? 'backhand' : 'forehand'
+    if (seconds <= strokes[stroke][0]) {
+      this.cue(stroke, tick + HZ * seconds, tick)
+      this.#receiving = true
+    }
+  }
 
   cue(stroke: Stroke, impactTick: number, nowTick: number) {
+    this.#receiving = false
     this.#previous[0] = this.yaw
     this.#previous[1] = this.shift
     this.#previous[2] = this.compression
@@ -52,13 +81,15 @@ export class Motion {
   }
 
   reset() {
+    this.#receiving = false
     this.impact = this.#transition = -Infinity
     this.sample(0)
   }
 
   sample(tick: number) {
     const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
-    const t = (tick - this.impact) / HZ
+    const elapsed = (tick - this.impact) / HZ
+    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
     this.stage =
       t < -lead || t >= end
         ? 'ready'

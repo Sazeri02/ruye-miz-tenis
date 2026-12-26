@@ -154,3 +154,55 @@ it.each([1, 4, 8])('anchors support feet while travelling, sampling every %i tic
   expect(steps).toBeGreaterThan(9)
   expect(rig.feet.left.swing || rig.feet.right.swing).toBe(false)
 })
+
+it.each([0, 1] as const)(
+  'prepares side %i only for incoming play and stays out of contact until the engine event',
+  (side) => {
+    const { animation, state, frame } = fixture()
+    const m = animation.rigs[side].motion
+    const dir = side === 0 ? 1 : -1
+    state.ball.velocity.z = dir * 9
+    state.ball.position.x = -0.22 * dir
+    const stages = new Set()
+    for (let i = 0; i < 60; i++) {
+      state.ball.position.z = state.players[side].paddle.z - (dir * 9 * (60 - i)) / HZ
+      frame(i)
+      stages.add(m.stage)
+      expect(animation.rigs[side ? 0 : 1].motion.stage).toBe('ready')
+    }
+    expect([...stages]).toEqual(['ready', 'anticipation', 'backswing'])
+    expect(m.stroke).toBe('backhand')
+    const before = m.yaw
+    expect(Math.abs(before)).toBeGreaterThan(0.08)
+    state.tick = 60
+    animation.event!(
+      { kind: 'paddle', tick: 60, position: state.players[side].paddle, side, speed: 8 },
+      state,
+    )
+    state.ball.velocity.z = -dir * 8
+    frame(60)
+    expect(m.yaw).toBeCloseTo(before)
+    expect(m.stage).toBe('contact')
+    frame(72)
+    expect(m.stage).toBe('follow-through')
+  },
+)
+
+it('releases a missed receive without inventing a strike or mutating the ball', () => {
+  const { animation, state, frame } = fixture()
+  const m = animation.rigs[0].motion
+  state.ball.velocity.z = 10
+  frame(0)
+  state.ball.position.z = 1.05
+  frame(24)
+  expect(m.stage).toBe('backswing')
+  const before = m.yaw
+  state.ball.position.z = 1.59
+  const ball = structuredClone(state.ball)
+  frame(38)
+  expect(m.stage).toBe('ready')
+  expect(m.yaw).toBeCloseTo(before)
+  frame(60)
+  expect(m.yaw).toBeCloseTo(0)
+  expect(state.ball).toEqual(ball)
+})

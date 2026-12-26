@@ -23,7 +23,7 @@ export function rally(): Snapshot {
     ],
     ball: {
       position: { x: 0, y: 1, z: 0 },
-      velocity: { x: 0, y: 0, z: 9 },
+      velocity: { x: 0, y: 0, z: 0 },
       spin: { x: 0, y: 0, z: 0 },
     },
   }
