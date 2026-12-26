@@ -31,6 +31,7 @@ function serve(x, z, power, spin) {
       }
       if (kind===0 && side && !shot.returned) {
         shot.returned = t
+        shot.hitY = p[e+4]
         shot.reply = [...p.slice(index+9,index+18)]
         if (t>1 && j===0 && p[index+38]===1)
           shot.impact = [p[e+6],...p.slice(e+3,e+6),...previous,...p.slice(index+31,index+38),...shot.reply]
@@ -164,6 +165,36 @@ console.log(JSON.stringify([
     changes:measurable.filter(s=>low(s)!==(s.tickHeight<top)).length,
     quantizationMm:range(measurable.map(s=>Math.abs(s.height-s.tickHeight)*1000)) }
 ],null,2))
+
+// Optional native replay. Reject a mismatched build or command stream.
+if (process.argv.includes('--decisions')) {
+  const recorded = execFileSync('build/ball-decision',[], {
+    input:grid.map(s=>[holdout ? 2 : 0,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
+    encoding:'utf8'
+  }).trim().split('\n')
+  assert.equal(recorded.length,grid.length)
+  for (const [i,row] of recorded.entries()) {
+    const [receive,hit,y,decision,latency] = row.split(' ').map(Number)
+    const s = grid[i]
+    assert.equal(receive,s.receive||0)
+    assert.equal(hit,s.returned||0)
+    assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
+    if (hit && receive && decision) {
+      assert.ok(decision<=hit)
+      s.lead = hit-decision
+      s.available = decision-1-latency-receive+1
+    }
+  }
+  for (const below of [true,false]) {
+    const group = measurable.filter(s=>s.z>=.5 && low(s)===below && s.returned)
+    const decisions = group.filter(s=>Number.isInteger(s.available))
+    console.log({ decisionGroup:below ? 'low' : 'high', hits:group.length,
+      decisions:decisions.length, leadTicks:range(decisions.map(s=>s.lead)),
+      samples:range(decisions.map(s=>s.available)),
+      sawBounce:decisions.filter(s=>s.available>=1).length,
+      threePositions:decisions.filter(s=>s.available>=3).length })
+  }
+}
 
 // A fixed comparison selected on the seed-0 low sample, never optimized
 // here. Count losses among baseline successes as well as recovered cases.

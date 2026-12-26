@@ -981,3 +981,31 @@ among the shallow commands. Only applying the offset to definite lows
 produced one gain per selection with no lost baseline successes.
 These selections assume the post-bounce packet is available. Next,
 measure whether it can even be observed before committing a swing.
+
+## Receive 14 · Decision time
+
+The return analysis used the first packet after the receiver bounce.
+Verify its availability in the staged release by replaying every serve
+through native engine::tick and recording the receiver swing command.
+The advanced profile delays by 39 ticks and the engine gives the CPU
+the previous position with the next tick number. Hence a swing at d can
+see through position d − 40. No game state or commands are modified.
+
+All 2,074 command replays agreed with the Wasm bridge on receiver bounce
+tick, hit tick and hit height to 10 nm. Both low subsets had 18 hits,
+each with a swing 17 ticks before its hit tick. Post-bounce positions
+already visible numbered 33–38 and 35–39, including the bounce packet.
+For higher commands, 77/402 and 72/1,006 had no visible receiver bounce
+yet. Do not assume post-bounce data for the entire serve distribution.
+
+After building native and release targets with CPU and match support,
+run this optional replay alongside the two adapters above (repeat with
+`--holdout`).
+
+```sh
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/tests/decision.cpp \
+  build/native/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-decision
+node native/ball/tests/serves.mjs --decisions
+```
+
+Next, estimate end height from the visible position history alone.
