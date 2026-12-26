@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { venuePalette } from '../../src/lighting/palette'
+import { bladeContacts } from '../../src/lighting/blades'
 import { soleContacts } from '../../src/lighting/soles'
 import { createModule } from '../../src/lighting'
 
@@ -81,7 +82,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 78 : 54)
+    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 90 : 66)
     rig.dispose!()
   }
 })
@@ -559,4 +560,31 @@ it('moves the sole footprint toward the grounded end during a heel or toe pivot'
       expect((sole.y - center.z) * Math.sign(pitch)).toBeGreaterThan(0.04)
     }
   }
+})
+
+it('projects the blade independently of the player roots and attenuates mapped contacts', () => {
+  const p = {
+    position: { x: 0, y: 0, z: 2 },
+    paddle: { x: 0, y: TABLE.height + 0.09, z: 1 },
+    rotation: { x: -1, y: 0, z: 0, w: 1 },
+  }
+  const blade = bladeContacts()
+  const [p0, p1] = blade.patches
+  blade.sample(p, 0, false)
+  const flat = p0.w
+  expect(flat).toBeGreaterThan(0.2)
+  expect(blade.axes[0].x * p0.z).toBeCloseTo(1)
+  blade.sample(p, 1, true)
+  expect(p1.w).toBeLessThan(flat)
+  p.rotation.x = 0
+  blade.sample(p, 0, false)
+  expect(p0.w).toBeLessThan(flat / 2)
+  expect(blade.axes[0].y * p0.z).toBeGreaterThan(2)
+  p.paddle.z = 1.9
+  blade.sample(p, 0, false)
+  expect(p0.w).toBe(0)
+  p.paddle.z = 1.1
+  p.paddle.y = 0.72
+  blade.sample(p, 1, false)
+  expect(p1.w).toBe(0)
 })

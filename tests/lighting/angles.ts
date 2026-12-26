@@ -2,7 +2,7 @@ import {
   Color, Mesh, MeshBasicMaterial, PerspectiveCamera, Quaternion, Vector3, Scene, WebGLRenderer, WebGLRenderTarget,
   type Material,
 } from 'three'
-import type { StudioModule } from '../../src/contracts'
+import { TABLE, type StudioModule } from '../../src/contracts'
 import { createModule as render } from '../../src/render'
 import { createModule as lights } from '../../src/lighting'
 import { createModule as animate } from '../../src/animation'
@@ -95,6 +95,18 @@ function inspect(view: string) {
 Object.assign(window, { inspectLighting: inspect })
 canvas.dataset.angles = 'ready'
 
+function patchLuma(p: Vector3) {
+  p.project(camera)
+  const x = Math.round((1 + p.x) * canvas.width / 2)
+  const y = Math.round((1 + p.y) * canvas.height / 2)
+  let total = 0
+  for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
+    const i = (x + j + (y + k) * canvas.width) * 4
+    total += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2]
+  }
+  return Math.round(total / 25)
+}
+
 // Calibration pose on the actual skinned player. Pivot the boot about
 // a toe or heel landmark, keeping the bottom of that end at floor level.
 function inspectShoe(pitch: number, lift: number) {
@@ -119,16 +131,26 @@ function inspectShoe(pitch: number, lift: number) {
   function value(z: number) {
     const p = new Vector3(0.065, -0.092, z).applyMatrix4(foot.matrixWorld)
     p.y = 0
-    p.project(camera)
-    const x = Math.round((1 + p.x) * canvas.width / 2)
-    const y = Math.round((1 + p.y) * canvas.height / 2)
-    let total = 0
-    for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) {
-      const i = (x + j + (y + k) * canvas.width) * 4
-      total += (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2])
-    }
-    return Math.round(total / 25)
+    return patchLuma(p)
   }
   return [value(-0.025), value(0.142)]
 }
 Object.assign(window, { inspectShoe })
+
+// Hold the same real blade at three heights. Aim across the surface to
+// measure the contact without looking through the rubber or edge band.
+function inspectBlade(z: number, lift: number, angle: number) {
+  const blade = state.players[0]
+  const top = TABLE.height
+  Object.assign(blade.paddle, { x: 0.15, y: top + lift, z })
+  Object.assign(blade.rotation, { x: -Math.sin(angle / 2), y: 0, z: 0, w: Math.cos(angle / 2) })
+  for (const m of modules) m.frame?.(state, 0, 0)
+  camera.position.set(0.98, 1.085, 1.4)
+  camera.lookAt(0.15, 0.86, 1.22)
+  camera.fov = 20
+  camera.updateProjectionMatrix()
+  presenter.present()
+  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  return [patchLuma(new Vector3(0.15, top, 1.19)), patchLuma(new Vector3(0.15, top, 1.43))]
+}
+Object.assign(window, { inspectBlade })
