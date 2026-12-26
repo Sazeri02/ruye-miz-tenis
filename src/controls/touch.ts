@@ -277,12 +277,14 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     };
     button.onpointerdown = e => {
       const press = edge(e);
-      if (permitted?.(shot) === false || held || e.button !== 0 || !input.accepts(press.time)) return;
+      if (e.button !== 0) return;
+      // Pointer focus on an unavailable shot would consume the next Space.
+      e.preventDefault();
+      if (permitted?.(shot) === false || held || !input.accepts(press.time)) return;
       if (!tap) {
         origin = { x: e.clientX, y: e.clientY };
         radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
       }
-      e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
       held = button;
@@ -302,6 +304,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
       const click = edge(e);
+      if (e.detail && doc.activeElement === button) button.blur();
       if (permitted?.(shot) === false || e.detail || held || !input.accepts(click.time)) return;
       stroke(click, true);
       stroke(click, false);
