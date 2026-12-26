@@ -120,7 +120,7 @@ test('promotion needs consecutive passes, survives a setback and stays at the sa
   expect(depth(3).progress[0]).toEqual({
     drill: 'depth', blocks: 5, best: 8, consecutivePasses: 0, mastered: true,
   })
-  api.configure({ difficulty: 'tour' }, 'depth')
+  api.configure({ difficulty: 'elite' }, 'depth')
   expect(api.read().progress[0].blocks).toBe(0)
   api.configure({}, 'depth')
   expect(api.read().progress[0].mastered).toBe(true)

@@ -27,7 +27,7 @@ interface CompletedBlock {
   results: readonly Result[]
 }
 
-/** Compare like with like. A tour block cannot promote or erase a club record. */
+/** Compare like with like. An elite block cannot promote or erase a club record. */
 export function createProgression() {
   const cards = new Map<string, RecordCard>()
   function card(level: Difficulty, drill: Drill) {

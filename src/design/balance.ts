@@ -1,5 +1,5 @@
 // All values here are design targets. Only the native engine decides contact and legality.
-export const difficulties = ['foundation', 'club', 'league', 'tour'] as const
+export const difficulties = ['club', 'advanced', 'elite'] as const
 export type Difficulty = (typeof difficulties)[number]
 export type Guidance = 'off' | 'between-points' | 'practice'
 export interface DesignSettings {
@@ -9,8 +9,8 @@ export interface DesignSettings {
 }
 
 export interface OpponentTuning {
-  /** Normalized opponent skill passed to adapters that accept a scalar. */
-  skill: number
+  /** Compatible with the opponent module's bind method. */
+  skill: Difficulty
   /** Reaction delay, placement spread and attacking frequency for AI calibration. */
   reactionMs: number
   aimSpreadM: number
@@ -18,17 +18,16 @@ export interface OpponentTuning {
 }
 
 const opponents: Record<Difficulty, OpponentTuning> = {
-  foundation: { skill: 0.18, reactionMs: 320, aimSpreadM: 0.24, attackShare: 0.18 },
-  club:       { skill: 0.44, reactionMs: 255, aimSpreadM: 0.18, attackShare: 0.36 },
-  league:     { skill: 0.69, reactionMs: 205, aimSpreadM: 0.13, attackShare: 0.54 },
-  tour:       { skill: 0.92, reactionMs: 165, aimSpreadM: 0.09, attackShare: 0.72 },
+  club:     { skill: 'club',     reactionMs: 225,   aimSpreadM: 0.31, attackShare: 0.30 },
+  advanced: { skill: 'advanced', reactionMs: 162.5, aimSpreadM: 0.16, attackShare: 0.61 },
+  elite:    { skill: 'elite',    reactionMs: 112.5, aimSpreadM: 0.07, attackShare: 0.86 },
 }
 
 /** Accept stale saves without letting arbitrary keys or NaNs override tuning. */
 export function resolveSettings(raw: unknown = {}, practice = false): DesignSettings {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Partial<DesignSettings>
   return {
-    difficulty: difficulties.find(name => name === value.difficulty) ?? 'club',
+    difficulty: difficulties.find(name => name === value.difficulty) ?? 'advanced',
     guidance: value.guidance === 'off' ? 'off'
       : practice && value.guidance === 'practice' ? 'practice' : 'between-points',
     handedness: value.handedness === 'left' ? 'left' : 'right',

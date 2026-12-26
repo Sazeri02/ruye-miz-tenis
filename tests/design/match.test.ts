@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { createModule, type Difficulty } from '../../src/design'
 import type { Side, StudioContext, StudioEvent } from '../../src/contracts'
 
-function match(level: Difficulty = 'club') {
+function match(level: Difficulty = 'advanced') {
   const api = createModule({ root: {} } as StudioContext)
   api.configure({ difficulty: level })
   let tick = 0
@@ -43,8 +43,8 @@ test('official point events alone count, with separate service and receipt sampl
 
 test('no advice from a short streak, balanced sample, or beyond the playable levels', () => {
   for (const [level, won, expected] of [
-    ['club', 20, 'league'], ['club', 0, 'foundation'], ['club', 14, null],
-    ['tour', 20, null], ['foundation', 0, null],
+    ['advanced', 20, 'elite'], ['advanced', 0, 'club'], ['advanced', 14, null],
+    ['elite', 20, null], ['club', 0, null],
   ] as const) {
     const { read, send, api } = match(level)
     for (let n = 0; n < 20; n++) {
@@ -63,7 +63,7 @@ test('last 32 points replace old results, guidance off and practice suppress adv
   for (let i = 0; i < 100; i++) send('point', i < 68 ? 0 : 1)
   send('match', 0)
   expect(read()).toMatchObject({
-    played: 32, wins: 0, suggestedDifficulty: 'league', fullMatch: { played: 100, wins: 68 },
+    played: 32, wins: 0, suggestedDifficulty: 'elite', fullMatch: { played: 100, wins: 68 },
   })
   api.configure({ guidance: 'off' })
   expect(api.read().match).toBeNull()

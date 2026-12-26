@@ -17,7 +17,7 @@ export function playtest(probability: number, trials = 2048) {
   let totalPoints = 0
   const api = createModule({ root: {} } as StudioContext)
   for (let i = 0; i < trials; i++) {
-    api.configure({ difficulty: 'club' })
+    api.configure({ difficulty: 'advanced' })
     let tick = 0
     let early = false
     const games = [0, 0]
@@ -38,8 +38,8 @@ export function playtest(probability: number, trials = 2048) {
     emit('match', games[0] > games[1] ? 0 : 1)
     if (early) premature++
     const choice = api.read().match!.suggestedDifficulty
-    if (choice === 'league') higher++
-    if (choice === 'foundation') lower++
+    if (choice === 'elite') higher++
+    if (choice === 'club') lower++
   }
   api.dispose()
   return { trials, totalPoints, premature, higher, lower }

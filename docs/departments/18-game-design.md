@@ -68,3 +68,13 @@ Across all 1,024 binary result patterns per hand, passing patterns fell from
 638 to 574. Neither fixed corner passed for either hand. All 24 tests, build
 and 30-return Chromium check passed. The studio app does not yet load modules.
 Next, validate the hook with the native event path as integration becomes available.
+
+## 7 · Match the opponent interface
+
+The CPU adapter at 3bd7d2a recognized only one of four initial difficulty names.
+An isolated test invoked its actual TypeScript bind method and captured reset
+arguments with a test double. After aligning the choices to club, advanced
+(default) and elite, all three yielded the expected IDs 0, 1 and 2. No sibling
+source is included in this change. All 25 tests, build and Chromium fixture
+passed. The host must still connect the CPU dispatcher. Next, inspect practice
+difficulty and feedback using less regular placement traces.

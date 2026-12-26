@@ -4,9 +4,9 @@ import { difficulties, opponentTuning, resolveSettings, reviewOpportunity } from
 
 test('match defaults suppress live prompts and ignore corrupt preferences', () => {
   for (const raw of [null, 3, undefined, { difficulty: '__proto__', guidance: 'practice', skill: NaN }]) {
-    assert.deepEqual(resolveSettings(raw), { difficulty: 'club', guidance: 'between-points', handedness: 'right' })
+    assert.deepEqual(resolveSettings(raw), { difficulty: 'advanced', guidance: 'between-points', handedness: 'right' })
   }
-  const saved = { difficulty: 'league', guidance: 'practice', handedness: 'left' }
+  const saved = { difficulty: 'elite', guidance: 'practice', handedness: 'left' }
   assert.deepEqual(resolveSettings(saved, true), saved)
   assert.equal(resolveSettings({ guidance: 'off' }, true).guidance, 'off')
 })
@@ -15,11 +15,11 @@ test('each level reacts faster and attacks more often without mutating presets',
   const rows = difficulties.map(opponentTuning)
   for (let i = 1; i < rows.length; i++) {
     const [a, b] = [rows[i-1], rows[i]]
-    assert.ok(a.skill < b.skill && a.attackShare < b.attackShare)
+    assert.ok(a.skill !== b.skill && a.attackShare < b.attackShare)
     assert.ok(a.reactionMs > b.reactionMs && a.aimSpreadM > b.aimSpreadM)
   }
-  rows[0].skill = 1
-  assert.ok(opponentTuning('foundation').skill < 1)
+  rows[0].skill = 'elite'
+  assert.ok(opponentTuning('club').skill === 'club')
 })
 
 test('shot selection changes with the opportunity and the available margin', () => {
@@ -51,4 +51,10 @@ test('more time never increases risk, aggressive choices always cost recovery', 
   }
   assert.equal(Object.values(totals).reduce((a, b) => a + b), 14858)
   assert.ok(Object.values(totals).every(n => n > 500))
+})
+
+test('difficulty choices bind to the three CPU skill identifiers in order', () => {
+  const bindings = difficulties.map(id => opponentTuning(resolveSettings({ difficulty: id }).difficulty).skill)
+  assert.deepEqual(bindings, ['club', 'advanced', 'elite'])
+  assert.equal(resolveSettings().difficulty, 'advanced')
 })

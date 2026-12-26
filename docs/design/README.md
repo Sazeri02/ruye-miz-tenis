@@ -1,9 +1,13 @@
 # Reading the rally
 
 Use the exports from `src/design/index.ts`. Call `resolveSettings(saved, isPractice)`
-before a session. The default is club difficulty and right-handed play with review only
+before a session. The default is advanced difficulty and right-handed play with review only
 between points. Live instruction is opt-in for practice. Pass the resolved difficulty
-to `opponentTuning` for opponent calibration targets. Difficulty never changes the ball,
+to `opponentTuning` for opponent calibration targets. A host dispatching a separate
+CPU channel can pass `session.read().opponent.skill` as the third argument
+to the opponent module's `bind`. Use club, advanced or elite. Only the identifier
+is binding. Numeric values are design targets derived from the AI profile and
+do not reconfigure native physics. Difficulty never changes the ball,
 contact rules, score or the human player's input window. Avoid changing it mid-match.
 
 After a point, call `reviewOpportunity({ heightM, setupMs, marginM })` with contact
