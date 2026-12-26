@@ -35,9 +35,18 @@ export const portraitVertex = /* glsl */ `
       float flush = 1.0 - dot(cheek, cheek);
       faceZones.xy = smoothstep(vec2(0.0), vec2(1.0), vec2(oil, flush))
                   * smoothstep(0.030, 0.065, local.z);
-      vec2 rim = (local.yz - vec2(0.046, -0.015)) / vec2(0.035, 0.023);
-      faceZones.z = smoothstep(0.073, 0.083, abs(local.x))
-                  * (1.0 - smoothstep(0.7, 1.2, dot(rim, rim)));
+      // Follow the slanted ear bowl and lobe of the current head.
+      // The concha is backed by the skull. Only the projecting rim
+      // redistributes the key through the reverse side.
+      if (abs(local.x) > 0.073 && abs(local.y - 0.045) < 0.036) {
+        float up = (local.y - 0.045) / 0.031;
+        float lobe = pow(max(-up, 0.0), 3.0);
+        float front = (local.z + 0.014 + 0.006 * up - 0.002 * lobe) / (0.018 * (1.0 + 0.28 * up));
+        up += 0.002 * front / 0.031;
+        float radius2 = up * up + front * front;
+        float extent = smoothstep(0.073, 0.083, abs(local.x)) * (1.0 - smoothstep(0.95, 1.20, radius2));
+        faceZones.z = extent * smoothstep(0.18, 0.48, radius2);
+      }
       vec2 lips = (local.xy - vec2(0.0, -0.0063)) / vec2(0.023, 0.0066);
       faceZones.w = (1.0 - smoothstep(0.55, 1.0, dot(lips, lips))) * smoothstep(0.067, 0.078, local.z);
     }

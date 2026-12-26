@@ -326,3 +326,7 @@ The old single slope ran against the swept athlete's locks. Fit angular twist to
 ## Combed portraits 3 · sparse roots
 
 The regular crown pattern continued across the lighter painted stubble. Fade the modulation on the current rig's light root paint and blend a finer frequency only when the footprint resolves it. Relative to the unmodified #71-on-956c56e winner, the mean absolute red difference at x450–490, y195–202 dropped from 2.207 to 0.963. The fringe center (x340–413, y183–191) fell from 1.979 to 0.581. The crown retained 2.308 levels from 2.570. Its dry to saturated red mean changed from 49.17 to 44.92. Type checking and 56 tests passed. Checked both profiles, moisture saturation and game ticks 112 to 256 without browser errors. Next fit cartilage transmission to the new pinna.
+
+## Combed portraits 4 · sculpted ear
+
+The old oval transmitted light through the solid center of the new ear. Follow the tilted pinna and lobe, reserving transmission for the projecting rim. On the native winner and alternate profile the inner red means moved by +2.84 and +2.11. No pixels changed outside the ear neighborhoods. Samples used ellipses of radii 31 and 62 pixels centered at (615,330) and (420,276), inner normalized squared radius below 0.16 and remote above 3.3. Entry ticks 112 to 256, both inspected profiles and 56 tests passed. The center now looks too flat under gallery fill. Next model the reduced ambient exposure inside the ear bowl.

@@ -111,7 +111,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v11';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v12';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
