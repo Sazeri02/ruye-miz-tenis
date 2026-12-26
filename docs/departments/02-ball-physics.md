@@ -1333,3 +1333,9 @@ In a separate staged build of 956c56e with engine 9ee00e6 and AI 7a6b6f5, the sa
 ## Return 5 · Aim intervention
 
 The decision replay now forks both directions of each discordant pair one tick after swing commitment. It keeps the first committed pose and incoming state, changes only the stored lateral aim to the reflected partner value and compares the held branch's contact tick, packet velocity and first surface to Wasm. All 39 baseline floor shots still hit floor and 39 controls still found the target. The median forward packet speed change for the floor group was +0.143 / +0.133 m/s. This specific aim swap after commitment did not remove the asymmetry. Next isolate how much of the observed difference follows the available blade approach velocity.
+
+## Return 6 · Local velocity intervention
+
+Pairwise aim barely changed the result. Translate the two blade poses during the contact tick to substitute the opposite command's impact surface velocity, with masks for neither component, Y, Z and both. Keep contact location/time fixed and require swept table clearance. Re-run the real paddle collision and preserve the fractional tick when computing the net and table margin.
+
+All 78 directions passed these geometric checks. Nominal targets among floor shots changed from 0 to 7 with Y alone, 20 with Z alone and 39 with both. The reverse change took all 39 controls off target. All 39 recovered shots landed in all five sampled air scenarios. This isolates local surface motion as sufficient to flip these cases. It does not show that these modified poses are biomechanically reachable or that either motion is an error. Next measure the pre-contact path without modifying any pose.

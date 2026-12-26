@@ -39,19 +39,25 @@ inline bool clearTable(const tt::PlayerState& a, const tt::PlayerState& b) {
     return above>grip(uy) || behind>grip(-uz);
 }
 
-// Translate both pose endpoints so the vertical blade speed changes
+// Translate both pose endpoints so the blade speed changes
 // while the centre at impact stays fixed. Re-sweep rather than editing
 // the outgoing ball. Admit only the original contact point and time.
-inline tt::paddle::Contact vertical(const State& incoming, const State& freeEnd,
+inline tt::paddle::Contact translate(const State& incoming, const State& freeEnd,
                                     tt::PlayerState a, tt::PlayerState b,
-                                    const tt::paddle::Contact& reference, double delta) {
-    a.paddle.y -= delta*reference.time;
-    b.paddle.y += delta*(fixedStep-reference.time);
+                                    const tt::paddle::Contact& reference, Vector delta) {
+    a.paddle = a.paddle-delta*reference.time;
+    b.paddle = b.paddle+delta*(fixedStep-reference.time);
     if (!clearTable(a,b)) return {};
     const auto c = tt::paddle::sweepFlight(incoming,freeEnd,a,b);
     if (!c.hit || std::abs(c.time-reference.time)>1e-8 ||
         norm(c.point-reference.point)>1e-7) return {};
     return c;
+}
+
+inline tt::paddle::Contact vertical(const State& incoming, const State& freeEnd,
+                                    tt::PlayerState a, tt::PlayerState b,
+                                    const tt::paddle::Contact& reference, double delta) {
+    return translate(incoming,freeEnd,a,b,reference,{0,delta,0});
 }
 
 // Open a far-side blade about the X axis through the ball centre.

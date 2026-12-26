@@ -29,6 +29,7 @@ export function audit(grid) {
   reflect(grid.filter(s=>s.impact))
   const outcomes = pairs.filter(([a,b])=>
     (a.first==='floor' && b.first==='target') || (b.first==='floor' && a.first==='target'))
+  swapMotion(outcomes.filter(pair=>pair.every(s=>s.impact)))
   swapAim(outcomes.filter(pair=>pair.every(s=>s.lead>0 && s.reply)))
   const decisive = pairs.filter(([a,b])=>a.first==='floor' && b.first==='target')
   const measured = decisive.filter(pair=>pair.every(s=>s.launchState && s.launchState[5]>0))
@@ -148,5 +149,29 @@ function swapAim(pairs) {
       targets:hits.filter(r=>r.outcome===1).length,floors:hits.filter(r=>r.outcome===4).length,
       deltaTick:quantiles(hits.map(r=>r.tick)),deltaUp:quantiles(hits.map(r=>r.up)),
       deltaForward:quantiles(hits.map(r=>r.forward))})
+  }
+}
+
+// Change the blade translation over just the impact tick, preserving
+// orientation, contact location and time. This local sensitivity test does
+// not establish that a player could achieve those endpoint poses.
+function swapMotion(pairs) {
+  if (!pairs.length) return
+  const lines = pairs.flatMap(pair=>pair.map((s,i)=>
+    [...s.impact,pair[1-i].surfaceVy,pair[1-i].surfaceVz].join(' ')))
+  const rows = execFileSync('build/ball-strike',['--motion'],{input:lines.join('\n'),encoding:'utf8'})
+    .trim().split('\n').map(row=>row.trim().split(' ').map(Number))
+  assert.equal(rows.length,lines.length)
+  const shots = pairs.flat()
+  for (const [i,row] of rows.entries()) {
+    assert.ok(row.length===4 && row.every(n=>Number.isInteger(n) && n>=-1 && n<32))
+    if (row[0]>=0) assert.equal(!!(row[0]&1),shots[i].first==='target')
+  }
+  for (const baseline of ['floor','target']) {
+    const group = rows.filter((_,i)=>shots[i].first===baseline)
+    const comparable = group.filter(row=>row.every(n=>n>=0))
+    const counts = accept=>[0,1,2,3].map(k=>comparable.filter(row=>accept(row[k])).length)
+    console.log({motion:baseline,total:group.length,comparable:comparable.length,
+      nominal:counts(mask=>mask&1),allFive:counts(mask=>mask===31)})
   }
 }
