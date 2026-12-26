@@ -40,7 +40,7 @@ try {
   if (live.hdr) {
     await page.waitForFunction(() => {
       const frame = window.sampleCourt();
-      return frame.accumulated === 8 && frame.calls <= 4;
+      return frame.accumulated === 8 && frame.calls === 1;
     });
   }
   const settled = await page.evaluate(() => window.sampleCourt());

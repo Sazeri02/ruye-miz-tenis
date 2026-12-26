@@ -68,6 +68,15 @@ function draw() {
   if (still) {
     for (let i = 0; i < 8; ++i) stack.present('calibration');
   } else stack.present();
+  if (query.has('reuse')) {
+    const trace = [stack.stats().calls];
+    for (const changes of [{}, { exposureEV: .5 }, { glare: .03 }, { glare: 0 }, { glare: .045, exposureEV: 0 }, {}]) {
+      stack.configure(changes);
+      stack.present('calibration');
+      trace.push(stack.stats().calls);
+    }
+    canvas.dataset.reuse = JSON.stringify(trace);
+  }
   const p = ball.position.clone().project(camera);
   const extent = Math.max(...corners.flatMap(point => {
     const q = point.clone().project(camera);

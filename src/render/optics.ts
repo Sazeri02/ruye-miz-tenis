@@ -108,6 +108,9 @@ export class Optics {
   private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
+  // A cached halo depends on radiance and exposure. Its presentation strength
+  // is applied later, so changing only that value needs no blur pass.
+  private haloExposure?: number;
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
@@ -121,6 +124,7 @@ export class Optics {
   }
 
   releaseGlare() {
+    this.haloExposure = undefined;
     this.a.dispose();
     this.b.dispose();
     this.validated.delete(this.a);
@@ -153,6 +157,7 @@ export class Optics {
     const { width, height } = this.image;
     if (stillId === undefined) {
       if (this.history) this.releaseHistory();
+      this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
       return this.image;
@@ -162,6 +167,7 @@ export class Optics {
     this.history.setSize(width, height);
     this.next.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
+      this.haloExposure = undefined;
       this.bind(renderer, this.image);
       renderer.render(scene, camera);
       const count = this.sequence.count;
@@ -179,7 +185,7 @@ export class Optics {
     this.image.setSize(width, height);
     try {
       const source = this.capture(renderer, scene, camera, stillId);
-      if (glare > 0) {
+      if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
         this.b.setSize(w, h);
@@ -190,6 +196,7 @@ export class Optics {
         this.draw(renderer, this.blur, this.a, this.b);
         this.blur.uniforms.stepUV!.value.set(0, 1 / h);
         this.draw(renderer, this.blur, this.b, this.a);
+        this.haloExposure = renderer.toneMappingExposure;
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
