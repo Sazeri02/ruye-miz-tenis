@@ -79,3 +79,11 @@ Cycle 8 commit `78168615d6ef375a1da064f13dcd853bf94a6b65`. With an initial stora
 Cycle 9 commit `60b9ef56b8ebdd2b2fea4b8d8ac1e5642802365f`. Before the fix only one of four representations of an exported backup loaded. A newline, indentation or a Unicode BOM broke the outer JSON comparison. The importer now validates the original embedded history independently of the envelope layout. All four load and altered histories still fail. A sparse two-slot games array containing only a home score previously awarded a win. Both sides are now explicitly validated.
 
 `npm test` passed 29/29. A 100-season fixture (800 stops, 1,200 wins, 200 titles) restored identical state and byte-identical export below 250,000 characters. Build and native-stream Chromium recovery passed. Next, verify current tournament scheduling and interrupted bracket recovery with the latest tournament and host branches.
+
+## Cycle 11 · Actual WASM matches
+
+Cycle 10 commit `21a7168eaf197477030d02a78f8c31c7975b04d1`. Previous browser tests supplied scoring events. Added `node tests/career/wasm.mjs` for an integrated checkout after `npm run release`. It opens the Vite app in isolated Chromium, obtains the registered career instance from the host root and drives a second engine via the host's loop. The only local commands set power and serve when ready. No scores or contacts are supplied.
+
+Combined Emscripten 4.0.10 build and 36 tests passed. Desktop and portrait WebGL entry checks passed separately at 960×540 and 390×844. Three native decisions, all 0–3 for a player who never returned a ball, completed after 26,591, 26,846 and 26,460 ticks. All nine game scores, three fixture IDs, native winners, match totals and serialized histories matched after reloads with zero page errors. This does not verify UI navigation, manual rallies or AI difficulty selection.
+
+Peer revisions used in a disposable overlay only: architecture cd4afab, engine 01166a0, ball 239aa0c, paddle 8a59597, biomechanics 1201df6, AI b71a4e4, match 5fd4213, tournament 416bc3f and controls 0dfea3a. Next, verify joint career and bracket recovery at the end of a round.
