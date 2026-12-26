@@ -1,0 +1,235 @@
+#pragma once
+
+#include "flight.hpp"
+#include <algorithm>
+#include <array>
+#include <limits>
+
+namespace tt::ball {
+
+inline constexpr double halfWidth = 0.7625;
+inline constexpr double halfLength = 1.37;
+inline constexpr double tableY = 0.76;
+inline constexpr double netY = tableY + 0.1525;
+inline constexpr double netX = halfWidth + 0.1525;
+inline constexpr double fixedStep = tt::Dt;
+
+struct Surface {
+    double restitution;
+    double friction;
+    double compressionLoss{}; // restitution drop per (m/s)^2 above drop speed
+    double slipSlope{};       // change in friction per m/s of signed slip
+};
+
+struct Model {
+    Air air{};
+    Surface table{0.9066413476588233, 0.2526, 0.00235, 0.00396};
+    Surface mesh{0.12, 0.38};
+    Surface tape{0.36, 0.24};
+};
+
+enum class Impact { Table, Net, Tape };
+
+struct Contact {
+    Impact kind{};
+    double seconds{}; // offset within this step
+    Vector centre{}, normal{};
+    Vector incoming{}, outgoing{};
+};
+
+struct Result {
+    std::array<Contact, 8> contacts{};
+    unsigned count{};
+    bool exhausted{};
+};
+
+namespace detail {
+
+inline bool valid(const BallState& b) {
+    return std::isfinite(dot(b.position,b.position))
+        && std::isfinite(dot(b.velocity,b.velocity))
+        && std::isfinite(dot(b.spin,b.spin));
+}
+
+struct Rectangle {
+    Vector lo, hi;
+
+    Vector nearest(Vector p) const {
+        return {std::clamp(p.x, lo.x, hi.x), std::clamp(p.y, lo.y, hi.y),
+                std::clamp(p.z, lo.z, hi.z)};
+    }
+
+    bool overlaps(Vector a, Vector b, double pad) const {
+        return std::min(a.x,b.x) <= hi.x + pad && std::max(a.x,b.x) >= lo.x - pad
+            && std::min(a.y,b.y) <= hi.y + pad && std::max(a.y,b.y) >= lo.y - pad
+            && std::min(a.z,b.z) <= hi.z + pad && std::max(a.z,b.z) >= lo.z - pad;
+    }
+};
+
+inline constexpr Rectangle table{{-halfWidth,tableY,-halfLength},{halfWidth,tableY,halfLength}};
+inline constexpr Rectangle net{{-netX,tableY,0},{netX,netY,0}};
+
+inline constexpr double separation = 1e-9;
+
+struct Hit {
+    double time = std::numeric_limits<double>::infinity();
+    Impact kind{};
+    Vector normal{}, centre{};
+};
+
+// Search the minimum squared distance on the entire substep before looking
+// for first contact. Endpoints alone can both be outside a crossed collider.
+// Projection onto the finite rectangle includes cylindrical rims and corners.
+inline Hit sweep(State start, State end, double dt, const Air& air,
+                 const Rectangle& rect, bool isTable) {
+    if (!rect.overlaps(start.position, end.position, radius + 0.001)) return {};
+    if (isTable && start.position.y < tableY) return {}; // no legal underside bounce
+    auto delta = [&](State b) { return b.position - rect.nearest(b.position); };
+    auto gap = [&](State b) { const auto d = delta(b); return dot(d,d)-radius*radius; };
+    double t = 0;
+    State at = start;
+    if (gap(start) > 0) {
+        double hi = dt;
+        // The root may be reported a fraction of a picometre outside
+        // the surface. Reintegrating precisely to that time must include
+        // the same impact when splitting the tick at an engine boundary.
+        const double endRate = dot(delta(end),end.velocity);
+        constexpr double endpointTolerance = 2*radius*1e-12;
+        if (gap(end) > (endRate < 0 ? endpointTolerance : 0)) {
+            if (endRate <= 0) return {};
+            // An outward-moving ball cannot return through its initial
+            // separating plane if even maximal deceleration is insufficient.
+            const auto d0 = delta(start);
+            const double speedBound = norm(start.velocity) + gravity*dt;
+            const double accelBound = gravity + 0.5*air.density*area/mass
+                * (air.drag+air.maxLift)*speedBound*speedBound;
+            if (dot(d0,start.velocity) > norm(d0)*accelBound*dt) return {};
+            // The squared distance derivative has the sign of d dot v.
+            double lo = 0;
+            for (int i=0; i<24; ++i) {
+                double mid = (lo+hi)*0.5;
+                State b = flight(start,mid,air);
+                if (dot(delta(b),b.velocity) < 0) lo = mid;
+                else hi = mid;
+            }
+            if (gap(flight(start,hi,air)) >= 0) return {};
+        }
+        // Newton on signed clearance converges in one iteration for a
+        // plane in uniform motion. Preserve a bracket for curved/grazing hits.
+        double lo = 0;
+        for (int i=0; i<40; ++i) {
+            const Vector d = delta(at);
+            const double length = norm(d);
+            const double approach = -dot(d,at.velocity);
+            if (approach > 0 && std::abs(length-radius) < 1e-13) break;
+            if (length > radius) lo = t;
+            else hi = t;
+            const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
+            t = (i<10 && trial > lo && trial <= hi) ? trial : (lo+hi)*0.5;
+            at = flight(start,t,air);
+        }
+    }
+    Vector d = delta(at);
+    const double length = norm(d);
+    if (length <= 1e-12 || dot(d,at.velocity) >= 0 || (isTable && d.y <= 0)) return {};
+    Vector n = d*(1/length);
+    const auto point = rect.nearest(at.position);
+    auto kind = isTable ? Impact::Table : (point.y == netY ? Impact::Tape : Impact::Net);
+    return {t, kind, n, point + n*(radius+separation)};
+}
+
+inline void resolve(State& b, Vector n, Surface surface) {
+    const double vn = dot(b.velocity,n);
+    const Vector arm = n * (-radius);
+    const Vector travel = b.velocity - n*vn;
+    const Vector slip = travel + cross(b.spin,arm);
+    // Preserve the 30 cm drop calibration. Bound empirical corrections
+    // outside the normal speeds and slip rates of the reference shots.
+    const double excess = std::clamp(-vn-2.38,0.0,7.0);
+    const double restitution = std::max(0.0,surface.restitution-surface.compressionLoss*excess*excess);
+    // Positive when sliding along travel, negative when overspin drives
+    // the bottom of the ball backwards. Fade the axis near vertical drops.
+    const double directed = dot(travel,slip)/std::max(1.0,norm(travel));
+    const double friction = std::max(0.0,surface.friction+surface.slipSlope*std::clamp(directed,-14.,14.));
+    // Delta velocity from unit tangential impulse/mass is 1 + mR^2/I.
+    // I = (2/3) mR^2 for a thin shell. Stop at rolling contact or the
+    // Coulomb sliding limit, whichever comes first.
+    const double normal = -(1 + restitution) * vn;
+    const double speed = norm(slip);
+    const Vector tangent = speed > 0 ? slip * -std::min(0.4, friction*normal/speed)
+                                    : Vector{};
+    b.velocity = b.velocity + n*normal + tangent;
+    b.spin = b.spin + cross(arm,tangent) * (1.5/(radius*radius));
+}
+
+// Impacts that would rebound less than ~46 micrometres transition to
+// sustained support. Do not report resting reaction forces as new bounces.
+inline constexpr double settleSpeed = 0.03;
+inline bool supported(const State& b, const Rectangle& rect) {
+    const auto d = b.position - rect.nearest(b.position);
+    if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
+    // Roundoff from a curved rim projection can leave a residual velocity.
+    return std::abs(dot(b.velocity,d)) < radius*1e-10;
+}
+
+inline void support(State& b, const Rectangle& rect, double friction) {
+    const auto point = rect.nearest(b.position);
+    const auto d = b.position-point;
+    const double distance = norm(d);
+    if (distance > radius+1e-14 || distance == 0) return; // detached, e.g. rolling off a rim
+    const Vector n = d*(1/distance);
+    if (dot(b.velocity,n) < 0) resolve(b,n,{0,friction});
+    b.position = point + n*radius;
+}
+
+} // namespace detail
+
+// Fixed tick in the game. Shorter intervals allow the engine to split at a
+// paddle impact. Each sweep integrates the unused portion after the impulse.
+inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
+    Result out{};
+    if (!(dt > 0 && dt <= fixedStep)) { out.exhausted = true; return out; }
+    double elapsed = 0;
+    while (elapsed < dt) {
+        const double step = std::min(dt-elapsed, fixedStep*0.5);
+        const bool rolling = detail::supported(b,detail::table);
+        const bool onNet = detail::supported(b,detail::net);
+        const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
+        auto constrain = [&](State& at) {
+            if (rolling) detail::support(at,detail::table,m.table.friction);
+            if (onNet) detail::support(at,detail::net,netFriction);
+        };
+        State end = flight(b,step,m.air);
+        constrain(end);
+        auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true);
+        const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);
+        if (net.time < hit.time) hit = net;
+        if (hit.time > step) {
+            b = end;
+            elapsed += step;
+            continue;
+        }
+        if (out.count == out.contacts.size()) { out.exhausted = true; break; }
+        b = flight(b,hit.time,m.air);
+        b.position = hit.centre;
+        constrain(b);
+        elapsed += hit.time;
+        const Vector before = b.velocity;
+        detail::resolve(b,hit.normal,hit.kind == Impact::Table ? m.table :
+                        hit.kind == Impact::Net ? m.mesh : m.tape);
+        // Suppress a train of tiny impacts when spin or gravity holds
+        // the ball against a surface. Preserve free motion away from it.
+        const double separatingSpeed = dot(b.velocity,hit.normal);
+        if (separatingSpeed < detail::settleSpeed &&
+            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0) {
+            b.velocity = b.velocity - hit.normal*separatingSpeed;
+            // Sustained contacts have no rebound. A separation bias here
+            // lets a short split end inside the gap and duplicate the tap.
+            b.position = b.position - hit.normal*detail::separation;
+        }
+        out.contacts[out.count++] = {hit.kind,elapsed,b.position,hit.normal,before,b.velocity};
+    }
+    return out;
+}
+
+} // namespace tt::ball
