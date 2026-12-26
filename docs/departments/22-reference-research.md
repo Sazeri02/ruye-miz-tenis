@@ -766,3 +766,13 @@ the 16-event budget. Repeated diagnostics matched byte for byte. A
 control match at level 1 seed 4 was identical with and without observers.
 WASM repeated tick 47612. Next, minimize this into a direct test
 independent of the controller selected by future builds.
+
+## Rally diagnosis 07 · Keep the squeeze reproducible
+
+A revised controller can avoid the failing approach. Reduced it to
+one isolated production contact call with a static far paddle, then
+rotated the court and perturbed blade height. Both native and WASM
+rejected 20/82 steps over a contiguous .9 mm span, including both
+zero-shift cases. The optional strict gate correctly returned 1 on
+956c56e. Next, compare the newer controller with matched serve grids,
+late exchange survival and the scripted browser entry.

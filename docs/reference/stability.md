@@ -62,3 +62,26 @@ all 16 slots. Replaying the failure produced identical diagnostics.
 A successful level 1 seed 4 match was byte-identical with and without
 the observer. Treat this as a contact regression case even if a later
 controller chooses a different stroke and avoids that situation.
+
+## Reproduce the edge collision without a match
+
+```sh
+sources=(native/{engine,ball,paddle,biomech,match,ai}/src/*.cpp)
+g++ -std=c++17 -O2 -I native tools/reference/edge.cpp "${sources[@]}" -o "$PRIVATE/edge"
+em++ -std=c++17 -O2 -I native tools/reference/edge.cpp "${sources[@]}" -o "$PRIVATE/edge.mjs"
+"$PRIVATE/edge" > "$PRIVATE/edge.csv"
+(cd "$PRIVATE" && node --input-type=module -e 'import init from "./edge.mjs"; await init()' > edgewasm.csv)
+cmp "$PRIVATE/edge.csv" "$PRIVATE/edgewasm.csv"
+"$PRIVATE/edge" --require-complete
+```
+
+The active paddle poses, ball and spin are numeric simulation measurements
+from the failed tick. A stationary distant paddle replaces the inactive
+one. The zero shift on side 0 reproduces the 16 alternating blade and
+table contacts. The other cases are modeled perturbations. Rotate by π
+around world Y for the opposite end, then move both active paddle poses
+vertically by the same amount. Test 41 shifts per side from −2 through
++2 mm in 0.1 mm steps. On 956c56e, ten shifts on each side (−.6 through
++.3 mm) reject the step. Native and WASM CSVs matched. The optional
+strict check exits 1 until every case completes with valid output.
+This does not test the physical accuracy of any later fix.
