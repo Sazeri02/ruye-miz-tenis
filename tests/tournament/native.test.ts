@@ -48,3 +48,29 @@ test('a stalled, over-budget or incomplete native simulation never invents a res
   await expect(advanceToPlayer(draw, 'p1', table)).rejects.toThrow('Missing terminal')
   expect(draw.results.length).toBe(0)
 })
+
+test.each(['rally', 'late', 'duplicate'])('rejects a %s scoring packet on a background table', async fault => {
+  const draw = fixture()
+  let tick = 0
+  const host: NativeTable = {
+    reset() { tick = 0; return { tick } as Snapshot },
+    command: () => ({} as InputCommand),
+    step() {
+      tick++
+      const late = fault === 'late'
+      const done = tick === (late ? 3 : 2)
+      const games = fault === 'duplicate' ? 2 : Math.min(2, tick)
+      const state = {
+        tick, games: [games, 0], score: [11, 8],
+        phase: done || fault === 'duplicate' ? 'match' : fault === 'rally' ? 'rally' : 'game',
+      } as Snapshot
+      const game = { tick, kind: 'game', side: 0 } as StudioEvent
+      const events: StudioEvent[] = late && done ? [] : [game]
+      if (fault === 'duplicate') events.push(game)
+      if (state.phase === 'match') events.push({ ...game, kind: 'match' })
+      return { state, events }
+    },
+  }
+  await expect(advanceToPlayer(draw, 'p1', nativeTable(host))).rejects.toThrow()
+  expect(draw.results).toHaveLength(0)
+})

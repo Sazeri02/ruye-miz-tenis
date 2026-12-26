@@ -62,10 +62,14 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
         const packet = host.step(host.command(state))
         state = packet.state
         if (state.tick !== expected) throw new Error('Non-consecutive table tick')
+        let gameAtTick = false
         for (const call of packet.events) {
           if (call.kind !== 'game' && call.kind !== 'match') continue
           if (call.tick !== state.tick) throw new Error('Stale scoring event')
+          if (state.phase !== 'game' && state.phase !== 'match') throw new Error('Invalid game phase')
           if (call.kind === 'game') {
+            if (gameAtTick) throw new Error('Repeated game decision')
+            gameAtTick = true
             if (call.side !== gameWinner(state.score)) throw new Error('Inconsistent game winner')
             games.push([state.score[0], state.score[1]])
             wins[call.side]++
@@ -74,7 +78,7 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
             throw new Error('Inconsistent table score')
           }
           if (call.kind === 'match') {
-            if (state.phase !== 'match' || call.side !== validateScore(games, event.bestOf)) {
+            if (!gameAtTick || state.phase !== 'match' || call.side !== validateScore(games, event.bestOf)) {
               throw new Error('Inconsistent table winner')
             }
             return games
