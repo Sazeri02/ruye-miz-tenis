@@ -1379,3 +1379,29 @@ With the same ball code, main's game logic gave 13 / 26 / 4 positive-floor versu
 Replayed seven historical rejected ticks using main 956c56e with opponent 5e761b6 and a near pilot seeded by 881 × match seed. All exhausted the 16 event slots with eight alternating blade-edge and table contacts in one tick. First edge normals had Y between −.992 and −.829 and the blade surface was descending at 1.04–1.14 m/s. Direct ball advancement without the blade completed all seven with zero or one table hit. Translating both blade endpoints up by 80 mm recovered the isolated count in each. The optional `native/ball/tests/trap.cpp` fixture retains only the synthetic states. Link with the same objects as decision.cpp. In native and Wasm it reports seven coupled rejections. `--strict` exits 1 while any remain. The solver must not hide alternating paddle contacts by suppressing bounces.
 
 These states are a separate stress test. The same seven match seeds completed normally on unchanged main (452 points), this branch (452, identical tick counts), engine 9ee00e6 only (523), AI 3ec2936 only (515), and both (606). This excludes a stall for those inputs, not for every possible motion. Next bound the compression region independently of the historical match seed.
+
+## Return 16 · Compression range
+
+A single translated-blade control can avoid the paddle entirely. Now sample 41 vertical offsets from 0–10 mm and independently vary end height to add 0 / 0.5 / 1 m/s during the tick. Across 287 paths at each speed, 81 / 21 / 0 failed and 190 / 206 / 177 were accepted with blade contact. Every rejection was the same alternating eight-pair sequence. Removing most downward motion reduced trapping, but also lost some contacts. A speed override is not justified by this local test. The engine and paddle owners can use this fixture to compare a joint-contact treatment. The ball changes do not resolve those historical coupled rejections.
+
+Reproduce from the repository root after `npm run release` with the matching Emscripten environment active.
+
+```bash
+cmake -S . -B build/native
+cmake --build build/native
+flags=(-std=c++17 -O2 -ffp-contract=off -UNDEBUG -Inative)
+for name in decision trap; do
+  g++ "${flags[@]}" native/ball/tests/$name.cpp build/native/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-$name
+done
+g++ "${flags[@]}" native/ball/tests/strike.cpp native/paddle/src/paddle.cpp -o build/ball-strike
+g++ "${flags[@]}" native/ball/tests/boundary.cpp -o build/ball-boundary
+g++ "${flags[@]}" native/ball/calibration/carry.cpp -o build/ball-carry
+node native/ball/tests/serves.mjs --paired
+node native/ball/tests/serves.mjs --paired --holdout
+node native/ball/tests/serves.mjs --paired --outer
+em++ "${flags[@]}" native/ball/tests/trap.cpp build/wasm/CMakeFiles/studio.dir/native/*/src/*.o -o build/ball-trap.cjs
+build/ball-trap
+node build/ball-trap.cjs
+```
+
+Next recheck the same reports on the next assembled revision, especially any change in the blade approach or event admission.

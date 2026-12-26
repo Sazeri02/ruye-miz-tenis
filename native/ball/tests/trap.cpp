@@ -55,7 +55,7 @@ struct Outcome {
     bool alternating{true};
 };
 
-Outcome replay(const Trap& sample, double lift) {
+Outcome replay(const Trap& sample, double lift, double speed=0) {
     Snapshot start{};
     engine::reset(start,sample.seed);
     start.phase = Phase::rally;
@@ -65,7 +65,7 @@ Outcome replay(const Trap& sample, double lift) {
     auto end = start;
     ++end.tick;
     end.players[sample.side] = sample.end;
-    end.players[sample.side].paddle.y += lift;
+    end.players[sample.side].paddle.y += lift+speed*Dt;
     Events events{};
     Outcome out{engine::contacts(start,end,events)};
     for (int i=0; i<events.count; ++i) {
@@ -86,6 +86,7 @@ int main(int argc, char** argv) {
     const bool strict = argc==2 && std::string_view(argv[1])=="--strict";
     if (argc!=1 && !strict) return 2;
     int contacts = 0, rejected = 0, alternating = 0;
+    int stalls[3]{}, hits[3]{}, unknown[3]{};
     for (const auto& sample : examples) {
         auto b = sample.ball;
         const auto free = tt::ball::advance(b);
@@ -94,6 +95,16 @@ int main(int argc, char** argv) {
         const auto original = replay(sample,0);
         rejected += !original.accepted;
         alternating += !original.accepted && original.alternating && original.paddle==8 && original.table==8;
+        // Sample 0–10 mm of uniform blade lift on a quarter-mm grid.
+        // Separately change only the final height, equivalent to adding
+        // 0, 0.5 or 1 m/s to the vertical translation during this tick.
+        // These are isolated path perturbations, not player commands.
+        for (int v=0; v<3; ++v) for (int i=0; i<=40; ++i) {
+            const auto test = replay(sample,i*.00025,v*.5);
+            stalls[v] += !test.accepted;
+            hits[v] += test.accepted && test.paddle>0;
+            unknown[v] += !test.accepted && !(test.alternating && test.table==8 && test.paddle==8);
+        }
         // Translate both endpoints far enough to isolate the table.
         const auto control = replay(sample,.08);
         assert(control.accepted && !control.paddle && control.table==int(free.count));
@@ -102,7 +113,10 @@ int main(int argc, char** argv) {
     }
     std::printf("Isolated contacts %d, coupled rejections %d, eight pairs %d\n",
                 contacts,rejected,alternating);
+    for (int i=0; i<3; ++i)
+        std::printf("Added %.1f m/s, %zu paths, rejected %d, other failures %d, accepted blade %d\n",
+                    .5*i,std::size(examples)*41,stalls[i],unknown[i],hits[i]);
     // Keep the historical failure visible. Future engine fixes may accept
     // these frames without requiring a change to the saved motions.
-    return strict && rejected ? 1 : 0;
+    return strict && (rejected || stalls[0] || stalls[1] || stalls[2]) ? 1 : 0;
 }
