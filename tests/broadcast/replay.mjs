@@ -46,6 +46,7 @@ try {
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)
     if (shot === 'contact') {
       assert.equal(result.tick, result.impact)
+      assert.equal(result.tick, result.finalHit)
       const [x, y, z] = result.ndc
       assert(Math.max(Math.abs(x), Math.abs(y)) < 0.2 && Math.abs(z) < 1)
       if (contact) assert.deepEqual(result.ndc, contact, 'Camera moved on rewind')

@@ -309,3 +309,7 @@ The fixed axis left both athletes weighted toward the left during a deep diagona
 ## Direction 4 · Live handoff
 
 The native integration fixture ran only the replay rig, leaving the transition and restoration untested. Added opt-in director.selectFrame for hosts holding the current score. Stale ticks, a different object, resumed play and clip end cannot take the replay camera. Inspected the animated reaction at 579, approach at 1, contact at 96, follow at 323, scrub at 96 and live sideline at 579 in Chromium. Impact returned to NDC (0.04106, −0.02713). All 69 tests passed. Playback controls in the shared app remain a host integration step. Next check which stroke this clip presents.
+
+## Direction 5 · Decisive stroke
+
+The initial cut followed the tick-96 serve, ending at 324 and omitting most of the return. Added createPointReplay to select the final paddle event before a recorded point, rejecting lets, missing decisions, gaps and prior rallies. At 720×405 in Chromium the instant of the return at 299 showed the white ball on the red paddle at NDC (−0.03426, −0.01303), identical on rewind. Follow reached 523, immediately before the floor call at 525. All 71 tests passed. The ball ends near the lower-left score area. Next protect this part of the shot.

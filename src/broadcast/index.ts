@@ -38,6 +38,24 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   }
 }
 
+/** Cut to the last recorded blade contact of the completed rally. The
+ * outcome remains an authoritative engine event, even for a missed return.
+ * Pass the complete event list for the recorded interval. */
+export function createPointReplay(history: ReplayBuffer<Snapshot>, events: readonly StudioEvent[], point: StudioEvent) {
+  if (point.kind !== 'point') return
+  const decision = history.segmentAt(point.tick / HZ, () => false)?.frame
+  if (!decision || decision.tick !== point.tick || decision.phase === 'ready' || decision.phase === 'rally') return
+  const rally = history.segmentAt((point.tick - 1) / HZ, adjacentPoses)
+  if (!rally || rally.frame.phase !== 'rally' || rally.frame.tick !== point.tick - 1) return
+  let hit: StudioEvent | undefined
+  for (const event of events) {
+    if (event.kind === 'paddle' && event.tick < point.tick && (!hit || event.tick > hit.tick)) hit = event
+  }
+  if (!hit || hit.tick / HZ < rally.first - 1e-8) return
+  const clip = createReplay(history, hit)
+  if (clip) return { ...clip, impactTick: hit.tick }
+}
+
 export type ReplayClip = NonNullable<ReturnType<typeof createReplay>>
 export type Playback = { clip: ReplayClip; elapsed: number; heldTick: number }
 

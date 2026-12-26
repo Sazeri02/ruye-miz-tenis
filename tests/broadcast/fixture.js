@@ -4,7 +4,7 @@ import { loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
 import { matchBall } from '../../src/app/matchBall'
 import { paddles } from '../../src/app/paddles'
-import { createReplay, ReplayBuffer, BroadcastRig, createModule } from '../../src/broadcast'
+import { createPointReplay, ReplayBuffer, BroadcastRig, createModule } from '../../src/broadcast'
 
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
@@ -13,23 +13,24 @@ export async function mount(root) {
   const engine = await loadEngine()
   const history = new ReplayBuffer(4 * HZ, structuredClone)
   history.record(0, engine.reset(0))
-  let impact, point, held
+  let point, held
+  const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
     const { state, events } = engine.step({
       moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, serve: step === 1, swing: false,
     })
     history.record(state.tick / HZ, state)
-    impact ??= events.find(event => event.kind === 'paddle')
+    tape.push(...events)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
       held = state
       break
     }
   }
-  if (!impact) throw Error('Expected a native paddle event. Build the integrated engine before this check.')
+  if (!point) throw Error('Expected a native result event. Build the integrated engine before this check.')
   if (!held) throw Error('No held point after service')
-  const clip = createReplay(history, impact)
-  if (!clip) throw Error('No contiguous rally around the first serve')
+  const clip = createPointReplay(history, tape, point)
+  if (!clip) throw Error('No contiguous rally around the deciding stroke')
   history.clear()
 
   const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
@@ -67,7 +68,7 @@ export async function mount(root) {
     renderer.render(scene, camera)
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, tick: state.tick, impact: impact.tick, held: held.tick,
+      shot: director.shot, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
   }

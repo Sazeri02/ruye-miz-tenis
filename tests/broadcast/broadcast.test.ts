@@ -2,7 +2,7 @@ import { initialScore } from '../../src/broadcast/score'
 import { PerspectiveCamera, Vector3, Scene, Group } from 'three'
 import { describe, expect, it } from 'vitest'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
-import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
+import { BroadcastRig, createModule, createPointReplay, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
 
 const zero = { x: 0, y: 0, z: 0 }
 function state(tick: number, phase: Snapshot['phase'] = 'rally'): Snapshot {
@@ -731,4 +731,28 @@ it('pairs a held-point replay with its camera and restores live priority on rele
   director.selectFrame(held, playback)
   director.frame(state(held.tick + 1))
   expect(director.shot).toBe('sideline')
+})
+
+describe('point highlights', () => {
+  const paddle = (tick: number): StudioEvent => ({ ...event, tick, kind: 'paddle' })
+  function rally(skip = -1) {
+    const history = new ReplayBuffer<Snapshot>(HZ, frame => frame)
+    for (let i = 1; i <= HZ; ++i) {
+      if (i !== skip) history.record(i / HZ, state(i, i === HZ ? 'point' : i === 10 ? 'ready' : 'rally'))
+    }
+    return history
+  }
+  it('finds the last stroke before the result independent of delivery order or winner', () => {
+    const hit = { ...paddle(180), side: 0 } as const
+    const clip = createPointReplay(rally(), [paddle(HZ + 1), hit, paddle(45)], event)!
+    expect(clip.impactTick).toBe(180)
+    expect(clip.frame(clip.impactTime).state.tick).toBe(180)
+    expect(clip.frame(clip.duration).state.tick).toBe(HZ - 1)
+  })
+  it('skips missing results, lets, dropped frames and strokes from previous points', () => {
+    expect(createPointReplay(rally(HZ), [paddle(180)], event)).toBeUndefined()
+    expect(createPointReplay(rally(), [paddle(180)], { ...event, kind: 'let' })).toBeUndefined()
+    expect(createPointReplay(rally(190), [paddle(180)], event)).toBeUndefined()
+    expect(createPointReplay(rally(), [paddle(9)], event)).toBeUndefined()
+  })
 })
