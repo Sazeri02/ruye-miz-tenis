@@ -318,6 +318,14 @@ describe('tournament venue', () => {
     const posts = bounds('net-posts')
     expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
     expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)
+    expect(batch('net-posts').count).toBe(4)
+    const collar = bounds('post-collars'),
+      arm = bounds('cantilevers')
+    expect(collar.max.y - arm.min.y).toBeCloseTo(0.001, 6)
+    for (const box of [arm, collar]) {
+      expect(box.max.x).toBeCloseTo(posts.max.x, 6)
+      expect(box.min.x).toBeCloseTo(posts.min.x, 6)
+    }
     expect(batch('net-threads').count).toBe(205)
   })
 

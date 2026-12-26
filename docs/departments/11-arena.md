@@ -265,3 +265,9 @@ Inspected the compact game and stationary #footwork probe. On that 1280×720 sta
 The map-only tests could pass even with a missing or reversed shader print. Added #ink to the Chromium suite. It projects eleven sample rows through each of the three slashes and each upright of the RMT letters. A 3×3 pixel mean at each location must be over eight RGB levels darker on average than the flanking surface.
 
 The worst of 66 contrasts was 8.22 on blue and 13.43 on graphite. Inspected the two overhead views and the compact game. The previous production build on 0b0176b also passed 404 tests with two skipped, release, both built entry checks and both camera suites. The 640×360 → 360×640 context-loss test restored at tick 352 and resumed at 560, with the original mark present. Typecheck and 26 arena tests pass. Next, check this full suite after the next shared integration and study the net posts at replay distance.
+
+## Net hardware 01 · Floating lower collar
+
+A new #post probe exposed a visible 4 mm air gap beneath each cantilever. The collar also extended 4.5 mm beyond the shaft's outer limit. Repositioned both collars inward, extended them into the lower face and set the end caps flush to the nominal height. Reduced shaft diameter by 0.4 mm where it enters the cap to prevent coplanar glints.
+
+Inspected #post before and after, plus the compact entry. Both collars now overlap by 1 mm, and the arms and end caps reach the 152.5 mm side overhang without exceeding it. Typecheck, 26 tests and six visibility comparisons passed. Dedicated part labels cost two additional submissions, bringing the graphite broadside to 44. Next, batch those pieces and build visible jaws and a grip for the plain adjuster.

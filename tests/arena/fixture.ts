@@ -163,6 +163,14 @@ switch (location.hash) {
     camera.position.set(0, 3.05, 5.1)
     camera.lookAt(0, 0.836, 0)
     break
+  case '#post':
+    camera.position.set(1.024, 0.806, 0.428)
+    camera.lookAt(0.825, 0.793, 0)
+    break
+  case '#knob':
+    camera.position.set(0.945, 0.652, -0.171)
+    camera.lookAt(0.771, 0.725, 0)
+    break
   case '#net':
     camera.position.set(1.16, 1.06, 0.68)
     camera.lookAt(0.69, 0.8, 0)
