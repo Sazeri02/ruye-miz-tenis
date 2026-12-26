@@ -64,7 +64,7 @@ export function createMenu(
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
-    dialog.dataset.page = page
+    dialog.dataset.page = page === 'match' && career?.active ? 'careerMatch' : page
     dialog.setAttribute('aria-label', name)
     body.replaceChildren(content)
     list.replaceChildren(...buttons)
@@ -144,6 +144,28 @@ export function createMenu(
 
   let careerIndex = 0
   function addCareer(buttons: HTMLButtonElement[]) {
+    if (career?.active) {
+      careerIndex = buttons.length
+      buttons.push(button(result === undefined ? 'Leave fixture' : 'Continue career', () => {
+        page = 'career'
+        label(kicker, eventTitle?.() || 'Career')
+        const pending = result === undefined
+        const message = pending
+          ? 'The current score will be lost. Return to your career to play this fixture again.'
+          : 'Return to your career to review your results and prepare for the next fixture.'
+        const note = element('p', '', message)
+        screen(pending ? 'Leave this fixture?' : 'Return to career?', note, [
+          button(pending ? 'Keep playing' : 'Keep results', back, pending ? 'tt-primary' : ''),
+          button('Return to career', () => {
+            if (!career.resume()) {
+              note.setAttribute('role', 'alert')
+              label(note, 'Unable to save your career. Your progress is still in this tab. Check storage and retry.')
+            }
+          }, pending ? '' : 'tt-primary'),
+        ], pending ? 0 : 1)
+      }))
+      return
+    }
     if (!career?.available || !actions.restart || season?.participating || season?.active) return
     careerIndex = buttons.length
     buttons.push(button('Career', () => {
@@ -162,7 +184,7 @@ export function createMenu(
   let circuitIndex = 0
   let request = 0
   function addCircuit(buttons: HTMLButtonElement[]) {
-    if (!season) return
+    if (!season || career?.active) return
     circuitIndex = buttons.length
     const exhibition = () => {
       season.exhibition()
@@ -265,7 +287,7 @@ export function createMenu(
       addReview(buttons, true)
       addCareer(buttons)
       addCircuit(buttons)
-      if (actions.restart && !season?.participating) buttons.push(button('Play again', () => {
+      if (actions.restart && !season?.participating && !career?.active) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
       }, stats.hasPoints ? '' : 'tt-primary'))

@@ -57,5 +57,16 @@ with sync_playwright() as api:
     print('Menu', page.locator('.tt-menu').inner_text())
     assert 'RIVER OPEN' in page.locator('.tt-kicker').inner_text().upper()
     assert names == page.locator('.tt-menu .tt-summary tbody th').all_text_contents()
+    click('Leave fixture')
+    assert page.locator(':focus').text_content() == 'Keep playing'
+    snap('return')
+    click('Keep playing')
+    assert page.locator(':focus').text_content() == 'Leave fixture'
+    click('Leave fixture')
+    click('Return to career')
+    page.get_by_role('button', name='Play match', exact=True).wait_for()
+    assert page.locator('.tt-career .rivals h2').all_text_contents() == names
+    assert int(canvas.get_attribute('data-tick')) == 0
+    snap('restored')
     assert not errors, errors
     browser.close()

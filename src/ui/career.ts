@@ -11,7 +11,7 @@ interface Fixture {
 }
 
 interface Career {
-  careerFor(root: HTMLElement): { active: Fixture | null } | undefined
+  careerFor(root: HTMLElement): { active: Fixture | null; retryStorage(): string } | undefined
 }
 
 /** Observe department 21's mounted career. It owns selection, results and persistence. */
@@ -56,6 +56,12 @@ export function careerFeed(
       const url = new URL(view.location.href)
       url.searchParams.set('career', '1')
       view.location.assign(url.href)
+    },
+    resume() {
+      const view = root.ownerDocument.defaultView
+      if (!view || !desk || !id || career.retryStorage() !== 'saved') return false
+      view.location.reload()
+      return true
     },
     get active() { return !!id },
     dispose() {
