@@ -487,3 +487,9 @@ Inspected #badge and the compact game. Six placement tests measure a 1.1 mm proj
 The six high-detail emblems shared one bounding sphere, submitting every letter even in an official close-up. Included them in the camera visibility banks. The mounting test now checks the zero-to-six transition between portrait and broadcast.
 
 Inspected the desk camera and the compact game. The desktop portrait fell from 43,956 to 42,228 triangles, compact from 32,825 to 31,097. The broadside still draws all six. Typecheck, 46 tests and twelve camera comparisons passed. The ribbon check so far covers one game framing. Next, sample the light under a lateral camera move.
+
+## Court boards 07 · Camera motion
+
+Three lateral camera offsets exposed partial dropout on the graphite emitter. 573 of 576 projected samples exceeded the red/blue contrast threshold of 80 in the 640×360 fixture. Increased the recessed backing lens from 30 to 33 mm and adjusted its tint, retaining the original 15 mm emitter. Added both palettes to the WebGL checks.
+
+Inspected #ribbon and both compact games. All 576 samples in each colour now exceed 80, with minima 99 graphite and 147 blue. Typecheck and 46 tests passed. The fixture cameras are deterministic and separate from the live camera. Next, validate multi-venue gameplay on the updated production build.

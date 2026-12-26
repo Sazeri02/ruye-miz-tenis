@@ -254,3 +254,43 @@ export function matrixUploads(
     gl.bufferSubData = original
   }
 }
+
+// Peak red/blue separation around the projected centreline of the far rail.
+// Exclude the umpire and stay above the physical letters. A small camera
+// offset changes the subpixel phase of the 15 mm graphite light source.
+export function ribbonCoverage(scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+  const gl = renderer.getContext()
+  const graphite = scene.getObjectByName('Arena')!.userData.venue === 'graphite'
+  const width = 640,
+    height = 360
+  renderer.setSize(width, height, false)
+  const data = new Uint8Array(4 * width * height)
+  const rail = new Vector3()
+  let sampled = 0,
+    visible = 0,
+    worst = 255
+  for (const shift of [-0.21, 0, 0.21]) {
+    broadside(camera)
+    camera.position.z += shift
+    camera.lookAt(0, 1.25, 0)
+    camera.updateMatrixWorld()
+    renderer.render(scene, camera)
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data)
+    for (const sign of [-1, 1])
+      for (let j = 0; j < 96; j++) {
+        rail.set(-4.275, 0.781, sign * (0.72 + j * 0.05)).project(camera)
+        const x = Math.floor(((rail.x + 1) * width) / 2)
+        const y = Math.floor(((rail.y + 1) * height) / 2)
+        if (x < 0 || x >= width || y < 2 || y >= height - 2) throw Error('Rail outside test view')
+        let peak = -255
+        for (let sy = y - 2; sy <= y + 2; sy++) {
+          const i = 4 * (sy * width + x)
+          peak = Math.max(peak, (data[i]! - data[i + 2]!) * (graphite ? 1 : -1))
+        }
+        worst = Math.min(worst, peak)
+        sampled++
+        if (peak > 80) visible++
+      }
+  }
+  return { sampled, visible, worst }
+}

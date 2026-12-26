@@ -31,6 +31,7 @@ try {
     for (const shot of [
       'uploads',
       'galleryUploads',
+      'ribbon',
       'thread',
       'ink',
       'stripe',
@@ -53,6 +54,10 @@ try {
         assert.ok(result.celebrate.bytes > 0 && result.celebrate.bytes <= (compact ? 13312 : 20480))
         assert.deepEqual(result.held, { calls: 0, bytes: 0 })
         assert.deepEqual(result.paused, { calls: 0, bytes: 0 })
+      } else if (shot === 'ribbon') {
+        assert.equal(result.sampled, 576)
+        assert.equal(result.visible, 576)
+        assert.ok(result.worst > 80)
       } else if (shot === 'thread') {
         assert.deepEqual(result, [
           [1, 1120],
