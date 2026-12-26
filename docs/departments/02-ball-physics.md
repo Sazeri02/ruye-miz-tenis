@@ -391,3 +391,28 @@ the peak pixel error and the maximum error divided by the corresponding
 tolerance. An invalid input returns exit code 2. A mismatch is a valid
 comparison. No observation names, paths or source frames are required.
 Next, bound unknown launch time with a single offset shared by the track.
+
+## Timing 6 · unknown release offset
+
+A uniform 12 ms timing error put the true model outside the 1 px bound
+on all three release serves. The evaluator now accepts a strictly increasing
+list of candidate time shifts in milliseconds as arguments after
+`--offset-ms`. Every sample receives the same shift. For example, with
+a private numeric input, run
+
+```sh
+build/ball-evaluate --offset-ms -20 -15 -10 -5 0 5 10 15 20 < "$PRIVATE/track.txt"
+```
+
+The result lists all passing offsets in `within_ms` and counts offsets
+outside the prediction horizon separately in `out_of_range`. The result
+is a sampled set. It does not assert uniqueness or continuous bounds.
+
+In the integrated release test, omitted one sample per serve and shifted
+all remaining samples by +12 ms. A −20 to +20 ms grid in 1 ms steps
+retained −12, −11 and −10 ms on each serve. Earlier offsets would place
+the first sample before the launch, so were out of range. Applying +12 ms
+only to the second half instead gave no common offset for any serve.
+The native, Wasm and 144-point Three.js projection suites also passed.
+Next, test the analysis under alternative camera poses with the same
+visible table framing.

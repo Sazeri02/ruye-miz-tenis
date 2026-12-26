@@ -35,9 +35,9 @@ function test(aim, power, spin) {
   }
   assert.equal(bounces.length, 2)
   assert.ok(samples.length > bounces[1]-startTick)
-  function compare(rows) {
+  function compare(rows, args = []) {
     const input = [...projection, ...launch, .47, .60, ...rows.flat()].join(' ')
-    return JSON.parse(execFileSync('build/ball-evaluate', { input, encoding: 'utf8' }))
+    return JSON.parse(execFileSync('build/ball-evaluate', args, { input, encoding: 'utf8' }))
   }
   const full = compare(samples)
   assert.ok(full.within && full.max_px < 1e-7)
@@ -50,7 +50,19 @@ function test(aim, power, spin) {
   assert.ok(compare(sparse).within)
   const delayed = compare(sparse.map(([t, ...rest]) => [t+.04, ...rest]))
   assert.equal(delayed.within, false)
-  return { aim, power, spin, bounces, ticks: full.samples, peakPx: full.max_px, delayedPx: delayed.max_px }
+  // Omit one occluded frame. A common shift can explain a clock error,
+  // but not a clock that jumps forwards halfway through the same flight.
+  const grid = ['--offset-ms', ...Array.from({ length: 41 }, (_, i) => String(i-20))]
+  const visible = sparse.filter((_, i) => i !== 3)
+  const shifted = visible.map(([t, ...rest]) => [t+.012, ...rest])
+  assert.equal(compare(shifted).within, false)
+  const fit = compare(shifted, grid)
+  assert.ok(fit.within_ms.includes(-12) && !fit.within_ms.includes(0))
+  assert.equal(fit.tested + fit.out_of_range, 41)
+  const jumped = visible.map(([t, ...rest], i) => [t+(i<visible.length/2 ? 0 : .012), ...rest])
+  assert.deepEqual(compare(jumped, grid).within_ms, [])
+  return { aim, power, spin, bounces, ticks: full.samples, peakPx: full.max_px,
+    delayedPx: delayed.max_px, acceptedMs: fit.within_ms }
 }
 
 for (const input of [[0,.55,0], [-1,.35,-.5], [1,.75,.5]]) console.log(test(...input))

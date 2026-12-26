@@ -55,7 +55,8 @@ struct Residuals {
 // A hypothesis includes the initial state and the calibration parameters.
 // Accepting several parameter sets is an expected result under ambiguity.
 inline Residuals compare(const Camera& camera, const std::vector<Observation>& track,
-                         const State& start, const Model& model, unsigned horizonTicks) {
+                         const State& start, const Model& model, unsigned horizonTicks,
+                         double offsetSeconds = 0) {
     if (track.empty() || !camera.valid()) return {};
     Trajectory t(start,horizonTicks,model);
     double latest = -1;
@@ -65,13 +66,14 @@ inline Residuals compare(const Camera& camera, const std::vector<Observation>& t
         Pixel prediction{};
         if (!(row.centre.u>=0 && row.centre.u<camera.width &&
               row.centre.v>=0 && row.centre.v<camera.height)) return {};
-        if (!(row.seconds>latest) || !(row.radiusPx>0) || !std::isfinite(row.radiusPx)
-            || !t.sample(row.seconds,b) || !camera.project(b.position,prediction)) return {};
+        const double seconds = row.seconds+offsetSeconds;
+        if (!(seconds>latest) || !(row.radiusPx>0) || !std::isfinite(row.radiusPx)
+            || !t.sample(seconds,b) || !camera.project(b.position,prediction)) return {};
         const auto distance = std::hypot(prediction.u-row.centre.u,prediction.v-row.centre.v);
         if (!std::isfinite(distance)) return {};
         out.worstPixelError = std::max(out.worstPixelError,distance);
         out.worstRatio = std::max(out.worstRatio,distance/row.radiusPx);
-        latest = row.seconds;
+        latest = seconds;
     }
     out.verdict = out.worstRatio<=1 ? Verdict::withinBounds : Verdict::outsideBounds;
     return out;
