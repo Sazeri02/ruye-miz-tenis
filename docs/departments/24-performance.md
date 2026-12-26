@@ -617,3 +617,28 @@ tick 272. The active depth pass stayed mapped until point tick 704. The real
 broadcast cut showed the winning athlete and 0–1 scoreboard. Type checking
 and all 40 performance tests passed. Next repeat entry and loss recovery
 after synchronization, then profile input and GPU completion separately.
+
+## Cycle 33 | Browser CPU profiles on integrated main
+
+A single total could not distinguish cloth, arena and character updates.
+Use Chromium CPU sampling with the real Vite route, the normal WASM game,
+and a timestamp-free standard test pad. No transforms or simulation writes.
+
+On an archive of main a079f7d plus only tests/perf/cpu.mjs, run with
+PERF_SAMPLES=24 and PERF_RENDER=low, medium or high. Chromium 156
+SwiftShader, 640×360 CSS, all three reached 512×288 by capture end.
+Each run consumed a real serve command. Inspected each browser result
+including court, players and projected shadows. Low did not have the
+sharper cast silhouettes. No image evidence is stored in the repository.
+
+| Render profile | P95 submitted ms | P95 calls | P95 triangles |
+| --- | ---: | ---: | ---: |
+| low | 157.0 | 66 | 65,840 |
+| medium | 439.0 | 91 | 101,034 |
+| high | 620.8 | 95 | 101,042 |
+
+Cloth solver and publishing stacks accounted for more sampled JS than
+character or arena stacks. Most samples were native or unattributed,
+especially on high. The profile included time outside the measured frames
+due to protocol round trips. Do not equate its totals to frame CPU cost.
+Next align profiling boundaries inside the page and bound sampling error.
