@@ -18,7 +18,8 @@ export interface UIOptions {
 }
 
 export function createModule(ctx: StudioContext, options: UIOptions = {}): StudioModule {
-  const names: [string, string] = [...(options.names ?? ['Player 1', 'Player 2'])]
+  const original = options.names ?? ['Player 1', 'Player 2']
+  const names: [string, string] = [...original]
   const labels: [string, string] = [...(options.shortNames ?? names)]
   const hud = element('div', 'tt-hud')
   const board = createBoard(names, labels)
@@ -39,10 +40,25 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const stats = new MatchStatistics()
   const actions = options.actions ?? {}
   const season = circuit(ctx.root, actions, match => {
+    if (!match) {
+      names.splice(0, 2, ...original)
+      labels.splice(0, 2, ...(options.shortNames ?? original))
+      board.rename()
+      score.bestOf = options.bestOf
+      score.target = options.target
+      eventBug.removeAttribute('title')
+      eventBug.removeAttribute('aria-label')
+      eventBug.classList.remove('tt-circuit')
+      label(eventTitle, options.eventTitle?.trim() || 'Singles')
+      label(format, options.bestOf ? 'Best of ' + options.bestOf : '')
+      format.hidden = !options.bestOf
+      return
+    }
     names.splice(0, 2, ...match.names)
     labels.splice(0, 2, ...match.names)
     board.rename()
     score.bestOf = match.bestOf
+    score.target = 11
     eventBug.title = match.eventTitle
     eventBug.setAttribute('aria-label', match.eventTitle + ', best of ' + match.bestOf)
     eventBug.classList.add('tt-circuit')

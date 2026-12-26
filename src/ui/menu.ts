@@ -55,7 +55,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' | 'circuit' | 'leave' = 'match'
   let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
@@ -141,9 +141,27 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let circuitIndex = 0
   let request = 0
   function addCircuit(buttons: HTMLButtonElement[]) {
-    if (!season || season.active) return
+    if (!season) return
     circuitIndex = buttons.length
-    buttons.push(button('Tournament', () => tournament()))
+    const exhibition = () => {
+      season.exhibition()
+      paused = false
+      close()
+    }
+    if (season.active) {
+      buttons.push(button('Leave fixture', () => {
+        page = 'leave'
+        label(kicker, 'Circuit  /  Exhibition')
+        screen('Leave this fixture?', element('p', '',
+          'This score will be lost. Completed fixtures stay saved. Resume this fixture later from its first serve.'), [
+          button('Stay in fixture', back, 'tt-primary'),
+          button('Start exhibition', exhibition),
+        ])
+      }))
+    } else {
+      buttons.push(button('Tournament', () => tournament()))
+      if (season.participating) buttons.push(button('Start exhibition', exhibition))
+    }
   }
 
   function tournament(failure = '') {
@@ -316,6 +334,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   function back() {
     if (page === 'match') close()
     else if (page === 'circuit') { request++; season?.cancel(); home(circuitIndex) }
+    else if (page === 'leave') home(circuitIndex)
     else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }

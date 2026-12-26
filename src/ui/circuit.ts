@@ -47,7 +47,7 @@ interface Competition {
   playerStep(draw: Draw, id: string): Step
 }
 
-export function circuit(root: HTMLElement, actions: MatchActions, apply: (match: Appearance) => void) {
+export function circuit(root: HTMLElement, actions: MatchActions, apply: (match: Appearance | null) => void) {
   // The same partial checkout also runs without a tournament module installed.
   const api = import.meta.glob<Competition>('../tournament/index.ts', { eager: true })['../tournament/index.ts']
   if (!api?.openTournament || !api.tournamentModule?.(root) || !actions.setPaused || !actions.restart) return
@@ -99,6 +99,15 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       } finally {
         root.removeEventListener('tournamentchange', update)
       }
+    },
+    exhibition() {
+      if (!participating) return
+      session.leave()
+      participating = false
+      eventTitle = ''
+      apply(null)
+      actions.restart?.()
+      actions.setPaused?.(false)
     },
     cancel() {
       if (session.phase === 'preparing') session.leave()
