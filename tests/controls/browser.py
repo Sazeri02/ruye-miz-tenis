@@ -75,7 +75,13 @@ with sync_playwright() as pw:
     page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX < -0.5")
     touch("Start", [first, second])
     touch("Move", [first, {"x": 318, "y": 566, "id": 2}])
+    page.wait_for_function("""() => {
+      const el = document.querySelector('.tt-touch-placing')
+      return el && parseFloat(el.style.getPropertyValue('--aim-x')) > 80 &&
+        parseFloat(el.style.getPropertyValue('--aim-y')) > 80
+    }""", timeout=3000)
     touch("End", [])
+    expect(page.locator(".tt-touch-placing")).to_have_count(0)
     expect(page.locator(".tt-touch-move-label")).to_be_visible()
     expect(out).to_have_text("4 strokes")
     last = json.loads(out.get_attribute("data-last"))

@@ -88,3 +88,21 @@
   background: #ccf35e;
   box-shadow: 0 0 0 3px #09122277;
 }
+.tt-touch button.tt-touch-placing {
+  position: relative;
+  color: transparent;
+  border-color: #ccf35e;
+  background: linear-gradient(#ffffff40,#ffffff40) center / 1px 76% no-repeat,
+              linear-gradient(#ffffff40,#ffffff40) center / 80% 1px no-repeat, #175467;
+}
+.tt-touch-placing::after {
+  content: "";
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ccf35e;
+  left: var(--aim-x);
+  top: var(--aim-y);
+  transform: translate(-50%, -50%);
+}

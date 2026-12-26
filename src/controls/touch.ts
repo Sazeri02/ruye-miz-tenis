@@ -88,6 +88,10 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   function sync() {
     movePad.classList.toggle('tt-touch-moving', moving !== null);
     marker.style.transform = 'translate(' + move.x * 110 + '%, ' + -move.y * 110 + '%)';
+    if (held && !tap) {
+      held.style.setProperty('--aim-x', 50 + 36 * aim.x + '%');
+      held.style.setProperty('--aim-y', 50 - 33 * aim.y + '%');
+    }
     if (tap) {
       const x = 50 + aim.x * 45, y = 50 - aim.y * 45;
       aimPad.style.backgroundImage = 'radial-gradient(circle at ' + x + '% ' + y + '%, #6ae0d4 5px, transparent 6px)';
@@ -100,7 +104,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     input.analog('touch', move, aim, trim);
   }
   function resetShot() {
-    held?.classList.remove('tt-touch-held');
+    held?.classList.remove('tt-touch-held', 'tt-touch-placing');
     held = null;
     pressing = null;
     if (!tap) aim = neutral();
@@ -164,6 +168,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       pressing = e.pointerId;
       held = button;
       button.classList.add('tt-touch-held');
+      button.classList.toggle('tt-touch-placing', !tap);
+      sync();
       origin = { x: e.clientX, y: e.clientY };
       radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
       input.button('touch', shot, shot, true, e.timeStamp);

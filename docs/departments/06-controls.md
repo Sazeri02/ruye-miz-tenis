@@ -83,3 +83,7 @@ At 29147e0 the spin and shot rows were distinguished mainly by position and a da
 ### Iteration 13
 
 The previous movement text obscured small deflections. Show cardinal ticks and replace the idle label with a high-contrast thumb marker while held. In the 568×320 assembled WebGL view, an upper-right deflection showed the marker at that heading and the blue player displaced from ready. The browser fixture confirmed negative X below -0.5 for left thumb input, restored the label on release, and preserved a simultaneous shot. All 24 layouts, 33 tests and build passed. Next expose placement on the held shot surface.
+
+### Iteration 14
+
+A held button previously indicated only selection. It now displays a marker for the player's drag inside the button. This indicates raw finger intent, independent of the ball. Verified upper-right Serve drag on the real 568×320 court and lower-right two-finger Smash in the fixture. Both marker coordinates exceeded 80% on the lower-right drag and the marker disappeared on release. All 33 tests, build, 24 layouts and browser checks passed. Next verify touch abort and recovery.
