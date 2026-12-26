@@ -86,7 +86,10 @@ export class PlayerRig {
     const allowable = Math.acos(
       Math.max(-1, Math.min(1, (a * a + b * b - limit * limit) / (2 * a * b))),
     )
-    const bend = Math.max(0, Math.min(0.34, shoulder.angleTo(reach) - allowable))
+    // A late low return can leave the handle well below the knee.
+    // Allow a deeper hinge and squat only as the handle drops.
+    const low = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
+    const bend = Math.max(0, Math.min(0.34 + 0.43 * low, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)
@@ -108,10 +111,12 @@ export class PlayerRig {
     if (extra > slide) {
       // Load through the knees instead of extending the bones or moving
       // the authoritative paddle. Resolve leg reach again after translation.
-      const transfer = reach.applyQuaternion(q).multiplyScalar(Math.min(0.205, extra - slide))
+      const transfer = reach
+        .applyQuaternion(q)
+        .multiplyScalar(Math.min(0.205 + 0.11 * low, extra - slide))
       chest.sub(hips)
       hips.add(transfer)
-      hips.y = Math.max(0.6, hips.y)
+      hips.y = Math.max(0.6 - 0.095 * low, hips.y)
       this.#constrainLegs()
       chest.add(hips)
     }

@@ -26,6 +26,7 @@ const query = new URLSearchParams(location.search)
 const useWasm = query.has('wasm')
 const reversal = query.has('move')
 const series = query.has('series')
+const serviceTrace = query.has('qa')
 const pole = query.has('pole')
 const bridge = Object.values(
   import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
@@ -147,6 +148,7 @@ function draw() {
     let ready = 0,
       points = 0,
       last = 0
+    if (serviceTrace) frame(0)
     for (let i = 1; i <= f; i++) {
       command.serve = !reversal && i === 30
       if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
@@ -163,6 +165,13 @@ function draw() {
         command.spin = 0.6 * Math.sin(points)
         command.aimX = Math.sin(points)
       }
+      if (serviceTrace) {
+        command.serve = i === 1
+        command.swing = (i - 1) % 80 === 66
+        command.aimZ = -0.5
+        command.power = 0.7
+        command.spin = 0.1
+      }
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
@@ -170,7 +179,7 @@ function draw() {
         if (e.kind === 'point') points++
         animation.event!(e, state)
       }
-      if (!reversal || i % 16 === 0) frame(i)
+      if (serviceTrace ? i % 4 === 0 : !reversal || i % 16 === 0) frame(i)
     }
     ball.visible = true
     ball.position.copy(state.ball.position)
