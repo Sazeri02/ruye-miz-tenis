@@ -176,9 +176,11 @@ try {
       for (let start = 0; start <= 310; start++) {
         const coach = createModule({ root: {} })
         coach.configure({}, 'touch')
+        let terminal = false
         for (let j = 0; j < 10; j++) {
           const delayed = mode === 'delayed' || (mode === 'alternating' && j % 2 === 1)
           const { trace, sample } = taps[Number(delayed)][start + j]
+          terminal = trace.at(-1).kind === 'point'
           const base = j * 1000
           for (const event of trace) coach.event({ ...event, tick: event.tick + base },
             event.tick === sample.tick ? { ...sample, tick: sample.tick + base } : undefined)
@@ -186,7 +188,14 @@ try {
         const block = coach.read().practice
         assert.ok(block.complete)
         counts.blocks++
-        if (block.timing) counts[block.timing.direction]++
+        if (block.timing) {
+          counts[block.timing.direction]++
+          if (terminal) assert.equal(coach.coaching()?.text, coach.read().review.cue)
+          else assert.equal(coach.coaching(), null)
+          if (coach.read().review.errors.fault >= 6) {
+            assert.equal(coach.read().review.cue, block.timing.cue)
+          }
+        }
         coach.dispose()
       }
       console.info(counts)

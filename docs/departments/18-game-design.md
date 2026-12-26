@@ -511,3 +511,15 @@ reported median difference to milliseconds. Checked 94 baseline values,
 both directions and both three- and four-tick gaps. All 376 blocks now
 respect the boundary. Next, measure robustness to contradictory samples
 and verify the cue through the integrated session.
+
+## Contact timing 5 · Keep conflicting spin out of comparisons
+
+Opposite directions of sidespin produced a false cue despite their
+different blade requirements. Limit the range of each signed spin ratio
+to 0.20 within a group. One new test failed before the change. All 93
+design tests, the full 523-test overlay and builds passed afterwards.
+The integrated check initially assumed every trace ended in a rally,
+but some ended on official points with a valid review. Test the actual
+phase. No cues in either set of 311 fixed-release blocks, and 32 later
+comparisons with no earlier comparisons in the alternating set. Next,
+revalidate after the integration merge and share the measured findings.

@@ -409,3 +409,13 @@ With main 0b0176b, engine a7753ba, AI 32eb579 and controls 0aa1013, neither
 constant schedule produced a timing cue. In the alternating set, 32 windows
 showed later contact on faults and none showed earlier contact. Many mixed
 blocks lack enough comparable samples. Never force a timing conclusion.
+
+For depth and touch only, `practice.timing` compares target hits with
+faults at the end of a block. Group by incoming lane, spin family and
+service versus rally. Require at least three examples of each outcome
+and a majority of the block's faults in one group. Within that group
+allow at most 25 cm of spread on either table axis, 0.5 m/s of speed
+spread and 0.20 spread in each signed spin ratio. Require non-overlapping
+contact times and at least four ticks between the two medians. The cue
+compares the player's own successful and unsuccessful contacts. It is
+a suggestion to test, not a new strike deadline.

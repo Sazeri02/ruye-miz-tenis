@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { createModule } from '../../src/design'
 import type { Snapshot, StudioContext, StudioEvent } from '../../src/contracts'
 
-function compare(gap: number, alternateSide = false, baseline = 52) {
+function compare(gap: number, alternateSide = false, baseline = 52, spinSwap = false) {
   const api = createModule({ root: {} } as StudioContext)
   api.configure({ guidance: 'between-points' }, 'touch')
   for (let n = 0; n < 10; n++) {
@@ -12,7 +12,7 @@ function compare(gap: number, alternateSide = false, baseline = 52) {
       tick += n * 600
       const position = { x, y: 0.82, z }
       const state = { tick, phase: 'rally', ball: { position,
-        velocity: { x: 0, y: 0.5, z: 4 }, spin: { x: 120, y: 0, z: 0 } } } as Snapshot
+        velocity: { x: 0, y: 0.5, z: 4 }, spin: spinSwap ? { x: 0, y: success ? 120 : -120, z: 0 } : { x: 120, y: 0, z: 0 } } } as Snapshot
       api.event({ kind, side, position, speed: 4, tick }, state)
     }
     publish('serve', 1, -1.5, 1)
@@ -48,4 +48,8 @@ test('the four-tick threshold is symmetric around a successful contact', () => {
       expect(compare(4 * direction, false, baseline).read().practice?.timing?.medianGapMs).toEqual(17)
     }
   }
+})
+
+test('opposite directions of sidespin cannot support a timing diagnosis', () => {
+  expect(compare(8, false, 52, true).read().practice?.timing).toBeNull()
 })
