@@ -20,11 +20,12 @@ try {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion })
     const results = await page.evaluate(async () => {
+      const { portrait } = await import('/tests/vfx/portrait.ts')
       const { tracking } = await import('/tests/vfx/tracking.ts')
       const { broadside } = await import('/tests/vfx/broadside.ts')
       const { screen } = await import('/tests/vfx/screen.ts')
       const { tableFraction, changed, lostCore } = broadside()
-      return { tableFraction, changed, lostCore, shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
+      return { tableFraction, changed, lostCore, portrait: portrait(), shots: tracking(), desktop: screen(), mobile: screen(390, 844) }
     })
     console.log(reducedMotion, results)
   }

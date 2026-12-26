@@ -1,5 +1,5 @@
 import {
-  IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
+  AdditiveBlending, IcosahedronGeometry, InstancedMesh, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
 import type { EffectsFrame } from './layer';
@@ -65,9 +65,11 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     [samples[i], samples[j]] = [samples[j], samples[i]];
   }
   const count = Math.min(12, samples.length);
+  // Water reflects incident light while the athlete's own skin supplies
+  // the diffuse response. Never paint a second skin tone over the face.
   const beads = new InstancedMesh(new IcosahedronGeometry(1, 1),
     new MeshPhysicalMaterial({
-      color: 0xc2b8aa, roughness: 0.12, ior: 1.33, transparent: true,
+      color: 0x000000, blending: AdditiveBlending, roughness: 0.26, ior: 1.33, transparent: true,
       opacity: 0.32, depthWrite: false,
     }), count);
   beads.name = 'vfx.skinSweat';
