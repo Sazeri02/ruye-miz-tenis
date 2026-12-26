@@ -15,8 +15,8 @@ Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
 
 To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
-structuredClone)` and `record(state.tick / HZ, state)`. Stop recording before
-calling `createReplay(history, paddleEvent)`. If the hit is in range, the clip
+structuredClone)` and `record(state.tick / HZ, state)`. Recording may continue after
+pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
 exposes duration, impactTime and `frame(elapsedSeconds)`. Use its before/after
 and mix to pose the scene and `new BroadcastRig(1, ctx.camera)` once, then
 `rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
@@ -175,3 +175,22 @@ tick 673. The score graphic stayed clear of the winner's face. Branch
 build and 27 tests passed. The separate automatic entry test on the
 previous version timed out under concurrent software rendering.
 Next, check replay history continuity at serve reset and score changes.
+
+## Iteration 12 · Replay lifetime
+
+Replayed a native serve with a 0.4 s hit. Overwriting the ring moved
+the saved contact to 1.470833 s and clearing it raised an exception.
+The browser fixture additionally caught an illegal receiver on
+`structuredClone` that Node accepted. The recorder now invokes the
+copy function unbound. A clip holds the immutable references in its
+time range and the adjacent samples required for interpolation.
+
+The same WASM serve retained the 0.4 s hit after both overwrite and
+clear. Chromium loaded the app, then a separate replay fixture mounted
+the original arena, lighting, athletes, paddles and ball and rendered
+the approach, contact and follow after clearing the live history.
+Inspected all three WebGL views. The approach was readable but the
+contact cut clipped the top of the head and the follow was close to
+the screen edges. This fixture does not add a playback button to the
+app. 30 tests and branch build passed. Next, protect the two players
+in the follow shot and make the contact crop intentional.

@@ -15,12 +15,13 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
   if (hit.kind !== 'paddle' || first === undefined || last === undefined || first >= last ||
       impact < first || impact > last) return
   const plan = planReplay(first, impact, last)
+  const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
   return {
     ...plan,
     frame(elapsed: number) {
       const edit = plan.at(elapsed)
-      const sample = history.sample(edit.sourceTime)!
+      const sample = clip.sample(edit.sourceTime)!
       const a = sample.before.ball.position
       const b = sample.after.ball.position
       const ball = {

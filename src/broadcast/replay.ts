@@ -41,7 +41,9 @@ export class ReplayBuffer<T> {
 
   record(time: number, frame: T) {
     if (!Number.isFinite(time)) throw new RangeError('Invalid sample time')
-    const sample = { time, frame: this.copy(frame) }
+    // Browser host functions such as structuredClone reject a buffer as receiver.
+    const { copy } = this
+    const sample = { time, frame: copy(frame) }
     const last = this.newest
     if (last !== undefined && time < last) this.clear()
     if (time === last) {
@@ -53,8 +55,7 @@ export class ReplayBuffer<T> {
     else this.count++
   }
 
-  sample(time: number): ReplayFrame<T> | undefined {
-    if (!this.count || !Number.isFinite(time)) return
+  private floor(time: number) {
     let lo = 0
     let hi = this.count - 1
     while (hi - lo > 1) {
@@ -62,8 +63,30 @@ export class ReplayBuffer<T> {
       if (this.at(mid).time <= time) lo = mid
       else hi = mid
     }
+    return this.at(hi).time <= time ? hi : lo
+  }
+
+  /**
+   * Pin just the frames bracketing a clip. Recording replaces whole slots,
+   * so a short index of immutable references survives a wrap or restart
+   * without cloning full snapshots a second time.
+   */
+  pin(start: number, end: number): Pick<ReplayBuffer<T>, 'sample'> {
+    if (!this.count || !Number.isFinite(start) || !Number.isFinite(end) || start > end) {
+      throw new RangeError('Cannot pin an empty or invalid recording')
+    }
+    const first = this.floor(start)
+    const last = Math.min(this.floor(end) + 1, this.count - 1)
+    const clip = new ReplayBuffer<T>(Math.max(last - first + 1, 2), frame => frame)
+    for (let i = first; i <= last; i++) clip.slots[clip.count++] = this.at(i)
+    return { sample: time => clip.sample(time) }
+  }
+
+  sample(time: number): ReplayFrame<T> | undefined {
+    if (!this.count || !Number.isFinite(time)) return
+    const lo = this.floor(time)
     const a = this.at(lo)
-    const b = this.at(hi)
+    const b = this.at(Math.min(this.count - 1, lo + 1))
     const sourceTime = Math.max(a.time, Math.min(time, b.time))
     const mix = a.time === b.time ? 0 : (sourceTime - a.time) / (b.time - a.time)
     return { before: a.frame, after: b.frame, mix, sourceTime }

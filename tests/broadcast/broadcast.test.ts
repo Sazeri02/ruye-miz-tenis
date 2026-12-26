@@ -299,3 +299,35 @@ it.each(['game', 'match'] as const)('preserves a longer hold at the end of a %s'
   live.frame(state(HZ + 132, phase))
   expect(live.shot).toBe('reaction')
 })
+
+it('holds an independent replay after ring wrap, replacement and match restart', () => {
+  const history = new ReplayBuffer<Snapshot>(9, structuredClone)
+  for (let tick = HZ - 10; tick <= HZ + 4; tick++) history.record(tick / HZ, state(tick))
+  const clip = createReplay(history, { ...event, kind: 'paddle' })!
+  const times = [0, clip.impactTime / 2, clip.impactTime, clip.duration]
+  const expected = times.map(clip.frame)
+  history.record((HZ + 4) / HZ, state(1234))
+  for (let tick = HZ + 5; tick <= HZ + 28; tick++) history.record(tick / HZ, state(tick))
+  expect(times.map(clip.frame)).toEqual(expected)
+  history.clear()
+  expect(times.map(clip.frame)).toEqual(expected)
+})
+
+it('pins both neighbours when the chosen time falls between captured frames', () => {
+  const history = new ReplayBuffer<number>(10, n => n)
+  for (const time of [0, 0.1, 0.6, 0.7]) history.record(time, time)
+  const clip = history.pin(0.3, 0.5)
+  history.clear()
+  expect(clip.sample(0.4)?.before).toBe(0.1)
+  expect(clip.sample(0.4)?.after).toBe(0.6)
+  expect(clip.sample(0.4)?.mix).toBeCloseTo(0.6)
+})
+
+it('does not bind the buffer as the receiver of a browser snapshot function', () => {
+  const history = new ReplayBuffer(2, function (this: void, value: number) {
+    expect(this).toBeUndefined()
+    return value
+  })
+  history.record(0, 1)
+  expect(history.sample(0)?.before).toBe(1)
+})
