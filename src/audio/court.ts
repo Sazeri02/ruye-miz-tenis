@@ -100,11 +100,18 @@ export class Court {
     if (e.kind === 'point' || e.kind === 'game' || e.kind === 'match') {
       // Compound scoring events describe one audience reaction.
       if (e.tick - this.lastReaction < HZ * 0.75) return
-      const big = state.phase === 'match' || state.phase === 'game' || e.kind !== 'point'
-      const gain = big ? 0.53 : Math.min(0.39, 0.18 + 0.021 * this.rally)
+      // The match module publishes the final phase and post-point score
+      // before the first event of a point/game/match sequence.
+      const match = state.phase === 'match' || e.kind === 'match'
+      const game = state.phase === 'game' || e.kind === 'game'
+      const [a, b] = state.score ?? [0, 0]
+      const pressure = Math.max(a, b) >= 10 ? 1 / (1 + 0.26 * Math.abs(a - b)) : 0
+      const ordinary = Math.min(0.43, 0.18 + 0.021 * this.rally + 0.127 * pressure)
+      const gain = match ? 0.63 : game ? 0.49 : ordinary
+      const rate = match ? 0.85 : game ? 0.92 : 1 - 0.04 * pressure
       this.rally = 0
       this.lastReaction = e.tick
-      return { cue: 'applause', tick: e.tick, gain, rate: big ? 0.88 : 1, hard: false, pan: 0 }
+      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan: 0 }
     }
     // Engine V1 emits serve on release from the open hand. Only the later
     // paddle collision excites the blade, even if the serve is a fault.

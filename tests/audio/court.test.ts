@@ -216,3 +216,26 @@ it('quiets the murmur for service and lifts it only during a sustained exchange'
   expect(court.audienceLevel('rally')).toBeCloseTo(0.54)
   expect(court.audienceLevel('point')).toBe(1)
 })
+
+it('distinguishes game, match and deuce from routine points without replaying the crowd', () => {
+  const response = (phase: Snapshot['phase'], score: Snapshot['score']) => {
+    const court = new Court()
+    const view = { ...state, phase, score }
+    court.event(hit, state)
+    const point = court.event({ ...hit, kind: 'point', tick: 90 }, view)!
+    expect(court.event({ ...hit, kind: 'game', tick: 90 }, view)).toBeUndefined()
+    expect(court.event({ ...hit, kind: 'match', tick: 90 }, view)).toBeUndefined()
+    return point
+  }
+  const start = response('point', [1, 0])
+  const lead = response('point', [10, 4])
+  const deuce = response('point', [10, 10])
+  const game = response('game', [11, 9])
+  const match = response('match', [11, 9])
+  expect(lead.gain).toBeGreaterThan(start.gain)
+  expect(deuce.gain).toBeGreaterThan(lead.gain)
+  expect(game.gain).toBeGreaterThan(deuce.gain)
+  expect(match.gain).toBeGreaterThan(game.gain)
+  expect(match.rate).toBeLessThan(game.rate)
+  expect(response('point', [10, 11])).toEqual(response('point', [11, 10]))
+})

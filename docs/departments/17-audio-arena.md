@@ -49,3 +49,14 @@ before input was re-enabled and did not serve. Repeating after ready
 triggered the fade at displayed tick 1232 and a blade source at 1324.
 Both exchanges were audible. The 33 tests and build passed with no browser
 errors. Next evaluate score pressure and match versus game reactions.
+
+## 5 · Score pressure
+
+Equal-length points at 1–0 and 10–10 both rendered −35.72 dBFS over
+0.5–1.0 s. Game and match wins were also identical at −26.63. Use the
+published final phase to resolve compound events once and taper the
+pressure contribution by score margin. Under the same single-hit inputs
+the four windows were −35.72, −31.56, −27.81 and −25.08 dBFS. The
+strongest peak was 0.336. All 34 tests, production build and a keyboard
+point passed. A separate audition of three reactions exposed clumps of
+claps, particularly on the final point. Next measure palm density.
