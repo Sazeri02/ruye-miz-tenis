@@ -22,3 +22,29 @@
 .tt-career .drill { margin-top:8px }
 .tt-career .drill span { color:#cedbea; font-size:14px;text-transform:none }
 .tt-career .warning { color:#f7aa82 }
+.tt-career { background:#081628; border-right:1px solid #31445a; }
+.tt-career h1 { margin:20px 0 8px; letter-spacing:-.055em }
+.tt-career h2 { margin:21px 0 14px; font-size:22px;overflow-wrap:anywhere; line-height:1.15 }
+.tt-career form { margin-top:22px }
+.tt-career header span::before { content:'';display:inline-block;background:#c3f75a;width:5px;height:12px;transform:skewX(-16deg);margin-right:9px }
+.tt-career .meta { display:flex;justify-content:space-between;gap:10px;font-size:15px;color:#c4d6ea }
+.tt-career .caption,.tt-career .columns { font-size:12px;color:#a6bdd8;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin:22px 0 6px }
+.tt-career progress { display:block;width:100%;border:0;height:5px; margin:10px 0 18px;accent-color:#c3f75a }
+.tt-career progress::-webkit-progress-bar { background:#31455a }
+.tt-career progress::-webkit-progress-value { background:#c3f75a }
+.tt-career .columns,.tt-career .drill { display:grid;grid-template-columns:1.1fr 1fr .85fr;gap:8px;text-align:left; padding-inline:12px }
+.tt-career .columns :last-child,.tt-career .drill :last-child { text-align:right }
+.tt-career .drill .low,.tt-career .skills small {color:#ffb171}
+.tt-career .hint { margin:16px 0 0;font-size:14px;color:#b0c6df }
+.tt-career .rivals { display:grid;gap:7px;border-block:1px solid #364760;padding:16px 0;margin:10px 0 }
+.tt-career .rivals h2 { margin:0;font-size:26px }
+.tt-career .rivals span { font-size:12px;color:#c3f75a;font-weight:700 }
+.tt-career .skills small { font-size:14px;white-space:nowrap }
+@media (max-width:620px) {
+  .tt-career { margin:auto 0 0;width:100%;height:auto;max-height:92dvh;border-top:2px solid #c3f75a;padding:20px 22px max(24px,env(safe-area-inset-bottom)) }
+  .tt-career h1 { font-size:32px;margin-top:14px }
+  .tt-career h2 { font-size:19px;margin:16px 0 8px }
+  .tt-career .caption,.tt-career .columns { margin-top:16px }
+  .tt-career .drill {padding-block:10px }
+  .tt-career::backdrop { background:linear-gradient(0deg,#06101f,transparent) }
+}
