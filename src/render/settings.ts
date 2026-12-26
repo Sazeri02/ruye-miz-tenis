@@ -16,6 +16,8 @@ export interface RenderOptions {
   samples?: 0 | 2 | 4;
   /** Highlight scattering fraction. Zero disables glare. */
   glare?: number;
+  /** Screen-space ambient occlusion strength. Available on high only. */
+  occlusion?: number;
   /** Optional live HDR subpixel smoothing strength. No temporal feedback. */
   smoothing?: number;
   /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
@@ -51,6 +53,13 @@ export function requestedEV(search: string) {
   return Number.isFinite(value) && Math.abs(value) <= 2 ? value : undefined;
 }
 
+export function requestedOcclusion(search: string) {
+  const raw = new URLSearchParams(search).get('renderAO')?.trim();
+  if (!raw) return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
+}
+
 export function settings(options: RenderOptions) {
   const tier = options.tier ?? 'medium';
   const defaults = presets[tier];
@@ -66,6 +75,7 @@ export function settings(options: RenderOptions) {
     temporal: options.temporal ?? false,
     pausedAA: options.pausedAA ?? tier === 'high',
     smoothing: bounded(options.smoothing, tier === 'high' ? .65 : 0, 0, 1),
+    occlusion: tier === 'high' ? bounded(options.occlusion, 0, 0, 1) : 0,
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };
 }

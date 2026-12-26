@@ -12,7 +12,7 @@ auto pose(const biomech::Motion& m) {
   return std::make_tuple(m.velocity.x, m.velocity.z, m.acceleration.x, m.acceleration.z,
                          m.driveRequest.x, m.driveRequest.z, m.gait, m.support, m.stepPhase,
                          m.balance, m.rightLoad, m.forefootLoad, m.forwardShift, m.shiftVelocity,
-                         m.compression, m.compressionVelocity, m.stanceWidth, m.plantTicks,
+                         m.compression, m.compressionVelocity, m.stanceWidth, m.plantTicks, m.depthPlant,
                          m.lift, m.airborne, m.splitTicks, m.strokeTicks, m.strokeDrive,
                          m.stepIn, m.strokeLoad, m.service);
 }

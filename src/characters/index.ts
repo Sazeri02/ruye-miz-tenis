@@ -1,6 +1,7 @@
 import { AthleteRoot, retarget } from './retarget'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { body, kits } from './body'
+import { gaze, blinkAt } from './gaze'
 import { head } from './head'
 import { bindRig, sides } from './rig'
 import { Surface } from './surface'
@@ -17,6 +18,7 @@ export function createAthlete(
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
   const { bones, skeleton } = bindRig(root)
+  root.gaze = gaze(bones.head)
   function model(detail: Detail) {
     const layer = (uv = false) =>
       new Surface(skeleton, detail === 'match' ? 24 : 16, uv)
@@ -73,6 +75,7 @@ export function createAthlete(
     if (disposed) return
     disposed = true
     root.follow = undefined
+    root.gaze = undefined
     root.removeFromParent()
     for (const m of Object.values(meshes)) {
       m.geometry.dispose()
@@ -130,8 +133,12 @@ export function createModule(ctx: StudioContext): CharacterModule {
     athlete.root.rotation.y = side === 0 ? Math.PI : 0
     ctx.scene.add(athlete.root)
   }
+  let pointTick = -Infinity
   return {
     athletes,
+    event(e) {
+      if (e.kind === 'point') pointTick = e.tick
+    },
     resize(width) {
       // Hysteresis prevents repeated buffer changes near the breakpoint.
       if (width <= 0 || (width > 735 && width < 800)) return
@@ -142,6 +149,12 @@ export function createModule(ctx: StudioContext): CharacterModule {
       for (const side of [0, 1] as const) {
         const { root, bones } = athletes[side]
         root.position.copy(state.players[side].position)
+        root.gaze?.close(blinkAt(state.tick, side, state.phase, pointTick))
+        root.gaze?.aim(
+          state.phase === 'rally' || state.phase === 'ready'
+            ? state.ball?.position
+            : undefined,
+        )
         if (!root.follow) {
           const source = ctx.scene.getObjectByName('studio.animation.' + side)
           if (source) root.follow = retarget(source, bones)

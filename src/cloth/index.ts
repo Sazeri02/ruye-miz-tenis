@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
 import { innerLayer } from './waist'
+import type { SectionCache } from './thigh'
 import { fitKnit } from './knit'
 import { motion } from './motion'
 import { createFabric, STEP, type Garment } from './fabric'
@@ -21,12 +22,16 @@ export function clothQuality(pixels: number, current: Quality): Quality {
  * and local forces from the rotation of a torso, upper arm or thigh.
  */
 export function bindGarment(mesh: Mesh, kind: Garment) {
+  return bind(mesh, kind)
+}
+
+function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const source = mesh.geometry
   const scale = mesh.getWorldScale(new Vector3())
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
   fitKnit(mesh, geometry, scale)
-  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh)
+  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh, cache)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
     if ('setUsage' in attr) attr.setUsage(DynamicDrawUsage)
@@ -36,7 +41,9 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   geometry.boundingSphere!.radius += pad
   mesh.geometry = geometry
   const drive = motion(mesh, fabric.rest, fabric.particle)
-  if (drive.bend.lengthSq()) fabric.publish(drive.bend)
+  if (drive.bend.lengthSq() || drive.arms.left.lengthSq() || drive.arms.right.lengthSq()) {
+    fabric.publish(drive.bend, drive.arms)
+  }
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
   const average = new Float32Array(fabric.rest.length)
@@ -57,6 +64,14 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
   let disposed = false
   let quiet = 1
   const lastBend = drive.bend.clone()
+  const lastLeft = drive.arms.left.clone(), lastRight = drive.arms.right.clone()
+  function settle() {
+    lastBend.copy(drive.bend)
+    lastLeft.copy(drive.arms.left)
+    lastRight.copy(drive.arms.right)
+    average.fill(0)
+    fabric.reset(drive.bend, drive.arms)
+  }
 
   function reset() {
     if (disposed) return
@@ -64,9 +79,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     drive.reset()
     interval = remainder = 0
     quiet = 1
-    lastBend.copy(drive.bend)
-    average.fill(0)
-    fabric.reset(drive.bend)
+    settle()
   }
 
   function update(dt: number, quality: Quality = 'full') {
@@ -85,10 +98,10 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
     const wasAsleep = quiet >= 1
     quiet = moving ? 0 : quiet + dt
     if (quiet >= 1) {
-      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10) {
-        lastBend.copy(drive.bend)
-        fabric.reset(drive.bend)
-        average.fill(0)
+      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10 ||
+          lastLeft.distanceToSquared(drive.arms.left) > 1e-10 ||
+          lastRight.distanceToSquared(drive.arms.right) > 1e-10) {
+        settle()
       }
       // A sleeping garment still shares the simulation phase, so an
       // impulse on the next display frame lands in the correct tick.
@@ -119,7 +132,7 @@ export function bindGarment(mesh: Mesh, kind: Garment) {
       }
       available -= slice
     }
-    if (steps) fabric.publish(drive.bend)
+    if (steps) fabric.publish(drive.bend, drive.arms)
   }
 
   function dispose() {
@@ -141,13 +154,14 @@ export function createModule(ctx: StudioContext): StudioModule {
   let lastTick = -1
   const athletes = new Set<Object3D>()
   function discover() {
+    const cache: SectionCache = new Map()
     athletes.clear()
     ctx.scene.traverse(object => {
       if (object.name === 'athlete-0' || object.name === 'athlete-1') athletes.add(object)
       if (!(object instanceof Mesh) || active.has(object)) return
       const tag = object.userData.cloth ?? (object instanceof SkinnedMesh ? object.name : null)
       if (tag !== 'jersey' && tag !== 'shorts' && tag !== 'sleeve') return
-      active.set(object, bindGarment(object, tag))
+      active.set(object, bind(object, tag, cache))
     })
     for (const [mesh, fabric] of active) {
       let parent = mesh.parent

@@ -496,3 +496,145 @@ flag on the omitted frame, removing that scan row, or declaring a replay
 rejected each track. These are synthetic timing checks only.
 
 Next, inspect solver continuity when contact changes between adjacent ticks.
+
+## Contact 1 · rolling off a finite surface
+
+A sweep of 10,000 initially supported shots near a sideline compared
+one tick against 16 smaller calls. The peak speed-vector difference
+reached 0.13188 m/s. Support was skipped for an entire substep when
+the endpoint lay beyond the edge. Now split at the last instant on
+the flat face. The same sweep peaked at 0.00648 m/s or less. Five event
+counts still differed for near-zero normal velocities.
+
+A deterministic fixture crosses each edge at 64 phases. With drag and
+friction disabled and 10 m/s travel, free fall starts when the centre
+crosses that edge. GCC and Wasm measured peak vertical velocity error
+4.58e-15 m/s against the analytical solution. Tested in the integrated
+candidate (main cf14115 plus engine e7eff58 and AI 84634f1). All 2,400
+native/Wasm ticks matched exactly, three serve tracks passed and a
+Chromium Space serve led to a point at tick 686.
+
+Next, examine the remaining discrepancy when sliding changes to rolling.
+
+## Contact 2 · slip reversal
+
+In a high-spin roll the coarse support impulse used the slip direction
+after drag had reversed it. Against 1,024 equal subdivisions the
+velocity error was 0.00747 m/s and spin error was 0.5751 rad/s.
+Use the normal load, tangential acceleration and spin decay to identify
+rapid changes relative to the current slip. Limit such support advances
+to 1/64 tick. Both test builds now measure 0.0002452 m/s and
+0.01888 rad/s on the same seed, with no net energy gain.
+
+A local 30,000-step GCC timing sample averaged 20.8 microseconds per
+deliberately difficult transition and 0.375 microseconds for free flight
+(previously 0.534 and 0.381 respectively). These host timings give the
+cost of the refinement, not a browser budget. The integrated candidate
+still matched 2,400 native and Wasm ticks exactly. All three release
+tracks passed and Space led to a point at tick 653.
+
+Next, account for brief lift-off and re-contact within a single substep.
+
+## Contact 3 · same-step return
+
+A separating ball starting exactly against the net reported its next
+impact at 2,083 microseconds. Sampling in smaller intervals put it at
+560 microseconds. Another shot briefly lifted from the table under
+backspin and returned before crossing the rim, with no event on the
+coarse path. Require inward or neutral acceleration for support and
+keep the separating start at the lower end of the search interval.
+
+A repeat of 30,000 near-contact states found no event count differences
+against 16 splits, down from six. The two reproductions return once at
+559.84 and 618.14 microseconds. Across 1–256 subdivisions the worst
+timing difference was below 0.61 ns on GCC and Wasm. These are numerical
+edge cases, not claims about sub-micrometre real surface behaviour.
+The integrated release passed the three serve tracks, 2,400 ticks of
+parity and the Chromium serve-to-point check (tick 586).
+
+Next, measure spurious energy loss while sliding off a curved rim.
+
+## Contact 4 · curved support energy
+
+At a frictionless edge the previous projection raised the ball onto the
+rim without accounting for the potential energy of that displacement.
+At 0.2 m/s this added 0.0009815 J/kg. Balance the potential change and
+removed normal kinetic energy along the turning tangent, before applying
+friction. Keep the along-rim component intact and bound the correction
+by the normal impulse.
+
+The regression runs 48 trajectories across sidelines, end lines and
+the top of the net in both directions with no drag or friction. The
+largest specific energy drift on GCC and Wasm was 6.43e-15 J/kg or
+less. No repeated contact pulses occurred. Three integrated serve
+tracks and 2,400 native/Wasm ticks still matched. The keyboard serve
+completed a point at tick 636.
+
+Next, independently check the departing horizontal speed at the rim
+against the zero-normal-force condition.
+
+## Contact 5 · departure speed
+
+A correct energy balance alone still left a 0.0001411 m/s peak error
+in the departing horizontal component across the 48 edge and cord
+shots. At loss of support the normal force reaches zero. In a frictionless
+cross section, equating gravity's normal component with centripetal
+acceleration and using energy conservation gives
+`cos(theta) = (2 + u^2/(gR))/3`. Above the critical starting speed
+`sqrt(gR)`, departure is immediate.
+
+Refine only curved support intervals to at most 1/32 tick. Against this
+independent solution the peak speed error fell to 2.851e-7 m/s on GCC
+and Wasm. Peak energy drift stayed below 1.45e-11 J/kg. The integrated
+release kept zero parity error, passed three serve tracks and reached a
+point at tick 656 via Chromium keyboard input.
+
+Next, resolve a stress-test failure for simultaneous net and table
+pressure before submission. Sliding friction from one support can press
+the ball into the other, generating spurious contact pulses.
+
+## Contact 6 · simultaneous mesh and table pressure
+
+In 4,096 deterministic states with an initially supported ball or
+an arrival below 0.03 m/s, the previous solver exhausted 2,212 of
+8,192 runs. Supporting friction on one surface drove the ball through
+the other or briefly lifted it into a series of false impacts.
+
+Replace sequential pressure corrections at the seam with a joint
+iteration. Each face reacts to the current load from the other.
+Replace each old impulse instead of accumulating it again. Carry
+the tangential acceleration into the sweep, and settle both axes
+when an impact into an existing support leaves both normal speeds
+below the settling threshold. No event storage or ABI change.
+
+GCC and Wasm completed all 8,192 runs with no extra events, penetration
+over 10 nm or energy growth over 1e-10 J. A tick versus 16 splits gave
+a peak velocity difference of 0.001654 m/s or less. A separate local
+15,000-seed sweep no longer exhausted, but seven counts differed.
+
+Retested main cf14115 with the newer engine eb70eca and AI d25878e in
+an isolated build. Native and Wasm matched all 2,400 ticks, 24 events
+and three points. All three projected serve tracks passed. The browser
+completed a keyboard point at tick 687. Next, inspect those seven count
+differences across other split sizes.
+
+## Contact 7 · changes of support
+
+A separate 15,000-seed stress sample exposed seven event count
+differences against 16 subdivisions. Refine intervals when both normal
+speeds are low and the ball is within a settling tick of both faces.
+An independent comparison at 31 subdivisions revealed a 1.3e-23 m/s
+velocity residual on release being counted as a net hit. Reuse the
+support normal tolerance at zero-time contact.
+
+The stress sample now has zero count differences against 31 subdivisions,
+no exhaustion and peak speed-vector difference below 0.000447 m/s.
+The committed 4,096-state fixture at 31 splits measured 0.00011001 m/s
+and no count differences on native and Wasm. Added a release reproduction
+at 1, 7, 16, 31, 61 and 128 subdivisions. The updated gameplay peers from
+cycle 6 passed 2,400 ticks with no parity difference, three serve traces
+and a Space-to-point sequence ending at tick 702. A native engine run
+also completed 16 matches (547 points, 353,081 ticks).
+
+Next, retest against the latest merged paddle, presentation and movement
+code before submission.

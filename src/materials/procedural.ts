@@ -11,7 +11,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const ramp = (min: number, max: number, x: number) =>
   ease(Math.min(1, Math.max(0, (x - min) / (max - min))));
-const byte = (x: number) => Math.round(Math.max(0, Math.min(255, x)));
+// Texture samples are finite and bounded. Round to nearest on the 8-bit range.
+const byte = (x: number) => Math.max(0, Math.min(255, x + 0.5)) | 0;
 
 // Integer hashing keeps texture generation independent of the match RNG and of surface order.
 function noise(x: number, y: number, seed: number) {
@@ -35,6 +36,24 @@ function field(u: number, v: number, width: number, height: number, seed: number
   );
 }
 
+// Sample the same wrapped lattice on regular UV grids. Store the shared
+// right/top border so four neighbours are contiguous without modulo per pixel.
+// Retain full precision to keep rounding to texture bytes seed-stable.
+function gridField(period: number, seed: number, rows = period) {
+  const stride = period + 1;
+  const lattice = new Float64Array(stride * (rows + 1));
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= period; i++) {
+    lattice[j * stride + i] = noise(i % period, j % rows, seed);
+  }
+  return (u: number, v: number) => {
+    const x = u * period, y = v * rows;
+    const i = Math.floor(x), j = Math.floor(y);
+    const k = j * stride + i, tx = ease(x - i);
+    return mix(mix(lattice[k], lattice[k + 1], tx),
+      mix(lattice[k + stride], lattice[k + stride + 1], tx), ease(y - j));
+  };
+}
+
 function texture(name: string, pixels: Uint8Array, width: number, height: number,
                  repeat: readonly [number, number], format: typeof RGFormat | typeof RGBAFormat) {
   const map = new DataTexture(pixels, width, height, format);
@@ -51,14 +70,13 @@ function texture(name: string, pixels: Uint8Array, width: number, height: number
 
 // SphereGeometry, looking out along local +Z. Work in projected disk space
 // to keep the iris circular on the curved eyeball and avoid a second iris behind.
-function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number) {
-  const longitude = tau * (u - 0.25), latitude = Math.PI * (v - 0.5);
-  const x = Math.sin(longitude) * Math.cos(latitude), y = Math.sin(latitude);
+function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number,
+                  x: number, y: number, bloodAt: ReturnType<typeof gridField>) {
   const isIris = u < 0.5 && x * x + y * y < 0.49 ** 2;
   const blush = ramp(0.5, 0.92, Math.abs(x));
   let veins = 0;
   if (blush > 0) {
-    const blood = field(u, v, 20, 10, seed + 9);
+    const blood = bloodAt(u, v);
     veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
   }
   let red = 228, green = 218 - 18 * blush - 20 * veins, blue = 206 - 15 * blush - 17 * veins;
@@ -82,30 +100,98 @@ function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number
   out[i + 2] = byte(blue);
 }
 
+// Ball rows have constant seam, latitude and print bounds. Most of the
+// sphere only needs the base grain, with no distance or trigonometry work.
+function paintBallRow(color: Uint8Array, relief: Uint8Array, width: number, y: number, v: number, seed: number) {
+  const size = width / 2;
+  const lat = Math.PI * (v - 0.5);
+  const seam = 1 - ramp(0, 0.014, Math.abs(lat));
+  const row = y * width;
+  // Base ranges stay strictly inside a byte (RGB 243..255, height
+  // 49..247, roughness 235..254). Uint8 writes truncate after the offset.
+  for (let x = 0; x < width; x++) {
+    const grain = noise(x, y, seed) - 0.5;
+    const i = (row + x) * 4;
+    const gray = 252 + 5 * grain - 6 * seam + 0.5;
+    color[i] = color[i + 1] = color[i + 2] = gray;
+    color[i + 3] = 255;
+    relief[i / 2] = 255 * (0.61 * grain + 0.16 * seam + 0.5) + 0.5;
+    relief[i / 2 + 1] = 255 * (0.96 + 0.07 * grain) + 0.5;
+  }
+  if (size === 128 && y < 64) {
+    // Medium has fewer than one texel across a stroke. Pack a separate
+    // magnified cap in alpha for the macro shader.
+    const py = ((y + 0.5) / 64 - 0.5) * 0.60;
+    for (let x = 0; x < 64; x++) {
+      const px = ((x + 0.5) / 64 - 0.5) * 0.60;
+      color[4 * (row + x) + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
+    }
+  }
+  if (Math.abs(lat) > 0.28) return;
+  const cos = Math.cos(lat), sin = Math.sin(lat);
+  for (let x = Math.ceil(width * 0.2 - 0.5); x + 0.5 <= width * 0.3; x++) {
+    const i = 4 * (row + x);
+    const distance = stampDistance(Math.sin(tau * ((x + 0.5) / width - 0.25)) * cos, sin);
+    // The ball is opaque. Encode signed distance (±0.03 radii) in alpha.
+    if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
+    const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
+    if (!ink) continue;
+    const grain = noise(x, y, seed) - 0.5;
+    const value = 252 + 5 * grain - 6 * seam - 194 * ink;
+    color[i] = byte(value - 7 * ink);
+    color[i + 1] = byte(value);
+    color[i + 2] = byte(value + 7 * ink);
+    relief[i / 2 + 1] = byte(255 * (0.96 + 0.07 * grain - 0.12 * ink));
+  }
+}
+
 /** Yields between short row groups, before creating any Three resources. */
-export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
+export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number],
+                             projected = false, existingRelief?: DataTexture | null) {
+  // UV-free athletes need only the slope/roughness texture. A subsequent
+  // UV request can fill the colour map without replacing a live relief map.
+  const reliefOnly = kind === 'skin' && projected;
   // Equirectangular eye UVs cover twice as much longitude as latitude.
   const width = kind === 'eye' || kind === 'ball' ? size * 2 : size;
-  const color = new Uint8Array(width * size * 4);
+  const color = new Uint8Array(reliefOnly ? 0 : width * size * 4);
   const slopes = kind === 'skin' && size >= 128;
   const channels = slopes ? 4 : 2;
-  const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
+  // Each column shares a longitude and each row a latitude. The field
+  // coordinates and noise still use full precision before byte conversion.
+  const eye = kind === 'eye' ? {
+    sine: Float64Array.from({ length: width }, (_, x) => Math.sin(tau * ((x + 0.5) / width - 0.25))),
+    bloodAt: gridField(20, seed + 9, 10),
+  } : null;
+  const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
+  const yarnAt = kind === 'textile' ? gridField(3, seed + 11, 17) : null;
+  const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
+  const relief = kind === 'eye' ? null : new Uint8Array(existingRelief ? 0 : width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
+    if (!relief) {
+      if (!eye) throw new Error('Missing eye geometry');
+      const angle = Math.PI * (v - 0.5);
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        color[i + 3] = 255;
+        paintEye(color, i, (x + 0.5) / width, v, seed, eye.sine[x] * cos, sin, eye.bloodAt);
+      }
+      continue;
+    }
+    if (kind === 'ball') {
+      paintBallRow(color, relief, width, y, v, seed);
+      continue;
+    }
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;
-      color[i + 3] = 255;
-      if (!relief) {
-        paintEye(color, i, u, v, seed);
-        continue;
-      }
       const grain = noise(x, y, seed) - 0.5;
-      const patch = kind === 'ball' ? 0 : field(u, v, 5, 5, seed + 1) - 0.5;
+      const patch = patchAt!(u, v) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
       switch (kind) {
         case 'skin': {
-          const pore = ramp(0.68, 0.96, field(u, v, 33, 33, seed + 2));
+          const pore = ramp(0.68, 0.96, poreAt!(u, v));
           warmth = 10 * patch;
           height = grain * 0.3 - 0.42 * pore;
           value = 246 + 6 * grain - 9 * pore;
@@ -145,14 +231,24 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           const loop = Math.sqrt(rib) * (0.35 + 0.65 * crown);
           const interlock = (1 - rib) * (1 - crown);
           height = 0.56 * loop - 0.23 * interlock - 0.16 + 0.14 * grain;
-          value = 230 + 54 * height + 11 * patch;
-          rough = 0.96 - 0.16 * loop + 0.035 * grain;
+          // Closely spaced loops merge at a reaction-camera distance. A
+          // slower variation in yarn dye survives a few levels of filtering.
+          const yarn = yarnAt!(u, v) - 0.5;
+          value = 230 + 54 * height + 18 * patch + 18 * yarn;
+          rough = 0.96 - 0.16 * loop + 0.035 * grain - 0.04 * yarn;
           break;
         }
-        case 'rubber':
-          value = 246 + 7 * grain + 7 * patch;
-          rough = 0.86 + grain * 0.14 + patch * 0.12;
+        case 'rubber': {
+          // A pressed sheet is one UV island. Repeated strikes polish the
+          // central oval more than the outer margin. Keep the edge matte.
+          const x = (u - 0.49) * 2.55, y = (v - 0.52) * 2.3;
+          const polish = 1 - ramp(0.06, 1, x * x + y * y + 0.24 * patch);
+          const dust = field(u, v, 37, 43, seed + 18) - 0.5;
+          value = 246 + 10 * grain + 12 * patch + 9 * dust - 4 * polish;
+          height = grain * 0.26 + dust * 0.43;
+          rough = 0.95 + grain * 0.06 + dust * 0.08 - 0.18 * polish;
           break;
+        }
         case 'floor': {
           // Keep embossing in the normal response. Large albedo differences
           // produce obvious tiles when viewed across a full court.
@@ -163,58 +259,45 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           break;
         }
         case 'table':
-          value = 250 + 6 * grain + 3 * patch;
+          value = 253 + 3 * grain + patch;
           rough = 0.92 + 0.08 * grain + 0.05 * patch;
           break;
-        case 'ball': {
-          const lat = Math.PI * (v - 0.5);
-          const seam = 1 - ramp(0, 0.014, Math.abs(lat));
-          const distance = Math.abs(u - 0.25) > 0.05 || Math.abs(lat) > 0.28 ? 1 :
-            stampDistance(Math.sin(tau * (u - 0.25)) * Math.cos(lat), Math.sin(lat));
-          const ink = Math.max(0, Math.min(1, 0.5 - distance * size / Math.PI));
-          // The ball is opaque. Encode signed distance (±0.03 radii) in the
-          // otherwise unused linear alpha channel for subtexel edge recovery.
-          if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
-          else if (x < 64 && y < 64) {
-            // The medium globe has fewer than one texel across a stroke.
-            // Pack a magnified cap in alpha for the macro shader instead.
-            const px = ((x + 0.5) / 64 - 0.5) * 0.60;
-            const py = ((y + 0.5) / 64 - 0.5) * 0.60;
-            color[i + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
-          }
-          value = 252 + 5 * grain - 6 * seam - 194 * ink;
-          warmth = -7 * ink;
-          height = 0.61 * grain + 0.16 * seam;
-          rough = 0.96 + 0.07 * grain - 0.12 * ink;
-          break;
-        }
       }
-      color[i] = byte(value + warmth);
-      color[i + 1] = byte(value);
-      color[i + 2] = byte(value - warmth);
+      if (!reliefOnly) {
+        color[i] = byte(value + warmth);
+        color[i + 1] = byte(value);
+        color[i + 2] = byte(value - warmth);
+        color[i + 3] = 255;
+      }
+      if (existingRelief) continue;
       // Three samples red for height and green for perceptual roughness.
       const offset = (y * width + x) * channels;
       relief[offset] = byte(255 * (height + 0.5));
       relief[offset + 1] = byte(255 * rough);
     }
   }
-  if (slopes && relief) {
+  if (slopes && relief && !existingRelief) {
     // Store wrapped central height differences in BA. Unlike a derivative
     // across screen quads, the same skin point keeps the same normal in motion.
     for (let y = 0; y < size; y++) {
       if (y % 16 === 0) yield;
-      for (let x = 0; x < width; x++) {
-        const i = 4 * (y * width + x);
-        const left = 4 * (y * width + (x + width - 1) % width);
-        const right = 4 * (y * width + (x + 1) % width);
-        const down = 4 * (((y + size - 1) % size) * width + x);
-        const up = 4 * (((y + 1) % size) * width + x);
-        relief[i + 2] = byte(127.5 + (relief[right] - relief[left]) * 0.5);
-        relief[i + 3] = byte(127.5 + (relief[up] - relief[down]) * 0.5);
+      const stride = 4 * width;
+      const row = y * stride;
+      const down = ((y + size - 1) % size) * stride;
+      const up = ((y + 1) % size) * stride;
+      for (let x = 0; x < stride; x += 4) {
+        const i = row + x;
+        const left = x === 0 ? i + stride - 4 : i - 4;
+        const right = x + 4 === stride ? row : i + 4;
+        // round(127.5 + delta / 2), with integer delta in [-255, 255].
+        relief[i + 2] = (256 + relief[right] - relief[left]) >> 1;
+        relief[i + 3] = (256 + relief[up + x] - relief[down + x]) >> 1;
       }
     }
   }
-  const map = texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
-  map.colorSpace = SRGBColorSpace;
-  return { map, relief: relief && texture(kind + '/relief', relief, width, size, repeat, slopes ? RGBAFormat : RGFormat) };
+  const map = reliefOnly ? null : texture(kind + '/albedo', color, width, size, repeat, RGBAFormat);
+  if (map) map.colorSpace = SRGBColorSpace;
+  const packed = existingRelief ?? (relief && texture(kind + '/relief', relief, width, size, repeat,
+    slopes ? RGBAFormat : RGFormat));
+  return { map, relief: packed };
 }

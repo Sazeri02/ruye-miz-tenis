@@ -25,6 +25,12 @@ int main(int argc, char** argv) {
     if (i < 120) input = {direction};
     else if (i < 240) input = {};
     input.swing = i % 197 == 84;
+    // Finish with two assisted approaches from the existing live state.
+    // Pass actual controls through the same ABI used by the browser.
+    if (i >= 2520) {
+      const double x = i < 3060 ? direction : -direction;
+      input = tt::biomech::track(m, p, 0, {x * 1.0025, 0, .65});
+    }
     // The ready stance carries its blade with the feet. The player
     // remains on the same side of the table in both drive directions.
     p.paddle.x = p.position.x + grip;

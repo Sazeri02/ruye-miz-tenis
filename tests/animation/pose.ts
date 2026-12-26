@@ -16,6 +16,7 @@ import type { CreateModule, InputCommand, Snapshot, StudioEvent } from '../../sr
 import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
+import { attempt } from './sweep'
 
 // Optional replay of a real release from the architecture WASM entry.
 interface Engine {
@@ -24,8 +25,11 @@ interface Engine {
 }
 const query = new URLSearchParams(location.search)
 const useWasm = query.has('wasm')
-const reversal = query.has('move')
+const depth = query.has('depth')
+const reversal = query.has('move') || depth
 const series = query.has('series')
+const sweep = query.has('sweep')
+const seed = Number(query.get('sweep') ?? 0)
 const serviceTrace = query.has('qa')
 const pole = query.has('pole')
 const bridge = Object.values(
@@ -120,7 +124,25 @@ function draw() {
   const f = Number(tick.value)
   const action = stroke.value as Stroke
   for (const player of animation.rigs) player.reset()
-  if (pole) {
+  if (query.has('interrupt')) {
+    ball.visible = false
+    stroke.disabled = travel.disabled = true
+    for (let i = 0; i <= f; i++) {
+      if (i === 5) {
+        state.tick = i
+        animation.event!(
+          { tick: i, kind: 'paddle', position: state.ball.position, speed: 8, side: 1 },
+          state,
+        )
+      }
+      if (i === 14)
+        animation.input!(
+          { moveX: 0, moveZ: 0, power: 0.8, spin: 0.1, aimX: 0, aimZ: -0.1, swing: true, serve: false },
+          state,
+        )
+      frame(i)
+    }
+  } else if (pole) {
     ball.visible = false
     stroke.disabled = travel.disabled = true
     const p = state.players[0]
@@ -134,7 +156,7 @@ function draw() {
       frame(i)
     }
   } else if (engine) {
-    Object.assign(state, engine.reset(0))
+    Object.assign(state, engine.reset(seed))
     const command = {
       moveX: 0,
       moveZ: 0,
@@ -148,10 +170,11 @@ function draw() {
     let ready = 0,
       points = 0,
       last = 0
-    if (serviceTrace) frame(0)
+    if (serviceTrace || sweep) frame(0)
     for (let i = 1; i <= f; i++) {
       command.serve = !reversal && i === 30
-      if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
+      if (depth) command.moveZ = i < 280 ? 0.13 : i < 450 ? 1 : i < 700 ? -1 : 0
+      else if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
       if (series) {
         ready = state.phase === 'ready' ? ready + 1 : 0
         command.serve = ready === 55 && state.server === 0
@@ -172,6 +195,7 @@ function draw() {
         command.power = 0.7
         command.spin = 0.1
       }
+      if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
@@ -179,7 +203,7 @@ function draw() {
         if (e.kind === 'point') points++
         animation.event!(e, state)
       }
-      if (serviceTrace ? i % 4 === 0 : !reversal || i % 16 === 0) frame(i)
+      if (serviceTrace ? i % 4 === 0 : !reversal || query.has('tickrate') || i % 16 === 0) frame(i)
     }
     ball.visible = true
     ball.position.copy(state.ball.position)
@@ -226,6 +250,10 @@ function draw() {
   const a = view.value === 'side' ? Math.PI / 2 : view.value === 'rear' ? Math.PI - 0.32 : 0.23
   camera.position.set(p.position.x + Math.sin(a) * 2.9, 1.26, p.position.z - Math.cos(a) * 2.9)
   camera.lookAt(p.position.x, 0.83, p.position.z)
+  if (query.has('feet')) {
+    camera.position.set(p.position.x + Math.sin(a) * 1.22, 0.18, p.position.z - Math.cos(a) * 1.22)
+    camera.lookAt(p.position.x, 0.31, p.position.z)
+  }
   output.value = f + ' · ' + rig.motion.stage + ' · ' + (rig.gripError * 1000).toFixed(1) + ' mm'
   renderer.render(scene, camera)
 }

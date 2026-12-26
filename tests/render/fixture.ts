@@ -1,6 +1,6 @@
 import { NeutralToneMapping, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { TABLE, type CreateModule, type Snapshot, type StudioModule } from '../../src/contracts';
-import { createModule, framingFov, measureCourt, readRenderStats, type RenderTier } from '../../src/render';
+import { createModule, framingFov, measureCourt, readRenderStats, type RenderOptions, type RenderTier } from '../../src/render';
 import { broadside } from './broadside';
 import { makeBall, makeCourt } from './court';
 
@@ -22,6 +22,7 @@ const stack = createModule(ctx, {
 });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
+const detail = query.get('detail');
 const isBroadside = query.get('shot') === 'broadside';
 const modules: StudioModule[] = [];
 const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{materials,arena,lighting,characters}/index.ts');
@@ -30,7 +31,7 @@ async function setup() {
   if (query.has('studio')) {
     const requested = ['arena', 'lighting'];
     if (siblings['../../src/materials/index.ts']) requested.unshift('materials');
-    if (isBroadside && siblings['../../src/characters/index.ts']) requested.push('characters');
+    if ((isBroadside || detail) && siblings['../../src/characters/index.ts']) requested.push('characters');
     for (const name of requested) {
       const load = siblings['../../src/' + name + '/index.ts'];
       if (!load) throw Error('Integration requires src/' + name);
@@ -80,7 +81,12 @@ function draw() {
     module.resize?.(innerWidth, innerHeight, devicePixelRatio);
     module.frame?.(pose, 0, 0);
   }
-  if (isBroadside) broadside(camera, innerWidth, innerHeight);
+  if (detail === 'feet' || detail === 'upper') {
+    if (detail === 'feet') camera.position.set(1.15, .4, 1.5);
+    else camera.position.set(1.6, 1.55, .88);
+    camera.lookAt(0, detail === 'feet' ? .16 : 1.2, 2.08);
+    camera.fov = 28;
+  } else if (isBroadside) broadside(camera, innerWidth, innerHeight);
   else camera.fov = Math.max(30, framingFov(camera, corners, .055));
   camera.updateProjectionMatrix();
   if (still) {
@@ -202,4 +208,22 @@ if (query.has('relight') && calibrationKey) {
   sample();
   for (let i = 1; i < 8; ++i) sample();
   canvas.dataset.relight = JSON.stringify(trace);
+}
+
+if (query.has('adjustAO')) {
+  const trace: number[] = [];
+  for (const occlusion of [.55, .65, .65, 0, .55]) {
+    stack.configure({ occlusion });
+    stack.present('calibration');
+    trace.push(stack.stats().accumulated);
+  }
+  canvas.dataset.adjust = JSON.stringify(trace);
+}
+
+// Profiling is local to this test path. Reuse the same scene, camera and GL
+// context so setup time and allocation can be excluded from steady-state data.
+export function profileFrame(changes?: RenderOptions) {
+  if (changes) stack.configure(changes);
+  stack.present();
+  return stack.stats();
 }

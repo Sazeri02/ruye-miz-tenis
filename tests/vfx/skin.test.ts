@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
+  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Mesh, MeshPhysicalMaterial, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
   SkinnedMesh, Uint16BufferAttribute,
 } from 'three';
 import { fixture } from './fixture';
@@ -25,6 +25,11 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   actor.add(skin);
   skin.bind(new Skeleton([head]));
   const { fx, state, render, position } = fixture(scene, camera, { height: 600 } as HTMLCanvasElement);
+  fx.resize!(390, 844, 1);
+  render(0);
+  expect(head.children).toHaveLength(0);
+  fx.resize!(1280, 720, 1);
+  render(0);
   const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const sites: Vector3[] = [];
   for (let i = 0; i < detail.count; i++) {
@@ -40,32 +45,93 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   for (let tick = 1; tick <= 8; tick++)
     fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
   state.phase = 'point';
+  render(8);
+  expect(detail.visible).toBe(false);
   render(12);
+  expect(detail.visible).toBe(false);
+  render(240);
   expect(detail.visible).toBe(true);
   const opacity = () => Array.isArray(detail.material) ? 0 : detail.material.opacity;
   const full = opacity();
   camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 925);
-  render(13);
+  render(241);
   expect(opacity()).toBeCloseTo(full * 0.5);
   camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 651);
-  render(14);
+  render(242);
   expect(opacity()).toBeLessThan(0.00001);
   camera.position.z = 5;
-  render(18);
+  render(246);
   expect(detail.visible).toBe(false);
   camera.position.z = 0.5;
-  render(20);
+  render(248);
   expect(detail.visible).toBe(true);
   const compact = geometry.clone().translate(0, 0, -0.002);
+  // Reorder faces as a compact mesh generator would, preserving winding.
+  const indices = Array.from(compact.index!.array);
+  compact.setIndex([...indices.slice(21), ...indices.slice(0, 21)]);
   skin.geometry = compact;
-  render(21);
+  render(249);
   const replacement = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const shifted = new Matrix4();
-  replacement.getMatrixAt(0, shifted);
-  expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
-  expect(head.children).toHaveLength(1);
-  fx.reset();
+  for (let i = 0; i < replacement.count; i++) {
+    replacement.getMatrixAt(i, shifted);
+    expect(shifted.elements[12]).toBeCloseTo(sites[i].x, 7);
+    expect(shifted.elements[13]).toBeCloseTo(sites[i].y, 7);
+    expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
+  }
+  expect(head.children).toHaveLength(2);
+  const film = head.getObjectByName('vfx.skinFilm') as Mesh;
+  expect(film.geometry.index!.count).toBe(geometry.index!.count);
+  expect(film.geometry.getAttribute('position').count).toBeLessThanOrEqual(size / 4);
+  expect(film.visible).toBe(true);
+  head.rotation.y = Math.PI;
+  render(250);
+  expect(film.visible).toBe(false);
   expect(replacement.visible).toBe(false);
+  head.rotation.y = Math.PI / 2;
+  render(251);
+  expect(film.visible).toBe(true);
+  expect(replacement.visible).toBe(true);
+  const before = replacement.count;
+  fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: 251 }, state);
+  render(251);
+  expect(replacement.count).toBe(before);
+  fx.resize!(390, 844, 1);
+  render(252);
+  expect(head.children).toHaveLength(0);
+  fx.resize!(1280, 720, 1);
+  render(253);
+  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(true);
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
+  fx.reset();
+  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(false);
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(false);
+  for (let n = 1; n <= 7; n++)
+    fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: n * 120 }, state);
+  const drops = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const radius = (id: number) => {
+    drops.getMatrixAt(id, shifted);
+    return new Vector3().setFromMatrixScale(shifted).x;
+  };
+  render(934);
+  expect(drops.count).toBe(6);
+  render(935);
+  expect(drops.count).toBe(7);
+  expect(radius(6)).toBeLessThan(0.00001);
+  render(1100);
+  expect(radius(6)).toBeGreaterThan(0.0001);
+  const growth = radius(6);
+  render(1100);
+  expect(radius(6)).toBe(growth);
+  fx.resize!(390, 844, 1);
+  render(1101);
+  const coated = new MeshPhysicalMaterial({ clearcoat: 0.09 });
+  skin.material = coated;
+  fx.resize!(1280, 720, 1);
+  render(1102);
+  expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
+  expect(head.getObjectByName('vfx.skinSweat')).toBeDefined();
+  coated.dispose();
   compact.dispose();
   fx.dispose!();
   expect(head.children).toHaveLength(0);
