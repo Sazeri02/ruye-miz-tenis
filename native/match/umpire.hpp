@@ -83,6 +83,15 @@ inline std::optional<Cue> archivedCue(const Replay& r) {
             std::uint64_t{before.games.get(side)} + (scored && r.gameWon) != after.games.get(side))
             return std::nullopt;
     }
+    const bool switchEnds = r.call == Call::Point && changesEnds(after, r.bestOf, r.winner);
+    if (!valid(before.nearEnd) || r.changedEnds != switchEnds ||
+        after.nearEnd != (switchEnds ? other(before.nearEnd) : before.nearEnd)) return std::nullopt;
+    // Mid-rally adoption of expedite is a let. Between-rally adoption
+    // changes the next attempt's starting state, not the previous record.
+    if (r.reason == Reason::Expedite) {
+        if (r.call != Call::Let || before.expedite || !after.expedite || before.points.total() >= 18)
+            return std::nullopt;
+    } else if (before.expedite != after.expedite) return std::nullopt;
     const bool rotates = r.call == Call::Point && !r.gameWon && rotatesService(after);
     if (gameWinner(after.points) != (r.gameWon ? r.winner : Player::None) ||
         r.matchWon != (after.games.get(r.winner) > r.bestOf / 2) ||

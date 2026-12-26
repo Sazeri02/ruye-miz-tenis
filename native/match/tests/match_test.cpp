@@ -268,6 +268,10 @@ void expedite() {
     const auto start = time(limit);
     CHECK(start.expediteStarted && start.call == Call::Let && f.server() == left);
     CHECK(f.rules.score().expedite && !f.send(A::RequestExpedite).accepted());
+    auto expediteReplay = f.rules.lastRally();
+    CHECK(archivedCue(expediteReplay) && archivedCue(expediteReplay)->raiseHand);
+    expediteReplay.after.expedite = false;
+    CHECK(!archivedCue(expediteReplay));
     CHECK(f.land().accepted());
     for (int i = 1; i <= 13; ++i) {
         CHECK(f.send(A::Strike, right).call == Call::Continue);
@@ -281,6 +285,7 @@ void expedite() {
             CHECK(result.reason == Reason::ReturnLimit && result.winner == right);
             CHECK(f.rules.lastRally().returns == 25);
             CHECK(f.rules.lastRally().receiverReturns == 13);
+            CHECK(archivedCue(f.rules.lastRally())->signalServer == right);
         }
     }
     CHECK(f.server() == right);
@@ -1430,6 +1435,27 @@ void archivedPressure() {
     }
 }
 
+void archivedEnds() {
+    for (const auto p : {left, right}) {
+        Fixture f({1, p, other(p)});
+        f.point(p);
+        auto wrong = f.rules.lastRally();
+        wrong.changedEnds = true;
+        wrong.after.nearEnd = p;
+        CHECK(!archivedCue(wrong));
+        for (int i = 0; i < 4; ++i) f.point(p);
+        auto fifth = f.rules.lastRally();
+        CHECK(fifth.changedEnds && archivedCue(fifth)->towelBreak);
+        fifth.after.nearEnd = fifth.before.nearEnd;
+        CHECK(!archivedCue(fifth));
+        fifth.changedEnds = false;
+        CHECK(!archivedCue(fifth));
+        CHECK(f.land(true).call == Call::Let);
+        const auto retry = archivedCue(f.rules.lastRally());
+        CHECK(retry && !retry->towelBreak && retry->raiseHand);
+    }
+}
+
 void corruptCall() {
     Fixture f({1});
     for (unsigned i = 0; i < 10; ++i) f.point(left);
@@ -1462,6 +1488,7 @@ void corruptCall() {
 }
 
 int main() {
+    archivedEnds();
     corruptCall();
     archivedPressure();
     firstReturns();

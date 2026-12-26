@@ -138,6 +138,10 @@ inline bool rotatesService(const Score& s) {
     return s.expedite || s.deuce() || s.points.total() % 2 == 0;
 }
 
+inline bool changesEnds(const Score& s, unsigned bestOf, Player winner) {
+    return s.game == bestOf && s.points.get(winner) == 5 && s.points.get(other(winner)) < 5;
+}
+
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
     Mode mode = Mode::Singles;
@@ -254,8 +258,6 @@ private:
     void scorePoint(Decision& result) {
         auto winner = result.winner;
         score_.points.add(winner);
-        const auto won = score_.points.get(winner);
-        const auto lost = score_.points.get(other(winner));
         if (gameWinner(score_.points) == winner) {
             score_.games.add(winner);
             result.gameWon = true;
@@ -263,7 +265,7 @@ private:
             phase_ = result.matchWon ? Phase::Complete : Phase::BetweenGames;
             return;
         }
-        if (score_.game == config_.bestOf && won == 5 && lost < 5) {
+        if (changesEnds(score_, config_.bestOf, winner)) {
             score_.nearEnd = other(score_.nearEnd);
             result.changedEnds = true;
         }
