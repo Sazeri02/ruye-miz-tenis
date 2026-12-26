@@ -176,3 +176,15 @@ node build/match/test.cjs
    boundary assertion. The release build passed with the original threshold.
    Next, probe net and out faults where a physics tick contains more than
    one impact and verify exactly one terminal umpire call.
+
+10. A one-tick service and fault batch could be submitted a second time
+    and award another point. Reject a new rally at the exact terminal tick,
+    reject scoring events anywhere in a raw contact buffer, and coalesce
+    identical adjacent paddle samples. Eight combinations of net, wrong
+    court and duplicate contact each emitted exactly one terminal call
+    and rejected both raw and already-published retries. Native sanitizer,
+    Node and separate Chromium Wasm fixture passed 1,260,181 checks each.
+    npm test passed with emsdk enabled. Four integrated matches retained
+    the same 106,692 total ticks and 132 points as cycle 8. Next, check
+    whether interrupted or expired game-clock observations can obscure
+    scoring calls during a replay or between games.

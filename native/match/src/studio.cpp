@@ -48,13 +48,22 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
     Decision last{};
     for (int i = 0; i < events.count; ++i) {
         const auto& raw = events.items[i];
-        if (raw.tick != snapshot.tick || raw.side < 0 || raw.side > 1 ||
+        if (raw.kind < Kind::paddle || raw.kind > Kind::serve ||
+            raw.tick != snapshot.tick || raw.side < 0 || raw.side > 1 ||
             !std::isfinite(raw.speed) || raw.speed < 0 ||
             !std::isfinite(raw.position.x) || !std::isfinite(raw.position.y) ||
             !std::isfinite(raw.position.z)) return {Status::BadContact};
         // The first decisive contact wins. Further same-tick physics events
         // belong to the dead ball and may never advance the next point.
         if (last.rallyEnded()) continue;
+        // Collapse exact adjacent duplicates only. Contact pairs that
+        // differ still require the solver's stroke/intent classification.
+        if (i > 0 && raw.kind == Kind::paddle) {
+            const auto& prev = events.items[i - 1];
+            if (prev.kind == raw.kind && prev.side == raw.side && prev.speed == raw.speed &&
+                prev.position.x == raw.position.x && prev.position.y == raw.position.y &&
+                prev.position.z == raw.position.z) continue;
+        }
         const auto position = courtVector(candidate, raw.position, view);
         Event event{raw.tick, Action::Out, static_cast<Player>(raw.side)};
         switch (raw.kind) {

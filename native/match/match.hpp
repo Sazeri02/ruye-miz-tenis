@@ -196,6 +196,9 @@ private:
             score_.server = other(score_.server);
     }
     Decision start(const Event& e) {
+        // At 240 Hz separate rallies cannot start in the same physics tick.
+        // A retried raw batch must never consume the next service turn.
+        if (last_.id && e.tick == last_.end) return {};
         const bool drill = config_.mode == Mode::RallyPractice;
         if (e.action != (drill ? Action::Feed : Action::TossBall) || !valid(e.player)) return {};
         current_.id = last_.id + 1;

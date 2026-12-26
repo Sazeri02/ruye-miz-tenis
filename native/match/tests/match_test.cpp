@@ -572,7 +572,56 @@ void playerView() {
     }
 }
 
+void singleAward() {
+    using K = tt::Kind;
+    for (bool net : {true, false}) {
+        for (bool miss : {true, false}) {
+            for (bool duplicate : {false, true}) {
+                Match rules;
+                tt::Snapshot state{};
+                state.tick = 71;
+                tt::Events raw{};
+                auto add = [&](K kind, double z, int player = 0) {
+                    raw.items[raw.count++] = {71, kind, player, {0, 0.78, z}, 2};
+                };
+                add(K::serve, 1.54);
+                add(K::paddle, 1.54);
+                if (duplicate) add(K::paddle, 1.54);
+                add(K::table, 0.8);
+                if (net) add(K::net, 0);
+                add(K::table, miss ? 0.5 : -0.5);
+                add(K::floor, -2);
+                add(K::floor, -2);
+                auto original = raw;
+                auto result = consumeContacts(rules, state, raw, &legal);
+                CHECK(result.ok() && result.last.rallyEnded());
+                const bool let = net && !miss;
+                CHECK(result.last.call == (let ? Call::Let : Call::Point));
+                CHECK(raw.count == original.count + 1);
+                CHECK(raw.items[original.count].kind == (let ? K::let : K::point));
+                CHECK(rules.lastRally().strokes == 1 && rules.lastRally().id == 1);
+                CHECK(state.score[0] == int(!miss && !net) && state.score[1] == int(miss));
+                CHECK(!consumeContacts(rules, state, raw, &legal).ok());
+                CHECK(!consumeContacts(rules, state, original, &legal).ok());
+                CHECK(rules.lastRally().id == 1 && raw.count == original.count + 1);
+                CHECK(rules.score().points.total() == (let ? 0u : 1u));
+                CHECK(rules.apply({72, A::TossBall, left}).accepted());
+            }
+        }
+    }
+    Match rules;
+    tt::Events contaminated{};
+    contaminated.items[0].kind = K::serve;
+    contaminated.items[1].kind = K::floor;
+    contaminated.items[2].kind = K::point;
+    contaminated.count = 3;
+    tt::Snapshot state{};
+    CHECK(consumeContacts(rules, state, contaminated).status == Status::BadContact);
+    CHECK(rules.lastRally().id == 0 && state.score[1] == 0);
+}
+
 int main() {
+    singleAward();
     playerView();
     replayTiming();
     volleys();
