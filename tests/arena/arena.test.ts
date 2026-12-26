@@ -1,3 +1,4 @@
+import { overlap } from '../../src/arena/digit'
 import { applyInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
 import { PerspectiveCamera, LOD, Line3, Frustum } from 'three'
@@ -238,6 +239,33 @@ describe('tournament venue', () => {
     const normals = hand.geometry.attributes.normal
     expect(normals.getZ(0)).toBeLessThan(-0.99)
     expect(normals.getZ(normals.count - 1)).toBeGreaterThan(0.99)
+    arena.dispose!()
+  })
+  it('holds the finger joint centres together during lift and return', () => {
+    const { batch, arena } = mount()
+    const hands = batch('fabric-digit')
+    const state = { phase: 'point', score: [1, 0] } as Snapshot
+    const m = new Matrix4(),
+      a = new Vector3(),
+      b = new Vector3()
+    let gap = 0
+    for (const side of [0, 1] as const) {
+      arena.event!({ kind: 'point', side, tick: 0 } as StudioEvent, state)
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        for (let j = 0; j < 4; j++) {
+          const first = side * 14 + 1 + 3 * j
+          for (let k = first; k < first + 2; k++) {
+            hands.getMatrixAt(k, m)
+            a.set(0, 0, 0.5 / overlap).applyMatrix4(m)
+            hands.getMatrixAt(k + 1, m)
+            b.set(0, 0, -0.5 / overlap).applyMatrix4(m)
+            gap = Math.max(gap, a.distanceTo(b))
+          }
+        }
+      }
+    }
+    expect(gap).toBeLessThan(0.00001)
     arena.dispose!()
   })
   it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {

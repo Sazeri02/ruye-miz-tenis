@@ -1,3 +1,4 @@
+import { overlap } from './digit'
 import type { Joint, SignalArm } from './official'
 import { Color, type InstancedMesh } from 'three'
 import type { Snapshot } from '../contracts'
@@ -100,16 +101,30 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
       'limb',
     )
     const fingers = [p.solid('digit', 'fabric', skin, [s * 0.12, 1.103, 0.5], [0.084, 0.048, 0.103])]
-    for (let finger = 0; finger < 4; finger++)
-      fingers.push(
-        p.solid(
-          'digit',
-          'fabric',
-          skin,
-          [s * (0.093 + finger * 0.015), 1.092, 0.549 - 0.003 * finger],
-          [0.021, 0.022, 0.066],
-        ),
-      )
+    const lengths = [
+      [0.032, 0.022, 0.017],
+      [0.036, 0.024, 0.018],
+      [0.033, 0.022, 0.017],
+      [0.025, 0.017, 0.015],
+    ]
+    for (let finger = 0; finger < 4; finger++) {
+      let depth = 0.528 - 0.001 * finger
+      const x = s * (0.093 + 0.018 * finger)
+      for (let part = 0; part < 3; part++) {
+        const length = lengths[finger]![part]!
+        const width = 0.02 - 0.001 * part - (finger === 3 ? 0.002 : 0)
+        fingers.push(
+          p.solid(
+            'digit',
+            'fabric',
+            skin,
+            [x, 1.093, depth + length / 2],
+            [width, width, overlap * length],
+          ),
+        )
+        depth += length
+      }
+    }
     fingers.push(
       p.solid(
         'digit',

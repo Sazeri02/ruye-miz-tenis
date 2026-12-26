@@ -1,5 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute } from 'three'
 
+// Each segment overlaps the pivot to cover a bent joint.
+export const overlap = 1.34
+
 // Local +Z points from the wrist towards the tip. Reuse this closed
 // cross-section for each independently scaled part of the official's hand.
 export function digit() {

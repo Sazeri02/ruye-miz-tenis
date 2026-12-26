@@ -385,3 +385,9 @@ Inspected 640×360 blue and graphite games, both upload probes and the blue came
 In #hands and #knuckles, the palm and fingers were scaled spectator primitives with a visibly faceted silhouette. Built closed, tapered geometry for the official and moved both hands into a shared dynamic batch with bounds covering a raised gesture. Folded the seat pedestal into a triangular rather than rectangular section, saving 1,760 triangles to cover the additional detail.
 
 Inspected #hands, #knuckles and the compact app. Graphite broadside used 59,803 triangles, uncropped 247,183, and one extra colour call (43). The new independent hand buffer increases the celebration upload allowance from six to seven calls, still 17,984 bytes at the measured frame within the same 20 KiB budget. Gaze and held frames are unchanged. Typecheck, 35 tests and six comparisons passed. The fingers still move as one rigid shape. Next, build proximal, middle and tip joints with independent lengths.
+
+## Point gesture 02 · Finger chains
+
+The raised-hand view still had four straight fingers turning at a shared angle. Built three sections per finger in different lengths. Propagate the three hinge transforms along each chain with overlap across the joints. The forearm remains driven by the original shoulder and elbow action.
+
+Inspected #hands, #knuckles and 640×360 entry. The fingers now wrap inside the fist, but the thumb disappears behind them. A new test checks both hands over all 241 ticks of lift and return and requires adjoining centres within 0.01 mm. Typecheck, 36 tests and six comparisons passed. The celebration upload measured 19,008 bytes in seven calls, with zero on pause. Next, bring the thumb across the curled fingers and reframe #hands to include its longer fingertips.
