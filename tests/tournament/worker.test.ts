@@ -55,3 +55,32 @@ test('missing native capability reports an error and discards the worker', async
   expect(workers[0].terminate).toHaveBeenCalledOnce()
   expect(draw.results).toHaveLength(0)
 })
+
+test('malformed replies reject and release the worker for a clean retry', async () => {
+  const { workers, table, draw, match } = setup()
+  const attempt = table.run(match, draw.event)
+  workers[0].reply(null as unknown as TableReply)
+  await expect(attempt).rejects.toThrow('Invalid worker response')
+  const retry = table.run(match, draw.event)
+  workers[1].reply({ games: result(match).games })
+  await expect(retry).resolves.toEqual(result(match).games)
+})
+
+test('a silent worker expires and its queued callbacks cannot detach the next job', async () => {
+  vi.useFakeTimers()
+  try {
+    const { workers, table, draw, match } = setup()
+    const timed = table.run(match, draw.event)
+    const late = workers[0].onmessage!
+    const expired = expect(timed).rejects.toThrow('timed out')
+    await vi.advanceTimersByTimeAsync(120_000)
+    await expired
+    expect(workers[0].terminate).toHaveBeenCalledOnce()
+    const retry = table.run(match, draw.event)
+    late({ data: { error: 'late' } } as MessageEvent<TableReply>)
+    expect(workers[1].terminate).not.toHaveBeenCalled()
+    workers[1].reply({ games: result(match).games })
+    await expect(retry).resolves.toEqual(result(match).games)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
+})
