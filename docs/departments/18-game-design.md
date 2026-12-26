@@ -124,3 +124,15 @@ peers, architecture f2385f6, controls 4b18032 and design, Chromium at 1280×720
 and 390×844 used Space to serve. Both registered one actual WASM point and one
 miss in the app's design session with no page errors. Physical gamepad feel remains
 unverified. Next, exercise the same entry after a real reset and successful swing.
+
+## 12 · Reset session evidence without losing mastery
+
+At 4235b97 a completed match ignored subsequent points and an abandoned return
+became a false miss after a restart. Three new tests failed. Reset the working
+sample on event-clock rewind or the first new serve after match end. Retain
+settings and earned skills. All 39 tests and both standalone and integrated
+builds passed. The integrated bundle has a Vite chunk-size warning at 503 kB.
+The new Python browser fixture passed on both cycle 11 viewports. It registered
+the Space serve, then two independent one-point resets. An isolated WASM swing
+at tick 399 contacted at 425 and landed on target at 530. No old miss carried
+over. Next, verify whether each keyboard stroke has a usable timing window.

@@ -19,15 +19,28 @@ export function createModule(ctx: StudioContext) {
   let review: ReturnType<typeof progression.record> | null = null
   let settings = resolveSettings()
   let practice: ReturnType<typeof createPractice> | undefined
+  let activeDrill: Drill | undefined
+  let lastTick = -1
+
+  function restart() {
+    lastTick = -1
+    review = null
+    match = createMatchReview()
+    practice = activeDrill && createPractice(
+      activeDrill, settings.handedness, progression.challenge(settings.difficulty, activeDrill),
+    )
+  }
+
   const api = {
     configure(raw: unknown, drill?: Drill) {
       if (drill !== undefined && !drills.includes(drill)) throw new RangeError('Unknown practice drill')
-      review = null
-      match = createMatchReview()
       settings = resolveSettings(raw, drill !== undefined)
-      practice = drill ? createPractice(drill, settings.handedness, progression.challenge(settings.difficulty, drill)) : undefined
+      activeDrill = drill
+      restart()
     },
     event(event: StudioEvent, _state?: Snapshot) {
+      if (event.tick < lastTick || (event.kind === 'serve' && match.finished())) restart()
+      lastTick = event.tick
       if (!practice) return match.observe(event)
       if (!practice.observe(event)) return
       const block = practice.read()

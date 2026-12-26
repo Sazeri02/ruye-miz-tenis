@@ -98,5 +98,5 @@ export function createMatchReview() {
       suggestedDifficulty: complete ? recommend(level, winsTotal, played) : null,
     }
   }
-  return { observe, read }
+  return { observe, read, finished: () => complete }
 }

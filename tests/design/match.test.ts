@@ -131,3 +131,25 @@ test('sustained exchanges without repeated misses suggest changing direction', (
   expect(read().practice).toBe('switch')
   expect(read().shortFeeds).toEqual({ played: 18, misses: 0 })
 })
+
+test('a new match after a terminal event starts fresh with or without a clock reset', () => {
+  for (const newTick of [1, 300]) {
+    const { api, send, read } = match('elite')
+    for (let i = 0; i < 7; i++) send('point', 0)
+    send('match', 0)
+    expect(read().complete).toBe(true)
+    const position = { x: 0, y: 1, z: 1.54 }
+    api.event({ kind: 'serve', tick: newTick, side: 0, speed: 2, position })
+    api.event({ kind: 'point', tick: newTick + 50, side: 1, speed: 0, position })
+    expect(read()).toMatchObject({ played: 1, wins: 0, complete: false })
+    expect(api.read().settings.difficulty).toBe('elite')
+  }
+})
+
+test('a manual restart drops old match results even before the terminal event', () => {
+  const { api, send, read } = match()
+  send('point', 0)
+  send('point', 0)
+  api.event({ tick: 1, side: 0, speed: 0, position: { x: 0, y: 0, z: 0 }, kind: 'serve' })
+  expect(read().played).toBe(0)
+})

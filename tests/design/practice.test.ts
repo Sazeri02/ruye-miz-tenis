@@ -265,3 +265,18 @@ test('measure native edge contacts at the table surface, never enlarge interior 
   corner.returnBall(-TABLE.length / 2 - 0.01, -TABLE.width / 2 - 0.01)
   expect(corner.read().results).toEqual(['target', 'target'])
 })
+
+test('a practice reset loses no earned mastery and cannot finish an abandoned return', () => {
+  const { api, returnBall, read, send } = session()
+  for (let n = 0; n < 2; n++) {
+    api.configure({}, 'depth')
+    for (let i = 0; i < 10; i++) returnBall(-1, 0)
+  }
+  api.configure({}, 'depth')
+  returnBall(-1, 0)
+  send('paddle', 1)
+  send('table', 1, 1)
+  api.event({ kind: 'point', tick: 1, side: 1, position: { x: 0, y: 0, z: 0 }, speed: 0 })
+  expect(read().results).toEqual([])
+  expect(api.read().progress[0].mastered).toBe(true)
+})

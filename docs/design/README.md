@@ -148,3 +148,19 @@ context only. Across the three sweeps 14,547 first opposing paddle pairs after t
 serve ranged from 111 to 132 ticks (0.4625–0.55 s). Their narrow distribution is
 expected for a fixed opening and restricted timing sweep. Avoid assuming all rallies
 share that cadence. Neither timing limits nor contact outcomes are changed by design.
+
+## Integrated browser check
+
+After integrating the app, native teams and controls, run `npm run release` and
+`npm run dev`. With Python Playwright and Chromium installed, run
+`python3 tests/design/browser.py` against the Vite development server. Override
+`--url` or `--chromium` if needed. Space must serve through the ordinary root
+page. The check also instantiates an isolated WASM engine in that page. Two
+resets must each report one fresh point. A missed feed followed by a reset
+and a successful swing must leave only the latest practice attempt. The swing
+at tick 399 is a calibration fixture for the revisions in the department log.
+Recheck the native sweep if physics or controls change.
+
+When the event clock rewinds, discard in-flight reviews and the active block
+but keep completed progression. A serve after a completed match starts a new
+sample even on a continuous clock. Use `configure` explicitly at menu transitions.
