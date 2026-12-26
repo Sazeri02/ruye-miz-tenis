@@ -763,3 +763,16 @@ All 115,200 paths resolved with at most nine events. Check rejection with occupi
 
 A rejected direct adapter call changed the ball and partly filled the packet. Restore the incoming ball and original event count on failure.
 All 21 insufficient-capacity probes preserve their callers. Confirm final travel and passive energy.
+
+## Pressure cycle 8 — Verify residual travel, edge support and passive energy on both targets
+
+A final-state check alone would miss a truncated residual flight. Check final displacement, rounded end support and static energy on both targets.
+All seven frames kept over 0.3 mm of remaining horizontal travel. Native and WASM agreed on 115,200 paths with no energy gain on 11,520 stationary blade cases.
+
+Run bash tests/engine/run.sh for the native and Emscripten regression
+fixtures. To run all 115,200 opposed paths pass --full to pressure.cpp
+after linking it with native/*/src/*.cpp using C++20 and -ffp-contract=off.
+The standard test uses 9,600 paths. The 96-pass guard fails transactions
+that cannot consume the whole fixed step. Only repeated taps or alternating
+contacts between the same actors are compacted for the event packet.
+The solver continues to integrate their impulses and residual motion.

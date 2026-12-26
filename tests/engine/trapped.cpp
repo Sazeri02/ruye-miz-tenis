@@ -1,4 +1,5 @@
 #include "engine/engine.hpp"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -114,6 +115,7 @@ int main() {
         assert(same(b.ball.position, replay.ball.position));
         assert(same(b.ball.velocity, replay.ball.velocity));
         assert(same(b.ball.spin, replay.ball.spin));
+        Vec3 lastTable{};
         int hits = 0, table = 0;
         for (int n = 0; n < events.count; ++n) {
             const auto& e = events.items[n];
@@ -124,12 +126,22 @@ int main() {
                 assert(e.side == f.side && std::isfinite(incoming.velocity[n].y));
                 ++hits;
             }
-            if (e.kind == Kind::table) ++table;
+            if (e.kind == Kind::table) {
+                ++table;
+                lastTable = e.position;
+            }
         }
         std::printf("tick %u events %d blade %d table %d y %.9f end (%.9f %.9f)\n",
                     f.tick, events.count, hits, table, b.ball.position.y,
                     b.ball.position.x, b.ball.position.z);
         assert(hits && table && events.count <= 13);
+        // Truncating a tick at the trapped contact would lose between
+        // 0.35 and 7.04 mm of horizontal motion in these seven cases.
+        const auto p = b.ball.position;
+        assert(std::hypot(p.x-lastTable.x, p.z-lastTable.z) > .0003);
+        // A rounded end line can support the centre below 780 mm.
+        const double dz = std::max(0., std::abs(p.z)-1.37);
+        assert(std::hypot(p.y-.76, dz) >= .02-1e-7);
     }
 #endif
 }
