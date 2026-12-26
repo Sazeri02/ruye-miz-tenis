@@ -39,7 +39,33 @@ with sync_playwright() as api:
     assert page.locator(".tt-flash").text_content() == "Game · S. Ventura"
     page.evaluate("fixture.state.phase='rally'; fixture.paint()")
     assert page.locator(".tt-flash").is_hidden()
+    page.set_viewport_size(dict(width=568,height=320))
+    press = page.keyboard.press
+    press('Escape')
+    dialog = page.get_by_role('dialog')
+    assert dialog.is_visible()
+    assert dialog.evaluate('el => el.scrollHeight === el.clientHeight')
+    assert page.locator(':focus').text_content() == 'Resume'
+    press('ArrowDown')
+    press('Enter')
+    assert page.locator('h2').text_content() == 'How to play'
+    press('Escape')
+    assert page.locator(':focus').text_content() == 'How to play'
+    press('ArrowDown')
+    press('Enter')
+    assert page.locator(':focus').text_content() == 'Keep playing'
+    press('Escape')
+    press('Tab')
+    assert page.locator(':focus').text_content() == 'Resume'
+    press('Enter')
+    assert page.evaluate("fixture.calls") == [True,False]
+    page.get_by_label('Pause match').click()
+    page.get_by_role('button',name='Restart match').click()
+    page.get_by_role('button',name='Restart match').click()
+    assert page.evaluate("fixture.calls") == [True,False,True,'restart',False]
+    press('Escape')
     page.evaluate("fixture.ui.dispose()")
+    assert page.evaluate("fixture.calls.slice(-2)") == [True,False]
     assert page.locator(".tt-hud").count() == 0
     assert not errors, errors
     browser.close()

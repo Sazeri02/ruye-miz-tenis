@@ -1,9 +1,11 @@
+import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { createBoard, element, label } from './board'
 import type { Pair, Score } from './score'
 import css from './hud.css?inline'
 
 export interface UIOptions {
+  actions?: MatchActions
   names?: Pair<string>
   bestOf?: number
   target?: number
@@ -19,6 +21,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   board.board.hidden = true
   hud.append(element('style', '', css), board.board, flash)
   ctx.root.append(hud)
+  const menu = createMenu(hud, names, options.actions ?? {})
 
   let remaining = 0
   let winner: Side | undefined
@@ -49,6 +52,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.server = state.server
       score.winner = winner
       board.update(score)
+      menu.update(score)
       if (board.board.hidden) board.board.hidden = false
       if (winner !== undefined) {
         label(flash, names[winner] + ' wins')
@@ -59,6 +63,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       }
     },
     dispose() {
+      menu.dispose()
       hud.remove()
     },
   }
