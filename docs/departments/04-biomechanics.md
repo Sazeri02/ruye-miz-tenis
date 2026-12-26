@@ -499,3 +499,18 @@ The same five inspected court views showed the player turning low and
 recovering upright. Grip and planted movement remained below 0.01 mm over
 152 samples and 95 grounded pairs. Both ankles still cleared 10 mm in 26
 samples. Next, inspect the final speed change on release.
+
+### 3 · Taper the end of a stop
+
+Across 116 stops from 90% forward and backward commands the final
+nonzero braking magnitude reached 13.580 m/s². Scale the terminal
+braking limit by the square root of remaining depth-speed change, with
+a 2 m/s² floor. Peak terminal acceleration fell to 3.743 m/s². The
+longest stop took two more ticks (52 versus 50). Excess over the
+constant-rate stopping distance stayed within 7.189 mm. The original
+W/S probe now peaked at a 10.959 m/s² change per tick.
+Native and WASM suites, the 640 restores, 7,200 live and replay samples
+and parity over 2,400 frames passed. Five court views and 152 samples
+showed a similar low turn and upright recovery, with 95 grounded pairs
+under 0.01 mm slip and unchanged overlap. Next, align the native
+settling interval with the observed post-stop step.

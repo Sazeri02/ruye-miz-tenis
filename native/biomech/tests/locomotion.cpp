@@ -108,6 +108,36 @@ void aroundTable() {
   }
 }
 
+void depthRelease() {
+  double terminal = 0, over = 0;
+  int ticks = 0;
+  for (double axis : {-.9, .9}) {
+    for (int run = 8; run <= 122; run += 2) {
+      Motion m{};
+      auto p = athlete(3);
+      p.position.x = 1.35;
+      for (int i = 0; i < run; ++i) step(m, p, 0, {0, axis});
+      const double start = p.position.z;
+      const double speed = std::abs(m.velocity.z);
+      for (int t = 1; t <= 55; ++t) {
+        const double old = m.velocity.z;
+        step(m, p, 0, {});
+        assert(std::abs(m.velocity.z) < std::abs(old) && m.velocity.z * old >= 0);
+        if (m.velocity.z == 0) {
+          terminal = std::max(terminal, std::abs(m.acceleration.z));
+          over = std::max(over, std::abs(p.position.z - start) - speed * speed / 28.);
+          ticks = std::max(ticks, t);
+          break;
+        }
+      }
+      assert(m.velocity.z == 0);
+    }
+  }
+  assert(terminal < 4 && over < .008 && ticks <= 52);
+  std::printf("depth turn release %.3f m/s^2 maximum, %.3f mm extra, %d ticks\n",
+              terminal, over * 1000, ticks);
+}
+
 // The key timing in court.mjs, sampled here at every simulation tick.
 void depthTurn() {
   Motion m{};
@@ -784,6 +814,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  depthRelease();
   depthTurn();
   reversalBudget();
   supportAtStop();

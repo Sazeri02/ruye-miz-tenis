@@ -314,6 +314,11 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     const double prior = v.z > 0 ? -m.acceleration.z : m.acceleration.z;
     const double available = std::clamp(prior + drive, 1., braking);
     brakingRate += (available - braking) * reversal;
+    // Fade the last few ticks of braking as the depth speed settles.
+    // Use a 450 m/s³ taper and retain enough drive to finish the stop.
+    constexpr double taper = 450.;
+    const double terminal = std::max(2., std::sqrt(2 * taper * std::abs(v.z - vz)));
+    brakingRate += (std::min(brakingRate, terminal) - brakingRate) * reversal;
   }
   const double brakeTime = stopping
       ? std::min(Dt, opposition / (brakingRate * norm(vx - v.x, vz - v.z))) : 0.;
