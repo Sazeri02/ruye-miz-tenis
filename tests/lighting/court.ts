@@ -1,0 +1,81 @@
+import {
+  BoxGeometry, Color, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
+  SphereGeometry, Vector3, WebGLRenderer,
+} from 'three'
+import { TABLE, type Snapshot } from '../../src/contracts'
+import { createModule } from '../../src/lighting'
+
+const root = document.querySelector('main')!
+const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setSize(innerWidth, innerHeight)
+const canvas = renderer.domElement
+root.append(canvas)
+const scene = new Scene()
+scene.background = new Color(0x080d16)
+const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
+camera.position.set(1.2, 3.55, 7.6)
+camera.lookAt(0, 0.73, 0)
+const mode = new URLSearchParams(location.search).get('view')
+if (mode === 'ceiling') {
+  camera.position.set(0, 1.4, 6)
+  camera.lookAt(0, 6, 0)
+  camera.fov = 68
+  camera.updateProjectionMatrix()
+}
+const lighting = createModule({ scene, renderer, canvas, root, camera })
+function box(w: number, h: number, d: number, x: number, y: number, z: number, color: number, roughness = 0.64) {
+  const mesh = new Mesh(new BoxGeometry(w, h, d), new MeshStandardMaterial({ color, roughness }))
+  mesh.position.set(x, y, z)
+  mesh.castShadow = mesh.receiveShadow = true
+  scene.add(mesh)
+  return mesh
+}
+const { width: w, length: d, height: top, netHeight: net } = TABLE
+box(26, 0.04, 28, 0, -0.02, 0, 0x9b2339, 0.79)
+box(w, 0.045, d, 0, top - 0.0225, 0, 0x16517b, 0.52)
+box(0.003, 0.001, d, 0, top, 0, 0xe4eeff)
+for (const sign of [-1, 1]) {
+  box(0.02, 0.001, d, sign * (w - 0.02) / 2, top, 0, 0xe4eeff)
+  box(w, 0.001, 0.02, 0, top, sign * (d - 0.02) / 2, 0xe4eeff)
+  box(0.026, net + 0.09, 0.026, sign * (w / 2 + 0.15), top + net / 2 - 0.045, 0, 0x303642)
+  box(0.035, 0.07, d - 0.08, sign * (w / 2 - 0.06), top - 0.08, 0, 0x181d25)
+  box(0.06, 0.72, 12, sign * 4, 0.36, 0, 0x243059)
+  box(8, 0.72, 0.06, 0, 0.36, sign * 6, 0x243059)
+  for (const side of [-1, 1]) {
+    box(0.085, top - 0.05, 0.085, sign * 0.59, top / 2 - 0.025, side, 0x28303b)
+    box(0.18, 0.13, 0.31, side * 0.37, 0.065, sign * 2.25, 0xe9e9e9)
+  }
+}
+for (let i = 0; i < 9; i++) box(w + 0.3, 0.005, 0.003, 0, top + i * net / 9, 0, 0x191f25)
+box(w + 0.3, 0.014, 0.006, 0, top + net, 0, 0xeff5fc)
+const zero = { x: 0, y: 0, z: 0 }
+const player = (z: number) => ({ position: { ...zero, z }, rotation: { ...zero, w: 1 }, paddle: zero })
+const state: Snapshot = {
+  tick: 0, score: [0, 0], games: [0, 0], phase: 'rally', server: 0,
+  players: [player(2.25), player(-2.25)],
+  ball: { position: { x: 0.22, y: top + TABLE.ballRadius + 0.018, z: 0.85 }, velocity: zero, spin: zero },
+}
+const ball = new Mesh(new SphereGeometry(TABLE.ballRadius, 32, 16), new MeshStandardMaterial({ color: 0xfaf8f2 }))
+ball.position.copy(state.ball.position)
+ball.castShadow = true
+scene.add(ball)
+if (mode === 'meter') {
+  scene.remove(ball)
+  for (const x of [-0.6, 0, 0.6]) for (const z of [-1.2, -0.68, 0.68, 1.2]) {
+    box(0.16, 0.01, 0.16, x, top + 0.005, z, 0x767676, 1)
+  }
+} else {
+  lighting.frame?.(state, 1 / 60, 0)
+}
+renderer.render(scene, camera)
+const gl = renderer.getContext()
+const sample = (x: number, y: number, z: number) => {
+  const v = new Vector3(x, y, z).project(camera)
+  const rgba = new Uint8Array(4)
+  gl.readPixels((v.x + 1) * innerWidth / 2, (v.y + 1) * innerHeight / 2, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba)
+  return Array.from(rgba.slice(0, 3))
+}
+canvas.dataset.meter = JSON.stringify(mode === 'meter'
+  ? [-0.6, 0, 0.6].flatMap(x => [-1.2, -0.68, 0.68, 1.2].map(z => sample(x, top + 0.01, z)))
+  : { ball: sample(ball.position.x, ball.position.y, ball.position.z), table: sample(0.35, top, 0.85) })
+canvas.dataset.shadow = String(renderer.shadowMap.enabled)
