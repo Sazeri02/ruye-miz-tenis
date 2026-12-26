@@ -146,3 +146,18 @@ then 367, above the scoreboard starting near 426. The 61-pose diagonal
 sweep keeps the tested left shoe above the bottom 23% at 16:9 while
 retaining the far athlete. 24 tests and type checks passed. Next, test
 the actual paddle and optional camera in the updated application.
+
+## Iteration 10 · Player view in the match app
+
+Retested with architecture 09a1d75, character b70cae8, animation f85db34
+and UI 0f3a479. Paddles were present. The right-shoulder view hid the
+ball. A low left trial recovered the toss but hid the paddle at rest.
+The revised higher mount looks over the service hand. A separate
+frustum bound protects the opposing head. Chromium entry with
+`?camera=player` showed the near ball in the palm at tick 0 and clear
+of the head during the toss at tick 47. The near blade was partly
+occluded at rest and visible at tick 109. The 16:9 regression test
+requires >0.15 NDC horizontal separation of the ball and blade centres
+at setup and at least 8% headroom for a 1.75 m receiver. 25 tests and
+the branch build passed. Next, test a full point and tune reaction cuts
+to the actual duration of the break.

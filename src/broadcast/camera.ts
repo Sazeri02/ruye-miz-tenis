@@ -5,7 +5,7 @@ export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
-  | { shot: 'player'; player: Anchor; dt?: number }
+  | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
   | { shot: ReplayShot; impact: Anchor; ball: Anchor; relativeTime: number }
 
@@ -103,7 +103,7 @@ export class BroadcastRig {
         bounds = cue.subjects ? compact : court
         break
       case 'player': {
-        // Mount to the hitting shoulder with a soft horizon. The player's
+        // Mount above the serving hand with a soft horizon. The player’s
         // retreat moves the camera back before their head can pass the lens.
         const delta = cue.dt ?? -1
         const blend = !this.following || delta < 0 ? 1 : -Math.expm1(-delta / 0.12)
@@ -112,8 +112,8 @@ export class BroadcastRig {
         const x = MathUtils.clamp(this.shoulder.x, -2.6, 2.6)
         const depth = Math.max(1.8, side * this.shoulder.z, side * cue.player.z - 0.3)
         const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.4)
-        eye.set(x * 0.92 + (1.14 - 0.5 * narrow) * side, 2.75 + 1.5 * narrow,
-          (depth + 2.68 + 1.2 * narrow) * side)
+        eye.set(x * 0.92 - (0.29 + 0.21 * narrow) * side, 3.76 + 0.85 * narrow,
+          (depth + 1.73 + 0.65 * narrow) * side)
         aim.set(x * (0.31 + 0.23 * narrow), 0.97, (0.44 + 0.48 * narrow) * side)
         fov = 36
         bounds = table
@@ -181,6 +181,9 @@ export class BroadcastRig {
       }
     }
     if (cue.shot === 'player') {
+      const other = cue.opponent
+      this.scratch.set(other?.x ?? 0, (other?.y ?? 0) + 1.82, other?.z ?? -1.92 * side)
+      tangent = Math.max(tangent, this.fit(this.scratch, safe))
       for (const point of strikeZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.player), safe))
       }

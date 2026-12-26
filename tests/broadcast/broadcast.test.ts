@@ -116,7 +116,7 @@ it('protects deep recoveries then eases back without breathing on normal returns
   const camera = new PerspectiveCamera()
   const live = createModule({ camera } as StudioContext)
   live.resize(768, 432)
-  live.setView("court")
+  live.setView('court')
   live.frame(state(0))
   const normal = camera.fov
   const deep = state(48)
@@ -210,7 +210,7 @@ it('frames the serving lane without an angle change on release', () => {
   const camera = new PerspectiveCamera()
   const module = createModule({ camera } as StudioContext)
   module.resize(960, 540)
-  module.setView("court")
+  module.setView('court')
   const ready = state(0, 'ready')
   ready.players[0].position.z = 1.92
   ready.players[1].position.z = -1.92
@@ -275,4 +275,16 @@ it('keeps the left shoe above the score strip during a diagonal sideline retreat
     const crown = new Vector3(0, 1.95, -1.92).project(camera)
     expect(crown.y).toBeLessThan(0.84)
   }
+})
+
+it('gives the receiving end headroom and separates the near toss and paddle in player view', () => {
+  const camera = new BroadcastRig().frame({
+    shot: 'player', player: { x: 0, y: 0, z: 1.92 },
+  }, 16 / 9)
+  const centre = new Vector3(-0.16, 1.02, 1.54).project(camera)
+  const paddle = new Vector3(0.31, 1, 1.57).project(camera)
+  const opponent = new Vector3(0, 1.75, -1.92).project(camera)
+  expect(paddle.x - centre.x).toBeGreaterThan(0.15)
+  expect(opponent.y).toBeLessThan(0.84)
+  expect(Math.abs(centre.x)).toBeLessThan(0.05)
 })
