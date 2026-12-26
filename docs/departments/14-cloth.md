@@ -473,3 +473,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     805,600 total face checks and 15,200 trim ray samples, minimum radial
     gap 8.65 mm. Next, measure the high-frequency radial ripples that
     remain when the knitted panel meets the bound edge.
+
+40. Tight binding inherited the jersey's free-panel radial wrinkles.
+    Fitted the first harmonic ellipse and reduced the higher-frequency
+    residue to 15% at the trim. Front turns reached 24.19° match and
+    34.22° compact, preserving inter-row widths and both UV splits.
+    The side outline looked less scalloped in front and oblique WebGL
+    views. Build, 45 tests and the added residual checks passed. Both
+    replays passed with minimum outer-band clearance 8.64 mm. Next,
+    challenge recognition with asymmetric cuts and custom UVs before
+    relying on this fit with additional costumes.

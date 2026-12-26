@@ -37,11 +37,31 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
   // Round the shoulder of the V as well as the lowest stitch. Each
   // vertical column moves together so the cut width of every layer
   // survives the press. Fade out at the sides of the neck.
+  // The tight binding resists the short radial ripples of the free
+  // shirt. Recover the mean ellipse of the trim from its first harmonic.
+  const trim = start + 2*stride
+  const step = 2*Math.PI/n
+  let rx = 0, rz = 0
+  for (let c = 0; c < n; c++) {
+    rx += p.getX(trim+c) * Math.sin(step*c)
+    rz += p.getZ(trim+c) * Math.cos(step*c)
+  }
+  rx *= 2/n
+  rz *= 2/n
+  if (Math.min(rx, rz) < 0.05) return
   const high = p.getY(start+n/2)
   const press = Math.min(0.0021, Math.max(0, (p.getY(start+1)-p.getY(start))*0.22))
-  for (let c = 0; c <= n; c++) {
+  for (let c = 0; c < n; c++) {
     const h = Math.min(1, Math.max(0, (high-p.getY(start+c))/drop))
     const dy = drop*h - (drop-press) * h**0.56
-    for (let v = start+c; v <= end+c; v += stride) p.setY(v,p.getY(v)+dy)
+    const angle = c * step
+    const dx = 0.85 * (rx*Math.sin(angle) - p.getX(trim+c))
+    const dz = 0.85 * (rz*Math.cos(angle) - p.getZ(trim+c))
+    for (let v = start+c; v <= end+c; v += stride) {
+      p.setXYZ(v, p.getX(v)+dx, p.getY(v)+dy, p.getZ(v)+dz)
+    }
+  }
+  for (let v = start; v <= end; v += stride) {
+    p.setXYZ(v+n, p.getX(v), p.getY(v), p.getZ(v))
   }
 }

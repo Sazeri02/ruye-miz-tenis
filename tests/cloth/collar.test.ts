@@ -15,7 +15,18 @@ it.each(['match','compact'] as const)('softens the front %s neckline without sep
     new Vector3().fromBufferAttribute(attr, row*(n+1)+col)
   const turn = (attr: typeof before) =>
     point(22,0,attr).sub(point(22,n-1,attr)).angleTo(point(22,1,attr).sub(point(22,0,attr)))
-  expect(turn(after)).toBeLessThan(0.86*turn(before))
+  expect(turn(after)).toBeLessThan(0.7*turn(before))
+  function ripple(attr: typeof after) {
+    let energy = 0
+    const correction = 2*Math.cos(2*Math.PI/n)
+    for (let c = 0; c < n; c++) {
+      const centre = point(22,c,attr)
+      const neighbours = point(22,(c+n-1)%n,attr).add(point(22,c+1,attr))
+      energy += (neighbours.x-correction*centre.x)**2 + (neighbours.z-correction*centre.z)**2
+    }
+    return Math.sqrt(energy/n)
+  }
+  expect(ripple(after)).toBeLessThan(0.16*ripple(before))
   expect(after.count).toBe(before.count)
   for (let row = 21; row <= 26; row++) {
     expect(point(row,0)).toEqual(point(row,n))
