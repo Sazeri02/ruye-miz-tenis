@@ -7,7 +7,7 @@ export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
-  | { shot: 'reaction'; player: Anchor; elapsed: number }
+  | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor }
   | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
@@ -167,6 +167,13 @@ export class BroadcastRig {
       case 'reaction': {
         const push = MathUtils.smoothstep(cue.elapsed, 0, 2.5)
         const facing = cue.player.z < 0 ? 1 : -1
+        if (cue.head) {
+          const lead = 0.245 * Math.min(camera.aspect, 1)
+          eye.set(cue.player.x + side * (3.65 - 0.25 * push), 1.54, cue.player.z + facing * 4.3)
+          aim.set(cue.head.x, cue.head.y - 0.14, cue.head.z + facing * lead)
+          fov = MathUtils.radToDeg(2 * Math.atan((0.51 - 0.045 * push) / eye.distanceTo(aim)))
+          break
+        }
         const lead = 0.19 * Math.min(camera.aspect, 1)
         eye.set(side * (4.7 - push * 0.34), 1.55, facing * 0.88)
         aim.set(cue.player.x, cue.player.y + 1.435, cue.player.z + facing * lead)
@@ -211,7 +218,8 @@ export class BroadcastRig {
     }
     if (cue.shot === 'reaction') {
       for (const sign of [-1, 1]) {
-        this.scratch.set(cue.player.x, cue.player.y + 1.88, cue.player.z + sign * 0.14)
+        const base = cue.head ?? cue.player
+        this.scratch.set(base.x, base.y + (cue.head ? 0.18 : 1.88), base.z + sign * 0.14)
         tangent = Math.max(tangent, this.fit(this.scratch, safe))
       }
     }

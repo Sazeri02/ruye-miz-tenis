@@ -1,5 +1,5 @@
 import { initialScore } from '../../src/broadcast/score'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Vector3, Scene, Group } from 'three'
 import { describe, expect, it } from 'vitest'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
 import { BroadcastRig, createModule, createReplay, ReplayBuffer, planReplay, replayPose } from '../../src/broadcast'
@@ -639,4 +639,29 @@ it('does not carry a deep down-table zoom across an explicit view cut', () => {
   live.setView('broadcast')
   live.frame(state(5))
   expect(camera.fov).toBeCloseTo(fov, 8)
+})
+
+it.each([0, 1] as const)('keeps the animated head of winner %i near the upper third', winner => {
+  const camera = new PerspectiveCamera()
+  const scene = new Scene()
+  const rig = new Group()
+  const head = new Group()
+  rig.name = 'studio.animation.' + winner
+  head.name = 'Head'
+  rig.add(head)
+  scene.add(rig)
+  const live = createModule({ camera, scene } as StudioContext)
+  live.resize(960, 540)
+  const point = state(HZ, 'point')
+  rig.position.copy(point.players[winner].position)
+  live.event({ ...event, side: winner })
+  for (let i = 0; i < 45; i++) {
+    head.position.set(0, 1.58 - 0.06 * i / 44, 0)
+    point.tick = HZ + 48 + 4 * i
+    live.frame(point)
+    const mark = head.getWorldPosition(new Vector3()).project(camera)
+    expect((1 - mark.y) / 2).toBeGreaterThan(0.32)
+    expect((1 - mark.y) / 2).toBeLessThan(0.38)
+    expect((winner === 0 ? -1 : 1) * mark.x).toBeGreaterThan(0.14)
+  }
 })

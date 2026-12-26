@@ -1,3 +1,4 @@
+import { Vector3, type Object3D } from 'three'
 import { HZ, type Snapshot, type StudioContext, type StudioEvent, type CreateModule, type Side } from '../contracts'
 import { BroadcastRig, type CameraCue, type Insets } from './camera'
 import { ReplayBuffer, planReplay } from './replay'
@@ -50,6 +51,8 @@ export const createModule = ((ctx: StudioContext) => {
   let safe: Insets | undefined
   let aspect = ctx.camera.aspect
   let winner: Side | undefined
+  let head: Object3D | undefined
+  const face = new Vector3()
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
@@ -57,7 +60,10 @@ export const createModule = ((ctx: StudioContext) => {
 
   function frame(state: Snapshot) {
     const live = state.phase === 'ready' || state.phase === 'rally'
-    if (live || state.tick < lastTick) winner = undefined
+    if (live || state.tick < lastTick) {
+      winner = undefined
+      head = undefined
+    }
     // Small browser toolbar resizes must not cut back and forth mid-rally.
     const threshold = wide.shot === 'sideline' ? 1.10 : 1.15
     wide.shot = view === 'broadcast' && aspect >= threshold ? 'sideline' : 'wide'
@@ -76,7 +82,12 @@ export const createModule = ((ctx: StudioContext) => {
         shot: 'player', player: state.players[0].position, opponent: state.players[1].position, dt: wide.dt,
       }
     } else if (winner !== undefined && elapsed >= hold) {
-      cue = { shot: 'reaction', player: state.players[winner].position, elapsed: elapsed - hold }
+      const player = state.players[winner].position
+      const anchor = head?.getWorldPosition(face)
+      cue = {
+        shot: 'reaction', player, elapsed: elapsed - hold,
+        head: anchor && anchor.y > player.y + 0.8 && anchor.y < player.y + 2.2 ? anchor : undefined,
+      }
     }
     shot = cue.shot
     rig.frame(cue, aspect, safe)
@@ -95,6 +106,9 @@ export const createModule = ((ctx: StudioContext) => {
       if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
         if (winner === undefined) pointTick = event.tick
         winner = event.side
+        // The optional animated rig updates before this module. Without it
+        // retain the static torso framing used by calibration and tests.
+        head = ctx.scene?.getObjectByName('studio.animation.' + winner)?.getObjectByName('Head')
       }
     },
     frame,

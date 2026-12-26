@@ -291,3 +291,7 @@ A new two-director regression failed because the replay inherited the optical sh
 ## Tablet framing 6 · Resize stability
 
 With a fixed width of 640, heights 550, 557 and 554 produced two unwanted camera cuts in three frames. Switching directly from a deep court retreat to the master also carried over a 62.06° lens. Keep the sideline through slight resizes down to 1.10 aspect and discard zoom memory on an actual cut. Chromium held the sideline through the first three heights, showed the down-table view at 590, then returned at 550. The explicit cut restored 21.416° immediately. All 62 tests passed. Next test this on the merged game with the latest player and UI geometry.
+
+## Direction 1 · Eye line
+
+In the native point-break sequence, the upper edge of the eye mesh varied from rows 198 to 233 at 960×540 as the player relaxed. The profile angle also hid the far eye. Follow the optional animation head joint from a three-quarter camera and retain a root-only fallback when no rig exists. Nine skinned-mesh samples between ticks 576 and 764 now span rows 186–194 and the projected eyes are 38–44 pixels wide instead of 24–28. In Chromium after Space, both eyes read at ticks 611 and 721 and the master returned by 783. All 64 broadcast tests passed, including both winners over 45 poses each. The three-quarter crop is authored from the director's qualitative close-up findings. Next check small-screen score and point graphics around the winner.
