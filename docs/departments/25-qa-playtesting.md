@@ -207,3 +207,17 @@ Default suite passed 306 tests with the one opt-in view check skipped. Native, r
 The initial differential replay covered six seconds, shorter than the new eight-second instant replay. It could not detect stale reads or corruption of the current match when old frames were overwritten. Run `node tests/qa/history.mjs` after a release containing engine instant replay. The test instantiates two real WASM engines, issues identical input to both and seeks throughout just one of them. Every live packet is compared to the untouched instance.
 
 On the cycle 7 candidate, two runs each exercised 11,594 live ticks across two seeds, including 14 points and 118 events. The 1,920-tick history passed 8,762 exact seek comparisons and rejected 8,260 future or expired targets. No live differences appeared after scrubbing. Browser entry also passed pause and restart. At 960×540 the broadside view displayed both players head to shoes, the centred official, a blue table, charcoal floor, blue rail lighting and the lower-left score. This was an inspection of the game itself. Next, verify live player and scoreboard separation during lateral movement and check lower-frame-rate service.
+
+## Cycle 9 · Scoreboard separation after movement and resize
+
+A subject inside the camera frustum can still disappear behind a DOM score overlay. Added a browser check that observes the original broadcast module on the Vite development root, projects 11 landmarks through its live camera, then compares them to the actual score element. Run `npm run wasm` and start `npm run dev`, then `node tests/qa/framing.cjs http://127.0.0.1:5173/`. It requires characters, camera, controls, engine, paddles, UI and a ready court. The scripted path alternates D+S and A+W for at least 96 simulation ticks and checks the endpoints. This measures joint and object centres only. It does not guarantee clearance of the entire shoe mesh or every intermediate frame.
+
+Candidate heads, department order 01–25, base `103eb86`:
+
+```
+6c8228fbf f211bfe08 ee2326315 eafbaf2d8 1affb77b3 a4facaef4 89c5e1cf2 5b2ebc51b ad3113a6e 75f517d68
+13155e1a1 b70cae814 d5c29413d 90dab2baa 3a3ec4b23 784cb79f1 8a184b994 f3fcff863 0f3a47983 723fb9c8c
+656fafc10 f4153aa73 09a1d751c 9711f79b0 0f5034cae
+```
+
+The 66 projected centres across six samples remained on screen and outside the scoreboard. Minimum distance was 26.59 CSS px at 960×540, 9.79 at 640×360 and 174.86 at 390×844. The 640×360 near shoe needs a silhouette check. Default tests passed 337 with one opt-in test skipped. Native, release, pause/restart, strict replay and history comparisons passed. Explicit view test still detected 102.1 mm of near-hand displacement. The new rally's post-serve alternating contacts were 454 and 458 ms apart. Next, measure the visible shoe silhouette and verify the live HUD on the next integrated baseline.
