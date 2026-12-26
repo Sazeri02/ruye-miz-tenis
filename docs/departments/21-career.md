@@ -103,3 +103,7 @@ The disposable integration build included architecture 48e0af8, UI 7c222e5, aren
 ### Entry pass 2
 
 At b55039e the training columns moved and users could not see the fatigue penalty at launch. Aligned the five drill rows, projected effective ratings, highlighted low energy, and added player/opponent and skill summaries. Type checking and the 1100×660 creation-to-launch path passed. Power at 74 energy showed 55 → 57, followed by 58 at 100 energy after rest. Inspection at 390×844 still showed 254 px unused below the launch button and a partially covered exhibition scoreboard. Next, fix mobile sizing, prevent background HUD conflicts and expose upcoming schedule and career results.
+
+### Entry pass 3
+
+At f954de7 the route offered no season or record review, and the phone overlay left too much empty space. Added Calendar and Record pages with achievement names, permanent ratings and recent scorecards. Switched mobile to a bottom sheet sized by contents. A 390×844 Chromium run on the real 3D scene showed all eight stops without scrolling, the full record, and the court above a 591 px fixture preview. The game filled the viewport after launch and produced no console errors. Type checking passed. The exhibition HUD is still faintly visible behind the dimming layer. Next, expose save status and recovery, and check the new route against integrated main.

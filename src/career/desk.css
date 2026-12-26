@@ -48,3 +48,21 @@
   .tt-career .drill {padding-block:10px }
   .tt-career::backdrop { background:linear-gradient(0deg,#06101f,transparent) }
 }
+.tt-career nav { display:flex; gap:18px;border-bottom:1px solid #354960;margin-top:12px }
+.tt-career nav button { border:0;background:none;color:#a9bfd4;padding:9px 0;width:auto;border-radius:0 }
+.tt-career nav button[aria-current] { color:#c3f75a;box-shadow:inset 0 -2px #c3f75a;font-weight:700 }
+.tt-career nav button:focus-visible,.tt-career button:focus-visible { outline:2px solid #edf5ff;outline-offset:2px }
+.tt-career .stops { margin:6px 0 0; padding:0 }
+.tt-career .stops li { display:grid;grid-template-columns:2em 1fr auto;align-items:center;min-height:50px;padding:4px 0; border-bottom:1px solid #2b3e53 }
+.tt-career .stops span,.tt-career small { display:block;font-size:13px;color:#b0c6df }
+.tt-career .stops li[aria-current],.tt-career .stops li[aria-current] span,.tt-career .award {color:#c3f75a}
+.tt-career .award { margin:5px 0 }
+.tt-career .result { margin:8px 0 4px; padding-top:8px;border-top:1px solid #2b3e53 }
+.tt-career .skills small {display:inline}
+.tt-career .meta + progress { margin-top:6px;margin-bottom:10px }
+.tt-career:focus { outline:none }
+@media (max-width:620px) {
+  .tt-career { inset:auto 0 0 0;height:fit-content; max-height:95dvh;padding:18px }
+  .tt-career::backdrop {background:linear-gradient(180deg,#081628 0%,#081628aa 11%,transparent 35%)}
+  .tt-career .columns {margin-top:10px}
+}
