@@ -27,29 +27,58 @@ export function profile(rings: [number, number, number, number][], steps = 7) {
 }
 
 export function head() {
-  // Sculpt a central nose ridge and recessed orbits, with vertex occlusion
-  // beneath the brow. The audience is only seen at mid and long distance.
+  // Spend the twelve available samples per ring on the central face.
+  // The back of the skull lies under the hair. A varying ring offset lets
+  // the jaw recede without deforming the nose ridge.
   const mesh = profile(
     [
-      [-0.5, 0.13, 0.14, 0.22],
-      [-0.32, 0.34, 0.4, 0.086],
-      [-0.123, 0.44, 0.466, 0.05],
-      [0.01, 0.47, 0.46, 0.03],
-      [0.094, 0.48, 0.48, 0.024],
-      [0.31, 0.45, 0.43, 0],
-      [0.446, 0.28, 0.28, -0.035],
+      [-0.5, 0.176, 0.174, 0.214],
+      [-0.376, 0.326, 0.361, 0.123],
+      [-0.286, 0.391, 0.424, 0.07],
+      [-0.137, 0.451, 0.46, 0.058],
+      [-0.022, 0.49, 0.456, 0.029],
+      [0.044, 0.491, 0.468, 0.023],
+      [0.139, 0.492, 0.499, 0.011],
+      [0.365, 0.371, 0.377, -0.008],
     ],
-    10,
+    12,
   )
   const position = mesh.getAttribute('position')
-  const tints = new Float32Array(position.count * 3).fill(1)
-  position.setZ(20, 0.631)
-  for (const i of [31, 39]) {
-    position.setZ(i, 0.361)
-    tints.fill(0.13, i * 3, i * 3 + 3)
+  const colors = new Float32Array(position.count * 3).fill(1)
+  const rings = position.clone()
+  for (let i = 0; i < position.count; i++) {
+    const column = i % 12
+    const row = Math.floor(i / 12)
+    const u = Math.min(column, 12 - column)
+    // Move two columns inward around each eye and broaden the temples.
+    const a = (column > 6 ? -1 : 1) * [0, 0.246, 0.532, 0.998, 1.626, 2.408, Math.PI][u]!
+    const centre = i - column
+    const rx = rings.getX(centre + 3)
+    const min = rings.getZ(centre + 6)
+    const max = rings.getZ(centre)
+    const z = (min + max + (max - min) * Math.cos(a)) * 0.5
+    let relief = 0,
+      tone = 1
+    if (row === 3 && u === 0) relief = 0.067
+    if (row === 4 && u === 0) relief = 0.06
+    if (row === 4 && u === 2) {
+      relief = -0.009
+      tone = 0.325
+    }
+    if (row === 5 && u === 2) {
+      relief = 0.01
+      tone = 0.48
+    }
+    if (row === 2 && u <= 1) {
+      tone = 0.805
+      relief = 0.014
+    }
+    if (row === 1 && u <= 1) relief = 0.008
+    if (row === 0) tone = 0.74
+    position.setXYZ(i, rx * Math.sin(a), position.getY(i), z + relief)
+    colors.set([tone, row === 2 && u <= 1 ? tone * 0.849 : tone, tone], i * 3)
   }
-  tints.fill(0.48, 30, 33)
-  mesh.setAttribute('color', new Float32BufferAttribute(tints, 3))
+  mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
   mesh.computeVertexNormals()
   return mesh
 }
@@ -187,7 +216,7 @@ export function makeCrowd(p: Parts, compact: boolean) {
         'face',
         face,
         [chinX, crest, chinZ],
-        [0.158, 0.232, 0.197],
+        [0.163 + 0.014 * Math.sin(x * z * 4.71), 0.226 + 0.009 * Math.cos(x * z * 2.85), 0.197],
         [tilt, yaw, 0],
         'crowd-heads',
       )
@@ -196,8 +225,12 @@ export function makeCrowd(p: Parts, compact: boolean) {
         'fabric',
         cut,
         [chinX, crest + 0.032, chinZ - 0.012],
-        [0.187, long ? 0.227 : 0.205, 0.225],
-        [tilt - 0.224, yaw, 0],
+        [
+          0.192 + 0.008 * Math.sin(x * z * 4.71),
+          long ? 0.236 : 0.201 + 0.022 * Math.cos(headIndex * 4.3),
+          0.228,
+        ],
+        [tilt - 0.224, yaw, 0.079 * Math.sin(headIndex)],
       )
       p.solid(
         'limb',

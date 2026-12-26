@@ -1,3 +1,4 @@
+import { compareCuts } from './probe'
 import { broadside } from './broadcast'
 import {
   DirectionalLight,
@@ -27,6 +28,9 @@ fill.position.set(3, 7, -3)
 scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
+  case '#cuts':
+    canvas.dataset.cuts = JSON.stringify(compareCuts(scene, camera, renderer, arena))
+    break
   case '#broadcast':
     broadside(camera)
     break

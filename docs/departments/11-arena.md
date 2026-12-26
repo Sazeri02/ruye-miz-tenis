@@ -43,3 +43,9 @@ Chromium 1280 × 720, thresholding bright line pixels below row 375, measured 42
 At c3febc7, 237,778 triangles were submitted on the broadside camera because each stand shared the same batch. A Three LOD hook now filters large non-shadow batches using the actual render camera and conservative local bounds, retaining stable pose indices for animation. Matrix and colour uploads cover only selected instances, and stationary views reuse the selection.
 
 Compared Chromium captures against c3febc7 with byte equality in all four views. Broadside measured 60,962 triangles, end 54,290, side 61,392 and compact 28,756. The corresponding call counts were 35, 33, 35 and 31. Build and 12 tests passed, including repacking after a camera cut and disposal of both pose and draw resources. Counts measure geometry submission only. Next, inspect motion through repeated WebGL frames and improve close audience silhouettes.
+
+## 10 · Foreground silhouettes and repeated frames
+
+The close gallery at 13155e1 revealed identical head proportions and smudged facial shading. Reallocated the front half of the ring samples to jaw, cheek, lip and orbital contours, varied head proportions and hair placement, and adjusted the official's face. Inspected #left, #desk, #broadcast and compact. The foreground audience remains simplified for court distance.
+
+Open #cuts with a fresh page to compare five changing camera and score frames in one WebGL context. The fixture records channel differences over one level in canvas.dataset.cuts. No channel exceeded that tolerance for any shot. Culled broadside submitted 64,034 of 249,586 triangles in 35 calls. The close audience shot submitted 30,494. Compact end view submitted 28,756. Build and all 12 tests passed. Next, inspect the module against the shared orchestration and lighting after integration, then improve distant seat and spectator shapes while retaining the performance margin.
