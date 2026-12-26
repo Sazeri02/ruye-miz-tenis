@@ -241,7 +241,10 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         const level = person < 4 ? 0.52 : 0.265 + 0.09 * random();
         const palm = 1160 + 620 * random();
         const end = 1.55 + 0.56 * random();
-        for (let t = 0.11 + 0.31 * random(); t < end; t += step + 0.041 * random()) {
+        // noise() is bipolar. Start after the reaction cue, with the
+        // closest hands leading a broader group of distant spectators.
+        const first = person < 4 ? 0.08 + 0.052 * random() : 0.24 + 0.18 * random();
+        for (let t = first; t < end; t += step + 0.041 * random()) {
           const volume = level * (0.9 + 0.15 * random());
           burst(out, random, t, 0.0063, volume, 0.09);
           burst(out, random, t + 0.0031, 0.011, 0.63 * volume, 0.11);
@@ -257,7 +260,10 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
         if ((i & 4095) === 4095) yield;
         near += 0.65 * (out[i]! - near);
         far += 0.51 * (near - far);
-        out[i] = far * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
+        // Coincident near claps can otherwise set the gain of an
+        // entire side. Round their peaks before the overall envelope.
+        const pressure = far / (1 + Math.abs(far) * 0.42);
+        out[i] = pressure * Math.min(1, t / 0.23) * Math.exp(-Math.max(0, t - 0.57) * 1.44);
       }
     }
   }
