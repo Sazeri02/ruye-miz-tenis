@@ -299,3 +299,7 @@ The host may advance up to sixteen native steps per rendered frame. In a seven-c
 ## Cycle 1 · Resolved inserts
 
 In 640×360 Chromium captures with the production court, camera, match ball and venue lights the close view at a controlled 9.6 m/s down-table speed had 2377 summed red levels of edge change on direct output and only 1322 on high. For this measure compare enabled and disabled draws, summing absolute differences above one level in a 48 px square. Ease compression for resolved rims where the high presenter already filters contrast. The same 25 px insert reached 2168, peak 47 against direct 46, no centre change. At 4.2 m/s it rose from 472 to 785 versus direct 1146. Inspected both inserts and the unchanged approach. Thirty-one VFX tests and TypeScript passed. Next examine the four-pixel approach where the high presenter loses more than half the edge signal.
+
+## Cycle 2 · Approach shot
+
+In the approach shot the high path attenuated the averaged four-tap edge again. The 4.3 px ball had only 16 levels of edge variation at 9.6 m/s against 53 direct. Release the linear compression gradually as the footprint starts using filtered coverage. The same browser view now measured 43, peak 10 against 11. At 6 m/s the signed total was 36 against 34. Inspected the angled view, sideline and end-on. The latter remained inactive at 6 m/s. The sideline high sum rose from 60 to 62 against direct 37. Next bound excess on that nearly horizontal path.

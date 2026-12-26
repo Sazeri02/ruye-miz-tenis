@@ -139,9 +139,9 @@ export function createExposure() {
         float alpha = 0.56 * coverage * response;
         if (linearTarget) {
           // With a resolved rim, the presenter already softens the fringe.
-          float weight = sqrt(alpha);
-          weight = mix(sqrt(weight), weight, smoothstep(0.0035, 0.007, footprint));
-          alpha *= mix(weight, 1., smoothstep(0.007, 0.016, footprint));
+          float weight = sqrt(sqrt(alpha));
+          // The optical footprint taps have already averaged small silhouettes.
+          alpha *= mix(weight, 1., smoothstep(0.0035, 0.013, footprint));
         }
         gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
