@@ -791,6 +791,176 @@ void edgeContinuity() {
   std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
+void lowStance() {
+  auto p = athlete();
+  Motion m{};
+  InputCommand stroke{};
+  stroke.swing = true;
+  step(m, p, 0, stroke);
+  for (int i = 1; i <= 160; ++i) {
+    const double drop = std::clamp(std::min(i, 93 - i) / 28., 0., 1.);
+    p.paddle.y = 1. - .42 * drop;
+    const auto v = m.compressionVelocity;
+    step(m, p, 0, {});
+    assert(valid(m));
+    assert(m.compressionVelocity - v <= 9.81 * Dt + 1e-9);
+    assert(m.compressionVelocity - v >= -23. * Dt - 1e-9);
+    if (i == 62) {
+      assert(!m.strokeTicks && m.recoveringGrip);
+      assert(m.compression > .07 && m.stanceWidth > .63);
+      std::printf("low return hold %.3f mm, stance %.3f m\n", m.compression * 1000, m.stanceWidth);
+    }
+  }
+  assert(!m.recoveringGrip && m.compression < .001 && m.stanceWidth < .58);
+}
+
+void lowRecovery() {
+  auto p = athlete();
+  p.paddle = {.1, .60, 1.98};
+  Motion m{};
+  m.strokeTicks = 16;
+  for (int i = 0; i < 50; ++i) {
+    const auto next = reach(m, p, 0, {.1, 1, 1.75}).closest;
+    auto& a = p.paddle;
+    const double dy = next.y - a.y, dz = next.z - a.z;
+    const double speed = std::hypot(dy, dz);
+    const double k = speed > 0 ? std::min(1., 3 * Dt / speed) : 1.;
+    a = {.1, a.y + dy * k, a.z + dz * k};
+    const double need = .228 - 1.5 * std::max(0., .76 - a.y);
+    assert(p.position.z - a.z >= need - 1e-8);
+    step(m, p, 0, {});
+  }
+  assert(std::abs(p.paddle.y - 1.) < 1e-8);
+}
+
+void crossBodyRecovery() {
+  auto p = athlete();
+  p.paddle = {-.38, .97, 2.05};
+  Motion m{};
+  m.strokeTicks = 23;
+  const Vec3 target{.31, 1, 1.65};
+  double error = 0;
+  for (int i = 0; i < 72; ++i) {
+    const auto next = reach(m, p, 0, target).closest;
+    auto& a = p.paddle;
+    const double dx = next.x - a.x, dy = next.y - a.y, dz = next.z - a.z;
+    const double speed = std::hypot(dx, dy, dz);
+    const double k = speed > 0 ? std::min(1., 3 * Dt / speed) : 1.;
+    a = {a.x + dx * k, a.y + dy * k, a.z + dz * k};
+    const double required = .228 - 1.65 * std::max(0., std::abs(a.x) - .19);
+    error = std::max(error, required - (p.position.z - a.z));
+    step(m, p, 0, {});
+  }
+  assert(!m.recoveringGrip && error < 1e-8 && std::abs(p.paddle.x - target.x) < .001);
+  std::printf("body clearance path deficit %.3f mm\n", error * 1000);
+}
+
+void closeServe() {
+  for (int side : {0, 1}) {
+    const double sign = side ? -1. : 1.;
+    auto p = athlete(sign * 1.61);
+    Motion m{};
+    const Vec3 toss{-.16 * sign, 1.105, sign * 1.566};
+    for (int age = 0; age <= 104; ++age) {
+      InputCommand input{};
+      input.serve = age == 0;
+      step(m, p, side, input);
+      p.paddle = toss;
+      const auto r = reach(m, p, side, toss);
+      assert(r.bodyLimited == (age > 103));
+      if (age <= 103) assert(r.reachable && r.closest.z == toss.z);
+      assert(!reach(m, p, side, {0, 1., 0}).reachable);
+    }
+  }
+}
+
+void leaningClearance() {
+  auto p = athlete();
+  p.paddle = {0, .8, 1.65};
+  Motion m{};
+  m.strokeTicks = 25;
+  m.shiftVelocity = .4;
+  const Vec3 request{0, .8, 1.95};
+  auto gap = [&] { return p.position.z - reach(m, p, 0, request).closest.z; };
+  const double initial = gap();
+  m.shiftVelocity = 0;
+  const double neutral = gap();
+  assert(std::abs(initial - neutral - .006) < 1e-10);
+  m.shiftVelocity = -.4;
+  assert(gap() == neutral);
+  m.forwardShift = .078;
+  m.shiftVelocity = .21;
+  assert(std::abs(gap() - neutral - .048) < 1e-10);
+}
+
+void routeStability(bool corner) {
+  double peakChange = 0;
+  unsigned seed = 193;
+  auto unit = [&]() {
+    seed = seed * 1664525u + 1013904223u;
+    return (seed >> 8) / 16777216.;
+  };
+  int count = 0;
+  for (int i = 0; i < 10000; ++i) {
+    auto p = athlete(1.61 + unit() * .4);
+    p.position.x = 3 * unit() - 1.5;
+    if (std::abs(p.position.x) >= 1.0025) p.position.z = .55 + unit() * 1.3;
+    Motion m{};
+    m.balance = .28 + .72 * unit();
+    m.rightLoad = .06 + .88 * unit();
+    m.forwardShift = -.055 + .135 * unit();
+    m.compression = .15 * unit();
+    if (corner) {
+      p.position.x = .90 + unit() * .13;
+      p.position.z = p.position.x >= 1.0025 ? 1.24 + unit() * .42 : 1.61 + unit() * .01;
+      m.shiftVelocity = -.2 + unit() * 1.5;
+    }
+    m.strokeTicks = 25;
+    p.paddle = {p.position.x + unit() - .5, .45 + unit() * .9, p.position.z - .45 + unit() * .75};
+    const Vec3 aim = corner
+        ? Vec3{.66 + unit() * .165, .48 + unit() * .28, 1.25 + unit() * .31}
+        : Vec3{p.position.x - 1 + unit() * 2, .1 + unit() * 2, p.position.z - .9 + unit() * 1.5};
+    auto mirror = [](Vec3 v) { return Vec3{-v.x, v.y, -v.z}; };
+    const auto r = reach(m, p, 0, aim);
+    // Compare the first actual 240 Hz blade displacement, as the
+    // controller limits how far it moves toward the proposed target.
+    auto firstStep = [&](Vec3 v) {
+      const double x = v.x - p.paddle.x, y = v.y - p.paddle.y, z = v.z - p.paddle.z;
+      const double length = std::hypot(x, y, z);
+      const double k = length > 8.5 * Dt ? 8.5 * Dt / length : 1.;
+      return Vec3{k * x, k * y, k * z};
+    };
+    const auto a = firstStep(r.closest);
+    const auto b = firstStep(reach(m, p, 0, {aim.x + .001, aim.y, aim.z}).closest);
+    peakChange = std::max(peakChange, std::hypot(b.x - a.x, b.y - a.y, b.z - a.z));
+    const auto q = reach(m, p, 0, r.closest);
+    assert(q.reachable);
+    assert(std::hypot(q.closest.x - r.closest.x, q.closest.y - r.closest.y,
+                      q.closest.z - r.closest.z) < 1e-8);
+    p.position = mirror(p.position);
+    p.paddle = mirror(p.paddle);
+    const auto far = reach(m, p, 1, mirror(aim));
+    assert(far.closest.x == -r.closest.x && far.closest.y == r.closest.y &&
+           far.closest.z == -r.closest.z && far.bodyLimited == r.bodyLimited);
+    if (r.bodyLimited) ++count;
+  }
+  assert(count > 1000);
+  assert(peakChange < .005);
+  std::printf("10000 mirrored active routes, %d body limited, peak step change %.3f mm\n",
+              count, 1000 * peakChange);
+}
+
+void bodyClearance() {
+  const auto p = athlete();
+  const auto r = reach({}, p, 0, {-.154, .952, 2.046});
+  assert(!r.reachable && r.bodyLimited && !r.obstructed);
+  assert(r.closest.z <= 1.8 && reach({}, p, 0, r.closest).reachable);
+  const auto far = reach({}, athlete(-2), 1, {.154, .952, -2.046});
+  assert(far.closest.z == -r.closest.z && far.bodyLimited);
+  assert(reach({}, p, 0, {.55, 1., 2.02}).reachable);
+  std::printf("body clearance %.3f m\n", p.position.z - r.closest.z);
+}
+
 void reachGrid() {
   const Motion m{};
   const auto p = athlete(1.61);
@@ -874,6 +1044,14 @@ int main() {
   midStepReplay();
   forecastTiming();
   edgeContinuity();
+  lowStance();
+  lowRecovery();
+  crossBodyRecovery();
+  closeServe();
+  leaningClearance();
+  routeStability(false);
+  routeStability(true);
+  bodyClearance();
   reachGrid();
   cuesAndReach();
 }

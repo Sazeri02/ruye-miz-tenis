@@ -461,3 +461,20 @@ it('keeps the committed service when swing input arrives during the prescribed t
   animation.input!(command, state)
   expect(motion.impact).toBe(18)
 })
+
+it('parallel-transports the forearm across vertical without changing either endpoint', () => {
+  const limb = new Limb(0.3, 0.34)
+  const origin = new Vector3()
+  const bend = new Vector3(1, 0, 0)
+  const previous = new Quaternion()
+  for (let i = -20; i <= 20; i++) {
+    const goal = new Vector3(0.3 + i / 1000, 0.34, 0.0002)
+    limb.solve(origin, goal, bend)
+    const elbow = new Vector3(0, -limb.upper, 0).applyQuaternion(limb.proximal)
+    const hand = new Vector3(0, -limb.lower, 0).applyQuaternion(limb.distal).add(elbow)
+    expect(elbow.distanceTo(limb.hinge)).toBeLessThan(1e-8)
+    expect(hand.distanceTo(goal)).toBeLessThan(1e-8)
+    if (i > -20) expect(previous.angleTo(limb.distal)).toBeLessThan(0.04)
+    previous.copy(limb.distal)
+  }
+})

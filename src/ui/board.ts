@@ -1,3 +1,4 @@
+import { fitIdentity } from './identity'
 import { gameNumber, spokenScore, stakes, type Pair, type Score } from './score'
 import type { Side } from '../contracts'
 
@@ -37,12 +38,19 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   heading.append(serve)
   const rows = [scoreRow(), scoreRow()] as const
   let previous: Score | undefined
+  function fit() {
+    const labels = shortNames.map((name, index) => name.trim() || names[index])
+    rows.forEach(({ name }, index) => fitIdentity(name, labels[index], labels[1 - index]))
+  }
+  // Recheck only when a score column, display preference or viewport changes size.
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : undefined
+  rows.forEach(row => sizes?.observe(row.name))
   function rename() {
     previous = undefined
     for (const side of [0, 1] as const) {
-      rows[side].name.textContent = shortNames[side].trim() || names[side]
       rows[side].name.title = names[side]
     }
+    fit()
   }
   rename()
   const live = element('div', 'tt-sr')
@@ -78,5 +86,5 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
     cue = value
     label(serve, value)
   }
-  return { board, update, prompt, rename }
+  return { board, update, prompt, rename, dispose: () => sizes?.disconnect() }
 }

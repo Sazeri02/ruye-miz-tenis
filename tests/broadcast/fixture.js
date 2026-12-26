@@ -1,5 +1,6 @@
 import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
+import { createLoop } from '../../src/app/loop'
 import { HZ } from '../../src/contracts'
 import { decode, loadEngine } from '../../src/app/engine'
 import { calibration, fallbackLights } from '../../src/app/calibration'
@@ -10,7 +11,7 @@ import { createReviewReplay, BroadcastRig, createModule } from '../../src/broadc
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
 // Use a separate engine and render context so a scrub cannot advance live play.
-export async function mount(root) {
+export async function mount(root, high = false) {
   const engine = await loadEngine()
   // Run the normal app binding as an independent control while the review
   // cursor is tested on a second instance of the same native binary.
@@ -19,13 +20,16 @@ export async function mount(root) {
   const wasm = await init()
   wasm._tt_reset(0)
   engine.reset(0)
-  const stepNative = serve => decode(wasm.HEAPF64, wasm._tt_step(0, 0, 0, 0, 0.45, 0, 0, +serve))
+  const stepNative = c => decode(wasm.HEAPF64,
+    wasm._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve))
   const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: false }
   let point, held
   const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
-    const { state, events } = engine.step({ ...idle, serve: step === 1 })
-    stepNative(step === 1)
+    const command = { ...idle, serve: step === 1 }
+    if (high && step === 372) Object.assign(command, drive)
+    const { state, events } = engine.step(command)
+    stepNative(command)
     tape.push(...events)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
@@ -43,29 +47,14 @@ export async function mount(root) {
   }, 0, point)
   if (!clip) throw Error('No contiguous native rally around the deciding stroke')
   if (reads !== point.tick + 1) throw Error('Unexpected review window')
-  if (JSON.stringify(stepNative(false)) !== JSON.stringify(engine.step(idle))) {
+  if (JSON.stringify(stepNative(idle)) !== JSON.stringify(engine.step(idle))) {
     throw Error('Review changed the next live packet')
   }
 
-  const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
-  const scene = new Scene()
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-  renderer.setSize(innerWidth, innerHeight)
-  const canvas = renderer.domElement
-  root.replaceChildren(canvas)
-  const ctx = { root, scene, camera, renderer, canvas }
-  const layers = []
-  const fallback = { arena: calibration, lighting: fallbackLights }
-  for (const name of ['arena', 'lighting', 'animation', 'characters']) {
-    const create = modules['../../src/' + name + '/index.ts']?.createModule ?? fallback[name]
-    if (create) layers.push(create(ctx))
-  }
-  layers.push(matchBall(ctx), paddles(ctx))
-  const hud = createHUD(ctx)
+  const { scene, camera, renderer, layers, hud, director } = court(root)
   hud.event(point, held)
   hud.frame(held, (held.tick - point.tick) / HZ, 0)
   const score = root.querySelector('.tt-board').getBoundingClientRect()
-  const director = createModule(ctx)
   director.resize(innerWidth, innerHeight)
   director.event(point)
   // Prime the actual shared camera with a live court offset. A separate
@@ -87,9 +76,82 @@ export async function mount(root) {
     renderer.render(scene, camera)
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, reads, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
+  }
+}
+
+function court(root) {
+  const camera = new PerspectiveCamera(36, innerWidth / innerHeight, 0.04, 120)
+  const scene = new Scene()
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  renderer.setSize(innerWidth, innerHeight)
+  const canvas = renderer.domElement
+  root.replaceChildren(canvas)
+  const ctx = { root, scene, camera, renderer, canvas }
+  const layers = []
+  const fallback = { arena: calibration, lighting: fallbackLights }
+  for (const name of ['arena', 'lighting', 'animation', 'characters']) {
+    const create = modules['../../src/' + name + '/index.ts']?.createModule ?? fallback[name]
+    if (create) layers.push(create(ctx))
+  }
+  layers.push(matchBall(ctx), paddles(ctx))
+  const hud = createHUD(ctx)
+  return { camera, renderer, scene, layers, hud, director: createModule(ctx) }
+}
+
+const drive = { swing: true, power: 1, aimZ: -1, spin: -0.75 }
+
+// Feed commands, never positions, into the actual host loop. The C++
+// engine resolves the high return, landing, winner and restart.
+export async function mountFlight(root) {
+  const engine = await loadEngine()
+  const { scene, camera, renderer, layers, hud, director } = court(root)
+  let misses = 0
+  let blocked = 0
+  let calls = 0
+  let peak = 0
+  let state
+  let board
+  const measure = {
+    input(command, pose) {
+      command.serve = pose.tick === 0
+      command.swing = pose.tick === 371
+      command.power = 0.45
+      if (command.swing) Object.assign(command, drive)
+    },
+    event(event) {
+      if (event.kind === 'point') calls++
+    },
+    frame(pose) {
+      state = pose
+      if (pose.phase !== 'rally') return
+      const ball = new Vector3().copy(pose.ball.position).project(camera)
+      peak = Math.max(peak, pose.ball.position.y)
+      const x = (1 + ball.x) * innerWidth / 2
+      const y = (1 - ball.y) * innerHeight / 2
+      if (x < 2 || x > innerWidth - 2 || y < 2 || y > innerHeight - 2 || Math.abs(ball.z) >= 1) misses++
+      if (x >= board.left && x <= board.right && y >= board.top && y <= board.bottom) blocked++
+    },
+  }
+  const loop = createLoop(engine, [...layers, director, hud, measure], 0)
+  loop.advance(0)
+  director.resize(innerWidth, innerHeight)
+  board = root.querySelector('.tt-board').getBoundingClientRect()
+  return tick => {
+    while (state.tick < tick) {
+      const previous = state.tick
+      loop.advance((previous + 1.1) * 1000 / HZ)
+      if (state.tick <= previous) throw Error('Fixture clock stalled')
+    }
+    renderer.render(scene, camera)
+    const opponent = state.players[1].position
+    const head = new Vector3(opponent.x, opponent.y + 1.9, opponent.z).project(camera)
+    const title = root.querySelector('.tt-flash').getBoundingClientRect()
+    const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.top < innerHeight / 2 ? title.bottom : 0, board.bottom < innerHeight / 2 ? board.bottom : 0)
+    return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
+      ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
 }

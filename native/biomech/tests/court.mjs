@@ -4,17 +4,45 @@ import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
 
-function observe(modules, scene) {
+const scenario = process.argv[2] ?? 'movement'
+assert.ok(['movement', 'late', 'low', 'serve'].includes(scenario))
+
+function observe(modules, scene, scenario) {
   const rig = modules.find(m => m.rigs)?.rigs[0]
   const avatar = scene.getObjectByName('athlete-0')
   const paddle = scene.getObjectByName('Match paddle 0')
   const world = name => avatar.getObjectByName(name).getWorldPosition(paddle.position.clone())
+  const jersey = avatar.getObjectByName('jersey')
+  // Transform skinned vertices to blade space. An empty result is only
+  // evidence for these vertices, not a full triangle intersection test.
+  function countInside() {
+    scene.updateMatrixWorld(true)
+    const local = paddle.matrixWorld.clone().invert().multiply(jersey.matrixWorld)
+    const point = paddle.position.clone()
+    let count = 0
+    for (let i = 0; i < jersey.geometry.attributes.position.count; ++i) {
+      jersey.getVertexPosition(i, point).applyMatrix4(local)
+      if (Math.abs(point.z) < .006 && (point.x / .075) ** 2 + (point.y / .079) ** 2 <= 1) ++count
+    }
+    return count
+  }
+
+  window.contacts = []
   window.playerSamples = []
   modules.push({
+    event(event) {
+      window.contacts.push({ tick: event.tick, kind: event.kind, side: event.side })
+    },
+    input(command, state) {
+      if (command.swing) window.contacts.push({ tick: state.tick + 1, kind: 'drive' })
+    },
     frame(state) {
       const grip = paddle.localToWorld(paddle.position.clone().set(0, -.13, 0))
       window.playerSamples.push({
         tick: state.tick,
+        blade: paddle.position.toArray(),
+        inside: scenario === 'movement' || state.tick < (scenario === 'serve' ? 110 : 400)
+          ? 0 : countInside(),
         root: avatar.position.toArray(),
         hip: world('hips').toArray(),
         grip: world('rightHand').distanceTo(grip),
@@ -28,7 +56,7 @@ function observe(modules, scene) {
   })
 }
 
-function inspect(samples) {
+function planted(samples) {
   const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]))
   const ankleHeight = samples[0].feet.map(foot => foot.position[1])
   let slip = 0, pairs = 0, high = 0
@@ -44,6 +72,11 @@ function inspect(samples) {
       slip = Math.max(slip, distance(foot.position, before.position))
     })
   }
+  return { slip, pairs, high }
+}
+
+function inspect(samples) {
+  const { slip, pairs, high } = planted(samples)
   const grip = Math.max(...samples.map(f => f.grip))
   const nearest = Math.min(...samples.map(f => f.root[2]))
   const last = samples.at(-1)
@@ -63,7 +96,7 @@ const server = await createServer({
       if (!id.endsWith('/src/app/main.ts')) return
       const marker = 'modules.push(paddles(ctx))'
       assert.equal(source.split(marker).length, 2, 'Check presentation hook order')
-      return source.replace(marker, marker + '\n;(' + observe.toString() + ')(modules,ctx.scene)')
+      return source.replace(marker, marker + '\n;(' + observe.toString() + ')(modules,ctx.scene,' + JSON.stringify(scenario) + ')')
     },
   }],
 })
@@ -82,24 +115,87 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?render=low')
   await page.waitForSelector('canvas[data-presenter]', { state: 'attached' })
   await page.clock.fastForward(20)
-  const keys = new Map([
-    [0, 'd'], [440, ''], [800, 'w'], [1160, 's'], [1660, 'w'], [2080, 's'], [2460, ''],
-  ])
-  let active
-  for (let t = 0; t <= 3000; t += 20) {
-    if (keys.has(t)) {
-      if (active) await page.keyboard.up(active)
-      active = keys.get(t)
-      if (active) await page.keyboard.down(active)
+  if (scenario === 'movement') {
+    const keys = new Map([
+      [0, 'd'], [440, ''], [800, 'w'], [1160, 's'], [1660, 'w'], [2080, 's'], [2460, ''],
+    ])
+    let active
+    for (let t = 0; t <= 3000; t += 20) {
+      if (keys.has(t)) {
+        if (active) await page.keyboard.up(active)
+        active = keys.get(t)
+        if (active) await page.keyboard.down(active)
+      }
+      await page.clock.fastForward(20)
+      if (process.env.CAPTURE && [1160, 1360, 2080, 2680, 3000].includes(t)) {
+        await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
+      }
     }
-    await page.clock.fastForward(20)
-    if (process.env.CAPTURE && [1160, 1360, 2080, 2680, 3000].includes(t)) {
-      await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
-    }
+    assert.deepEqual(errors, [])
+    inspect(await page.evaluate(() => window.playerSamples))
+  } else {
+    await trackBlade(page)
+    assert.deepEqual(errors, [])
   }
-  assert.deepEqual(errors, [])
-  inspect(await page.evaluate(() => window.playerSamples))
 } finally {
   await browser?.close()
   await server.close()
+}
+
+async function trackBlade(page) {
+  const serving = scenario === 'serve'
+  const drive = scenario === 'late' ? 1796 : 2046
+  const keys = serving
+    ? new Map([[0, 'w'], [470, ''], [800, 'Space']])
+    : new Map([[0, 'Space'], [667, 'w'], [1125, ''], [1250, 'd'], [1667, ''], [drive, 'j']])
+  const frames = serving
+    ? [800, 940, 1080, 1130, 1160, 1195, 1230, 1300, 1450]
+    : [1796, 1830, 1860, 1890, 1920, 1950, 1980, 2000, 2025, 2045, 2065, 2085, 2105,
+      2140, 2180, 2220, 2260, 2300, 2360, 2420, 2480, 2540, 2600, 2660, 2720, 2780,
+      2840, 2900, 2960, 3020, 3080, 3140, 3200, 3260]
+  let active, ms = 0
+  for (const t of [...new Set([...keys.keys(), ...frames])].sort((a, b) => a - b)) {
+    const count = Math.ceil((t - ms) / 60)
+    const start = ms
+    for (let i = 1; i <= count; ++i) {
+      const next = start + Math.round((t - start) * i / count)
+      await page.clock.fastForward(next - ms)
+      ms = next
+    }
+    if (keys.has(t)) {
+      if (active) await page.keyboard.up(active)
+      const key = keys.get(t)
+      active = ''
+      if (key === 'Space' || key === 'j') await page.keyboard.press(key)
+      else if (key) {
+        active = key
+        await page.keyboard.down(key)
+      }
+    }
+    if (process.env.CAPTURE && [1080, 1160, 1195, 1860, 1980, 2045, 2105, 2140, 2180, 2300].includes(t))
+      await page.screenshot({ path: process.env.CAPTURE + t + '.png' })
+  }
+  const [all, contacts] = await page.evaluate(() => [window.playerSamples, window.contacts])
+  const samples = all.filter(f => f.tick >= (serving ? 110 : 400))
+  const serve = contacts.find(e => e.kind === 'serve')
+  const hit = contacts.find(e => e.kind === 'paddle' && e.side === 0)
+  const swing = contacts.find(e => e.kind === 'drive')
+  const grip = Math.max(...samples.map(f => f.grip))
+  const lowest = Math.min(...samples.map(f => f.blade[1]))
+  const inside = samples.reduce((sum, f) => sum + f.inside, 0)
+  const closest = Math.min(...samples.map(f => f.root[2]))
+  assert.ok(samples.length >= 10)
+  const { slip, pairs, high } = planted(samples)
+  console.log({
+    scenario, frames: samples.length, closest, lowest, inside, gripMm: grip * 1000,
+    plantedPairs: pairs, slipMm: slip * 1000, bothAbove10mm: high, contacts,
+  })
+  assert.ok(serve && hit && hit.tick - serve.tick === 95)
+  assert.ok(grip < .002 && closest < 1.7)
+  if (!serving) {
+    assert.ok(swing && Math.abs(swing.tick - (scenario === 'late' ? 432 : 492)) <= 1)
+    assert.ok(samples.length >= 30 && contacts.some(e => e.kind === 'point'))
+    assert.equal(inside, 0)
+    if (scenario === 'low') assert.ok(lowest < .84)
+  }
 }

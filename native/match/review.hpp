@@ -22,12 +22,18 @@ inline bool completed(const Replay& r) {
         return false;
     }
     for (auto marker : {r.serviceStrike, r.serverBounce, r.receiverBounce,
-                        r.lastStrike, r.lastBounce, r.lastNet}) {
+                        r.lastStrike, r.lastBounce, r.lastNet,
+                        r.firstReturnStrike, r.firstReturnBounce}) {
         if (marker && (*marker < r.begin || *marker > r.end)) return false;
     }
     if (r.serviceStrike && r.lastStrike < r.serviceStrike) return false;
     if (r.serverBounce && (!r.serviceStrike || r.serverBounce < r.serviceStrike)) return false;
     if (r.receiverBounce && (!r.serverBounce || r.receiverBounce < r.serverBounce)) return false;
+    if (r.firstReturnStrike && (r.firstReturnStrike < r.receiverBounce ||
+                                r.firstReturnStrike > r.lastStrike)) return false;
+    if (r.firstReturnBounce && (!r.firstReturnStrike || r.firstReturnBounce < r.firstReturnStrike ||
+                                r.firstReturnBounce > r.lastBounce)) return false;
+    if (r.firstReturnNet && (!r.firstReturnStrike || r.lastNet < r.firstReturnStrike)) return false;
     return true;
 }
 
@@ -60,6 +66,19 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
         } else if (e.kind != calls[i-first] || e.side != actor) return false;
     }
     return true;
+}
+
+// Match the scoreboard on the exact frame being reviewed. The stroke
+// which ends an attempt can already show the award and next server.
+inline bool rallyFrameMatches(const Replay& r, const Snapshot& state, const Events& events) {
+    if (state.tick == r.end) return rulingMatches(r, state, events);
+    const auto& score = r.before;
+    return state.tick >= r.begin && state.tick < r.end && state.phase == tt::Phase::rally &&
+           valid(score.server) && state.server == static_cast<int>(score.server) &&
+           state.score[0] == static_cast<int>(score.points.a) &&
+           state.score[1] == static_cast<int>(score.points.b) &&
+           state.games[0] == static_cast<int>(score.games.a) &&
+           state.games[1] == static_cast<int>(score.games.b);
 }
 
 // The engine owns the seekable frame range. This selector never generates

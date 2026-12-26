@@ -284,3 +284,51 @@ if (mode === 'probe' && new URLSearchParams(location.search).has('boards')) {
   const peak = Math.max(...pixels.filter((_, i) => i % 4 === channel))
   canvas.dataset.band = String(peak)
 }
+if (mode === 'deck') {
+  camera.position.set(0, 0.46, 4.35)
+  camera.lookAt(0, 0.27, 0)
+  camera.fov = 25
+  camera.updateProjectionMatrix()
+  const contacts = scene.getObjectByName('Contact shadows')!
+  const read = () => {
+    present()
+    return [-1, 1].map(sign => [0.84, 0.96, 1.08, 1.2, 1.32].map(x => {
+      const [r, g, b] = sample(sign * x, 0, 0.12)
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }))
+  }
+  contacts.visible = false
+  const clear = read()
+  contacts.visible = true
+  const cast = read()
+  canvas.dataset.deck = JSON.stringify(cast.map((edge, i) =>
+    edge.map((v, j) => Math.round((1 - v / clear[i][j]) * 100))))
+}
+if (mode === 'travel' || mode === 'skip') {
+  const floor = mode === 'skip'
+  const contactX = floor ? 1.2 : -0.4
+  const surface = floor ? 0 : top
+  camera.position.set(contactX + 1.5, surface + 0.64, 1)
+  camera.lookAt(contactX, surface + 0.11, 1)
+  camera.fov = 16
+  camera.updateProjectionMatrix()
+  const contacts = scene.getObjectByName('Contact shadows')!
+  const rows = Array.from({ length: 281 }, (_, i) => i - 140)
+  const read = () => {
+    present()
+    return rows.map(mm => sample(contactX, surface, 1 + mm / 1000)[1])
+  }
+  const data = [0, 0.04, 0.08, 0.12, 0.16].map(lift => {
+    ball.position.set(contactX, surface + TABLE.ballRadius + lift, 1)
+    Object.assign(state.ball.position, ball.position)
+    lighting.frame?.(state, 0, 0)
+    contacts.visible = false
+    const clear = read()
+    contacts.visible = true
+    const dip = read().map((v, i) => Math.max(0, clear[i] - v))
+    const total = dip.reduce((a, b) => a + b)
+    const mm = dip.reduce((a, b, i) => a + b * rows[i], 0) / total
+    return { lift, mm, peak: Math.max(...dip) }
+  })
+  canvas.dataset.travel = JSON.stringify(data)
+}

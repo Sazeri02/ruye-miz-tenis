@@ -26,7 +26,7 @@ with sync_playwright() as api:
     def select_last(label):
         press('Escape')
         page.get_by_role('button', name='Resume', exact=True).wait_for()
-        press('ArrowUp')
+        press('Shift+Tab')
         choose(label)
 
     select_last('Tournament')

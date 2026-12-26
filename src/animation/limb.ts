@@ -11,9 +11,14 @@ export class Limb {
   readonly #dir = new Vector3()
   readonly #lastPole = new Vector3()
   readonly #normal = new Vector3()
+  readonly #neutral = new Quaternion()
+  readonly #swing = new Quaternion()
+  readonly #previousAxis = new Vector3()
+  #oriented = false
 
   reset() {
     this.#lastPole.set(0, 0, 0)
+    this.#oriented = false
   }
 
   constructor(
@@ -63,9 +68,27 @@ export class Limb {
     prev.copy(pole)
     hinge.copy(start).addScaledVector(axis, along).addScaledVector(pole, height)
     end.copy(start).addScaledVector(axis, reach)
-    this.proximal.setFromUnitVectors(down, this.#dir.subVectors(hinge, start).normalize())
-    this.distal.setFromUnitVectors(down, this.#dir.subVectors(end, hinge).normalize())
+    this.#orient(this.proximal, this.#dir.subVectors(hinge, start).normalize(), dt)
+    this.#orient(this.distal, this.#dir.subVectors(end, hinge).normalize(), dt)
+    this.#oriented = true
     return end.distanceTo(target)
+  }
+
+  #orient(rotation: Quaternion, direction: Vector3, dt: number) {
+    const neutral = this.#neutral.setFromUnitVectors(down, direction)
+    if (!this.#oriented || dt < 0 || dt >= 0.2) {
+      rotation.copy(neutral)
+      return
+    }
+    // The shortest arc from down becomes ambiguous as the forearm
+    // points straight up. Carry the previous frame along the current
+    // segment, then relax only the roll around its axis.
+    const prior = this.#previousAxis.copy(down).applyQuaternion(rotation)
+    const swing = this.#swing.setFromUnitVectors(prior, direction)
+    rotation
+      .premultiply(swing)
+      .normalize()
+      .rotateTowards(neutral, 8 * dt)
   }
 }
 const down = new Vector3(0, -1, 0)

@@ -129,6 +129,7 @@ Vec closestHandle(Vec q, const GripShape& geometry) {
 struct Sample {
     double t, gap, rate;
     Vec closestPoint, normal;
+    double faceDot{};
 };
 
 // Correction to the straight tangent trajectory. The acceleration of a
@@ -147,16 +148,19 @@ struct Sweep {
     const Blade& blade;
     Basis axes;
     Vec offset, speed;
-    double accelerationBound, duration;
+    double accelerationBound, duration, rotationFactor;
     Arc arc;
     const GripShape* handle;
 
-    // A rotation around the supporting normal cannot accelerate its
-    // associated plane. In this case only projected flight curvature counts.
+    // The rotating support normal moves at |omega x n|, constant on
+    // the arc. Bound the projected acceleration at its initial direction
+    // plus the maximum change in direction and both rotation terms.
+    // A near-parallel axis still receives a tight bound after roundoff.
     double projectedBound(Vec n) const {
-        if (norm(cross(n,blade.omega))!=0) return accelerationBound;
         const double initial = 2*dot(n,arc.quadratic);
-        return std::max(std::abs(initial),std::abs(initial+6*duration*dot(n,arc.cubic)));
+        const double projected = std::max(std::abs(initial),
+            std::abs(initial+6*duration*dot(n,arc.cubic)));
+        return std::min(accelerationBound,projected+norm(cross(n,blade.omega))*rotationFactor);
     }
 
     Sample sample(double t) const {
@@ -192,7 +196,12 @@ struct Sweep {
                                                : Vec{0,0,q.z<0 ? -1.0 : 1.0};
         const Vec n = rotate(axes.world(localNormal),blade.omega,t);
         const Vec point = length > 1e-14 ? p : q+localNormal*(blade.halfDepth-std::abs(q.z));
-        return {t,length-radius,dot(n,speed+arc.velocity(t)-cross(blade.omega,d)),point,n};
+        // Store the local face projection before any world rotations.
+        // A pure face must not inherit even a small amount of rim friction.
+        const double faceDot = localNormal.x==0 && localNormal.y==0
+            ? (localNormal.z<0 ? -1.0 : 1.0) : localNormal.z;
+        return {t,length-radius,dot(n,speed+arc.velocity(t)-cross(blade.omega,d)),
+                point,n,faceDot};
     }
 
     // In blade coordinates a supporting plane at the midpoint bounds the
@@ -232,9 +241,12 @@ struct Sweep {
 // three columns include translational and rotational terms of both bodies.
 struct Recoil {
     Vec impulse, deltaVelocity, deltaOmega;
+    Vec tangential{};
+    double normalImpulse{};
+    bool limited{};
 };
 
-Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
+Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double vn,
                  double restitution, double friction, double grip) {
     const auto& b = path.blade;
     const double m = b.effectiveMass;
@@ -251,22 +263,33 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
         const Vec tangent = j-n*dot(j,n);
         return j*(1/mass+1/m)+tangent*(1.5/mass)+cross(spin(j),arm);
     };
+    const double normalLoad = -vn/dot(n,response(n));
+    const Vec compression = n*normalLoad;
+    const Vec bounce = compression*(1+restitution);
+    // With no traction the entire impulse is fixed by the normal
+    // constraint. The tangential solve cannot affect the result.
+    const double normalBounce = normalLoad*(1+restitution);
+    if (friction==0 || grip==0) {
+        const Vec remaining = rel+response(compression);
+        return {bounce,bounce*(-1/m),spin(bounce)*(-1),{},normalBounce,
+                grip>0 && norm(cross(n,remaining))>1e-12};
+    }
     const Vec x = response({1,0,0}), y = response({0,1,0}), z = response({0,0,1});
     const double det = dot(x,cross(y,z));
     const Vec stop = Vec{dot(rel,cross(y,z)),dot(rel,cross(z,x)),dot(rel,cross(x,y))}*(-1/det);
-    const Vec compression = n*(-dot(rel,n)/dot(n,response(n)));
 
     // stop and compression both remove the closing normal velocity. Their
     // difference adds tangential braking without altering normal restitution.
     // The correction is K-orthogonal to the normal impulse and minimizes
     // tangential energy at scale 1. Scales in [0,2] remain passive.
     const Vec brake = (stop-compression)*grip;
-    const Vec bounce = compression*(1+restitution);
     const double normalBrake = dot(n,brake);
     const double demand = norm(brake-n*normalBrake)-friction*normalBrake;
     const double cap = friction*dot(n,bounce);
-    const Vec j = bounce+brake*(demand>cap ? cap/demand : 1);
-    return {j,j*(-1/m),spin(j)*(-1)};
+    const double scale = demand>cap ? cap/demand : 1;
+    const Vec j = bounce+brake*scale;
+    return {j,j*(-1/m),spin(j)*(-1),(brake-n*normalBrake)*scale,
+            normalBounce+normalBrake*scale,demand>cap};
 }
 
 inline Contact resolve(const Sweep& path, Sample hit) {
@@ -278,15 +301,18 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const Vec point = blade.center + blade.velocity*hit.t + arm;
     const Vec surfaceV = blade.velocity + cross(blade.omega,arm);
     const Vec n = hit.normal, r = n*(-radius);
-    const Vec rel = ball.velocity + cross(ball.spin,r) - surfaceV;
-    const double vn = dot(rel,n);
-    const Vec slip = rel - n*vn;
+    // A spherical ball's spin contributes only to slip. Project center
+    // velocity before adding the much larger tangential velocity, so a
+    // shallow hit cannot lose normal precision to cancellation.
+    const Vec centerRel = ball.velocity - surfaceV;
+    const double vn = dot(centerRel,n);
+    const Vec rolling = cross(ball.spin,r);
+    const Vec slip = (centerRel - n*vn) + rolling;
     const double slipSpeed = norm(slip);
     // Weight by the squared projection of the contact normal on the
     // blade axis. This blends face and rim response continuously as the
     // ball rolls around the sharp geometric corner.
-    const Vec axis = rotate(path.axes.z,blade.omega,hit.t);
-    const double projection = std::clamp(dot(n,axis),-1.0,1.0);
+    const double projection = std::clamp(hit.faceDot,-1.0,1.0);
     const double weight = path.handle ? 0 : projection*projection;
     const Surface side = path.handle ? Surface::Handle : weight<0.5 ? Surface::Edge :
                          (projection<0 ? Surface::Back : Surface::Front);
@@ -308,21 +334,28 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const double grip = blend(transfer(blade.rim),transfer(rubber));
     Recoil response{};
     if (blade.effectiveMass>0) {
-        response = freeBlade(path,hit,arm,rel,e,mu,grip);
+        response = freeBlade(path,hit,arm,centerRel+rolling,vn,e,mu,grip);
     } else {
         // For a prescribed surface and thin shell I = 2mr²/3 the
         // tangential inverse mass is 2.5/m.
         const double jn = -(1+e)*mass*vn;
-        const double jt = std::min(mu*jn,grip*mass*slipSpeed/2.5);
-        response.impulse = n*jn-slip*(slipSpeed>0 ? jt/slipSpeed : 0);
+        const double demand = grip*mass*slipSpeed/2.5;
+        const double jt = std::min(mu*jn,demand);
+        response.normalImpulse = jn;
+        response.limited = demand>mu*jn;
+        response.tangential = slip*(slipSpeed>0 ? -jt/slipSpeed : 0);
+        response.impulse = n*jn+response.tangential;
     }
     const Vec impulse = response.impulse;
     BallState out = ball;
     out.position = point-r;
     out.velocity = out.velocity + impulse*(1/mass);
-    out.spin = out.spin + cross(r,impulse)*(1.5/(mass*radius*radius));
+    // The normal reaction goes through the center. Apply only the
+    // friction torque, preserving spin exactly when there is no traction.
+    out.spin = out.spin + cross(r,response.tangential)*(1.5/(mass*radius*radius));
     return {true,hit.t,side,point,n,surfaceV,impulse,out,weight,
-            response.deltaVelocity,response.deltaOmega};
+            response.deltaVelocity,response.deltaOmega,
+            response.normalImpulse,response.limited};
 }
 
 
@@ -365,7 +398,8 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc,handle};
+                     acceleration+omega*(2*speedBound+omega*distance),seconds,
+                     acceleration*seconds+2*speedBound+omega*distance,arc,handle};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
@@ -383,7 +417,7 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
             const double u = p.x/blade.halfWidth, v = p.y/blade.halfHeight;
             if (u*u+v*v<=1) {
                 p.z = side*blade.halfDepth;
-                return resolve(path,{time,0,-closing,p,z*side});
+                return resolve(path,{time,0,-closing,p,z*side,side});
             }
         }
     }
@@ -395,13 +429,58 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         // For rotation or curved flight, move to the peak of the supporting plane's lower
         // bound g(0) + g'(0)t - A t²/2. The gap has to be positive here
         // before we search for another closing contact.
-        if (sample.rate<=0 || path.accelerationBound<=0) return {};
-        start = sample.rate/path.accelerationBound;
-        if (start>=seconds || sample.gap+0.5*sample.rate*start<=1e-12)
-            return {};
+        if (path.accelerationBound<=0) return {};
+        // Rates in [-1e-8,0] already failed the closing test. In a
+        // posed frame a purely tangential brush can fall just below zero
+        // by roundoff. Keep testing for a subsequent separated interval.
+        start = std::max(0.0,sample.rate)/path.accelerationBound;
+        if (start>=seconds) return {};
+        if (sample.gap+0.5*sample.rate*start<=1e-12) {
+            // Even at zero normal speed we may lift off and return.
+            // Lower-bound the distance to the initial supporting plane by
+            // gap + rate*t + a*t² + b*t³ - c*t⁴. For fixed normal this is exact.
+            // For rotation use the Taylor remainder of R(-wt) * offset(t).
+            const Vec w = blade.omega;
+            double a = dot(sample.normal,arc.quadratic);
+            double b = dot(sample.normal,arc.cubic);
+            double c = 0;
+            if (norm(cross(sample.normal,w))!=0) {
+                const Vec d = cross(w,offset);
+                a += dot(sample.normal,cross(w,d*.5-speed));
+                b += dot(sample.normal,cross(w,cross(w,speed*.5-d*(1./6))-arc.quadratic));
+                c = omega*(24*norm(arc.cubic)+omega*(6*acceleration+
+                           omega*(4*speedBound+omega*distance)))/24;
+            }
+            if (!(a>0)) return {};
+            if (c>0) {
+                // Slow swings may have negligible third derivative. Keep
+                // the signed term and evaluate halfway to the positive
+                // root of a + b*t - c*t², avoiding cancellation.
+                const double root = std::sqrt(b*b+4*a*c);
+                start = b>0 ? (root+b)/(4*c) : a/(root-b);
+            } else {
+                if (b>=0) return {};
+                start = -2*a/(3*b);
+            }
+            if (!(start<seconds && sample.gap+start*(sample.rate+
+                  start*(a+start*(b-c*start)))>1e-12)) return {};
+        }
     }
-    if (path.search(start,seconds,32,sample))
+    if (path.search(start,seconds,32,sample)) {
+        // Penetration of 1e-13 m avoids impulses on tangent paths.
+        // At very low closing speeds it can bias the reported time.
+        // Only refine confirmed crossings, never manufacture a new one.
+        if (sample.rate > -.001) {
+            for (int i=0; i<3 && sample.gap < -1e-15; ++i) {
+                const double t = sample.t-sample.gap/sample.rate;
+                if (!(t>start && t<sample.t)) break;
+                const auto next = path.sample(t);
+                if (next.rate>=-1e-8 || std::abs(next.gap)>=-sample.gap) break;
+                sample = next;
+            }
+        }
         return resolve(path,sample);
+    }
     return {};
 }
 
@@ -475,6 +554,7 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
         }
     }
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
+                     std::isfinite(hit.normalImpulse) && hit.normalImpulse>=0 &&
                      finite(hit.deltaVelocity) && finite(hit.deltaOmega) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
     return hit;

@@ -596,3 +596,121 @@ practice mode and supply targets before players can access it through UI.
    markers through the camera planner. Native and Wasm produced identical
    output. Both standalone builds passed 2,183,605 checks. Next, automate
    the integrated officiating regressions as dependencies reach main.
+
+## Match integration regression coverage
+
+1. The standard test command only ran the standalone rule oracle.
+   rules.test.mjs now compiles the ball-feed and paddle-service fixtures
+   when those modules are present. All three cases passed via npm test
+   on GCC and Emscripten, including 700 feeds, no invalid trainee wins,
+   submillimetre placement checks and 242 mirrored serves. Next, make
+   keyboard scoring tests diagnose timing and missing point transitions
+   separately under software-rendered full-court load.
+
+2. Manual compilation meant a game could pass the standard command
+   without exercising any live officiating scenarios. The same npm test
+   path now detects the native engine, ball, paddle and CPU modules and
+   compiles the complete officiating fixture. Three tests passed on the
+   scoped branch, with the engine case skipped because those peers are
+   absent. All four passed in 33.56 seconds in the local integrated app
+   with GCC and Emscripten. This overlay used architecture 8815d75,
+   engine a7753ba, AI 32eb579, ball 5022c20, paddle d253b64,
+   biomechanics f7fce29, UI 8d1b9cd, QA ee58dff and controls 0aa1013.
+   Next, compare keyboard release timing and service transitions in the
+   same overlay with the original main-based overlay.
+
+3. A full desktop game sometimes exceeded the 20-second wall limit.
+   A diagnostic run on the prior integrated build reached 0–1 in
+   20,659 ms and 0–2 in 19,690 ms. Another run advanced over 1,920
+   ticks without a second award. The keyboard fixture now checks the
+   rendered canvas, departure from ready within 240 ticks, an award by
+   1,920 ticks and separate wall-clock deadlines. It logs release age
+   without changing inputs. On the step 2 integration, single Space
+   presses produced points in 580 and 584 ticks (20,636 and 15,003 ms).
+   Both releases arrived at 1 ms. The 960×540 Chromium captures showed
+   0–1 then 0–2, the Player 2 award and the service dot moving from
+   player 1 to player 2. This does not establish consistent timing on
+   other devices. Next, test the published Wasm decoder and career card
+   via the standard release-enabled test path.
+
+4. Native results alone could miss a decoder, career or HUD regression.
+   With QA_RELEASE=1, npm test now exercises the actual compiled module
+   and checks every completed line via the app decoder and career
+   scorecard against the native trace. The JSON summary on the step 2
+   build showed 16 matches, 60 games and 1,191 points with complete score
+   and service agreement. Four HUD maxima (seeds 2, 4, 6 and 11) still
+   counted an extra shot. This remains visible in the test log as a
+   separate consumer diagnostic. Next, run the same automatic comparisons
+   across verified replay clips and broadcast timing.
+
+5. The first automated broadcast pass failed with EAGAIN while
+   reading thousands of cut records via a child-process pipe. Both
+   consumers now await complete streams. The release decoder and camera
+   command passed together in 14.87 seconds. Camera verification
+   accepted 3,153 actual markers over 3,369 highlights, with zero
+   adjacent awards carried into the clips and 156 expired attempts.
+   Next, prevent missing game modules from yielding a misleading
+   success under explicit release verification.
+
+6. QA_RELEASE=1 previously skipped both release checks when run in a
+   calibration checkout. Explicit requests now identify missing engine
+   and AI modules. The negative control failed twice as expected with
+   both header names. The ordinary command on that checkout passed all
+   three available checks. The local integrated release passed 410 tests
+   with one unrelated skip, including the new match checks. Next, test
+   representative lateral and depth changes immediately before release
+   to detect position-dependent service faults.
+
+   ```sh
+   npm test -- native/match/tests/rules.test.mjs
+   npm run release
+   QA_RELEASE=1 npm test -- native/match/tests/rules.test.mjs
+   node native/match/tests/keyboard.mjs
+   ```
+
+   The first command runs the checks supported by the installed peers.
+   The last two need an integrated game with the native engine, opponent,
+   movement, ball, paddle, broadcast, app decoder and career modules.
+   Keyboard verification additionally uses UI, controls, and Chromium.
+
+7. A stationary service trace missed wide and deep setup failures.
+   service_motion.cpp reuses 63 real movement prefixes, then tests
+   lateral and depth aim, spin and power. The step 2 peers produced
+   1,966 playable serves including all 378 neutral controls, 216 missed
+   tosses without racket contact, 1,110 misses of the server's half
+   and 110 misses of the receiver's half. Eight faults touched the net.
+   Every fault awarded the receiver exactly one point. GCC and Wasm
+   agreed. These intentionally extreme movements are a stress test,
+   not an estimate of player success. Next, distinguish repeated
+   poses from new movement conditions in recorded replays.
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/service_motion.cpp native/*/src/*.cpp -o build/match/motion
+   build/match/motion
+   ```
+
+8. A score-only sweep could miss history that reused an earlier approach
+   pose. Keep the original movement prefix and branch only the subsequent
+   serve inputs. For all 1,436 decisions both builds reproduced the
+   ruling and restored the exact server X and Z and pre-launch phase.
+   All 1,220 struck faults yielded measured descending toss evidence.
+   All 216 missed tosses correctly yielded no strike review. Next,
+   evaluate service-footage availability at late return and replay-window
+   boundaries without reconstructing missing contact data.
+
+## Service and first return analysis on main a079f7d
+
+1. The report could count a serve win but could not tell an untouched ball from an accepted return strike which then failed. A preliminary live sweep found CPU strikes on all 288 short tap returns with zero successful landings. Added opening classifications and receiver-indexed counts to the read-only match report. Sanctions, lets and interrupted attempts cannot create missed returns. Both serving orders, through-net shots before and after the service landing, an interruption and a subsequent server win passed the match test entry and 2,183,735 checks each under GCC ASan/UBSan and Emscripten. Next, exercise those classifications directly against the engine.
+
+2. The preliminary test had no failure breakdown. Added `native/match/tests/returns.cpp`, a deterministic probe of the live engine with a single serve and no other player A input. Build with `c++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/returns.cpp native/*/src/*.cpp -o build/returns`. Native and Emscripten matched byte for byte. Across 54 input profiles and 32 even seeds, 733 returns landed, 995 failed and no opening was a service fault. The 288 short taps (ArrowDown, 0 ms, all aim and spin choices) produced 208 failures on the receiver's half without net contact and 80 with net contact. All 32 straight short taps without spin hit the receiver's own half. Neutral centre taps produced 19 correct returns in 32 trials. These rates diagnose the current opponent and physics. They are not scoring requirements. Next, inspect the return contact and verify the marker sequence from retained replay frames.
+
+3. A raw net event can follow a decisive bounce in the same tick. On seed 0 the neutral-spin short tap hit the CPU half 27 mm before the net at tick 382, followed by a net event. The ruling ended at the bounce. The previous “without net contact” count refers to live net contacts only. Added `failedReturnEvidence` with exact receiver strike and award reads, reporting ball velocity at the end of the strike tick and contact height above the table. Native/Wasm re-read 995 failed returns identically. 18 contained post-bounce net events, 15 in the short tap group. The 288 short taps averaged 87.7 ticks from bounce to strike, 154.2 mm contact height and +0.354 m/s vertical velocity. All truncated start/end windows were rejected. Next, reject unrelated frames with the correct tick but a different match context.
+
+4. Reproduced an invalid service review by returning the right release event at the right tick with one extra point on the scoreboard. The previous check accepted it. Both evidence paths now require the recorded games, points, server and rally phase, or the complete terminal award for a deciding stroke. The release and strike corruption tests passed through Vitest, including the live interruption and deuce fixture. All 995 failed-return reviews rejected another game's strike under native and Wasm. Next, verify the input assumptions through the actual control sampler, release and application decoder.
+
+5. The first keyboard-to-release differential run failed on seed 4, ArrowDown with Q at full power. A later paddle event at tick 432 had replaced the actual receive at 320 and its bounce at 394. Store the first return's accepted strike, first legal landing and live net flag independently of later contacts. After `npm run release`, pipe `build/returns --trace | node native/match/tests/returns.mjs`. All 1,728 real PlayerInput and commandFor profiles matched native inputs, markers and awards in the WebAssembly release. All 288 short taps won and all 288 involved CPU strikes. GCC sanitizers and Emscripten each passed 2,183,741 checks. Next, confirm score transitions and winner banners with physical keyboard events in the rendered game.
+
+6. The original Chromium check did not aim short or verify the actual announced winner. Added `node native/match/tests/keyboard.mjs --short` with held ArrowDown during both Space presses. Compare the delta of both scores, the winner announcement and the serving indicator. I inspected 960×540 captures on the release built with these changes. Player 1 won 1–0 and 2–0 after 440 and 444 elapsed ticks respectively, with service moving to Player 2. Baseline control runs with Space alone on 1869162 produced 0–1 and 0–2. In an isolated native comparison on this same match code, replacing only the opponent with 5e761b6 changed legal short returns from 0/288 to 288/288. Adding engine e78884f, ball 2ffe2fc, paddle e3cf237 and movement a4c6e34 gave 254/288. There were zero service faults in either comparison. These prospective combinations are local diagnostics, not claims about merged main. Next, automate the release comparison without locking in a particular opponent win rate.
+
+7. A standalone shell pipeline was easy to omit from release verification. Connected the three controls modules, actual release decoder and native receiving trace to `QA_RELEASE=1 npm test`. The targeted test passed in a 14.44-second Vitest run, checking 1,728 distinct cases and one award per attempt. No fixed AI success percentage is required. A separate 33-point browser run with architecture 8815d75, UI 8d1b9cd and controls 0aa1013 finished 0–3. The result dialog visibly showed Player 2 wins, games 0–3 and points 0–11. The last 0–10 was labelled Game point in this default exhibition because the host passes no bestOf. The final diagnostic's accessibility query for the background board failed once the modal opened. Next, compare the final dialog directly, and track the missing exhibition match-point label with the UI owner.

@@ -155,3 +155,41 @@ A compact/full alternation on character 72cdf5e moved the indexed beads an avera
 ## Cycle 10 · Single-bead onset
 
 Although the first sweat appeared gradually, each later drop arrived at its full radius. Checked adjacent ticks at 701, 819, 935, 1051 and 1335. The largest one-tick change was 15 levels. Only the newest instance now grows in place. Each tested transition peaked at one level, no samples crossed the three-level threshold and a repeated frame exactly reproduced the radius. Inspected the 6→7 bead frame. Thirteen tests, TypeScript and the court-lighting portrait probe passed in both motion modes. In a separate cycle 9 match trial the app maintained the rally through widths 960, 730, 814, 390 and 960 before the point cut at 1280. Next repeat release and browser validation on the new integrating main.
+
+# Ball readability and impacts · fourth review
+
+## Cycle 1 · Slow-motion onset
+
+With the live match-ball mesh, the overhead lighting module, tournament court and broadcast rig, a 2.399→2.401 m/s step in the contact view changed 43 samples at a peak of 36 red-channel levels. Smoothly fade the shutter over 1.5 mm of travel and 0.45 projected pixels. The step now changes zero samples. At 2.6 m/s the peak is three and at 9.6 m/s it stays at 52. Inspected the 640×360 contact view and checked sideline, wide, approach, contact and follow angles. Fourteen tests and TypeScript passed. Next remove exposure crossing through the tabletop immediately before and after a bounce.
+
+## Cycle 2 · Bounce approach and departure
+
+With a 0.5 mm gap and an 8 m/s vertical component, a symmetric shutter extrapolated through the tabletop. Bound the interval at the physical surface only for crossings within the table extents. An approaching ball now affects 22 lower-half samples instead of 68. An ascending ball affects 20 instead of 68. Both retain the upper fringe and no core samples darken. Checked incoming and outgoing shots in Chromium. Horizontal travel stayed at 140 changed samples. Fifteen tests and TypeScript passed. Next inspect nearly axial approaches and camera motion when the projection shrinks.
+
+## Cycle 3 · Axial motion
+
+In the tight contact camera, a 2 m/s lateral component crossed no brightness threshold by itself, yet adding an 8 m/s approach along the lens axis brightened 38 samples by up to 36 levels. Now base the onset on apparent transverse travel including perspective parallax. Reviewed the same court and camera in Chromium. Axial components of 0, +4, +8, −8 and +16 m/s all leave the centred 2 m/s lateral test unchanged. Moving the subject off axis still activates real parallax. Sixteen tests and TypeScript passed. Next check visibility through the physical net at the edge of contact.
+
+## Cycle 4 · Mesh and tape
+
+A net approach at 12 m/s with 0.5 mm clearance changed 57 samples on the net side of the ball. Restrict the shutter to the current side using the court dimensions and a rounded exclusion region at the top cord. Inspected approach and departure in the real court's contact camera. Both now change 6 samples on the net side and preserve all 71 on the opposite side, with no darkened core samples. Seventeen tests and TypeScript passed, including a 12–16–20 mm grazing geometry check and clear passes above and beyond the net. Next measure exposure consistency in the sideline shot at different drawing-buffer sizes.
+
+## Cycle 5 · Subpixel stability
+
+At 640×360 and 6 m/s in the sideline camera, moving the ball in 0.9 mm increments made the total absolute change in red values swing from 4 to 99 over sixteen positions. Filter narrow exposures with four rotated subpixel taps, sharing a single lighting evaluation. The range is now 21–39. Reviewed the wide and close camera renders. No bright samples were lost on sideline, wide, approach, contact or follow cuts. The added court sweep uses the production mesh, renderer, arena, lighting, materials and camera. Run `node tests/vfx/browser.mjs --court` after the WASM build. The sweep, both motion preferences, seventeen tests and TypeScript passed. Next check the visible edge of a rim bounce outside the tabletop rectangle.
+
+## Cycle 6 · Edge bounce
+
+The native solver projects onto a finite rectangle, so a shot 12 mm beyond a sideline can still bounce. The flat shutter cutoff missed that case. Intersect the short optical interval with cylindrical edges and spherical corners, excluding the underside. At a vertical speed of ±8 m/s, the inspected contact view at the white sideline now changes 21/17 lower samples on approach/departure, down from 66/64. The bright count stayed at 576/577. Eighteen tests and TypeScript passed, including mirrored side, end, corner and underside cases. Next compare HDR presentation with the direct camera across a cut.
+
+## Cycle 7 · HDR cuts
+
+The same contact shot peaked at 51 red levels on the canvas and 98 through HDR. Compensate for blending ahead of the display curve when a floating-point target is bound. A first trial reduced the wide peak to one level, so weight compensation by projected pixel footprint. In the new browser regression a direct → HDR → direct cycle measured 51 → 59 → 51 and a zero change in the central nine-pixel radius. With high lighting and HDR, inspected wide, contact and follow shots. Their peaks were 4, 46 and 31, compared with 4, 83 and 67 previously. Eighteen tests, TypeScript and the browser suite passed. A separate cycle 6 scratch build using native engine a7753ba and opponent 32eb579 reached a point at tick 577 after a Space serve. That run is separate from main’s calibration fixture. Next check post-side grazes and clear around-the-net passes.
+
+## Cycle 8 · Net extremities
+
+A drive at x = 0.927 m and 12 m/s beside a post brightened 70 samples on the post side. Use one finite-rectangle interval calculation for both the table and net. It now handles lateral and lower net edges, including corner contacts and the table underside exclusion. Inspected the approach and a clear pass. The post-side count fell to 7 while the opposite 72 remained. A clear drive at x = 0.936 m retained 70 and 72 respectively. Nineteen tests and TypeScript passed. Next check readability throughout the keyboard-served rally, including changes in render resolution.
+
+## Cycle 9 · Economy rendering
+
+In the keyboard-served WASM trial the live buffer fell from 640×360 to 512×288. Freezing the same 5.35 m/s sideline shot at the smaller size measured a shutter weight of 0.031 and zero changed samples. Use display height for the motion threshold during upscaling, limited to 1.6 times the buffer height. The 65–100% sweep now holds weight 0.694 and changes 1–5 samples. The economy tier changes four with a six-level peak. Inspected 65%, 85% and full renders. Twenty VFX tests and TypeScript passed including an extreme downscale cutoff. The cycle 8 release passed 401 tests with two skips, desktop/mobile entry and WebGL restoration at tick 288 followed by tick 400. Next check the same live rally from the portrait angle and repeat exact-head validation.

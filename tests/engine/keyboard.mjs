@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 
+// An optional short serve exercises the real controls, launch and CPU
+// reception. Run each spin in a fresh page to keep the starting ends fixed.
+const trim = process.argv.includes('--short-cut') ? -1 : process.argv.includes('--short-top') ? 1 : 0
+const key = trim < 0 ? 'KeyQ' : 'KeyE'
 const server = await preview({ preview: { host: '127.0.0.1', port: 4191 } })
 let browser
 try {
@@ -25,11 +29,14 @@ try {
         window.features = game._tt_engine_features()
         const step = game._tt_step
         game._tt_step = (...input) => {
+          if (input[7]) window.serveInput = input
           const ptr = step(...input)
           const i = ptr / 8, p = game.HEAPF64
           for (let j = 0; j < p[i+38]; ++j) {
             const e = i + 39 + 7*j
             window.events.push([p[e],p[e+1],p[e+2]])
+            if (p[e+1] === 0 && p[e+2] === 0) window.launchSpin ??= p[i+15]
+            if (p[e+1] === 1 && p[e+2] === 1) window.bounceDepth ??= -p[e+5]
           }
           return ptr
         }
@@ -40,7 +47,15 @@ try {
   await page.waitForSelector('canvas[data-tick]', { timeout: 15000 })
   assert.ok(await page.evaluate(() => window.features & 16))
   await page.waitForFunction(() => Number(document.querySelector('canvas').dataset.tick) >= 64)
+  if (trim) {
+    await page.keyboard.down('ArrowDown')
+    await page.keyboard.down(key)
+  }
   await page.keyboard.press('Space')
+  if (trim) {
+    await page.keyboard.up(key)
+    await page.keyboard.up('ArrowDown')
+  }
   await page.waitForFunction(() => window.events.some(e => e[1] === 5), undefined,
     { timeout: 30000 }).catch(async error => {
       console.error(await page.evaluate(() => ({
@@ -53,6 +68,19 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(events.slice(0, 2).map(e => e.slice(1)), [[4, 0], [0, 0]])
   assert.equal(events.filter(e => e[1] === 4).length, 1)
+  if (trim) {
+    const shot = await page.evaluate(() => ({
+      input: window.serveInput, spin: window.launchSpin, depth: window.bounceDepth
+    }))
+    console.log('Short service', shot)
+    assert.equal(shot.input[5], trim)
+    assert.ok(shot.input[3] > 0)
+    assert.ok(shot.spin*trim < 0)
+    assert.ok(shot.depth > 0 && shot.depth < .65)
+    const hit = events.findIndex(e => e[1] === 0 && e[2] === 1)
+    assert.ok(hit > 0, 'CPU did not reach the serve')
+    assert.deepEqual(events[hit+1].slice(1), [1,0], 'first return surface must be the near table')
+  }
   console.log('Space to point [tick, kind, side]', events)
 } finally {
   await browser?.close()

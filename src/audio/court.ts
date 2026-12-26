@@ -1,3 +1,5 @@
+import type { PerspectiveCamera } from 'three'
+import { CourtView } from './view'
 import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
@@ -10,21 +12,25 @@ export interface Sound {
   pan: number
   hard: boolean
   room?: number
+  trebleDb?: number
   hardness?: number
   edge?: number
   brush?: number
+  feet?: [number, number]
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
 
-// A near-end pair of courtside microphones, independent of camera cuts.
-// This keeps hard pans off centre court and distant hits audible in mono.
-export function location(p: Vec3) {
-  const distance = Math.hypot(p.x, p.y - 1, p.z - 4)
+// A near-end pair is the fallback until the first live camera frame.
+export function location(p: Vec3, view?: CourtView) {
+  const distance = Math.hypot(p.x - (view?.mic.x ?? 0), p.y - 1, p.z - (view?.mic.z ?? 4))
+  const fallback = clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86)
   return {
-    pan: clamp(p.x / (0.85 + 0.24 * distance), -0.86, 0.86),
+    pan: view?.pan(p, fallback) ?? fallback,
     // The diffuse hall return falls off more slowly than the direct path.
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
+    // A mild off-axis shelf keeps the nearest transients most present.
+    trebleDb: -0.68 * clamp(distance - 2, 0, 6),
     level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
   }
 }
@@ -47,7 +53,25 @@ export function edgeWeight(point: Vec3, player?: PlayerState) {
   return t * t * (3 - 2 * t)
 }
 
-export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined {
+// V1 reports outgoing speed on the blade. A reversal has greater
+// compression than a glancing stroke at the same exit speed. Use the
+// change along the rotated local Z axis, retaining some shell excitation.
+function bladeLoading(event: StudioEvent, before: Vec3, state: Snapshot) {
+  const q = state.players?.[event.side]?.rotation
+  const after = state.ball?.velocity
+  if (!q || !after) return event.speed
+  const exit = Math.hypot(after.x, after.y, after.z)
+  // The end-of-tick velocity may belong to a second collision.
+  if (Math.abs(exit - event.speed) > Math.max(0.3, 0.05 * event.speed)) return event.speed
+  const { x, y, z, w } = q
+  const k = 2 / (x * x + y * y + z * z + w * w)
+  const normal = (after.x - before.x) * k * (x * z + w * y)
+    + (after.y - before.y) * k * (y * z - w * x)
+    + (after.z - before.z) * (1 - k * (x * x + y * y))
+  return Number.isFinite(normal) ? Math.hypot(0.86 * normal, 0.28 * event.speed) : event.speed
+}
+
+export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): Sound | undefined {
   const { kind, position, tick } = event
   let speed = event.speed
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
@@ -57,23 +81,50 @@ export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined 
   if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
     speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
   }
-  const { pan, level, room } = location(position)
+  if (kind === 'net' && incoming) {
+    // The event point is the ball centre. Recover the normal of the
+    // closest mesh/tape surface, including the rounded effective edge.
+    const span = TABLE.width / 2 + TABLE.netHeight
+    const dx = position.x - clamp(position.x, -span, span)
+    const dy = position.y - clamp(position.y, TABLE.height, TABLE.height + TABLE.netHeight)
+    const dz = position.z
+    const distance = Math.hypot(dx, dy, dz)
+    const incomingSpeed = Math.hypot(incoming.x, incoming.y, incoming.z)
+    if (Math.abs(distance - TABLE.ballRadius) < 0.002 && Math.abs(incomingSpeed - speed) < 0.5) {
+      const approach = -(dx * incoming.x + dy * incoming.y + dz * incoming.z) / distance
+      if (approach > 0) speed = Math.min(speed, Math.hypot(approach, 0.14 * speed))
+    }
+  }
+  const { pan, level, room, trebleDb } = location(position, view)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
   const hardness = x * x * (3 - 2 * x)
-  const base = { tick, pan, room, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  const base = { tick, pan, room, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
     case 'table': return { ...base, cue: 'table', gain: gain * 0.76 }
     case 'floor': return { ...base, cue: 'floor', gain: gain * 0.5 }
-    case 'net': return { ...base, cue: 'net', gain: gain * 0.48 }
+    case 'net': {
+      // The solver reports the ball centre for both mesh and top tape.
+      // Crossfade across the top radius to avoid a binary timbre jump.
+      const top = TABLE.height + TABLE.netHeight
+      const t = clamp((position.y - top) / TABLE.ballRadius + 0.5, 0, 1)
+      const tape = t * t * (3 - 2 * t)
+      return { ...base, cue: 'net', hardness: tape, gain: gain * (0.48 + 0.13 * tape) }
+    }
     case 'let': return { ...base, cue: 'ui', gain: 0.14, pan: 0, rate: 0.86 }
   }
 }
 
 export class Court {
+  private readonly view = new CourtView()
+
+  listen(camera: PerspectiveCamera) {
+    this.view.follow(camera)
+  }
+
   private lastTick = -1
   private lastHit = -Infinity
   private lastReaction = -Infinity
@@ -111,7 +162,12 @@ export class Court {
       const rate = match ? 0.85 : game ? 0.92 : 1 - 0.04 * pressure
       this.rally = 0
       this.lastReaction = e.tick
-      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan: 0 }
+      // The first few spectators behind the winner react ahead of the
+      // rest of the room. Use the live angle before the reaction edit.
+      const root = state.players?.[e.side]?.position
+      const sector = root ? this.view.pan({ x: root.x, y: 1.1, z: root.z }, 0) : 0
+      const pan = clamp(0.57 * sector, -0.24, 0.24)
+      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan }
     }
     // Engine V1 emits serve on release from the open hand. Only the later
     // paddle collision excites the blade, even if the serve is a fault.
@@ -119,7 +175,9 @@ export class Court {
       this.rally = 0
       return
     }
-    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
+    const incoming = this.velocityTick >= 0 && this.velocityTick === e.tick - 1 ? this.incoming : undefined
+    const loaded = e.kind === 'paddle' && incoming ? { ...e, speed: bladeLoading(e, incoming, state) } : e
+    const sound = contact(loaded, incoming, this.view)
     // Only the first physical event can trust the previous tick's velocity.
     if (sound && e.kind !== 'let') {
       const spin = state.ball?.spin
@@ -183,10 +241,17 @@ export class Court {
       const p = state.players[side].position
       const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
       if (!landing) continue
-      const { speed, loaded } = landing
-      const { level, pan, room } = location({ x: p.x + landing.lateral, y: 0, z: p.z })
-      play({ cue: 'shoe', tick, room, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
-        gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
+      const { speed, loaded, slip } = landing
+      const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
+      const { level, pan, room, trebleDb } = location(foot, this.view)
+      // Keep one logical landing and one scheduling timestamp for a
+      // simultaneous plant. Both feet can still occupy different angles.
+      const feet: Sound['feet'] = landing.plant ? [
+        location({ ...foot, x: p.x - landing.halfWidth }, this.view).pan,
+        location({ ...foot, x: p.x + landing.halfWidth }, this.view).pan,
+      ] : undefined
+      play({ cue: 'shoe', tick, room, trebleDb, feet, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+        hardness: slip, gain: level * Math.min(0.176, speed * (0.03 + 0.013 * slip)) })
     }
   }
 }
