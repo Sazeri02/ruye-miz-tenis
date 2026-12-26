@@ -55,12 +55,48 @@ try {
         actual: tour.current.champion?.id, expected: fixture.ids[terminal.winner],
       })
     }
-    return { results, decisions, complete: tour.complete }
+    // A separate WASM engine controls the far opponent. A second native AI controls the near end.
+    const { createModule: createOpponent } = await import('/src/ai/index.ts')
+    const { default: init } = await import('/wasm/studio.mjs')
+    const { advanceToPlayer, nativeTable } = await import('/src/tournament/index.ts')
+    const cpu = createOpponent(ctx)
+    const wasm = await init()
+    const other = await loadEngine()
+    let ticks = 0
+    const resolve = nativeTable({
+      reset(seed, bestOf) {
+        if (bestOf !== 5) throw Error('Unsupported match length')
+        cpu.bind(wasm, seed ^ 12345, 'advanced', 0)
+        return other.reset(seed)
+      },
+      command: state => cpu.command(state),
+      step(command) { ticks++; return other.step(command) },
+    })
+    const snapshots = []
+    const run = async () => {
+      const draw = new Tour('p1', field(6), spec.startsAt, 5)
+      const step = await advanceToPlayer(draw.current, draw.playerId, resolve, {
+        onRecorded: () => snapshots.push(draw.save()),
+      })
+      if (step.kind !== 'play' || draw.current.results.length !== 2) throw Error('Incorrect player route')
+      return { opponent: step.appearance.opponent.id, saved: draw.save() }
+    }
+    const a = await run()
+    const b = await run()
+    if (a.saved !== b.saved || snapshots.some(save => Tour.load(save).save() !== save)) {
+      throw Error('Non-reproducible background table')
+    }
+    return {
+      results, decisions, complete: tour.complete, backgroundTicks: ticks,
+      checkpoints: snapshots.length, opponent: a.opponent,
+    }
   })
   console.log(JSON.stringify(report))
   assert.deepEqual(errors, [])
   assert.equal(report.complete, true)
   assert.equal(report.decisions, 3)
+  assert.equal(report.checkpoints, 4)
+  assert.ok(report.backgroundTicks > 0)
   for (const match of report.results) {
     assert.ok(match.games.length >= 3 && match.games.length <= 5)
     assert.equal(match.actual, match.expected)
