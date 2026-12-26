@@ -228,6 +228,10 @@ Even with zero extra draws, both smaller reaction shots still allocated a bead m
 
 A reset discarded the CPU projection even if the same geometry and pose returned. Weakly cache the twelve immutable sample matrices and vertex classification for each athlete, validating bind matrix, attribute identity and revision before reuse. GPU meshes still release. In a 24-preparation run, the first 900p shot read 40,581 indices. The following eleven and all twelve 1080p shots read zero indices. Repeated 1080p medians measured 0.2 ms. The 900p medians varied between 0.5 and 3.8 ms, so the tests check actual reads. All four captures matched. Twenty tests and TypeScript passed, including a zero-read rebind and a forced rescan after a 2 mm geometry edit. Next run the complete match, recovery and court suite on the combined work.
 
+## Cycle 9 · Updated neck weights
+
+The 956c56e character revision changed the face weights. The integrated front probe rendered zero layers. Of the fully head-bound vertices, 2,141 on the match mesh and 1,327 on compact now use the second slot. Sum all influences for the head before requiring 99.9% attachment. Both inspected close-ups recovered two layers and zero at reset. In the coated court probe 16 front and six oblique green samples increased by more than three levels, no samples dimmed and the rear view issued zero extra draws. TypeScript and 26 VFX tests passed, including match → compact → match with twelve attached sites throughout. The updated native review held 282 core pixels and added no contact fringe. Next run the complete release on the synchronized commit.
+
 # Replay continuity · sixth review
 
 Review measurements exercise the explicit VFX API. The main loop at a079f7d does not yet select a replay. Live play was checked separately on the preceding portrait work, with release passing 644 tests, seven skips, both entry sizes, recovery at tick 256 and resumption at tick 368. No review controls or UI are introduced here.

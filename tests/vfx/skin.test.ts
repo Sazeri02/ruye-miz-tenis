@@ -1,3 +1,4 @@
+import { createAthlete } from '../../src/characters';
 import { expect, it, vi } from 'vitest';
 import {
   Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Mesh, MeshPhysicalMaterial, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
@@ -207,4 +208,29 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   expect(skin.parent).toBe(actor);
   skin.skeleton.dispose();
   geometry.dispose();
+});
+
+it('tracks forehead vertices in secondary head slots on the production rig', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(20, 1.6, .01, 30);
+  camera.position.set(0, 1.665, .55);
+  camera.lookAt(0, 1.665, .065);
+  const actor = createAthlete(1, 'match');
+  scene.add(actor.root);
+  const { fx, state, position, render } = fixture(scene, camera, { height: 400 } as HTMLCanvasElement);
+  try {
+    for (let i = 1; i <= 12; ++i)
+      fx.event!({ kind: 'paddle', side: 1, position, speed: 16, tick: i * 240 }, state);
+    for (const detail of ['match', 'compact', 'match'] as const) {
+      actor.setDetail(detail);
+      render(3000);
+      const drops = scene.getObjectByName('vfx.skinSweat') as InstancedMesh;
+      expect(drops?.visible).toBe(true);
+      expect(drops.count).toBe(12);
+      expect(drops.parent).toBe(actor.bones.head);
+    }
+  } finally {
+    fx.dispose!();
+    actor.dispose();
+  }
 });

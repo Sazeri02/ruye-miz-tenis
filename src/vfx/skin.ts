@@ -49,7 +49,13 @@ function scanSkin(skin: SkinnedMesh, side: number, joint: number, bind: Matrix4)
   }
   const masks = new Uint8Array(position.count);
   for (let i = 0; i < position.count; i++) {
-    if (joints.getX(i) !== joint || weights.getX(i) < 0.999) continue;
+    // Skinning slots need not be sorted. The blended neck mesh stores
+    // fully head-bound forehead vertices in the second influence.
+    let attached = 0;
+    for (let k = 0; k < joints.itemSize; k++) {
+      if (joints.getComponent(i, k) === joint) attached += weights.getComponent(i, k);
+    }
+    if (!(attached >= 0.999)) continue;
     const y = a.fromBufferAttribute(position, i).applyMatrix4(bind).y;
     masks[i] = y < low ? 1 : y > high ? 2 : 3;
   }
