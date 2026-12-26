@@ -90,6 +90,14 @@ with sync_playwright() as pw:
     last = json.loads(out.get_attribute("data-last"))
     assert last["aimX"] == 0.88 and last["aimZ"] == -0.88 and last["spin"] == 0.82
     print("Polled simulated controller", last)
+    page.evaluate("document.querySelector('dialog').showModal()")
+    expect(page.get_by_label("Table tennis controls")).to_be_hidden()
+    page.evaluate("window.pad.buttons = [{pressed:true}]")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
+    page.get_by_role("button", name="Return").click()
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === -1")
+    expect(out).to_have_text("2 strokes")
+    expect(page.get_by_label("Table tennis controls")).to_be_visible()
     assert not errors, errors
     print("Keyboard, text entry, touch, serve and 320px layout passed.")
     browser.close()

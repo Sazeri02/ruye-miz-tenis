@@ -39,6 +39,8 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   let focused = doc.hasFocus();
   let playing = true;
   let enabled = true;
+  const modalSelector = 'dialog[open], [aria-modal="true"]';
+  let modal = doc.activeElement?.closest(modalSelector);
   let disposed = false;
   let lastTick = -1;
   function clear() {
@@ -48,12 +50,18 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     player.cancel();
   }
   function refresh() {
-    const next = !doc.hidden && focused && playing;
+    if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
+    const next = !doc.hidden && focused && playing && !modal;
     if (next === enabled) return;
     enabled = next;
     keyboard.setEnabled(enabled);
     host.hidden = !enabled;
     clear();
+  }
+  // The menu can continue polling the same controller, even with the simulation paused.
+  function trackModal() {
+    modal = doc.activeElement?.closest(modalSelector);
+    refresh();
   }
   function blur() { focused = false; refresh(); }
   function focus() { focused = true; refresh(); }
@@ -62,6 +70,8 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
+  doc.addEventListener('focusin', trackModal);
+  doc.addEventListener('close', trackModal, true);
 
   return {
     metrics: () => player.metrics(),
@@ -85,6 +95,8 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       win.removeEventListener('blur', blur);
       win.removeEventListener('focus', focus);
       doc.removeEventListener('visibilitychange', visibility);
+      doc.removeEventListener('focusin', trackModal);
+      doc.removeEventListener('close', trackModal, true);
       keyboard.dispose();
       pad.cancel();
       touch?.dispose();
