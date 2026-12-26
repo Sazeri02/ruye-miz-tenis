@@ -67,7 +67,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
   const summary = node('aside', '', 'tt-career-summary')
   summary.setAttribute('aria-label', 'Career result')
   summary.hidden = true
-  let pending: { id: string, rank: number } | undefined
+  let pending: { id: string, rank: number, points: number } | undefined
   function afterMatch() {
     const state = career.state
     if (!pending || career.active || !state) return
@@ -83,6 +83,11 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
       if (result.card) summary.append(node('span', result.card.map(pair => pair.join('–')).join('  ·  ')))
       const reward = result.points ? result.points + ' event points' : 'Advanced to ' + nextMatch(state)?.round
       summary.append(node('span', reward + '  ·  ' + rank))
+      const change = rankingPoints(state) - pending.points
+      if (result.points && change !== result.points) {
+        const net = change > 0 ? '+' + change : String(change)
+        summary.append(node('span', 'Ranking points ' + net + ' after ' + (result.points - change) + ' expired'))
+      }
     } else {
       summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
     }
@@ -261,7 +266,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
       const launch = button('Play match', () => {
         const fixture = career.beginMatch()
-        pending = { id: fixture.id, rank: state.rank }
+        pending = { id: fixture.id, rank: state.rank, points: rankingPoints(state) }
         desk.close()
       }, 'primary')
       section.append(launch)

@@ -121,3 +121,5 @@
   .tt-career .session-editor .hint { margin-top:8px }
   .tt-career .session-editor .actions { margin-top:14px }
 }
+.tt-career .rank-preview .goal { color:#c3f75a;font-weight:650;font-size:17px;margin-top:10px }
+.tt-career .rank-preview td.drop { color:#ffb171 }

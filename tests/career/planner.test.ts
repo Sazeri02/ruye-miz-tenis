@@ -108,3 +108,21 @@ it('attributes projected losses to fatigue and stale form for every available se
     }
   }
 })
+
+it('shows a positive event award and a net loss when defending a title', () => {
+  let state = initial()
+  for (let i = 0; i < 8; i++) state = stop(state, 3)
+  const [quarter, semi, final, champion] = rankingForecast(state)
+  expect(quarter).toMatchObject({ award: 10, net: -70, total: 890, rank: 2, movement: -1 })
+  expect(semi).toMatchObject({ award: 20, net: -60, total: 900, rank: 1, movement: 0 })
+  expect(final).toMatchObject({ award: 40, net: -40, total: 920, rank: 1, movement: 0 })
+  expect(champion).toMatchObject({ award: 80, net: 0, total: 960, rank: 1, movement: 0 })
+  for (let week = 0; week < 16; week++) {
+    for (const [wins, forecast] of rankingForecast(state).entries()) {
+      const end = stop(state, wins)
+      expect(forecast.net).toBe(rankingPoints(end) - rankingPoints(state))
+      expect(forecast.movement).toBe(state.rank - end.rank)
+    }
+    state = stop(state, week % 4)
+  }
+})

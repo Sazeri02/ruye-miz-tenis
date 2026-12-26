@@ -46,6 +46,7 @@ export function rankingForecast(state: Career) {
   return finishes.slice(state.round).map((finish, offset) => {
     const award = finishPoints(stop.points, state.round + offset)
     const total = retained + award
-    return { finish, expiring, award, total, rank: rankFor(total) }
+    const rank = rankFor(total)
+    return { finish, expiring, award, net: award - expiring, total, rank, movement: state.rank - rank }
   })
 }

@@ -17,7 +17,8 @@ export function rankPreview(state: Career) {
   const table = node('table')
   table.setAttribute('aria-label', 'Projected standings by event finish')
   const heading = table.createTHead().insertRow()
-  for (const text of ['Finish', 'Award', 'Total', 'Rank']) {
+  const headings = expiring ? ['Finish', 'Award', 'Net', 'Total', 'Rank'] : ['Finish', 'Award', 'Total', 'Rank']
+  for (const text of headings) {
     const th = node('th', text)
     th.scope = 'col'
     heading.append(th)
@@ -27,12 +28,24 @@ export function rankPreview(state: Career) {
     const tr = body.insertRow()
     const title = node('th', f.finish)
     title.scope = 'row'
-    tr.append(title, node('td', '+' + f.award), node('td', String(f.total)), node('td', String(f.rank)))
+    tr.append(title, node('td', '+' + f.award))
+    if (expiring) tr.append(node('td', (f.net > 0 ? '+' : '') + f.net, f.net < 0 ? 'drop' : ''))
+    tr.append(node('td', String(f.total)), node('td', String(f.rank), f.movement < 0 ? 'drop' : ''))
   }
+  const previous = state.seasons.at(-1)?.finishes[state.week - 1]
   const detail = expiring
-    ? expiring + ' points from last season expire after this event.'
+    ? expiring + ' points expire after this event.'
     : 'Your eight latest events count toward your rank.'
-  preview.append(node('p', rankingPoints(state) + ' points now. ' + detail, 'hint'), table)
+  preview.append(node('p', rankingPoints(state) + ' points now. ' + detail, 'hint'))
+  if (previous) {
+    const finish = previous.won ? 'Champion' : previous.round
+    const defend = rows.find(row => row.movement >= 0)
+    const goal = !defend ? 'Rank will drop' : defend === rows[0]
+      ? 'Rank secured' : defend.finish === 'Champion' ? 'Win to hold rank' : 'Reach the ' + defend.finish.toLowerCase() + ' to hold rank'
+    preview.append(node('p', 'Last season · ' + finish + ' · ' + previous.opponent, 'hint'),
+      node('strong', goal, 'goal'))
+  }
+  preview.append(table)
   host.append(toggle, preview)
   return host
 }

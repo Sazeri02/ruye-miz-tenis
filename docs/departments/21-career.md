@@ -157,3 +157,9 @@ The production build and 34 career tests passed after correcting the energy path
 Reproduced directional focus getting stuck on Next drill for session 2. The arrow handler still considered a hidden Swap button. Filtered hidden ancestors, focused the first enabled control, and made Escape return without spending sessions. An early sticky footer obscured the fatigue warning at 360×640. Removed it and condensed the editor heading for shorter displays.
 
 The updated production keyboard test passed cancel via Escape and via button, swap, commit and reload. A browser hit test confirmed the fatigue warning receives input at its center and the rendered 360×640 arena showed all four rows plus both buttons. Synthetic controller navigation reached Cancel with Swap hidden, preserved both sessions and completed setup through launch. Next, verify rolling year-on-year ranking scenarios and make points at risk easy to see.
+
+### Planning pass 5
+
+A positive event award previously concealed an overall ranking loss when old points expired. Forecasts now include net points and rank movement. Returning players see the previous finish, opponent and minimum round needed to protect their rank. The post-match summary distinguishes the award from the change in the rolling total.
+
+The full production build and 159 tests passed with one skip. An additional 64 reachable results across two seasons agreed with the forecasted net points and rank movements. In Chromium, restoring a synthetic season of eight titles into the visible file picker gave 960 points. A quarterfinal exit yielded +10, net −70, total 890 and rank 2. Reaching the semifinal retained rank 1. All five columns fit at 360×640. This tests aging using a synthetic history, with no claim of winning those fixtures through live play. Next, exercise the complete strategy and scoring path against the latest gameplay modules and handle low-energy plans that restrict the second drill.
