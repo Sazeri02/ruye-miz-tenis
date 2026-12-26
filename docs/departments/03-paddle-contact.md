@@ -553,3 +553,37 @@ same run to 0.439 ms. A fixture now includes ±100 nm offsets. All
 24 cases passed on both targets, as did the sanitizer suite. Serve 161
 led to point 685. Next, check narrow gaps between the net and a moving
 blade during a short counter.
+
+## Opposing surface support
+
+A moving paddle can press the ball into a stationary net. In an isolated
+integration test with the same engine and opponent as the counter cases,
+242 of 28,800 poses exhausted the engine's 16-event budget. The events
+alternated between blade and net. The initial ball center was 20.1 mm
+from the net, speeds ranged from 0.5 to 40 m/s, and the remaining space
+after accounting for a 40 mm ball was 0.25–6 mm before rotation. These are
+synthetic stress cases. No rate of occurrence in normal play is inferred.
+
+An opt-in `paddle::Support` helper is available in `paddle/support.hpp`.
+The engine still owns event ordering and must adopt this explicitly.
+Create one helper per residual-time loop, outside its pass loop.
+
+1. After committing a surface prefix, pass the last accepted ball center
+   and outward surface normal to `support.observe(centre,normal)`.
+2. During selection, skip a candidate if `support.sustained(side,hit)`.
+3. Following `paddle::apply`, call `support.settle(side,hit,ball)`.
+   This applies a passive support reaction after the blade impulse.
+   Preserve the actual blade event and integrate the remaining time.
+
+The helper does not infer net geometry, change match rules, or impose a
+time cooldown. It approximates compression with a positional tolerance.
+The standalone pinch fixture compares the two paths with the ball solver.
+The isolated engine build with the same call sequence also passed 2,400
+native and Wasm frames, 24 events and three points in every support cycle.
+
+### Support cycle 1 · Initial overlap
+
+Apply a passive opposing normal reaction when a closing paddle would
+place the ball inside the previous support. Treat continuing pressure
+as sustained contact. Limit failures fell from 242 to 213 on both
+targets. Browser serve 177 led to point 701. Next, check submicron gaps.
