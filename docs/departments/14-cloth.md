@@ -78,7 +78,7 @@ bind matrix, with the hip centre on the local Y axis. This is a bind-space
 approximation. It cannot guarantee clearance during arbitrary blends or
 leg crossings. Dispose cloth before the character resources. Simulation
 uses a 120 Hz timestep for close and medium garments, 60 Hz for distant
-garments. Work is capped at 1/30 s per render. Only close-ups on screens
+garments. Work is capped at 1/15 s per render. Only close-ups on screens
 at least 768 CSS pixels wide use two projection passes. The CPU figures above are fixture
 observations, not portable frame budgets. No external assets were used.
 
@@ -567,6 +567,21 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     The probe renders selected views without the arena, so these are
     CPU measurements only. The sleeve cap still has a pronounced join.
     Next, check recovery when the renderer misses the 30 Hz budget.
+
+### Full-load timing
+
+49. The app advances up to 16 ticks at 240 Hz. Cloth integrated only
+    half that time and discarded partial samples near its old cap.
+    Preserve the phase and cover all 16 ticks with at most eight close
+    or four distant steps. Two compact-jersey plant tests started at
+    2.03 and 2.89 mm RMS error against a 120 Hz reference. Both now
+    fall below 1.6 mm. In Chromium the match jersey at 15 Hz fell
+    from 2.032 to 0.792 mm full and 2.611 to 0.966 mm distant across
+    18 samples. The three 15 Hz engine views showed intact hems and
+    piping, with a strong shoulder join. All 276,480 garment face
+    comparisons passed. Build and 57 tests passed. During concurrent
+    software rendering median two-athlete CPU time was 12.7 ms over
+    34 updates after warmup. Next, eliminate redundant solver work.
 
 ### Compatibility with the deltoid and connected head
 

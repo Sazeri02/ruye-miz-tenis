@@ -114,7 +114,10 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
     // Integrate the acceleration over each solver interval. A 240 Hz
     // display can otherwise lose half the impulses before a 120 Hz tick.
     const passes = quality === 'full' ? 2 : 1
-    let available = Math.min(dt, 4*STEP - remainder)
+    // The app can advance sixteen 240 Hz ticks in one frame. Preserve
+    // the existing fractional step even on a frame at that ceiling.
+    // This bounds the work at eight 120 Hz or four 60 Hz steps.
+    let available = Math.min(dt, 8*STEP)
     let steps = 0
     while (available > 1e-10) {
       const slice = Math.min(stepSize - remainder, available)
