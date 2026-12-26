@@ -103,7 +103,11 @@ export class PlayerRig {
       0.38 * wide * wide * (3 - 2 * wide),
       0.33 * forward * forward * (3 - 2 * forward),
     )
-    const bend = Math.max(0, Math.min(0.34 + allowance, shoulder.angleTo(reach) - allowable))
+    // Close to the pelvis the shortest arc can flip as a low handle
+    // crosses the spine axis. Unload through the knees and scapula there.
+    const radius = Math.max(0, Math.min(1, (b - 0.115) / 0.24))
+    const hinge = radius * radius * (3 - 2 * radius)
+    const bend = Math.max(0, Math.min((0.34 + allowance) * hinge, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)

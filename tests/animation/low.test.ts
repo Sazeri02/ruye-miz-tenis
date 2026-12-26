@@ -127,3 +127,29 @@ it('rotates the shoulder around a planted stance on a wide cross-body chop', () 
     }
   }
 })
+
+it('avoids flipping the trunk as a low grip passes just behind the hip axis', () => {
+  // Rounded grip positions relative to the root on steps 410–414 of a
+  // seed-34 chop. The paddle path itself remains engine-owned.
+  const path = [
+    [66, 617, 71],
+    [53, 590, 89],
+    [42, 558, 102],
+    [37, 529, 104],
+    [37, 516, 100],
+  ]
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  const player = state.players[0]
+  const prior = new Quaternion(),
+    chest = new Quaternion()
+  animation.cue(0, 'chop', 422, 404)
+  for (const [i, [x, y, z]] of path.entries()) {
+    player.paddle = { x: x / 1000, y: y / 1000 + 0.13, z: player.position.z + z / 1000 }
+    frame(410 + i)
+    rig.chest.getWorldQuaternion(chest)
+    if (i > 0) expect(prior.angleTo(chest)).toBeLessThan(0.08)
+    prior.copy(chest)
+    expect(rig.gripError).toBeLessThan(1e-6)
+  }
+})
