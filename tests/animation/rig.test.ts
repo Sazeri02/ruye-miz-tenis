@@ -400,3 +400,29 @@ it.each([0, 1] as const)(
     )
   },
 )
+
+it.each(['x', 'z'] as const)('keeps elbow continuity across the bend pole along %s', (axis) => {
+  const arm = new Limb(0.297, 0.342),
+    root = new Vector3(),
+    pole = new Vector3(0.63, -1, 0.48)
+  const target = new Vector3(),
+    previous = new Vector3()
+  let peak = 0,
+    residual = 0
+  for (let i = -50; i <= 50; i++) {
+    target.copy(pole).normalize().multiplyScalar(0.4)
+    target[axis] += 0.001 * i
+    residual = Math.max(residual, arm.solve(root, target, pole, 1 / HZ))
+    if (i > -50) peak = Math.max(peak, arm.hinge.distanceTo(previous))
+    previous.copy(arm.hinge)
+    arm.solve(root, target, pole, 0)
+    expect(arm.hinge.distanceTo(previous)).toBeLessThan(1e-9)
+  }
+  expect(peak).toBeLessThan(0.02)
+  expect(residual).toBeLessThan(1e-9)
+  arm.reset()
+  arm.solve(root, target, pole, 0)
+  const fresh = new Limb(0.297, 0.342)
+  fresh.solve(root, target, pole, 0)
+  expect(arm.hinge.distanceTo(fresh.hinge)).toBeLessThan(1e-9)
+})

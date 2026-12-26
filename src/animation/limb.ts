@@ -9,6 +9,12 @@ export class Limb {
   readonly #axis = new Vector3()
   readonly #pole = new Vector3()
   readonly #dir = new Vector3()
+  readonly #lastPole = new Vector3()
+  readonly #normal = new Vector3()
+
+  reset() {
+    this.#lastPole.set(0, 0, 0)
+  }
 
   constructor(
     readonly upper: number,
@@ -20,7 +26,7 @@ export class Limb {
   }
 
   /** Analytic two-bone IK. Bend is a direction, not a point. Returns unreachable distance in metres. */
-  solve(start: Vector3, target: Vector3, bend: Vector3): number {
+  solve(start: Vector3, target: Vector3, bend: Vector3, dt = 1 / 240): number {
     const { upper: a, lower: b, hinge, end } = this
     const axis = this.#axis.subVectors(target, start)
     const distance = axis.length()
@@ -33,12 +39,29 @@ export class Limb {
     const along = (a * a - b * b + reach * reach) / (2 * reach)
     const height = Math.sqrt(Math.max(0, a * a - along * along))
     const pole = this.#pole.copy(bend).addScaledVector(axis, -bend.dot(axis))
+    const prev = this.#lastPole
+    prev.addScaledVector(axis, -prev.dot(axis))
+    // Project the previous bend onto the current hinge circle. At the pole
+    // the preferred bend has no unique projection, so keep its last bearing.
     if (pole.lengthSq() < 1e-10) {
-      if (Math.abs(axis.x) < 0.8) pole.set(1, 0, 0)
-      else pole.set(0, 1, 0)
-      pole.addScaledVector(axis, -pole.dot(axis))
+      if (prev.lengthSq() > 1e-10) pole.copy(prev)
+      else {
+        if (Math.abs(axis.x) < 0.8) pole.set(1, 0, 0)
+        else pole.set(0, 1, 0)
+        pole.addScaledVector(axis, -pole.dot(axis))
+      }
     }
-    hinge.copy(start).addScaledVector(axis, along).addScaledVector(pole.normalize(), height)
+    pole.normalize()
+    if (prev.lengthSq() > 1e-10 && dt >= 0 && dt < 0.2) {
+      prev.normalize()
+      const cos = prev.dot(pole)
+      const sin = this.#normal.crossVectors(prev, pole).dot(axis)
+      const angle = Math.atan2(Math.abs(sin) < 1e-10 ? 0 : sin, cos)
+      const travel = dt * 15
+      if (Math.abs(angle) > travel) pole.copy(prev).applyAxisAngle(axis, Math.sign(angle) * travel)
+    }
+    prev.copy(pole)
+    hinge.copy(start).addScaledVector(axis, along).addScaledVector(pole, height)
     end.copy(start).addScaledVector(axis, reach)
     this.proximal.setFromUnitVectors(down, this.#dir.subVectors(hinge, start).normalize())
     this.distal.setFromUnitVectors(down, this.#dir.subVectors(end, hinge).normalize())

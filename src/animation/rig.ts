@@ -48,6 +48,7 @@ export class PlayerRig {
   gripError = 0
   #rest = 0
   #restUntil = Infinity
+  #limbDt = 0
   #lastPose = -Infinity
   #presentation = 0
   readonly #look = new Quaternion()
@@ -149,7 +150,7 @@ export class PlayerRig {
   ) {
     const { top, middle, end, solve, start } = limb
     start.copy(top.position).applyQuaternion(orientation).add(parent)
-    const residual = solve.solve(start, this.#target, this.#pole)
+    const residual = solve.solve(start, this.#target, this.#pole, this.#limbDt)
     top.quaternion.copy(orientation).invert().multiply(solve.proximal)
     middle.quaternion.copy(solve.proximal).invert().multiply(solve.distal)
     end.quaternion.copy(solve.distal).invert().multiply(endRotation)
@@ -157,6 +158,7 @@ export class PlayerRig {
   }
 
   reset() {
+    for (const limb of [this.leftArm, this.rightArm, this.leftLeg, this.rightLeg]) limb.solve.reset()
     this.motion.reset()
     this.feet.reset()
     this.#nextService = Infinity
@@ -190,6 +192,7 @@ export class PlayerRig {
     const dt = t - this.#lastPose
     const seek = dt < 0 || dt > 0.25
     this.#lastPose = t
+    this.#limbDt = seek ? Infinity : dt
     // A reviewed 25 Hz exchange shows players relaxing about 0.24–0.36 s
     // after the final visible stroke. Use a reversible 0.28 s posture blend.
     const resting =
@@ -256,7 +259,10 @@ export class PlayerRig {
     this.head.quaternion.copy(this.#nod)
 
     target.copy(this.gripTarget)
-    this.#pole.set(0.63, -1, 0.48 + action.elevation)
+    // If the wrist drops behind the shoulder, bias the elbow outward.
+    // Keep the usual pole on strokes reaching forward over the table.
+    const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
+    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
     const clear = across * across * (3 - 2 * across)

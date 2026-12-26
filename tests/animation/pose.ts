@@ -26,6 +26,7 @@ const query = new URLSearchParams(location.search)
 const useWasm = query.has('wasm')
 const reversal = query.has('move')
 const series = query.has('series')
+const pole = query.has('pole')
 const bridge = Object.values(
   import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
 )[0]
@@ -118,7 +119,20 @@ function draw() {
   const f = Number(tick.value)
   const action = stroke.value as Stroke
   for (const player of animation.rigs) player.reset()
-  if (engine) {
+  if (pole) {
+    ball.visible = false
+    stroke.disabled = travel.disabled = true
+    const p = state.players[0]
+    state.ball.velocity.z = 0
+    p.rotation = { x: 0, y: 1, z: 0, w: 0 }
+    for (let i = 0; i <= f; i++) {
+      const k = 0.4 / Math.hypot(0.63, 1, 0.48)
+      p.paddle.x = 0.192 + 0.63 * k + (Math.min(100, i) - 50) * 0.001
+      p.paddle.y = 0.815 + 0.004 * Math.sin((i / 240) * 4.8) + 0.22 + 0.3 * Math.cos(0.34) - k + 0.13
+      p.paddle.z = 2 + 0.055 - 0.3 * Math.sin(0.34) + 0.48 * k
+      frame(i)
+    }
+  } else if (engine) {
     Object.assign(state, engine.reset(0))
     const command = {
       moveX: 0,
