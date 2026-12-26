@@ -466,3 +466,15 @@ when the estimated rise and speed leave enough room to retreat up to
 rose to 1,213 including 277 negative-trim. Short and neutral were 1,393
 and 1,427. A held deep KeyQ browser serve still sent the reply long
 after contact at 526. Next, absorb more of the incoming pace.
+
+### 5. Absorbing the pace
+
+At a long interception reduce power and vary the block's brush using the
+per-stroke draw. Deep returns reached 1,420 including 472/480 negative
+trim. Short and neutral held at 1,393 and 1,427. The three-keyboard-case
+release fixture recorded strike → landing ticks 436 → 512, 407 → 480
+and 434 → 574. Release entry checks also covered pause and reset.
+Against advanced, club/advanced/elite won 28/42/84 of 96 matches each
+across 22,192 total points. In a separate 20-match advanced mirror test
+1,625 points included just 12 with six or more contacts. 80.2% had a
+net touch, which includes playable deflections. Next, inspect low counters.

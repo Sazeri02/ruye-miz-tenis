@@ -60,9 +60,9 @@ int main() {
         std::printf("Serve Z %.2f: %d feeds, %d strikes, %d returns (%d/%d/%d by spin), %d net touches, mean intercept error %.3f m\n",
                     depth, result.served, result.contacted, result.landed,
                     bySpin[0],bySpin[1],bySpin[2],result.nets,result.miss/result.contacted);
-        if (depth > 0) for (int n : bySpin) assert(n >= 380);
+        for (int n : bySpin) assert(n >= 380);
         assert(result.served == 1440 && result.contacted >= 1400);
         assert(result.miss/result.contacted < .07);
-        assert(result.landed >= (depth > 0 ? 1300 : depth == 0 ? 1250 : 1100));
+        assert(result.landed >= (depth == 0 ? 1250 : 1300));
     }
 }

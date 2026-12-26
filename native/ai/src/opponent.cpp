@@ -123,7 +123,13 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
+    if (flight.receiving() && hit.ball.z > 1.625f) {
+        // Let a long serve supply the pace. Vary the block with the
+        // per-stroke decision, without looking at the server's command.
+        shot = Stroke::block;
+        output.power = .22f + .09f * choice;
+        output.spin = .52f + .12f * choice;
+    } else if (flight.receiving() && hit.ball.z < 1.51f && hit.rise < .35f) {
         // Open the face to lift a falling serve. The shared action
         // couples blade pitch and brush direction through spin.
         shot = Stroke::push;
