@@ -355,3 +355,20 @@ probe found no under-table intrusion at 17 samples per ray. The combined
 engine and AI build passed keyboard side travel, 7,200 release ticks and
 seeks, and 2,400 parity frames with zero peak error. Next, check that
 checkpoints preserve intermediate support and stroke states during live play.
+
+### 10 · Align weight commitment with rapid returns
+
+At a62e4cf the engine accepted five swing edges starting at tick 105 and
+spaced 33 ticks apart. Only two restarted movement loading. Track service
+recovery separately and accept the next return as soon as its blade action
+can begin. The new integration probe restored all 640 checkpoints before
+advancing each tick and compared both athletes' movement, roots and paddle
+centres. All five accepted swings now relatch, including the first tick
+after service. The probe covered 16 airborne and 47 plant ticks.
+
+Run `ENGINE=1 native/biomech/tests/run.sh` with all five native systems
+present. The temporary integration build used core 017e181e and AI d25878e
+on cf14115. Native and WASM movement tests passed. Chromium D/W/A/S, 7,200
+live and replay samples and 2,400 parity frames (24 events, 3 points, zero
+peak difference) passed. Next, measure approaches to a moving intercept
+when the player must reverse through a side lane.

@@ -402,6 +402,24 @@ void longitudinalLoad() {
   }
 }
 
+void rapidReturns() {
+  for (const bool service : {false, true}) {
+    Motion m{};
+    auto p = athlete();
+    for (int i = 0; i < 240; ++i) {
+      InputCommand shot{};
+      shot.serve = service && i == 0;
+      shot.swing = !shot.serve; // stress every possible boundary
+      shot.power = i % 2;
+      step(m, p, 0, shot);
+      const int elapsed = i - (service ? 104 : 0);
+      assert(m.service == (elapsed < 0));
+      assert(m.strokeTicks == (elapsed < 0 ? 133 - i : 55 - elapsed % 33));
+      if (elapsed >= 0) assert(m.strokeDrive == ((i - elapsed % 33) % 2 ? 1. : .55));
+    }
+  }
+}
+
 void plantedStroke() {
   for (bool service : {false, true}) {
     auto right = athlete(), left = athlete(), far = athlete(-2);
@@ -638,6 +656,7 @@ int main() {
   counterExchange();
   stepIntoStroke();
   longitudinalLoad();
+  rapidReturns();
   plantedStroke();
   retreatAndPlant();
   missingData();

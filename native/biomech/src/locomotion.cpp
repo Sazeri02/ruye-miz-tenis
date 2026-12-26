@@ -22,6 +22,11 @@ constexpr int strokeDuration = 56;
 // Match the core's return and service poses (elapsed ticks at impact).
 constexpr int returnImpact = 17;
 constexpr int serviceImpact = 95;
+// The engine accepts another return after 33 action ticks, or after
+// service ages 0..103. Weight recovery can last beyond the action.
+constexpr int serviceDuration = strokeDuration + serviceImpact - returnImpact;
+constexpr int returnRecovery = strokeDuration - 33;
+constexpr int serviceRecovery = serviceDuration - 104;
 constexpr int plantDuration = 48;
 constexpr int landing = 10;
 constexpr int flight = 16;
@@ -160,7 +165,7 @@ bool valid(const Motion& m) noexcept {
       && within(m.compression, -.1, .25) && within(m.compressionVelocity, -3, 3)
       && within(m.stanceWidth, .4, 1) && within(m.lift, 0, .01)
       && within(m.plantTicks, 0, plantDuration) && within(m.splitTicks, 0, splitDuration)
-      && within(m.strokeTicks, 0, strokeDuration + serviceImpact - returnImpact)
+      && within(m.strokeTicks, m.service ? 1 : 0, m.service ? serviceDuration : strokeDuration)
       && within(m.strokeDrive, 0, 1) && within(m.stepIn, 0, 1) && within(m.strokeLoad, -1, 1);
 }
 
@@ -234,8 +239,10 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   double vz = s * constrain(s * m.driveRequest.z, s * p.z, court.front, depth);
   const double speed = norm(v.x, v.z);
 
-  if (input.serve || (input.swing && m.strokeTicks <= 22)) {
-    m.strokeTicks = strokeDuration + (input.serve ? serviceImpact - returnImpact : 0);
+  const int recovery = m.service ? serviceRecovery : returnRecovery;
+  if (input.serve || (input.swing && m.strokeTicks <= recovery)) {
+    m.service = input.serve;
+    m.strokeTicks = m.service ? serviceDuration : strokeDuration;
     const double bladeSide = std::clamp(s * (finite(player.paddle.x, p.x) - p.x) / .18, -1., 1.);
     const double power = std::clamp(finite(input.power), 0., 1.);
     m.strokeDrive = .55 + .45 * power;
@@ -368,7 +375,10 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   }
   if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
-  if (m.strokeTicks && --m.strokeTicks == 0) m.strokeLoad = m.stepIn = m.strokeDrive = 0;
+  if (m.strokeTicks && --m.strokeTicks == 0) {
+    m.strokeLoad = m.stepIn = m.strokeDrive = 0;
+    m.service = false;
+  }
 }
 
 Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested) noexcept {

@@ -32,6 +32,7 @@ struct Motion {
   double strokeDrive{};    // forward commitment latched independently of blade side
   double stepIn{};         // approach carried into a short stroke, 0..1
   double strokeLoad{};     // signed load amplitude latched at commitment
+  bool service{};          // determines when a return may interrupt recovery
 };
 
 // Use before committing an external checkpoint. Invalid controller state

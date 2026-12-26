@@ -15,3 +15,8 @@ if [ "${RELEASE:-0}" = 1 ]; then
     native/biomech/src/locomotion.cpp native/biomech/tests/trace.cpp -o build/biomech/trace
   node native/biomech/tests/release.mjs
 fi
+if [ "${ENGINE:-0}" = 1 ]; then
+  "${CXX:-c++}" -std=c++20 -O2 -ffp-contract=off -Inative \
+    native/*/src/*.cpp native/biomech/tests/checkpoint.cpp -o build/biomech/checkpoint
+  build/biomech/checkpoint
+fi
