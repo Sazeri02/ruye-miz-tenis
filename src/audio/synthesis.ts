@@ -64,18 +64,32 @@ function impact(out: Float32Array, random: () => number, racket: boolean, hard: 
   burst(out, random, 0.0028, 0.003, 0.18, 0.19);
 }
 
-function slide(out: Float32Array, random: () => number) {
-  // Rubber alternates sticking and slipping with a downward pitch bend.
-  mode(out, 119, 0.022, 0.38);
-  burst(out, random, 0, 0.032, 0.33, 0.17);
-  const center = 1430 + random() * 320;
+function slide(out: Float32Array, random: () => number, loaded: boolean) {
+  // The sole compresses, rolls to the ball of the foot, then releases.
+  const sole = 129 + random() * 20;
+  const roll = 0.019 + random() * 0.007;
+  mode(out, sole, 0.018, 0.49);
+  mode(out, sole * 2.3, 0.006, 0.28);
+  mode(out, sole * 1.4, 0.012, 0.31, roll);
+  burst(out, random, 0, 0.018, 0.52, 0.13);
+  burst(out, random, roll, 0.022, 0.37, 0.19);
+  let low = 0;
   let phase = 0;
+  const center = 1210 + random() * 230;
+  const length = 0.101 + random() * 0.016;
+  const slip = 0.015 + 0.007 * random();
   for (let i = 0; i < out.length; i++) {
     const t = i / BANK_RATE;
-    const press = Math.max(0, 1 - Math.abs(t - 0.085) / 0.075);
-    phase += TAU * (center - t * 2410 + Math.sin(95 * t) * 101 + random() * 79) / BANK_RATE;
-    const grip = press * (0.55 + 0.38 * Math.sin(192 * t));
-    out[i] = out[i]! + grip * (0.26 * Math.sin(phase) + 0.09 * Math.sin(phase * 2.06));
+    low += 0.39 * (out[i]! - low);
+    out[i] = low;
+    if (!loaded || t < slip || t > slip + length) continue;
+    const u = (t - slip) / length;
+    // Only heavier lateral transfers and braking break traction. A series
+    // of irregular adhesion pulses breaks up the whistle into rubber chirps.
+    phase += TAU * (center + 98 * Math.sin(16 * u) + random() * 158) / BANK_RATE;
+    const press = Math.sin(Math.PI * u) ** 2;
+    const grip = (0.49 + 0.36 * Math.sin(29 * u + 1.6 * Math.sin(44 * u)));
+    out[i] = low + press * grip * (0.21 * Math.sin(phase) + 0.053 * Math.sin(phase * 2.17) + 0.14 * random());
   }
 }
 
@@ -133,7 +147,7 @@ export function synthesize(cue: Cue, seed: number, hard = false): Float32Array {
       }
       break;
     case 'shoe':
-      slide(out, random);
+      slide(out, random, hard);
       break;
     case 'ui':
       mode(out, 820, 0.005, 0.49);

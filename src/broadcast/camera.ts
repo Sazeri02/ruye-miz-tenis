@@ -1,0 +1,252 @@
+import { PerspectiveCamera, Vector3, MathUtils } from 'three'
+import { shoeLimit, type ScoreRect } from './score'
+import type { ReplayShot } from './replay'
+
+export type Anchor = Readonly<{ x: number; y: number; z: number }>
+export type End = 1 | -1
+export type CameraCue =
+  | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
+  | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
+  | { shot: 'reaction'; player: Anchor; elapsed: number }
+  | { shot: ReplayShot; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+
+export interface Insets {
+  /** Fractions of the viewport reserved for a score strip or other overlays. */
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
+// A strictly broadside view projects both posts onto the same column.
+// Keep the slight offset constant through live exchanges.
+const yaw = MathUtils.degToRad(-2.25)
+const along = Math.cos(yaw)
+const across = Math.sin(yaw)
+
+const margins: Insets = { top: 0.08, bottom: 0.06, left: 0.05, right: 0.05 }
+
+function box(x: number, low: number, high: number, z: number) {
+  const corners = []
+  for (const i of [-x, x]) for (const j of [low, high]) for (const k of [-z, z]) {
+    corners.push(new Vector3(i, j, k))
+  }
+  return corners
+}
+
+// Feet and far headroom drive the vertical bounds. Allow more height
+// for the lob than for the players near the ends.
+const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
+const contactZone = box(0.14, -0.14, 0.14, 0.14)
+const body = box(0.46, 0, 2, 0.22)
+const strikeZone = box(0.56, 0.86, 1.9, 0.2)
+const sideline = box(1.04, 0, 2.26, 3.07)
+const compact = box(1.08, 0, 2.02, 2.27)
+const table = box(0.92, 0.76, 1.55, 1.37)
+
+/** Reuses one unparented camera. No timers, input handlers or simulation writes. */
+export class BroadcastRig {
+  private readonly target = new Vector3()
+  private readonly scratch = new Vector3()
+
+  private shoulder = new Vector3()
+  private following = false
+  private extraTilt = 0
+  private previousAspect = 0
+  private previousTangent = 0
+
+  private fit(point: Vector3, safe: Insets) {
+    const { x, y, z } = point.applyMatrix4(this.camera.matrixWorldInverse)
+    const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
+    const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
+    return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
+  }
+
+  constructor(readonly end: End = 1, readonly camera = new PerspectiveCamera(30, 16 / 9, 0.05, 120)) {}
+
+  frame(cue: CameraCue, aspect: number, safe: Insets = margins): PerspectiveCamera {
+    const camera = this.camera
+    if (aspect > 0 && Number.isFinite(aspect)) camera.aspect = aspect
+    const eye = camera.position
+    const aim = this.target
+    const side = this.end
+    let fov: number
+    let bounds: readonly Vector3[] | undefined
+    if (cue.shot !== 'player') this.following = false
+    if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
+    switch (cue.shot) {
+      case 'sideline': {
+        // The projected near edge covers 31.5% of 16:9. Keep the camera on
+        // the same side of the action axis as the replay cameras.
+        eye.set(12 * side * along, 7.2, 12 * side * across)
+        fov = 21.416
+        const normal = Math.atan2(eye.y - 1.31, 12)
+        const tangent = Math.tan(MathUtils.degToRad(fov / 2))
+        let tilt = 0
+        if (cue.subjects) {
+          // The scoreboard sits below the left end. Protect the shoe closest
+          // to the camera, even for a wide split step toward the sideline.
+          for (const { position } of cue.subjects) {
+            if (side * position.z < 0) continue
+            const depth = (side * position.x + 0.46) * along + (side * position.z - 0.22) * across
+            const foot = Math.atan2(eye.y - position.y, 12 - depth)
+            // Estimate the leftmost shoe at the normal pitch. The margin
+            // starts blending before it reaches the edge of the score.
+            const viewZ = (12 - depth) * Math.cos(normal) + (eye.y - position.y) * Math.sin(normal)
+            const viewX = (side * position.x + 0.46) * across - (side * position.z + 0.22) * along
+            const left = 0.5 + viewX / (2 * viewZ * camera.aspect * tangent)
+            const reserve = Math.atan((2 * shoeLimit(cue.score, left) - 1) * tangent)
+            tilt = Math.max(tilt, foot - reserve - normal)
+            if (cue.score && cue.score.bottom < 0.5) {
+              // A top-mounted board can hide the face on a retreat toward
+              // the far sideline. Bound the pitch with the far crown.
+              const far = (side * position.x - 0.46) * along + (side * position.z + 0.22) * across
+              const crown = Math.atan2(eye.y - position.y - 1.9, 12 - far)
+              const top = Math.min(0.44, cue.score.bottom + 0.012)
+              const room = Math.atan((1 - 2 * top) * tangent)
+              tilt = Math.min(tilt, crown + room - normal)
+            }
+          }
+        }
+        if (cue.dt !== undefined && cue.dt >= 0) {
+          // Protect immediately, then ease back from either direction.
+          if (Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {
+            tilt += (this.extraTilt - tilt) * Math.exp(-cue.dt / 0.36)
+          }
+        }
+        this.extraTilt = tilt
+        aim.set(0, eye.y - 12 * Math.tan(normal + tilt), 0)
+        bounds = sideline
+        break
+      }
+      case 'wide':
+        // With live poses we can stay closer and see the toss above the
+        // near shoulder. Keep a long safety master for untracked coverage.
+        if (cue.subjects) eye.set(-1.75 * side, 6.45, 6.18 * side)
+        else eye.set(1.05 * side, 6.35, 9.4 * side)
+        aim.set(0, 0.77, 0.15 * side)
+        fov = 24
+        bounds = cue.subjects ? compact : court
+        break
+      case 'player': {
+        // Mount above the serving hand with a soft horizon. The player’s
+        // retreat moves the camera back before their head can pass the lens.
+        const delta = cue.dt ?? -1
+        const blend = !this.following || delta < 0 ? 1 : -Math.expm1(-delta / 0.12)
+        this.following = true
+        this.shoulder.lerp(cue.player, blend)
+        const x = MathUtils.clamp(this.shoulder.x, -2.6, 2.6)
+        const depth = Math.max(1.8, side * this.shoulder.z, side * cue.player.z - 0.3)
+        const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.4)
+        eye.set(x * 0.92 - (0.29 + 0.21 * narrow) * side, 3.76 + 0.85 * narrow,
+          (depth + 1.73 + 0.65 * narrow) * side)
+        aim.set(x * (0.31 + 0.23 * narrow), 0.97, (0.44 + 0.48 * narrow) * side)
+        fov = 36
+        bounds = table
+        break
+      }
+      case 'reaction': {
+        const push = MathUtils.smoothstep(cue.elapsed, 0, 2.5)
+        const facing = cue.player.z < 0 ? 1 : -1
+        const lead = 0.19 * Math.min(camera.aspect, 1)
+        eye.set(side * (4.7 - push * 0.34), 1.55, facing * 0.88)
+        aim.set(cue.player.x, cue.player.y + 1.435, cue.player.z + facing * lead)
+        // Tighten the crop independently of subject distance. The earlier
+        // distance correction cancelled the optical effect of dollying in.
+        const halfHeight = 0.62 - 0.055 * push
+        fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
+        break
+      }
+      case 'approach':
+        eye.set(5.65 * side, 2.88, side * 3.9)
+        aim.set(0, 0.9, 0)
+        fov = 28
+        bounds = table
+        break
+      case 'contact': {
+        const { x, y, z } = cue.impact
+        eye.set(4.4 * side, 1.63, -z * 0.24)
+        // Keep a tight, steady composition over the strike itself, then
+        // follow the ball away with a two-subject frame on either side.
+        const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
+        aim.set(x, y, z).lerp(cue.ball, blend)
+        fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
+        break
+      }
+      case 'follow':
+        eye.set(side * 5.65, 1.68, side * 1.16)
+        aim.set(0, 0.91, MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
+        fov = 27
+        bounds = table
+        break
+    }
+    camera.lookAt(aim)
+    camera.updateMatrixWorld()
+    let tangent = Math.tan(MathUtils.degToRad(fov / 2))
+    if (bounds) {
+      for (const point of bounds) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(point), safe))
+      }
+    } else {
+      tangent /= Math.min(camera.aspect, 1)
+    }
+    if (cue.shot === 'reaction') {
+      for (const sign of [-1, 1]) {
+        this.scratch.set(cue.player.x, cue.player.y + 1.88, cue.player.z + sign * 0.14)
+        tangent = Math.max(tangent, this.fit(this.scratch, safe))
+      }
+    }
+    if ('impact' in cue) {
+      if (cue.athletes && cue.shot !== 'contact') {
+        for (const athlete of cue.athletes) {
+          for (const point of body) {
+            tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(athlete.position), safe))
+          }
+        }
+      }
+      if (cue.shot === 'contact') {
+        for (const corner of contactZone) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe))
+        }
+      }
+      for (const corner of contactZone) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
+      }
+    }
+    if (cue.shot === 'player') {
+      const other = cue.opponent
+      this.scratch.set(other?.x ?? 0, (other?.y ?? 0) + 1.82, other?.z ?? -1.92 * side)
+      tangent = Math.max(tangent, this.fit(this.scratch, safe))
+      for (const point of strikeZone) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.player), safe))
+      }
+    }
+    if ('subjects' in cue && cue.subjects) {
+      // Normal play stays in a fixed dead zone. Expand immediately to protect
+      // deep recoveries, then release slowly without chasing ordinary strokes.
+      for (const subject of cue.subjects) {
+        for (const point of body) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(subject.position), safe))
+        }
+      }
+      const b = cue.ball
+      if (b && Math.abs(b.z) < 4.5 && Math.abs(b.x) < 3.5 && b.y > 0.72 && b.y < 4.5) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
+      }
+      if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
+        const excess = Math.max(0, this.previousTangent - tangent)
+        // Limit even the steepest return to 24 vertical degrees/second.
+        const released = tangent + excess * Math.exp(-cue.dt / 0.65)
+        const floor = Math.max(0, Math.atan(this.previousTangent) - MathUtils.degToRad(12 * cue.dt))
+        tangent = Math.max(released, Math.tan(floor))
+      }
+      this.previousAspect = camera.aspect
+      this.previousTangent = tangent
+    } else {
+      this.previousAspect = 0
+    }
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
+    camera.updateProjectionMatrix()
+    return camera
+  }
+}

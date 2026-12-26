@@ -1,3 +1,4 @@
+import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
 import { navigation } from './navigation'
 import { element, label } from './board'
@@ -16,7 +17,7 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions) {
+export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string> = names) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -51,7 +52,8 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' = 'match'
+  let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
@@ -64,16 +66,87 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     buttons[focus].focus()
   }
 
+  function addReview(buttons: HTMLButtonElement[], primary = false) {
+    if (!stats.hasPoints) return
+    statsIndex = buttons.length
+    buttons.push(button('Match stats', () => review(), primary ? 'tt-primary' : ''))
+  }
+
+  function review(offset = 0) {
+    page = 'stats'
+    const report = stats.read()
+    const points = report.players[0].won + report.players[1].won
+    label(kicker, points + (points === 1 ? ' point recorded' : ' points recorded'))
+    const content = element('div', 'tt-report')
+    const table = element('table', 'tt-summary tt-breakdown')
+    table.setAttribute('aria-label', 'Observed points and paddle contacts')
+    const top = table.createTHead().insertRow()
+    for (const [index, name] of ['Recorded', ...shortNames].entries()) {
+      const th = element('th')
+      th.scope = 'col'
+      th.append(element('bdi', '', name))
+      if (index) th.setAttribute('aria-label', names[index - 1])
+      top.append(th)
+    }
+    const rows = table.createTBody()
+    type Player = typeof report.players[number]
+    function metric(name: string, format: (player: Player) => string) {
+      const row = rows.insertRow()
+      const th = element('th', '', name)
+      th.scope = 'row'
+      row.append(th)
+      for (const p of report.players) {
+        const cell = row.insertCell()
+        cell.textContent = format(p)
+        if (cell.textContent === '—') cell.setAttribute('aria-label', 'No sample')
+      }
+    }
+    metric('Points won', p => String(p.won))
+    metric('Won on serve', p => p.services ? p.serviceWins + '/' + p.services : '—')
+    metric('Fastest shot', p => p.fastest ? Math.round(p.fastest * 3.6) + ' km/h' : '—')
+    content.append(table)
+    if (report.longest) content.append(element('p', 'tt-longest',
+      'Longest rally · ' + report.longest + (report.longest === 1 ? ' shot' : ' shots')))
+    const pageSize = 3
+    const pages = Math.ceil(report.games.length / pageSize)
+    const controls = [button('Back', back, 'tt-primary')]
+    if (pages > 1) {
+      const next = offset + pageSize < report.games.length ? offset + pageSize : 0
+      controls.push(button(next ? 'More games' : 'First games', () => {
+        review(next)
+        list.querySelectorAll('button')[1].focus()
+      }))
+    }
+    screen('Match stats', content, controls)
+    if (report.games.length) {
+      const games = element('div', 'tt-games-report')
+      const end = Math.min(report.games.length, offset + pageSize)
+      const range = end === offset + 1 ? 'Game ' + end : 'Games ' + (offset + 1) + '–' + end
+      const heading = pages > 1 ? range + ' of ' + report.games.length : 'Completed games'
+      games.append(element('h3', '', heading))
+      report.games.slice(offset, offset + pageSize).forEach(([a, b], index) => {
+        const row = element('div', 'tt-result-row')
+        const winner = a > b ? names[0] : names[1]
+        row.append(element('span', '', 'G' + (offset + index + 1)),
+          element('bdi', '', winner), element('strong', '', Math.max(a, b) + '–' + Math.min(a, b)))
+        games.append(row)
+      })
+      list.prepend(games)
+    }
+  }
+
   function home(focus = 0) {
     page = 'match'
     if (result !== undefined) {
       label(kicker, 'Match complete  /  Singles')
-      const buttons = [button('View court', close)]
-      if (actions.restart) buttons.unshift(button('Play again', () => {
+      const buttons: HTMLButtonElement[] = []
+      addReview(buttons, true)
+      if (actions.restart) buttons.push(button('Play again', () => {
         actions.restart?.()
         close()
-      }, 'tt-primary'))
-      screen(names[result] + ' wins', summary, buttons)
+      }, stats.hasPoints ? '' : 'tt-primary'))
+      buttons.push(button('View court', close))
+      screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
     label(kicker, 'Ruye Miz Tenis  /  Singles')
@@ -83,6 +156,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       button('Display settings', settings),
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
+    addReview(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
@@ -185,6 +259,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function back() {
     if (page === 'match') close()
+    else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
 
@@ -204,14 +279,15 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   let controller = false
   const navigate = navigation()
-  function poll() {
+  function poll(transition: boolean) {
     let pad: Gamepad | null | undefined
     try {
       pad = navigator.getGamepads?.().find(p => p?.connected && p.mapping === 'standard')
     } catch { /* Gamepad access can be unavailable in embedded players. */ }
     controller = !!pad
     const key = navigate(pad)
-    if (!key) return
+    // Consume the final swing edge without activating a newly mounted result.
+    if (!key || transition) return
     dialog.classList.add('tt-pad')
     if (key === 'toggle') return toggle()
     if (!dialog.open) return
@@ -251,7 +327,8 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
       }
-      if (result !== score.winner) {
+      const transition = result !== score.winner
+      if (transition) {
         result = score.winner
         if (dialog.open) close()
         const final = result !== undefined
@@ -261,7 +338,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         mount.title = text + ' (Esc)'
         if (final) toggle()
       }
-      poll()
+      poll(transition)
     },
     dispose() {
       window.removeEventListener('keydown', key)

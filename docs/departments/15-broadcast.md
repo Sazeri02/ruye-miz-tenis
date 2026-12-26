@@ -1,0 +1,268 @@
+# Department 15 · Broadcast cameras
+
+## Integration
+
+Use `createModule(ctx)` from `src/broadcast` in the regular studio loop. Pass the
+unparented perspective camera with default zoom and vertical up. Send resize
+before the first frame and scoring events before the corresponding frame.
+No additional scene, renderer, DOM, controls, clock or simulation is created.
+The returned object also supports `setView('player' | 'court' | 'broadcast')`, `shot`
+and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
+Default broadcast coverage uses the sideline at aspect ≥1.35 and a
+down-table mount on narrower displays. At launch, `?camera=court`
+forces the down-table mount and `?camera=player` follows player 0.
+Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
+eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
+
+To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
+structuredClone)` and `record(state.tick / HZ, state)` on each tick. Recording may continue after
+pinning the clip with `createReplay(history, paddleEvent)`. If the hit is in range, the clip
+exposes duration, impactTime and `frame(elapsedSeconds)`. Pass the detached `sample.state` to scene modules, leaving simulation and
+scoring untouched. Construct `new BroadcastRig(1, ctx.camera)` once, then
+`rig.frame(sample.cue, aspect)` instead of the live camera for the same frame.
+Resume live rendering on skip or done. Replay is opt-in so it cannot advance or
+overwrite the authoritative state. The integration fixture lives in
+`tests/broadcast/broadcast.test.ts`.
+
+## Iteration 1 · Stable coverage and replay time
+
+- Tested on contract revision `103eb86`, Three r180. `npm test` passed 11 tests.
+  `npm run build` passed. A headless Chromium run loaded the Vite root, then
+  imported the studio module into that page. The root only displayed build
+  information and did not mount the game at this revision.
+- Projected both ends through seven aspect ratios from 9:19.5 to 32:9.
+  Every corner of the ±1.8 m by ±2.65 m, 0–2.05 m player volume stayed
+  inside the specified margins. At 16:9 the vertical FOV was 28.32° and
+  the near table edge occupied 19.21% of the width. A synthetic 501-sample
+  replay advanced monotonically through three angles.
+- These are authored settings and computed projections. No source footage
+  was available for calibration. Next, test dynamic framing during wide
+  recoveries and close-up subject tracking, including narrow displays.
+
+## Iteration 2 · Net visibility
+
+On the initial branch revision `b0f0b69`, Chromium WebGL renders with a 3D
+test court and standing pose proxies showed the near head covering the net.
+A 1.72 m offset trial skewed the end lines while the head still crossed the
+tape. Raising the eye to 6.35 m with a 1.05 m offset separated the head from
+the net in the 768×432 and 270×540 views. The regression check requires a
+gap above 0.035 normalized device units for a 1.82 m crown at 1.86 m depth.
+All 12 tests and type checks passed. Tradeoff: the near edge is smaller.
+Next, handle recovery movement outside the default volume.
+
+## Iteration 3 · Recovery tracking
+
+The 3.9 m retreat lost the near player's feet below the frame and the
+270×540 composition wasted vertical space. Added projected body and lob
+bounds, a tighter portrait dead zone, immediate expansion and a 0.65 s
+release time constant. Chromium WebGL now shows both shoes in the retreat
+at NDC centre y = −0.809 and a portrait FOV of 40.84° (formerly 58.36°).
+The 16:9 ordinary rally stayed at 29.08° over 199 synthetic ball positions.
+13 tests and type checks passed. Next, address the shoulder camera occlusion.
+
+## Iteration 4 · Player view
+
+The original player view put the near arm against the ball in the central
+test and left the camera behind on deep retreats. Elevated the shoulder,
+followed depth and lateral motion with 120 ms exponential smoothing, and
+protected the strike volume. A portrait trial required 109.18° vertical
+FOV. A higher, more distant portrait mount reduced that to 69.30° with
+the same left reach. Inspected Chromium WebGL at centre, wide reaches,
+deep recovery and portrait. 14 tests and type checks passed, including
+equal lateral convergence at 30 and 120 Hz. Next, keep the incoming ball
+inside the slow-motion replay.
+
+## Iteration 5 · Replay focus
+
+A fixed impact insert projected the incoming ball at NDC x = 1.420, outside
+the picture. Reframed from a longer oblique angle with two-subject zoom
+and time-weighted pan, leaving a stable 20 ms window centred at impact.
+The same incoming sample now projects at x = 0.739. Inspected Chromium
+WebGL contact, lead-in, follow and portrait views. 15 tests and type checks
+passed, including shuffled seeks through a 14 m/s synthetic return on
+three aspect ratios. Next, improve winner framing and prevent cuts on
+short stoppages.
+
+## Iteration 6 · Winner composition
+
+The initial winner view centred the body with excessive headroom and
+the distance-compensated FOV concealed the push-in. Offset the target
+toward play, protect the crown and change the crop over 2.5 seconds.
+Chromium WebGL checks of both ends, portrait and the completed push
+showed an inward-looking composition. At 640×360 the far proxy's top
+edge moved from about row 94 initially to 71 on cut and 61 after push.
+17 tests and the production frontend build passed. Tests verify more
+than 7% subject growth and cancellation for restarts during the hold.
+Next, verify the camera on the integrated scene when available.
+
+## Iteration 7 · Integrated serve visibility
+
+A disposable app composite with architecture 5757bbf, engine 7359e64,
+animation c2619b3, characters 1d1e3e7, arena e93c622 and the current
+render, lighting, materials, controls, physics, match, AI and UI modules
+showed a hidden ball at rest. Ray tests from the master to offsets
+x = −20/0/+20 mm and y = 0/60/180 mm around the near serve position
+cleared the skinned athlete on only 3 of 9 lines. These samples check
+a static pose, not an inferred trajectory. Changed the tracked mount
+to (−1.75, 6.45, 6.18) m and tightened its normal action volume. All
+nine lines cleared. A 24°/s zoom return limit controls extreme retreats.
+
+Chromium at the composite entry showed the ball before, during and
+after a keyboard-triggered serve under stepped animation frames.
+Emscripten 4.0.10 release and the normal browser entry test passed
+at 960×540 (tick 192, 100% lit centre) and 390×844 (tick 464, 99.36%).
+Inspected the rendered views. Native playback speed, paddle visibility
+and a complete match are not established. The branch in isolation passed
+18 tests and its production build. Next, expose the optional player
+camera at the browser entry and inspect it on the integrated court.
+
+## Iteration 8 · Sideline framing
+
+The participating camera was useful for inputs but incompatible with the
+primary broadcast composition. Studio-supplied observations of a 640×360
+wide shot put the near table edge at roughly 31–32% of frame width and
+the table at 53–67% of frame height. The target athlete height was 25–30%.
+These are approximate visual observations from the director. Local source
+decoding remained unavailable. The lens and mount below are a possible
+reconstruction, not estimates of physical camera equipment.
+
+A 12 m sideline offset, 7.2 m eye height, 1.31 m aim and 21.435° vertical
+FOV produce 31.5% width, 52.9–67.0% height placement and 28.4% height for
+a 1.65 m upright proxy. In Chromium on the composite app, both athletes
+remained in frame and the net stayed centred at setup and across the
+keyboard serve, contact and crossing. The actual near edge occupied
+approximately 302 of 960 pixels. No umpire or paddle model was visible in
+this composite. 23 tests and the branch build passed. Next, check
+scoreboard clearance when the left athlete retreats toward camera.
+
+## Iteration 9 · Scoreboard clearance
+
+Keyboard diagonal movement in the integrated 960×540 match hid the left
+shoe at tick 94 and both legs at tick 219 behind the lower-left score.
+Added a pitch constraint from the projected camera-side shoe and a
+360 ms return. Retained the original centred shot at the neutral pose.
+In the repeated Chromium run the lowest shoe ended around pixel row 409
+then 367, above the scoreboard starting near 426. The 61-pose diagonal
+sweep keeps the tested left shoe above the bottom 23% at 16:9 while
+retaining the far athlete. 24 tests and type checks passed. Next, test
+the actual paddle and optional camera in the updated application.
+
+## Iteration 10 · Player view in the match app
+
+Retested with architecture 09a1d75, character b70cae8, animation f85db34
+and UI 0f3a479. Paddles were present. The right-shoulder view hid the
+ball. A low left trial recovered the toss but hid the paddle at rest.
+The revised higher mount looks over the service hand. A separate
+frustum bound protects the opposing head. Chromium entry with
+`?camera=player` showed the near ball in the palm at tick 0 and clear
+of the head during the toss at tick 47. The near blade was partly
+occluded at rest and visible at tick 109. The 16:9 regression test
+requires >0.15 NDC horizontal separation of the ball and blade centres
+at setup and at least 8% headroom for a 1.75 m receiver. 25 tests and
+the branch build passed. Next, test a full point and tune reaction cuts
+to the actual duration of the break.
+
+## Iteration 11 · Point pacing
+
+A direct WASM serve produced a point at tick 408 and returned to ready
+at 648. A 132-tick hold left only 0.45 s for the ordinary winner insert.
+Reduced the hold to 48 ticks for points, preserving 132 ticks for game
+and match breaks. The same one-second break allows 0.8 s of coverage.
+Stepped the integrated Chromium app at 640×360 from a keyboard serve.
+The programme stayed wide through the score at tick 438, showed the
+winner and paddle at ticks 485 and 579 and returned to the master by
+tick 673. The score graphic stayed clear of the winner's face. Branch
+build and 27 tests passed. The separate automatic entry test on the
+previous version timed out under concurrent software rendering.
+Next, check replay history continuity at serve reset and score changes.
+
+## Iteration 12 · Replay lifetime
+
+Replayed a native serve with a 0.4 s hit. Overwriting the ring moved
+the saved contact to 1.470833 s and clearing it raised an exception.
+The browser fixture additionally caught an illegal receiver on
+`structuredClone` that Node accepted. The recorder now invokes the
+copy function unbound. A clip holds the immutable references in its
+time range and the adjacent samples required for interpolation.
+
+The same WASM serve retained the 0.4 s hit after both overwrite and
+clear. Chromium loaded the app, then a separate replay fixture mounted
+the original arena, lighting, athletes, paddles and ball and rendered
+the approach, contact and follow after clearing the live history.
+Inspected all three WebGL views. The approach was readable but the
+contact cut clipped the top of the head and the follow was close to
+the screen edges. This fixture does not add a playback button to the
+app. 30 tests and branch build passed. Next, protect the two players
+in the follow shot and make the contact crop intentional.
+
+## Replay 1 · Shot composition
+
+After the buffer fix, the native serve fixture at impact clipped the
+athlete's head and the follow cropped the nearest shoe. Added player
+volume checks to approach and follow, moved the follow mount back
+0.9 m, and reduced the contact half-height to 0.285 m to isolate
+the ball, paddle and hands. Checked all three 720×405 Chromium WebGL
+views at the same replay offsets. Both shoes now clear the bottom in
+follow. The contact field of view changed from 12.15° to 6.55°.
+32 broadcast tests and the composite type check passed. Next, reduce
+zoom variation during the close-up for fast strokes.
+
+## Replay 2 · Zoom stability
+
+A fixed close-up window produced a 7.13° to 33.91° FOV range and
+up to 0.94° change per displayed frame on a synthetic 17.33 m/s
+return at 60 fps. The speed is a stress input from the reference
+department's caption summary, not a measurement of this sequence.
+Scale source duration to approximately 0.46 m of travel on either side
+of the hit, then remap that time to 1.4 s of playback when available.
+Across 5.2, 6.25, 12 and 17.33 m/s straight returns the FOV now spans
+7.13° to 7.29° with peak change around 0.01° per frame. Inspected
+Chromium before, during and after contact and at the follow cut on
+the real WASM serve. 36 broadcast tests and type checks passed.
+Next, interpolate player and blade poses during very slow playback.
+
+## Replay 3 · In-between poses
+
+Only 14 unique blade positions appeared over 83 sampled display frames
+of a fast 17.33 m/s synthetic replay when the caller selected the
+previous pose. Added a detached display snapshot that interpolates both
+players, uses shortest-path quaternion interpolation for paddles, and
+does not blend across restarts, score changes or missing ticks. The
+same sweep produced 83 distinct blade positions. The Chromium fixture
+rendered the WASM service paddle at −25, 0 and +25 ms of presentation
+time with a constant 6.55° lens. 39 tests and type checks passed.
+Next, trim replay edits that cross a previous or following point.
+
+## Replay 4 · Source boundaries
+
+The serve clip included a ready pose before the first live tick and could continue into another score or over missing samples. Bound each edit to a contiguous rally around the actual recorded contact. A deliberately broken 240 Hz stream trims to ticks 211–276 and rejects all three absent or invalid hits. All 40 local tests passed. Inspected Chromium/WebGL start, contact and end in the combined native serve fixture. The new start shows the ball by the serving hand with both players visible, the contact clearly shows blade and ball and the last pose holds the court. Next check timestamp arithmetic at edit boundaries.
+
+## Replay 5 · Contact precision
+
+Over 144,000 240 Hz ticks, repeatedly adding the fixed time step produced 28,329 later timestamps than direct tick division. The old floor lookup could land one tick early and reject a valid hit. Match within 10 ns on either side, verify the integer tick and return its exact recorded time for the contact frame. All 41 tests passed including first-order drift at 600 s and contact at the recording edge. In a Chromium run with a deliberate 1 ns offset, inspected the full-body approach, centred blade and ball at tick 96 (0.400000001 s), then the ball crossing toward the net with both athletes in shot. Next make the replay browser check reproducible.
+
+## Replay 6 · Browser reproduction
+
+The unit suite alone could miss a broken engine-to-camera path. With the shared app, native engine and Playwright installed, run `npm run release` and `node tests/broadcast/replay.mjs` from the repository root. Set CHROME for a custom Chromium binary or CAPTURE to an external path prefix for inspection. This requires a real engine with paddle events. The fallback static calibration engine cannot supply them. The script presents one Vite root frame then swaps in a separate replay scene using the app's ball and paddles plus the available court, light and player modules. It does not add replay controls to the app.
+
+The combined build rendered 165,006 triangles on approach at tick 1, 164,322 at contact at tick 96 and 164,994 in the follow shot at tick 324. The ball centre returned to (0.04113, −0.02714) NDC after scrubbing back to contact. Inspected all three 720×405 views. The approach and follow frame both players and the contact insert isolates the blade. The local 41-test suite and production build passed. Next check overlay clearance with the integrated UI on narrow devices.
+
+## Live framing 1 · Net visibility
+
+In the 640×360 composite the exact broadside view projected both posts onto the same column, leaving open table between them. At 3.5° yaw the near edge sloped 6.1 pixels. A 2.25° fixed offset and 21.416° vertical lens separate the posts by about 5 pixels while limiting edge slope to 3.95 pixels. The table now covers 31.50% width with centreline edges at 52.92% and 66.97% height. The angle is authored for readability. These proportions use the director's observed ranges, with no claim of matching the original lens. Inspected the ready pose and the ball over the net at tick 188 in Chromium. Both players and the net read clearly. All 43 tests passed including both camera ends. Next check the enlarged scoreboard during retreat.
+
+## Live framing 2 · Accessible score panel
+
+On a 740×440 desktop view with large text, the score panel began at row 318. It covered the left shoe both at rest and on diagonal retreat. Observe the existing board and canvas using ResizeObserver, read rectangles only on layout changes, and increase foot clearance for a taller bottom panel. A 61-pose retreat stayed at least 1.79% above the panel. Chromium showed the shoe bottom at roughly rows 305 and 302 at ticks 31 and 172. All 44 tests and type checks passed. At tick zero the UI board was initially hidden and the first frame used the default clearance. Next address that first-frame jump, then constrain tilt near the arena edge.
+
+## Live framing 3 · Opening-frame stability
+
+Previously a 740×440 large-text view moved the near table edge about 25 pixels when the board became visible. Estimate the initial score rectangle from typography only until layout reports the actual bounds, including the compact footer for 640×360. Tune the margin to retain the default table height on compact broadcasts. Inspected opening and tick 31 in both layouts. Large-text views kept the athlete's shoe fully above the score, with less than a pixel of projected table motion in the initial-layout test. The compact near edge returned to row 241. All 46 tests passed. Next reduce unnecessary downward tilt when the player is clear of the board horizontally.
+
+## Live framing 4 · Hold the shot during ordinary footwork
+
+A 1060×450 diagonal move tilted the table even with about 100 pixels between the player and the score. The 568×320 landscape view also tilted toward the toe despite its top-mounted score. Project the left shoe before framing and smoothly release its extra lower margin once the overlay is clear. The revised 1060×450 shot kept the near edge around row 301 at tick 78. At 568×320 and tick 141, the table's near edge stayed around row 207, previously 176. Inspected both views through a keyboard retreat. All 47 tests passed including 40 stable camera-matrix comparisons. An additional 2,400 projected corners per layout showed zero lower-score collisions across five layouts and 227 upper-score collisions on the 568×320 synthetic sweep. Next protect the head in upper-score layouts.
+
+## Live framing 5 · Headroom on short displays
+
+At 740×320 with large text and A+S held, the left athlete's face vanished behind the score at tick 188. Constrain the pitch using the far edge of a 1.9 m subject and ease the camera back from either direction. On both 740×320 and 568×320 at tick 188 the head started at about row 132, below the score ending at 102. All 49 tests passed, including 202 simulated retreat and recovery poses. Repeated a separate static sideline sweep of 2,400 body corners per score rectangle at seven sizes. Upper-score intersections fell from 227 and 434 to zero, with zero across the five lower-score layouts. Those were synthetic sideline projections, not measurements of the players' exact contours. Next check down-table coverage on tablets and return from a resize.

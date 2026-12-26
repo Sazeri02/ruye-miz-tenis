@@ -1,0 +1,180 @@
+import {
+  BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
+  HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
+  MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
+} from 'three'
+import type { VenuePalette } from './palette'
+import { TABLE } from '../contracts'
+
+// The probe, spotlights and physical housings share the same hanging grid (metres).
+export const height = 7
+export const railX = 1.65
+const pitch = 1.9
+const stations = [-2, -1, 0, 1, 2].map(i => i * pitch)
+const bankColors = [0xe1f0ff, 0xfff3e4]
+const width = 0.62
+const length = 1.54
+
+export function hangCeiling(parent: Group) {
+  const box = new BoxGeometry()
+  const graphite = new MeshStandardMaterial({
+    color: 0x8293a6, metalness: 0.42, roughness: 0.39, emissive: 0x222837,
+  })
+  const diffuser = new MeshBasicMaterial()
+  diffuser.color.multiplyScalar(4.5)
+  const lenses = bankColors.map(value => new Color(value))
+  const hardware: Matrix4[] = []
+  const emitters: Matrix4[] = []
+  const part = (instances: Matrix4[], x: number, y: number, z: number,
+    w: number, h: number, d: number, angle = 0) => {
+    instances.push(new Matrix4().makeRotationX(angle).scale(new Vector3(w, h, d))
+      .setPosition(x, height + y, z))
+  }
+  for (const x of [-railX, railX]) {
+    // Longitudinal truss with cross bracing and suspension drops.
+    for (const offset of [-0.16, 0.16]) {
+      part(hardware, x + offset, 0.23, 0, 0.044, 0.044, 10)
+      for (let j = 0; j < 20; j++) {
+        part(hardware, x + offset, 0.39, -4.75 + j * 0.5, 0.025, 0.025,
+          Math.hypot(0.32, 0.5), (j % 2 ? 1 : -1) * Math.atan2(0.32, 0.5))
+      }
+      part(hardware, x + offset, 0.55, 0, 0.044, 0.044, 10)
+    }
+    for (const z of stations) {
+      part(hardware, x, 0.09, z, width + 0.08, 0.16, length + 0.08)
+      for (const sign of [-1, 1]) {
+        // Side skirts cut spill at shallow viewing angles.
+        part(hardware, x + sign * (width / 2 + 0.019), -0.025, z, 0.038, 0.08, length + 0.08)
+        part(hardware, x, -0.025, z + sign * (length / 2 + 0.019), width, 0.08, 0.038)
+        part(hardware, x, 0.205, z + sign * 0.57, 0.4, 0.08, 0.065)
+        part(hardware, x, 0.55, z + sign * 0.57, 0.36, 0.028, 0.028)
+      }
+      // Recessed linear lenses, transverse louvres and the rear heat sink.
+      for (let i = 0; i < 4; i++) {
+        part(emitters, x + (i - 1.5) * width / 4, 0, z, width / 4 - 0.018, 0.024, length)
+      }
+      for (let i = -2; i <= 2; i++) {
+        part(hardware, x, -0.034, z + i * length / 6, width, 0.042, 0.012)
+        part(hardware, x + i * 0.115, 0.185, z, 0.016, 0.03, length)
+      }
+    }
+  }
+  for (const z of [-4.6, 0, 4.6]) {
+    part(hardware, 0, 0.56, z, 2 * railX + 0.4, 0.07, 0.055)
+    for (const x of [-railX, railX]) part(hardware, x, 1.28, z, 0.02, 1.44, 0.02)
+  }
+  const batches = [hardware, emitters].map((parts, i) => {
+    const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
+    batch.name = i ? 'Strip diffusers' : 'Lighting truss'
+    parts.forEach((matrix, j) => {
+      batch.setMatrixAt(j, matrix)
+      if (i) batch.setColorAt(j, lenses[matrix.elements[12] < 0 ? 0 : 1])
+    })
+    parent.add(batch)
+    return batch
+  })
+  return () => {
+    batches.forEach(batch => batch.dispose())
+    box.dispose()
+    graphite.dispose()
+    diffuser.dispose()
+  }
+}
+
+// Approximate screen-space box filtering over a texel footprint projected
+// onto a horizontal plane. Keeps thin lines and panel boundaries continuous.
+function coverage(inside: number, footprint: number) {
+  return Math.max(0, Math.min(1, 0.5 + inside / footprint))
+}
+
+// Analytic radiance at a ball-height sample above the net. Static radiance
+// captures the table and floor without a per-frame cube camera or background.
+export function ceilingProbe(size: number, palette: VenuePalette) {
+  const pixels = new Uint16Array(2 * size * size * 4)
+  const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2))
+  const sampleHeight = TABLE.height + 0.32
+  const dimRoof = new Color(0x3a4350)
+  const litRoof = new Color(0x59616c)
+  const stands = new Color(0x262939)
+  const floor = palette.floor.clone().multiplyScalar(0.52)
+  const table = palette.table.clone().multiplyScalar(0.85)
+  const chalk = new Color(0xafbfcb)
+  const color = new Color()
+  const stripe = new Color()
+  // Both end courts have identical radiance. Compute one half-turn per
+  // latitude and mirror it along Z, preserving the two different X banks.
+  const { ribbon } = palette
+  const boundary = ribbon && new Float64Array(size)
+  const cos = new Float64Array(size)
+  const sin = new Float64Array(size)
+  for (let col = 0; col < size; col++) {
+    const longitude = Math.PI * ((col + 0.5) / size - 1)
+    cos[col] = Math.cos(longitude)
+    sin[col] = Math.sin(longitude)
+    if (boundary && ribbon) {
+      boundary[col] = Math.min(ribbon.halfX / Math.abs(cos[col]), ribbon.halfZ / Math.abs(sin[col]))
+    }
+  }
+  const base = new Color()
+  const alpha = DataUtils.toHalfFloat(1)
+  for (let row = 0; row < size; row++) {
+    const latitude = Math.PI * ((row + 0.5) / size - 0.5)
+    const cotangent = 1 / Math.tan(latitude)
+    const rise = latitude > 0 ? height - sampleHeight : TABLE.height - sampleHeight
+    const radius = rise * cotangent
+    const radialStep = Math.abs(rise) * (1 + cotangent * cotangent) * Math.PI / size
+    const angularStep = radius * Math.PI / size
+    if (latitude > 0) base.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
+    else base.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
+    let p = row * size * 8
+    let mirror = p + size * 8 - 4
+    for (let col = 0; col < size; col++, mirror -= 4) {
+      const dx = cos[col]
+      const dz = sin[col]
+      const x = radius * dx
+      const z = radius * dz
+      // A PMREM cube face covers fewer pixels than the equirectangular source.
+      const footprintX = 1.65 * (Math.abs(dx) * radialStep + Math.abs(dz) * angularStep)
+      const footprintZ = 1.65 * (Math.abs(dz) * radialStep + Math.abs(dx) * angularStep)
+      color.copy(base)
+      if (latitude > 0) {
+        if (radius < 6) {
+          const station = Math.min(2, Math.round(Math.abs(z) / pitch))
+          const along = coverage(length / 2 - Math.abs(Math.abs(z) - station * pitch), footprintZ)
+          const across = coverage(width / 2 - Math.abs(Math.abs(x) - railX), footprintX)
+          color.lerp(lenses[x < 0 ? 0 : 1], along * across)
+        }
+      } else {
+        if (boundary && ribbon && radius > 0.5) {
+          // Intersect the outgoing ray with the nearest board. Filter both
+          // strip edges separately to conserve sub-texel coverage.
+          const distance = boundary[col]
+          const y = sampleHeight + distance / cotangent
+          const dy = 1.65 * distance * (1 + 1 / (cotangent * cotangent)) * Math.PI / size
+          const edge = y - ribbon.elevation
+          const amount = coverage(edge + ribbon.thickness / 2, dy)
+            - coverage(edge - ribbon.thickness / 2, dy)
+          color.copy(stands).lerp(floor, coverage(-y, dy)).lerp(ribbon.color, amount)
+        }
+        if (radius < 2.5) {
+          const ex = TABLE.width / 2 - Math.abs(x)
+          const ez = TABLE.length / 2 - Math.abs(z)
+          const outer = coverage(ex, footprintX) * coverage(ez, footprintZ)
+          const inner = coverage(ex - 0.02, footprintX) * coverage(ez - 0.02, footprintZ)
+          if (outer > 0) color.lerp(stripe.copy(chalk).lerp(table, inner / outer), outer)
+        }
+      }
+      pixels[mirror] = pixels[p++] = DataUtils.toHalfFloat(color.r)
+      pixels[mirror + 1] = pixels[p++] = DataUtils.toHalfFloat(color.g)
+      pixels[mirror + 2] = pixels[p++] = DataUtils.toHalfFloat(color.b)
+      pixels[mirror + 3] = pixels[p++] = alpha
+    }
+  }
+  const map = new DataTexture(pixels, size * 2, size, RGBAFormat, HalfFloatType)
+  map.name = 'Tournament ceiling radiance'
+  map.mapping = EquirectangularReflectionMapping
+  map.colorSpace = LinearSRGBColorSpace
+  map.magFilter = map.minFilter = LinearFilter
+  map.needsUpdate = true
+  return map
+}

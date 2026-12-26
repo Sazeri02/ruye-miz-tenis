@@ -1,0 +1,123 @@
+# Department 11 · Arena
+
+The public entry is `src/arena/index.ts` → `createModule(ctx)`. The host supplies its own lights and renderer. Run `npm ci`, `npm run build`, `npm test -- tests/arena`, then `npm run dev` and open `/tests/arena/`, adding `#side`, `#net` or `#wide` to inspect alternate views. The test fixture uses independent lighting. Renderer counters below cover one colour pass at 1280 × 720 in Chromium WebGL2 with software rendering. Shadow passes and frame time are separate.
+
+## 01 · Establish collision-aligned court
+
+The baseline at 103eb86 printed a tooling banner with no 3D scene. Mounted a regulation inlaid table, 205 net strands, clamp assemblies, floor and 24 rigid dark boards via the studio contract. Typecheck and production build passed. Four Vitest checks passed, including the 760 mm plane and the 152.5 mm net height and outside post offset. Chromium rendered four camera positions with 18 calls and 7,306 triangles each. The close view resolves individual crossings. The side and game views show open black space beyond the boards. Next, enclose the court with tiered seating, safe aisles and architectural framing.
+
+The app at this revision does not load modules yet. Measurements are from the fixture calling the exported module, independent of the shared entry. No footage-based measurements were available.
+
+## 02 · Close the sightlines
+
+The empty horizon at c9f76ee is now enclosed by seven stepped rows on each side, 880 seat shells, rails, glazing, a rear gallery and roof trusses. A first stand inspection revealed that the glass blocked part of a stair. Recomputed exclusions using both panel edges. Chromium #stand and game views now show a clear aisle and continuous tiers. Five tests including seat/glass clearance and the build passed. Game and wide views measured 20 calls and 47,902 triangles. Empty seats still make the venue look like a rehearsal. Next, populate them with varied spectators.
+
+## 03 · Fill the stands
+
+At c4b2cc4 all 880 seats were empty. Added seeded spectators with varied clothing, hair, pose and orientation. Stand inspection caught incomplete lower bodies in the rear and flat faces. Added bent leg and head profiles, then reduced 378,186 desktop triangles to 218,796 by simplifying distant figures. Chromium game/side measured 30 calls, compact at 640 CSS px used 25 calls and 126,526 triangles. All 728 occupants are retained. Build and six tests passed. The figures are static, designed for court cameras. Close-ups reveal low polygon detail. The empty production lanes are especially visible at the two ends. Next, fill these with camera platforms and add officiating furniture.
+
+## 04 · Staff the court and stage broadcast equipment
+
+At e93c622 the end lanes were bare and spectators had no physical score indicator. Installed two railed decks, tripods and long-lens cameras, paired towel boxes and a seated official. The desk's 28 individual segments change only with authoritative point totals. Blank a side above 99 instead of displaying a misleading value. Inspected #platform, #desk, #wide, game and compact. A close desk check exposed toe penetration and poor segment contrast. Recessed the shoes and separated the light-emitting segments from ambient shading. Chromium read 10–8 at the desk and 33 calls / 222,086 triangles in game view. Build and seven tests passed, including score rollback and no redundant segment uploads. Next, address the flat expanse of flooring and monotonous LED marks.
+
+## 05 · Finish floor and board surfaces
+
+The fd79896 floor read as uniform red and its elevated strips could shimmer. The floor now uses a deterministic 512 × 1024 linear data texture for roll variation, welds and static contact darkening. Four foot positions and texture disposal are tested. Factoring Gaussian terms by axis cut local Node 24 construction from a median 56.69 ms to 12.89 ms over 12 samples each. Custom stroke geometry spells RUYE and MIZ on dark surrounds and equipment. Inspected Chromium game, net, side, wide and compact views. Foot contacts are grounded, the net remains open, and the marks are legible at game distance. Build and eight tests passed. Measured 33 calls / 227,714 triangles in the game fixture and 30 / 135,346 on the compact path. The shared application still shows the baseline banner at 103eb86. Next, verify the integrated host camera and lighting when available, and add subtle seated crowd response within the existing draw budget.
+
+## 06 · Follow rallies
+
+At 8eeb580 all spectators had fixed gaze. Added per-person yaw and nod to the 245 detailed foreground figures. Rotations originate at the neck with attached hair, using the snapshot clock and clamped ball coordinates. Sampling at 24 Hz avoids updates on repeated or paused frames. The compact path keeps static figures. Inspected #left and #right on the same camera and tick with opposing ball positions. 23,421 of 921,600 pixels differed by more than 8 levels in at least one RGB channel. No extra geometry or draw calls were added to the game view. Build and nine tests passed, including deterministic seek and unchanged official. The camera views also exposed angular seams around some elbows and repetition of the same two arm poses. Next, vary arm positions and join limbs.
+
+## 07 · Respond to a point
+
+At c62c30d the folded arms all used two poses and elbows separated at their seams. Joined the elbow volumes, added crossed and offset poses, and captured paired wrist transforms for eligible spectators. Point, game and match events start short applause bursts with individual timing, cancelled by a new rally. Browser inspection of #clap and #rest at the same tick found 12,350 pixels varying by more than 8 levels in a colour channel. Forearms separate at the hands and stay joined at the elbow. Ten tests passed, including pivot error below 0.01 mm and exact bind restoration. The game fixture measured 33 calls and 237,514 triangles. The animated geometry remains below the 250,000 test cap, but the full stands are submitted even behind a camera. Next, reduce off-camera work.
+
+## 08 · Broadcast palette and framing
+
+The studio's reference analysis places the table near 31–32% of the broadside frame, roughly 53–67% down the picture. It also identifies matte charcoal flooring, cool gallery lighting, blue playing surface and a continuous blue edge. These supplied observations changed the priority from culling to colour and composition. Converted the red mat, shaded the tiers, installed a blue ribbon behind each boundary and added a test-only #broadcast camera. The host camera is untouched.
+
+Chromium 1280 × 720, thresholding bright line pixels below row 375, measured 425 px before and 404 px after, or 31.56% wide, y = 53.2–65.0% (about ±2 px edge uncertainty). Median floor RGB in x = 120–319, y = 430–589 changed from (161, 67, 81) to (72, 75, 82). These are renderer samples, not source-video colours. Also inspected compact and end views. Eleven tests and build passed. Broadside measured 35 calls and 237,778 triangles. Next, address camera culling and crowd detail.
+
+## 09 · Remove hidden work
+
+At c3febc7, 237,778 triangles were submitted on the broadside camera because each stand shared the same batch. A Three LOD hook now filters large non-shadow batches using the actual render camera and conservative local bounds, retaining stable pose indices for animation. Matrix and colour uploads cover only selected instances, and stationary views reuse the selection.
+
+Compared Chromium captures against c3febc7 with byte equality in all four views. Broadside measured 60,962 triangles, end 54,290, side 61,392 and compact 28,756. The corresponding call counts were 35, 33, 35 and 31. Build and 12 tests passed, including repacking after a camera cut and disposal of both pose and draw resources. Counts measure geometry submission only. Next, inspect motion through repeated WebGL frames and improve close audience silhouettes.
+
+## 10 · Foreground silhouettes and repeated frames
+
+The close gallery at 13155e1 revealed identical head proportions and smudged facial shading. Reallocated the front half of the ring samples to jaw, cheek, lip and orbital contours, varied head proportions and hair placement, and adjusted the official's face. Inspected #left, #desk, #broadcast and compact. The foreground audience remains simplified for court distance.
+
+Open #cuts with a fresh page to compare five changing camera and score frames in one WebGL context. The fixture records channel differences over one level in canvas.dataset.cuts. No channel exceeded that tolerance for any shot. Culled broadside submitted 64,034 of 249,586 triangles in 35 calls. The close audience shot submitted 30,494. Compact end view submitted 28,756. Build and all 12 tests passed. Next, inspect the module against the shared orchestration and lighting after integration, then improve distant seat and spectator shapes while retaining the performance margin.
+
+## 11 · Doubles line at match distance
+
+A disposable local composition of 8ff796e with architecture 48e0af8, lighting 75f517d, rendering ad3113a, broadcast fa3865e and sibling module snapshots passed release, parity (2,400 ticks, 24 events, three points, zero peak delta) and production browser entry probes. This local composition revealed dropouts in the 3 mm doubles stripe on oblique views.
+
+The inlay now integrates the visible paint fraction over the pixel footprint in local metres before PBR lighting. The seven physical panels still meet at the collision plane. In the same local game with the change, the centre search band exceeded red 54/255 in 119 of 119 sampled rows on the 960 × 540 court view (previously 82) and 87 of 87 on 390 × 844 portrait (previously 54). Measurements used x = [440,520), y = [196,242) and [266,339) on court, x = [160,224), y = [358,397) and [431,479) on phone. These bands are approximate. The more selective 640 × 360 #stripe fixture projected the centreline and detected a local rise over 15 levels at all 63 sampled rows, recorded on canvas.dataset.stripe. All five #cuts comparisons retained zero differences over one level. Build and 12 tests passed. Next, inspect oblique net aliasing and exposure.
+
+## 12 · Subpixel net
+
+On #mesh at 640 × 360, the 205 cylinders in the weave produced false dark curves. A viewport-aware material now spreads thread coverage across a small footprint and compensates its opacity at distance. The post camera still resolves individual fibres. The underlying diameters, post and tape positions are unchanged.
+
+In a 1280 × 720 Chromium capture of the compact fixture, sampled x = [500,620) and [660,780), y = [352,370). Spatial blue-channel standard deviation fell from 12.04 to 0.77 levels, mean 138.65 to 128.74. The compact net reads as uniform mesh at distance. Also inspected #net and the combined game at /?camera=court, with WASM HTTP 200 and no browser errors. #stripe stayed 63/63, all five #cuts matched and 12 unit tests and build passed. Next, inspect lower camera angles and the table structure against the second observed palette.
+
+## Graphite 01 · Second court finish
+
+The blue court was the sole venue, despite the second set of reference observations describing charcoal, orange-red edge trim and teal floors. Added an explicit venue option and a validated ?venue=graphite browser selector using the shared materials palette. Unknown input retains blue. The existing table boundaries and seven inlays are unchanged.
+
+In the local game composition described in cycle 11, inspected broadside, three-quarter side, end and compact cameras. Broadside medians at 1280 × 720 changed from RGB (24,109,179) to (42,52,65) in x = [505,590), y = [400,420) and (54,63,73) to (54,97,102) on the floor in x = [95,290), y = [415,565). These are rendered samples only. The compact stripe fixture detected 63/63, typecheck and 13 tests passed. The V frame and blue lights still belong to the first design. Next, give graphite a dedicated crossed frame.
+
+## Graphite 02 · Crossed frame
+
+The initial graphite side view retained the enclosed V base. The shared transoms also stopped 27 mm short of the apron. Extended them into the rails, built four graphite blades staggered around two pivot pins with end caps and mounting blocks, and preserved all four foot contacts. Inspected the actual combined broadside frame and #side. The revised silhouette opens the floor beneath the lower rails.
+
+14 tests and typecheck passed. The blade centres leave 6 mm nominal lateral clearance between 102 mm members. Broadside #cuts submitted 64,070 of 249,622 triangles, with zero channel differences above tolerance across five views. Next, replace the blue boundary and staircase accents retained by the second venue.
+
+## Graphite 03 · Perimeter and sight lines
+
+The side and main cameras still showed bright blue strips and the umpire covered portions of two signs. Added 112 thin red guides on the stair nosings, narrower 15 mm red rails, dark risers, neutral glass and seat variations, with clear space around the umpire on both courts. Browser inspection of the local game broadside and compact frames and #stand showed clear monograms on both sides of the scoring station. In a direct stand view the upper audience appeared faceted and dim.
+
+Typecheck and 15 tests passed, including measured guide centres and count. #cuts submitted 64,718 of 249,262 triangles on the broadside and preserved all five frames within tolerance. Next, improve upper crowd shape and colour.
+
+## Graphite 04 · Audience colour and silhouettes
+
+Faceted heads and cool, dark shirts overwhelmed the distant seating. Replaced rear head polyhedra with closed cheek and brow rings, rounded jacket shoulders and smoothed hair highlights within the same full-scene triangle count. Graphite uses a separate deterministic wardrobe and warmer material multipliers. Inspected the combined game broadside, compact and #stand renders.
+
+The 95th percentile of display luma in the broadside audience region x = [240,575), y = [0,139) rose from 28.1 to 71.2 on the 0–255 scale, keeping the upper section subordinate to the table lines. All five #cuts matched, total geometry remained 249,262 triangles, typecheck and 15 tests passed. Close gallery shots still reveal simple faces and some angular sleeve transitions. Next, improve the shoulder and elbow joins without adding triangles.
+
+## Graphite 05 · Elbow joins
+
+Close crowd views showed flat shoulder caps, separate elbow balls and squared-off sleeve transitions. Replaced the capped straight sleeves with domed tapered profiles that extend past each fixed pivot, removed the extra spheres and adjusted shoulder and wrist placement. Inspected applause and combined broadside. In the compact path, arms start further inside each torso. A manifold test checks all 30 edges on a limb and both end normals.
+
+Typecheck and 16 tests passed. Total broadside geometry fell from 249,262 to 239,462 triangles, saving 9,800. Visible geometry fell from 64,978 to 62,478, all five #cuts comparisons matched, and #clap used 29,816 triangles. Faces still read as soft patches on the close camera. Next, spend part of the freed budget on facial contours.
+
+## Graphite 06 · Faces at match distance
+
+The previous close check showed featureless rear faces. Integrated shallow geometry for eyes, brows and lips on the front models and smaller eyes and lips on the compact models. Each vertex samples local skin depth at build time, so the existing neck poses and culling apply to all facial geometry. Inspected #rest and the combined compact view. These remain stylized foreground close-ups. At close range, some eyebrows look darker or less symmetric than intended.
+
+Typecheck and 16 tests passed. #cuts matched across all five views, with 63,962 visible of 247,280 triangles on broadside and 38 calls. The close #rest view now uses 30,646 triangles. Next, soften the eyes and address repeated hairlines.
+
+## Graphite 07 · Lighting normals and hairlines
+
+The close view revealed overly dark facial bands. A new test exposed a 96-normal buffer for 121 vertices. Reallocated normals for the full profile before applying broad skin normals to shallow relief. Added deterministic variations in crown size, sweep and hairline. The suite now checks unit normals and complete colour coverage for both head meshes.
+
+17 tests and typecheck passed. Inspected close and compact views and ran both palettes across five #cuts shots each with zero channel differences beyond one level. Graphite broadside submitted 63,962 triangles and blue 63,974. A hash-only fixture navigation had reused a previous pose, so repeated cycle 05 from its saved tree and cycle 07 with distinct query strings per view. The 1280 × 720 #rest versus #clap frames differed by more than eight levels on 11,776 and 11,714 pixels respectively. In the compact blue game, a dotted band remains just inside each end of the table. Next, isolate the cause in the combined renderer.
+
+## Graphite 08 · Edge-on apron depth
+
+In compact blue broadside, faint dark dots tracked the end rails across the playing field. Switched off each batch, then each face, in a disposable diagnostic view. Increasing the near plane and subdividing the long edges did not improve it. Removing either inner rail face eliminated its corresponding band. Applied a half-pixel depth-slope bias to the four apron rails only, retaining their geometry and shadow submission.
+
+Combined game at 640 × 360, in 1,040 blue field samples adjacent to the rails, pixels below blue level 160 fell from 33 to zero. Inspected compact blue and graphite. Open #apron on a fresh page to compare the same areas with and without rails. Both colours yielded zero leaks beyond the two-level tolerance. All ten #cuts matched, typecheck and 17 arena tests passed. One additional draw call per view. Next, automate the browser checks against the shared app and prepare the venue selection documentation.
+
+## Graphite 09 · Browser regression suite
+
+The palette originally required materials in every isolated checkout. The build now uses the shared materials palette if installed, with the same fallback values on standalone branches. A new browser runner opens fresh documents for each camera check, rejects JS and GL errors, and optionally inspects the built game for the two court finishes. It keeps captures in memory.
+
+### Use and verification
+
+The host discovers `createModule(ctx)`. Load `/` for blue or `/?venue=graphite` for the charcoal table and red stairs. A host can also pass `createModule(ctx, { venue: 'graphite' })` at mount. Explicit options take precedence over the query. Invalid input returns blue. No physics or gameplay input changes.
+
+On the integrated host, run `npm ci`, `npm run release`, `npm test -- tests/arena` and `node tests/arena/webgl.mjs --app`. This last check uses playwright-core and Chromium at `CHROME` or /usr/bin/chromium. Omit --app for the arena fixtures only. To inspect the alternate replay fixture, load `/tests/arena/?venue=graphite#side` and reload after changing the fragment.
+
+Fresh local composition of cf14115 plus this arena passed 171 tests with one skip, native build, release and the desktop and phone entry checks. The static engine calibration had zero peak error over 2,400 ticks and no events. Chromium reported blue fractions 0.7886 and 0.0000 on a central 100 × 50 game sample across the two palettes. Each palette had 63/63 stripe samples, 0/1,040 rail leaks and five matching camera cuts. The branch-only build and 17 tests passed too. Inspected the game on cf14115 and the separate combined build with characters. Next, validate the full game after a director merge and improve courtside furnishings.

@@ -93,3 +93,43 @@ Peer revisions used in a disposable overlay only: architecture cd4afab, engine 0
 Cycle 11 commit `656fafc108319f452790c7de32c5d586f412c272`. Career and tournament previously needed separate writes even on a human win, allowing one half to go missing after interruption. A draw exposing `save()` now supplies its checkpoint to the same career journal write for quarterfinal and semifinal wins. Use `career.restoreDraw(Tournament.load)` on reload. It validates the edition, field, points, expected round, earlier winners, opponents and player-first game scores. The next stop automatically clears the old bracket. If unrelated matches advance after the player's last win, use tournament's save path for those additional results.
 
 30/30 standalone tests and 37/37 combined tests passed. Both builds passed. The 32-draw check against Tournament 416bc3f restored all 40 mid-event checkpoints byte for byte. Mismatched scorecards were rejected. The three-match WASM regression still passed after these changes. Next, check fixture scheduling and launch with actual controls and pending host changes.
+
+## Career entry · Pass 1
+
+At `e8f04a3c68a233f1e89933f2b1429039f150ffa3`, activating a career in the browser required a programmatic call. Added an opt-in `?career` route for hosts that instantiate the career module. Implemented player creation, practice and fixture launch in a scoped native dialog. Ordinary exhibition URLs do not mount it.
+
+The disposable integration build included architecture 48e0af8, UI 7c222e5, arena 8ff796e, lighting 0fccbd7, characters f4901b0, materials 569b6e8 and broadcast b449cb1. Type checking passed. Inspected Chromium captures of the real rendered court at 1100×660 and the layout after a switch to 390×844. Creating Ari Nouri, selecting Power and Rest and clicking Play match closed the dialog. The comparison column moved between rows, the opaque full-height phone view concealed the court, and the final preview omitted effective skills. Next, address those issues. For visual checks only, continued frame scheduling was suspended after a rendered WebGL frame. Live control checks use normal frame pacing.
+
+### Entry pass 2
+
+At cd8fd13 the training columns moved and users could not see the fatigue penalty at launch. Aligned the five drill rows, projected effective ratings, highlighted low energy, and added player/opponent and skill summaries. Type checking and the 1100×660 creation-to-launch path passed. Power at 74 energy showed 55 → 57, followed by 58 at 100 energy after rest. Inspection at 390×844 still showed 254 px unused below the launch button and a partially covered exhibition scoreboard. Next, fix mobile sizing, prevent background HUD conflicts and expose upcoming schedule and career results.
+
+### Entry pass 3
+
+At 0ab04e2 the route offered no season or record review, and the phone overlay left too much empty space. Added Calendar and Record pages with achievement names, permanent ratings and recent scorecards. Switched mobile to a bottom sheet sized by contents. A 390×844 Chromium run on the real 3D scene showed all eight stops without scrolling, the full record, and the court above a 591 px fixture preview. The game filled the viewport after launch and produced no console errors. Type checking passed. The exhibition HUD is still faintly visible behind the dimming layer. Next, expose save status and recovery, and check the new route against integrated main.
+
+### Entry pass 4
+
+At f67667a the setup page gave no way to recover a player or know if changes were saved. Added a file chooser for empty or damaged slots, an in-browser JSON export and a retry action for unavailable or conflicting stores. An occupied slot has no import control. The 390×844 Chromium 3D inspection showed the restore link and Record download button within the viewport. The mobile backdrop now obscures the exhibition scoreboard.
+
+Synced to cf14115 after PR 13 merged. The first three passes on this baseline passed a release build, 154 tests with one skip, and WebGL entry checks at 960×540 and 390×844. This main revision compiled the static calibration fixture. In a disposable copy using native engine e7eff58, AI 84634f1 and tournament 8bcf615 on that baseline, three WASM matches and reloads passed with 79,617 total ticks and nine completed games. Next, provide an explicit route back to progression after the host displays the match result.
+
+The production bundle passed `node tests/career/desk.mjs`. Chromium rejected an invalid file, restored a 147-byte export byte for byte in separate damaged and storage-blocked profiles, and reopened a launch-ready fixture after reload. No page errors occurred.
+
+### Entry pass 5
+
+At cc8e05d a match could be launched, but a player returning to the court after the result had no career continuation action. Added an end-of-match summary with player-first scores, rank movement, awarded points and an explicit Continue career button. The host still owns the result dialog. Choose View court to see the career summary. The button rechecks local storage before loading a fresh court. For failed saves the player can export or retry first.
+
+With the gameplay overlay, `node tests/career/continue.mjs` used the visible profile and practice controls and ran a second native game loop to 26,328 ticks. The page displayed a 0–3 quarterfinal loss, 10 event points and rank 100 → 99. Continue reopened week two with all three 0–11 scorelines recorded. Inspected the result and updated record over the rendered arena at 980×620. The host scoreboard kept its initial 0–0 because the accelerated test used a separate engine. Type checking and the production overlay build passed. Next, exercise the full host via keyboard and add gamepad navigation to career setup. The record also needs singular nouns after the first match.
+
+### Entry pass 6
+
+At 643a41b gamepads could play the match but could not create a player or choose training. Added edge-triggered navigation with standard controller A, D-pad and left stick, keyboard arrows, a visible focus treatment and an optional preset name. Text editing still owns the horizontal arrows. A separate host modal suspends career controller polling. Fixed the Record page's singular nouns.
+
+The production build passed 156 tests with one skip. A held confirmation produced one action across 200 repeated polls and none on reconnect. At 390×844 the Chromium controller test visibly focused Power, spent exactly two sessions, reached the match preview at 58 power and 100 energy, and activated Play match. This used a synthetic browser controller. The real 3D arena overlay also passed player setup and launch inspection.
+
+The production gameplay overlay at 643a41b completed a full match through Space keypresses only, without a second engine. The shared result dialog declared Player 2 the winner, 0–3. View court showed the same result with three 0–11 games and rank 99. Continue career reopened the record with Ines Valo. The host still labels players generically and provides its reset action only to the UI module. To start another career fixture select View court then Continue career, which reloads the page. Play again starts a separate exhibition.
+
+#### Reproduction
+
+After `npm run release`, run `node tests/career/desk.mjs` and `node tests/career/controller.mjs`. With the gameplay engine present, run `node tests/career/live.mjs` for the full host or `node tests/career/continue.mjs` and `node tests/career/wasm.mjs` for accelerated scoring. Set CHROME to the Chromium executable. Only the optional capture flag writes images locally. Next, check the opt-in experience against further merged modules and make training and rank forecasts available during planning.

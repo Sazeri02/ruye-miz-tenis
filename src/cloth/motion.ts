@@ -1,0 +1,118 @@
+import { Matrix4, Mesh, SkinnedMesh, Vector3 } from 'three'
+
+/**
+ * Difference affine transforms, then rotate the acceleration back to bind
+ * space. Evaluating this field at a rest point includes angular motion
+ * around joints even if the root is stationary.
+ */
+function tracker(mesh: Mesh, joint: number) {
+  const pose = new Matrix4()
+  const last = new Matrix4()
+  const velocity = new Float64Array(12)
+  const field = new Float64Array(12)
+  const acceleration = new Vector3()
+  const toLocal = new Matrix4()
+  const world = new Matrix4()
+  function sample() {
+    if (mesh instanceof SkinnedMesh) {
+      const bone = mesh.skeleton.bones[joint]
+      bone.updateWorldMatrix(true, false)
+      world.multiplyMatrices(bone.matrixWorld, mesh.skeleton.boneInverses[joint])
+        .multiply(mesh.bindMatrix)
+    } else {
+      mesh.updateWorldMatrix(true, false)
+      world.copy(mesh.matrixWorld)
+    }
+    pose.extractRotation(world).copyPosition(world)
+  }
+  function reset() {
+    sample()
+    last.copy(pose)
+    velocity.fill(0)
+    field.fill(0)
+  }
+  reset()
+  function advance(dt: number, interval: number) {
+    sample()
+    const m = pose.elements, p = last.elements
+    toLocal.copy(pose).setPosition(0, 0, 0).transpose()
+    let moving = false
+    for (let col = 0; col < 4; col++) {
+      for (let axis = 0; axis < 3; axis++) {
+        const a = col*4 + axis
+        const k = col*3 + axis
+        const v = (m[a] - p[a]) / dt
+        const f = interval ? 2 * (v - velocity[k]) / (interval + dt) : 0
+        acceleration.setComponent(axis, f)
+        velocity[k] = v
+        if (Math.abs(f) > 0.01) moving = true
+      }
+      acceleration.applyMatrix4(toLocal).toArray(field, col*3)
+    }
+    last.copy(pose)
+    return moving
+  }
+  return { advance, reset, field, pose }
+}
+
+export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
+  const trackers = new Map<number, ReturnType<typeof tracker>>()
+  const drivers: { field: Float64Array, i: number, w: number }[] = []
+  const accelerations = new Float32Array(rest.length)
+  const ids = mesh.geometry.getAttribute('skinIndex')
+  const weights = mesh.geometry.getAttribute('skinWeight')
+  const seen = new Uint8Array(rest.length / 3)
+  for (let v = 0; v < particle.length; v++) {
+    const j = particle[v]
+    if (seen[j]) continue
+    seen[j] = 1
+    const skin = mesh instanceof SkinnedMesh
+    for (let c = 0; c < (skin ? 4 : 1); c++) {
+      const w = skin ? weights.getComponent(v, c) : 1
+      if (!w) continue
+      const id = skin ? ids.getComponent(v, c) : 0
+      let driver = trackers.get(id)
+      if (!driver) trackers.set(id, driver = tracker(mesh, id))
+      drivers.push({ field: driver.field, i: 3*j, w })
+    }
+  }
+
+  // Relative chest inclination and twist cancel translations and heading.
+  // These are finite even when a paused athlete holds a bent stance.
+  const bend = new Vector3()
+  function joint(name: string) {
+    if (!(mesh instanceof SkinnedMesh)) return
+    const index = mesh.skeleton.bones.findIndex(b => b.name.toLowerCase() === name)
+    return trackers.get(index)?.pose
+  }
+  const hips = joint('hips'), chest = joint('chest')
+  const relative = new Matrix4()
+  function measureBend() {
+    if (!hips || !chest) return
+    relative.copy(hips).invert().multiply(chest)
+    const e = relative.elements
+    bend.set(e[4], e[2], e[6])
+  }
+  measureBend()
+
+  function advance(dt: number, interval: number) {
+    let moving = false
+    for (const driver of trackers.values()) moving = driver.advance(dt, interval) || moving
+    measureBend()
+    accelerations.fill(0)
+    if (moving) {
+      for (const { field, i, w } of drivers) {
+        for (let a = 0; a < 3; a++) {
+          accelerations[i+a] += w * (field[a]*rest[i] + field[3+a]*rest[i+1]
+            + field[6+a]*rest[i+2] + field[9+a])
+        }
+      }
+    }
+    return moving
+  }
+  function reset() {
+    for (const driver of trackers.values()) driver.reset()
+    measureBend()
+  }
+  return { advance, reset, accelerations, bend }
+}
