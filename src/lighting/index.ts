@@ -9,15 +9,15 @@ export type LightingQuality = 'low' | 'medium' | 'high'
 
 /** Attach once to the app scene. A narrow viewport gets contact shadows only. */
 export function createModule(ctx: StudioContext): StudioModule {
-  const w = ctx.canvas.clientWidth || ctx.canvas.width
-  return createLighting(ctx, w < 720 ? 'low' : w < 1280 ? 'medium' : 'high')
+  return createLighting(ctx)
 }
 
-export function createLighting({ scene, renderer }: StudioContext, quality: LightingQuality): StudioModule {
+/** Supply a fixed tier for managed quality profiles, or omit it to follow CSS width. */
+export function createLighting({ scene, renderer, canvas }: StudioContext, fixed?: LightingQuality): StudioModule {
   const rig = new Group()
   rig.name = 'Tournament lighting'
   const releaseCeiling = hangCeiling(rig)
-  const contacts = contactShadows(rig, quality === 'low')
+  const contacts = contactShadows(rig)
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
     output: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
@@ -26,7 +26,6 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   renderer.outputColorSpace = SRGBColorSpace
   renderer.toneMapping = NeutralToneMapping
   renderer.toneMappingExposure = 0.90
-  renderer.shadowMap.enabled = quality !== 'low'
   renderer.shadowMap.type = PCFShadowMap
 
   // Aggregate the long banks into two cones. The second bank opens the
@@ -38,26 +37,50 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
   key.position.set(railX, height, 0)
   fill.position.set(-railX, height, 0)
   key.target.position.y = fill.target.position.y = TABLE.height
-  key.castShadow = quality !== 'low'
-  const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
-  key.shadow.mapSize.set(size, size)
   key.shadow.camera.near = 3
   key.shadow.camera.far = 18
   key.shadow.bias = -0.00012
   key.shadow.normalBias = 0.003
-  key.shadow.radius = 1.45 * size / 1024
   key.shadow.intensity = 0.68
-  // Compensate the missing diffuse probe contribution on narrow screens.
-  const sky = quality === 'low' && !scene.environment
-    ? new HemisphereLight(0xeff6ff, 0xa67570, 2.16)
-    : new HemisphereLight(0xe0eeff, 0xb78b82, 0.55)
+  const sky = new HemisphereLight()
   rig.add(key, key.target, fill, fill.target, sky)
-  const probe = !scene.environment && quality !== 'low'
-    ? ceilingProbe(quality === 'high' ? 256 : 128) : null
-  if (probe) scene.environment = probe
   scene.add(rig)
   let disposed = false
+  let tier: LightingQuality | undefined
+  let probe: ReturnType<typeof ceilingProbe> | null = null
+
+  function releaseProbe() {
+    if (probe && scene.environment === probe) scene.environment = null
+    probe?.dispose()
+    probe = null
+  }
+
+  function resize(width: number) {
+    const quality = fixed ?? (width < 720 ? 'low' : width < 1280 ? 'medium' : 'high')
+    if (disposed || tier === quality || width <= 0) return
+    tier = quality
+    // Three r180 allocates a new shadow texture only if the old one is null.
+    key.shadow.map?.dispose()
+    key.shadow.map = null
+    const size = Math.min(renderer.capabilities.maxTextureSize, quality === 'high' ? 2048 : 1024)
+    key.shadow.mapSize.set(size, size)
+    key.shadow.radius = 1.45 * size / 1024
+    renderer.shadowMap.enabled = key.castShadow = quality !== 'low'
+    contacts.setMapped(key.castShadow)
+
+    releaseProbe()
+    if (!scene.environment && quality !== 'low' && renderer.extensions.has('EXT_color_buffer_float')) {
+      probe = ceilingProbe(quality === 'high' ? 256 : 128)
+      scene.environment = probe
+    }
+    // Replace lost indirect light even on wide displays lacking HDR support.
+    sky.color.setHex(scene.environment ? 0xe0eeff : 0xeff6ff)
+    sky.groundColor.setHex(scene.environment ? 0xb78b82 : 0xa67570)
+    sky.intensity = scene.environment ? 0.55 : 2.16
+  }
+  resize(canvas.clientWidth || canvas.width || 1)
   return {
+    resize,
     frame: contacts.frame,
     dispose() {
       if (disposed) return
@@ -67,8 +90,7 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
       fill.dispose()
       contacts.dispose()
       releaseCeiling()
-      if (scene.environment === probe) scene.environment = null
-      probe?.dispose()
+      releaseProbe()
       renderer.toneMapping = previous.mapping
       renderer.toneMappingExposure = previous.exposure
       renderer.outputColorSpace = previous.output

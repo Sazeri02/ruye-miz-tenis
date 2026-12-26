@@ -3,7 +3,7 @@ import { TABLE, type Snapshot } from '../contracts'
 
 // Each receiver gets one quad. Restrict its geometry to the actual surface so
 // a grazing ball cannot leave a floating halo past the edge of the table.
-export function contactShadows(parent: Group, low: boolean) {
+export function contactShadows(parent: Group) {
   const geometry = new BufferGeometry()
   const positions = new BufferAttribute(new Float32Array(60), 3).setUsage(DynamicDrawUsage)
   const profile = new BufferAttribute(new Float32Array(60), 3).setUsage(DynamicDrawUsage)
@@ -64,9 +64,11 @@ export function contactShadows(parent: Group, low: boolean) {
 
   // Soft occlusion from the entire overhead grid. On desktop the key map
   // already blocks part of the light. Keep only the ambient component there.
-  quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, low ? -0.29 : -0.125)
-
   return {
+    setMapped(mapped: boolean) {
+      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.125 : -0.29)
+      profile.needsUpdate = true
+    },
     frame(state: Snapshot) {
       const { x, y, z } = state.ball.position
       // Continue clipping the full footprint after the centre crosses the line.

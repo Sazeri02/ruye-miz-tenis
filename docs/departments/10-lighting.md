@@ -1,6 +1,6 @@
 # 10 · Tournament lighting
 
-The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
+The app calls `createModule(ctx)` once, invokes `frame(snapshot, dt, alpha)` before rendering calls resize with CSS dimensions, and disposes on scene teardown. The module owns tone mapping, output color space, shadow settings and the lighting group. Arena authors should opt meshes into shadow casting and receiving. Keep the floor at Y=0 and table at TABLE.height. A supplied scene environment is retained. There is no second animation loop.
 
 ## Reproduction
 
@@ -22,6 +22,12 @@ Use `npm ci`, `npm test`, `npm run build` and `npm run dev`. Open /tests/lightin
 
 7. The mobile sideline sample jumped from green 177 to 233 on a 2 mm displacement across the edge. Clipped the full projected contact to the table and computed floor occlusion independently. At ?view=edge&mm=-1, 1, 12, 36 the green codes became 177, 181, 212 and 233 at 640×360. The same crossing now changes by four codes. Build and 8 tests passed. Next test resizing and unsupported HDR targets.
 
+8. The local app composite retained desktop maps when resized to portrait. Added tier changes, disposal, a fixed-tier option and an HDR capability check. Verified the portrait transition removes the cast silhouette and keeps the soft footprint. Ten lighting tests passed and the composite passed all 15 tests. Root entry checks at 960×540 and 390×844 reached ticks 176/448, with 99.56%/98.49% of centre samples above the host brightness threshold. The low tier still shows weak grounding below individual shoes. Next bind local contact to posed feet.
+
 ## Limits and integration
 
-The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, supplied venue materials, physical mobile devices, and source-footage matching remain unverified. The static probe assumes a central viewpoint above a blue table on a red court. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Both other tiers require floating-point render target support. The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
+The seed root at 103eb86 reports Three r180 and 240 Hz only. The fixture calls the actual lighting entry with the shared contract. Full gameplay, supplied venue materials, physical mobile devices, and source-footage matching remain unverified. The static probe assumes a central viewpoint above a blue table on a red court. It cannot capture moving objects. The 640 CSS-pixel tier skips it and the key map. Larger tiers omit the probe if EXT_color_buffer_float is absent. A fixed quality preset can be selected via createLighting(ctx, tier). The isolated fixture uses simple boxes at player positions to check contact. These are test geometry only.
+
+### Local cross-department verification
+
+An isolated local working copy used the architecture release and browser entry checks without modifying shared sources. Source revisions were architecture f2385f6, engine 7359e64, animation c2619b3, rendering 9d1d339, arena fd79896, characters 0645b05, materials 5406ce0 and broadcast 8884517. Emscripten 4.0.10 and CMake 3.31.6 built the WASM. These unmerged branches exercise the actual root, camera, material pipeline and player poses together. The check only establishes scene startup and presentation, without active match or real device measurements.

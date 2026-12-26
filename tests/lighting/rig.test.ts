@@ -3,19 +3,19 @@ import { DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Text
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { createModule } from '../../src/lighting'
 
-function fixture(width = 1440) {
+function fixture(width = 1440, hdr = true) {
   const scene = new Scene()
   const renderer = {
     capabilities: { maxTextureSize: 1024 }, shadowMap: { enabled: false, type: 0 },
     toneMapping: 0, outputColorSpace: 'original', toneMappingExposure: 0.93,
   }
-  const ctx = { scene, renderer, canvas: { clientWidth: width } } as unknown as StudioContext
-  return { renderer, scene, ctx }
+  const ctx = { scene, renderer: { ...renderer, extensions: { has: () => hdr } }, canvas: { clientWidth: width } } as unknown as StudioContext
+  return { renderer: ctx.renderer, scene, ctx }
 }
 
 it('restores the renderer, detaches meshes and never replaces a venue environment', () => {
   const { scene, ctx, renderer } = fixture()
-  const initial = structuredClone(renderer)
+  const initial = { ...renderer, shadowMap: { ...renderer.shadowMap } }
   scene.environment = new Texture()
   const existing = scene.environment
   const rig = createModule(ctx)
@@ -151,5 +151,35 @@ it('clips a departing ball continuously and switches to floor contact below the 
   rig.frame!(state, 0, 0)
   expect(profile.getZ(0)).toEqual(0)
   expect(profile.getZ(16)).toBeCloseTo(0.51)
+  rig.dispose!()
+})
+
+it('retains resources within a tier and releases old targets on a live resize', () => {
+  const { scene, ctx, renderer } = fixture()
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const probe = scene.environment!
+  let disposed = 0
+  probe.addEventListener('dispose', () => disposed++)
+  rig.resize!(1300, 720, 1)
+  expect(scene.environment).toBe(probe)
+  rig.resize!(390, 844, 2)
+  expect(disposed).toBe(1)
+  expect(scene.environment).toBeNull()
+  expect(key.castShadow).toBe(false)
+  rig.resize!(960, 540, 1)
+  expect(renderer.shadowMap.enabled).toBe(true)
+  expect((scene.environment!.image as { height: number }).height).toBe(128)
+  rig.dispose!()
+  rig.resize!(1600, 900, 1)
+  expect(scene.environment).toBeNull()
+})
+
+it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
+  const { scene, ctx, renderer } = fixture(1440, false)
+  const rig = createModule(ctx)
+  expect(scene.environment).toBeNull()
+  expect(renderer.shadowMap.enabled).toBe(true)
+  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.16)
   rig.dispose!()
 })
