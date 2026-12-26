@@ -16,6 +16,19 @@ const camera = new PerspectiveCamera(32, innerWidth / innerHeight, 0.05, 50)
 camera.position.set(1.2, 3.55, 7.6)
 camera.lookAt(0, 0.73, 0)
 const mode = new URLSearchParams(location.search).get('view')
+if (mode === 'probe') {
+  camera.position.set(0, 1.12, 2.75)
+  camera.lookAt(0, 1.08, 0.55)
+  camera.fov = 25
+  camera.updateProjectionMatrix()
+  for (const side of [-1, 1]) {
+    const sphere = new Mesh(new SphereGeometry(0.3, 96, 64),
+      new MeshStandardMaterial({ color: 0xe9e9e9, roughness: side < 0 ? 0.045 : 0.28, metalness: 1 }))
+    sphere.position.set(0.36 * side, TABLE.height + 0.3, 0.55)
+    sphere.castShadow = true
+    scene.add(sphere)
+  }
+}
 if (mode === 'floor') {
   camera.position.set(0, 0.45, 3.9)
   camera.lookAt(0, 0.3, 0)

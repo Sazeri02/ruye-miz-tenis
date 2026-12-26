@@ -3,11 +3,13 @@ import {
   HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
 } from 'three'
+import { TABLE } from '../contracts'
 
 // The probe, spotlights and physical housings share the same hanging grid (metres).
 export const height = 7
 export const railX = 1.65
 const stations = [-3.8, -1.9, 0, 1.9, 3.8]
+const bankColors = [0xe1f0ff, 0xfff3e4]
 const width = 0.62
 const length = 1.54
 
@@ -18,7 +20,7 @@ export function hangCeiling(parent: Group) {
   })
   const diffuser = new MeshBasicMaterial()
   diffuser.color.multiplyScalar(4.5)
-  const bankColors = [new Color(0xe1f0ff), new Color(0xfff3e4)]
+  const lenses = bankColors.map(value => new Color(value))
   const hardware: Matrix4[] = []
   const emitters: Matrix4[] = []
   const part = (instances: Matrix4[], x: number, y: number, z: number,
@@ -64,7 +66,7 @@ export function hangCeiling(parent: Group) {
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
     parts.forEach((matrix, j) => {
       batch.setMatrixAt(j, matrix)
-      if (i) batch.setColorAt(j, bankColors[matrix.elements[12] < 0 ? 0 : 1])
+      if (i) batch.setColorAt(j, lenses[matrix.elements[12] < 0 ? 0 : 1])
     })
     parent.add(batch)
     return batch
@@ -77,24 +79,42 @@ export function hangCeiling(parent: Group) {
   }
 }
 
-// Analytic radiance from the table centre. Three prefilters this once for rough
-// materials. No background, external HDRI, cube cameras or per-frame captures.
-export function ceilingProbe(size: number, tableHeight: number) {
+// Analytic radiance at a ball-height sample above the net. Static radiance
+// captures the table and floor without a per-frame cube camera or background.
+export function ceilingProbe(size: number) {
   const pixels = new Uint16Array(2 * size * size * 4)
+  const lenses = bankColors.map(value => new Color(value).multiplyScalar(6.2))
+  const sampleHeight = TABLE.height + 0.32
+  const dimRoof = new Color(0x3a4350)
+  const litRoof = new Color(0x59616c)
+  const stands = new Color(0x262939)
+  const floor = new Color(0x692733)
+  const table = new Color(0x154b70)
+  const chalk = new Color(0xafbfcb)
+  const color = new Color()
   let p = 0
   for (let row = 0; row < size; row++) {
     const latitude = Math.PI * ((row + 0.5) / size - 0.5)
-    const radius = (height - tableHeight) / Math.tan(latitude)
+    const cotangent = 1 / Math.tan(latitude)
+    const radius = latitude > 0 ? (height - sampleHeight) * cotangent : -0.32 * cotangent
     for (let col = 0; col < 2 * size; col++) {
       const longitude = Math.PI * ((col + 0.5) / size - 1)
-      const x = Math.abs(radius * Math.cos(longitude))
+      const x = radius * Math.cos(longitude)
       const z = radius * Math.sin(longitude)
-      const panel = latitude > 0 && Math.abs(x - railX) < width / 2 &&
-        stations.some(center => Math.abs(z - center) < length / 2)
-      const light = panel ? 6 : 0.045 + Math.abs(Math.sin(latitude)) * 0.065
-      pixels[p++] = DataUtils.toHalfFloat(light * (latitude < 0 ? 1.1 : 0.94))
-      pixels[p++] = DataUtils.toHalfFloat(light * (latitude < 0 ? 0.77 : 0.98))
-      pixels[p++] = DataUtils.toHalfFloat(light * (latitude < 0 ? 0.74 : 1.04))
+      if (latitude > 0) {
+        color.copy(dimRoof).lerp(litRoof, Math.sin(latitude))
+        if (Math.abs(Math.abs(x) - railX) < width / 2 &&
+            stations.some(center => Math.abs(z - center) < length / 2)) {
+          color.copy(lenses[x < 0 ? 0 : 1])
+        }
+      } else {
+        const edge = Math.min(TABLE.width / 2 - Math.abs(x), TABLE.length / 2 - Math.abs(z))
+        if (edge >= 0) color.copy(edge < 0.02 ? chalk : table)
+        else color.copy(-sampleHeight * cotangent < 5.5 ? floor : stands)
+      }
+      pixels[p++] = DataUtils.toHalfFloat(color.r)
+      pixels[p++] = DataUtils.toHalfFloat(color.g)
+      pixels[p++] = DataUtils.toHalfFloat(color.b)
       pixels[p++] = DataUtils.toHalfFloat(1)
     }
   }

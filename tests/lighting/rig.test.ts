@@ -87,3 +87,23 @@ it('instances forty recessed lenses into two colour banks in a single batch', ()
   expect(lamps.castShadow).toBe(false)
   rig.dispose!()
 })
+
+it('preserves HDR energy, correct left/right bank tints and a blue table below', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const map = scene.environment!.image as { data: Uint16Array, width: number, height: number }
+  const { data, width, height } = map
+  // Half-float values with positive sign order monotonically. 0x3c00 is 1.
+  const cool = { count: 0 }, warm = { count: 0 }
+  for (let i = 0; i < width * height; i++) {
+    if (data[4 * i] <= 0x3c00) continue
+    const x = Math.cos(2 * Math.PI * ((i % width + 0.5) / width - 0.5))
+    if (x < 0 && data[4 * i] < data[4 * i + 2]) cool.count++
+    if (x > 0 && data[4 * i] > data[4 * i + 2]) warm.count++
+  }
+  expect(cool.count).toBeGreaterThan(0)
+  expect(warm.count).toEqual(cool.count)
+  expect(data[2]).toBeGreaterThan(data[0])
+  rig.dispose!()
+  expect(scene.environment).toBeNull()
+})

@@ -53,7 +53,7 @@ export function createLighting({ scene, renderer }: StudioContext, quality: Ligh
     : new HemisphereLight(0xe0eeff, 0xb78b82, 0.55)
   rig.add(key, key.target, fill, fill.target, sky)
   const probe = !scene.environment && quality !== 'low'
-    ? ceilingProbe(quality === 'high' ? 256 : 128, TABLE.height) : null
+    ? ceilingProbe(quality === 'high' ? 256 : 128) : null
   if (probe) scene.environment = probe
   scene.add(rig)
   let disposed = false
