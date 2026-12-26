@@ -317,3 +317,23 @@ peers both targets completed 348,938 ticks, 541 points, 48 games. Parity
 was exact across 2,400 frames and eight QA grip/view tests passed.
 Chromium reached 176/448, Space served at 156 and point at 652. Next,
 improve return clearance and measure independent shot timing samples.
+
+## Cycle 17 — return clearance and timing
+
+With cycle 15 peers, only 80 of 270 returns landed at swing ticks
+385/395/405. The blade pitch reacted to height but ignored contact depth.
+Compared 36 combinations of depth and power compensation on this sweep.
+Open the face for deeper targets and close it for high power. Clamp the
+adjustment. Keep the original locked target, reach and miss conditions.
+
+Run node tests/engine/depth.mjs after integrated release. The same sweep
+landed 143/270. The three later releases (415/425/435) still landed zero.
+On separate timings 380/390/400/410 and different aim, power and spin,
+84/360 rose to 136/360. At tick 395 both shots landed for 26 of 45 pairs
+(previously 22). All 26 and 45/45 service pairs moved deeper on deep aim.
+These measurements use a single opponent sequence, not a balance study.
+
+QA passed eight checks. The 2,400 packets matched, 26 events and three
+points. Desktop/mobile reached 160/432, Space served at 161 and point at
+652. Branch npm test passed 155 and skipped one peer test. Next, remove
+the observed 0.999 m snap back to ready after the between-point hold.

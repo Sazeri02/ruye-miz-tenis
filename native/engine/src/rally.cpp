@@ -120,7 +120,12 @@ void returns(Components& c, Snapshot& s) {
             target = stroke.target;
             target.z += sign*(.026 - dt*forward);
             target.y += dt*(.65 + shot.spin*1.8);
-            pitch = -.027 + .002*depth - .050*shot.spin + std::clamp((1.03 - target.y)*.19, -.04, .04);
+            // Close the face a little on strong, close-to-table drives.
+            // Deeper contact positions need a more open face for clearance.
+            const double reach = std::clamp((sign*stroke.target.z - 1.50)*.085
+                                            - .020*(shot.power - .4), -.025, .033);
+            pitch = -.027 + .002*depth - .050*shot.spin + reach
+                    + std::clamp((1.03 - target.y)*.19, -.04, .04);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
         }
