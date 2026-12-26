@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 import { probe } from './probe.mjs'
 
 const invalidSide = process.argv.includes('--side')
-const swapped = process.argv.includes('--totals') ? 'games' : null
+const swapped = process.argv.includes('--totals') ? 'games' : process.argv.includes('--score') ? 'score' : null
 const missing = swapped || invalidSide || process.argv.includes('--game') ? 'game' : 'match'
 const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4189 } })
 let browser

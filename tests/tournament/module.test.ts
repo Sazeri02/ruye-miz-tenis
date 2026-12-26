@@ -183,3 +183,15 @@ test.each([0, 1] as const)('reject swapped game totals with native side zero in 
   expect(module.activeMatchId).toBeNull()
   expect(draw.results).toEqual([])
 })
+
+test.each([0, 1] as const)('retain native break score with the player in slot %i', nearIndex => {
+  const { draw, module, emit } = liveMatch()
+  module.bind(draw, draw.next[0].id, nearIndex)
+  emit('game', first)
+  module.frame?.({ ...first, tick: 11 } as Snapshot, 1 / 60, 0)
+  expect(module.error).toBeNull()
+  module.frame?.({ ...first, tick: 12, score: [9, 11] } as Snapshot, 1 / 60, 0)
+  expect(module.error).toBe('Inconsistent game break')
+  expect(module.activeMatchId).toBeNull()
+  expect(draw.results).toEqual([])
+})

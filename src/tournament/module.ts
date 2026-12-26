@@ -154,6 +154,10 @@ export function createModule(ctx: StudioContext): TournamentModule {
       else if (active.order === 'competitor' &&
           (state.games[0] !== active.wins[near] || state.games[1] !== active.wins[1 - near])) {
         error = 'Inconsistent game totals'
+      } else if (active.order === 'competitor' && state.phase === 'game') {
+        const last = active.games[active.games.length - 1]
+        if (last && state.score[0] === last[near] && state.score[1] === last[1 - near]) return
+        error = 'Inconsistent game break'
       } else return
       cancel()
     },
