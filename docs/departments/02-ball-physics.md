@@ -813,7 +813,7 @@ time windows were at most 70.68–78.11 ms, compared with 311–337 ms
 between the post-bounce packet and second receiver bounce.
 
 ```sh
-g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/short.cpp -o build/ball-short
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/short.cpp native/paddle/src/paddle.cpp -o build/ball-short
 build/ball-short
 ```
 
@@ -821,3 +821,23 @@ The prior 1,050-serve release grid and five-model launch comparison
 still passed. A planned stroke target can differ from the achieved
 paddle pose during follow-through. Next, compare these bounds against
 the actual paddle sweep and measured blade-centre paths in the game.
+
+## Receive 7 · orientation and collision time
+
+The unrestricted geometric estimate gave a window of up to 78.11 ms
+at 1.10 m. The blade's widest dimension cannot point down the table
+while the face is parallel to the net. Given a lower bound on the
+absolute face-normal Z component, maximize the projection of the
+extruded disc over allowed orientations. With no orientation data
+the previous unrestricted bound still applies.
+
+Compared 30 flights × 31 depths (1.05–1.35 m by 1 cm) × three static
+blade tilts (0°, 20°, 45°) through the paddle department's cubic sweep.
+The entire blade was above the tabletop. The bound excluded 1,646
+of 2,790 trials instead of 1,236. All 1,114 detected contacts fell
+inside the tighter bounds. With the flat face at 1.10 m, the six
+nominal contacts occurred 19.939–23.163 ms before the second receiver
+bounce and the upper window bound was 30.387 ms or less. Both GCC
+and Emscripten agreed. Rechecked the integrated 1,050-shot grid.
+A stationary interception is not a successful return. Next, reconstruct
+the moving blade collision within actual game packets.

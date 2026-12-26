@@ -5,17 +5,22 @@
 
 namespace tt::ball::calibration {
 
-// Necessary geometric condition only. The blade may assume any orientation,
-// at any lateral position and height. Actual range and timing can be smaller.
+// Necessary geometric condition only. The blade may assume any lateral
+// position and height. Actual range and timing can be smaller.
 struct Intercept {
     bool bounded{};
     double deepestCentre{};
     double maxSeconds{};
 };
 
+// Set minAbsNormalZ only if that lower bound applies to the absolute
+// unit face-normal Z component throughout the entire approach interval.
+// Zero permits arbitrary orientations, one a face parallel to the net.
 inline Intercept intercept(const State& after, const Receive& r, double depth,
-                           const paddle::Equipment& blade={}, const Air& air={}) {
+                           const paddle::Equipment& blade={}, const Air& air={},
+                           double minAbsNormalZ=0) {
     if (r.carry!=Carry::doubleBounce || !detail::valid(after) || !(depth>0)
+        || !(minAbsNormalZ>=0 && minAbsNormalZ<=1)
         || !std::isfinite(depth+blade.halfWidth+blade.halfHeight+blade.halfDepth)
         || !(air.drag>=0 && air.density>=0 && air.maxLift>=0)
         || !(r.next.seconds>0) || after.position.y<tableY ||
@@ -25,8 +30,13 @@ inline Intercept intercept(const State& after, const Receive& r, double depth,
     const double accelerationLimit = .5*air.density*area/mass*(air.drag+air.maxLift)*speed2;
     const double minimum = side*after.velocity.z-accelerationLimit*r.next.seconds;
     if (!(minimum>0)) return {}; // Cannot prove monotone travel.
-    const double reach = radius+std::hypot(blade.halfDepth,
-                                            std::max(blade.halfWidth,blade.halfHeight));
+    // Support of an extruded elliptical face along Z. Replace the
+    // ellipse with its containing disc, then maximize over permitted
+    // normals. The maximum occurs at the unconstrained peak or the
+    // lower endpoint if that peak is excluded.
+    const double radial = std::max(blade.halfWidth,blade.halfHeight);
+    const double c = std::max(minAbsNormalZ,blade.halfDepth/std::hypot(radial,blade.halfDepth));
+    const double reach = radius+blade.halfDepth*c+radial*std::sqrt(1-c*c);
     const double deepest = side*r.next.centre.z+reach;
     // Once within range the centre must keep moving towards the end
     // at least at the lower speed until the last possible contact.
