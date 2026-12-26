@@ -134,5 +134,18 @@ with sync_playwright() as api:
     page.evaluate("fixture.ui.dispose()")
     assert page.evaluate("fixture.calls.slice(-2)") == [True,False]
     assert page.locator(".tt-hud").count() == 0
+    page.goto(sys.argv[1].rstrip('/') + '/tests/ui/fixture.html?long')
+    page.wait_for_function('!!window.fixture')
+    assert page.locator('.tt-name').first.text_content() == 'Nakashimura'
+    page.set_viewport_size(dict(width=640, height=360))
+    assert page.locator('.tt-name').first.evaluate('el => el.scrollWidth <= el.clientWidth')
+    assert 'Alexandria Nakashimura' in page.locator('.tt-sr').text_content()
+    page.set_viewport_size(dict(width=320, height=568))
+    press('Escape')
+    table = page.get_by_role('table', name='Match score')
+    assert table.get_by_role('columnheader').all_text_contents() == ['Player','Games','Points']
+    players = table.get_by_role('rowheader')
+    assert players.all_text_contents() == ['Alexandria Nakashimura','سمیرا رضایی']
+    assert all(cell.evaluate('el => el.scrollWidth <= el.clientWidth') for cell in players.all())
     assert not errors, errors
     browser.close()

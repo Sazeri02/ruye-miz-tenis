@@ -14,7 +14,10 @@
     const root = document.querySelector('main')
     const calls = []
     const actions = { setPaused: value => calls.push(value), restart: () => calls.push("restart") }
-    const ui = createModule(court(root), { actions, names: ['A. Kaya', 'S. Ventura'], bestOf: 3 })
+    const names = location.search === '?long'
+      ? ['Alexandria Nakashimura', 'سمیرا رضایی'] : ['A. Kaya', 'S. Ventura']
+    const shortNames = location.search === '?long' ? ['Nakashimura', 'س. رضایی'] : undefined
+    const ui = createModule(court(root), { actions, names, shortNames, bestOf: 3 })
     const state = { tick: 0, games:[1, 0], score:[10, 9], server:0, phase:'ready' }
     const paint = () => ui.frame(state, 1/60, 0)
     paint()

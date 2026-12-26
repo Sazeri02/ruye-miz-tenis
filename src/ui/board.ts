@@ -24,7 +24,7 @@ function scoreRow() {
   return { row, name, games, points }
 }
 
-export function createBoard(names: Pair<string>) {
+export function createBoard(names: Pair<string>, shortNames: Pair<string> = names) {
   const board = element('section', 'tt-board')
   board.setAttribute('aria-label', 'Scoreboard')
   const display = element('div', 'tt-display')
@@ -37,7 +37,7 @@ export function createBoard(names: Pair<string>) {
   heading.append(serve)
   const rows = [scoreRow(), scoreRow()] as const
   for (const side of [0, 1] as const) {
-    rows[side].name.textContent = names[side]
+    rows[side].name.textContent = shortNames[side].trim() || names[side]
     rows[side].name.title = names[side]
   }
   const live = element('div', 'tt-sr')

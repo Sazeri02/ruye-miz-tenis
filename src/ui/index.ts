@@ -9,6 +9,8 @@ export interface UIOptions {
   eventTitle?: string
   actions?: MatchActions
   names?: Pair<string>
+  /** Explicit broadcast labels. Full names remain in the menu and live region. */
+  shortNames?: Pair<string>
   bestOf?: number
   target?: number
 }
@@ -16,7 +18,7 @@ export interface UIOptions {
 export function createModule(ctx: StudioContext, options: UIOptions = {}): StudioModule {
   const names = options.names ?? ['Player 1', 'Player 2']
   const hud = element('div', 'tt-hud')
-  const board = createBoard(names)
+  const board = createBoard(names, options.shortNames)
   const eventBug = element('div', 'tt-event')
   const mark = element('span', 'tt-mark', 'RMT')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')

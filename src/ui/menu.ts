@@ -28,18 +28,23 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   const title = element('h2')
   const body = element('div', 'tt-body')
   const list = element('div', 'tt-actions')
-  const summary = element('div', 'tt-summary')
+  const summary = element('table', 'tt-summary')
+  summary.setAttribute('aria-label', 'Match score')
+  const header = summary.createTHead().insertRow()
+  for (const name of ['Player', 'Games', 'Points']) {
+    const column = element('th', '', name)
+    column.scope = 'col'
+    header.append(column)
+  }
+  const scores = summary.createTBody()
   const rows = names.map(name => {
-    const player = element('bdi', 'tt-name', name)
-    const row = element('div', 'tt-summary-row')
-    const games = element('span')
-    const points = element('strong')
-    row.append(player, games, points)
-    return { row, games, points }
+    const row = scores.insertRow()
+    const player = element('th')
+    player.scope = 'row'
+    player.append(element('bdi', '', name))
+    row.append(player)
+    return { games: row.insertCell(), points: row.insertCell() }
   })
-  const header = element('div', 'tt-summary-row')
-  header.append(element('span', '', 'Player'), element('span', '', 'Games'), element('span', '', 'Points'))
-  summary.append(header, ...rows.map(r => r.row))
   dialog.append(kicker, title, body, list)
   hud.append(mount, dialog)
 
