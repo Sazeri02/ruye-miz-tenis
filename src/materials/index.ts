@@ -1,5 +1,6 @@
 import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
+import { applyCompactPortrait } from './portrait';
 import { applyPaintedEye } from './iris';
 import { applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
@@ -158,6 +159,8 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       material.bumpMap = textures.get(kind)!.relief;
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
+    } else if (!uv && kind === 'skin' && vertexColors) {
+      applyCompactPortrait(material, moisture);
     } else if (!uv && kind === 'eye' && vertexColors) {
       if (material instanceof MeshPhysicalMaterial) {
         // Light has already crossed the air/film interface at the outer
@@ -261,7 +264,7 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
     event: activity.contact,
     frame(state: Snapshot) {
       if (matchSurface) print.sample(state);
-      if (library.quality === 'high') library.setMoisture(activity.sample(state.tick));
+      library.setMoisture(activity.sample(state.tick));
     },
     dispose() {
       if (byScene.get(ctx.scene) === module) byScene.delete(ctx.scene);

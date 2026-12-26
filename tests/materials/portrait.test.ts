@@ -23,3 +23,26 @@ it('resolves head bind space independently of pose and disables the effect on an
   material.dispose();
   athlete.dispose();
 });
+
+it.each(['medium', 'low'] as const)('applies activity to %s portrait vertices and resets on a new match', async quality => {
+  const { ShaderLib } = await import('three');
+  const { createModule } = await import('../../src/materials');
+  const module = createModule({
+    scene: new Scene(), renderer: { capabilities: { maxTextureSize: 4096 } },
+  } as import('../../src/contracts').StudioContext, { quality });
+  const material = module.instantiate('skin', { uv: false, vertexColors: true });
+  const shader = { ...ShaderLib.standard, uniforms: {} as Record<string, { value: number }> };
+  material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0], {} as WebGLRenderer);
+  expect(shader.fragmentShader).toBe(ShaderLib.standard.fragmentShader);
+  expect(material.map).toBeNull();
+  const version = material.version;
+  const state = { tick: 4 } as import('../../src/contracts').Snapshot;
+  module.event!({ tick: 4, kind: 'paddle', side: 0, position: { x: 0, y: 1, z: 0 }, speed: 10 }, state);
+  module.frame!(state, 0, 0);
+  expect(shader.uniforms.studioMoisture.value).toBeGreaterThan(0);
+  module.frame!({ ...state, tick: 0 }, 0, 0);
+  expect(shader.uniforms.studioMoisture.value).toBe(0);
+  expect(material.version).toBe(version);
+  material.dispose();
+  module.dispose();
+});

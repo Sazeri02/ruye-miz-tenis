@@ -43,3 +43,24 @@ export const portraitVertex = /* glsl */ `
     }
   #endif
 `;
+
+/** Avoid a texture or a new fragment path on the compact athlete. */
+export function applyCompactPortrait(material: MeshStandardMaterial, moisture: { value: number }) {
+  const head = trackHead(material);
+  material.customProgramCacheKey = () => 'studio.skin.compact.v1';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.headBind = { value: head };
+    shader.uniforms.studioMoisture = moisture;
+    shader.vertexShader = 'uniform vec4 headBind; uniform float studioMoisture;\n'
+      + shader.vertexShader.replace('#include <color_vertex>', /* glsl */ `
+        #include <color_vertex>
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+          vec4 faceZones;
+          ${portraitVertex}
+          float exertion = smoothstep(0.06, 0.88, studioMoisture);
+          vColor.rgb *= 1.0 + vec3(0.048, -0.105, -0.076) * (0.88 * faceZones.y * exertion);
+          vColor.rgb *= 1.0 - 0.077 * faceZones.x * studioMoisture * studioMoisture;
+        #endif
+      `);
+  };
+}

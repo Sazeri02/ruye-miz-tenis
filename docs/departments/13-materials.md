@@ -310,3 +310,7 @@ Type check, 49 tests and the 800×450 browser at ticks 96 → 240 passed. Rechec
 At full moisture, forehead green changed less than one level even while the rest of the face was damp. Reuse the existing filtered coverage and oil mask to retain more of the film across the brow and bridge and reduce their local diffuse contribution. Winner brow mean green dropped 5.03 levels in the full-film test versus 0.26 previously, while the temple changed by 0.28. The ordinary post-point shot changed by at most one level in 212 pixels. In these winner comparisons the nominal dry baseline includes any small activity value from the actual served point when no override is provided.
 
 Inspected the winner at ordinary, half and full activity, the second athlete and the medium tier. Type check, 49 tests and 800×450 entry at ticks 112 → 256 passed. Next address the lack of activity response on the compact tiers.
+
+## Portrait 6 · compact response
+
+Low and medium tiers kept fixed tones throughout a rally. Move local warmth and brow retention into the vertex stage using the same activity and reset signal. The full-activity winner cheek red minus green rose from 70.64 to 78.54 levels on medium and matched on low. Dry medium matched the old sample. The high-tier full-activity frame stayed byte-identical. Inspected both the actual mobile touch entry (390×844, ticks 112 to 256, zero browser errors) and the winner close-up. All 51 material tests passed. Next verify the complete release and native scoring camera on the publication head.
