@@ -22,15 +22,18 @@ it.runIf(process.env.AUDIO_NATIVE === '1')('agrees with the native contact ticks
     const observed: string[] = []
     let gait = new Gait()
     for (const row of rows) {
-      const [split, scenario, tick, x, z, event] = row.split(',').map(Number)
+      const [split, scenario, tick, x, z, event, side, lateral] = row.split(',').map(Number)
       if (tick === 0) gait = new Gait()
       if (split && tick % 240 === 0) gait.split(tick)
       const sound = gait.observe(tick, { x, y: 0, z }, true)
-      const id = [split, scenario, tick].join('/')
+      const id = [side, split, scenario, tick].join('/')
+      if (event === 1 && sound) {
+        expect(Math.sign(sound.lateral), id).toEqual(Math.sign(lateral))
+      }
       if (event) expected.push(id + '/' + event)
       if (sound) observed.push(id + '/' + (sound.plant ? 2 : 1))
     }
-    expect(expected.length).toBeGreaterThan(90)
+    expect(expected.length).toBeGreaterThan(180)
     expect(observed).toEqual(expected)
   } finally {
     rmSync(folder, { recursive: true, force: true })

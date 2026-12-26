@@ -12,6 +12,7 @@ export class Gait {
   private phase = 0
   private crossing = false
   private supportX = 0
+  private lateralLoad = 0
 
   private cue = -Infinity
   private splitUntil = -Infinity
@@ -56,6 +57,7 @@ export class Gait {
     this.x = p.x
     this.z = p.z
     const speed = Math.hypot(vx, vz)
+    const ax = dt > 0 ? (vx - this.vx) / dt : 0
     const braking = (vx - this.vx) * this.vx + (vz - this.vz) * this.vz < -1e-7
     // The native solver sets both feet down when deceleration will
     // settle the player within 30 ms. Estimate its along-track term
@@ -64,6 +66,16 @@ export class Gait {
       speed + 0.03 * ((vx - this.vx) * vx + (vz - this.vz) * vz) / (dt * speed) < 0.15
     this.vx = vx
     this.vz = vz
+    // Approximate the native pressure bias in world X, so no side
+    // reflection is needed when the far athlete reverses in depth.
+    if (!tracking) this.lateralLoad = 0
+    const push = this.lateralLoad
+    if (tracking && !flight) {
+      const pulse = 4 * this.phase * (1 - this.phase)
+      const transfer = Math.min(1, speed / 1.2) * (this.crossing ? 0.43 : 0.35)
+      const target = this.supportX * transfer * pulse - 0.4 * ax / 10.8
+      this.lateralLoad += (Math.min(0.44, Math.max(-0.44, target)) - push) * Math.min(1, dt / 0.052)
+    }
     // Continue tracking a possible grounded cadence through preparation.
     // Suppress its cues until takeoff can be tested from consecutive roots.
     const preparing = tick < this.splitUntil - 25
@@ -86,7 +98,10 @@ export class Gait {
     // Start by pushing off from the opposite foot. Root motion is already
     // in world coordinates, so the far player requires no second reflection.
     if (!this.supportX && settling) return
-    if (!this.supportX) this.supportX = (Math.abs(vx) > 0.1 ? vx : vz) > 0 ? -1 : 1
+    if (!this.supportX) {
+      if (Math.abs(vx) <= 0.1 && Math.abs(push) > 0.05) this.supportX = Math.sign(push)
+      else this.supportX = (Math.abs(vx) > 0.1 ? vx : vz) > 0 ? -1 : 1
+    }
     this.crossing = !braking && Math.abs(vx) > (this.crossing ? 2.15 : 2.75)
     const cadence = this.crossing ? 4.8 + 0.42 * speed : 2.4 + 1.05 * speed
     this.phase += cadence * dt
