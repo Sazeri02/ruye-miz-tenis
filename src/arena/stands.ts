@@ -113,22 +113,41 @@ function enclosure(p: Parts, span: number, side: number, venue: Venue) {
   const y = rows * rake
   p.box('vinyl', basalt, [0, y / 2, -rear + 0.75], [full - (side % 2 ? 3 : 0), y, 1.5])
   p.box('vinyl', 0x0d121e, [0, 5.82, -rear - 0.1], [full + 0.2, 11.7, 0.2])
-  p.box('alloy', 0x293946, [0, 4.65, -rear + 0.265], [full, 0.54, 0.55])
+  p.box('alloy', 0x293946, [0, 5.29, -rear + 0.265], [full, 0.54, 0.55])
   p.box(
     venue.name === 'graphite' ? 'display' : 'diode',
     venue.name === 'graphite' ? venue.ribbon : 0x398f99,
-    [0, 4.49, -rear + 0.549],
+    [0, 5.13, -rear + 0.549],
     [full - 0.3, 0.039, 0.018],
   )
-  p.box('alloy', edge, [0, 4.94, -rear + 0.25], [full, 0.05, 0.59])
+  p.box('alloy', edge, [0, 5.58, -rear + 0.25], [full, 0.05, 0.59])
   for (let i = -5; i <= 5; i++) {
     const x = (full * i) / 11
-    p.box('lacquer', 0x202734, [x, 7.47, -rear + 0.095], [0.19, 5.06, 0.22])
+    p.box('lacquer', 0x202734, [x, 7.79, -rear + 0.095], [0.19, 4.42, 0.22])
     p.box('vinyl', 0x1e2635, [x, 3.49, -rear + 0.016], [full / 11 - 0.1, 1.73, 0.08])
-    if (i % 3 === 0) {
-      p.box('lacquer', 0x0c131c, [x, 3.4, -rear + 0.077], [1.41, 1.71, 0.064])
-      p.box('diode', 0x57c19b, [x, 4.27, -rear + 0.096], [0.35, 0.081, 0.05])
+  }
+  // The landing continues to the two full-height doors at each bank.
+  // Leave the centre free above the endline camera risers.
+  for (const sign of [-1, 1]) {
+    const x = sign * span * 0.32
+    const front = -rear + 0.129
+    for (const hand of [-1, 1]) {
+      const centre = x + hand * 0.377
+      p.box(
+        'lacquer',
+        0x111924,
+        [centre, y + 1.044, front],
+        [0.746, 2.088, 0.08],
+        undefined,
+        'concourse-doors',
+      )
+      p.box('alloy', steel, [x + hand * 0.78, y + 1.077, front + 0.028], [0.064, 2.154, 0.153])
+      p.box('alloy', edge, [centre, y + 1.034, front + 0.084], [0.633, 0.065, 0.096])
+      p.box('glass', venue.glass, [centre, y + 1.588, front + 0.044], [0.304, 0.533, 0.006])
     }
+    p.box('alloy', steel, [x, y + 2.12, front + 0.029], [1.51, 0.064, 0.153])
+    p.box('lacquer', basalt, [x, y + 2.247, front + 0.034], [0.57, 0.18, 0.133])
+    p.box('diode', 0x65bdac, [x, y + 2.247, front + 0.106], [0.496, 0.128, 0.017])
   }
 }
 

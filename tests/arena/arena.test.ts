@@ -345,18 +345,39 @@ describe('tournament venue', () => {
     expect(seats.geometry.boundingBox!.min.y).toBeLessThan(0)
     for (const name of ['seat-pans', 'glass-block']) {
       const mesh = batch(name)
+      mesh.geometry.computeBoundingBox()
+      const span = mesh.geometry.boundingBox!.getSize(new Vector3()).x
       for (let i = 0; i < mesh.count; i++) {
         const m = new Matrix4()
         mesh.getMatrixAt(i, m)
         const [x, , z] = new Vector3().setFromMatrixPosition(m).toArray().map(Math.abs)
         const end = Math.abs(m.elements[0]) > 0.1
-        mesh.geometry.computeBoundingBox()
-        const width =
-          new Vector3().setFromMatrixScale(m).x * mesh.geometry.boundingBox!.getSize(new Vector3()).x
+        const width = new Vector3().setFromMatrixScale(m).x * span
         expect(end ? z : x).toBeGreaterThan(end ? 9.7 : 6.2)
+        // Door vision panels are behind the top landing at 9.64 m.
+        if (name === 'glass-block' && (end ? z - 7.7 : x - 4.2) > 9.6) continue
         expect(Math.abs((end ? x : z) - (end ? 8.4 : 15.4) * 0.32) - width / 2).toBeGreaterThan(0.51)
       }
     }
+  })
+
+  it('lines up the eight stairways with paired, full-height exit doors', () => {
+    const { batch, arena } = mount()
+    const doors = batch('concourse-doors')
+    expect(doors.count).toBe(16)
+    for (let i = 0; i < doors.count; i += 2) {
+      const leaves = [i, i + 1].map((j) => {
+        const m = new Matrix4()
+        doors.getMatrixAt(j, m)
+        expect(new Vector3().setFromMatrixScale(m).y).toBeGreaterThan(2.08)
+        return new Vector3().setFromMatrixPosition(m)
+      })
+      const c = leaves[0].clone().lerp(leaves[1], 0.5)
+      const end = Math.abs(c.z) > 15
+      expect(Math.abs(end ? c.x : c.z)).toBeCloseTo((end ? 8.4 : 15.4) * 0.32, 4)
+      expect(c.y - 2.088 / 2).toBeCloseTo(7 * 0.365, 5)
+    }
+    arena.dispose!()
   })
 
   it('preserves occupancy and cuts the triangle count on small screens', () => {

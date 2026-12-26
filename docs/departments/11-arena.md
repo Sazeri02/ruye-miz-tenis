@@ -187,3 +187,9 @@ The new #shadow probe recorded two arena shadow submissions in both venues. Ordi
 At #seats the empty chairs had disconnected box backs and square fronts. Replaced all 880 sets of three boxes with a continuous bucket profile and an open-ended tapered post embedded in the chair and riser. Added a vertex tint gradient into the crease. Updated the aisle test to measure the actual width of the new shells.
 
 The graphite full draw dropped from 249,292 to 242,252 triangles, saving 7,040. The visible broadside dropped from 65,974 to 65,198 with no extra draw calls. Inspected the slanted back and raised lip at #seats and the 640×360 game. All six cuts matched, typecheck and 22 tests passed. Next, make the stair approaches read as navigable architecture in the broadcast view.
+
+## Stands 03 · Accessible routes through the model
+
+The old #aisle view showed stairs leading into a solid wall. The unrelated dark panels on that wall were only 1.71 m tall. Raised the overhead band and aligned eight paired doors with the eight stair flights. Added jambs, push bars, tinted vision panels and sign housings above the heads. The glass clearance test now distinguishes the panels beyond the top landing from the front guards.
+
+Inspected #aisle and the compact entry. The steps now lead directly to a pair of doors with room above them. Verified each opening is centred on its lane, with a modelled height of 2.088 m. Typecheck, 23 tests and six cut comparisons passed. Graphite costs 243,020 triangles full or 65,594 broadside in 40 draws. Next, distinguish the eight banks with legible physical navigation signs.
