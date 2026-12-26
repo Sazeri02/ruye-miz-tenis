@@ -43,9 +43,11 @@ it.each(['match','compact'] as const)('covers the posed %s waistband through a l
     lower.update(dt)
     audit.sample()
   }
-  const { top, lower: band } = audit.report()
+  const { top, middle, lower: band } = audit.report()
   expect(top.checked).toBe(100*(detail === 'match' ? 24 : 16))
   expect(top.minimumMm).toBeGreaterThan(1)
+  expect(middle.checked + middle.missed).toBe(top.checked)
+  expect(middle.minimumMm).toBeGreaterThan(1)
   expect(band.minimumMm).toBeGreaterThan(1)
   expect(source.attributes.skinWeight.array).toEqual(authored)
   upper.dispose()

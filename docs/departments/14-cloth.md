@@ -680,6 +680,25 @@ app interval. Read `data-tick` and `data-audit` on the canvas.
     patch, and the smallest top-edge gap in the four camera runs
     was 6.09 mm. Next, check the interior of the belt strip.
 
+58. Sampling only the top and lower rings could miss the middle of
+    the strip. Added interior probes through the actual vertical and
+    diagonal edge midpoints of the posed triangles. All 10,368 new
+    browser samples hit the jersey, with a minimum 7.65 mm gap.
+    Combined top, interior and lower checks in the four views found
+    30,572 matches and zero negative gaps. All 532 misses were on the
+    lower ring. The four images were byte-identical to cycle 57 and
+    the exposed front patch stayed covered. Build and 67 tests passed.
+    Next, repeat on the integrated athlete and low-return motion.
+
+The fixture accepts `?knit&audit&belt&mixed&frame=22&angle=17`.
+Use frame 69 at 164°, frame 32 at 76° with `rate=15` replacing
+`mixed`, and portrait frame 134 at −36° to reproduce the remaining
+views. Desktop was 820×480 and portrait was 390×640. The three
+belt counters measure radial gaps at the named samples. They
+cannot certify collision freedom between samples, and the moving
+hem can rise above the lower ring. No extra draw calls or materials
+are required by the waist fit. The probe runs on the test page only.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
