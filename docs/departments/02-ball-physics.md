@@ -693,3 +693,40 @@ The 10th, median and 90th percentiles of crossing height were
 including 18 with aimZ ≥ 0.5. None landed on the other half.
 Next, bound possible net-plane height directly from the measured
 outgoing state and inspect the cause of failures.
+
+## Receive 3 · net-plane feasibility
+
+The outcome alone cannot distinguish insufficient elevation from poor
+placement. Added `planeBounds` in `calibration/bounds.hpp`, independent
+of the RK4 integrator. From a post-blade state, assume uninterrupted
+flight towards z = 0 with centre above the playing surface. Energy bounds
+speed by V since drag dissipates energy and lift is perpendicular. Write
+a for the maximum scalar drag rate and M for the upper lift acceleration
+from both the spin slope and saturation. Integrate the forward acceleration
+inequality `f' >= -a f - M` while its solution stays positive. If a
+crossing cannot be bracketed, withhold the result.
+
+Subtract the launch chord from the vertical motion. The residual starts
+at rest. For slope s the residual forcing lies between
+`-g ± M sqrt(1+s²)` with scalar drag in [0,a]. The integrated response
+to unit acceleration with constant drag a is
+`(a t + exp(-a t) - 1)/a²`. Bound each side using the appropriate drag
+extreme and time endpoint. An upper bound below the required crossing
+height rules out a clean over-net trajectory. A lower bound above it
+does not establish cord clearance before the centre reaches the plane.
+When the upper bound is below table height it contradicts the assumed
+uninterrupted above-table path. It is not a predicted position below
+the table. Allow around-post paths unless lateral extent is also bounded.
+
+GCC and Wasm enclosed 216 vacuum solutions and 176 above-table airborne
+crossings from a finer 7,680 Hz trace. On the integrated 1,050-shot
+sample, the first outcomes after 1,049 return contacts were 255 net,
+92 own half, 494 opposite half and 208 other. Ten more reached the
+target after a net touch. The two counts answer different questions.
+Of 1,048 bounded launches, 161 failed the height condition and 123
+of those were also bounded within net width. In the 18 low cases with
+aimZ ≥ 0.5, upward speed was 0.266–0.456 m/s. All hit their own half.
+The upper clearance bound was at least 231.99 mm below the threshold
+in all 18, with 15 conclusively within the span under this first lateral
+test. Next, tighten the lateral comparison and bound the required
+launch elevation without fitting the material coefficients.

@@ -1,11 +1,55 @@
 #include "ball/calibration/serve.hpp"
+#include "ball/calibration/bounds.hpp"
 #include <cassert>
 #include <cstdio>
 
 using namespace tt::ball;
 using namespace tt::ball::calibration;
 
+void checkBounds() {
+    Model vacuum{};
+    vacuum.air.density = 0;
+    assert(!planeBounds({}).bounded);
+    int compared = 0;
+    for (double side : {-1.,1.}) for (double distance : {.65,1.15,1.7}) {
+        for (double vz : {4.,6.,9.,14.}) for (double vy : {-1.,.5,2.5}) {
+            for (double spin : {-550.,0.,550.}) {
+                State s{{0,1.10,side*distance},{.5,vy,-side*vz},{spin,50,-80}};
+                const double t = distance/vz;
+                const double y = s.position.y+vy*t-gravity*t*t*.5;
+                const auto ideal = planeBounds(s,vacuum.air);
+                assert(ideal.bounded && ideal.earliest<=t && ideal.latest>=t &&
+                       ideal.low<=y && ideal.high>=y && ideal.high-ideal.low<3e-9);
+                const auto bound = planeBounds(s);
+                if (!bound.bounded) continue;
+                // Independent fine free-flight trace. Stop at the lower
+                // edge of the bound's domain, ignoring mesh collisions.
+                constexpr double dt = fixedStep/32;
+                for (int j=0; j<6000; ++j) {
+                    const auto next = flight(s,dt);
+                    if (next.position.y<tableY) break;
+                    if (next.position.z*side<=0) {
+                        const double u = s.position.z/(s.position.z-next.position.z);
+                        const double time = (j+u)*dt;
+                        const double height = s.position.y+u*(next.position.y-s.position.y);
+                        assert(time>=bound.earliest && time<=bound.latest);
+                        assert(height>=bound.low && height<=bound.high);
+                        const double x = s.position.x+u*(next.position.x-s.position.x);
+                        assert(std::abs(x)<=bound.maxAbsX);
+                        ++compared;
+                        break;
+                    }
+                    s = next;
+                }
+            }
+        }
+    }
+    assert(compared>=140);
+    std::printf("Plane bounds 216 vacuum fixtures, %d airborne crossings\n",compared);
+}
+
 int main() {
+    checkBounds();
     Model vacuum{};
     vacuum.air.density = 0;
     for (double sign : {-1.,1.}) {

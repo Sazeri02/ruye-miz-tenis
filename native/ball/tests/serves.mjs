@@ -27,8 +27,13 @@ function serve(x, z, power, spin) {
       }
       if (kind===0 && side && !shot.returned) {
         shot.returned = t
+        shot.reply = [...p.slice(index+9,index+18)]
         // End-of-tick state no longer belongs to the incoming flight.
         if (shot.receive===t) delete shot.after
+      }
+      if (shot.returned && (kind===1 || kind===2)) {
+        if (shot.returned===t) delete shot.reply
+        shot.first ??= kind===2 ? 'net' : side ? 'own' : 'target'
       }
       if (kind===1 && !side && shot.returned) {
         shot.landed = t
@@ -47,16 +52,18 @@ for (let x=-2; x<=2; ++x) for (let z=-2; z<=2; ++z)
 
 const valid = grid.filter(s => s.after)
 assert.ok(valid.length)
-const input = valid.map(s => s.after.join(' ')).join('\n')
+const input = valid.map(s => s.after.concat(s.reply || Array(9).fill(0)).join(' ')).join('\n')
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
-  const [carry,apex,,seconds,height,tickHeight] = rows[i].split(' ')
+  const [carry,apex,,seconds,height,tickHeight,bounded,min,max,inside] = rows[i].split(' ')
   assert.ok(Number.isFinite(+apex))
-  Object.assign(valid[i],{carry,apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight})
+  Object.assign(valid[i],{carry,apex:+apex,seconds:+seconds,height:+height,tickHeight:+tickHeight,
+    bounded:+bounded,min:+min,max:+max,inside:+inside})
 }
 
 const top = .76+.1525+.020
+assert.ok(!valid.some(s=>s.first==='target' && s.inside && s.max<top))
 const measurable = valid.filter(s=>s.seconds>=0)
 const low = s=>s.seconds>=0 && s.height<top
 function range(values) {
@@ -72,7 +79,13 @@ function report(name, shots) {
     carry[key] = (carry[key] || 0)+1
   }
   return { name, shots: shots.length, received: count('receive'), carry,
-    blade: count('returned'), landed: count('landed'),
+    blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','other'].map(k=>
+      [k,shots.filter(s=>s.returned && (s.first || 'other')===k).length])),
+    bounded:count('bounded'), tooLow:shots.filter(s=>s.bounded && s.max<top).length,
+    insideTooLow:shots.filter(s=>s.inside && s.max<top).length,
+    clearanceUpperMm:range(shots.filter(s=>s.bounded).map(s=>1000*(s.max-top))),
+    verticalMps:range(shots.filter(s=>s.reply).map(s=>s.reply[4])),
+    above:shots.filter(s=>s.bounded && s.min>top).length,
     firstToReceiverMs: range(shots.filter(s=>s.receive && s.bounce).map(s=>(s.receive-s.bounce)*1000/240)),
     endHeightM: range(shots.filter(s=>s.seconds>=0).map(s=>s.height)) }
 }
