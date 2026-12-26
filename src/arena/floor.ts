@@ -9,6 +9,9 @@ export function sportsFloor() {
     height = 1024
   const pixels = new Uint8Array(width * height * 4)
   const sq = (n: number) => n * n
+  // Rounded falloff outside the rectangular footprints of the cabinets.
+  const fall = (delta: number, half: number, blur: number) =>
+    Math.exp(-sq(Math.max(Math.abs(delta) - half, 0) / blur))
   const w = COURT.width + 0.15,
     h = COURT.length + 0.15
   // Evaluate separable Gaussian contacts per axis. Keep transcendentals
@@ -18,6 +21,10 @@ export function sportsFloor() {
     const x = Math.abs(worldX)
     const weld = worldX / 1.68 - Math.round(worldX / 1.68)
     return {
+      // The official and towel stations are on opposite court edges.
+      desk: 0.52 * fall(worldX + COURT.width / 2 - 0.616, 0.036, 0.072),
+      toe: 0.63 * fall(worldX + COURT.width / 2 - 0.479, 0.193, 0.046),
+      towel: 0.68 * fall(worldX - COURT.width / 2 + 0.315, 0.215, 0.07),
       foot: 0.59 * Math.exp(-sq((x - 0.522) / 0.065)),
       base: 0.44 * Math.exp(-sq(Math.max(x - 0.524, 0) / 0.094)),
       table: 0.326 * Math.exp(-sq(x / 0.91)),
@@ -32,11 +39,15 @@ export function sportsFloor() {
     const foot = Math.exp(-sq((z - 0.745) / 0.065))
     const bar = Math.exp(-sq((z - 0.745) / 0.123))
     const table = Math.exp(-sq(z / 1.33))
+    const desk = fall(z, 0.449, 0.087)
+    const toe = fall(z - 0.431, 0.038, 0.056)
+    const towel = fall(z - 1.069, 0.209, 0.071)
     const edge = 1 - 0.39 * Math.exp(-(h / 2 - z) * 3.7)
     for (let col = 0; col < width; col++) {
       const c = column[col]!
       const border = Math.min(c.border, edge)
-      const contact = (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
+      const props = (1 - c.desk * desk) * (1 - c.toe * toe) * (1 - c.towel * towel)
+      const contact = props * (1 - c.foot * foot) * (1 - c.base * bar) * (1 - c.table * table)
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
       const i = 4 * (row * width + col)

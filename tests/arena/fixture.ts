@@ -127,6 +127,14 @@ switch (location.hash) {
     camera.position.set(-1.36, 1.97, -6.59)
     camera.lookAt(0, 1.73, -10)
     break
+  case '#deskfeet':
+    camera.position.set(-1.85, 1.12, -0.52)
+    camera.lookAt(-3.56, 0.27, 0)
+    break
+  case '#towels':
+    camera.position.set(1.64, 1.25, -0.92)
+    camera.lookAt(3.65, 0.32, 0)
+    break
   case '#aisle':
     camera.position.set(-3.25, 1.53, -4.5)
     camera.lookAt(-8.2, 1.83, -4.97)

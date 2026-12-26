@@ -217,3 +217,9 @@ Inspected the front row, aisle and compact game in Chromium. The full view has c
 The collar shading curved away from the neck and repeated jacket patterns clustered along the seat pitch. Reoriented the neckline, narrowed plackets, added a shoulder seam and mixed the position components before selecting from four cuts. The material still works with the same visibility buffers.
 
 A CPU approximation over 540 seat pairs separated by 550 ± 18 mm horizontally and under 110 mm vertically counted 217 identical neighbouring styles before and 145 after. Approximate cut counts now range from 176 to 192 of 728. This is a distribution diagnostic, not a GPU precision guarantee. Inspected the front-row and 640×360 views. Typecheck, 23 tests and six camera cut checks passed without increasing geometry or draw count. Next, verify both venues through the latest production host and measure the default camera envelope.
+
+## Floor 01 · Furniture contact
+
+In #deskfeet and #towels the cabinets stopped sharply at the floor with no shadow cue. Added separable occlusion falloff under the scoring panel, its two shoes and the two opposite towel stations. The shading is a deterministic part of the floor material. No new light or shadow draw.
+
+In the 1280×720 graphite probe a fixed patch at x570–714 y510–524 by the desk went from mean grey 90.9 to 77.9. At x956–1029 y415–433 by a towel box it went from 84.9 to 69.7. Inspected the desk and compact game in Chromium, tested that the opposite edge remains clear, and matched all six camera cuts. Typecheck and 23 tests passed. Next, replace the uneven vinyl strip spacing with continuous five-roll welds.

@@ -445,6 +445,13 @@ describe('tournament venue', () => {
       data[4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))]
     for (const x of [-0.522, 0.522]) for (const z of [-0.745, 0.745]) expect(at(x, z)).toBeLessThan(80)
     expect(at(2, 3)).toBeGreaterThan(210)
+    // Screen-side desk and player towel stations must remain asymmetric.
+    for (const s of [-1, 1]) {
+      expect(at(-3.514, s * 0.431)).toBeLessThan(110)
+      expect(at(3.643, s * 1.069)).toBeLessThan(135)
+      expect(at(-3.643, s * 1.069)).toBeGreaterThan(180)
+    }
+    expect(at(-3.5, 0)).toBeLessThan(at(3.5, 0) - 45)
     const release = vi.spyOn(map, 'dispose')
     arena.dispose!()
     expect(release).toHaveBeenCalledTimes(1)
