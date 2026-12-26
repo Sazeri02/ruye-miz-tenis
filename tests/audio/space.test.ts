@@ -1,0 +1,59 @@
+import { expect, it } from 'vitest'
+import { prepareSpace, renderSpace, type Space } from '../../src/audio/space'
+
+it('can cancel a blocked-worker fallback and reproduce the offline venue in slices', async () => {
+  let cancelled = false
+  const cancel = prepareSpace(48000, () => { cancelled = true })
+  cancel()
+  const streamed = await new Promise<Space>(resolve => prepareSpace(44100, resolve))
+  const offline = renderSpace(44100)
+  const channels = (s: Space) => [...s.ir, ...s.bed, ...s.reactions.flat()]
+  const expected = channels(offline)
+  channels(streamed).forEach((signal, index) => {
+    expect(signal.length).toBe(expected[index].length)
+    expect(signal.every((sample, i) => sample === expected[index][i])).toBe(true)
+  })
+  expect(cancelled).toBe(false)
+})
+
+it('keeps distant spectators dark and the loop splice close to neighbouring samples', () => {
+  for (const samples of renderSpace(48000).bed) {
+    let power = 0, changes = 0
+    for (let i = 1; i < samples.length; i++) {
+      power += samples[i] ** 2
+      changes += (samples[i] - samples[i - 1]) ** 2
+    }
+    const rms = Math.sqrt(power / samples.length)
+    expect(rms).toBeGreaterThan(0.085)
+    expect(rms).toBeLessThan(0.16)
+    // First differences weight the brighter bands more heavily.
+    expect(changes / power).toBeLessThan(0.12)
+    const seam = Math.abs(samples[0] - samples[samples.length - 1])
+    expect(seam).toBeLessThan(2 * Math.sqrt(changes / samples.length))
+  }
+})
+
+it('avoids large holes between claps during the main audience response', () => {
+  for (const channel of renderSpace(48000).reactions.flat()) {
+    // 25 ms windows over 0.35–1.10 s in the 24 kHz effect bank.
+    const levels = Array.from({ length: 30 }, (_, i) => {
+      const start = 8400 + 600 * i
+      const power = channel.subarray(start, start + 600).reduce((s, v) => s + v * v, 0)
+      return 10 * Math.log10(power / 600)
+    }).sort((a, b) => a - b)
+    const percentile = (x: number) => {
+      const u = x * (levels.length - 1)
+      const i = Math.floor(u)
+      return levels[i] + (u - i) * (levels[i + 1] - levels[i])
+    }
+    expect(percentile(0.95) - percentile(0.05)).toBeLessThan(10)
+  }
+})
+
+it('matches sustained response level across the four independent applause seeds', () => {
+  for (const channel of renderSpace(48000).reactions.flat()) {
+    const power = channel.reduce((s, v) => s + v * v, 0)
+    expect(Math.sqrt(power / channel.length)).toBeCloseTo(0.094, 5)
+    expect(channel.every(v => Math.abs(v) <= 1)).toBe(true)
+  }
+})

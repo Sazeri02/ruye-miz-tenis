@@ -25,8 +25,13 @@ export function hangCeiling(parent: Group) {
   const lenses = bankColors.map(value => new Color(value))
   const hardware: Matrix4[] = []
   const emitters: Matrix4[] = []
+  const metal = new Color(0xffffff)
+  const dark = new Color(0x475768)
+  const motor = new Color(0xb8a47e)
+  const tints: Color[] = []
   const part = (instances: Matrix4[], x: number, y: number, z: number,
-    w: number, h: number, d: number, angle = 0) => {
+    w: number, h: number, d: number, angle = 0, tint = metal) => {
+    if (instances === hardware) tints.push(tint)
     instances.push(new Matrix4().makeRotationX(angle).scale(new Vector3(w, h, d))
       .setPosition(x, height + y, z))
   }
@@ -59,16 +64,29 @@ export function hangCeiling(parent: Group) {
       }
     }
   }
-  for (const z of [-4.6, 0, 4.6]) {
-    part(hardware, 0, 0.56, z, 2 * railX + 0.4, 0.07, 0.055)
-    for (const x of [-railX, railX]) part(hardware, x, 1.28, z, 0.02, 1.44, 0.02)
+  // The lower chords of the arena roof are at 9.55 m on 5 m centres.
+  // At each pick point a beam clamp and motor support the lighting bridge.
+  const chord = 9.55 - height
+  for (const z of [-5, 0, 5]) {
+    part(hardware, 0, 0.56, z, 2 * railX + 0.4, 0.07, 0.08)
+    for (const x of [-railX, railX]) {
+      part(hardware, x, chord, z, 0.21, 0.18, 0.18)
+      part(hardware, x, chord - 0.13, z, 0.075, 0.11, 0.07, 0, dark)
+      part(hardware, x, chord - 0.275, z, 0.22, 0.2, 0.16, 0, motor)
+      part(hardware, x, chord - 0.275, z, 0.15, 0.15, 0.19, 0, dark)
+      part(hardware, x, 0.61, z, 0.19, 0.105, 0.11)
+      const top = chord - 0.37
+      for (const side of [-1, 1]) {
+        part(hardware, x + side * 0.06, (top + 0.65) / 2, z, 0.014, top - 0.65, 0.014, 0, dark)
+      }
+    }
   }
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
     parts.forEach((matrix, j) => {
       batch.setMatrixAt(j, matrix)
-      if (i) batch.setColorAt(j, lenses[matrix.elements[12] < 0 ? 0 : 1])
+      batch.setColorAt(j, i ? lenses[matrix.elements[12] < 0 ? 0 : 1] : tints[j])
     })
     parent.add(batch)
     return batch

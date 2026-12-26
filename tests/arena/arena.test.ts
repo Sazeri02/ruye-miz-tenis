@@ -1,5 +1,5 @@
 import { broadside } from './broadcast'
-import { PerspectiveCamera, LOD } from 'three'
+import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
@@ -34,7 +34,15 @@ describe('tournament venue', () => {
     expect(alternate.root.userData.venue).toBe('graphite')
     expect(forced.root.userData.venue).toBe('blue')
     expect(unknown.root.userData.venue).toBe('blue')
-    for (const part of ['table-fields', 'table-slab', 'floor', 'table-lines']) {
+    const deck = (scene: ReturnType<typeof mount>) => {
+      const frame = scene.batch('table-frame')
+      const matrix = new Matrix4()
+      frame.getMatrixAt(0, matrix)
+      return matrix
+    }
+    expect(deck(blue)).toEqual(deck(alternate))
+    expect(deck(blue)).toEqual(deck(forced))
+    for (const part of ['table-fields', 'floor', 'table-lines']) {
       expect(alternate.bounds(part)).toEqual(blue.bounds(part))
       expect(alternate.batch(part).instanceColor!.array).not.toEqual(
         blue.batch(part).instanceColor!.array,
@@ -45,20 +53,33 @@ describe('tournament venue', () => {
   })
   it('carries both aprons and keeps the crossed blades clear of each other', () => {
     for (const venue of ['blue', 'graphite'] as const) {
-      const { arena, bounds, batch } = mount(1280, { venue })
-      const beam = bounds('transoms')
-      expect(beam.max.y).toBeGreaterThan(TABLE.height - 0.092)
-      expect(beam.max.x).toBeGreaterThan(TABLE.width / 2 - 0.08)
+      const { arena, batch } = mount(1280, { venue })
+      const frame = batch('table-frame')
+      expect(frame.castShadow).toBe(true)
+      const parts = Array.from({ length: frame.count }, (_, i) => {
+        const m = new Matrix4()
+        frame.getMatrixAt(i, m)
+        return {
+          size: new Vector3().setFromMatrixScale(m),
+          centre: new Vector3().setFromMatrixPosition(m),
+        }
+      })
+      const beams = parts.filter((p) => Math.abs(p.size.x - 1.39) < 1e-5)
+      expect(beams).toHaveLength(2)
+      for (const { size, centre } of beams) {
+        expect(centre.y + size.y / 2).toBeGreaterThan(TABLE.height - 0.092)
+        expect(centre.x + size.x / 2).toBeGreaterThan(TABLE.width / 2 - 0.08)
+      }
       if (venue === 'graphite') {
-        const legs = batch('scissor-legs')
-        expect(legs.count).toBe(4)
-        const centres = Array.from({ length: 4 }, (_, i) => {
-          const m = new Matrix4()
-          legs.getMatrixAt(i, m)
-          expect(m.elements[13]).toBeCloseTo(0.376, 5)
-          expect(m.elements[14]).toBeCloseTo(0, 5)
-          return m.elements[12]
-        }).sort((a, b) => a - b)
+        const blades = parts.filter((p) => Math.abs(p.size.x - 0.102) < 1e-5)
+        expect(blades).toHaveLength(4)
+        const centres = blades
+          .map(({ centre }) => {
+            expect(centre.y).toBeCloseTo(0.376, 5)
+            expect(centre.z).toBeCloseTo(0, 5)
+            return centre.x
+          })
+          .sort((a, b) => a - b)
         for (let i = 1; i < 4; i++) expect(centres[i] - centres[i - 1]).toBeGreaterThan(0.102)
       }
       arena.dispose!()
@@ -104,13 +125,163 @@ describe('tournament venue', () => {
 
   it('keeps both facial meshes lit with unit normals after relief is added', () => {
     const { arena, batch } = mount()
-    for (const name of ['crowd-heads', 'gallery-heads']) {
+    for (const name of ['crowd-heads', 'gallery-heads', 'face-head']) {
       const geometry = batch(name).geometry
       const normal = geometry.getAttribute('normal')
       expect(normal.count).toBe(geometry.getAttribute('color').count)
       for (let i = 0; i < normal.count; i++) {
         expect(new Vector3().fromBufferAttribute(normal, i).length()).toBeCloseTo(1, 5)
       }
+    }
+    arena.dispose!()
+  })
+  it('follows a rally around a stable official neck pivot even in the compact venue', () => {
+    for (const width of [640, 1280]) {
+      const { arena, batch } = mount(width)
+      function watch(z: number) {
+        arena.frame!(
+          {
+            tick: 117,
+            phase: 'rally',
+            score: [2, 1],
+            ball: { position: { x: 0, y: 1, z } },
+          } as Snapshot,
+          1 / 60,
+          0,
+        )
+        const mesh = batch('face-head')
+        const m = new Matrix4()
+        mesh.getMatrixAt(0, m)
+        return new Vector3(0, 0, 1).transformDirection(m)
+      }
+      const left = watch(1.7)
+      expect(left.z).toBeGreaterThan(0.28)
+      const right = watch(-1.7)
+      expect(right.z).toBeCloseTo(-left.z, 5)
+      expect(watch(1.7)).toEqual(left)
+      const version = batch('face-head').instanceMatrix.version
+      watch(1.7)
+      expect(batch('face-head').instanceMatrix.version).toBe(version)
+      arena.dispose!()
+    }
+  })
+  it('synchronizes games and service lamps across end-of-match and replay seeks', () => {
+    const { arena, batch } = mount()
+    const digits = batch('score-digits')
+    expect(digits.count).toBe(74)
+    function display(server: 0 | 1, phase: 'ready' | 'game' | 'match', games: [number, number]) {
+      arena.frame!({ tick: 42, phase, score: [10, 8], games, server } as Snapshot, 1 / 60, 0)
+      const tint = new Color()
+      const on = (i: number) => {
+        digits.getColorAt(i, tint)
+        return tint.r > 0.1
+      }
+      const segments = (first: number) =>
+        Array.from({ length: 7 }, (_, i) => on(first + i)).filter(Boolean).length
+      for (let i = 0; i < 28; i++) expect(on(44 + i)).toBe(on(i))
+      for (let i = 0; i < 2; i++) expect(on(72 + i)).toBe(on(42 + i))
+      return [segments(28), segments(35), on(42), on(43)]
+    }
+    expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
+    const original = digits.instanceColor!.array.slice()
+    expect(display(1, 'ready', [2, 1])).toEqual([5, 2, false, true])
+    expect(display(0, 'game', [2, 1])).toEqual([5, 2, false, false])
+    expect(display(1, 'match', [3, 1])).toEqual([5, 2, false, false])
+    expect(display(0, 'ready', [2, 1])).toEqual([5, 2, true, false])
+    expect(digits.instanceColor!.array).toEqual(original)
+    const version = digits.instanceColor!.version
+    display(0, 'ready', [2, 1])
+    expect(digits.instanceColor!.version).toBe(version)
+    arena.dispose!()
+  })
+
+  it('follows the point signal toward either winner and recentres after the gesture', () => {
+    const { arena, batch } = mount()
+    const mesh = batch('face-head')
+    const pose = (side: 0 | 1, phase: 'ready' | 'point', tick: number) => {
+      const state = { tick, phase, score: [4, 3], server: side } as Snapshot
+      if (phase === 'point') arena.event!({ kind: 'point', side, tick: 120 } as StudioEvent, state)
+      arena.frame!(state, 1 / 60, 0)
+      return mesh.instanceMatrix.array.slice(-16)
+    }
+    const left = pose(0, 'point', 240)
+    const right = pose(1, 'point', 240)
+    expect(left).not.toEqual(right)
+    expect(left).toEqual(pose(0, 'ready', 240))
+    expect(right).toEqual(pose(1, 'ready', 240))
+    expect(pose(0, 'point', 362)).toEqual(pose(1, 'point', 362))
+    arena.dispose!()
+  })
+
+  it('fits the tablet between the hands and keeps the microphone outside the playing area', () => {
+    const { bounds, arena } = mount()
+    const panel = bounds('console-frame'),
+      mic = bounds('desk-mic')
+    expect(panel.min.y).toBeGreaterThanOrEqual(1.082)
+    expect(panel.min.z).toBeGreaterThan(-0.081)
+    expect(panel.max.z).toBeLessThan(0.081)
+    expect(mic.max.x).toBeLessThan(-3.5)
+    expect(mic.max.y).toBeLessThan(1.5)
+    expect(mic.min.y).toBeGreaterThan(1.36)
+    arena.dispose!()
+  })
+  it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {
+    const { arena, batch, bounds } = mount(640)
+    const limbs = batch('fabric-limb')
+    const capsule = bounds('desk-mic').getCenter(new Vector3())
+    const stalk = batch('lacquer-wire')
+    const samples = [capsule]
+    expect(stalk.count).toBe(3)
+    for (let i = 0; i < 3; i++) {
+      const m = new Matrix4()
+      stalk.getMatrixAt(i, m)
+      for (let j = 0; j <= 24; j++) samples.push(new Vector3(0, j / 24 - 0.5, 0).applyMatrix4(m))
+    }
+    const closest = new Vector3()
+    const rest = limbs.instanceMatrix.array.slice()
+    const state = { tick: 0, score: [4, 3], phase: 'point' } as Snapshot
+    function point(index: number, y: number) {
+      const m = new Matrix4()
+      limbs.getMatrixAt(index, m)
+      return new Vector3(0, y, 0).applyMatrix4(m)
+    }
+    for (const side of [0, 1] as const) {
+      const upper = 1 + side * 2,
+        lower = upper + 1
+      const shoulder = point(upper, -0.5)
+      const initialLength = point(lower, 0.5).distanceTo(point(lower, -0.5))
+      arena.event!({ tick: 0, kind: 'point', side } as StudioEvent, state)
+      let clearance = Infinity,
+        maxError = 0
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        const elbow = point(upper, 0.5),
+          wrist = point(lower, 0.5)
+        const near = (a: Vector3, b: Vector3) => {
+          const segment = new Line3(a, b)
+          let gap = Infinity
+          for (const sample of samples)
+            gap = Math.min(gap, segment.closestPointToPoint(sample, true, closest).distanceTo(sample))
+          return gap
+        }
+        clearance = Math.min(clearance, near(shoulder, elbow), near(elbow, wrist))
+        maxError = Math.max(
+          maxError,
+          shoulder.distanceTo(point(upper, -0.5)),
+          elbow.distanceTo(point(lower, -0.5)),
+          Math.abs(initialLength - elbow.distanceTo(wrist)),
+        )
+        if (tick === 120) {
+          expect(elbow.y).toBeCloseTo(shoulder.y, 6)
+          expect(wrist.x).toBeCloseTo(elbow.x, 6)
+          expect(wrist.z).toBeCloseTo(elbow.z, 6)
+          expect(wrist.y).toBeGreaterThan(1.5)
+          expect((side === 0 ? 1 : -1) * wrist.z).toBeGreaterThan(0.4)
+        }
+      }
+      expect(maxError).toBeLessThan(1e-6)
+      expect(clearance).toBeGreaterThan(0.14)
+      expect(limbs.instanceMatrix.array).toEqual(rest)
     }
     arena.dispose!()
   })
@@ -166,19 +337,54 @@ describe('tournament venue', () => {
 
   it('keeps the aisle runs and court clear of seating and glass', () => {
     const { batch } = mount()
-    expect(batch('seat-pans').count).toBeGreaterThan(600)
+    const seats = batch('seat-pans')
+    expect(seats.count).toBe(880)
+    expect(seats.geometry.attributes.position.count / 3).toBe(28)
+    seats.geometry.computeBoundingBox()
+    expect(seats.geometry.boundingBox!.max.y).toBeCloseTo(0.887, 5)
+    expect(seats.geometry.boundingBox!.min.y).toBeLessThan(0)
     for (const name of ['seat-pans', 'glass-block']) {
       const mesh = batch(name)
+      mesh.geometry.computeBoundingBox()
+      const span = mesh.geometry.boundingBox!.getSize(new Vector3()).x
       for (let i = 0; i < mesh.count; i++) {
         const m = new Matrix4()
         mesh.getMatrixAt(i, m)
         const [x, , z] = new Vector3().setFromMatrixPosition(m).toArray().map(Math.abs)
         const end = Math.abs(m.elements[0]) > 0.1
-        const width = new Vector3().setFromMatrixScale(m).x
+        const width = new Vector3().setFromMatrixScale(m).x * span
         expect(end ? z : x).toBeGreaterThan(end ? 9.7 : 6.2)
+        // Door vision panels are behind the top landing at 9.64 m.
+        if (name === 'glass-block' && (end ? z - 7.7 : x - 4.2) > 9.6) continue
         expect(Math.abs((end ? x : z) - (end ? 8.4 : 15.4) * 0.32) - width / 2).toBeGreaterThan(0.51)
       }
     }
+  })
+
+  it('lines up the eight stairways with paired, full-height exit doors', () => {
+    const { batch, arena } = mount()
+    const signs = batch('section-plates')
+    expect(signs.count).toBe(8)
+    const doors = batch('concourse-doors')
+    expect(doors.count).toBe(16)
+    for (let i = 0; i < doors.count; i += 2) {
+      const leaves = [i, i + 1].map((j) => {
+        const m = new Matrix4()
+        doors.getMatrixAt(j, m)
+        expect(new Vector3().setFromMatrixScale(m).y).toBeGreaterThan(2.08)
+        return new Vector3().setFromMatrixPosition(m)
+      })
+      const c = leaves[0].clone().lerp(leaves[1], 0.5)
+      const end = Math.abs(c.z) > 15
+      expect(Math.abs(end ? c.x : c.z)).toBeCloseTo((end ? 8.4 : 15.4) * 0.32, 4)
+      const m = new Matrix4()
+      signs.getMatrixAt(i / 2, m)
+      const sign = new Vector3().setFromMatrixPosition(m)
+      expect(end ? sign.x : sign.z).toBeCloseTo(end ? c.x : c.z, 4)
+      expect(end ? Math.abs(sign.z) : Math.abs(sign.x)).toBeCloseTo((end ? 7.7 : 4.2) + 2.212, 4)
+      expect(c.y - 2.088 / 2).toBeCloseTo(7 * 0.365, 5)
+    }
+    arena.dispose!()
   })
 
   it('preserves occupancy and cuts the triangle count on small screens', () => {
@@ -244,7 +450,7 @@ describe('tournament venue', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
 
-  it('seeks spectator gaze without touching the official or re-uploading paused frames', () => {
+  it('seeks spectator gaze without re-uploading paused frames', () => {
     const { arena, batch } = mount()
     const heads = batch('crowd-heads').instanceMatrix
     const hair = batch('fabric-hair').instanceMatrix
@@ -264,7 +470,7 @@ describe('tournament venue', () => {
     expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
     set(100, 1.5)
     expect(heads.array.every((v, i) => v === first[i])).toBe(true)
-    expect(hair.array.slice(-16)).toEqual(rear)
+    expect(hair.array.slice(-16)).not.toEqual(rear)
   })
 
   it('rotates applause at fixed elbows and returns to rest on the next rally', () => {

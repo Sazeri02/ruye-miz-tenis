@@ -81,7 +81,7 @@ export function bindAthlete(root: Object3D, rig: PlayerRig) {
       q.copy(rig.root.quaternion).multiply(source.solve.distal).multiply(facing).multiply(lower)
       middle.quaternion.copy(parent).invert().multiply(q)
       if (leg) {
-        end.quaternion.copy(q).invert().multiply(root.quaternion)
+        end.quaternion.copy(q).invert().multiply(source.end.getWorldQuaternion(parent)).multiply(facing)
       } else {
         // Centre the palm over the grip while keeping the wrist collinear with the forearm.
         end.quaternion.copy(lower).invert()

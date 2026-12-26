@@ -324,3 +324,129 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     motion and no reversals or collapses. The standalone checkout
     reported an untextured test garment. Build and 34 tests passed.
     Next, check oblique court views during dynamic resolution changes.
+
+## Binding cost
+
+26. A Chromium counter around the skin's index and weight attribute
+    reads found 114,880 reads at match-detail startup (81,696 compact).
+    Grouped left and right limb sections in one pass per garment and
+    stopped after the dominant influence. Startup counts fell to
+    30,784 and 21,992 respectively, with no further reads in 120
+    movement frames. A second-influence regression test exercises
+    the lookup. All 35 tests and the build passed. The three
+    textured Chromium views were byte-identical to 858eba1. Next,
+    share the section scan across garments during a single discovery.
+
+27. The jersey and shorts still repeated the full skin scan. Shared
+    cross sections by skin identity and scale for one discovery only.
+    Attribute reads fell again to 15,392 match and 10,996 compact.
+    The late-mount test verified a fresh scan on the next discovery.
+    Build and 35 tests passed, with exact image matches at 17°, 76°
+    and 164°. Next, measure allocation cost in the topology builder.
+
+28. Removed per-vertex string and array allocation from seam welding.
+    A numeric bucket selects candidates, with exact micrometre-bin
+    comparisons before sharing a particle. A regression fixture puts
+    two different points in the same bucket. In 36 alternating warm
+    two-player Chromium binds per variant the match median fell from
+    24.8 to 22.1 ms and compact from 14.1 to 13.0 ms. These figures
+    include discovery and one zero-time update. Build and 36 tests
+    passed, with three unchanged textured views. Next, remove
+    repeated edge measurements during fitting.
+
+29. Reused the cut dimensions from relief fitting when grouping trim,
+    removing a full repeat measurement pass. Singleton vertices no
+    longer allocate a group array. In a fresh alternating test the
+    match median moved from 25.4 to 22.5 ms and compact from 16.1
+    to 14.2 ms. Match p95 worsened from 46.0 to 51.2 ms in this
+    small sample, so no tail-latency improvement is claimed. Build,
+    36 tests and all three textured image comparisons passed.
+    Next, reduce adjacency allocation and retest against the
+    published baseline in alternating order.
+
+30. Built indexed adjacency directly into typed buffers and tracked
+    open edges with one offset map. Three byte-identical visual checks,
+    36 tests and build passed. Against 858eba1 in 120 alternating
+    two-player warm binds per variant, match median fell from 22.8 to
+    19.7 ms and compact from 17.2 to 14.5 ms. Match p95 rose from
+    44.1 to 52.2 ms and compact p95 from 30.8 to 33.0 ms. Next,
+    investigate the extra temporary arrays before submission.
+
+31. Removed the oversized temporary adjacency array and its final
+    copy. Signed first-occurrence offsets now determine the exact
+    allocation, while retaining traversal order. In 120 alternating
+    warm samples against 858eba1, match median went from 25.6 to
+    20.6 ms and compact from 21.0 to 19.4 ms. P95 remained 1 ms
+    higher in both configurations. The build, 36 tests and the three
+    image comparisons passed. Next, measure a complete two-athlete
+    bind on the integrated branch and inspect the collar during play.
+
+### Sleeve response
+
+32. Inspected the synchronized rig in Chromium. The public build rendered
+    the match at 960×540 and 390×844 and passed pause/reset. A separate
+    local build used native engine d27f091 and 0b0176b character, animation,
+    material and broadcast code. On the latter a held 0.6 rad lean with
+    0.3 rad twist added up to 2.98 mm to the sleeves, while raising the arm
+    alone drove no settled crease. Excluded upper-arm-weighted particles
+    from trunk folds. Both sleeves now stay within 0.01 mm in the lean and
+    torso peak remains 7.36 mm. Close front, side and rear replay views
+    showed smooth sleeves and intact piping. Across 190 frames from the
+    first paddle replay, none of 483,360 jersey face comparisons reversed
+    or collapsed. All 9,120 outer neckline samples cleared the neck by
+    8.82–24.09 mm along rays from the neck centre. This excludes the
+    inward return. Next, shape creases on the compressed side of each arm.
+
+33. Added a shoulder-relative compression field using the upper-arm
+    transform in chest coordinates. The settled 1 rad forward lift now
+    forms a 4.71 mm peak on the active sleeve and the lateral 0.82 rad
+    raise reaches 4.12 mm. Neither leaked to the opposite sleeve.
+    Build and 38 tests passed. Front, side and rear WebGL replay views
+    showed subtle folds and unchanged collar clearance, but 10 of 483,360
+    triangle comparisons reversed. This intermediate version fails the
+    orientation gate. Next, identify the affected blend and constrain it.
+
+34. The two reversed faces shared the heavily blended shoulder rows
+    of the free arm. Tapered secondary folds by arm weight and supplied
+    a chest reference when a sleeve is entirely arm-weighted. Zero
+    reversals or collapses in 483,360 posed face comparisons, minimum
+    area ratio 0.355. The front, rear and oblique browser views kept
+    the cuff and shoulder seam continuous. Forward-lift peak remained
+    4.71 mm. Build and 39 tests passed. A pure 0.7 rad upper-arm roll
+    still showed no settled diagonal gathering. Next, respond to torsion.
+
+35. Added signed axial twist and opposing diagonal folds with the
+    existing contact and travel projection. A 0.7 rad roll now drives a
+    3.31 mm peak on the right sleeve, with no measurable opposite-side
+    or torso response. Reverse roll passed a symmetry test. Build and 40
+    tests passed. Replay shoulder views showed a subtle diagonal highlight
+    below the cap and stable cuff colour. No face reversals or collapses.
+    In 200 frames per detail with independent rotating arms, minimum
+    vertex clearance to interpolated upper-arm ellipses was 0.78 mm
+    and minimum centroid clearance was 1.19 mm across both sleeves.
+    Next, test between the cuff vertices on the coarser mesh.
+
+36. Vertex tests missed 3,189 negative edge-midpoint samples on the
+    compact inward cuff lip. Worst inferred clearance was −0.574 mm.
+    Added a rim allowance from the fitted chord length and arm curvature
+    without increasing allowable inward travel. The same 200-frame sweep
+    had no negative midpoint samples in 268,800 compact and 403,200 match
+    checks. Minima rose to 0.414 mm compact and 0.576 mm match. These
+    compare against analytic arm sections, not a general guarantee of
+    skin contact elsewhere. Build and 42 tests passed. Three close
+    replay views plus portrait 25, 60 and 120 Hz checks showed intact
+    turned cuffs and no reversed or collapsed faces. Next, profile
+    per-frame work on both athletes and inspect the off-side sleeve.
+
+37. Separate meshes tagged sleeve had inertial response but lacked
+    pose-dependent creases. Enabled the shoulder field for those panels.
+    In the local composite, split the actual left sleeve onto the same
+    skeleton and replayed 190 frames. Three close WebGL views showed a
+    continuous folded cuff, compressed front and smooth upper cap. None
+    of 123,120 split-sleeve faces reversed or collapsed. The standard
+    jersey had no failures over 483,360 face checks. Build and 43 tests
+    passed. For the standard kit in cycle 36, 480 timed two-athlete
+    updates per variant against 67917f4 took 2.0 vs 2.3 ms median match
+    and 1.3 vs 1.2 ms compact, with p95 5.2 vs 5.6 and 3.7 vs 3.7 ms
+    respectively. This is browser CPU time without rendering. Next,
+    inspect the V-neck profile from front and oblique angles.

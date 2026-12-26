@@ -1,4 +1,4 @@
-import { HZ, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
+import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
 import type { Cue } from './synthesis'
 
@@ -10,6 +10,9 @@ export interface Sound {
   pan: number
   hard: boolean
   room?: number
+  hardness?: number
+  edge?: number
+  brush?: number
 }
 
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(x, high))
@@ -26,12 +29,40 @@ export function location(p: Vec3) {
   }
 }
 
-export function contact(event: StudioEvent): Sound | undefined {
-  const { kind, position, tick, speed } = event
+// The event has the world contact point, while the pose is sampled at
+// tick end. Use a broad transition instead of asserting an exact rim hit.
+export function edgeWeight(point: Vec3, player?: PlayerState) {
+  if (!player?.paddle || !player.rotation) return 0
+  const { x, y, z, w } = player.rotation
+  const k = 2 / (x * x + y * y + z * z + w * w)
+  const dx = point.x - player.paddle.x
+  const dy = point.y - player.paddle.y
+  const dz = point.z - player.paddle.z
+  // Project on the two local blade axes. Equipment radii are in metres.
+  const u = dx + k * (dy * (x * y + w * z) + dz * (x * z - w * y) - dx * (y * y + z * z))
+  const v = dy + k * (dx * (x * y - w * z) + dz * (y * z + w * x) - dy * (x * x + z * z))
+  const r = Math.hypot(u / 0.075, v / 0.079)
+  if (!Number.isFinite(r) || Math.hypot(dx, dy, dz) > 0.12) return 0
+  const t = clamp((r - 0.6) / 0.4, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+export function contact(event: StudioEvent, incoming?: Vec3): Sound | undefined {
+  const { kind, position, tick } = event
+  let speed = event.speed
   if (![tick, speed, position.x, position.y, position.z].every(Number.isFinite)) return
+  // The engine reports total incoming speed for board events. Estimate
+  // compression from its vertical component. Preserve a little tangential
+  // excitation from fast skimming balls. Never modify the source event.
+  if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
+    speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
+  }
   const { pan, level, room } = location(position)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
-  const base = { tick, pan, room, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  // Gradually load the brighter shell response as compression increases.
+  const x = clamp((speed - 2) / 16, 0, 1)
+  const hardness = x * x * (3 - 2 * x)
+  const base = { tick, pan, room, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
@@ -47,12 +78,17 @@ export class Court {
   private lastHit = -Infinity
   private lastReaction = -Infinity
   private rally = 0
+  private incoming = { x: 0, y: 0, z: 0 }
+  private previousSpin = { x: 0, y: 0, z: 0 }
+  private spinTick = -1
+  private velocityTick = -1
   private feet = [new Gait(), new Gait()]
 
   private advance(tick: number) {
     if (tick < this.lastTick) {
       this.feet = [new Gait(), new Gait()]
       this.lastHit = this.lastReaction = -Infinity
+      this.velocityTick = this.spinTick = -1
       this.rally = 0
     }
     this.lastTick = tick
@@ -64,11 +100,18 @@ export class Court {
     if (e.kind === 'point' || e.kind === 'game' || e.kind === 'match') {
       // Compound scoring events describe one audience reaction.
       if (e.tick - this.lastReaction < HZ * 0.75) return
-      const big = state.phase === 'match' || state.phase === 'game' || e.kind !== 'point'
-      const gain = big ? 0.53 : Math.min(0.39, 0.18 + 0.021 * this.rally)
+      // The match module publishes the final phase and post-point score
+      // before the first event of a point/game/match sequence.
+      const match = state.phase === 'match' || e.kind === 'match'
+      const game = state.phase === 'game' || e.kind === 'game'
+      const [a, b] = state.score ?? [0, 0]
+      const pressure = Math.max(a, b) >= 10 ? 1 / (1 + 0.26 * Math.abs(a - b)) : 0
+      const ordinary = Math.min(0.43, 0.18 + 0.021 * this.rally + 0.127 * pressure)
+      const gain = match ? 0.63 : game ? 0.49 : ordinary
+      const rate = match ? 0.85 : game ? 0.92 : 1 - 0.04 * pressure
       this.rally = 0
       this.lastReaction = e.tick
-      return { cue: 'applause', tick: e.tick, gain, rate: big ? 0.88 : 1, hard: false, pan: 0 }
+      return { cue: 'applause', tick: e.tick, gain, rate, hard: false, pan: 0 }
     }
     // Engine V1 emits serve on release from the open hand. Only the later
     // paddle collision excites the blade, even if the serve is a fault.
@@ -76,15 +119,44 @@ export class Court {
       this.rally = 0
       return
     }
-    const sound = contact(e)
+    const sound = contact(e, this.velocityTick === e.tick - 1 ? this.incoming : undefined)
+    // Only the first physical event can trust the previous tick's velocity.
+    if (sound && e.kind !== 'let') {
+      const spin = state.ball?.spin
+      if (this.spinTick >= 0 && this.spinTick === e.tick - 1 && spin &&
+          (e.kind === 'paddle' || e.kind === 'table')) {
+        // Angular impulse is an indicator of tangential traction. A ball
+        // already spinning rapidly without a change should not hiss.
+        const change = Math.hypot(spin.x - this.previousSpin.x,
+          spin.y - this.previousSpin.y, spin.z - this.previousSpin.z)
+        const transfer = change * TABLE.ballRadius
+        if (Number.isFinite(transfer)) {
+          const load = clamp((transfer - 0.3) / 5, 0, 1)
+          if (load > 0) sound.brush = load * (e.kind === 'table' ? 0.38 : 1)
+        }
+      }
+      this.velocityTick = this.spinTick = -1
+    }
     if (sound?.cue === 'racket') {
       if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
+      const edge = edgeWeight(e.position, state.players?.[e.side])
+      sound.edge = edge
+      sound.rate *= 1 + 0.049 * edge
+      sound.gain *= 1 - 0.14 * edge
       this.feet[1 - e.side].split(e.tick)
       this.lastHit = e.tick
       this.rally++
     }
     if (e.kind === 'let') this.rally = 0
     return sound
+  }
+
+  // Spectators quiet for service, then begin to stir during long points.
+  // This scales only the low spectator wash, never individual reactions.
+  audienceLevel(phase: Snapshot['phase']) {
+    if (phase !== 'rally') return 1
+    const t = clamp((this.rally - 2) / 10, 0, 1)
+    return 0.54 + 0.81 * t * t * (3 - 2 * t)
   }
 
   stroke(tick: number) {
@@ -94,6 +166,19 @@ export class Court {
   step(state: Snapshot, play: (sound: Sound) => void) {
     const tick = state.tick
     this.advance(tick)
+    if (state.ball) {
+      this.incoming.x = state.ball.velocity.x
+      this.incoming.y = state.ball.velocity.y
+      this.incoming.z = state.ball.velocity.z
+      this.velocityTick = tick
+      const spin = state.ball.spin
+      if (spin) {
+        this.previousSpin.x = spin.x
+        this.previousSpin.y = spin.y
+        this.previousSpin.z = spin.z
+        this.spinTick = tick
+      }
+    }
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position
       const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
