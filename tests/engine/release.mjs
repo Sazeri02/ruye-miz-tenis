@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import init from '../../dist/wasm/studio.mjs'
 
 const game = await init()
 assert.equal(game._tt_hz(), 240)
 assert.equal(game._tt_engine_state_version(), 3)
 const features = game._tt_engine_features()
-if (!game._tt_step) {
-  console.log('Seed bridge exposes only Hz. Testing module feature negotiation only.', features)
-  process.exit(0)
-}
+// Optional imports are discovered at compile time. An incremental build
+// may retain the old adapter set when a formerly absent header appears.
+const header = path => existsSync(new URL('../../native/' + path, import.meta.url))
+const hasMotion = header('biomech/locomotion.hpp')
+const cpu = header('ai/opponent.hpp')
+const ball = header('ball/ball.hpp')
+const paddle = ball && header('paddle/paddle.hpp')
+const match = paddle && header('match/toss.hpp') && header('match/studio.hpp')
+const expectedFeatures = +hasMotion | (+cpu << 1) | (+ball << 2) | (+paddle << 3) | (+match << 4)
+assert.equal(features, expectedFeatures,
+  'WASM adapter mismatch, expected ' + expectedFeatures + ' from native headers, got ' + features +
+  '. Clean native and WASM CMake builds, then rerun npm run release.')
+for (const key of ['_tt_reset', '_tt_step', '_tt_engine_replay'])
+  assert.equal(typeof game[key], 'function', 'missing v1 export ' + key)
 
 // Copy immediately from the shared scratch packet. Every step can invalidate it.
 function read(pointer, tick) {

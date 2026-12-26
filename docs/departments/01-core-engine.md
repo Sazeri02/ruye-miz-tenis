@@ -375,3 +375,28 @@ serve at 177 and point at 669. Branch npm test passed 155, skipped one
 peer test. A second Chromium run at 5026727 observed zero grip misses
 across 218 rally samples per width at 1280, 844 and 390 px. Next, detect
 a stale release whose exported adapters disagree with the native tree.
+
+## Cycle 20 — stale WASM detection and integration candidate
+
+The old release probe succeeded with a 29-feature-mask build against a
+native source tree that included the opponent (expected mask 31). It
+also accepted a calibration-only bridge. Compare the exported feature
+mask to the checkout and require reset, step and replay before executing
+the usual release checks. The mismatched case now fails immediately.
+Clean native and WASM CMake builds after optional headers change. Shared
+build invalidation is owned by architecture.
+
+The branch mask 29 and both integrated builds at mask 31 passed. The
+latest separate integration checkout used cf14115, ball 0dbbb40,
+paddle 4bb2915, movement 267f7b8, animation da1f829, controls 770e57e,
+opponent d25878e, match 08d2690, characters c5fde23, broadcast 0035ae8,
+architecture 1d85306 and QA 333b168. The only change after eb70eca
+is this release probe and evidence. No peer sources are in the PR.
+
+Native and Emscripten passed 6,004 restores, 16 matches, 48 games,
+542 points and 350,006 ticks each. All 2,400 parity frames agreed
+including 24 events and three points. Eight QA view and grip tests
+passed. The largest separation was 1.222 mm (rounded up) at tick 415,
+below 20 mm. The QA Chromium contact probe at 640×360 measured less
+than 0.001 mm at tick 581. Next, verify a fresh integration tree after
+the director's review and measure serving from moved player positions.
