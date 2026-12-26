@@ -78,7 +78,7 @@ bind matrix, with the hip centre on the local Y axis. This is a bind-space
 approximation. It cannot guarantee clearance during arbitrary blends or
 leg crossings. Dispose cloth before the character resources. Simulation
 uses a 120 Hz timestep for close and medium garments, 60 Hz for distant
-garments. Work is capped at 1/30 s per render. Only close-ups on screens
+garments. Work is capped at 1/15 s per render. Only close-ups on screens
 at least 768 CSS pixels wide use two projection passes. The CPU figures above are fixture
 observations, not portable frame budgets. No external assets were used.
 
@@ -568,6 +568,137 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     CPU measurements only. The sleeve cap still has a pronounced join.
     Next, check recovery when the renderer misses the 30 Hz budget.
 
+### Full-load timing
+
+49. The app advances up to 16 ticks at 240 Hz. Cloth integrated only
+    half that time and discarded partial samples near its old cap.
+    Preserve the phase and cover all 16 ticks with at most eight close
+    or four distant steps. Two compact-jersey plant tests started at
+    2.03 and 2.89 mm RMS error against a 120 Hz reference. Both now
+    fall below 1.6 mm. In Chromium the match jersey at 15 Hz fell
+    from 2.032 to 0.792 mm full and 2.611 to 0.966 mm distant across
+    18 samples. The three 15 Hz engine views showed intact hems and
+    piping, with a strong shoulder join. All 276,480 garment face
+    comparisons passed. Build and 57 tests passed. During concurrent
+    software rendering median two-athlete CPU time was 12.7 ms over
+    34 updates after warmup. Next, eliminate redundant solver work.
+
+50. Two pinned endpoints made 1,200 of 3,864 match jersey projections
+    and 720 of 2,016 shorts projections redundant. Compact the graph
+    after trim discovery, retaining the full set for contact fitting
+    and preserving projection order. In 360 paired runs of eight
+    two-pass steps on one jersey the median fell from 2.6 to 2.3 ms
+    match and 1.3 to 1.2 ms compact. The two solvers agreed exactly
+    on the sampled positions. All three browser views were identical
+    to cycle 49, including the raised shoulder. Build and 57 tests
+    passed. Next, check the cost of converting floating edge offsets.
+
+51. The projection loop retained storage for the entire cut and
+    represented particle offsets as floats. A trial integer view
+    had mixed CPU results. Instead, store only active endpoints and
+    their three float properties after fitting. Projection buffers
+    for one jersey and shorts now use 63,360 vs 117,600 bytes match
+    and 42,240 vs 78,400 compact. The full cut is still allocated
+    temporarily during fitting. The wide-cut test verifies indices
+    above 65,535, ordering and gains. Across 360 paired runs the
+    median was unchanged at 1.9 ms match and fell 2.0 to 1.8 ms
+    compact. Positions agreed exactly. The three WebGL comparisons
+    were pixel-identical with intact sleeve trim. Build and 58 tests
+    passed. Next, reduce the per-step visits to pinned particles.
+
+52. A free-particle index list improved the compact median but
+    regressed the match median during a loaded run. Removed the list.
+    Instead skip pinned acceleration calculations at bind while still
+    tracking every joint for relative arm and chest motion. The two
+    garments per athlete now need 1,799 instead of 2,812 weighted
+    contributions on match and 1,199 instead of 1,876 compact. All
+    three 15 Hz views remained pixel-identical and no faces flipped
+    or collapsed. Build and 58 tests passed. In a separate instrumented
+    arena run before this optimization, 35 of 73 frames hit the app
+    ceiling. The serve, rally and point phases ran in WebGL. Cloth CPU
+    median 8.9 ms and p95 24.8 ms after ten warmup frames under
+    concurrent software rendering. Post-point close-up showed a strong
+    sleeve join. Next, make mixed intervals reproducible in the fixture.
+
+53. The public fixture could only run uniform rates at or above
+    20 Hz. Added a 15 Hz setting, a repeating sequence of seven
+    intervals spanning 40 engine ticks and a canvas tick readout.
+    The four-second timing test passed without lost ticks. Build
+    and 59 tests passed. Inspected desktop frames 22 and 69 with
+    mixed timing, 32 at 15 Hz and portrait 134 with mixed timing.
+    Peak jersey travel stayed below 28 mm in these views. No
+    reversals or collapses across 829,440 posed triangle samples.
+    The front view reveals a navy patch near the hem despite the
+    healthy face counts. Next, identify the surface at this patch
+    and audit posed contact independently of face orientation.
+
+Use `/tests/cloth/?knit&audit&mixed&frame=22&angle=17` for the front
+view. Substitute `rate=15` for `mixed` to use the slowest uniform
+app interval. Read `data-tick` and `data-audit` on the canvas.
+
+### Waistband contact under the mixed load
+
+54. Three camera rays at mixed frame 22 found the shorts 3.28–3.64
+    mm in front of the jersey at 820×480. Radial sampling through
+    the upper two belt rows found 67 intrusions down to −12.05 mm.
+    Follow the hips where the jersey overlaps the pinned waist and
+    ease back to the spinal blend above. The change affects the
+    runtime geometry clone only. All three camera rays now meet
+    jersey first. The navy patch vanished in the front view. Across
+    the four browser checks, zero negative gaps in 20,201 matched
+    samples. 535 further rays missed the shirt, requiring a separate
+    top-edge audit. Build and 59 tests passed. Next, verify custom
+    geometry and reject incompatible authored weights before writing.
+
+55. Three of four tests for alternate garment data failed. Validate
+    the waist loft, UVs, skin channels, material, morph attributes
+    and rigid belt before editing runtime weights. All four now retain
+    their original weights. The camera-ray check still finds the
+    jersey first and all four browser renders are byte-identical to
+    cycle 54. Build and 63 tests passed. Next, split the top-edge
+    and lower ring samples and retain the check as a regression test.
+
+56. A single missed-ray count could not distinguish an exposed
+    lower ring from a gap at the top of the waistband. Added the
+    two counters to `data-belt` via `?knit&audit&mixed&belt&frame=22`.
+    The four browser views were byte-identical to cycle 55. The top
+    edge had zero misses in 10,368 samples, with a minimum 9.08 mm
+    gap. All 535 misses were on the lower ring. Two lean, twist and
+    plant tests also verify the source weights stay unchanged through
+    a live binding. Build and 65 tests passed. Next, smooth the strong
+    contraction at the transition to spinal motion in the side view.
+
+57. The first hip transition contracted one row to 23.7% of its
+    original spacing in a planted lean. A wider linear blend starting
+    too low reintroduced up to 3.81 mm intrusion in a stress test.
+    Start 2 mm above the waistband, limit spinal influence over
+    188 mm and use the mean row height. In the 40-pose match check,
+    the minimum spacing is now 58.6% across rows two through eight.
+    Both detail tests also include the row above and bound all
+    longitudinal changes below 45%. Build and 67 tests passed.
+    Browser side view shows a softer transition, front shows no
+    patch, and the smallest top-edge gap in the four camera runs
+    was 6.09 mm. Next, check the interior of the belt strip.
+
+58. Sampling only the top and lower rings could miss the middle of
+    the strip. Added interior probes through the actual vertical and
+    diagonal edge midpoints of the posed triangles. All 10,368 new
+    browser samples hit the jersey, with a minimum 7.65 mm gap.
+    Combined top, interior and lower checks in the four views found
+    30,572 matches and zero negative gaps. All 532 misses were on the
+    lower ring. The four images were byte-identical to cycle 57 and
+    the exposed front patch stayed covered. Build and 67 tests passed.
+    Next, repeat on the integrated athlete and low-return motion.
+
+The fixture accepts `?knit&audit&belt&mixed&frame=22&angle=17`.
+Use frame 69 at 164°, frame 32 at 76° with `rate=15` replacing
+`mixed`, and portrait frame 134 at −36° to reproduce the remaining
+views. Desktop was 820×480 and portrait was 390×640. The three
+belt counters measure radial gaps at the named samples. They
+cannot certify collision freedom between samples, and the moving
+hem can rise above the lower ring. No extra draw calls or materials
+are required by the waist fit. The probe runs on the test page only.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
@@ -612,3 +743,139 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     to cycle 62, with no missed rays or penetration. The registered
     rig and animation on bde767a match 956c56e. Next, verify the
     synchronized department head against the entire production build.
+
+### Integrated serve and recovery inspection
+
+64. The synthetic drill could miss the native low backhand. Added
+    an optional WASM path to the inspection page. Build the game
+    first, then use `/tests/cloth/?native&knit&belt&audit&rate=60&frame=121&angle=164`
+    in Vite. The game loop accepts input only. Paddle events occurred
+    at ticks 139, 342 and 483. Compared with d7888f8 across three
+    browser runs (15 and 60 Hz desktop, 15 Hz portrait), 190 inside
+    top samples became zero of 28,736. Worst top gap improved from
+    −4.25 to +9.81 mm. Of the 28,736 lower samples, 2,308 were
+    uncovered and excluded from gap statistics. Neither variant
+    reversed a face in 2,298,880 comparisons. The four direct page
+    views show an intact neck and sleeves but the landscape view
+    cuts off the waistband. All 71 tests and the build passed.
+    Next, center the inspection camera on the actual moving belt.
+
+65. Follow the midpoint between the two posed belt rings when
+    inspecting the waistband. Frame 9 now shows the whole overlap.
+    The back and profile reveal a sharp join between the seat and leg
+    panels below the tested band. The hand partly masks the belt in
+    portrait. Four browser measurements matched cycle 64 exactly,
+    all 71 tests and build passed. Frame 9 at 15 Hz reached tick 141,
+    three short of elapsed time. Next, distinguish dropped ticks from
+    actual garment lag in the browser.
+
+66. Report the game loop's cumulative dropped ticks, phase and
+    contact history. Reject unframed native inspection instead of
+    silently falling back to the synthetic drill. The native loop
+    dropped 3 ticks by frame 9 at 15 Hz and 10 by frame 32.
+    At 60 Hz it dropped none in 121 frames. With mixed intervals
+    it reached point at tick 756 with 7 dropped. The 16-tick cap
+    and microsecond rounding are unchanged. The front, back and
+    portrait shirt edges remained continuous. Confirmed the error
+    on missing frame, all 71 tests and build passed. Next, check
+    the same motion from the receiver's end in both details.
+
+67. The receiver was hidden and all rays targeted the server. Select
+    `side=1` to follow the opposing kit with actor-relative camera
+    angles and audit its own meshes. Across four browser runs the
+    red kit stayed clear on 12,336 top and 10,848 collar checks.
+    Minimum gaps were 10.76 and 5.83 mm respectively. Three middle
+    and 702 lower rays missed, with no negative matched gaps.
+    The compact profile exposes the separate seat panel join. The
+    71 tests and build passed. Next, make this browser regression
+    directly runnable rather than requiring manual dataset checks.
+
+68. After building WASM, run `node tests/cloth/rally.mjs` with
+    Chromium available via CHROME. The local Vite test checks both
+    athletes, both widths, contact progression, material binding,
+    posed triangles, complete top coverage and collar intersections.
+    The four renders showed clearance at both hemlines and a visible
+    shoulder join on the red kit. The test passed with 12,816 top
+    and 20,352 collar samples, minimum gaps 10.01 and 5.82 mm.
+    There were 18 uncovered middle and 1,181 uncovered lower rays,
+    no negative matched gaps, and no reversals or collapses. All 71
+    tests and the build passed. Next, separate the skinned shorts
+    panels' shading error from their geometric overlap.
+
+### Lighting on blended fabric panels
+
+69. The upper leg highlight disagreed with the geometry during a
+    deep plant. The maximum angular errors measured on the two
+    sides of the shorts were 1.533 radians match and 1.498 compact.
+    Reconstruct normals from the actual posed triangles around the
+    blend into the hips. Errors fell below 0.000002 radians on both
+    cuts. All 73 tests, build and the four-view native Chromium
+    regression passed. The blue thigh catches more light and the
+    red front panel less. The overlapping panel edges remain visible.
+    The previous production entry passed at 960×540 and 390×844
+    including pause and restart. Next, measure fast display intervals
+    that end between solver steps.
+
+70. At 240 Hz the rendered thighs diverged by 0.230 and 0.207
+    radians between steps. Track joint rotations independent of
+    acceleration, and refresh only the normals during these partial
+    frames. Both errors are now under 0.001 radians without a change
+    to position buffers. All 75 tests, build and browser regression
+    passed. Four lower-frequency views remained byte-identical to
+    cycle 69. Next, check the blend from the waist to the torso
+    with the actual runtime skin weights.
+
+71. A low return produced errors of 0.431 and 0.410 radians at
+    the waist. Resolve all triangles spanning different bones from
+    the fitted skin weights. Skip single-bone regions. The new
+    low-return checks passed within 0.001 radians in both details.
+    The red compact front now reads lighter under the raised arm.
+    The shoulder edge remains sharp. All 77 checks, build and four
+    browser views passed. Next, remove the repeated bone transforms
+    shared by distinct rows of the same garment.
+
+72. The match and compact authored kits each have 63 nonzero
+    influences across distinct jersey weight sets and 19 on the shorts.
+    The corresponding sets reference only seven and three bones.
+    Cache the per-bone matrices and prebind the influence lists.
+    All 77 tests and build passed. The four renders were identical
+    to cycle 71. In 32 measured Chromium batches of 64 publishes,
+    normals matched exactly but match median time was 0.242 ms
+    versus 0.233 previously, so no speedup established. Next, profile
+    the separate point objects and triangle corner references.
+
+73. Two alternatives for storing face corners made the match
+    median slower (0.328 to 0.494 ms and 0.347 to 0.519 ms).
+    Neither is included. A separate partial-frame check found a
+    0.079 and 0.077 radian error after a 14 mm spine translation.
+    Compare shifts among joints so relative translations update
+    the normals and a common translation alone does not. Both cases
+    passed within 0.001 radians without changing positions. All 79
+    tests and build passed. All four native views were byte-identical
+    to cycle 72. Next, verify the combined work at the production
+    entry and measure the added cost of correcting all three panels.
+
+74. The opening frame of the real animation and character modules
+    reached 3.009 radians match and 2.994 compact before the first
+    nonzero step. Apply the retarget before binding the garment on a
+    discovery frame, including at zero elapsed time. The maximum now
+    stays below 0.001 radians on both kits. In two Chromium opening
+    views the paddle masks part of the waist but all top gaps exceed
+    13 mm. The four native rally views, 81 tests and build passed.
+    The preceding production entry paused at tick 592 and restarted
+    at 144. Next, recheck the opening pose and sustained frame cost
+    on the synchronized branch with the full arena.
+
+75. Synced to 8c8f392 including the revised serve, arm, head and
+    animation. The fixed-period swing missed the third contact. The
+    receiver struck at tick 332 rather than 342. Schedule a single
+    reply 121 ticks after that actual event, keeping the command
+    strength and lateral input. The third contact was at 0.9245 m
+    at tick 471. All four native Chromium runs reached 139, 332,
+    471. The blue V and rear red piping are visible and clear.
+    With unchanged criteria 12,816 top and 20,352 neck samples
+    had zero misses or intrusions. Minimum gaps were 7.29 mm top
+    and 7.98 mm neck. One middle and 778 lower rays missed, with
+    zero intrusions among matches. All 81 tests and release passed.
+    The shoulder and seat joins are still visible at close range.
+    Next, verify the public tree and production entry at both widths.

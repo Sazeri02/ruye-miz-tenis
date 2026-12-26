@@ -1,6 +1,6 @@
 import { DynamicDrawUsage, Mesh, SkinnedMesh, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { StudioContext, StudioModule } from '../contracts'
-import { innerLayer } from './waist'
+import { innerLayer, seatHem } from './waist'
 import type { SectionCache } from './thigh'
 import { fitKnit } from './knit'
 import { fitCollar } from './collar'
@@ -32,8 +32,10 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   if (Math.min(scale.x, scale.y, scale.z) <= 0) throw new RangeError('Expected positive garment scale')
   const geometry = source.clone()
   if (kind === 'jersey') fitCollar(mesh, geometry)
+  const lower = kind === 'jersey' ? innerLayer(mesh) : undefined
+  if (lower) seatHem(mesh, geometry, lower)
   fitKnit(mesh, geometry, scale)
-  const fabric = createFabric(geometry, kind, scale, kind === 'jersey' ? innerLayer(mesh) : undefined, mesh, cache)
+  const fabric = createFabric(geometry, kind, scale, lower, mesh, cache)
   for (const key of ['position', 'normal']) {
     const attr = geometry.getAttribute(key)
     if ('setUsage' in attr) attr.setUsage(DynamicDrawUsage)
@@ -42,7 +44,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const pad = fabric.travel / Math.min(scale.x, scale.y, scale.z)
   geometry.boundingSphere!.radius += pad
   mesh.geometry = geometry
-  const drive = motion(mesh, fabric.rest, fabric.particle)
+  const drive = motion(mesh, fabric.rest, fabric.particle, fabric.weight)
   if (drive.bend.lengthSq() || drive.arms.left.lengthSq() || drive.arms.right.lengthSq()) {
     fabric.publish(drive.bend, drive.arms)
   }
@@ -104,7 +106,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
           lastLeft.distanceToSquared(drive.arms.left) > 1e-10 ||
           lastRight.distanceToSquared(drive.arms.right) > 1e-10) {
         settle()
-      }
+      } else if (drive.poseChanged) fabric.shade()
       // A sleeping garment still shares the simulation phase, so an
       // impulse on the next display frame lands in the correct tick.
       remainder = (remainder + dt) % stepSize
@@ -114,7 +116,10 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
     // Integrate the acceleration over each solver interval. A 240 Hz
     // display can otherwise lose half the impulses before a 120 Hz tick.
     const passes = quality === 'full' ? 2 : 1
-    let available = Math.min(dt, 4*STEP - remainder)
+    // The app can advance sixteen 240 Hz ticks in one frame. Preserve
+    // the existing fractional step even on a frame at that ceiling.
+    // This bounds the work at eight 120 Hz or four 60 Hz steps.
+    let available = Math.min(dt, 8*STEP)
     let steps = 0
     while (available > 1e-10) {
       const slice = Math.min(stepSize - remainder, available)
@@ -135,8 +140,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
       available -= slice
     }
     if (steps) fabric.publish(drive.bend, drive.arms)
-    else if (lastLeft.distanceToSquared(drive.arms.left) > 1e-12 ||
-             lastRight.distanceToSquared(drive.arms.right) > 1e-12) {
+    else if (drive.poseChanged) {
       // A faster display still skins the mesh every frame. Reorient
       // the visible normals without advancing inertia or uploading positions.
       fabric.shade()
@@ -167,7 +171,12 @@ export function createModule(ctx: StudioContext): StudioModule {
     const cache: SectionCache = new Map()
     athletes.clear()
     ctx.scene.traverse(object => {
-      if (object.name === 'athlete-0' || object.name === 'athlete-1') athletes.add(object)
+      if (object.name === 'athlete-0' || object.name === 'athlete-1') {
+        // On first discovery the elapsed time can be zero. Retarget
+        // before visiting the garments so the initial bind sees this pose.
+        object.updateMatrixWorld(true)
+        athletes.add(object)
+      }
       if (!(object instanceof Mesh) || active.has(object)) return
       const tag = object.userData.cloth ?? (object instanceof SkinnedMesh ? object.name : null)
       if (tag !== 'jersey' && tag !== 'shorts' && tag !== 'sleeve') return
@@ -190,10 +199,9 @@ export function createModule(ctx: StudioContext): StudioModule {
       if (rescan <= 0) {
         discover()
         rescan = 0.5
+      } else {
+        for (const root of athletes) if (root.parent) root.updateMatrixWorld(true)
       }
-      // The character adapter retargets in updateMatrixWorld. Run that
-      // callback once per athlete before differencing its joint transforms.
-      for (const root of athletes) if (root.parent) root.updateMatrixWorld(true)
       for (const fabric of active.values()) {
         if (rewind) {
           fabric.reset()

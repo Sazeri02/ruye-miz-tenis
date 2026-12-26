@@ -1,11 +1,15 @@
 import {
   Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SkinnedMesh, WebGLRenderer,
 } from 'three'
-import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/contracts'
+import type { Side, StudioContext, StudioModule } from '../../src/contracts'
+import { inspectionPose } from './start'
 import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
+import { nativeRally } from './native'
 import { rally } from './fixture'
 import { auditSurface } from './surface'
+import { sampleTime, mixedRate } from './cadence'
+import { waistband } from './band'
 import { neckline } from './neckline'
 
 // Vite resolves only the optional departments present in the checkout.
@@ -23,9 +27,9 @@ const scene = new Scene()
 const ctx = { scene, camera, renderer, canvas, root: document.body }
 const args = new URLSearchParams(location.search)
 const fixed = args.has('frame')
-const rate = Math.max(20, Math.min(240, Number(args.get('rate')) || 60))
+const mixed = args.has('mixed')
+const rate = mixed ? mixedRate : Math.max(15, Math.min(240, Number(args.get('rate')) || 60))
 const stop = Math.max(0, Math.min(rate * 4, Number(args.get('frame')) || 0))
-const angle = (Number(args.get('angle')) || 0) * Math.PI / 180
 const key = new DirectionalLight(0xfff1e2, 2.7)
 const rim = new DirectionalLight(0xa5d5ff, 2.2)
 key.position.set(-3, 3, -1)
@@ -33,14 +37,7 @@ rim.position.set(2, 1, 3)
 scene.background = new Color(0x222833)
 scene.add(key, rim, new HemisphereLight(0xffffff, 0x8390ab, 1.55))
 
-const state: Snapshot = {
-  tick: 0, score: [0,0], games: [0,0], phase: 'rally', server: 0,
-  players: [
-    { position: {x:0,y:0,z:2}, paddle: {x:0.35,y:1.18,z:1.53}, rotation: {x:0,y:1,z:0,w:0} },
-    { position: {x:0,y:0,z:-2}, paddle: {x:-0.35,y:1.18,z:-1.53}, rotation: {x:0,y:0,z:0,w:1} },
-  ],
-  ball: { position: {x:0,y:1,z:0}, velocity: {x:0,y:0,z:0}, spin: {x:0,y:0,z:0} },
-}
+let state = inspectionPose()
 const characters = !args.has('fixture') && peers['../../src/characters/index.ts']
 const close = args.has('knit')
 const materials = characters && close ? peers['../../src/materials/index.ts']?.createModule(ctx) : undefined
@@ -48,32 +45,46 @@ const animation = characters ? peers['../../src/animation/index.ts']?.createModu
 const athletes = characters ? characters.createModule(ctx) : undefined
 const standIn = athletes ? undefined : rally(scene, true)
 const cloth = standIn?.module ?? createModule(ctx)
-const shirt = standIn?.shirt ?? scene.getObjectByName('athlete-0')?.getObjectByName('jersey')
+const side: Side = athletes && args.get('side') === '1' ? 1 : 0
+const actor = scene.getObjectByName('athlete-' + side)
+const angle = ((Number(args.get('angle')) || 0) + 180*side) * Math.PI / 180
+canvas.dataset.side = String(side)
+const shirt = standIn?.shirt ?? actor?.getObjectByName('jersey')
 if (!(shirt instanceof Mesh)) throw new Error('Missing jersey')
 if (close) {
   const map = shirt.material instanceof MeshStandardMaterial ? shirt.material.map : null
   canvas.dataset.knit = map?.name || 'untextured'
 }
-const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
-const skin = scene.getObjectByName('athlete-0')?.getObjectByName('skin')
+const shorts = actor?.getObjectByName('shorts')
+const belt = args.has('belt') && shirt instanceof SkinnedMesh && shorts instanceof SkinnedMesh
+  ? waistband(shirt, shorts) : undefined
+const skin = actor?.getObjectByName('skin')
 const neck = args.has('collar') && shirt instanceof SkinnedMesh && skin instanceof SkinnedMesh
   ? neckline(shirt, skin) : undefined
 const audits = args.has('audit') && athletes
   ? [shirt, shorts].filter((m): m is Mesh => m instanceof Mesh).map(mesh => ({
     name: mesh.name, audit: auditSurface(mesh),
   })) : []
-const hidden = scene.getObjectByName('athlete-1')
+const hidden = scene.getObjectByName('athlete-' + (1-side))
 if (hidden) hidden.visible = false
+let native: Awaited<ReturnType<typeof nativeRally>> | undefined
+if (args.has('native')) {
+  if (!fixed || !athletes || !animation) {
+    output.textContent = 'Native inspection requires a frame number, characters and animation.'
+    throw Error(output.textContent)
+  }
+  native = await nativeRally(ctx, [...(materials ? [materials] : []), animation, athletes, cloth])
+}
 const impacts = [0.52, 1.2, 1.64, 2.08]
 let step = 0
 let next = 0
 let peak = 0
 let initial: Float32Array | undefined
 function advance() {
-  const dt = step ? 1/rate : 0
-  const t = step/rate
-  state.tick = Math.round(HZ*t)
-  if (standIn) standIn.drive(t, dt)
+  const { dt, time: t } = sampleTime(step, rate, mixed)
+  if (!native) state.tick = Math.round(HZ*t)
+  if (native) state = native(t)
+  else if (standIn) standIn.drive(t, dt)
   else {
     if (next < impacts.length && t >= impacts[next] - 0.3) {
       animation?.cue?.((next%2) as Side, 'forehand', Math.round(impacts[next]*HZ), state.tick)
@@ -88,6 +99,7 @@ function advance() {
     cloth.frame!(state, dt, 0)
   }
   neck?.sample()
+  belt?.sample()
   for (const { audit } of audits) audit.sample()
   const v = (shirt as Mesh).geometry.getAttribute('position').array
   initial ??= Float32Array.from(v)
@@ -97,12 +109,18 @@ function advance() {
   step++
 }
 function draw() {
-  const z = athletes ? 1.93 : 0
+  const z = native ? state.players[side].position.z : athletes ? (side ? -1.93 : 1.93) : 0
   const y = athletes ? (close ? 1.10 : 1.05) : 1.25
-  const x = standIn?.root.position.x ?? state.players[0].position.x
+  const x = standIn?.root.position.x ?? state.players[side].position.x
   const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)
+  if (belt && step) {
+    const { origin } = belt
+    const distance = 0.84 / Math.min(1, camera.aspect*1.2)
+    camera.position.set(origin.x + distance*Math.sin(angle), origin.y+0.05, origin.z-distance*Math.cos(angle))
+    camera.lookAt(origin)
+  }
   if (neck && step) {
     const { origin } = neck
     const distance = 0.57 / Math.min(1, camera.aspect*1.4)
@@ -111,14 +129,17 @@ function draw() {
     canvas.dataset.neck = JSON.stringify(neck.report())
   }
   renderer.render(scene, camera)
-  const source = athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
+  const source = native ? 'Native rally' : athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'
+  if (native) output.textContent += ' · tick ' + state.tick + ' · dropped ' + (canvas.dataset.dropped ?? 0)
   if (close) output.textContent += ' · ' + canvas.dataset.knit
   if (audits.length) {
     const reports = audits.map(({ name, audit }) => ({ name, ...audit.report() }))
     canvas.dataset.audit = JSON.stringify(reports)
     output.textContent += ' · reversed ' + reports.reduce((n,r) => n+r.reversed, 0)
   }
+  if (belt) canvas.dataset.belt = JSON.stringify(belt.report())
+  canvas.dataset.tick = String(state.tick)
   canvas.dataset.frame = String(step-1)
 }
 function resize() {
@@ -137,9 +158,9 @@ if (fixed) {
 } else {
   let then = performance.now()
   renderer.setAnimationLoop(now => {
-    if (now - then < 1000/rate) return
+    if (now - then < 1000*sampleTime(step, rate, mixed).dt) return
     then = now
-    if (step > 3.2*rate) step = next = 0
+    if (sampleTime(step, rate, mixed).time > 3.2) step = next = 0
     advance()
     draw()
   })

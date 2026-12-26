@@ -1,44 +1,47 @@
-import { Matrix3, Matrix4, SkinnedMesh, Vector3, type Mesh } from 'three'
+import { Matrix3, Matrix4, SkinnedMesh, Vector3, type Mesh, type BufferGeometry } from 'three'
 
 /** Three transforms each normal with the same weighted matrix as its
  * vertex. Where skin weights vary sharply, this misses the gradient of
  * the weights. Recover the geometric normal and undo the pending shader
  * transform before uploading it to the existing mesh. */
-export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefined,
+export function posedNormals(mesh: Mesh | undefined, geometry: BufferGeometry, count: number,
   triangles: ArrayLike<number>, particle: Uint32Array, scale: Vector3) {
-  if (!(mesh instanceof SkinnedMesh) || !panel) return
-  const { skinIndex, skinWeight } = mesh.geometry.attributes
-  const indices = new Uint32Array(panel.length)
+  if (!(mesh instanceof SkinnedMesh)) return
+  // The runtime clone can have different weights from the authored mesh.
+  const { skinIndex, skinWeight } = geometry.attributes
+  if (!skinIndex || !skinWeight) return
+  const indices = new Uint32Array(count)
   for (let v = 0; v < particle.length; v++) indices[particle[v]] = v
   // A rigid region rotates its surface normal exactly. Only a face
   // spanning different transforms contributes a weight-gradient term.
-  const rigid = new Int32Array(panel.length).fill(-1)
+  const rigid = new Int32Array(count).fill(-1)
   for (let j = 0; j < rigid.length; j++) {
     const v = indices[j]
     for (let c = 0; c < 4; c++) {
       if (skinWeight.getComponent(v,c) === 1) rigid[j] = skinIndex.getComponent(v,c)
     }
   }
-  const affected = new Uint8Array(panel.length)
+  const affected = new Uint8Array(count)
   for (let t = 0; t < triangles.length; t += 3) {
     const a = triangles[t], b = triangles[t+1], c = triangles[t+2]
-    if (!panel[a] && !panel[b] && !panel[c]) continue
     if (rigid[a] >= 0 && rigid[a] === rigid[b] && rigid[a] === rigid[c]) continue
     affected[a] = affected[b] = affected[c] = 1
   }
   // Include adjacent rigid faces in the area-weighted sum.
   const list: number[] = []
-  const needed = new Uint8Array(panel.length)
+  const needed = new Uint8Array(count)
   for (let t = 0; t < triangles.length; t += 3) {
     const a = triangles[t], b = triangles[t+1], c = triangles[t+2]
     if (!affected[a] && !affected[b] && !affected[c]) continue
     list.push(a,b,c)
     needed[a] = needed[b] = needed[c] = 1
   }
-  // The upper-arm loft uses one set of weights around each ring.
+  if (!list.length) return
+  // The loft uses one set of weights around each ring.
   // Share a single skin transform and normal inverse for every identical
   // set of influences. These are immutable for the life of the binding.
-  const transforms: { vertex: number, matrix: Matrix4, inverse: Matrix3 }[] = []
+  const bones = new Map<number,Matrix4>()
+  const transforms: { influences: { matrix: Matrix4, weight: number }[], matrix: Matrix4, inverse: Matrix3 }[] = []
   const vertices: Vector3[] = []
   const corrections: { j: number, mat: Matrix3 }[] = []
   const points: { j: number, p: Vector3, m: Matrix4 }[] = []
@@ -53,7 +56,15 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
     }
     let group = lookup.get(key)
     if (!group) {
-      group = { vertex, matrix: new Matrix4(), inverse: new Matrix3() }
+      group = { influences: [], matrix: new Matrix4(), inverse: new Matrix3() }
+      for (let k = 0; k < 4; k++) {
+        const weight = skinWeight.getComponent(vertex,k)
+        if (!weight) continue
+        const b = skinIndex.getComponent(vertex,k)
+        let matrix = bones.get(b)
+        if (!matrix) bones.set(b, matrix = new Matrix4())
+        group.influences.push({ matrix, weight })
+      }
       transforms.push(group)
       lookup.set(key,group)
     }
@@ -66,18 +77,18 @@ export function posedNormals(mesh: Mesh | undefined, panel: Int8Array | undefine
   // probes or ephemeral entry pairs are needed during surface updates.
   const corners = list.map(j => vertices[j])
   const skeleton = mesh.skeleton
-  const bone = new Matrix4()
+  const palette = Array.from(bones, ([index, matrix]) => ({ index, matrix }))
   const normal = new Vector3(), edge = new Vector3()
-  const sum = new Float32Array(3*panel.length)
+  const sum = new Float32Array(3*count)
   return function correct(surface: Float32Array, out: Float32Array) {
     sum.fill(0)
-    for (const { vertex, matrix, inverse } of transforms) {
+    // Each bone contributes to many blends. Sample its pose once.
+    for (const { index, matrix } of palette) {
+      matrix.multiplyMatrices(skeleton.bones[index].matrixWorld, skeleton.boneInverses[index])
+    }
+    for (const { influences, matrix, inverse } of transforms) {
       matrix.elements.fill(0)
-      for (let k = 0; k < 4; k++) {
-        const weight = skinWeight.getComponent(vertex,k)
-        if (!weight) continue
-        const b = skinIndex.getComponent(vertex,k)
-        bone.multiplyMatrices(skeleton.bones[b].matrixWorld, skeleton.boneInverses[b])
+      for (const { matrix: bone, weight } of influences) {
         for (let c = 0; c < 16; c++) matrix.elements[c] += weight*bone.elements[c]
       }
       matrix.premultiply(mesh.bindMatrixInverse).multiply(mesh.bindMatrix)

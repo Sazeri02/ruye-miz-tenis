@@ -7,10 +7,12 @@ import { Matrix4, Mesh, SkinnedMesh, Vector3 } from 'three'
  */
 function tracker(mesh: Mesh, joint: number) {
   const pose = new Matrix4()
+  let rotated = false
   const last = new Matrix4()
   const velocity = new Float64Array(12)
   const field = new Float64Array(12)
   const acceleration = new Vector3()
+  const shift = new Vector3()
   const toLocal = new Matrix4()
   const world = new Matrix4()
   function sample() {
@@ -35,13 +37,17 @@ function tracker(mesh: Mesh, joint: number) {
   function advance(dt: number, interval: number) {
     sample()
     const m = pose.elements, p = last.elements
+    shift.set(m[12]-p[12], m[13]-p[13], m[14]-p[14])
     toLocal.copy(pose).setPosition(0, 0, 0).transpose()
     let moving = false
+    rotated = false
     for (let col = 0; col < 4; col++) {
       for (let axis = 0; axis < 3; axis++) {
         const a = col*4 + axis
         const k = col*3 + axis
-        const v = (m[a] - p[a]) / dt
+        const delta = m[a] - p[a]
+        if (col < 3 && Math.abs(delta) > 1e-10) rotated = true
+        const v = delta / dt
         const f = interval ? 2 * (v - velocity[k]) / (interval + dt) : 0
         acceleration.setComponent(axis, f)
         velocity[k] = v
@@ -52,10 +58,10 @@ function tracker(mesh: Mesh, joint: number) {
     last.copy(pose)
     return moving
   }
-  return { advance, reset, field, pose }
+  return { advance, reset, field, pose, shift, get rotated() { return rotated } }
 }
 
-export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
+export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mobility: Float32Array) {
   const trackers = new Map<number, ReturnType<typeof tracker>>()
   const drivers: { field: Float64Array, i: number, w: number }[] = []
   const accelerations = new Float32Array(rest.length)
@@ -73,7 +79,9 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
       const id = skin ? ids.getComponent(v, c) : 0
       let driver = trackers.get(id)
       if (!driver) trackers.set(id, driver = tracker(mesh, id))
-      drivers.push({ field: driver.field, i: 3*j, w })
+      // A pinned particle still contributes a joint to the relative
+      // pose measurement, but the integrator ignores its acceleration.
+      if (mobility[j]) drivers.push({ field: driver.field, i: 3*j, w })
     }
   }
 
@@ -117,9 +125,18 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
   }
   measureBend()
 
+  let poseChanged = false
   function advance(dt: number, interval: number) {
     let moving = false
-    for (const driver of trackers.values()) moving = driver.advance(dt, interval) || moving
+    poseChanged = false
+    // A shared translation leaves normals unchanged. Relative joint
+    // translations alter the slope of every row spanning both bones.
+    let shift: Vector3 | undefined
+    for (const driver of trackers.values()) {
+      moving = driver.advance(dt, interval) || moving
+      shift ??= driver.shift
+      poseChanged ||= driver.rotated || shift.distanceToSquared(driver.shift) > 1e-20
+    }
     measureBend()
     accelerations.fill(0)
     if (moving) {
@@ -136,5 +153,5 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
     for (const driver of trackers.values()) driver.reset()
     measureBend()
   }
-  return { advance, reset, accelerations, bend, arms }
+  return { advance, reset, accelerations, bend, arms, get poseChanged() { return poseChanged } }
 }
