@@ -1,0 +1,24 @@
+# Player controls
+
+The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field is signed from backspin to topspin. Native code decides contact, timing tolerance and outcome.
+
+| Intent | Keyboard | Standard gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD | left stick | drag Move |
+| Place | arrows | right stick or d-pad | drag a shot |
+| Drive / Loop / Push | J / K / L | south / west / east | labelled keys |
+| Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
+| Spin trim | Q / E | LT / RT | shot profile |
+| Precision | left Shift | left stick click | small drag |
+
+Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+
+Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and buffer are configurable.
+
+## Verification
+
+Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. The initial app entry at 103eb86 only prints toolchain versions. No integrated game or physical controller was available.
+
+### Iteration 1
+
+Baseline lacked player input. Added the three device paths, explicit shot profiles and the v1 command adapter. Seven Vitest cases passed, including a 2 ms strike sampled at 240 Hz, cancellation, timing, service and pad reconnection. Strict build passed. Chromium at 320 by 568 passed keyboard placement, text entry exclusion, touch push, service and width checks. Next investigate lost or misdirected placement in touch accessibility mode and inspect multi-pointer gestures.

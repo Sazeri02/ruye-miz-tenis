@@ -1,0 +1,154 @@
+/** Input uses monotonic milliseconds. Positive X is right, positive Y is forward. */
+export type Stick = { x: number; y: number };
+export type Source = 'keyboard' | 'gamepad' | 'touch';
+export type Shot = 'drive' | 'loop' | 'push' | 'block' | 'smash' | 'serve';
+export type Action = Shot | 'left' | 'right' | 'forward' | 'back' |
+  'aimLeft' | 'aimRight' | 'deep' | 'short' | 'backspin' | 'topspin' | 'precision';
+
+export interface Tuning {
+  /** Aim compression towards centre, never automatic ball tracking. */
+  margin: number;
+  deadZone: number;
+  response: number;
+  /** Maximum age of a strike while waiting for the next simulation step. */
+  bufferMs: number;
+  chargeMs: number;
+  trigger: 'press' | 'release';
+  tapPower: number;
+}
+
+export const defaults: Readonly<Tuning> = Object.freeze({
+  margin: 0.12, deadZone: 0.14, response: 1.35,
+  bufferMs: 75, chargeMs: 360, trigger: 'release', tapPower: 0.6,
+});
+
+const clamp = (v: number, min = -1, max = 1) =>
+  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min <= 0 ? 0 : min;
+
+export function settings(options: Partial<Tuning> = {}): Tuning {
+  const t = { ...defaults, ...options };
+  return {
+    margin: clamp(t.margin, 0, 0.5),
+    deadZone: clamp(t.deadZone, 0, 0.6),
+    response: clamp(t.response, 0.5, 3),
+    bufferMs: clamp(t.bufferMs, 0, 150),
+    chargeMs: clamp(t.chargeMs, 100, 1500),
+    trigger: t.trigger === 'press' ? 'press' : 'release',
+    tapPower: clamp(t.tapPower, 0, 1),
+  };
+}
+
+export function shapeStick(x: number, y: number, tuning = defaults): Stick {
+  x = clamp(x);
+  y = clamp(y);
+  const length = Math.hypot(x, y);
+  if (length <= tuning.deadZone) return { x: 0, y: 0 };
+  const gain = ((Math.min(1, length) - tuning.deadZone) / (1 - tuning.deadZone)) ** tuning.response / length;
+  return { x: x * gain, y: y * gain };
+}
+
+const neutral = () => ({ x: 0, y: 0 });
+const channel = () => ({
+  keys: new Map<string, Action>(), move: neutral(), aim: neutral(), trim: 0,
+});
+const shots: readonly Action[] = ['drive', 'loop', 'push', 'block', 'smash', 'serve'];
+type Stroke = { source: Source; id: string; shot: Shot; start: number };
+type Target = { aim: Stick; trim: number };
+export type Strike = Target & { shot: Shot; power: number; time: number; source: Source };
+export type Intent = Target & {
+  move: Stick;
+  preparing: Shot | null;
+  charge: number;
+  strike: Strike | null;
+};
+
+function strongest(a: Stick, b: Stick): Stick {
+  return b.x * b.x + b.y * b.y > a.x * a.x + a.y * a.y ? b : a;
+}
+
+/** One active backswing and at most one pending strike per player. */
+export class PlayerInput {
+  readonly tuning: Readonly<Tuning>;
+  private devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+  private active: Stroke | null = null;
+  private pending: Strike | null = null;
+
+  constructor(options?: Partial<Tuning>) {
+    this.tuning = Object.freeze(settings(options));
+  }
+
+  analog(source: Source, move: Stick, aim: Stick, trim = 0) {
+    const device = this.devices[source];
+    device.move = shapeStick(move.x, move.y, this.tuning);
+    device.aim = shapeStick(aim.x, aim.y, this.tuning);
+    device.trim = clamp(trim);
+  }
+
+  /** IDs identify physical buttons, so multiple bindings can share one action. */
+  button(source: Source, id: string, action: Action, down: boolean, time: number) {
+    if (!Number.isFinite(time)) return;
+    const keys = this.devices[source].keys;
+    if (down) {
+      if (keys.has(id)) return;
+      keys.set(id, action);
+      if (!shots.includes(action)) return;
+      const stroke = { source, id, shot: action as Shot, start: time };
+      if (this.tuning.trigger === 'press') this.commit(stroke, time);
+      else this.active = stroke;
+    } else {
+      keys.delete(id);
+      if (this.active?.source === source && this.active.id === id) {
+        this.commit(this.active, time);
+        this.active = null;
+      }
+    }
+  }
+
+  /** Aborted gestures, focus loss and disconnection must never count as releases. */
+  cancel(source?: Source) {
+    if (source) this.devices[source] = channel();
+    else this.devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
+    if (!source || this.active?.source === source) this.active = null;
+    if (!source || this.pending?.source === source) this.pending = null;
+  }
+
+  private controls() {
+    const held = new Set<Action>();
+    let move = neutral(), aim = neutral(), trim = 0;
+    for (const device of Object.values(this.devices)) {
+      for (const key of device.keys.values()) held.add(key);
+      move = strongest(move, device.move);
+      aim = strongest(aim, device.aim);
+      if (Math.abs(device.trim) > Math.abs(trim)) trim = device.trim;
+    }
+    const axis = (positive: Action, negative: Action) => +held.has(positive) - +held.has(negative);
+    const x = axis('right', 'left'), y = axis('forward', 'back');
+    if (x || y) move = shapeStick(x, y, this.tuning);
+    const ax = axis('aimRight', 'aimLeft'), ay = axis('deep', 'short');
+    if (ax || ay) aim = { x: ax, y: ay };
+    trim = axis('topspin', 'backspin') || trim;
+    const range = (1 - this.tuning.margin) * (held.has('precision') ? 0.5 : 1);
+    return { move, aim: { x: aim.x * range, y: aim.y * range }, trim };
+  }
+
+  private charge(stroke: Stroke, time: number) {
+    if (this.tuning.trigger === 'press') return this.tuning.tapPower;
+    return 0.28 + 0.72 * clamp((time - stroke.start) / this.tuning.chargeMs, 0, 1);
+  }
+
+  private commit(stroke: Stroke, time: number) {
+    const { aim, trim } = this.controls();
+    this.pending = { shot: stroke.shot, source: stroke.source, aim, trim,
+      time, power: this.charge(stroke, time) };
+  }
+
+  sample(time: number): Intent {
+    let strike = null;
+    if (this.pending && time >= this.pending.time) {
+      if (time - this.pending.time <= this.tuning.bufferMs) strike = this.pending;
+      this.pending = null;
+    }
+    return { ...this.controls(), preparing: this.active?.shot ?? null,
+      charge: this.active ? this.charge(this.active, time) : 0, strike };
+  }
+}
