@@ -76,3 +76,14 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     rig.dispose!()
   }
 })
+
+it('instances forty recessed lenses into two colour banks in a single batch', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const lamps = scene.getObjectByName('Strip diffusers') as import('three').InstancedMesh
+  expect(lamps.count).toBe(40)
+  expect(lamps.instanceColor!.getZ(0)).toBeGreaterThan(lamps.instanceColor!.getX(0))
+  expect(lamps.instanceColor!.getZ(39)).toBeLessThan(lamps.instanceColor!.getX(39))
+  expect(lamps.castShadow).toBe(false)
+  rig.dispose!()
+})

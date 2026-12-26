@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
+  BoxGeometry, Color, DataTexture, DataUtils, EquirectangularReflectionMapping, Group,
   HalfFloatType, InstancedMesh, LinearFilter, LinearSRGBColorSpace, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, RGBAFormat, Vector3,
 } from 'three'
@@ -13,9 +13,12 @@ const length = 1.54
 
 export function hangCeiling(parent: Group) {
   const box = new BoxGeometry()
-  const graphite = new MeshStandardMaterial({ color: 0x485260, metalness: 0.62, roughness: 0.39 })
-  const diffuser = new MeshBasicMaterial({ color: 0xf6faff })
-  diffuser.color.multiplyScalar(6)
+  const graphite = new MeshStandardMaterial({
+    color: 0x8293a6, metalness: 0.42, roughness: 0.39, emissive: 0x222837,
+  })
+  const diffuser = new MeshBasicMaterial()
+  diffuser.color.multiplyScalar(4.5)
+  const bankColors = [new Color(0xe1f0ff), new Color(0xfff3e4)]
   const hardware: Matrix4[] = []
   const emitters: Matrix4[] = []
   const part = (instances: Matrix4[], x: number, y: number, z: number,
@@ -36,11 +39,19 @@ export function hangCeiling(parent: Group) {
     for (const z of stations) {
       part(hardware, x, 0.09, z, width + 0.08, 0.16, length + 0.08)
       for (const sign of [-1, 1]) {
+        // Side skirts cut spill at shallow viewing angles.
+        part(hardware, x + sign * (width / 2 + 0.019), -0.025, z, 0.038, 0.08, length + 0.08)
+        part(hardware, x, -0.025, z + sign * (length / 2 + 0.019), width, 0.08, 0.038)
         part(hardware, x, 0.205, z + sign * 0.57, 0.4, 0.08, 0.065)
         part(hardware, x, 0.55, z + sign * 0.57, 0.36, 0.028, 0.028)
       }
-      for (let i = 0; i < 6; i++) {
-        part(emitters, x, 0, z + (i - 2.5) * length / 6, width, 0.025, length / 6 - 0.025)
+      // Recessed linear lenses, transverse louvres and the rear heat sink.
+      for (let i = 0; i < 4; i++) {
+        part(emitters, x + (i - 1.5) * width / 4, 0, z, width / 4 - 0.018, 0.024, length)
+      }
+      for (let i = -2; i <= 2; i++) {
+        part(hardware, x, -0.034, z + i * length / 6, width, 0.042, 0.012)
+        part(hardware, x + i * 0.115, 0.185, z, 0.016, 0.03, length)
       }
     }
   }
@@ -51,7 +62,10 @@ export function hangCeiling(parent: Group) {
   const batches = [hardware, emitters].map((parts, i) => {
     const batch = new InstancedMesh(box, i ? diffuser : graphite, parts.length)
     batch.name = i ? 'Strip diffusers' : 'Lighting truss'
-    parts.forEach((matrix, j) => batch.setMatrixAt(j, matrix))
+    parts.forEach((matrix, j) => {
+      batch.setMatrixAt(j, matrix)
+      if (i) batch.setColorAt(j, bankColors[matrix.elements[12] < 0 ? 0 : 1])
+    })
     parent.add(batch)
     return batch
   })

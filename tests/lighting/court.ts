@@ -20,10 +20,16 @@ if (mode === 'floor') {
   camera.position.set(0, 0.45, 3.9)
   camera.lookAt(0, 0.3, 0)
 }
+if (mode === 'side') {
+  camera.position.set(4, 5.5, 2.5)
+  camera.lookAt(1.65, 7.1, 0)
+  camera.fov = 55
+  camera.updateProjectionMatrix()
+}
 if (mode === 'ceiling') {
-  camera.position.set(0, 1.4, 6)
-  camera.lookAt(0, 6, 0)
-  camera.fov = 68
+  camera.position.set(0, 1.4, 5)
+  camera.lookAt(0, 6.7, 0)
+  camera.fov = 80
   camera.updateProjectionMatrix()
 }
 const lighting = createModule({ scene, renderer, canvas, root, camera })
