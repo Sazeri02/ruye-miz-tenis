@@ -80,3 +80,15 @@ peak. All mute channels returned zero. Build, 44 checks and a player-view
 audition passed with no browser errors. The two blade pans were −0.021
 and −0.057 in this view. Next verify full event coverage and camera
 agreement through a scripted multi-return keyboard rally.
+
+## 7 · Multi-return entry coverage
+
+A successful service check can miss errors after the first bounce. The
+new optional stream.mjs fixture compares actual source starts and pans
+against an independent event observer on the Vite entry. The drive and
+block routes each registered all seven physical events at the correct
+ticks, three shoes and one reaction. Maximum pan error was below 3e−17
+in both runs. Chromium uses a controlled presentation clock here, with
+the real device clock continuing independently. The shared keyboard
+routes now both end at tick 505 on this engine. Next probe a different
+return timing that reaches a net contact.
