@@ -383,3 +383,12 @@ is a numerical invariant, with no claim of perceptible shot error.
 Now project the center velocity before adding the rotational term
 to slip. No differences remained for the prescribed blade. Browser
 serve 177 led to point 701. Next, test blade recoil.
+
+### Counter cycle 2 · Recoiling blade
+
+The free-blade path still projected the combined velocity. At a fixture
+mass of 0.17 kg, 4,091 of 4,096 frictionless pairs still differed. Pass
+the center normal velocity to the coupled solve and skip the tangential
+solve if the material transmits no traction. All 8,192 pairs now agree.
+The 4,096 finite-inertia energy, restitution and momentum cases passed.
+Browser serve 161 led to point 685. Next, restore the default rim.

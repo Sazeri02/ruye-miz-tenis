@@ -234,7 +234,7 @@ struct Recoil {
     Vec impulse, deltaVelocity, deltaOmega;
 };
 
-Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
+Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel, double vn,
                  double restitution, double friction, double grip) {
     const auto& b = path.blade;
     const double m = b.effectiveMass;
@@ -251,17 +251,21 @@ Recoil freeBlade(const Sweep& path, const Sample& hit, Vec arm, Vec rel,
         const Vec tangent = j-n*dot(j,n);
         return j*(1/mass+1/m)+tangent*(1.5/mass)+cross(spin(j),arm);
     };
+    const Vec compression = n*(-vn/dot(n,response(n)));
+    const Vec bounce = compression*(1+restitution);
+    // With no traction the entire impulse is fixed by the normal
+    // constraint. The tangential solve cannot affect the result.
+    if (friction==0 || grip==0)
+        return {bounce,bounce*(-1/m),spin(bounce)*(-1)};
     const Vec x = response({1,0,0}), y = response({0,1,0}), z = response({0,0,1});
     const double det = dot(x,cross(y,z));
     const Vec stop = Vec{dot(rel,cross(y,z)),dot(rel,cross(z,x)),dot(rel,cross(x,y))}*(-1/det);
-    const Vec compression = n*(-dot(rel,n)/dot(n,response(n)));
 
     // stop and compression both remove the closing normal velocity. Their
     // difference adds tangential braking without altering normal restitution.
     // The correction is K-orthogonal to the normal impulse and minimizes
     // tangential energy at scale 1. Scales in [0,2] remain passive.
     const Vec brake = (stop-compression)*grip;
-    const Vec bounce = compression*(1+restitution);
     const double normalBrake = dot(n,brake);
     const double demand = norm(brake-n*normalBrake)-friction*normalBrake;
     const double cap = friction*dot(n,bounce);
@@ -312,7 +316,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const double grip = blend(transfer(blade.rim),transfer(rubber));
     Recoil response{};
     if (blade.effectiveMass>0) {
-        response = freeBlade(path,hit,arm,centerRel+rolling,e,mu,grip);
+        response = freeBlade(path,hit,arm,centerRel+rolling,vn,e,mu,grip);
     } else {
         // For a prescribed surface and thin shell I = 2mr²/3 the
         // tangential inverse mass is 2.5/m.
