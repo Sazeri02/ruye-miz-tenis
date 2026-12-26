@@ -26,7 +26,12 @@ function probe(fields, mode, count) {
   return lines.map(line => {
     const values = line.split(',')
     assert.equal(values.length, names.length)
+    const missed = values[names.indexOf('first')] === 'double_bounce'
     return Object.fromEntries(names.map((name, i) => {
+      if (missed && ['hit', 'elevation_deg', 'speed', 'top'].includes(name)) {
+        assert.equal(values[i], '')
+        return [name, null]
+      }
       if (name === 'mode' || name === 'first') return [name, values[i]]
       const value = Number(values[i])
       assert.ok(values[i].length && Number.isFinite(value))

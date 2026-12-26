@@ -136,7 +136,15 @@ Outcome observe(World w) {
         for (int i = 0; i < events.count; ++i) {
             const auto& e = events.items[i];
             if (!result.tick) {
-                if (e.kind == Kind::table && e.side == 1) continue;
+                if (e.kind == Kind::table && e.side == 1) {
+                    // The second bounce on the receiver's half ends play.
+                    if (i + 1 < events.count && events.items[i+1].kind == Kind::point &&
+                        events.items[i+1].side == 0) {
+                        result.first = e;
+                        return result;
+                    }
+                    continue;
+                }
                 if (e.kind != Kind::paddle || e.side != 1 || events.count != 1)
                     throw std::runtime_error("Expected a single receiver contact");
                 result.tick = e.tick;
@@ -171,6 +179,12 @@ void report(const Trial& t, const World& w, const Outcome& a, const char* mode, 
     const auto& shot = w.components.command[1];
     const auto& v = a.exit.velocity;
     const auto& p = a.first.position;
+    if (!a.tick) {
+        std::cout << t.id << ',' << w.state.tick << ',' << shot.power << ',' << shot.spin
+                  << ",,double_bounce," << a.first.tick << ',' << mode
+                  << ',' << p.x << ',' << p.z << ",,,," << tilt << '\n';
+        return;
+    }
     const double horizontal = std::hypot(v.x, v.z);
     if (horizontal <= 1e-8) throw std::runtime_error("Undefined travel axis");
     const double top = (a.exit.spin.x * v.z - a.exit.spin.z * v.x)/horizontal;

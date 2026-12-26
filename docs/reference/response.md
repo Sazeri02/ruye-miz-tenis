@@ -175,3 +175,19 @@ remain unsupported. With main a079f7d plus engine d3eb84f, trial 198
 starts the swing on the second bounce at 279 and hits at 296. This is
 a useful regression because the observer sees delayed samples and did
 not decide using the bounce which the same tick subsequently resolved.
+
+## A missed blade is a separate outcome
+
+When an altered command leaves a short ball untouched, two bounces on
+the same half can end the point. The CSV uses `double_bounce` only when
+the far-side table event is followed immediately by a point for side 0.
+It reports the last bounce tick, X and Z and leaves hit tick, elevation,
+speed and top empty. A zero speed or zero spin would imply an observed hit.
+
+For a candidate interaction check use a079f7d with native/engine d3eb84f
+and native/ai plus src/ai 5e761b6. Trials 96–119 are the short taps.
+All 24 original receiving commands used power 1 and spin −1. Twenty-three
+bounced back on the same side first and one touched the net before
+falling back. In the 5,544 altered commands, 376 yielded two bounces
+without a receiving hit. At trial 98, power 0 and spin +0.3, the deciding
+bounce occurred at 427. Keep these attempts in the denominator.

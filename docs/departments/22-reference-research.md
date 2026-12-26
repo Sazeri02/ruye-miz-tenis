@@ -556,3 +556,12 @@ table event and kept all other guards. All 360 controls passed for
 main, that engine alone and the engine plus opponent 5e761b6. On main
 all 1,525 orientation variants and both browser routes also reproduced.
 Next, diagnose an ambiguous altered contact in candidate trial 98.
+
+## Response test 09 · Account for missed receptions
+
+The new engine's short serve permits two receiver-side bounces. The
+command probe previously stopped at trial 98 when a modified shot
+missed. Added a distinct double-bounce outcome with empty kinematics.
+Both 5,544-command short-tap sweeps completed. The combined candidate
+had 376 such misses. The integrated baseline and browser regressions
+were unchanged. Next, test command resolution near the best short push.
