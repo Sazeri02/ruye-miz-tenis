@@ -169,3 +169,7 @@ With a 0.5 mm gap and an 8 m/s vertical component, a symmetric shutter extrapola
 ## Cycle 3 · Axial motion
 
 In the tight contact camera, a 2 m/s lateral component crossed no brightness threshold by itself, yet adding an 8 m/s approach along the lens axis brightened 38 samples by up to 36 levels. Now base the onset on apparent transverse travel including perspective parallax. Reviewed the same court and camera in Chromium. Axial components of 0, +4, +8, −8 and +16 m/s all leave the centred 2 m/s lateral test unchanged. Moving the subject off axis still activates real parallax. Sixteen tests and TypeScript passed. Next check visibility through the physical net at the edge of contact.
+
+## Cycle 4 · Mesh and tape
+
+A net approach at 12 m/s with 0.5 mm clearance changed 57 samples on the net side of the ball. Restrict the shutter to the current side using the court dimensions and a rounded exclusion region at the top cord. Inspected approach and departure in the real court's contact camera. Both now change 6 samples on the net side and preserve all 71 on the opposite side, with no darkened core samples. Seventeen tests and TypeScript passed, including a 12–16–20 mm grazing geometry check and clear passes above and beyond the net. Next measure exposure consistency in the sideline shot at different drawing-buffer sizes.

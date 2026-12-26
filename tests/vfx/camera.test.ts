@@ -175,3 +175,36 @@ it('keeps a slow transverse shot clear as its axial component changes', () => {
   expect(mesh.visible).toBe(true);
   fx.dispose!();
 });
+
+it('clips at the net face and top tape while keeping a clear drive intact', () => {
+  const { scene, position, velocity, fx, render } = fixture();
+  const mesh = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  const shutter = mesh.material.uniforms.shutter.value;
+  position.y = 0.88;
+  velocity.x = 0;
+  for (const side of [-1, 1]) {
+    position.z = side * 0.0205;
+    velocity.z = -side * 8;
+    render(1);
+    expect(shutter.x).toBe(-0.5);
+    expect(shutter.y).toBeCloseTo(0.05, 6);
+    velocity.z *= -1;
+    render(2);
+    expect(shutter.x).toBeCloseTo(-0.05, 6);
+    expect(shutter.y).toBe(0.5);
+  }
+  // Top cord approached along a horizontal 12-16-20 mm triangle.
+  position.y = 0.9125 + 0.012;
+  position.z = 0.0165;
+  velocity.z = -8;
+  render(3);
+  expect(shutter.y).toBeCloseTo(0.05, 6);
+  position.y = 0.934;
+  render(4);
+  expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+  position.x = 0.95;
+  position.y = 0.88;
+  render(5);
+  expect(shutter.toArray()).toEqual([-0.5, 0.5]);
+  fx.dispose!();
+});

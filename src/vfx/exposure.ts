@@ -1,3 +1,4 @@
+import { clipShutter } from './shutter';
 import { createCameraMotion } from './camera';
 import { TABLE, type BallState } from '../contracts';
 import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
@@ -160,20 +161,7 @@ export function createExposure() {
       screenLimit = Math.min(1, 0.018 * height / pixels);
     }
     if (response.value < 0.005) return;
-    // Truncate only the physically impossible part of the exposure. The
-    // simulation remains authoritative for contacts and rebound velocities.
-    interval.set(-0.5, 0.5);
-    const velocity = ball.velocity;
-    if (velocity.y !== 0 && p.y >= TABLE.height) {
-      const seconds = duration * (travel / distance) * screenLimit;
-      const t = -Math.max(0, p.y - TABLE.height - radius) / velocity.y;
-      if (Math.abs(t) < seconds * 0.5 &&
-          Math.abs(p.x + t * velocity.x) <= TABLE.width / 2 &&
-          Math.abs(p.z + t * velocity.z) <= TABLE.length / 2) {
-        if (velocity.y > 0) interval.x = t / seconds;
-        else interval.y = t / seconds;
-      }
-    }
+    clipShutter(interval, ball, duration * (travel / distance) * screenLimit);
     displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }
