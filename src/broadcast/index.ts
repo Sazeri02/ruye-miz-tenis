@@ -15,17 +15,23 @@ export type View = 'broadcast' | 'player' | 'court'
 // A fixed replay mount should not zoom on every shuffle. Fit each shot
 // to the union of the two players' swept positions, keeping their ranges
 // separate. Both interpolation endpoints are included at each cut.
-function playerRanges(clip: ReturnType<ReplayBuffer<Snapshot>['pin']>, first: number, last: number) {
+function shotCoverage(clip: ReturnType<ReplayBuffer<Snapshot>['pin']>, first: number, last: number) {
   const ranges = [new Box3(), new Box3()]
+  const apex = new Vector3(0, -Infinity, 0)
   clip.visit(first, last, pose => {
     if (pose.phase !== 'rally') return
+    if (pose.ball.position.y > apex.y) apex.copy(pose.ball.position)
     for (const side of [0, 1] as const) {
       const position = pose.players[side].position
       ranges[side].min.min(position)
       ranges[side].max.max(position)
     }
   })
-  return ranges
+  if (!Number.isFinite(apex.y)) return
+  // The highest screen point can occur slightly before the physical
+  // apex as depth changes. Leave one ball radius of extra headroom.
+  apex.y += 0.02
+  return { ranges, apex }
 }
 
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
@@ -37,8 +43,8 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
   const impact = segment.recorded
   const plan = planReplay(segment.first, impact, segment.last, hit.speed, extent)
   const clip = history.pin(plan.start, plan.end)
-  const approach = playerRanges(clip, plan.start, Math.max(plan.start, impact - plan.halfSpan))
-  const follow = playerRanges(clip, Math.min(plan.end, impact + plan.halfSpan), plan.end)
+  const approach = shotCoverage(clip, plan.start, Math.max(plan.start, impact - plan.halfSpan))
+  const follow = shotCoverage(clip, Math.min(plan.end, impact + plan.halfSpan), plan.end)
   const centre = { ...hit.position }
   const finish = replayPose(clip.sample(plan.end)!).ball.position
   return {
@@ -50,7 +56,7 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, 
       const ball = state.ball.position
       const cue: CameraCue = {
         shot: edit.shot, halfSpan: plan.halfSpan, athletes: state.players,
-        ranges: edit.shot === 'approach' ? approach : edit.shot === 'follow' ? follow : undefined,
+        coverage: edit.shot === 'approach' ? approach : edit.shot === 'follow' ? follow : undefined,
         impact: centre, ball, finish, relativeTime: edit.sourceTime - impact,
       }
       return { ...sample, state, cue, done: edit.done, ball }

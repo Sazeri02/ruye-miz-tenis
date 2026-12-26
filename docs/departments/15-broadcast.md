@@ -469,3 +469,7 @@ The 740×440 high insert still varied 2.68° over 42 samples. A small ball no lo
 ## Review stability 5 · Upper-left score
 
 At 568×320 the high return left the blade behind the upper-left score for 12 of 42 contact samples. Give a rising, left-bound exit space to the right of the measured board, without changing a descending ball or desktop lower score. SCAN=1 SMALL=1 HIGH=1, repeated with LARGE=1, recorded zero intersections at both scales. Chromium showed the entire ball next to the score with a separate visible blade at departure. Contact variation was 0.68° on both sizes. 110 tests passed. The large-score follow still changed by 4.77° as the ball climbed. Include the high arc in the pinned framing next.
+
+## Review stability 6 · Aperture through the apex
+
+The large-score 568×320 replay lens changed by 4.77° while climbing. Record the highest ball pose with the swept player ranges, including an extra radius to account for changing depth. Keep the exact per-pose fit for other trajectories. The same 64 follow samples now have zero field variation. The inspection fixture captures the maximum sampled ball and guards fixed-shot variation below 0.1°. Actual Chromium showed the ball just below the header around (247,121) at apex and clear on the floor around (113,273) near the finish. All 152 high samples were clear of score and athlete geometry. 111 tests passed. Next verify the routine exchange at multiple shapes and address the remaining exit obstruction.

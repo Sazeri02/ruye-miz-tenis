@@ -1241,3 +1241,27 @@ it('leads the full departing ball past compact replay scores at both UI scales',
     }
   }
 })
+
+it('opens the high replay lens before the lob enters a compact upper scoreboard', () => {
+  const history = new ReplayBuffer<Snapshot>(360, x => x)
+  for (let tick = 0; tick <= 348; ++tick) {
+    const pose = state(tick, tick === 348 ? 'point' : 'rally')
+    const s = (tick - 143) / HZ
+    pose.ball.position = { x: 0.34 - s, y: 2.75 - 3.73 * s * s, z: 1.73 + 3.95 * s - 0.84 * s * s }
+    history.record(tick / HZ, pose)
+  }
+  const hit = { ...event, tick: 0, kind: 'paddle' } as const
+  const clip = createPointReplay(history, [hit], { ...event, tick: 348 })!
+  const rig = new BroadcastRig()
+  const fields = []
+  for (let i = 0; i / 30 < clip.duration; i++) {
+    const { cue } = clip.frame(i / 30)
+    if (cue.shot !== 'follow') continue
+    const camera = rig.frame({ ...cue, score: { top: 0.04, bottom: 0.32, right: 0.43 } }, 568 / 320)
+    fields.push(camera.fov)
+    const p = new Vector3().copy(cue.ball).project(camera)
+    expect((1 - p.y) / 2).toBeGreaterThan(0.338)
+  }
+  expect(fields.length).toBeGreaterThan(50)
+  expect(Math.max(...fields) - Math.min(...fields)).toBeLessThan(0.1)
+})

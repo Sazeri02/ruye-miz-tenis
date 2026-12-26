@@ -4,11 +4,15 @@ import type { ReplayShot } from './replay'
 
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
+interface Coverage {
+  ranges: readonly { min: Anchor; max: Anchor }[]
+  apex: Anchor
+}
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; titleBottom?: number; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; score?: ScoreRect; titleBottom?: number; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
-  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; ranges?: readonly { min: Anchor; max: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
+  | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; coverage?: Coverage; impact: Anchor; ball: Anchor; relativeTime: number }
 
 export interface Insets {
   /** Fractions of the viewport reserved for a score strip or other overlays. */
@@ -375,7 +379,7 @@ export class BroadcastRig {
     if ('impact' in cue) {
       if (cue.athletes && cue.shot !== 'contact') {
         for (const [index, athlete] of cue.athletes.entries()) {
-          const range = cue.ranges?.[index]
+          const range = cue.coverage?.ranges[index]
           const lo = range?.min ?? athlete.position
           const hi = range?.max ?? athlete.position
           for (const point of body) {
@@ -400,6 +404,9 @@ export class BroadcastRig {
       const ballScale = cue.shot === 'contact' ? 0.045 / 0.14 : 1
       for (const corner of contactZone) {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).multiplyScalar(ballScale).add(cue.ball), safe))
+        if (cue.coverage) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.coverage.apex), safe))
+        }
         if (cue.shot === 'follow' && cue.finish) {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.finish), safe))
         }

@@ -85,7 +85,7 @@ export async function mount(root, high = false) {
     })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      duration: clip.duration, shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      height: state.ball.position.y, duration: clip.duration, shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }

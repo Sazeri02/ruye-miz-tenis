@@ -80,14 +80,19 @@ try {
       const { duration } = window.scrub(0, false)
       for (let frame = 0; frame / 30 < duration; ++frame) {
         const at = frame / 30
-        const { shot, fov, hiddenBy, ndc, tick, board } = window.scrub(at, false)
+        const { shot, fov, hiddenBy, ndc, tick, board, height } = window.scrub(at, false)
         const x = (1 + ndc[0]) / 2
         const y = (1 - ndc[1]) / 2
         const covered = x < board[2] && y >= board[0] && y <= board[1]
-        samples.push({ shot, fov, hiddenBy, ndc, at, tick, covered })
+        samples.push({ shot, fov, hiddenBy, ndc, at, tick, covered, height })
       }
       return samples
     })
+    if (process.env.CAPTURE) {
+      const apex = sweep.reduce((a, b) => a.height >= b.height ? a : b)
+      await page.evaluate(at => window.scrub(at), apex.at)
+      await page.screenshot({ path: process.env.CAPTURE + 'apex.png' })
+    }
     for (const shot of ['approach', 'contact', 'follow']) {
       const frames = sweep.filter(frame => frame.shot === shot)
       const blocked = frames.filter(frame => frame.hiddenBy.length)
@@ -96,6 +101,7 @@ try {
         'score', frames.filter(f => f.covered).length, 'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
       assert(frames.every(f => Math.abs(f.ndc[0]) < 0.901 && Math.abs(f.ndc[1]) < 0.881))
       assert.equal(frames.filter(f => f.covered).length, 0, 'Ball under score in ' + shot)
+      if (shot !== 'contact') assert(Math.max(...fields) - Math.min(...fields) < 0.1, 'Unstable replay lens')
       if (shot === 'contact' && !portrait) assert(Math.max(...fields) - Math.min(...fields) < 1, 'Contact zoom surge')
       if (process.env.HIGH) assert.equal(blocked.length, 0, 'Player obstructs high replay during ' + shot)
       if (blocked.length && process.env.CAPTURE) {
