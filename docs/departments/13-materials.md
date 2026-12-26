@@ -280,3 +280,9 @@ Checked the winner in both venues and the second athlete. Type checking, 46 test
 Mobile and low-quality instances still evaluated angular frequencies that disappear in the wide shot. Keep the high path and move the compact lid and pigment response to the vertex stage with no iris uniforms or extra maps. Compare tiers in the fixture with `winner&detail&eyes&materialTier=low`. In the iris sample, low and medium green averaged 29.7 against high 30.6. The central sclera sample measured 152.3 against 151.2, and glint peak green was 236 in all three. The high capture stayed byte-identical. The low reaction retained both gaze and eyelid definition.
 
 Type checking and 48 material tests passed. The 800×450 game advanced 112 → 256 without browser errors. Added all three eye views to the automatic fixture checks. Next review broader skin colour variation on the same actor under both venues.
+
+## Portrait 1 · local oil response
+
+The winner's face had almost uniform highlight width despite different surface curvature across the cheeks, bridge and forehead. Use the skeleton's bind landmark to interpolate a soft T-zone roughness adjustment on the vertices. No texture, rigid head placement or mesh edit is needed. The high projected skin path stays neutral without the matching rig.
+
+At native tick 511 on the integrated a079f7d presentation, peak green on the bridge at (591,340), 54×45, rose 132 → 135. Mean forehead green fell 97.1 → 96.7. The cheek, ear and lip samples stayed unchanged. The other actor's bridge changed less than one mean level. Inspected dry, wet, second-player and full reaction views. Type check, 49 material tests and entry at 96 → 240 passed. Next test a restrained change of cheek tint with activity.

@@ -1,3 +1,4 @@
+import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 // The customizations are local to the material. Never mutate Three's shared shader chunks.
@@ -90,18 +91,22 @@ export function applyFiberSheen(material: MeshStandardMaterial) {
 // are captured before skinning so surface detail follows the athlete's joints.
 // The triplanar blend avoids the seam and poles of a spherical unwrap.
 export function applyProjectedSkin(material: MeshStandardMaterial) {
+  const head = trackHead(material);
   const diffuse = material.onBeforeCompile;
   const varying = /* glsl */ `
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
+    varying float faceOil;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v6';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v7';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
-    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+    shader.uniforms.headBind = { value: head };
+    shader.vertexShader = varying + 'uniform vec4 headBind;\n' + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
       #include <begin_vertex>
       skinBindPosition = position * 28.0;
+      ${portraitVertex}
       vec3 weights = normal * normal;
       skinPlaneWeight = weights * weights;
     `);
@@ -119,7 +124,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         // Vary dry roughness and the warm and cool reflectance together
         // to break up wide highlights in the broadcast contact shot.
         float variation = clamp(relief.g - 0.86, -0.08, 0.10);
-        float roughnessFactor = roughness * (0.92 + variation);
+        float roughnessFactor = roughness * (0.92 + variation) * (1.0 - 0.18 * faceOil);
         float poreHeight = relief.r - 0.5;
         diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
                             vec3(0.15, 0.56, 0.72) * variation;
