@@ -565,3 +565,17 @@ Use `build/ai/matches --league` and `build/ai/matches --holdout` to reproduce
 the two seed ranges. The physical clearance diagnostic is in
 `tests/ai/clearance.cpp`. Next, test interrupted input delivery during
 point resets and check more combinations of placement and charge.
+
+### Integrated stroke cycle 1 — absorb a fast counter
+
+After synchronizing main 956c56e, the keyboard test and the rally test
+described different problems. The native short grid still returned
+1,378/1,440. The unchanged tests/engine/low.cpp counted just 532/1,393
+clean contacts below one metre here, and the integration reviewer also
+measured less than 40%. A separate replay of public commands on copied
+pre-swing states favoured a low-power neutral face on fast rising drives.
+
+At estimated 5 m/s or more, use that block on a low counter. The original
+low fixture now counts 869/1,703 clean, above its 50% floor. Advanced
+fourth shots are still at 37/229. Next, handle slower responses. All
+counts in this section are native unless marked otherwise.

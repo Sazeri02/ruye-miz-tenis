@@ -128,18 +128,17 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
     const float finish = ability.attack - (pressure ? .13f : 0.f);
     const float draw = .5f + .5f * choice;
     bool shortBall = hit.ball.z < 1.28f || hit.ball.y < .13f;
-    // On a low, slow counter open the blade and supply the missing pace.
-    // Against a drive absorb the speed and soften the brush as height rises.
-    if (flight.countering() && hit.speed < 5.5f && hit.ball.y < .16f) {
+    // A fast counter already supplies the pace. Hold the blade
+    // steady and absorb it with a short, almost neutral block.
+    if (flight.countering() && hit.speed >= 5.f && hit.ball.y < .24f) {
+        shot = Stroke::block;
+        output.power = .14f + .05f * choice;
+        output.spin = .035f * choice;
+    } else if (flight.countering() && hit.speed < 5.f && hit.ball.y < .16f) {
         shot = Stroke::push;
         const float fast = std::clamp((hit.speed - 4.6f) * 1.3f, 0.f, 1.f);
         output.power = .58f - .39f * fast + .06f * choice;
         output.spin = -.96f + .04f * choice;
-    } else if (flight.countering() && hit.speed >= 5.5f && hit.ball.y < .17f) {
-        shot = Stroke::block;
-        const float room = std::clamp((hit.ball.y - .105f) * 30.f, 0.f, 1.f);
-        output.power = .08f + .04f * choice;
-        output.spin = .2f - .38f * room + .08f * choice;
     } else if (flight.countering() && hit.ball.z < 1.43f && hit.speed < 5.5f && hit.ball.y < .25f) {
         shot = Stroke::push;
         output.power = .34f + .08f * choice;
