@@ -80,3 +80,28 @@ alternating left, right, left, right. At the fourth capture the ball
 was already clear of the paddle. Waits are specific to a controlled
 browser replay with software WebGL and GPU pacing. These are neither
 hardware latency estimates nor the measured instant of a visible swing.
+
+## Inspect movement direction
+
+```sh
+node tools/reference/posture.mjs "$PRIVATE/new-review/review.json"
+node --test tools/reference/check-coverage.mjs
+```
+
+Measure between the first submitted poses following contacts one and
+four, inclusive. Use rig joint origins in the submitted world matrices.
+Depth increases away from the net at each end. Largest retreat is the
+largest depth increase from any earlier sampled pose, with a floor of
+zero. Stance is the horizontal distance between ankle bones. Trunk lean
+uses hip-to-chest in the vertical and court-depth plane, positive toward
+the table. Knee flexion is zero when straight. The hand marker is a
+wrist joint, not the paddle contact patch. Extremes between draws can
+be missed. These angles describe the virtual rig only.
+
+In a repeat of seed 6, 71 samples with at most ten ticks between them
+gave right-side hip depth change of −.265 m and maximum retreat of
+.026 m. Stance was .650–.672 m, trunk lean 6.8–18.2° and knee flexion
+41–81° across both legs. The left athlete's lateral hip range was
+.908 m versus .163 m on the right. There is a clear step in on the
+right, unlike the retreat in the reviewed exchange. Keep this case for
+timing and close-table checks. Avoid labeling it a retreat test.

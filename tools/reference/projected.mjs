@@ -33,7 +33,16 @@ export function projected(tick, { camera, scene, canvas }) {
       }
     })
     if (!count) throw Error('No athlete geometry')
-    return { left, right, top, bottom, count, underScore, outside }
+    const joints = {}
+    for (const name of ['hips','chest','head','leftFoot','rightFoot','rightHand',
+      'leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg']) {
+      const joint = root.getObjectByName(name)
+      if (!joint?.isBone) throw Error('Missing joint ' + name)
+      const p = v.setFromMatrixPosition(joint.matrixWorld).toArray()
+      if (!p.every(Number.isFinite)) throw Error('Nonfinite joint')
+      joints[name] = p
+    }
+    return { left, right, top, bottom, count, underScore, outside, joints }
   }
   const corners = []
   for (const x of [.7625, -.7625]) for (const z of [1.37, -1.37]) {

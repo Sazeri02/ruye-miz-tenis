@@ -671,3 +671,12 @@ frame at or after each contact, retaining the previous tick. Four
 coverage tests passed. The four Chromium captures were left, right,
 left, right with waits of 1, 3, 4 and 6 ticks. Next, test hip and foot
 motion to distinguish a step in from the observed retreat.
+
+## Alignment test 05 · Measure the actual stance
+
+Unsigned movement ranges hid the direction of travel. Added world
+joint sampling after the draw and side-correct depth, stance, lean and
+knee analysis. Seven tests passed. Across 71 Chromium poses, right hip
+depth decreased by .265 m, maximum retreat .026 m. This timing match
+fails the qualitative retreat comparison. Next, check both left-first
+cases at the apparent relaxation phase and isolate extra contacts.

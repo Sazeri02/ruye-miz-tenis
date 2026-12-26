@@ -37,3 +37,36 @@ test('reject missing, nonfinite or unordered native fit data',()=>{
     {origin_ticks:[0,NaN]},{ranges_m:{}}])
     assert.throws(()=>validateFit({...fit,...patch}))
 })
+
+import {flexion,pose,summarize} from './posture.mjs'
+
+function rig(depth,forward=1) {
+  return {hips:[0,.9,depth],chest:[0,1.2,depth-.3*forward],
+    head:[0,1.5,depth-.25*forward],rightHand:[0,1,depth-.5*forward],
+    leftUpperLeg:[.2,.9,depth],leftLowerLeg:[.2,.5,depth],leftFoot:[.2,.1,depth],
+    rightUpperLeg:[-.2,.9,depth],rightLowerLeg:[-.2,.5,depth],rightFoot:[-.2,.1,depth]}
+}
+test('folding measures zero when straight and 90 at a right angle',()=>{
+  assert.equal(flexion([0,1,0],[0,0,0],[0,-1,0]),0)
+  assert.equal(flexion([0,1,0],[0,0,0],[1,0,0]),90)
+  assert.throws(()=>flexion([0,1,0],[0,0,0],[0,0,0]))
+  assert.throws(()=>pose({...rig(2),head:[0,0,NaN]},0))
+})
+test('forward lean and depth are symmetric between ends',()=>{
+  const a = pose(rig(2),0), b = pose(rig(-2,-1),1)
+  assert.deepEqual(a,b)
+  assert.ok(Math.abs(a.trunk_deg-45)<1e-8)
+  assert.equal(a.stance_m,.4)
+})
+test('largest retreat excludes preroll and is distinct from total range',()=>{
+  const frames = draws([5,120,300,390,510])
+  for (const [i,depth] of [0,2,1,1.25,1.125].entries())
+    frames[i].players = [{...left,joints:rig(depth)}, {...right,joints:rig(-depth,-1)}]
+  const report = summarize({frames,fit})
+  assert.equal(report.samples,4)
+  for (const p of report.players) {
+    assert.deepEqual(p.ranges.depth_m,[1,2])
+    assert.equal(p.net_depth_m,-.875)
+    assert.equal(p.max_retreat_m,.25)
+  }
+})
