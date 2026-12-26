@@ -339,3 +339,9 @@ In the real browser the resize cleared the held marker and release left the game
 At 320×320 the lower-right controls covered most of the near athlete. Split the controls into a two-column shot cluster on one edge, with spin and movement on the other. Match compact layout changes to the cancellation path. Add 360×360 and 375×410 checks and assert that the middle fifth remains clear of every control.
 
 Inspected the live 3D game at 320×320 and 375×410 in standard hold and mirrored tap modes. The central opening was 92 and 134 CSS px respectively. The torso and head were visible in all four frames. In mirrored tap at 320 the player's outer foot was still close to Move. The smallest target was 44 px. All 72 layout checks, 89 controls tests, production frontend build and browser fixture passed. Next verify the phase, focus and handoff paths in the integrated release.
+
+### Iteration 62 · Touch availability, cycle 9
+
+The latency fixture displayed six shot buttons before import and twelve after it. Vite added a revision query to the module script, so importing the bare path booted a second input loop. Reuse the exact script URL and require one mounted touch panel. The focused browser check observed six buttons and ten delivered taps at 26.6 ms median dispatch.
+
+The integrated release passed the new focus check with a single Enter toss at tick 193 followed by rightward movement. Touch placement then Space delivered (−0.88, −0.761) on a mirrored panel. Both controller modifier release and stick return checks passed. In the separate unscheduled SwiftShader run 10/10 keyboard and 0/6 touchscreen returns reached the deadline. Median touchscreen dispatch was 689.0 ms with 2.1 ms to poll. Browser long tasks overlapped 4816.5 of 4875.6 ms of touch dispatch waits. The isolated fixture delivered nine taps and expired one correctly after 76.2 ms to dispatch and 15.7 ms to poll. Next revalidate on integrated main without relaxing the age limits.
