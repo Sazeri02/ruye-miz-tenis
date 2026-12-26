@@ -548,3 +548,172 @@ across 152 samples and 95 unchanged anchor pairs. Simultaneous raised
 ankles persisted for 26 samples. This needs a presentation-side check.
 Next, exercise recovery immediately after a rally stroke and compare grip
 and foot anchors across the point transition.
+
+## Fifth series · Cross-body paddle clearance
+
+### 1 · Keep late returns in front of the jersey
+
+A real browser serve followed by W, D and a late J drive on tick 432
+showed the paddle disappearing behind the torso. On the combined build
+(0b0176b, core a7753ba4, AI 32eb5798 and motion f7fce29), the posed
+jersey had eight vertex samples inside the paddle cylinder at ticks
+468, 475, 480 and 486. Reserve space in front of the trunk with tapered
+side and height margins. Report body limitation separately from table
+obstruction. On repeat the blade remained visible and no jersey vertex
+was inside the cylinder across 37 sampled frames. This checks sampled
+vertices, not all triangle intersections or the rendered cloth shader.
+
+In a separate scripted sweep of 760 lateral approaches and drive timings,
+near-player non-service paddle events fell from 246 to 238. Of eight
+lost contacts, seven had had the blade centre behind the root. The eighth
+was 22.5 mm in front and 264.6 mm out to the side. A million generated
+endpoint projections were stable on reprojection. The event changes need
+review together with approach timing. Next, inspect the segment between
+the prior position and a constrained target.
+
+### 2 · Route the approach around the trunk
+
+The blade follows a speed-limited path. Its segment could cross the torso
+even when both endpoints cleared it. In 49,972 simulated return and
+recovery samples, 834 were inside the tuned clearance by over 1 µm, with
+258 over 50 mm and a 184.55 mm maximum. During an active return, steer
+toward the first boundary if the line passes behind it. The same sweep
+now showed 321 inside, none over 50 mm, with a 48.10 mm maximum.
+The 760 cases produced 235 near-player non-service events. The browser
+still showed the blade in front of the shirt. No jersey vertices entered
+the blade across 37 frames. A slow 3 m/s test still fell short of the
+clearance by 28.458 mm after weight recovery. Next, decouple grip recovery
+from weight transfer.
+
+### 3 · Retain routing through the entire recovery
+
+The weight shift ended before the slower blade arrived at guard. Preserve
+a separate grip recovery flag in the rollback state, clearing it as the
+blade returns forward. With a 3 m/s return from a wide backswing, maximum
+clearance shortfall fell from 28.458 mm to below 0.001 mm. Across 49,972
+game samples the shortfall count fell from 321 to 276. The worst still
+reached 48.10 mm on low returns. The same 37-frame late-drive check
+showed no sampled intrusion. Next, cover vertical transitions.
+
+### 4 · Include the lower and upper edges of the trunk
+
+A low recovery can pass behind the jersey as it rises even with no
+lateral movement. Evaluate the two height transitions in addition to the
+two lateral transitions. The new low return test reaches guard at 3 m/s
+without crossing the modelled clearance. In the game sweep 56 of 49,972
+samples fell short, with a 9.56 mm maximum. The W/D/J browser drive
+produced zero intruding vertices in 37 frames and grip error below
+0.01 mm. In a wider generated test, however, 2,809 of one million
+active requests produced a waypoint outside the reachable ellipsoid.
+Next, constrain the entire route and check reprojection.
+
+### 5 · Shorten the sweep along a safe line
+
+Steer the blade forward by the minimum slope that clears all four changes
+of boundary. Shorten along that direction if a table edge or the reach
+ellipsoid limits travel. With a generated mixture of valid and awkward
+origins, a million reprojections had zero failures. The largest change
+for a 1 mm target adjustment fell from 1.013 m to 20.0 mm in that sample.
+The committed native and WASM regression checks 10,000 mirrored requests.
+
+After syncing to a079f7d the browser drive still showed no vertex
+intrusions across 37 samples, with grip error below 0.01 mm. The
+760-case sweep produced 237 non-service contacts, 19 clearance shortfalls
+in 49,972 samples and a 1.43 mm maximum. Native and WASM agreed exactly
+for 2,400 frames with 24 events and 3 points. Next, examine those small
+shortfalls while the shoulder moves forward.
+
+### 6 · Account for forward lean on low returns
+
+When shoulder travel was positive a previously tangent path started
+inside the moving limit. Forcing the blade directly out suppressed
+seven additional contacts. Instead project 25 ms of forward travel,
+capped at the existing 80 mm shoulder limit. With the same 237 contacts,
+none of 49,972 returning samples failed the instantaneous clearance
+check. The drive still showed zero sampled jersey intrusion in 37 frames.
+The 25 ms horizon is a simulation setting.
+
+A separate service sweep exposed a blocking regression in this series.
+Moving or standing close to the table, 314 of 558 scripted serves missed
+the blade entirely. Others hit too early. Next, preserve the service
+motion prescribed by the engine and verify the exact contact tick.
+
+### 7 · Protect the engine's service timing
+
+Retain the prescribed service trajectory through age 103, including
+reach and table bounds. The 558 cases covered straight and diagonal
+approaches of 0–120 ticks, zero or 80 ticks settling and three powers.
+All 558 now matched baseline first contact at age 95, 471 first table
+contacts and peak depth speed of 4.1 m/s. The committed checkpoint
+probe checks 72 of these cases. Native and WASM matched for 2,400
+frames and all 640 native restores passed. Return clearance remained
+intact with 237 contacts and zero sampled jersey entries in the browser
+drive. Next, test the rendered close service and low drive directly.
+
+### 8 · Follow the jersey down on a low return
+
+The browser trial with W, D and a late J drive on tick 491 found eight
+sampled vertices inside the blade. The lower edge had been fixed at
+840 mm. Extend protection to table height at the end line and blend
+toward the previous limit as the athlete rounds a corner. At 708 mm
+minimum observed blade height, the same 37 frames now had no sampled
+entries, with 50 planted ankle pairs, grip error and slip both below
+0.01 mm. In the separate W/S reversal the current rig had 142 planted
+pairs and 2 of 152 frames with both ankles over 10 mm higher than rest.
+
+Run `node native/biomech/tests/court.mjs` after `npm run wasm` in the
+complete checkout, optionally passing `late`, `low` or `serve`. The
+close service at 1.61 m hit at age 95 but produced seven sampled jersey
+entries in 22 frames. The prescribed blade is inside the shirt during
+preparation. Coordinate service pose and release placement with animation
+and core. The service observer reports this separately.
+
+Two million general reach probes had no invalid repeats. A subsequent
+million focused on the side and end line intersection found 754. Next,
+reconcile the redirection with the table bound.
+
+### 9 · Reconcile body redirection with the table corner
+
+A low reach from beside the table could initially clear its corner.
+Moving that blade forward could put the forearm back through the edge.
+Recheck redirected endpoints and shorten along the same request until
+both limits hold. The focused million-case sample had zero invalid
+reprojections. Add 10,000 mirrored corner cases to both builds. The
+browser low drive still cleared the jersey with 50 planted pairs and
+no two-ankle rises over 10 mm in 37 frames. Perturbing each request by
+1 mm still changed the speed-limited first step by up to 24.026 mm.
+Next, soften this response as the player moves around the table.
+
+### 10 · Ease the step around the table corner
+
+Blend in additional low-reach clearance over 80 mm above the tabletop
+as the athlete moves beside it. A 1 mm target perturbation in the same
+million corner requests now changed the first speed-limited blade
+displacement by at most 3.065 mm. The proposed endpoint can still shift
+by 283 mm when a grazing route becomes blocked. The speed-limited
+movement is the relevant quantity for the game. The two committed
+10,000-case sweeps measured peaks of 0.937 mm and 1.166 mm. The low
+browser drive still had 50 planted pairs, no sampled shirt intrusion
+and 708 mm minimum blade height. Next, inspect native pelvis response
+during the lowest strokes.
+
+### 11 · Share the low reach with both legs
+
+A low drive at tick 492 held exactly the same 34 mm of native knee
+compression as a level return. Blend in a stance-width and pelvis target
+from the previous physical blade height. Keep the existing acceleration
+caps, then release the stance as the grip returns to guard. The same
+native trial reached 81.5 mm compression at the lowest blade sample.
+A sustained synthetic drop held 99.56 mm compression and a 642 mm base.
+On the live browser drive at tick 491 the minimum observed height changed
+from 708 to 678 mm. All 37 frames had zero sampled shirt intrusions,
+with 50 planted pairs and grip error and slip below 0.01 mm.
+
+This controller limits the blade centre. For the next task, measure
+the actual rim and handle envelope around the table. A separate sweep
+of 1,520 approaches including withdrawals had zero centres but 1,359
+rim and 9,734 handle samples below the tabletop within its horizontal
+footprint in 134,826 live ticks. This is a conservative volume test
+which also counts points below the slab. Distinguish actual intersections
+before tuning. Keep the separate service-pose issue visible to core
+and animation.
