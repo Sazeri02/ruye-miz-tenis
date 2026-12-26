@@ -24,13 +24,15 @@ it('resolves head bind space independently of pose and disables the effect on an
   athlete.dispose();
 });
 
-it.each(['medium', 'low'] as const)('applies activity to %s portrait vertices and resets on a new match', async quality => {
+it.each([
+  ['medium', 'skin'], ['low', 'skin'], ['medium', 'hair'], ['low', 'hair'],
+] as const)('applies activity to %s %s vertices and resets on a new match', async (quality, kind) => {
   const { ShaderLib } = await import('three');
   const { createModule } = await import('../../src/materials');
   const module = createModule({
     scene: new Scene(), renderer: { capabilities: { maxTextureSize: 4096 } },
   } as import('../../src/contracts').StudioContext, { quality });
-  const material = module.instantiate('skin', { uv: false, vertexColors: true });
+  const material = module.instantiate(kind, { uv: false, vertexColors: true, hairTangents: kind === 'hair' });
   const shader = { ...ShaderLib.standard, uniforms: {} as Record<string, { value: number }> };
   material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0], {} as WebGLRenderer);
   expect(shader.fragmentShader).toBe(ShaderLib.standard.fragmentShader);

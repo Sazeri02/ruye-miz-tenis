@@ -1,3 +1,4 @@
+import { combTwist } from './groom';
 import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
@@ -19,7 +20,7 @@ export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { v
       // Thin cartilage redirects part of the incident lobe through the
       // far side. Redistribute the lobe per channel without adding energy.
       vec3 transmitted = directLight.color * max(-cosNL, 0.0);
-      scatteredLight = mix(scatteredLight, transmitted, faceZones.z * vec3(0.18, 0.043, 0.018));
+      scatteredLight = mix(scatteredLight, transmitted, max(0.0, faceZones.z) * vec3(0.18, 0.043, 0.018));
     #endif
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
@@ -110,7 +111,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinPlaneWeight;
     varying vec4 faceZones;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v11';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v14';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
@@ -155,6 +156,12 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
         diffuseColor.rgb *= vec3(1.0 + 0.14 * poreHeight) +
                             vec3(0.15, 0.56, 0.72) * variation;
       `)
+      .replace('#include <aomap_fragment>', /* glsl */ `
+        #include <aomap_fragment>
+        // Gallery light has a smaller solid angle in the recessed
+        // concha. Preserve the lit ridge and all direct highlights.
+        reflectedLight.indirectDiffuse *= 1.0 - 0.38 * max(0.0, -faceZones.z);
+      `)
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         vec3 screenX = dFdx(skinBindPosition);
         vec3 screenY = dFdy(skinBindPosition);
@@ -182,24 +189,40 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
   };
 }
 
-// The UV-free athlete groom has no vertex tangents. Transport the bind-pose
+// Preserve combed vertex tangents. On older meshes transport the bind-pose
 // growth axis by the same bone matrix as the normal, then project onto each
 // lock in view space. Fade anisotropy near the crown's singular direction.
-export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }) {
+export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }, groomed = false) {
+  const twist = { value: -214 / 173 };
+  if (groomed) {
+    // Character LODs reuse their bind geometry across rallies.
+    const fits = new WeakMap<object, number>();
+    material.onBeforeRender = (_renderer, _scene, _camera, geometry) => {
+      let fit = fits.get(geometry);
+      if (fit === undefined) {
+        fit = combTwist(geometry);
+        fits.set(geometry, fit);
+      }
+      twist.value = fit;
+    };
+  }
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v5';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v3' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
+      #ifndef USE_TANGENT
       vec3 growth = vec3(0.0, 1.0, 0.0);
       #ifdef USE_SKINNING
         growth = mat3(skinMatrix) * growth;
       #endif
       hairAxis = normalMatrix * growth;
+      #endif
       hairBind = position;
     `);
     shader.uniforms.studioMoisture = moisture;
-    shader.fragmentShader = 'uniform float studioMoisture;\n' + varying + shader.fragmentShader
+    shader.uniforms.combTwist = twist;
+    shader.fragmentShader = 'uniform float combTwist; uniform float studioMoisture;\n' + varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         #include <roughnessmap_fragment>
         // Follow the radial fall of the athlete groom in bind space.
@@ -207,7 +230,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
         vec2 radial = hairBind.xz;
         float radius2 = dot(radial, radial);
         float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
-        float warp = hairBind.y * 214.0 + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
+        float warp = -hairBind.y * (173.0 * combTwist) + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
                    + 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
         // Differentiate angle analytically across the atan branch cut.
         vec2 slope = vec2(radial.y, -radial.x) * (173.0 / max(radius2, 1e-9));
@@ -224,7 +247,17 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           float crosswise = dot(alongBend,alongBend) / max(bend * dot(gradient,gradient), 1e-8);
           fade *= 1.0 - smoothstep(0.03, 0.48, crosswise) * smoothstep(0.0008, 0.005, bend);
         #endif
-        float fiber = sin(angle * 173.0 + warp) * fade;
+        // Character paint blends stubble into the temple. Let that
+        // transition carry shorter, sparser fibres. Do not apply this to
+        // the continuous unpainted or UV-mapped hair materials.
+        #if defined(USE_TANGENT) && defined(USE_COLOR)
+          float stubble = smoothstep(0.075, 0.16, diffuseColor.r);
+          fade *= 1.0 - 0.88 * stubble;
+        #endif
+        float phase = angle * 173.0 + warp;
+        float fine = sin(phase * 2.0 + sin(angle * 67.0 + hairBind.y * 95.0));
+        float resolved = 1.0 - smoothstep(0.45, 1.35, footprint);
+        float fiber = mix(sin(phase), fine, 0.29 * resolved) * fade;
         // Wet locks absorb more light and their smoother boundaries
         // concentrate the specular reflection into narrower bands.
         float damp = studioMoisture * studioMoisture;
@@ -242,7 +275,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>
-        #ifdef USE_ANISOTROPY
+        #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           vec3 axis = hairAxis * inversesqrt(max(dot(hairAxis, hairAxis), 1e-8));
           vec3 along = axis - normal * dot(axis, normal);
           float projected = dot(along, along);
@@ -256,9 +289,27 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       `)
       .replace('#include <lights_physical_fragment>', /* glsl */ `
         #include <lights_physical_fragment>
-        #ifdef USE_ANISOTROPY
+        #if defined(USE_ANISOTROPY) && !defined(USE_TANGENT)
           material.anisotropy *= smoothstep(0.0, 0.16, projected);
           material.alphaT = mix(pow2(material.roughness), 1.0, pow2(material.anisotropy));
+        #endif
+      `);
+  };
+}
+
+// On the compact paths the character skips comb generation. Match
+// average absorption on the vertex paint without another fragment path.
+export function applyCompactHair(material: MeshStandardMaterial, moisture: { value: number }) {
+  material.customProgramCacheKey = () => 'studio.hair.compact.v1';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.studioMoisture = moisture;
+    shader.vertexShader = 'uniform float studioMoisture;\n' + shader.vertexShader
+      .replace('#include <color_vertex>', /* glsl */ `
+        #include <color_vertex>
+        #if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)
+          float stubble = smoothstep(0.075, 0.16, vColor.r);
+          float damp = studioMoisture * studioMoisture;
+          vColor.rgb *= 1.0 - 0.174 * damp * (1.0 - 0.5 * stubble);
         #endif
       `);
   };

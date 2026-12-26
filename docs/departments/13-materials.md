@@ -314,3 +314,55 @@ Inspected the winner at ordinary, half and full activity, the second athlete and
 ## Portrait 6 · compact response
 
 Low and medium tiers kept fixed tones throughout a rally. Move local warmth and brow retention into the vertex stage using the same activity and reset signal. The full-activity winner cheek red minus green rose from 70.64 to 78.54 levels on medium and matched on low. Dry medium matched the old sample. The high-tier full-activity frame stayed byte-identical. Inspected both the actual mobile touch entry (390×844, ticks 112 to 256, zero browser errors) and the winner close-up. All 51 material tests passed. Next verify the complete release and native scoring camera on the publication head.
+
+## Combed portraits 1 · tangent compatibility
+
+Checked the exact #71 material tree with the character, animation and lighting from 956c56e. A native service still reached the real winner close-up, now on the other athlete. The new rig supplies combed tangents. Its dry and saturated crown samples were identical at all 26,000 pixels (x340–599, y56–155). Restore activity and strand breakup on this path while leaving the skinned tangent frame intact. In the same region the red mean changed from 49.19 dry to 44.94 saturated. Peak green went from 67 to 70. The dry mean stayed within 0.05 of the new rig default. Inspected both winner samples, the second profile and the game at 800×450 (640×360 buffer, ticks 112 to 256), with no browser errors. Type checking and 52 material tests passed. Next align the fine lines with the two opposing hair sweeps.
+
+## Combed portraits 2 · align to both grooms
+
+The old single slope ran against the swept athlete's locks. Fit angular twist to the bind tangents once per geometry and cache by mesh buffer, including compact alternates. The two match fits were −1.338 and +2.165 rad/m. Compact fits were −1.180 and +1.734 and returning to match restored the initial values. In the winner crown (x344–569, y51–139), red-channel gradient slope −Σgx·gy / Σgx² was −0.438 for the sculpt without fibres. The combined slope moved from −0.288 to −0.383. The isolated fibre difference moved from +0.092 to −0.225. Inspected both athletes and the ordinary reaction. Entry ticks 112 to 256, no browser errors. Type checking, 55 material tests and the added two-athlete swap check passed. Next reduce the regular fringe pattern on exposed roots.
+
+## Combed portraits 3 · sparse roots
+
+The regular crown pattern continued across the lighter painted stubble. Fade the modulation on the current rig's light root paint and blend a finer frequency only when the footprint resolves it. Relative to the unmodified #71-on-956c56e winner, the mean absolute red difference at x450–490, y195–202 dropped from 2.207 to 0.963. The fringe center (x340–413, y183–191) fell from 1.979 to 0.581. The crown retained 2.308 levels from 2.570. Its dry to saturated red mean changed from 49.17 to 44.92. Type checking and 56 tests passed. Checked both profiles, moisture saturation and game ticks 112 to 256 without browser errors. Next fit cartilage transmission to the new pinna.
+
+## Combed portraits 4 · sculpted ear
+
+The old oval transmitted light through the solid center of the new ear. Follow the tilted pinna and lobe, reserving transmission for the projecting rim. On the native winner and alternate profile the inner red means moved by +2.84 and +2.11. No pixels changed outside the ear neighborhoods. Samples used ellipses of radii 31 and 62 pixels centered at (615,330) and (420,276), inner normalized squared radius below 0.16 and remote above 3.3. Entry ticks 112 to 256, both inspected profiles and 56 tests passed. The center now looks too flat under gallery fill. Next model the reduced ambient exposure inside the ear bowl.
+
+## Combed portraits 5 · gallery fill
+
+Reduce the indirect diffuse contribution inside the recessed ear bowl. Pack the cavity and rim into opposite signs of the same varying. Direct glints stay on the original lighting path. Against pass 4 the inner red means dropped 12.80 levels on the winner and 7.09 on the alternate profile. Across normalized squared radii 0.48–0.95 the rim means changed by 0.00 and −0.14. No remote pixels changed. Also verified both comb uniforms on both athletes across mesh swaps. Checked 56 tests, TypeScript, the game at ticks 112 to 256, the native reaction, dry and saturated details, and the alternate profile with no browser errors. Next verify the complete release at the synchronized branch head after director validation of #71.
+
+## Combed portraits 6 · continuous face weights
+
+Comparing compact skin response exposed a regression. On the continuous mesh the neck can be the first joint even when the head carries all the weight in the second slot. Resolve the summed head influence over all four slots and weight the masks accordingly. Mean positive red minus green over x320–619, y300–399 on the winner changed by −0.277 high and −0.002 medium before the fix, then +1.746 high and +2.009 medium under saturation. Low matched medium byte-for-byte at saturation. Added a browser assertion on the response sign and magnitude. Type checking, 56 tests, six views and 390×844 touch entry (ticks 112 to 256, 312×675 buffer) passed without browser errors. Next match the compact hair absorption to the visible wet response.
+
+## Combed portraits 7 · compact hair
+
+The compact grooms kept the same color in the normal and saturated winner. Match the average high-quality absorption at vertices and preserve the standard fragment shader. At full activity the crown red mean moved from 49.99 to 44.96 against 44.92 on high. Low and medium matched byte-for-byte and high was unchanged. Added a paired browser check on signed cheek and hair changes at the same native tick. Type checking and 58 material tests passed. Inspected the touch game (390×844 at ticks 112 to 256), the alternate reaction and both moisture states across the three tiers. Next run all integrated browser assertions, then recheck after branch synchronization.
+
+## Ball 1 · incident light through a hollow shell
+
+The native service at tick 108 showed a hard division between the two hemispheres. In the textured shader, average direct incidence over a narrow angular window and redistribute 7.5% through the cavity. The numerical integral stayed at 0.5 per unit azimuth. In the 960×540 contact replay the largest green step between adjacent rows in x497–512, y255–282 fell from 5.88 to 4.75. The lower five rows rose from 176.35 to 181.29, while the top five changed from 244.59 to 244.09. At the macro lens 20 ticks after contact, the shaded portion lifted 175.73 → 178.59 in a strip to the right of the ink. The largest step there stayed comparable (0.72 to 0.73). A rear macro at impact was blocked by the paddle, so the fixture measures the ball only after separation. Inspected the game at 800×450, ticks 112 to 256, and both contact and macro views. Type checking and 52 tests passed. Next match the compact untextured shell.
+
+## Ball 2 · compact shell
+
+The untextured ball bypassed the hollow shell response. Apply the same angular redistribution and match the mean roughness and powder attenuation without adding any textures. In the post-contact macro strip x531–590, y100–444 the low/high difference across the top fifth fell from 1.19 to 0.03 green levels. Across the lower fifth it fell from 0.55 to 0.09. High remained byte-identical. Checked the 390×844 mobile entry at ticks 112 to 256, low contact and both macro views without browser errors. Type checking and 53 tests passed. Next recover a rotation cue on the unprinted low tier.
+
+## Ball 3 · map-free size stamp
+
+The low-tier macro showed a blank ball even while spinning. Reuse the same 13 pen strokes, arcs and dot as analytic distances, evaluated on the visible part of the printed cap. At x380–541, y130–346 there were 0 pixels below green 140 in the old contact +20 macro and 1,511 in the new one. Between native ticks 127 and 128 the center of that clipped sample moved from y315.1 to 271.0. The centered fixture still reported one draw and zero textures. Checked entry at 800×450 ticks 112 to 256, actual contact, two compact macro ticks, high macro and nine rotation fixtures. Type checking and 54 tests passed. The synthetic 754 rad/s rotation showed repeated edges at five taps. Next filter those rapid sweeps.
+
+## Ball 4 · avoid repeated contours in rapid rotation
+
+Five samples left vertical replicas under a 754 rad/s horizontal spin. Bound the gap to approximately one stroke across the sweep with 5 to 25 steps for moving marks and one for still marks. The first adaptive version selected the sample count per fragment. This caused a new discontinuity at service speed, so use one count across the ball. In the 256×161 inspection crop at (430,154), the mean horizontal five-pixel residual over x95–144, y76–103 fell from 1.456 to 0.526 green levels at 754 rad/s, and from 2.022 to 1.355 at 377 rad/s. Native service regained the continuous arc and numeral edges. The entry progressed from 112 to 256 with no errors. The intermediate pass cleared 54 tests and 24 WebGL fixtures. Recheck all fixtures with the uniform count at release. Next resolve the textured stamp at actual service speeds.
+
+## Ball 5 · across-stroke detail
+
+On 956c56e with the seven combed portrait changes, the contact replay still isolated the ball and the +20 tick inspection showed the same spin orientation. The high-tier size mark blurred horizontally even though the exposure sweep ran almost vertically. Reconstruct the contour from each tap's existing alpha when the tap only travels a fraction of a stroke. At x390–520, y207–319 the 99.5th percentile horizontal green difference rose 46 → 86 while the vertical difference was 25. The count under green 140 changed from 1,918 to 1,554 versus 1,525 for the analytic compact mark. Type checking, 61 tests, game ticks 112 to 256, native contact and adjacent +19 and +20 macros passed. Next recover the same edge on medium.
+
+## Ball 6 · compact cap reconstruction
+
+Medium still spread the ink to 2,093 pixels under green 140, compared with 1,554 on high. Resolve the existing packed cap distance only at moderate shutter travel, then integrate the moving edge. The same measured area was 1,566 medium and 1,525 low. The 99.5th percentile horizontal difference on medium rose from 30 to 64. Confirmed the actual event at tick 108 and all three measured caps with a new browser assertion. Type checking, 61 tests and the game at ticks 112 to 256 passed. Inspected the medium contact and the separated ball across all tiers. Next run the full release on the synchronized branch and check motion on the broadcast replay.

@@ -43,3 +43,49 @@ it('keeps signed contour distance continuous across both arc tips', async () => 
     expect(Math.abs(stampDistance(x, y - 0.001) - stampDistance(x, y + 0.001))).toBeLessThanOrEqual(0.0021);
   }
 });
+
+it('softens the terminator without increasing integrated diffuse energy', async () => {
+  const { shellSpread: w, shellReturn: f, shellLighting } = await import('../../src/materials/shell');
+  const { ShaderChunk } = await import('three');
+  const original = ShaderChunk.lights_physical_pars_fragment;
+  expect(shellLighting()).toContain('directLight.color * cavity');
+  expect(ShaderChunk.lights_physical_pars_fragment).toBe(original);
+  const response = (cosine: number) => {
+    const t = Math.max(0, Math.min(2 * w, cosine + w));
+    const broad = (t * t / (4 * w) + Math.max(0, cosine - w)) / (1 + w * w / 3);
+    return broad * (1 - f) + 0.25 * f;
+  };
+  expect(response(-1)).toBeGreaterThan(0);
+  expect(response(0)).toBeGreaterThan(response(-1));
+  expect(response(1)).toBeLessThan(1);
+  let sum = 0;
+  for (let i = 0; i < 10000; i++) sum += response((i + 0.5) / 5000 - 1);
+  expect(sum / 5000).toBeCloseTo(0.5, 7);
+});
+
+it('keeps the compact and UV-free ball untextured while matching shell optics', async () => {
+  const { createMaterialLibrary } = await import('../../src/materials');
+  for (const quality of ['low', 'high'] as const) {
+    const library = createMaterialLibrary({ quality });
+    const ball = quality === 'low' ? library.get('ball') : library.instantiate('ball', { uv: false });
+    expect(ball.map).toBeNull();
+    expect(ball.roughnessMap).toBeNull();
+    expect(ball.roughness).toBeCloseTo(0.46 * 0.96);
+    expect(ball.customProgramCacheKey()).toBe('studio.ball.plain.v1');
+    if (quality !== 'low') ball.dispose();
+    library.dispose();
+  }
+});
+
+it('uses the shared size stamp without any texture on low-tier match meshes', async () => {
+  const { compactStampGLSL } = await import('../../src/materials/ball');
+  const { createMaterialLibrary } = await import('../../src/materials');
+  const print = createBallPrint();
+  const library = createMaterialLibrary({ quality: 'low' });
+  const material = library.get('ball');
+  print.bind(material);
+  expect(material.customProgramCacheKey()).toBe('studio.ball.compact.v2');
+  expect(material.map).toBeNull();
+  expect(compactStampGLSL().match(/nearest = min/g)).toHaveLength(13);
+  library.dispose();
+});

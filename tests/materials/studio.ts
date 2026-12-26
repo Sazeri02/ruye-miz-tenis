@@ -69,7 +69,37 @@ const shot = params.get('shot');
 const broadcast = shot === 'winner' ? createBroadcast(ctx) : undefined;
 if (broadcast) modules.push(broadcast);
 for (const module of modules) module.resize?.(innerWidth, innerHeight, 1);
-if (broadcast) {
+if (shot === 'impact') {
+  // Step through a real first service to the requested post-contact sample.
+  let state = engine.reset(0);
+  let contact = -1;
+  const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, swing: false, serve: false };
+  const delay = Number(params.get('after') ?? (params.has('macro') ? 20 : 0));
+  for (let i = 0; i < 360; i++) {
+    command.serve = state.tick === 12;
+    for (const module of modules) module.input?.(command, state);
+    const next = engine.step(command);
+    state = next.state;
+    for (const event of next.events) {
+      if (event.kind === 'paddle' && contact < 0) contact = state.tick;
+      for (const module of modules) module.event?.(event, state);
+    }
+    for (const module of modules) module.frame?.(state, DT, 0);
+    if (contact >= 0 && state.tick === contact + delay) break;
+  }
+  if (contact < 0 || state.tick !== contact + delay) throw new Error('Missed first paddle contact');
+  canvas.dataset.impactTick = String(contact);
+  const { position } = state.ball;
+  const rig = new BroadcastRig(1, camera);
+  rig.frame({ shot: 'contact', impact: state.players[0].paddle, ball: position, relativeTime: delay * DT }, aspect);
+  if (params.has('macro')) {
+    const target = new Vector3().copy(position);
+    camera.position.copy(target).add(new Vector3(0.035, 0.055, 0.25));
+    camera.fov = 11;
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+  }
+} else if (broadcast) {
   // Use a single service command, the engine's decisions and the app's
   // ordinary update order. Let the broadcast director make the cut.
   let winner: number | undefined;

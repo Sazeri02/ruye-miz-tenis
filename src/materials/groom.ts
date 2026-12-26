@@ -31,3 +31,21 @@ export function hairTangents(geometry: BufferGeometry, direction = new Vector3(0
   }
   return new Float32BufferAttribute(data, 4);
 }
+
+/** Fit a constant twist (radians per metre) to the combed bind tangents.
+ * A least-squares fit weights the stable outer locks rather than poles or
+ * horizontal tips. The fallback is the original uncombed fibre sweep. */
+export function combTwist(geometry: BufferGeometry) {
+  const position = geometry.getAttribute('position');
+  const tangent = geometry.getAttribute('tangent');
+  if (!position || !tangent || tangent.count !== position.count) return -214 / 173;
+  let cross = 0, norm = 0;
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), z = position.getZ(i);
+    const ty = tangent.getY(i);
+    // d(angle)/ds = (z dx/ds - x dz/ds) / (x² + z²).
+    cross += (z * tangent.getX(i) - x * tangent.getZ(i)) * ty;
+    norm += (x*x + z*z) * ty * ty;
+  }
+  return norm > 1e-8 ? Math.max(-8, Math.min(8, cross / norm)) : -214 / 173;
+}

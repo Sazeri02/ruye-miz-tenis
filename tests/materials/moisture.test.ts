@@ -32,11 +32,13 @@ describe('skin film', () => {
     expect(at(8)).toBeCloseTo(at(2), 10);
   });
 
-  it.each(['skin', 'hair'] as const)('updates %s uniforms through the studio hooks without a program change', kind => {
+  it.each(['skin', 'hair', 'combed'] as const)('updates %s uniforms through the studio hooks without a program change', kind => {
     const module = createModule({
       scene: new Scene(), renderer: { capabilities: { maxTextureSize: 8192 } },
     } as StudioContext);
-    const finish = module.instantiate(kind, { uv: false, vertexColors: true });
+    const finish = module.instantiate(kind === 'combed' ? 'hair' : kind, {
+      uv: false, vertexColors: true, hairTangents: kind === 'combed',
+    });
     const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, { value: number }> };
     finish.onBeforeCompile(shader as Parameters<typeof finish.onBeforeCompile>[0], {} as StudioContext['renderer']);
     const version = finish.version;

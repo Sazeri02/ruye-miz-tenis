@@ -1,8 +1,9 @@
+import { applyPlainShell } from './shell';
 import { createBallPrint } from './spin';
 import { createMoistureResponse } from './moisture';
 import { applyCompactPortrait } from './portrait';
 import { applyPaintedEye } from './iris';
-import { applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
+import { applyCompactHair, applyHairFlow, applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin, preserveTextilePaint } from './optics';
 import type { InputCommand, Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -151,7 +152,9 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (kind === 'textile' && vertexColors && (!uv || quality === 'low')) material.roughness *= 0.89;
     if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material, moisture);
 
-    if (kind === 'sweat') {
+    if (kind === 'ball' && (!uv || quality === 'low')) {
+      applyPlainShell(material);
+    } else if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
     } else if (!uv && kind === 'skin' && quality === 'high') {
@@ -171,12 +174,13 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       applyPaintedEye(material, quality === 'high');
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
-      if (groomed) material.anisotropyRotation = 0;
-      else if (vertexColors) {
+      if (groomed || vertexColors) {
         material.anisotropyRotation = 0;
-        material.anisotropy = 0.74;
-        applyHairFlow(material, moisture);
+        if (!groomed) material.anisotropy = 0.74;
+        if (vertexColors) applyHairFlow(material, moisture, groomed);
       } else material.anisotropy = 0;
+    } else if (!uv && kind === 'hair' && vertexColors) {
+      applyCompactHair(material, moisture);
     } else if (uv && textured(kind)) {
       advance(kind, Infinity);
       const maps = textures.get(kind)!;
@@ -252,7 +256,7 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
     ...library,
     get(kind: Surface, tint?: ColorRepresentation) {
       const material = library.get(kind, tint);
-      if (!matchSurface && kind === 'ball' && tint === undefined && material.map) {
+      if (!matchSurface && kind === 'ball' && tint === undefined) {
         matchSurface = material;
         print.bind(material);
       }

@@ -26,7 +26,10 @@ export function trackHead(material: MeshStandardMaterial) {
 export const portraitVertex = /* glsl */ `
   faceZones = vec4(0.0);
   #ifdef USE_SKINNING
-    if (skinIndex.x == headBind.w) {
+    // The continuous neck and head share two bones. The head is
+    // often the second influence even where it carries all the weight.
+    float headWeight = dot(skinWeight, vec4(equal(skinIndex, vec4(headBind.w))));
+    if (headWeight > 0.0) {
       vec3 local = position - headBind.xyz;
       vec2 forehead = (local.xy - vec2(0.0, 0.099)) / vec2(0.055, 0.030);
       vec2 nose = (local.xy - vec2(0.0, 0.043)) / vec2(0.020, 0.044);
@@ -35,11 +38,24 @@ export const portraitVertex = /* glsl */ `
       float flush = 1.0 - dot(cheek, cheek);
       faceZones.xy = smoothstep(vec2(0.0), vec2(1.0), vec2(oil, flush))
                   * smoothstep(0.030, 0.065, local.z);
-      vec2 rim = (local.yz - vec2(0.046, -0.015)) / vec2(0.035, 0.023);
-      faceZones.z = smoothstep(0.073, 0.083, abs(local.x))
-                  * (1.0 - smoothstep(0.7, 1.2, dot(rim, rim)));
+      // Follow the slanted ear bowl and lobe of the current head.
+      // The concha is backed by the skull. Only the projecting rim
+      // redistributes the key through the reverse side.
+      if (abs(local.x) > 0.073 && abs(local.y - 0.045) < 0.036) {
+        float up = (local.y - 0.045) / 0.031;
+        float lobe = pow(max(-up, 0.0), 3.0);
+        float front = (local.z + 0.014 + 0.006 * up - 0.002 * lobe) / (0.018 * (1.0 + 0.28 * up));
+        up += 0.002 * front / 0.031;
+        float radius2 = up * up + front * front;
+        float extent = smoothstep(0.073, 0.083, abs(local.x)) * (1.0 - smoothstep(0.95, 1.20, radius2));
+        // Pack the mutually exclusive masks into a single varying.
+        // Negative values represent the recessed bowl.
+        float hollow = 1.0 - smoothstep(0.04, 0.25, radius2);
+        faceZones.z = extent * (smoothstep(0.18, 0.48, radius2) - hollow);
+      }
       vec2 lips = (local.xy - vec2(0.0, -0.0063)) / vec2(0.023, 0.0066);
       faceZones.w = (1.0 - smoothstep(0.55, 1.0, dot(lips, lips))) * smoothstep(0.067, 0.078, local.z);
+      faceZones *= headWeight;
     }
   #endif
 `;
@@ -47,7 +63,7 @@ export const portraitVertex = /* glsl */ `
 /** Avoid a texture or a new fragment path on the compact athlete. */
 export function applyCompactPortrait(material: MeshStandardMaterial, moisture: { value: number }) {
   const head = trackHead(material);
-  material.customProgramCacheKey = () => 'studio.skin.compact.v1';
+  material.customProgramCacheKey = () => 'studio.skin.compact.v2';
   material.onBeforeCompile = shader => {
     shader.uniforms.headBind = { value: head };
     shader.uniforms.studioMoisture = moisture;
