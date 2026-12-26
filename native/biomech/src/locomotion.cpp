@@ -267,7 +267,12 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
     m.forwardShift += (std::clamp(shift, -.055, .08) - m.forwardShift) * Dt / .057;
   }
   const double effort = norm(m.acceleration.x, m.acceleration.z) / braking;
-  const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
+  // A planted stroke can still use up balance reserve. Weight far from
+  // the middle of the base leaves less capacity to reach and accelerate.
+  const double commitment = m.strokeTicks
+      ? .32 * std::abs(m.rightLoad - .5) + .34 * std::abs(m.forefootLoad - .56)
+      : 0.;
+  const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral - commitment
                                     - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
   m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
   // A retreat needs continued knee flexion even once acceleration fades.

@@ -268,3 +268,17 @@ AI 84634f1 with this module, the engine release checks, 7,200 live and
 7,200 replay comparisons and the Chromium D/W/A/S test passed. Chromium
 Space generated one serve at tick 177 and a point at 673. Next, check
 balance under a heavily loaded stationary shot.
+
+### 4 · Balance reserve under load
+
+A stationary full-power stroke at b073731 retained exactly 1.0 balance.
+Use longitudinal and lateral loading to reduce available control during
+a stroke. Balance now bottoms at 0.9195 and recovers to 0.9995 by elapsed
+tick 200. This exposed a fixture error of 20 nm at tick 86. Its native
+player left the grip at the world origin, then assumed a mirrored player
+for opposite input. The comparison now reads the ready grip and runs both
+drive directions with that grip independently. Peak live error returned
+to zero over 7,200 ticks, including 4,354 sideline ticks. All 7,200
+replay seeks, native and WASM fixtures, Chromium D/W/A/S and the engine
+release suite passed on the cycle 3 overlay. Next, bound shoulder
+acceleration through an abrupt plant and withdrawal.

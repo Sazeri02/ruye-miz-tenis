@@ -227,6 +227,26 @@ void splitFlight() {
   }
 }
 
+void strokeReserve() {
+  auto p = athlete();
+  Motion m{};
+  double low = 1;
+  for (int i = 0; i <= 200; ++i) {
+    InputCommand input{};
+    input.swing = i == 0;
+    input.power = 1;
+    step(m, p, 0, input);
+    low = std::min(low, m.balance);
+    assert(p.position.x == 0 && p.position.z == 2);
+    if (i == 32) {
+      const auto projection = reach(m, p, 0, {0, 1.1, .5});
+      assert(m.balance < .95 && 2 - projection.closest.z < 1);
+    }
+  }
+  assert(low > .85 && low < .95 && m.balance > .999);
+  std::printf("stationary stroke min balance %.4f, recovered %.4f\n", low, m.balance);
+}
+
 void counterExchange() {
   Motion motion[2]{};
   PlayerState players[2]{athlete(), athlete(-2)};
@@ -482,6 +502,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  strokeReserve();
   counterExchange();
   stepIntoStroke();
   longitudinalLoad();
