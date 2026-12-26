@@ -38,6 +38,10 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
     expect(head.children).toHaveLength(0);
   }
   camera.position.z = 0.5;
+  actor.position.x = 3;
+  render(2);
+  expect(head.children).toHaveLength(0);
+  actor.position.x = 0;
   render(2);
   const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const sites: Vector3[] = [];

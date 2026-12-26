@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
+  AdditiveBlending, DynamicDrawUsage, Frustum, Sphere, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
 import { skinFilm } from './film';
@@ -140,6 +140,9 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
 export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
   const centre = new Vector3(), forward = new Vector3(), viewer = new Vector3();
+  const clip = new Matrix4(), frustum = new Frustum();
+  // Include the full brow plus a safety margin for a head turning into frame.
+  const bounds = new Sphere(new Vector3(), 0.21);
   const joint = skin?.skeleton?.bones.findIndex(b => b.name === 'head') ?? -1;
   const head = skin?.skeleton?.bones[joint];
   let geometry: SkinnedMesh['geometry'] | undefined;
@@ -183,6 +186,9 @@ export function athleteDetail(scene: Scene, side: number) {
       // Prepare a little before the 360 px/m film fade on a dolly. In the
       // master shot the skin can stay unbound for the entire rally.
       if (pixelsPerMetre < 280) return binding?.hide();
+      bounds.center.setFromMatrixPosition(head.matrixWorld);
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      if (!frustum.intersectsSphere(bounds)) return binding?.hide();
       if (geometry !== skin.geometry) {
         geometry = skin.geometry;
         binding = sampleSkin(skin, side, joint);

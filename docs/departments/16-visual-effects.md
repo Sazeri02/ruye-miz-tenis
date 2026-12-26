@@ -203,3 +203,7 @@ The first desktop frame eagerly scanned both match rigs and created four hidden 
 ## Cycle 2 · First qualifying rally
 
 Cycle 1 still bound a skin in the distant master shot once the player had made two hard strokes. At 12 m, a 16-run test with three strikes measured a median 5.3 ms on first update. Project the actual head joint before scanning geometry. A 280 px/m preparation threshold leads the 360 px/m film onset. The median fell to 0.1 ms, dormant meshes went from two to zero and all five Chromium frames including the cut to oblique close-up matched byte for byte. Twenty tests and TypeScript passed. Next examine the cost of preparing an inactive athlete outside the frame during a close cut.
+
+## Cycle 3 · Off-screen close-ups
+
+A close-up with two exerted players prepared four meshes even when only one face entered the shot. Test a conservative head sphere against the actual camera frustum before binding. Repeated on the new match rig from f46b81c. The median off-camera preparation over 16 runs fell from 7.1 ms to 0.1 ms. The close shot processed two meshes and 498 source triangles, down from four and 996. Draw calls remained 14 and the five front, oblique, rear and reset captures matched byte for byte. Twenty tests and TypeScript passed. Next check retained resources after a long quiet interval.
