@@ -28,6 +28,10 @@ export function createMenu(
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
   mount.setAttribute('aria-haspopup', 'dialog')
+  mount.setAttribute('aria-keyshortcuts', 'Escape')
+  const launcher = element('span', 'tt-launch-label')
+  launcher.hidden = true
+  mount.append(launcher)
   mount.setAttribute('aria-label', actions.setPaused ? 'Pause match' : 'Match menu')
   mount.dataset.icon = actions.setPaused ? 'pause' : 'menu'
   mount.title = mount.getAttribute('aria-label') + ' (Esc)'
@@ -508,7 +512,7 @@ export function createMenu(
   window.addEventListener('keydown', key)
   return {
     get controller() { return controller },
-    update(score: Score) {
+    update(score: Score, firstServe = false) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
@@ -525,6 +529,9 @@ export function createMenu(
         if (final) toggle()
       }
       poll(transition)
+      const discover = firstServe && !!actions.setPaused && !!(season || career?.available)
+      if (launcher.hidden === discover) launcher.hidden = !discover
+      if (discover) label(launcher, controller ? 'Menu · Start' : 'Menu · Esc')
     },
     dispose() {
       window.removeEventListener('keydown', key)

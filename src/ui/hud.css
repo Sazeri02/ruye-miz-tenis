@@ -441,3 +441,20 @@
 .tt-career-summary:has(~ .tt-hud .tt-menu[open]) { visibility: hidden; }
 .tt-rewards bdi { font-weight: 750; overflow-wrap: anywhere; }
 .tt-rewards span { white-space: nowrap; }
+
+/* Keep the entry shortcut discoverable until the first exhibition serve. */
+.tt-launch-label { display: none; }
+@media (min-width: 560px) and (not (any-pointer: coarse)) {
+  .tt-hud .tt-open:has(.tt-launch-label:not([hidden])) {
+    width: auto;
+    grid-template-columns: auto auto;
+    gap: .75em;
+    padding-inline: .9em;
+  }
+  .tt-launch-label {
+    display: block;
+    font-size: .82em;
+    font-weight: 700;
+    letter-spacing: .015em;
+  }
+}
