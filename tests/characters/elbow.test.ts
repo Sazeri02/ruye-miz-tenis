@@ -244,3 +244,29 @@ it('keeps the folded crease stationary when rolling about a fixed forearm', () =
     player.dispose()
   }
 })
+
+it('brings soft tissue into a deep fold without snapping between adjacent poses', () => {
+  const player = createAthlete(0)
+  const { leftLowerArm: elbow, leftHand: hand } = player.bones
+  const target = elbow.position.clone().normalize()
+  const axis = new Vector3(0, 0, 1).cross(target).normalize()
+  const rest = hand.position.clone().normalize()
+  const support = player.root.getObjectByName('leftElbowUpper')!
+  let last = 0,
+    peak = 0
+  // Sweep a degree at a time through the opening angles around the
+  // tight recovery poses. Measure local skin support travel, in metres.
+  for (let angle = 120; angle <= 161; angle++) {
+    const direction = target
+      .clone()
+      .applyAxisAngle(axis, (angle * Math.PI) / 180)
+    elbow.quaternion.setFromUnitVectors(rest, direction)
+    player.root.updateMatrixWorld(true)
+    const correction = support.position.distanceTo(elbow.position)
+    if (angle > 120) peak = Math.max(peak, Math.abs(correction - last))
+    last = correction
+  }
+  console.info('flexor step', peak)
+  expect(peak).toBeLessThan(0.0015)
+  player.dispose()
+})

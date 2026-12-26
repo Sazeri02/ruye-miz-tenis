@@ -185,10 +185,10 @@ export function bindRig(root: Group) {
       )
       if (load <= 0) continue
       bend.normalize()
-      // Below a 30-degree opening, the broadest forearm section
+      // Below a 46-degree opening, the broadest forearm section
       // approaches the biceps before the elbow crease closes. Give
       // only that section the last millimetres of transverse clearance.
-      const pad = 0.011 * (1 - MathUtils.smoothstep(sep, 0.195, 0.26))
+      const pad = 0.011 * (1 - MathUtils.smoothstep(sep, 0.195, 0.39))
       for (const { helper, fraction } of points) {
         helper.position.addScaledVector(
           bend,
