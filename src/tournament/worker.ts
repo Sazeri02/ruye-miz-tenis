@@ -33,7 +33,10 @@ export function createWorkerTable(
     const wasmUrl = new URL(import.meta.env.BASE_URL + 'wasm/studio.mjs', document.baseURI).href
     const agent = worker ??= launch()
     return new Promise<readonly GameScore[]>((resolve, reject) => {
-      const timer = setTimeout(() => fail(new Error('Tournament table timed out')), timeoutMs)
+      // Startup is a one-tick probe. A stalled worker should expose Retry
+      // well before the full match budget, while honoring shorter host limits.
+      const budget = 'check' in job ? Math.min(timeoutMs, 15_000) : timeoutMs
+      const timer = setTimeout(() => fail(new Error('Tournament table timed out')), budget)
       function finish() {
         clearTimeout(timer)
         agent.onmessage = agent.onerror = agent.onmessageerror = null

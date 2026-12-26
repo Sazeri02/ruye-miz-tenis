@@ -1,0 +1,50 @@
+// Lose one worker startup message on the release entry. Advance the display
+// clock to observe the timeout, then let the replacement run real WASM.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 4191 } })
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium', args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  page.setDefaultTimeout(90_000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.clock.install()
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (data, ...rest) {
+      if (data?.check && data.wasmUrl && !window.dropped) {
+        window.dropped = true
+        return
+      }
+      return send.call(this, data, ...rest)
+    }
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const empty = () => page.evaluate(() => localStorage.getItem('rmt.tournament.v1') === null)
+  await page.goto(server.resolvedUrls.local[0])
+  await page.locator('canvas[data-tick]').waitFor()
+  await page.keyboard.press('Escape')
+  await button('Tournament').click()
+  await page.waitForFunction(() => window.dropped)
+  await page.clock.fastForward(15_001)
+  await button('Retry').waitFor({ timeout: 10_000 })
+  assert.ok(await empty())
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'timeout.png' })
+  await button('Retry').click()
+  await button('Start circuit').waitFor()
+  assert.ok(await empty())
+  await button('Start circuit').click()
+  await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1')).events), [[]])
+  assert.deepEqual(errors, [])
+  console.log('Lost startup, retry before writing and native launch passed')
+} finally {
+  await browser?.close()
+  await server.close()
+}

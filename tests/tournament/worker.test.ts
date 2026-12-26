@@ -130,3 +130,23 @@ test('a late result on the warm worker cannot count for a different pairing', as
   workers[1].reply({ games: card, matchId: second.id })
   await expect(retry).resolves.toEqual(card)
 })
+
+test('a nonresponsive startup fails promptly without shortening live native matches', async () => {
+  vi.useFakeTimers()
+  try {
+    const { workers, table, draw, match } = setup()
+    const pending = table.check().catch(e => e.message)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(workers[0].terminate).toHaveBeenCalledOnce()
+    expect(await pending).toContain('timed out')
+    const retry = table.check()
+    workers[1].reply({ ready: true })
+    await retry
+    const score = table.run(match, draw.event)
+    await vi.advanceTimersByTimeAsync(16_000)
+    expect(workers[1].terminate).not.toHaveBeenCalled()
+    workers[1].reply({ matchId: match.id, games: result(match).games })
+    await expect(score).resolves.toEqual(result(match).games)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally { vi.useRealTimers() }
+})
