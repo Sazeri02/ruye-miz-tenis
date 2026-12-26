@@ -35,6 +35,13 @@ struct Contact {
 Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
               double seconds = Dt, const Equipment& equipment = {});
 
+// As sweep, but interpolate the unobstructed incoming trajectory with a
+// cubic Hermite segment and linearly interpolated spin. Supply the state
+// from the flight integrator BEFORE any table/net responses.
+Contact sweepFlight(const BallState& start, const BallState& freeEnd,
+                    const PlayerState& from, const PlayerState& to,
+                    double seconds = Dt, const Equipment& equipment = {});
+
 // Call exactly once if this is the selected event. Does not advance flight.
 StudioEvent apply(BallState& ball, const Contact& hit, int side, std::uint32_t tick);
 

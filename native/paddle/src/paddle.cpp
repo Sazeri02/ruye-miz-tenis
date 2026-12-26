@@ -66,15 +66,27 @@ struct Sample {
     Vec closestPoint, normal;
 };
 
+// Correction to the straight tangent trajectory. The acceleration of a
+// cubic is affine, so its norm is bounded by the larger endpoint norm.
+struct Arc {
+    Vec quadratic{}, cubic{}, spinRate{};
+    Vec displacement(double t) const { return (quadratic+cubic*t)*(t*t); }
+    Vec velocity(double t) const { return (quadratic*2+cubic*(3*t))*t; }
+    double acceleration(double dt) const {
+        return std::max(norm(quadratic*2),norm(quadratic*2+cubic*(6*dt)));
+    }
+};
+
 struct Sweep {
     const BallState& ball;
     const Blade& blade;
     Basis axes;
     Vec offset, speed;
     double accelerationBound;
+    Arc arc;
 
     Sample sample(double t) const {
-        const Vec d = offset + speed*t;
+        const Vec d = offset + speed*t + arc.displacement(t);
         const Vec q = axes.local(rotate(d,blade.omega,-t));
         const Vec p = closest(q,blade);
         const Vec delta = q-p;
@@ -85,7 +97,7 @@ struct Sweep {
                                                : Vec{0,0,q.z<0 ? -1.0 : 1.0};
         const Vec n = rotate(axes.world(localNormal),blade.omega,t);
         const Vec point = length > 1e-14 ? p : q+localNormal*(blade.halfDepth-std::abs(q.z));
-        return {t,length-radius,dot(n,speed-cross(blade.omega,d)),point,n};
+        return {t,length-radius,dot(n,speed+arc.velocity(t)-cross(blade.omega,d)),point,n};
     }
 
     // In blade coordinates a supporting plane at the midpoint bounds the
@@ -120,7 +132,9 @@ struct Sweep {
 
 inline Contact resolve(const Sweep& path, Sample hit) {
     const Blade& blade = path.blade;
-    const BallState& ball = path.ball;
+    BallState ball = path.ball;
+    ball.velocity = ball.velocity + path.arc.velocity(hit.t);
+    ball.spin = ball.spin + path.arc.spinRate*hit.t;
     const Vec arm = rotate(path.axes.world(hit.closestPoint),blade.omega,hit.t);
     const Vec point = blade.center + blade.velocity*hit.t + arm;
     const Vec surfaceV = blade.velocity + cross(blade.omega,arm);
@@ -158,17 +172,19 @@ inline Contact resolve(const Sweep& path, Sample hit) {
 }
 
 
-// Returns the first closing contact on a constant-velocity flight segment.
-// Split curved trajectories at simulation substeps. No mutation or allocation.
-Contact solve(const BallState& ball, const Blade& blade, double seconds) {
+// Returns the first closing contact on a linear or cubic flight segment.
+// Each segment must be uninterrupted by other collisions.
+Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc) {
     if (!(blade.halfWidth>0 && blade.halfHeight>0 && blade.halfDepth>0 &&
           std::isfinite(blade.halfWidth+blade.halfHeight+blade.halfDepth))) return {};
     const Vec offset = ball.position-blade.center;
     const Vec speed = ball.velocity-blade.velocity;
     const double v2 = dot(speed,speed);
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
+    const double acceleration = arc.acceleration(seconds);
+    const double deviation = 0.5*acceleration*seconds*seconds;
     const double bound = std::hypot(std::max(blade.halfWidth,blade.halfHeight),
-                                    blade.halfDepth)+radius;
+                                    blade.halfDepth)+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
           std::isfinite(bound) && finite(blade.front) && finite(blade.back) &&
           finite(blade.rim))) return {};
@@ -176,13 +192,14 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds) {
     if (!(norm(right)>1e-10 && norm(blade.normal)>1e-10)) return {};
     const Vec x = right*(1/norm(right)), z = blade.normal*(1/norm(blade.normal));
     const double omega = norm(blade.omega);
-    const double distance = std::max(norm(offset),norm(offset+speed*seconds));
+    const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
+    const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                             omega*(2*norm(speed)+omega*distance)};
+                     acceleration+omega*(2*speedBound+omega*distance),arc};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
-    if (omega == 0) {
+    if (omega == 0 && acceleration == 0) {
         const double height = dot(offset,z);
         const double side = height<0 ? -1 : 1;
         const double gap = std::abs(height)-blade.halfDepth-radius;
@@ -202,8 +219,8 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds) {
     double start = 0;
     if (sample.gap<=1e-12) {
         if (sample.rate < -1e-8) return resolve(path,sample);
-        // A translating convex body cannot re-enter after separating.
-        // For rotation, move to the peak of the supporting plane's lower
+        // A straight path cannot re-enter a separating, translating blade.
+        // For rotation or curved flight, move to the peak of the supporting plane's lower
         // bound g(0) + g'(0)t - A t²/2. The gap has to be positive here
         // before we search for another closing contact.
         if (sample.rate<=0 || path.accelerationBound<=0) return {};
@@ -240,19 +257,36 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
     return axis*((cosine<0 ? -angle : angle)/(sine*dt));
 }
 
-} // namespace
-
-Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
-              double seconds, const Equipment& equipment) {
+Contact query(const BallState& ball, const PlayerState& from, const PlayerState& to,
+              double seconds, const Equipment& equipment, Arc arc) {
     Quat a = from.rotation, b = to.rotation;
     if (!(seconds>0 && std::isfinite(seconds) && finite(ball) &&
           finite(from.paddle) && finite(to.paddle) && normalize(a) && normalize(b))) return {};
     const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
                       angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
-    const Contact hit = solve(ball,blade,seconds);
+    const Contact hit = solve(ball,blade,seconds,arc);
     if (hit.hit && !(finite(hit.outgoing) && finite(hit.impulse) &&
                      finite(hit.point) && finite(hit.surfaceVelocity))) return {};
     return hit;
+}
+
+} // namespace
+
+Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
+              double seconds, const Equipment& equipment) {
+    return query(ball,from,to,seconds,equipment,{});
+}
+
+Contact sweepFlight(const BallState& start, const BallState& end,
+                    const PlayerState& from, const PlayerState& to,
+                    double dt, const Equipment& equipment) {
+    if (!(dt>0 && std::isfinite(dt) && finite(end))) return {};
+    const Vec dv = end.velocity-start.velocity;
+    const Vec residual = (end.position-start.position)*(1/dt)-start.velocity;
+    const Arc arc{(residual*3-dv)*(1/dt),(dv-residual*2)*(1/(dt*dt)),
+                  (end.spin-start.spin)*(1/dt)};
+    if (!(finite(arc.quadratic) && finite(arc.cubic) && finite(arc.spinRate))) return {};
+    return query(start,from,to,dt,equipment,arc);
 }
 
 StudioEvent apply(BallState& ball, const Contact& contact, int side, std::uint32_t tick) {

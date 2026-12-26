@@ -74,3 +74,22 @@ axial-spin or kinetic-energy violation exceeded the fixture tolerances.
 Maximum outgoing/incoming energy ratio was 1.0, including the lossless profile.
 Native, Wasm, CMake and release checks passed. Next, quantify how much a
 constant-velocity sweep can differ from spin-dependent curved flight.
+
+### Cycle 6 · Curved flight
+
+In an isolated composition of engine c7a117e and ball b97b1de, 250 returns
+with spin and drag exposed up to 0.52434 m/s error in final Z velocity
+when a straight-line prediction skipped the incoming flight integration.
+Added `sweepFlight(start, freeEnd, before, after, dt, equipment)` to interpolate
+position and velocity using cubic Hermite coefficients and spin linearly.
+Pass `ball::flight(start, dt)` as freeEnd, sharing that prediction between
+both players. Retest after any earlier table, net or other contact.
+The existing linear sweep remains available with no change to its signature.
+
+The optional ball_adapter fixture compared to RK4 flight at known impact
+times. Maximum Y error was 1.14e-9 m and rebound Z error 5.4e-6 m/s in
+both native and Wasm builds. In an isolated copy of engine::tick with the
+new call substituted, final Z error fell to 5.384e-6 m/s with 250/250 hits.
+Engine adoption remains separate. The baseline fixture also passed 512
+analytic cubic returns and both interior-extremum controls. CMake smoke,
+release and earlier suites passed. Next, bound grazing path search cost.
