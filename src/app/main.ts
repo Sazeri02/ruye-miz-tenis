@@ -1,4 +1,4 @@
-import { attachCareer, type Career } from './careerHost'
+import { attachCareer, type Career, type CareerAPI } from './careerHost'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
@@ -12,7 +12,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<TournamentAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
+const factories = import.meta.glob<TournamentAPI & CareerAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -67,7 +67,8 @@ async function boot() {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
           if (career && root.querySelector('dialog.tt-career[open]')) {
-            modules.push(attachCareer(ctx, career, actions, install, tournament?.fixtureSeed))
+            modules.push(attachCareer(ctx, career, actions, install,
+              tournament?.fixtureSeed, factories['../career/index.ts']))
             continue
           }
           // A single controller owns the slot. Leave it dormant in the career desk.

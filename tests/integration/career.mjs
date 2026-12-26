@@ -4,14 +4,14 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { observeFixture } from './fixtureClock.mjs'
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 4291 } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 4293 } })
 let browser
 try {
   browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader']
   })
-  const page = await browser.newPage({ viewport: { width: 680, height: 478 } })
+  const page = await browser.newPage({ deviceScaleFactor: .75, viewport: { width: 680, height: 478 } })
   const errors = []
   page.setDefaultTimeout(90000)
   page.on('pageerror', e => errors.push(e.message))
@@ -34,7 +34,15 @@ try {
       }
     }
   })
-  await page.goto(server.resolvedUrls.local[0] + '?career')
+  if (process.env.FROM_MENU === '1') {
+    await page.goto(server.resolvedUrls.local[0])
+    await page.waitForFunction(() => Number(document.querySelector('canvas')?.dataset.presented) > 0)
+    await page.keyboard.press('Escape')
+    await button('Career').click()
+    await capture('menu')
+    await button('Open career').click()
+    await page.waitForURL(url => url.searchParams.has('career'))
+  } else await page.goto(server.resolvedUrls.local[0] + '?career')
   await page.locator('canvas[data-presented="0"]').waitFor()
   const cost = await page.evaluate(async () => {
     const first = window.drawCount
@@ -61,6 +69,14 @@ try {
   await button('Play match').waitFor()
   assert.deepEqual(await read(), { tick: 0, paused: true })
   assert.equal(await page.locator('.tt-hud').count(), 0)
+  const supportsDraw = await button('Enter seeded draw').count() === 1
+  const seeded = process.env.SEEDED === '1'
+  if (seeded) {
+    assert.ok(supportsDraw)
+    await button('Enter seeded draw').click()
+    await page.getByText('Seeded draw · 8 players').waitFor()
+  }
+  const opponent = seeded ? 'Lina Chen' : 'Ines Valo'
   await capture('before')
   await button('Play match').click()
   await page.waitForFunction(() => Number(document.querySelector('canvas').dataset.presented) > 0)
@@ -68,13 +84,16 @@ try {
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
   const fixture = await read()
   assert.ok(fixture.tick > 0 && fixture.paused)
-  assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Ari Nouri', 'Ines Valo'])
+  assert.deepEqual(await page.locator('.tt-name').allTextContents(), ['Ari Nouri', opponent])
   assert.equal(await page.locator('.tt-kicker').textContent(), 'River Open · Quarterfinal')
   assert.equal(await button('Tournament').count(), 0)
   assert.equal(await button('Restart match').count(), 0)
   const seeds = await page.evaluate(() => window.resets.map(reset => reset.seed))
   const initial = [...'career-1-1-1'].reduce((n, char) => (Math.imul(31, n) + char.charCodeAt(0)) >>> 0, 0)
-  assert.deepEqual(seeds, [0, initial])
+  if (seeded) {
+    assert.equal(seeds.length, 2)
+    assert.ok(seeds[1] !== initial && seeds[1] > 0)
+  } else assert.deepEqual(seeds, [0, initial])
   await capture('pause')
   await button('Resume').click()
   await page.waitForFunction(tick => Number(document.querySelector('canvas').dataset.presented) > tick, fixture.tick)
@@ -88,12 +107,29 @@ try {
   await capture('result')
   await button('View court').click()
   const summary = page.getByRole('complementary', { name: 'Career result' })
-  assert.ok((await summary.innerText()).includes(games.join('–') + ' · Ines Valo'))
+  assert.ok((await summary.innerText()).includes(games.join('–') + ' · ' + opponent))
   await capture('summary')
   await button('Continue career').click()
   await button('Record').click()
-  const record = page.locator('.tt-career .result').filter({ hasText: 'Ines Valo' })
+  const record = page.locator('.tt-career .result').filter({ hasText: opponent })
   assert.ok((await record.innerText()).includes(games.join('–')))
+  if (supportsDraw) {
+    assert.ok((await read()).paused)
+    assert.deepEqual(await page.evaluate(() => window.resets.map(reset => reset.seed)), seeds)
+    await button('Play').click()
+    if (await page.getByText('2 sessions left').count()) {
+      await page.getByRole('button', { name: /^Spin/ }).click()
+      await page.getByRole('button', { name: /^Rest/ }).click()
+    }
+    const next = await page.locator('.rivals h2').allTextContents()
+    await button('Play match').click()
+    await page.waitForFunction(() => window.resets.length === 3)
+    assert.equal(await page.locator('.tt-hud').count(), 1)
+    assert.deepEqual(await page.locator('.tt-name').allTextContents(), next)
+    assert.notEqual(await page.evaluate(() => window.resets.at(-1).seed), seeds[1])
+    await capture('second')
+    console.log({ next })
+  }
   await page.reload()
   await button('Record').click()
   assert.equal(await record.count(), 1)

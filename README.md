@@ -54,3 +54,16 @@ With all five simulation components and the tournament module installed, pause t
 - The host registers the tournament observer before UI. When the UI exports `handlesTournament`, the host supplies `{ actions, competition }` and the UI owns the only session. The compatibility installer opens the session only on older UIs. Career mode has its own match lifecycle.
 - `actions.restart(engineSeed?)` queues an unsigned 32-bit fixture seed for the next frame boundary. A restart within an active draw reuses its fixture seed. Leaving the fixture restores the original exhibition seed. `actions.setPaused(value)` never replays time spent in the menu.
 - After `npm run release` on an integrated checkout, `npm run test:tournament` plays an unattended loss, settles the other tables and reloads the second fixture. The browser test accelerates the animation clock and dispatches Space on a serve cue. WASM decides every point. `node tests/integration/tournamentRecovery.mjs` checks worker and storage failure, retry, leave and resume. Both use a fresh profile. Set `CHROME` to the local Chromium executable and optionally `CAPTURE` to a screenshot path prefix outside the repository.
+
+## Career matches
+
+On a full release, visit `/?career` to create a player or resume the local journal.
+Use **Plan sessions**, select training, then **Use plan** and **Play match**.
+The simulation waits at tick zero during initial setup. Use **View court** at
+the result, then **Continue career** and **Record** to check completed games.
+If available, **Enter seeded draw** schedules the same player in a tournament
+bracket. The menu's **Exhibition** link leaves the desk.
+
+- The host binds the existing career module and installs one score overlay per appearance. The desk owns storage and match selection. The host queues a seeded engine reset at the next frame boundary. A career result cannot restart an exhibition.
+- A desk exporting `attachCareerHost` supplies the match and seed directly. Older desks use the `careerchange` event and the fixture ID. The two launch paths are mutually exclusive. Opponent tier selection still depends on native engine support.
+- `npm run test:career` uses a fresh browser profile. It checks setup, zero extra draws over 16 idle callbacks, rotation, pause, resume, a scored match and the record after a reload. Only the test display clock is accelerated during play. As with the tournament check, Space initiates serves and WASM decides the scores. Set `SEEDED=1` for a desk supporting seeded draws and `FROM_MENU=1` for a UI with a Career action.

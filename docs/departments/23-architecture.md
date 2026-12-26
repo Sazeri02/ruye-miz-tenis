@@ -209,3 +209,41 @@ Ines Valo, 1–11, 1–11, 9–11. Continue career and a full page reload showed
 one matching result and rank 99. The dimmed summary still showed behind
 the result dialog on the old UI. Next bind the registered career host in
 the pending desk and test the new UI with the seeded draw.
+
+### 25 · Preserve the desk between seeded appearances
+
+A legacy event listener alone could neither hand off the native draw seed
+nor reopen the desk without navigation. Prefer the registered host callback
+when available and never also subscribe to the legacy event. Add three tests
+for listener cleanup, journal writes, replacement and unsigned seeds. The
+build and 20 integration tests passed on this branch. In a sibling composite
+with career 5438db0 and UI 4df6234, FROM_MENU=1 SEEDED=1 npm run test:career
+opened the root pause menu, confirmed entry, trained, selected the seeded
+8-player draw, launched against Lina Chen with seed 1392468164 and scored
+0–3. Inspected the populated court, pause and result, which had no underlying
+summary bleed. View court → Continue career → Record showed one loss. The
+next fixture had Omar Rafi and a distinct seed with one board and no page
+reload. A subsequent reload still showed one loss. The registered API can
+request opponent difficulty, but native tier selection is not implemented
+by this adapter. Next verify the overlay on return to training and handle
+partial engine builds explicitly.
+
+### Independent service audit
+
+Integrated f7c68488 with engine e78884f, opponent 5e761b6 and ball 2ffe2fc
+against main a079f7d. I sampled WASM at the first far bounce, advanced the
+ball separately in native code and classified a second receiver bounce as
+short. The 1,050 and 1,024 command grids had 70 and 188 short deliveries,
+64 and 184 returns to target. All ten errors had positive lateral aim at
+0.9 or 1 but missed long, within the sidelines at the descending 0.78 m
+crossing. Main had no double bounces on either grid.
+
+A separate 1,440-command stress sample used seeds 4, 18, 76, 152, 416, 2026,
+6144 and 98766, aim X ±1, ±0.94, ±0.82, ±0.7 and 0, aim Z 0.84 and 0.98,
+power 0.02 and 0.12 and spin ±1, ±0.65 and 0. All 1,440 were short on staging
+and none on main. All staged returns reached the ball before the next bounce.
+1,213 landed, 118 went long, 95 reached the net first and 14 hit the
+receiver's half first. Positive outer aims missed 166/320 versus 12/320 on
+the negative side. All 288 full cuts reversed spin on staging. Spin −0.65
+still gave positive projected topspin. These grid counts do not estimate
+match frequency. The combined native low-return assertion needs follow-up.
