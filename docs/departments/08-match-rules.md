@@ -689,3 +689,12 @@ practice mode and supply targets before players can access it through UI.
    g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/service_motion.cpp native/*/src/*.cpp -o build/match/motion
    build/match/motion
    ```
+
+8. A score-only sweep could miss history that reused an earlier approach
+   pose. Keep the original movement prefix and branch only the subsequent
+   serve inputs. For all 1,436 decisions both builds reproduced the
+   ruling and restored the exact server X and Z and pre-launch phase.
+   All 1,220 struck faults yielded measured descending toss evidence.
+   All 216 missed tosses correctly yielded no strike review. Next,
+   evaluate service-footage availability at late return and replay-window
+   boundaries without reconstructing missing contact data.
