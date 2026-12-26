@@ -1,5 +1,7 @@
 import { EventClock, type Sound } from './court'
-import { BANK_RATE, audience, noise, synthesize, type Cue } from './synthesis'
+import { BANK_RATE, synthesize, type Cue } from './synthesis'
+
+import { renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -11,33 +13,13 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
   return buffer
 }
 
-function room(ctx: BaseAudioContext) {
-  const ir = ctx.createBuffer(2, Math.round(ctx.sampleRate * 0.76), ctx.sampleRate)
-  // Early wall returns followed by a darker diffuse decay. No direct impulse.
-  for (let c = 0; c < 2; c++) {
-    const data = ir.getChannelData(c)
-    const random = noise(73 + c * 22)
-    let low = 0
-    for (let i = Math.round(0.033 * ctx.sampleRate); i < data.length; i++) {
-      low += (random() - low) * (1 - Math.exp(-19900 / ctx.sampleRate))
-      data[i] = 0.027 * low * Math.exp(-8 * i / ctx.sampleRate) * Math.sqrt(48000 / ctx.sampleRate)
-    }
-    for (const t of [0.014, 0.022, 0.035, 0.051]) {
-      const i = Math.round((t + random() * 0.002) * ctx.sampleRate)
-      data[i] += 0.29 * Math.exp(-28 * t)
-    }
-  }
-  const node = ctx.createConvolver()
-  node.normalize = false
-  node.buffer = ir
-  return node
-}
-
-export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination) {
+export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
+                          background = false) {
   const clock = new EventClock()
   const master = ctx.createGain()
   const channels = { court: ctx.createGain(), crowd: ctx.createGain(), ui: ctx.createGain(), master }
-  const reverb = room(ctx)
+  const reverb = ctx.createConvolver()
+  reverb.normalize = false
   const send = ctx.createGain()
   send.gain.value = 0.31
   channels.court.connect(send).connect(reverb).connect(master)
@@ -51,26 +33,55 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   master.connect(safety).connect(destination)
 
   const bed = ctx.createBufferSource()
-  bed.buffer = stereo(ctx, audience(425, 3.83, true), audience(109, 3.83, true))
   bed.loop = true
   const bedGain = ctx.createGain()
   bedGain.gain.value = 0
-  bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
   bed.connect(bedGain).connect(channels.crowd)
-  bed.start()
 
   const buffers = new Map<string, AudioBuffer>()
   const voices = new Map<AudioBufferSourceNode, () => void>()
   let serial = 0
   let disposed = false
 
+  let worker: Worker | undefined
+  let ready = false
+  let pending: Sound | undefined
+  let expires = 0
+  function install(space: Space) {
+    worker?.terminate()
+    worker = undefined
+    if (disposed) return
+    const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
+    ir.getChannelData(0).set(space.ir[0])
+    ir.getChannelData(1).set(space.ir[1])
+    reverb.buffer = ir
+    bed.buffer = stereo(ctx, ...space.bed)
+    space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
+    bedGain.gain.setValueAtTime(0, ctx.currentTime)
+    bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
+    bed.start()
+    ready = true
+    if (pending && ctx.currentTime < expires) play(pending)
+    pending = undefined
+  }
+
+  if (background) {
+    try {
+      worker = new Worker(new URL('./space.worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (e: MessageEvent<Space>) => install(e.data)
+      worker.onerror = () => { if (!disposed) install(renderSpace(ctx.sampleRate)) }
+      worker.postMessage(ctx.sampleRate)
+    } catch {
+      install(renderSpace(ctx.sampleRate))
+    }
+  } else install(renderSpace(ctx.sampleRate))
+
   function clip(cue: Cue, hard: boolean, variant: number) {
     const key = cue + (hard && (cue === 'racket' || cue === 'table') ? '+' : '') + variant
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232
-    const sound = stereo(ctx, synthesize(cue, seed, hard),
-      cue === 'applause' ? synthesize(cue, seed + 264, hard) : undefined)
+    const sound = stereo(ctx, synthesize(cue, seed, hard))
     buffers.set(key, sound)
     return sound
   }
@@ -78,6 +89,11 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function play(sound: Sound) {
     if (disposed) return
     const { cue, hard, tick, rate, pan, gain } = sound
+    if (cue === 'applause' && !ready) {
+      pending = sound
+      expires = ctx.currentTime + 0.45
+      return
+    }
     const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
     if (voices.size >= MAX_VOICES) {
       const [oldest, release] = voices.entries().next().value!
@@ -89,7 +105,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const stereoPan = ctx.createStereoPanner()
     const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
     const variation = serial++ % 4
-    source.buffer = clip(cue, hard, cue === 'ui' ? 0 : variation)
+    source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 0.982 + variation * 0.012)
     fader.gain.value = gain
     stereoPan.pan.value = pan
@@ -115,7 +131,8 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function dispose() {
     if (disposed) return
     disposed = true
-    bed.stop()
+    worker?.terminate()
+    if (ready) bed.stop()
     for (const [source, release] of voices) {
       source.stop()
       release()
@@ -124,5 +141,5 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     buffers.clear()
   }
 
-  return { play, setVolume, dispose, get voices() { return voices.size } }
+  return { play, setVolume, dispose, get ready() { return ready }, get voices() { return voices.size } }
 }

@@ -25,3 +25,12 @@ was available to validate against during these tests.
    At 44.1/48 kHz the impact started at 7.03/7.02 ms, the right channel led by
    9.57 dB and 100 simultaneous hits stayed below 0.90 peak with 20 active voices.
    Creating the mixer took 55–68 ms. Next reduce the gesture-time CPU cost.
+2. Five cold Chromium runs showed a median 82.5 ms creation cost and 79.8 ms
+   to generate first applause. The live mixer now creates its direct path
+   immediately, obtains the room, ambience and two stereo reactions by worker
+   transfer, and cancels pending work on shutdown. Rerun medians were 1.6 ms
+   and 0.3 ms, with a 25.1 ms cold outlier and 265–442 ms to load the venue
+   asynchronously. The synchronous fallback is slower. The browser startup()
+   fixture confirmed immediate hits and later audience output. Both sample-rate
+   checks, 11 tests and build passed. The dry rally audition exposed a very
+   tonal hit and noisy applause. Next improve impact texture and variation.

@@ -42,3 +42,27 @@ export async function probe(rate = 48000) {
   }
   return result
 }
+
+// Measure the live startup path separately from the synchronous DSP reference.
+export async function startup() {
+  const ctx = new OfflineAudioContext(2, 48000, 48000)
+  const t = performance.now()
+  const mix = createMix(ctx, ctx.destination, true)
+  const created = performance.now()
+  try {
+    mix.play({ cue: 'racket', tick: 0, gain: 0.5, rate: 1, pan: 0, hard: true })
+    if (mix.voices !== 1) throw new Error('No direct voice while space loads')
+    while (!mix.ready) {
+      if (performance.now() - t > 5000) throw new Error('Space did not become ready')
+      await new Promise(requestAnimationFrame)
+    }
+    const loaded = performance.now()
+    mix.play({ cue: 'applause', tick: 1, gain: 0.4, rate: 1, pan: 0, hard: false })
+    const applauseMs = performance.now() - loaded
+    const out = (await ctx.startRendering()).getChannelData(0)
+    if (!out.subarray(24000).some(v => Math.abs(v) > 0.075)) throw new Error('No reaction')
+    return { initMs: created - t, spaceMs: loaded - created, applauseMs }
+  } finally {
+    mix.dispose()
+  }
+}

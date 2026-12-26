@@ -31,7 +31,7 @@ export function createModule(ctx: StudioContext): AudioModule {
       if (output.state !== 'running') await output.resume()
       if (disposed || output?.state !== 'running') return false
       if (!mix) {
-        mix = createMix(output)
+        mix = createMix(output, output.destination, true)
         for (const key of Object.keys(volumes) as Channel[]) mix.setVolume(key, volumes[key])
       }
       return true
