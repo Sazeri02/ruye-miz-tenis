@@ -184,3 +184,23 @@ The isolated integrated build from cycle 9 passed native and Wasm engine
 tests and the headless Chromium entry again. Space triggered the serve at
 tick 121, paddle events at 216, 427 and 556 and a point at 621. Next,
 exercise the contact path on merged game inputs and check replay consistency.
+
+## Cross-target replay
+
+Starting point 52e92fd includes the first paddle PR plus the shared clock,
+ball, match and renderer. For a playable keyboard path at each stage an isolated
+composition also includes architecture 48e0af8, engine 879b147, ball f211bfe,
+biomechanics eafbaf2, controls 29147e0, opponent 89c5e1c and match c8f9f24.
+The tests compare identical input bits across targets. The wider game's
+simulation and rendering are outside the scope of the bitwise guarantee.
+
+### Replay cycle 1 · Scalar lengths
+
+A seeded corpus with 8,192 moving-paddle queries yielded 5,365 hits in both
+native and Wasm builds, but 1,331 records differed in at least one output
+bit. Replaced platform-specific hypot calls with explicit squared lengths
+and sqrt in the contact path. Differences fell to 1,248. Hit counts stayed
+equal. The shared reference team's synthetic crossing produced one hit at
+1.0524055 ms and no duplicate event on either target. In the integrated
+Chromium keyboard test the serve at 86 led to three contacts and a point
+at 584. Next, isolate the remaining angular velocity discrepancies.

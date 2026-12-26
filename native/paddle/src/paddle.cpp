@@ -1,4 +1,5 @@
 #include "paddle/paddle.hpp"
+#include "rotation_math.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -53,7 +54,7 @@ inline Vec closest(Vec q, const Blade& b) {
     q.z = std::clamp(q.z,-b.halfDepth,b.halfDepth);
     if (x*x + y*y <= 1) return q;
     const double u = a*a, v = h*h;
-    const double scale = std::hypot(a*q.x,h*q.y);
+    const double scale = detail::norm2(a*q.x,h*q.y);
     // Bounding both denominators by their common min/max yields a much
     // tighter initial bracket than [0, scale]. Newton steps from below
     // converge monotonically for this convex, decreasing constraint.
@@ -229,7 +230,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
         // The extra normal loss fraction is v²/(v² + lossSpeed²).
         // This is a phenomenological option, not a hard-wired rubber fit.
         return std::clamp(r.restitution,0.0,1.0) /
-               (r.lossSpeed>0 ? std::hypot(1.0,vn/r.lossSpeed) : 1.0);
+               (r.lossSpeed>0 ? detail::norm2(1.0,vn/r.lossSpeed) : 1.0);
     };
     const double e = blend(restitution(blade.rim),restitution(rubber));
     const double mu = std::max(0.0,blend(blade.rim.friction,rubber.friction));
@@ -266,7 +267,7 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
     const double acceleration = arc.acceleration(seconds);
     const double deviation = 0.5*acceleration*seconds*seconds;
-    const double bound = std::hypot(std::max(blade.halfWidth,blade.halfHeight),
+    const double bound = detail::norm2(std::max(blade.halfWidth,blade.halfHeight),
                                     blade.halfDepth)+radius+deviation;
     if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(v2) &&
           std::isfinite(bound) && finite(blade.front) && finite(blade.back) &&
