@@ -201,7 +201,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
     };
   }
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v2' : 'studio.hair.flow.v6';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v3' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -241,7 +241,17 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
           float crosswise = dot(alongBend,alongBend) / max(bend * dot(gradient,gradient), 1e-8);
           fade *= 1.0 - smoothstep(0.03, 0.48, crosswise) * smoothstep(0.0008, 0.005, bend);
         #endif
-        float fiber = sin(angle * 173.0 + warp) * fade;
+        // Character paint blends stubble into the temple. Let that
+        // transition carry shorter, sparser fibres. Do not apply this to
+        // the continuous unpainted or UV-mapped hair materials.
+        #if defined(USE_TANGENT) && defined(USE_COLOR)
+          float stubble = smoothstep(0.075, 0.16, diffuseColor.r);
+          fade *= 1.0 - 0.88 * stubble;
+        #endif
+        float phase = angle * 173.0 + warp;
+        float fine = sin(phase * 2.0 + sin(angle * 67.0 + hairBind.y * 95.0));
+        float resolved = 1.0 - smoothstep(0.45, 1.35, footprint);
+        float fiber = mix(sin(phase), fine, 0.29 * resolved) * fade;
         // Wet locks absorb more light and their smoother boundaries
         // concentrate the specular reflection into narrower bands.
         float damp = studioMoisture * studioMoisture;
