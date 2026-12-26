@@ -257,11 +257,14 @@ export class BroadcastRig {
       }
       case 'contact': {
         const { x, y, z } = cue.impact
-        eye.set(4.4 * side, 1.63, -z * 0.24)
+        // A steeper insert puts the court under the blade in portrait.
+        // Leave the header clear of the contact and the striking hand.
+        eye.set((4.4 - 0.9 * portrait) * side, 1.63 + 2.8 * portrait, -z * (0.24 + 1.35 * portrait))
         // Keep a tight, steady composition over the strike itself, then
         // follow the ball away with a two-subject frame on either side.
         const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
+        if (cue.score) aim.y -= portrait * 0.105
         fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
         break
       }

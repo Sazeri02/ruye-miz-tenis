@@ -417,3 +417,7 @@ A view over the near back concealed the service at tick 99. Orbit to the other e
 ## Phone review 3 · Follow
 
 The 116.8° phone lens compressed the far player to a 64 px vertical marker and showed two overhead banks. Blend toward a longer down-table mount as aspect narrows, aiming partway into the landing side. The same 390×844 browser follow now shows the white ball at right clear of the receiver, no overhead banks and 165 and 111 px player markers with a 73.3° lens. The ordinary follow improved from 100 and 94 to 158 and 237 px. Both native replays passed camera rewind and held-score checks. 99 tests passed. The portrait contact still places part of a face under the score and the lens changes rapidly through impact. Inspect those next.
+
+## Phone review 4 · Insert composition
+
+The phone score overlaid the near athlete’s face. The overhead insert now prioritizes the ball, blade and playing surface. Browser inspection at impact 399 shows the ball around (202,366) above the blade with the face out of the score area, unchanged on rewind. The hand and blade still intersect the table in this native pose. Camera work cannot correct that geometry. 100 tests passed. There is still an optical surge from about 12.3° to 16.4° in the 60 Hz contact sweep. Check how much field is allocated to the moving ball.

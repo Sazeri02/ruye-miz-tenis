@@ -1098,3 +1098,19 @@ it('keeps the landing in shot without an extreme portrait follow lens', () => {
     }
   }
 })
+
+it('uses a steep portrait insert with a readable ball and room for the lower edge of the blade', () => {
+  for (const z of [-1.65, 1.3]) {
+    const impact = { x: 0.1, y: 0.95, z }
+    const camera = new BroadcastRig().frame({
+      shot: 'contact', relativeTime: 0, impact, ball: impact,
+      score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.position.y).toBeGreaterThan(4)
+    const p = new Vector3().copy(impact).project(camera)
+    expect(p.y).toBeGreaterThan(0.1)
+    expect(p.y).toBeLessThan(0.19)
+    const bottom = new Vector3(impact.x, impact.y - 0.25, z).project(camera)
+    expect(bottom.y).toBeGreaterThan(-0.62)
+  }
+})
