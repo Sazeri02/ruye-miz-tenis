@@ -38,7 +38,10 @@ function serve(x, z, power, spin) {
       }
       if (shot.returned && (kind===1 || kind===2)) {
         if (shot.returned===t) delete shot.reply
-        shot.first ??= kind===2 ? 'net' : side ? 'own' : 'target'
+        if (!shot.first) {
+          shot.first = kind===2 ? 'net' : side ? 'own' : 'target'
+          shot.next = { tick:t, centre:[...p.slice(e+3,e+6)] }
+        }
       }
       if (kind===1 && !side && shot.returned) {
         shot.landed = t
@@ -64,18 +67,31 @@ const replay = execFileSync('build/ball-strike',[], {
 }).trim().split('\n')
 assert.equal(replay.length,isolated.length)
 const worst = Array(5).fill(0)
+let checked = 0, centreError = 0, roundedDelay = 0
 for (const [i,row] of replay.entries()) {
   const r = row.split(' ').map(Number)
-  assert.ok(r.length===20 && r.every(Number.isFinite))
+  assert.ok(r.length===25 && r.every(Number.isFinite))
   for (let k=0; k<5; ++k) worst[k] = Math.max(worst[k],r[k])
   Object.assign(isolated[i],{ lag:r[5], depthAtHit:-r[6], ny:r[7],
-    surfaceVy:r[8], surfaceVz:r[9], grip:r[10], launchState:r.slice(11) })
+    surfaceVy:r[8], surfaceVz:r[9], grip:r[10], launchState:r.slice(11,20) })
+  const shot = isolated[i]
+  if (shot.next) {
+    const elapsed = r[21]-shot.lag
+    const ticks = shot.next.tick-shot.returned
+    assert.equal(['none','net','own','target'][r[20]],shot.first)
+    assert.ok(elapsed>(ticks-1)/240-1e-10 && elapsed<=ticks/240+1e-10)
+    centreError = Math.max(centreError,Math.hypot(...shot.next.centre.map((v,j)=>v-r[22+j])))
+    roundedDelay = Math.max(roundedDelay,Math.abs(ticks/240-r[21]))
+    shot.flightMs = r[21]*1000
+    ++checked
+  }
 }
-console.log({ isolated:isolated.length, worst })
+console.log({ isolated:isolated.length, worst, checked, centreError, roundedDelay })
+assert.ok(checked>0 && centreError<1e-7)
 assert.ok(worst.every(v=>v<1e-7))
 const valid = grid.filter(s => s.after)
 assert.ok(valid.length)
-const input = valid.map(s => s.after.concat(s.reply || Array(9).fill(0)).join(' ')).join('\n')
+const input = valid.map(s => s.after.concat(s.launchState || Array(9).fill(0)).join(' ')).join('\n')
 const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
 assert.equal(rows.length,valid.length)
 for (let i=0; i<rows.length; ++i) {
@@ -106,6 +122,9 @@ function report(name, shots) {
     blade: count('returned'), landed: count('landed'), first: Object.fromEntries(['net','own','target','other'].map(k=>
       [k,shots.filter(s=>s.returned && (s.first || 'other')===k).length])),
     reconstructed:reconstructed.length,
+    receding:reconstructed.filter(s=>s.surfaceVz<0).length,
+    reversed:reconstructed.filter(s=>s.launchState[5]<=0).length,
+    firstSurfaceMs:range(reconstructed.filter(s=>s.flightMs).map(s=>s.flightMs)),
     lagMs:range(reconstructed.map(s=>1000*s.lag)),
     depthAtHitM:range(reconstructed.map(s=>s.depthAtHit)),
     normalY:range(reconstructed.map(s=>s.ny)),
@@ -116,11 +135,11 @@ function report(name, shots) {
     bounded:count('bounded'), tooLow:shots.filter(s=>s.bounded && s.max<top).length,
     insideTooLow:shots.filter(s=>s.inside && s.max<top).length,
     clearanceUpperMm:range(shots.filter(s=>s.bounded).map(s=>1000*(s.max-top))),
-    verticalMps:range(shots.filter(s=>s.reply).map(s=>s.reply[4])),
-    observedDeg:range(shots.filter(s=>s.reply).map(s=>180/Math.PI*Math.atan2(s.reply[4],Math.abs(s.reply[5])))),
+    packetUpMps:range(reconstructed.map(s=>s.reply[4])),
+    observedDeg:range(reconstructed.filter(s=>s.launchState[5]>0).map(s=>180/Math.PI*Math.atan2(s.launchState[4],s.launchState[5]))),
     floorDeg:range(shots.filter(s=>s.bounded).map(s=>180/Math.PI*Math.atan(s.slope))),
     minUpMps:range(shots.filter(s=>s.bounded).map(s=>
-      Math.hypot(s.reply[4],s.reply[5])*s.slope/Math.hypot(1,s.slope))),
+      Math.hypot(s.launchState[4],s.launchState[5])*s.slope/Math.hypot(1,s.slope))),
     above:shots.filter(s=>s.bounded && s.min>top).length,
     firstToReceiverMs: range(shots.filter(s=>s.receive && s.bounce).map(s=>(s.receive-s.bounce)*1000/240)),
     endHeightM: range(shots.filter(s=>s.seconds>=0).map(s=>s.height)) }
@@ -137,10 +156,10 @@ console.log(JSON.stringify([
 ],null,2))
 
 // Keep misses in the denominator. A sampled set may be disconnected.
-const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.reply)
+const chosen = measurable.filter(s=>s.z>=.5 && low(s) && s.launchState && s.launchState[5]>0)
 if (chosen.length) {
   const angles = execFileSync('build/ball-carry',['--angles'], {
-    input:chosen.map(s=>s.reply.join(' ')).join('\n'),encoding:'utf8'
+    input:chosen.map(s=>s.launchState.join(' ')).join('\n'),encoding:'utf8'
   }).trim().split('\n').map(r=>r.trim().split(/\s+/).map(Number))
   assert.equal(angles.length,chosen.length)
   for (const [i,r] of angles.entries()) {

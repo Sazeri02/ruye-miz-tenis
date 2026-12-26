@@ -865,3 +865,21 @@ These achieved poses describe the sampled long flights only.
 One contact in the full set had surface velocity directed away from
 the table. Next, isolate that case, distinguish a receding blade from
 an attempted return and recompute launch bounds at the physical hit.
+
+## Receive 9 · flight after a blade event
+
+Tick spacing alone shifted the apparent flight time by up to 4.0615 ms.
+Predict the next physical surface from the end of the remaining contact
+tick, then measure from actual impact. First surface type and published
+tick matched all 841 observed surface events. The largest centre error
+was 3.54e-13 m or less. The 18 low cases hit their own half 145.21–174.70
+ms after contact, median 154.26 ms. Their initial y/z launch angles were
+2.595–4.338°. The analytical lower bounds changed to 12.869–13.294°.
+The sampled successful elevation ranges in Receive 5 were unchanged.
+
+Count receding surface motion and outward replies explicitly. With
+seed 0, aim (-0.5, -1), power 1 and spin -1 the receiving contact at
+tick 274 had longitudinal surface speed -7.7437 m/s. The ball departed
+at -11.1538 m/s along Z. This was the only return in that direction.
+It is excluded from forward-flight bounds. Next, check sensitivity to
+the approach phase and separate low placement losses from long misses.

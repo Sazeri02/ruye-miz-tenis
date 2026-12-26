@@ -1,7 +1,7 @@
 // Replay one isolated return contact from consecutive bridge poses.
 // Use the same uninterrupted incoming curve as engine::contacts.
 // Check against both the event at impact and the end-of-tick state.
-#include "ball/solver.hpp"
+#include "ball/trajectory.hpp"
 #include "paddle/paddle.hpp"
 #include <cstdio>
 
@@ -49,6 +49,14 @@ int main() {
                     c.surfaceVelocity.y,c.surfaceVelocity.z,c.faceWeight);
         for (const auto v : {c.outgoing.position,c.outgoing.velocity,c.outgoing.spin})
             std::printf(" %.17g %.17g %.17g",v.x,v.y,v.z);
-        std::puts("");
+        // Continue the fractional tick first, matching the game's
+        // integration clock. Keep the time relative to blade impact.
+        const auto next = predictFirst(final,2*tt::Hz);
+        if (next.outcome==Outcome::failure) return 6;
+        const auto& p = next.first.centre;
+        const int kind = next.outcome==Outcome::horizon ? 0 :
+            next.first.kind!=Impact::Table ? 1 : p.z<0 ? 2 : 3;
+        std::printf(" %d %.17g %.17g %.17g %.17g\n",kind,
+                    remaining+next.first.seconds,p.x,p.y,p.z);
     }
 }
