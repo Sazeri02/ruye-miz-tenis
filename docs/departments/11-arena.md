@@ -223,3 +223,9 @@ A CPU approximation over 540 seat pairs separated by 550 ± 18 mm horizontally a
 In #deskfeet and #towels the cabinets stopped sharply at the floor with no shadow cue. Added separable occlusion falloff under the scoring panel, its two shoes and the two opposite towel stations. The shading is a deterministic part of the floor material. No new light or shadow draw.
 
 In the 1280×720 graphite probe a fixed patch at x570–714 y510–524 by the desk went from mean grey 90.9 to 77.9. At x956–1029 y415–433 by a towel box it went from 84.9 to 69.7. Inspected the desk and compact game in Chromium, tested that the opposite edge remains clear, and matched all six camera cuts. Typecheck and 23 tests passed. Next, replace the uneven vinyl strip spacing with continuous five-roll welds.
+
+## Floor 02 · Five continuous rolls
+
+The old material offset its four dye transitions by half a roll from the nearest weld. Built five 1.68 m lanes centred across the court with four subdued welds. An overhead #mat render exposed 393 pixels below 70 grey where highlighted map samples wrapped to zero. Clamped the linear intensity and added a test spanning the full width of the vinyl.
+
+The same 1280×720 probe now has zero pixels below 70 and a minimum of 90. All four seams pass averaged column tests. Inspected the 640×360 entry without dotted lines, matched six camera cuts, and passed typecheck and 23 tests. Next, lay a restrained original event mark into the foreground roll without changing floor height or friction.

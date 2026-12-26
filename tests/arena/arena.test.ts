@@ -452,6 +452,22 @@ describe('tournament venue', () => {
       expect(at(-3.643, s * 1.069)).toBeGreaterThan(180)
     }
     expect(at(-3.5, 0)).toBeLessThan(at(3.5, 0) - 45)
+    // Average a length away from the table and the boundary.
+    const column = (x: number) => {
+      let sum = 0
+      for (let i = 0; i < 80; i++) sum += at(x, 4 + i * 0.02)
+      return sum / 80
+    }
+    for (const x of [-2.52, -0.84, 0.84, 2.52]) {
+      expect(column(x)).toBeLessThan(Math.min(column(x - 0.055), column(x + 0.055)) - 10)
+    }
+    expect(column(0)).toBeGreaterThan(238)
+    // Quantising highlights must never wrap to black at the weld shoulders.
+    let minimum = 255
+    for (let i = 0; i < width; i++)
+      for (let j = Math.floor(height * 0.7); j < Math.floor(height * 0.85); j++)
+        minimum = Math.min(minimum, data[4 * (j * width + i)]!)
+    expect(minimum).toBeGreaterThan(120)
     const release = vi.spyOn(map, 'dispose')
     arena.dispose!()
     expect(release).toHaveBeenCalledTimes(1)

@@ -19,7 +19,13 @@ export function sportsFloor() {
   const column = Array.from({ length: width }, (_, i) => {
     const worldX = ((i + 0.5) / width - 0.5) * w
     const x = Math.abs(worldX)
-    const weld = worldX / 1.68 - Math.round(worldX / 1.68)
+    // Centre one of five equal rolls on the net axis. Weld and dye
+    // change must share a boundary, even when it falls between texels.
+    const pitch = COURT.width / 5
+    const strip = Math.min(2, Math.round(x / pitch))
+    const weld = Math.abs(x - strip * pitch) - pitch / 2
+    const groove = 0.106 * Math.exp(-sq(weld / 0.014))
+    const shoulder = 0.024 * Math.exp(-sq((Math.abs(weld) - 0.026) / 0.013))
     return {
       // The official and towel stations are on opposite court edges.
       desk: 0.52 * fall(worldX + COURT.width / 2 - 0.616, 0.036, 0.072),
@@ -29,7 +35,7 @@ export function sportsFloor() {
       base: 0.44 * Math.exp(-sq(Math.max(x - 0.524, 0) / 0.094)),
       table: 0.326 * Math.exp(-sq(x / 0.91)),
       border: 1 - 0.39 * Math.exp(-(w / 2 - x) * 3.7),
-      strip: 1 - 0.065 * Math.exp(-sq(weld / 0.006)) - 0.021 * (Math.round(worldX / 1.68) & 1),
+      strip: 1 - groove + shoulder - 0.019 * (strip & 1),
       dye: 0.964 + 0.012 * Math.sin(worldX * 47),
     }
   })
@@ -51,7 +57,10 @@ export function sportsFloor() {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       const dye = c.dye + 0.047 * (seed / 4294967296 - 0.5)
       const i = 4 * (row * width + col)
-      pixels[i] = pixels[i + 1] = pixels[i + 2] = Math.round(255 * dye * c.strip * contact * border)
+      pixels[i] =
+        pixels[i + 1] =
+        pixels[i + 2] =
+          Math.round(255 * Math.min(1, dye * c.strip * contact * border))
       pixels[i + 3] = 255
     }
   }
