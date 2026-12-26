@@ -651,3 +651,24 @@ practice mode and supply targets before players can access it through UI.
    adjacent awards carried into the clips and 156 expired attempts.
    Next, prevent missing game modules from yielding a misleading
    success under explicit release verification.
+
+6. QA_RELEASE=1 previously skipped both release checks when run in a
+   calibration checkout. Explicit requests now identify missing engine
+   and AI modules. The negative control failed twice as expected with
+   both header names. The ordinary command on that checkout passed all
+   three available checks. The local integrated release passed 410 tests
+   with one unrelated skip, including the new match checks. Next, test
+   representative lateral and depth changes immediately before release
+   to detect position-dependent service faults.
+
+   ```sh
+   npm test -- native/match/tests/rules.test.mjs
+   npm run release
+   QA_RELEASE=1 npm test -- native/match/tests/rules.test.mjs
+   node native/match/tests/keyboard.mjs
+   ```
+
+   The first command runs the checks supported by the installed peers.
+   The last two need an integrated game with the native engine, opponent,
+   movement, ball, paddle, broadcast, app decoder and career modules.
+   Keyboard verification additionally uses UI, controls, and Chromium.

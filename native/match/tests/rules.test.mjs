@@ -91,10 +91,16 @@ test.skipIf(!available(live))('service review, umpire interventions and deuce re
 // A browser-only calibration build cannot play matches. Enable this
 // comparison in release verification once the live dependencies exist.
 // An explicitly requested release must contain a built Wasm module.
-const app = [...live, 'src/app/engine.ts', 'src/career/scorecard.ts']
-test.skipIf(process.env.QA_RELEASE !== '1' || !available(app))(
+const verifyRelease = test.runIf(process.env.QA_RELEASE === '1')
+function requireModules(paths) {
+  const missing = paths.filter(path => !existsSync(join(root, path)))
+  if (unavailable) missing.push(compiler)
+  if (missing.length) throw Error('Match release verification needs ' + missing.join(', '))
+}
+verifyRelease(
   'the release decoder and career scorecard match all native game lines', () => {
-    expect(existsSync(join(root, 'dist/wasm/studio.mjs'))).toBe(true)
+    requireModules([...live, 'src/app/engine.ts', 'src/career/scorecard.ts',
+      'dist/wasm/studio.mjs', 'dist/wasm/studio.wasm'])
     const trace = runSuite(compiler, false, 'competition', liveSources())
     const result = execFileSync(process.execPath, ['native/match/tests/report.mjs', '--json'], {
       cwd: root, input: trace, encoding: 'utf8', timeout: 90000
@@ -106,8 +112,9 @@ test.skipIf(process.env.QA_RELEASE !== '1' || !available(app))(
     console.info('Match verification', summary)
   }, 160000)
 
-test.skipIf(process.env.QA_RELEASE !== '1' || !available([...live, 'src/broadcast/replay.ts']))(
+verifyRelease(
   'broadcast contact cuts preserve verified decisions in the live replay window', () => {
+    requireModules([...live, 'src/broadcast/replay.ts'])
     const trace = runSuite(compiler, false, 'window', ['-DTT_MATCH_EXPORT_CUTS', ...liveSources()])
     const output = execFileSync(process.execPath, ['native/match/tests/camera.mjs'], {
       cwd: root, input: trace, encoding: 'utf8', timeout: 60000
