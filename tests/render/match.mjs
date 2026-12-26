@@ -11,7 +11,8 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   });
-  const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+  const odd = process.env.ODD ? 1 : 0;
+  const page = await browser.newPage({ viewport: { width: 640 + odd, height: 360 + odd } });
   page.setDefaultTimeout(120000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -34,6 +35,7 @@ try {
   const live = await page.evaluate(() => window.sampleCourt());
   assert.equal(live.presenter, 'render');
   assert.ok(live.calls > 4 && live.triangles > 100);
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'live.png' });
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor();
   const paused = await page.evaluate(() => window.sampleCourt());

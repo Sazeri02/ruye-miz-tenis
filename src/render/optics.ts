@@ -135,7 +135,11 @@ const finish = radiance + contactPass + /* glsl */ `
       gl_FragColor.rgb = filtered;
     }
     gl_FragColor.rgb *= visibility();
-    gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
+    if (amount > 0.) {
+      // A partial tile at the right or top edge still spans four source pixels.
+      vec2 scale = vec2(textureSize(source, 0)) / (4. * vec2(textureSize(halo, 0)));
+      gl_FragColor.rgb += amount * texture2D(halo, vUv * scale).rgb;
+    }
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #include <dithering_fragment>
