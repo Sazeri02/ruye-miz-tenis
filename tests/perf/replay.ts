@@ -43,11 +43,14 @@ export function measureReplay(engine: Engine, seed = 42) {
     }
   }
   engine.reset(seed);
+  let unresolved = 0;
   const started = performance.now();
   for (let i = 0; i < ticks; i += batch) {
     const before = performance.now();
     for (let j = 0; j < batch; j++) advance(i + j);
-    profiler.recordSimulation(performance.now() - before);
+    const duration = performance.now() - before;
+    if (duration === 0) unresolved++;
+    profiler.recordSimulation(duration);
   }
   const elapsedMs = performance.now() - started;
   const { simulationMs, meetsP95 } = profiler.report();
@@ -65,7 +68,7 @@ export function measureReplay(engine: Engine, seed = 42) {
   const coveredRally = rallyTicks > 0 && !!kinds.serve && !!kinds.paddle && !!kinds.table;
   const measured = simulationMs && simulationMs.p95 > 0;
   return {
-    seed, ticks, events, kinds, rallyTicks, coveredRally, batch, elapsedMs, simulationMs,
+    seed, ticks, events, kinds, rallyTicks, coveredRally, batch, elapsedMs, simulationMs, unresolved,
     meetsBudget: measured ? meetsP95.simulation : null,
     throughput: { ticks: passes * ticks, totalMs, meanUsPerTick },
   };

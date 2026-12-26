@@ -34,6 +34,7 @@ test('idle tick advancement and sub-resolution timings cannot pass as rally cove
     expect(r.throughput.ticks).toBe(57600);
     expect(r.throughput.meanUsPerTick).toBeNull();
     expect(r.meetsBudget).toBeNull();
+    expect(r.unresolved).toBe(600);
   } finally {
     now.mockRestore();
   }

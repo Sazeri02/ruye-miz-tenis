@@ -236,3 +236,18 @@ buffer from 1280×720 to 768×432 and back. Aspect 16/9, exposure 1, one draw
 and twelve triangles remained unchanged. Zero GL errors across the five checks.
 Detachment preserved 1280×720 during further overload. Next step is to refine
 timing resolution and compare isolated versus standard browser contexts.
+
+## Cycle 12 | timer resolution
+
+Base f53aa57 exposed zero medians without showing how many samples collapsed
+to zero. The browser runner now probes the minimum positive clock delta and
+records unresolved batches. PERF_ISOLATED=1 adds COOP same-origin and COEP
+require-corp on the loopback test server only. The game build is unchanged.
+
+Build, 22 tests and isolated controls passed. Cycle 11 compatibility passed
+27 tests and both strict replay runs. Normal Chromium showed a 100 µs minimum
+delta and 560/600 zero-duration batches, p95 100 µs. Isolated Chromium showed
+5 µs minimum and 101/600 unresolved, p95 15 µs. Both matched all 20 events.
+Whole-run mean costs were 1.375 and 1.518 µs/tick respectively. This improves
+measurement resolution only. The GPU extension remained unavailable.
+Next step is to report explicit target verdicts and enforce optional budgets.

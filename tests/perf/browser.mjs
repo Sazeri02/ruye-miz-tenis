@@ -5,7 +5,13 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
+// Optional, test-server-only isolation for high-resolution timing. No app headers change.
+const isolated = process.env.PERF_ISOLATED === '1';
+const headers = isolated ? {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+} : undefined;
+const server = await createServer({ server: { host: '127.0.0.1', port: 0, headers } });
 let browser;
 try {
   const requireRally = process.env.REQUIRE_RALLY === '1';
@@ -43,6 +49,21 @@ try {
   }
   // Unload the game before replay and control runs so its render loop cannot skew them.
   await page.goto(new URL('tests/perf/control.html', server.resolvedUrls.local[0]).href);
+  const clock = await page.evaluate(() => {
+    let previous = performance.now();
+    let min = Infinity;
+    for (let i = 0; i < 8192; i++) {
+      const now = performance.now();
+      if (now > previous) min = Math.min(min, now - previous);
+      previous = now;
+    }
+    return {
+      isolated: crossOriginIsolated, observedMinUs: Number.isFinite(min) ? min * 1000 : null,
+      logicalCores: navigator.hardwareConcurrency,
+    };
+  });
+  console.log('Clock', clock);
+  if (isolated) assert.equal(clock.isolated, true);
   if (adapter) {
     const replay = await page.evaluate(async () => {
       const { loadEngine } = await import('/src/app/engine.ts');
