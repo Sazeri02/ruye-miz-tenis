@@ -55,7 +55,7 @@ function tracker(mesh: Mesh, joint: number) {
   return { advance, reset, field, pose }
 }
 
-export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
+export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array, mobility: Float32Array) {
   const trackers = new Map<number, ReturnType<typeof tracker>>()
   const drivers: { field: Float64Array, i: number, w: number }[] = []
   const accelerations = new Float32Array(rest.length)
@@ -73,7 +73,9 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
       const id = skin ? ids.getComponent(v, c) : 0
       let driver = trackers.get(id)
       if (!driver) trackers.set(id, driver = tracker(mesh, id))
-      drivers.push({ field: driver.field, i: 3*j, w })
+      // A pinned particle still contributes a joint to the relative
+      // pose measurement, but the integrator ignores its acceleration.
+      if (mobility[j]) drivers.push({ field: driver.field, i: 3*j, w })
     }
   }
 

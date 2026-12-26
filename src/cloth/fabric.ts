@@ -343,5 +343,5 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     }
     constrainTrim(x)
   }
-  return { step, publish, shade, reset, count, rest, particle, dispose: () => graph.dispose(), travel: spec.travel }
+  return { step, publish, shade, reset, count, rest, particle, weight, dispose: () => graph.dispose(), travel: spec.travel }
 }

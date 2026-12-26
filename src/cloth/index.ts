@@ -42,7 +42,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   const pad = fabric.travel / Math.min(scale.x, scale.y, scale.z)
   geometry.boundingSphere!.radius += pad
   mesh.geometry = geometry
-  const drive = motion(mesh, fabric.rest, fabric.particle)
+  const drive = motion(mesh, fabric.rest, fabric.particle, fabric.weight)
   if (drive.bend.lengthSq() || drive.arms.left.lengthSq() || drive.arms.right.lengthSq()) {
     fabric.publish(drive.bend, drive.arms)
   }

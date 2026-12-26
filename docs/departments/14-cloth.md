@@ -606,6 +606,20 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     were pixel-identical with intact sleeve trim. Build and 58 tests
     passed. Next, reduce the per-step visits to pinned particles.
 
+52. A free-particle index list improved the compact median but
+    regressed the match median during a loaded run. Removed the list.
+    Instead skip pinned acceleration calculations at bind while still
+    tracking every joint for relative arm and chest motion. The two
+    garments per athlete now need 1,799 instead of 2,812 weighted
+    contributions on match and 1,199 instead of 1,876 compact. All
+    three 15 Hz views remained pixel-identical and no faces flipped
+    or collapsed. Build and 58 tests passed. In a separate instrumented
+    arena run before this optimization, 35 of 73 frames hit the app
+    ceiling. The serve, rally and point phases ran in WebGL. Cloth CPU
+    median 8.9 ms and p95 24.8 ms after ten warmup frames under
+    concurrent software rendering. Post-point close-up showed a strong
+    sleeve join. Next, make mixed intervals reproducible in the fixture.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
