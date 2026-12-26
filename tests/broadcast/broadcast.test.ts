@@ -924,3 +924,22 @@ it.each([['sideline', 800 / 450], ['wide', 390 / 844]] as const)(
       expect(Math.abs(p.y)).toBeLessThan(0.881)
     }
   })
+
+it('keeps an off-axis return visible without a lens snap after a point in player view', () => {
+  const camera = new PerspectiveCamera()
+  const director = createModule({ camera } as StudioContext)
+  director.setView('player')
+  director.resize(390, 844)
+  for (let tick = 1; tick <= 171; ++tick) {
+    const t = (tick - 1) / 170
+    const pose = state(tick)
+    pose.ball.position = { x: 1.78 + 1.56 * t, y: 2.01 - 1.99 * t * t, z: -0.38 - 1.6 * t }
+    director.frame(pose)
+    const p = new Vector3().copy(pose.ball.position).project(camera)
+    expect(Math.abs(p.x)).toBeLessThan(0.901)
+    expect(Math.abs(p.y)).toBeLessThan(0.881)
+  }
+  const lens = camera.fov
+  director.frame(state(172, 'point'))
+  expect(lens - camera.fov).toBeLessThanOrEqual(24 / HZ + 1e-6)
+})

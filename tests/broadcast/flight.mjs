@@ -12,7 +12,7 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  const views = process.env.VIEW ? [process.env.VIEW] : ['broadcast', 'court']
+  const views = process.env.VIEW ? [process.env.VIEW] : ['broadcast', 'court', 'player']
   for (const view of views) {
     const viewport = view === 'broadcast' ? { width: 800, height: 450 } : { width: 390, height: 844 }
     const page = await browser.newPage({ viewport })

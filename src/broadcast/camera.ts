@@ -6,7 +6,7 @@ export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
   | { shot: 'wide' | 'sideline'; score?: ScoreRect; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
-  | { shot: 'player'; player: Anchor; opponent?: Anchor; dt?: number }
+  | { shot: 'player'; player: Anchor; opponent?: Anchor; ball?: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number; head?: Anchor; titleBottom?: number }
   | { shot: ReplayShot; score?: ScoreRect; finish?: Anchor; halfSpan?: number; athletes?: readonly { position: Anchor }[]; impact: Anchor; ball: Anchor; relativeTime: number }
 
@@ -311,6 +311,8 @@ export class BroadcastRig {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(subject.position), safe))
         }
       }
+    }
+    if (cue.shot === 'player' || cue.shot === 'wide' || cue.shot === 'sideline') {
       const b = cue.ball
       // Stay on a live return down to the floor. A wide miss can remain
       // in play for dozens of ticks after dropping below the table.
@@ -333,7 +335,7 @@ export class BroadcastRig {
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
-    if ('subjects' in cue && cue.subjects) {
+    if (cue.shot === 'player' || ('subjects' in cue && cue.subjects)) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.

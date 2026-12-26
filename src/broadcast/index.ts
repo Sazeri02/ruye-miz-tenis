@@ -153,7 +153,8 @@ export const createModule = ((ctx: StudioContext) => {
     let cue: CameraCue = wide
     if (view === 'player') {
       cue = {
-        shot: 'player', player: state.players[0].position, opponent: state.players[1].position, dt: wide.dt,
+        shot: 'player', player: state.players[0].position, opponent: state.players[1].position,
+        ball: wide.ball, dt: wide.dt,
       }
     } else if (winner !== undefined && elapsed >= hold) {
       const player = state.players[winner].position
