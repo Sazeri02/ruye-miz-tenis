@@ -93,7 +93,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   let worker: Worker | undefined
   let cancelFallback: (() => void) | undefined
-  let starter: { source: AudioBufferSourceNode, gain: GainNode } | undefined
+  let starter: { source: AudioBufferSourceNode, gain: GainNode, started: number } | undefined
   let ready = false
   let pending: Sound | undefined
   let expires = 0
@@ -109,13 +109,28 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     bed.buffer = stereo(ctx, ...space.bed)
     space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
     if (starter) {
-      const { source, gain } = starter
-      const now = ctx.currentTime
-      gain.gain.setTargetAtTime(0, now, 0.1)
-      source.stop(now + 0.6)
+      // Match the current rise when full generation wins an early race.
+      // The two crowd textures have independent seeds, so interpolate
+      // their power while the main audience bus continues to follow play.
+      const { source, gain, started } = starter
+      const start = ctx.currentTime + 0.005
+      const fade = 0.32
+      const end = start + fade
+      const level = 0.041 * (1 - Math.exp(-(start - started) / 0.13))
+      gain.gain.setValueAtTime(level, start)
+      bedGain.gain.setValueAtTime(0, start)
+      for (let i = 1; i <= 16; i++) {
+        const u = i / 16
+        const angle = u * Math.PI / 2
+        const at = start + fade * u
+        gain.gain.linearRampToValueAtTime(level * Math.cos(angle), at)
+        bedGain.gain.linearRampToValueAtTime(0.041 * Math.sin(angle), at)
+      }
+      source.stop(end + 0.01)
+    } else {
+      bedGain.gain.setValueAtTime(0, ctx.currentTime)
+      bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
     }
-    bedGain.gain.setValueAtTime(0, ctx.currentTime)
-    bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
     drift.start()
     bed.start()
     ready = true
@@ -137,7 +152,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     gain.gain.value = 0
     gain.gain.setTargetAtTime(0.041, ctx.currentTime, 0.13)
     source.connect(gain).connect(audience)
-    starter = { source, gain }
+    starter = { source, gain, started: ctx.currentTime }
     source.onended = () => {
       source.disconnect()
       gain.disconnect()

@@ -25,3 +25,15 @@ a startup gap of 25216 samples, then 11520 on a diagnostic run. A separate
 controlled 24 kHz browser render with installation held to 1.25 s showed
 a 50 ms RMS minimum of −55.07 dBFS between roughly −48 dBFS beds.
 Next fix the dip, then investigate the early meter discontinuity.
+
+## 3 · Handoff
+
+Crossfade the two independent beds over 320 ms, starting from the
+current gain if the fallback finishes early. Added a repeatable delayed
+delivery browser test in `tests/audio/fallback.mjs`. At 24 kHz the
+lowest handoff window rose to −47.98 dBFS against a prior −47.92 dBFS.
+The same audition preserved both ends of the transition. Build and 54
+tests passed. Live measurement still failed. Instrumentation showed
+a quantum labelled frame 3584 (81 ms) before meter attachment at
+392 ms, then frame 17408 at 395 ms. Next isolate pre-attachment
+timestamps and keep testing for gaps after observation starts.
