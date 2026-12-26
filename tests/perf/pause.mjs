@@ -1,3 +1,4 @@
+import { recoverPaused } from './pausedRecovery.mjs';
 // Diagnostic readback stalls the driver. Do not use these frames for latency.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -21,8 +22,8 @@ try {
   await court.waitFor({ timeout: 60000 });
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor();
-  const result = await court.evaluate(async canvas => {
-    const { beginPassCapture, invalidatePausedShadows } = await import('/src/perf/index.ts');
+  const inspect = () => court.evaluate(async canvas => {
+    const { beginPassCapture, beginStreamCapture, invalidatePausedShadows } = await import('/src/perf/index.ts');
     const gl = canvas.getContext('webgl2');
     const tick = canvas.dataset.tick;
     const next = () => new Promise((resolve, reject) => {
@@ -47,11 +48,14 @@ try {
     for (let i = 0; i < 4; i++) await next();
     const first = read();
     const stop = beginPassCapture(canvas);
+    const uploads = beginStreamCapture(canvas);
+    let transfers;
     let rows;
     try {
       for (let i = 0; i < 5; i++) await next();
       rows = stop();
-    } finally { stop(); }
+      transfers = uploads();
+    } finally { stop(); uploads(); }
     const last = read();
     const refresh = beginPassCapture(canvas);
     invalidatePausedShadows(canvas);
@@ -71,18 +75,30 @@ try {
     const shadow = rows.filter(r => r.pass === 'shadow');
     return {
       tick, width: canvas.width, height: canvas.height, changed, lit, refreshDelta, refreshedCalls,
+      palettes: transfers.filter(r => r.source === 'characters/boneTexture').reduce((n,r) => n + r.writes, 0),
       shadowCalls: shadow.reduce((n, r) => n + r.calls, 0),
       shadowTriangles: shadow.reduce((n, r) => n + r.triangles, 0),
       calls: rows.reduce((n, r) => n + r.calls, 0),
     };
   });
-  console.log(result);
-  assert.ok(result.calls > 0 && result.lit > 0.25 * result.width * result.height);
-  assert.equal(result.changed, 0);
-  assert.equal(result.shadowCalls, 0);
-  assert.equal(result.shadowTriangles, 0);
-  assert.ok(result.refreshedCalls > 0);
-  assert.equal(result.refreshDelta, 0, 'Shadow cache did not match a live re-render');
+  function verify(result) {
+    console.log(result);
+    assert.ok(result.calls > 0 && result.lit > 0.25 * result.width * result.height);
+    assert.equal(result.palettes, 0);
+    assert.equal(result.changed, 0);
+    assert.equal(result.shadowCalls, 0);
+    assert.equal(result.shadowTriangles, 0);
+    assert.ok(result.refreshedCalls > 0);
+    assert.equal(result.refreshDelta, 0, 'Shadow cache did not match a live re-render');
+  }
+  const result = await inspect();
+  verify(result);
+  if (process.env.PERF_RECOVERY === '1') {
+    await recoverPaused(page, court, { width, height }, result.tick);
+    const rotated = await inspect();
+    assert.equal(rotated.tick, result.tick);
+    verify(rotated);
+  }
   if (process.env.PERF_CAPTURE) await page.screenshot({ path: process.env.PERF_CAPTURE });
   await page.keyboard.press('Escape');
   await page.waitForFunction(tick => Number(document.querySelector('canvas[data-presented]').dataset.presented) > Number(tick), result.tick);

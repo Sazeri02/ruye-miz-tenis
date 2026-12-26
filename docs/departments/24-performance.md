@@ -720,3 +720,19 @@ went from 32 writes to zero. The medium renderer pause fixture compared
 230,400 pixels after a forced redraw, with zero differing RGB pixels and
 25 refreshed shadow draws. This proves a traffic reduction, not an FPS gain.
 Next test context restoration and rotation while both caches are engaged.
+
+## Cycle 39 | Paused recovery with active diagnostics
+
+A normal resume did not exercise loss of all WebGL resources with live
+instrumentation. Interrupt the frame window, pass counter and transfer probe
+in one real context loss. Rotate to portrait before restoration. Require
+the same stopped tick, a new live submission marker, restored WebGL methods
+and no stale diagnostic reports.
+
+PERF_WIDTH=640 PERF_HEIGHT=360 PERF_RECOVERY=1 node tests/perf/pause.mjs
+on the integrated browser entry held tick 64 from 640×360 to 360×640.
+Both views had zero paused shadow draws and zero palette uploads over
+five frames. Both matched the fresh 25-call shadow update at every pixel.
+All probes reported interruption, both WebGL methods were restored and
+simulation resumed. Inspected the portrait dialog and court. Next exercise
+repeated rematch restarts with retained palettes and a changing camera.
