@@ -98,6 +98,7 @@ export class BroadcastRig {
     this.crop = !!score
     this.left = this.right = 0
     this.lateral = this.crop && (cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects)) && camera.aspect < 1.15
+    const portrait = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.05)
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
@@ -242,7 +243,9 @@ export class BroadcastRig {
         break
       }
       case 'approach':
-        eye.set(5.65 * side, 2.88, side * 3.9)
+        // Look down the long dimension of a phone. A sideline lens
+        // spends most of this frame on the ceiling and a near barrier.
+        eye.set((5.65 - 3.15 * portrait) * side, 2.88 + 1.15 * portrait, side * (3.9 + 2.35 * portrait))
         aim.set(0, 0.9, 0)
         fov = 28
         bounds = table

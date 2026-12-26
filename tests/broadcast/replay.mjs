@@ -12,7 +12,9 @@ try {
     executablePath: process.env.CHROME || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader'],
   })
-  const page = await browser.newPage({ viewport: { width: 740, height: 440 } })
+  const portrait = !!process.env.PORTRAIT
+  const viewport = portrait ? { width: 390, height: 844 } : { width: 740, height: 440 }
+  const page = await browser.newPage({ viewport })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   // Present one real root frame before swapping to a manually sampled clip.
@@ -41,7 +43,7 @@ try {
   for (const shot of ['reaction', 'approach', 'contact', 'follow', 'contact', 'sideline']) {
     const result = await page.evaluate(shot => window.scrub(shot), shot)
     console.log(result)
-    assert.equal(result.shot, shot)
+    assert.equal(result.shot, portrait && shot === 'sideline' ? 'wide' : shot)
     assert.equal(result.last, result.point - 1, 'Point replay lost the end of the rally')
     assert(result.triangles > 0)
     if (shot === 'reaction' || shot === 'sideline') assert.equal(result.tick, result.held)

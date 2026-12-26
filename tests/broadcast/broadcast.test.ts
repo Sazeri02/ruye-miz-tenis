@@ -1049,3 +1049,20 @@ it('uses the same inside corner throughout a replay if the low sideline camera w
     expect((1 - end.y) / 2).toBeLessThan(0.756)
   }
 })
+
+it('uses the long axis of the phone for the pre-contact replay', () => {
+  const players = state(0).players
+  for (const side of [-1, 1] as const) {
+    const camera = new BroadcastRig(side).frame({
+      shot: 'approach', ball: event.position, impact: event.position, relativeTime: -0.35,
+      athletes: players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.fov).toBeLessThan(62)
+    for (const { position } of players) {
+      const crown = new Vector3(position.x, 1.9, position.z).project(camera)
+      const foot = new Vector3().copy(position).project(camera)
+      expect((crown.y - foot.y) * 422).toBeGreaterThan(140)
+      expect((1 - crown.y) / 2).toBeGreaterThan(0.16)
+    }
+  }
+})

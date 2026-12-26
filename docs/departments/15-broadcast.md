@@ -405,3 +405,7 @@ HIGH=1 node tests/broadcast/replay.mjs exercises the same drive with a separate 
 ## Flight 10 · Clear line of sight
 
 The low follow camera projected the landing inside the frame, but the near court board completely obscured it. Test the lower ball ray against the near board from the known endpoint and switch to a fixed inside corner at the cut when needed. In the 740×440 high replay Chromium now shows the ball around (687,262) clear of both court hardware and the score. Both athletes remain in frame and a 60 Hz sweep kept follow FOV at 48.1°. 96 broadcast tests passed. Follow on a phone still reaches a very wide 116.8° vertical field. Inspect the portrait review next.
+
+## Phone review 1 · Approach
+
+PORTRAIT=1 HIGH=1 node tests/broadcast/replay.mjs now checks replay at 390×844 and the actual wide master on exit. The baseline approach included ceiling lights and a near barrier. Changed the approach mount only as the screen narrows. Browser inspection of the native replay at tick 99 shows the near board and lights out of shot. The near and far 1.9 m vertical markers increased from 156 and 118 px to 215 and 152 px. Vertical FOV decreased from 77.7 to 57.9°. 97 tests passed. At the opening instant the ball is hard to distinguish from the near athlete. Check direct line of sight next.
