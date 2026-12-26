@@ -359,3 +359,25 @@ test.each([0, 3, 10, 21, 24])('count both depths together even with %d close del
   expect(read().suggestedDifficulty).toBeNull()
   expect(read().serviceAdvice).toMatchObject({ server: 0, band, close, unreturnedWins: 24 })
 })
+
+test.each([0, 1] as const)('separate third-ball failure from a later rally loss for server %d', server => {
+  const { send, read } = match()
+  const sign = server ? -1 : 1
+  const other = server ? 0 : 1
+  for (const landed of [false, true]) {
+    send('serve', server)
+    send('table', server, sign)
+    send('table', other, -sign)
+    send('paddle', other)
+    send('table', server, sign)
+    send('paddle', server)
+    if (landed) {
+      send('table', other, -sign)
+      send('paddle', other)
+      send('table', server, sign)
+    }
+    send('point', other)
+  }
+  const { serving, receiving } = read().followUp
+  expect(server === 0 ? serving : receiving).toEqual({ returned: 2, thirdBalls: 1, thirdBallLosses: 1 })
+})

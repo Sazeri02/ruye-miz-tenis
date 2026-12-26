@@ -146,6 +146,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
       returns, misses, shortFeeds, practice, complete, servicePatterns: servicePatterns(points),
       fullMatch: { played, wins: winsTotal },
       difficultySample, serviceAdvice,
+      followUp: { serving: openings.followUp(0), receiving: openings.followUp(1) },
       suggestedDifficulty: supported ? candidate : null,
     }
   }

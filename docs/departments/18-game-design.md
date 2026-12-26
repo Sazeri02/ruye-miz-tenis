@@ -552,3 +552,14 @@ tests passed. Alternating the two commands in WASM won 86/86 service
 points on the same seeds. No elite suggestions. Neutral backspin instead
 lost all 89 service points and gave four club suggestions. Next, count
 where the neutral backspin rallies actually break down.
+
+## Service and stroke validation 4 · Third ball
+
+The first reply alone could not distinguish immediate breakdown from
+a later rally loss. Track the server's next stroke and require a legal
+bounce on the receiver's half. Both mirrored regression cases passed
+with 32 match tests. In the neutral backspin set, the CPU returned all
+89 serves. The fixed block landed zero third balls and received four
+club suggestions. In the neutral flat set, 90 replies led to 90 third-ball
+losses out of 168 serves. Next, isolate concentrated third-ball losses
+from evidence of a skill gap elsewhere.

@@ -169,7 +169,7 @@ try {
         assert.deepEqual(m.fullMatch, { played: points, wins })
         if (m.serviceAdvice) assert.equal(m.suggestedDifficulty, null)
         matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
-          games: state.games.join('–'), cause: m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
+          ...m.followUp.serving, games: state.games.join('–'), cause: m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }
