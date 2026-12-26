@@ -69,6 +69,42 @@ function record(state: Career) {
 }
 
 export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
+  // Keep the shared result dialog in control. This summary is in the document
+  // layer and becomes interactive when the player returns to the court.
+  const summary = node('aside', '', 'tt-career-summary')
+  summary.setAttribute('aria-label', 'Career result')
+  summary.hidden = true
+  let pending: { id: string, rank: number } | undefined
+  function afterMatch() {
+    const state = career.state
+    if (!pending || career.active || !state) return
+    const result = state.results.at(-1)
+    const recorded = result?.id === pending.id
+    const rank = 'Rank ' + pending.rank + (pending.rank === state.rank ? '' : ' → ' + state.rank)
+    summary.replaceChildren()
+    if (recorded) {
+      const event = calendar[result.week - 1]!
+      const outcome = result.won ? 'Win' : 'Loss'
+      summary.append(node('small', event.name + '  /  ' + result.round),
+        node('strong', outcome + '  ' + result.games.join('–') + '  ·  ' + result.opponent))
+      if (result.card) summary.append(node('span', result.card.map(pair => pair.join('–')).join('  ·  ')))
+      const reward = result.points ? result.points + ' event points' : 'Advanced to ' + nextMatch(state)?.round
+      summary.append(node('span', reward + '  ·  ' + rank))
+    } else {
+      summary.append(node('strong', 'Result not recorded'), node('span', 'Return to the fixture to play again.'))
+    }
+    // The host supplies reset to its own menu. A fresh court guarantees no
+    // points from a post-match exhibition are included in the next fixture.
+    if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {
+      summary.append(button('Continue career', () => {
+        if (career.retryStorage() === 'saved') location.reload()
+      }))
+    } else {
+      summary.append(node('span', 'Unsaved progress. Download before leaving.'),
+        button('Download backup', backup), button('Retry save', () => career.retryStorage()))
+    }
+    summary.hidden = false
+  }
   const desk = node('dialog', '', 'tt-career')
   desk.setAttribute('aria-label', 'Career')
   const section = node('section')
@@ -228,7 +264,8 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
         node('p', 'Energy ' + state.energy + ' / 100'), energy,
         node('p', 'Match ratings', 'caption'), ratings(match.attributes, state.attributes))
       const launch = button('Play match', () => {
-        career.beginMatch()
+        const fixture = career.beginMatch()
+        pending = { id: fixture.id, rank: state.rank }
         desk.close()
       }, 'primary')
       section.append(launch)
@@ -256,10 +293,15 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
     section.append(node('p', 'Below 75 energy, fatigue reduces match ratings.', 'hint'))
   }
   desk.append(node('style', styles), section)
-  root.append(desk)
+  root.append(desk, summary)
+  root.addEventListener('careerchange', afterMatch)
   render()
   desk.oncancel = e => e.preventDefault()
   desk.addEventListener('keydown', e => e.stopPropagation())
   desk.showModal()
-  return () => desk.remove()
+  return () => {
+    root.removeEventListener('careerchange', afterMatch)
+    summary.remove()
+    desk.remove()
+  }
 }
