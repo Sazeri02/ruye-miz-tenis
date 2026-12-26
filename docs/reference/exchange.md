@@ -20,3 +20,19 @@ hook at ticks 28, 412 and 614. Two runs produced contacts at ticks
 at 810. Post-service alternating gaps were 429, 429, 379 and 454 ms.
 These specific times describe a test case. Later revisions can alter
 the rally even if all three inputs are unchanged.
+
+Run `python -B tools/reference/recovery.py "$PRIVATE/exchange.json"`.
+The observer runs just before the presenter. Each update reads the last
+published canvas tick. A tick confirmed by a later update counts once.
+Unconfirmed updates, including the final one, do not count. This is an
+application presentation marker. It cannot establish GPU scanout time.
+
+One 193-update run confirmed 96 distinct presentations. The first shown
+poses at or after contact followed the event by 0, 1, 3, 1, 1 and 7 ticks.
+On the sixth hit the first such pose was already in follow-through.
+Presentation counts depend on GPU availability. The two overlapping
+four-hit windows after service required 121.25 and 108.75 ms of symmetric
+expansion for one [shared offset](comparison.md) against the observed
+stroke phases. The earliest observed live interval is longer than any of
+these four in-game gaps. This sample does not establish a required change
+to physical ball speed.

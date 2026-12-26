@@ -304,3 +304,12 @@ and two J taps through the app to reach six paddle contacts at ticks 124,
 contacts. The test uses the staged snapshot in screen.md. The engine kept
 full control of player motion and outcomes. Next, check which animation
 updates were actually presented near each contact.
+
+## Exchange 02 · Confirm submitted frames
+
+The hook observed 193 updates but only 96 distinct canvas presentations
+were confirmed on one run. Added a clock join with strict ordering and
+two passing tests. The sixth physical hit first appeared seven ticks later
+in follow-through. Two four-hit windows needed 121.25 and 108.75 ms
+of phase expansion. Next, check for follow-through before contact and
+a subsequent phase reversal.
