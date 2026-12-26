@@ -239,3 +239,9 @@ The initial browser assertion failed on the first quarterfinal. After the change
 The previous projection could tell a player their next rank, but the career API could not explain a past drop or identify the eight results currently counting. Added rankingHistory to reconstruct each exit, replaced award, movement and post-event rank from completed events only. The previous season supplies missing rows in the recent-match window. No fictional competitor results or new saved fields are needed.
 
 Type checking and both new tests passed, including 64 event forecasts across eight seasons and backup replay at each rollover. With gameplay WASM built from a079f7d and the live registered modules on the calibration court, `node tests/career/appearances.mjs` verified 24 native fixtures, 78 games and 1,361,400 ticks. Eight title wins returned ranks 92, 80, 72, 56, 45, 32, 16 and 1. No quarterfinal or semifinal win added points early. Next, surface those counting events on Calendar.
+
+### Standings pass 2
+
+Calendar previously showed future outcomes only. Rank history now lists each counting event, season, finish, points, rank and movement. It marks the next expiring award. There is no history panel before the first award.
+
+51 career tests and type checking passed. Restored a synthetic second-season backup in Chromium via the player desk. `node tests/career/history.mjs` found eight counting events, rank 2 on 890 points, a one-place drop at River Open and one expiring Lyon title after reload. Inspected the full 3D arena at 1060×760 and the narrow table at 360×640. Both dialogs had zero horizontal overflow. The table still leaves a question unanswered when an award and rank drop coincide. Next, expose the replaced points and deciding match for each event.

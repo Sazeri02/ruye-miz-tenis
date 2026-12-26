@@ -1,3 +1,4 @@
+import { rankingTable } from './rankingTable'
 import { drawService, type PreparedAppearance } from './appearance'
 import { careerHost } from './host'
 import type { CareerMatch } from './fixture'
@@ -298,7 +299,7 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule, play: (
     }
     section.append(line, nav, storageNotice())
     desk.scrollTop = 0
-    if (page === 'Calendar') return section.append(rankPreview(state), schedule(state))
+    if (page === 'Calendar') return section.append(rankPreview(state), rankingTable(state), schedule(state))
     if (page === 'Record') {
       section.append(record(state))
       if (career.status === 'saved' || career.status === 'loaded' || career.status === 'recovered') {

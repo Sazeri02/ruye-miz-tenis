@@ -135,3 +135,8 @@
   .tt-career-summary button { padding:11px 6px;margin-top:2px }
   .tt-career-summary strong { font-size:18px }
 }
+.tt-career .history:empty { display:none }
+.tt-career .history small { font-size:12px }
+.tt-career .history .expires { color:#ffb171 }
+.tt-career .history td.steady { color:#99b2cb }
+.tt-career .history th:first-child { width:48% }
