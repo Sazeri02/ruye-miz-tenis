@@ -1,5 +1,5 @@
 import { beginAppearance, tournamentModule, type PlayerMatch, type PlayerDraw, type TournamentModule } from './module'
-import { advanceToPlayer, playerRoute, type OtherTable } from './player'
+import { advanceToPlayer, playerRoute, playerStep, type OtherTable } from './player'
 import { createWorkerTable } from './worker'
 import { Tour, tourSlot, type TourStorage } from './tour'
 
@@ -16,6 +16,51 @@ export function launchTournament(
   const observer = tournamentModule(root)
   if (observer && preparing.has(observer)) return Promise.reject(new Error('Match already active'))
   return launch(root, actions, tour, onRecorded)
+}
+
+/** Structural subset of the career department. Career owns its journal and attributes. */
+export interface CareerController {
+  readonly active: object | null
+  beginDrawMatch(draw: PlayerDraw['current']): {
+    fixture: { opponent: string }
+    matchId: string
+    nearIndex: 0 | 1
+    onRecorded(): void
+  }
+  leaveMatch(): void
+}
+
+/** Launch only a settled local pairing. Clean up both bindings on failure. */
+export async function launchCareerDraw(
+  root: HTMLElement, actions: TournamentActions, career: CareerController, entry: PlayerDraw,
+  signal?: AbortSignal,
+): Promise<PlayerMatch> {
+  signal?.throwIfAborted()
+  const observer = tournamentModule(root)
+  if (!observer) throw new Error('Tournament module not registered')
+  if (observer.activeMatchId || preparing.has(observer)) throw new Error('Match already active')
+  const step = playerStep(entry.current, entry.playerId)
+  if (step.kind !== 'play') throw new Error('No player fixture ready')
+  const binding = career.beginDrawMatch(entry.current)
+  function release() {
+    signal?.removeEventListener('abort', release)
+    if (career.active === binding.fixture) career.leaveMatch()
+  }
+  try {
+    const { match, nearIndex, opponent } = step.appearance
+    if (binding.matchId !== match.id || binding.nearIndex !== nearIndex ||
+        binding.fixture.opponent !== opponent.name || career.active !== binding.fixture) {
+      throw new Error('Career fixture mismatch')
+    }
+    signal?.throwIfAborted()
+    signal?.addEventListener('abort', release, { once: true })
+    return await launch(root, actions, entry, () => {
+      try { binding.onRecorded() } finally { release() }
+    }, signal, release)
+  } catch (error) {
+    release()
+    throw error
+  }
 }
 
 function launch(

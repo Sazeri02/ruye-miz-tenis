@@ -297,7 +297,7 @@ try {
   if (process.argv.includes('--career')) {
     const careerLaunch = await page.evaluate(async () => {
       const { careerFor, drawSetup } = await import('/src/career/index.ts')
-      const { Tournament, launchTournament, tournamentModule } = await import('/src/tournament/index.ts')
+      const { Tournament, launchCareerDraw, tournamentModule } = await import('/src/tournament/index.ts')
       const root = document.getElementById('app')
       const career = careerFor(root)
       const invitation = window.session.tour.save()
@@ -306,13 +306,18 @@ try {
       career.train('rest')
       const { event, field, playerId } = drawSetup(career.state, Date.UTC(2027, 3, 1))
       const current = new Tournament(event, field)
-      const binding = career.beginDrawMatch(current)
-      const match = await launchTournament(root, window.menuActions, { current, playerId }, binding.onRecorded)
+      const broken = { ...window.menuActions, restart() { throw Error('Host reset rejected') } }
+      const error = await launchCareerDraw(root, broken, career, { current, playerId }).catch(e => e.message)
+      if (error !== 'Host reset rejected' || career.active || tournamentModule(root).activeMatchId) {
+        throw Error('Career still bound after reset failure')
+      }
+      const stop = new AbortController()
+      const match = await launchCareerDraw(root, window.menuActions, career, { current, playerId }, stop.signal)
       const armed = tournamentModule(root).activeMatchId
-      tournamentModule(root).cancel()
-      career.leaveMatch()
-      return [match.id === binding.matchId, match.id === armed, match.names[0],
-        match.names[1] === binding.fixture.opponent, current.results.length, window.session.tour.save() === invitation]
+      const opponent = career.active.opponent
+      stop.abort()
+      return [!career.active && !tournamentModule(root).activeMatchId, match.id === armed, match.names[0],
+        match.names[1] === opponent, current.results.length, window.session.tour.save() === invitation]
     })
     assert.deepEqual(careerLaunch, [true, true, 'Rin', true, 0, true])
     console.log('Career fixture and invitation isolation passed')
