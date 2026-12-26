@@ -20,7 +20,8 @@ export function motion(engine: Awaited<ReturnType<typeof loadEngine>>, modules: 
   for (const m of modules) m.input?.(serve, start)
   return (shot: string) => {
     const cut = clip.frame(shot === 'approach' ? 0 : shot === 'follow' ? clip.duration - 1e-8 : clip.impactTime)
-    const state = shot === 'serve' ? frames[95].state : cut.state
+    const offset = shot.startsWith('impact:') ? Number(shot.slice(7)) : 0
+    const state = shot === 'serve' ? frames[95].state : offset ? frames[cut.state.tick + offset].state : cut.state
     if (state.tick < cursor) throw Error('Expected chronological review')
     while (cursor < state.tick) {
       const packet = frames[++cursor]

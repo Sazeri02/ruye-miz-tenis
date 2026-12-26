@@ -1,3 +1,4 @@
+import { ballOcclusion } from './impact'
 import { lightGallery } from './gallery'
 import {
   Color, Group, HemisphereLight, LightProbe, NeutralToneMapping, PCFShadowMap, SpotLight, SRGBColorSpace, Vector3,
@@ -27,6 +28,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   const releaseCeiling = hangCeiling(rig, !!wash)
   const releaseGallery = wash ? lightGallery(scene, wash.color.b > wash.color.r ? 2 : 0.25) : undefined
   const contacts = contactShadows(rig)
+  const impact = ballOcclusion(rig)
   const previous = {
     mapping: renderer.toneMapping, exposure: renderer.toneMappingExposure,
     output: renderer.outputColorSpace, shadows: renderer.shadowMap.enabled,
@@ -162,6 +164,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     key.shadow.map?.dispose()
     key.shadow.map = null
     contacts.dispose()
+    impact.dispose()
     releaseCeiling()
     probe?.dispose()
   }
@@ -173,6 +176,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       if (disposed) return
       syncShadows()
       contacts.frame(state)
+      impact.frame(state)
     },
     dispose() {
       if (disposed) return
@@ -184,6 +188,7 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       gallery.dispose()
       releaseGallery?.()
       contacts.dispose()
+      impact.dispose()
       releaseCeiling()
       releaseProbe()
       renderer.toneMapping = previous.mapping
