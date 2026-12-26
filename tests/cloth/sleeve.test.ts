@@ -52,3 +52,20 @@ it('keeps a relaxed sleeve free of waist and torso creases when the player leans
   expect(Math.max(left, right)).toBeLessThan(1e-6)
   rig.garment.dispose()
 })
+
+it('compresses only the lifted arm and cancels root heading and translation', () => {
+  const rig = pose()
+  rig.right.rotation.x = -1
+  const baseline = rig.read()
+  expect(baseline.right).toBeGreaterThan(0.002)
+  expect(baseline.right).toBeLessThan(0.006)
+  expect(Math.max(baseline.torso, baseline.left)).toBeLessThan(1e-6)
+  rig.hips.rotation.y = 2
+  rig.hips.position.set(0.3, 0, -1)
+  expect(rig.read().right).toBeCloseTo(baseline.right,6)
+  rig.right.rotation.x = 0
+  rig.left.rotation.z = 0.7
+  expect(rig.read().left).toBeGreaterThan(0.002)
+  expect(rig.read().right).toBeLessThan(1e-6)
+  rig.garment.dispose()
+})

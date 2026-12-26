@@ -396,3 +396,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     or collapsed. All 9,120 outer neckline samples cleared the neck by
     8.82–24.09 mm along rays from the neck centre. This excludes the
     inward return. Next, shape creases on the compressed side of each arm.
+
+33. Added a shoulder-relative compression field using the upper-arm
+    transform in chest coordinates. The settled 1 rad forward lift now
+    forms a 4.71 mm peak on the active sleeve and the lateral 0.82 rad
+    raise reaches 4.12 mm. Neither leaked to the opposite sleeve.
+    Build and 38 tests passed. Front, side and rear WebGL replay views
+    showed subtle folds and unchanged collar clearance, but 10 of 483,360
+    triangle comparisons reversed. This intermediate version fails the
+    orientation gate. Next, identify the affected blend and constrain it.

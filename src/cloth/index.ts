@@ -41,7 +41,9 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   geometry.boundingSphere!.radius += pad
   mesh.geometry = geometry
   const drive = motion(mesh, fabric.rest, fabric.particle)
-  if (drive.bend.lengthSq()) fabric.publish(drive.bend)
+  if (drive.bend.lengthSq() || drive.arms.left.lengthSq() || drive.arms.right.lengthSq()) {
+    fabric.publish(drive.bend, drive.arms)
+  }
   const lastPosition = mesh.getWorldPosition(new Vector3())
   const position = new Vector3()
   const average = new Float32Array(fabric.rest.length)
@@ -62,6 +64,14 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
   let disposed = false
   let quiet = 1
   const lastBend = drive.bend.clone()
+  const lastLeft = drive.arms.left.clone(), lastRight = drive.arms.right.clone()
+  function settle() {
+    lastBend.copy(drive.bend)
+    lastLeft.copy(drive.arms.left)
+    lastRight.copy(drive.arms.right)
+    average.fill(0)
+    fabric.reset(drive.bend, drive.arms)
+  }
 
   function reset() {
     if (disposed) return
@@ -69,9 +79,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
     drive.reset()
     interval = remainder = 0
     quiet = 1
-    lastBend.copy(drive.bend)
-    average.fill(0)
-    fabric.reset(drive.bend)
+    settle()
   }
 
   function update(dt: number, quality: Quality = 'full') {
@@ -90,10 +98,10 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
     const wasAsleep = quiet >= 1
     quiet = moving ? 0 : quiet + dt
     if (quiet >= 1) {
-      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10) {
-        lastBend.copy(drive.bend)
-        fabric.reset(drive.bend)
-        average.fill(0)
+      if (!wasAsleep || lastBend.distanceToSquared(drive.bend) > 1e-10 ||
+          lastLeft.distanceToSquared(drive.arms.left) > 1e-10 ||
+          lastRight.distanceToSquared(drive.arms.right) > 1e-10) {
+        settle()
       }
       // A sleeping garment still shares the simulation phase, so an
       // impulse on the next display frame lands in the correct tick.
@@ -124,7 +132,7 @@ function bind(mesh: Mesh, kind: Garment, cache?: SectionCache) {
       }
       available -= slice
     }
-    if (steps) fabric.publish(drive.bend)
+    if (steps) fabric.publish(drive.bend, drive.arms)
   }
 
   function dispose() {

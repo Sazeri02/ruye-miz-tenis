@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from
 import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
-import { sleeves } from './sleeve'
+import { sleeves, type Arms } from './sleeve'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
@@ -127,7 +127,8 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     // Rigidly parented shorts still need a free lower edge.
     if (!hasLegPanel) support.fill(1)
   }
-  const panel = kind === 'jersey' ? sleeves(wearer, particle, count) : undefined
+  const sleeve = kind === 'jersey' ? sleeves(wearer, particle, rest) : undefined
+  const panel = sleeve?.panel
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
@@ -154,7 +155,12 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const ridge = gather * (0.73 + 0.27*gather)
     const waist = Math.exp(-((t-0.79)**2)/0.027)
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
-    if (kind === 'jersey' && !panel?.[j] && t > 0.35 && t < 0.92) {
+    if (sleeve?.panel[j]) {
+      const u = sleeve.lengthwise(j)
+      const taper = relief[j] * smooth((u-0.18)*5) * smooth((0.9-u)*5)
+      const oblique = Math.sin(15*u + 2.7*normals[i+2] + 1.6*normals[i]*sleeve.panel[j])
+      crease[j] = taper * 0.003 * (0.5 + 0.5*oblique)**2
+    } else if (kind === 'jersey' && t > 0.35 && t < 0.92) {
       const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
       // Store diagonal fold shapes once. Opposing lines tighten or relax
       // according to the direction of torso twist in the current pose.
@@ -185,17 +191,19 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
-  function publish(bend?: Vector3) {
+  function publish(bend?: Vector3, arms?: Arms) {
     let surface = x
-    if (bend && bend.lengthSq() > 1e-8) {
+    if (bend && (bend.lengthSq() > 1e-8 || (arms && (arms.left.lengthSq() > 1e-8 || arms.right.lengthSq() > 1e-8)))) {
       surface = contour
       for (let j = 0; j < count; j++) {
         const i = j*3
         const nx = normals[i], ny = normals[i+1], nz = normals[i+2]
         const dx = x[i]-fit[i], dy = x[i+1]-fit[i+1], dz = x[i+2]-fit[i+2]
         const radial = dx*nx + dy*ny + dz*nz
-        const compression = Math.max(0, nx*bend.x + nz*bend.z)
-        const fold = 2*compression*crease[j] + bend.y*shear[j]
+        const side = panel?.[j]
+        const load = side && arms ? (side > 0 ? arms.left : arms.right) : bend
+        const compression = Math.max(0, nx*load.x + nz*load.z)
+        const fold = 2*compression*crease[j] + load.y*shear[j]
         const maxNormal = Math.sqrt(Math.max(0,
           spec.travel**2 - (dx*dx + dy*dy + dz*dz) + radial*radial))
         const depth = Math.max(-clearance[j]-radial, -maxNormal-radial,
@@ -235,11 +243,11 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     rendered.needsUpdate = shading.needsUpdate = true
   }
   let previousStep = STEP
-  function reset(bend?: Vector3) {
+  function reset(bend?: Vector3, arms?: Arms) {
     previousStep = STEP
     previous.set(fit)
     x.set(fit)
-    publish(bend)
+    publish(bend, arms)
   }
   reset()
 

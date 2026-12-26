@@ -86,9 +86,26 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
     return trackers.get(index)?.pose
   }
   const hips = joint('hips'), chest = joint('chest')
+  const left = joint('leftupperarm'), right = joint('rightupperarm')
+  const arms = { left: new Vector3(), right: new Vector3() }
   const relative = new Matrix4()
+  const chestInverse = new Matrix4()
+  function armFold(arm: Matrix4 | undefined, output: Vector3) {
+    if (!arm) return
+    relative.multiplyMatrices(chestInverse, arm)
+    // Image of each radial arm direction projected up the chest.
+    // Positive projection shortens that side of the sleeve cap.
+    const e = relative.elements
+    output.set(e[1], 0, e[9])
+  }
   function measureBend() {
-    if (!hips || !chest) return
+    if (!chest) return
+    if (left || right) {
+      chestInverse.copy(chest).invert()
+      armFold(left, arms.left)
+      armFold(right, arms.right)
+    }
+    if (!hips) return
     relative.copy(hips).invert().multiply(chest)
     const e = relative.elements
     bend.set(e[4], e[2], e[6])
@@ -114,5 +131,5 @@ export function motion(mesh: Mesh, rest: Float32Array, particle: Uint32Array) {
     for (const driver of trackers.values()) driver.reset()
     measureBend()
   }
-  return { advance, reset, accelerations, bend }
+  return { advance, reset, accelerations, bend, arms }
 }
