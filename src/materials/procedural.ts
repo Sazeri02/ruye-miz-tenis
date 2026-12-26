@@ -35,7 +35,7 @@ function field(u: number, v: number, width: number, height: number, seed: number
 }
 
 function texture(name: string, pixels: Uint8Array, size: number, repeat: readonly [number, number]) {
-  const map = new DataTexture(pixels, size, size);
+  const map = new DataTexture(pixels, pixels.length / (4 * size), size);
   map.name = name;
   map.wrapS = map.wrapT = RepeatWrapping;
   map.repeat.set(...repeat);
@@ -54,22 +54,37 @@ function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number
   const x = Math.sin(longitude) * Math.cos(latitude), y = Math.sin(latitude);
   const r = Math.hypot(x, y);
   const a = Math.atan2(y, x) / tau;
-  const fiber = field(a + 0.008 * Math.sin(r * 24), r, 73, 5, seed);
-  const iris = Math.cos(longitude) > 0 ? 1 - ramp(0.462, 0.49, r) : 0;
-  const detail = (0.64 + 0.55 * fiber) * ramp(0.16, 0.185, r) * (1 - 0.7 * ramp(0.39, 0.46, r));
-  const blush = ramp(0.52, 0.92, Math.abs(x));
-  out[i] = byte(mix(228, 16 + 87 * detail, iris));
-  out[i + 1] = byte(mix(218 - 20 * blush, 13 + 60 * detail, iris));
-  out[i + 2] = byte(mix(206 - 18 * blush, 12 + 34 * detail, iris));
+  const iris = Math.cos(longitude) > 0 ? 1 - ramp(0.455, 0.49, r) : 0;
+  const blush = ramp(0.5, 0.92, Math.abs(x));
+  const blood = field(u, v, 20, 10, seed + 9);
+  const veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
+  let red = 228, green = 218 - 18 * blush - 20 * veins, blue = 206 - 15 * blush - 17 * veins;
+  if (iris > 0) {
+    const twist = 0.008 * Math.sin(24 * r);
+    const spoke = field(a + twist, r, 86, 4, seed);
+    const crypt = field(a, r, 27, 10, seed + 3);
+    const pupilEdge = ramp(0.154, 0.18, r);
+    const collarette = 1 - ramp(0.01, 0.055, Math.abs(r - 0.21 - 0.055 * crypt));
+    const limbus = 1 - 0.76 * ramp(0.385, 0.457, r);
+    const detail = (0.44 + 0.52 * spoke + 0.35 * crypt) * pupilEdge * limbus;
+    red = mix(red, 15 + (98 + 19 * collarette) * detail, iris);
+    green = mix(green, 13 + (70 + 8 * collarette) * detail, iris);
+    blue = mix(blue, 12 + 42 * detail, iris);
+  }
+  out[i] = byte(red);
+  out[i + 1] = byte(green);
+  out[i + 2] = byte(blue);
 }
 
 export function bakeSurface(kind: Surface, size: number, seed: number, repeat: readonly [number, number]) {
-  const color = new Uint8Array(size * size * 4);
+  // Equirectangular eye UVs cover twice as much longitude as latitude.
+  const width = kind === 'eye' ? size * 2 : size;
+  const color = new Uint8Array(width * size * 4);
   const relief = kind === 'eye' ? null : new Uint8Array(color.length);
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size;
-    for (let x = 0; x < size; x++) {
-      const u = (x + 0.5) / size, i = (y * size + x) * 4;
+    for (let x = 0; x < width; x++) {
+      const u = (x + 0.5) / width, i = (y * width + x) * 4;
       color[i + 3] = 255;
       if (!relief) {
         paintEye(color, i, u, v, seed);

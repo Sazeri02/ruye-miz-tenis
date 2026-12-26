@@ -20,3 +20,7 @@ const backhand = library.get('rubber', 0x181719)
 The shared baseline had no surface library. Added the ten recipes, scene registration, seeded lazy maps, a WebGL fixture and tests. Seven Vitest checks and the production build passed. Chromium with SwiftShader displayed the root toolchain check (Three r180, 240 Hz). The root did not yet load department modules. In the fixture all ten centre samples differed from the background at each tier, with ten draws and 1 / 17 / 17 uploaded textures. Base-level CPU texture bytes were 16,384 / 278,528 / 1,114,112. No shader errors. This is a functional check, not a hardware performance measurement.
 
 The magnified iris showed stair steps and the droplet appeared milky. Next, refine optical detail in close shots and validate under moving lights.
+
+## Iteration 2 · spherical eye
+
+On 1483e6f the 128² eye map looked stair-stepped at 190 screen pixels. Changed the spherical lookup to equal angular sampling, with a 512 × 256 high map, a softer limbal transition, iris crypts, a collarette and peripheral vessels. The same close-up now shows a smooth circular outline, fine radial fibers and a distinct pupil. Added a test for two or more transition texels and iris variation. Eight tests, build, root smoke check and 30/30 WebGL centre samples passed. Current base texture totals are 32,768 / 393,216 / 1,572,864 bytes. Next, correct overly opaque sweat and inspect specular response at grazing angles.

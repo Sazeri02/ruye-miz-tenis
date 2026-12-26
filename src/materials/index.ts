@@ -1,3 +1,5 @@
+import type { StudioContext, StudioModule } from '../contracts';
+import type { Scene } from 'three';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation } from 'three';
 import { bakeSurface, type Surface } from './procedural';
 
@@ -90,7 +92,9 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     } else if (quality !== 'low' || kind === 'eye') {
       let maps = textures.get(kind);
       if (!maps) {
-        const size = quality === 'high' ? 128 : 64;
+        const size = kind === 'eye'
+          ? { low: 64, medium: 128, high: 256 }[quality]
+          : quality === 'high' ? 128 : 64;
         maps = bakeSurface(kind, size, seed, recipe.repeat);
         textures.set(kind, maps);
       }
@@ -122,8 +126,6 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
 
-import type { Scene } from 'three';
-import type { StudioContext, StudioModule } from '../contracts';
 
 const byScene = new WeakMap<Scene, MaterialLibrary>();
 

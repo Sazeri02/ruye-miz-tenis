@@ -27,7 +27,7 @@ describe('surface library', () => {
       }
     }
     const bytes = [...maps].reduce((n, map) => n + map.image.data.byteLength, 0);
-    expect(bytes).toBe({ low: 16384, medium: 278528, high: 1114112 }[quality]);
+    expect(bytes).toBe({ low: 32768, medium: 393216, high: 1572864 }[quality]);
     expect(library.get('hair') instanceof MeshPhysicalMaterial).toBe(quality === 'high');
     library.dispose();
   });
@@ -68,6 +68,17 @@ describe('surface library', () => {
     expect(equator(0.3)).toBeGreaterThan(50);
     expect(equator(0.75)).toBeGreaterThan(200);
     library.dispose();
+  });
+
+  it('keeps a soft limbal edge and equal angular sampling in close shots', () => {
+    const lib = createMaterialLibrary({ quality: 'high' });
+    const { data, width, height } = (lib.get('eye').map as DataTexture).image;
+    expect(width).toBe(height * 2);
+    const red = Array.from({ length: 55 }, (_, k) =>
+      data[4 * (width * (height / 2) + width / 4 + k)]);
+    expect(red.filter((value, i) => i > 35 && value > 50 && value < 210).length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...red.slice(16, 32)) - Math.min(...red.slice(16, 32))).toBeGreaterThan(18);
+    lib.dispose();
   });
 
   it('isolates resources by scene and survives remounting', () => {
