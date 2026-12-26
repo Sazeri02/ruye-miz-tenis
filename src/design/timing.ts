@@ -10,7 +10,7 @@ interface Contact {
 }
 
 interface Sample {
-  ms: number
+  ticks: number
   x: number
   depth: number
   speed: number
@@ -44,13 +44,13 @@ export function createTimingReview() {
     if (!reading || ms === null || (result !== 'fault' && result !== 'target')) return
     const key = [onServe, lane(x), spinFamily(reading)].join('/')
     const samples = groups.get(key) ?? []
-    samples.push({ ms, x, depth, speed: reading.speedMps, hit: result === 'target' })
+    samples.push({ ticks: Math.round(ms * HZ / 1000), x, depth, speed: reading.speedMps, hit: result === 'target' })
     groups.set(key, samples)
   }
   function read(): TimingComparison | null {
     for (const samples of groups.values()) {
-      const targets = samples.filter(s => s.hit).map(s => s.ms)
-      const faults = samples.filter(s => !s.hit).map(s => s.ms)
+      const targets = samples.filter(s => s.hit).map(s => s.ticks)
+      const faults = samples.filter(s => !s.hit).map(s => s.ticks)
       if (targets.length < 3 || faults.length < 3 || faults.length * 2 <= totalFaults) continue
       const span = (key: 'speed' | 'x' | 'depth') => {
         const values = samples.map(s => s[key])
@@ -58,11 +58,11 @@ export function createTimingReview() {
       }
       if (span('x') > 0.25 || span('depth') > 0.25 || span('speed') > 0.5) continue
       const delta = median(faults) - median(targets)
-      const minGap = 4 * 1000 / HZ
-      if (Math.abs(delta) < minGap || Math.max(...targets) >= Math.min(...faults) &&
-          Math.max(...faults) >= Math.min(...targets)) continue
+      const overlap = Math.max(...targets) >= Math.min(...faults) &&
+        Math.max(...faults) >= Math.min(...targets)
+      if (Math.abs(delta) < 4 || overlap) continue
       const direction = delta > 0 ? 'later' : 'earlier'
-      const medianGapMs = Math.round(Math.abs(delta))
+      const medianGapMs = Math.round(Math.abs(delta) * 1000 / HZ)
       const side = lane(samples[0].x)
       const cue = `On ${side} feeds, you met the ball ${medianGapMs} ms ${direction} on faults than on target hits.`
       return { lane: side, direction, medianGapMs, targets: targets.length, faults: faults.length, cue }

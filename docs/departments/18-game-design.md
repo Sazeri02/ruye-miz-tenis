@@ -502,3 +502,12 @@ of the 311 overlapping blocks showed a timing cue. In the alternating set
 32 showed later contact on faults, none earlier. Added regression limits
 and retained the observed bounce snapshots. Next, check the four-tick
 boundary in both directions.
+
+## Contact timing 4 · Remove rounding asymmetry
+
+A four-tick lead at a 52-tick baseline gave no cue, while the same delay
+reported 17 ms. Compare in integer simulation ticks. Convert only the
+reported median difference to milliseconds. Checked 94 baseline values,
+both directions and both three- and four-tick gaps. All 376 blocks now
+respect the boundary. Next, measure robustness to contradictory samples
+and verify the cue through the integrated session.
