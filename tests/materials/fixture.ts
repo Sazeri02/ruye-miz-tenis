@@ -8,7 +8,8 @@ import { createModule, materialsFor, surfaces } from '../../src/materials';
 
 const params = new URLSearchParams(location.search);
 const requested = params.get('quality');
-const quality = requested === 'low' || requested === 'medium' ? requested : 'high';
+const quality = requested === 'auto' ? undefined :
+  requested === 'low' || requested === 'medium' ? requested : 'high';
 const canvas = document.querySelector('canvas')!;
 const root = document.querySelector('main')!;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -71,7 +72,7 @@ if (params.get('view') === 'skin') {
 }
 renderer.render(scene, camera);
 document.querySelector('output')!.textContent =
-  quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
+  module.quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';
 
 window.addEventListener('pagehide', () => {
   disposePanel?.();

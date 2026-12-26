@@ -60,3 +60,9 @@ A disposable overlay on architecture f2385f6 passed 22 tests, Emscripten 4.0.10 
 ## Iteration 10 · garment colour fidelity
 
 On 70547f7 a white sheen uniform desaturated dark kit colours on UV-free painted geometry. The new shader modulates sheen with the actual diffuse input after map and vertex colour, retaining a small neutral fiber component. In the same 23 × 17 shoulder region from characters 0645b05, mean RGB moved from (91,132,171) to (35,110,163). Front and side keys retained blue and contrasting trim. The two-colour `?view=fabric&paint=1&key=side` fixture shows the same effect on folded geometry with maps. Eighteen tests, build, root and 30/30 WebGL samples passed. Next, inspect actual scene consumers and tune the mobile tier choice.
+
+## Iteration 11 · mobile selection and application check
+
+On 14b7c38 the automatic tier used only the maximum texture size, selecting the most expensive path on high-resolution touch devices. The module now uses medium on coarse primary pointers and low for a reported texture limit of 2,048 or less. Explicit quality wins. It chooses at initialization so that rotation does not invalidate materials. Chromium touch emulation at 390 px selected medium. A 1080 px mouse viewport selected high. Both rendered ten swatches. Twenty-one tests, build and all 30 fixture samples passed.
+
+In a disposable combined checkout of departments 01–15 plus architecture cd4afab, including core cb1ad35, arena c62c30d, rendering 3ddc47b and lighting 7d70487, 27 tests passed. The Emscripten 4.0.10 release and entry test passed at 960×540 and 390×844, ticks 192 and 464. The near athlete obscured the ball in the ready view. The arena used its own red floor. The host consumes the ball material only. No frame-rate or rally claim. Next, add optional darker court finishes and compare them under a broadside camera.

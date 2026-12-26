@@ -243,3 +243,19 @@ it('tints cloth sheen after texture and vertex paint are applied', async () => {
   shirt.dispose();
   lib.dispose();
 });
+
+it.each([
+  [16384, true, 'medium'], [8192, false, 'high'], [2048, false, 'low'],
+] as const)('chooses quality at mount for %i texture size and coarse pointer %s', (size, coarse, expected) => {
+  const ctx = {
+    scene: new Scene(),
+    renderer: { capabilities: { maxTextureSize: size } },
+    canvas: { ownerDocument: { defaultView: { matchMedia: () => ({ matches: coarse }) } } },
+  } as unknown as StudioContext;
+  const module = createModule(ctx);
+  expect(module.quality).toBe(expected);
+  module.dispose();
+  const explicit = createModule(ctx, { quality: 'high' });
+  expect(explicit.quality).toBe('high');
+  explicit.dispose();
+});

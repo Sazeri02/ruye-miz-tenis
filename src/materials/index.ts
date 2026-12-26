@@ -198,8 +198,12 @@ export function materialsFor(scene: Scene): MaterialLibrary {
 
 export function createModule(ctx: StudioContext, options: MaterialOptions = {}): StudioModule & MaterialLibrary {
   if (byScene.has(ctx.scene)) throw new Error('Materials already initialized for this scene');
-  const quality = ctx.renderer.capabilities.maxTextureSize >= 4096 ? 'high' : 'medium';
-  const library = createMaterialLibrary({ quality, ...options });
+  // Choose once, before any allocations. Orientation changes do not invalidate
+  // materials that the caller has already attached to live meshes.
+  const maxSize = ctx.renderer.capabilities.maxTextureSize;
+  const touch = ctx.canvas?.ownerDocument?.defaultView?.matchMedia?.('(pointer: coarse)').matches;
+  const initialTier = maxSize <= 2048 ? 'low' : touch || maxSize < 4096 ? 'medium' : 'high';
+  const library = createMaterialLibrary({ ...options, quality: options.quality ?? initialTier });
   const module = {
     ...library,
     dispose() {
