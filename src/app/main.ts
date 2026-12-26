@@ -11,7 +11,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<{ createModule?: CreateModule; openTournament?: TournamentFactory }>(
+const factories = import.meta.glob<{ createModule?: CreateModule; openTournament?: TournamentFactory; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -64,8 +64,14 @@ async function boot() {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
           const tournament = factories['../tournament/index.ts']
-          modules.push(installMatchMenu(ctx, actions, install,
-            engine.competition && tournament?.createModule ? tournament.openTournament : undefined))
+          // A single controller owns the slot. Leave it dormant in the career desk.
+          const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
+            && !root.querySelector('dialog.tt-career')
+          if (factories['../ui/index.ts'].handlesTournament) {
+            modules.push(install(ctx, { actions, competition: eligible }))
+          } else {
+            modules.push(installMatchMenu(ctx, actions, install, eligible ? tournament.openTournament : undefined))
+          }
           continue
         }
         const extra =

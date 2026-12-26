@@ -50,19 +50,29 @@ try {
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor()
   }
+  const circuit = button('Tournament')
+  const slot = () => page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1'))?.events)
   async function fixture() {
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     const event = page.locator('.tt-event').filter({ hasText: /Best of 5/i })
     await event.waitFor()
     const names = await page.locator('.tt-name').allTextContents()
     assert.equal(names.length, 2)
-    assert.equal(names[0], 'Player 1')
+    assert.equal(names[0], managed ? 'You' : 'Player 1')
     assert.notEqual(names[1], 'Player 2')
-    return { event: await event.innerText(), names }
+    return { event: await event.getAttribute('title') || await event.innerText(), names }
   }
   await page.goto(server.resolvedUrls.local[0])
   await menu()
-  await button('Start tournament').click()
+  const managed = await circuit.count() === 1
+  if (managed) {
+    assert.equal(await button('Start tournament').count(), 0)
+    await circuit.click()
+    await button('Start circuit').waitFor()
+    assert.equal(await slot(), undefined)
+    await capture('preview')
+  }
+  await button(managed ? 'Start circuit' : 'Start tournament').click()
   const first = await fixture()
   await page.evaluate(() => { window.playFixture = true })
   await page.getByRole('dialog', { name: /wins/ }).waitFor({ timeout: 240000 })
@@ -72,16 +82,25 @@ try {
   assert.equal(await button('Play again').count(), 0)
   assert.match(await page.locator('.tt-kicker').innerText(), /OPAL QUAY/)
   await capture('winner')
-  await button('Finish event').click()
-  await button('Next tournament').waitFor({ timeout: 120000 })
+  assert.equal((await slot())[0].length, 1)
+  if (managed) {
+    await circuit.click()
+    await button('Continue draw').waitFor()
+    assert.deepEqual((await page.locator('.tt-fixture b').allTextContents()).map(Number), games)
+  }
+  await button(managed ? 'Continue draw' : 'Finish event').click()
+  const nextAction = button(managed ? 'Next event' : 'Next tournament')
+  await nextAction.waitFor({ timeout: 120000 })
+  assert.equal((await slot())[0].length, 7)
   await capture('settled')
-  await button('Next tournament').click()
+  await nextAction.click()
   const next = await fixture()
   assert.notEqual(first.event, next.event)
   await capture('next')
   await page.reload()
   await menu()
-  await button('Resume tournament').click()
+  if (managed) await circuit.click()
+  await button(managed ? 'Resume circuit' : 'Resume tournament').click()
   const restored = await fixture()
   assert.deepEqual(restored, next)
   assert.deepEqual(errors, [])
