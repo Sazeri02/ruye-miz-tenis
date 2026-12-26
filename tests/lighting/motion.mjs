@@ -39,6 +39,7 @@ try {
             const low = reference.get(label)
             assert.ok(low, label + ' missing at low quality')
             assert.ok(Math.abs(low.y[0] - y[0]) <= 8, label + ' shadow drift')
+            assert.ok(Math.abs(low.y[1] - y[1]) <= 4, label + ' midtone drift')
             assert.ok(Math.abs(low.p99 - p99) <= (name.startsWith('skin') ? 6 : 14), label + ' highlight drift')
           }
         }

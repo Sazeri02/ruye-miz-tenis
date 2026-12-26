@@ -132,7 +132,14 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     sky.intensity = 1.12
     gallery.sh.copy(baseReturn)
     if (!scene.environment) {
-      gallery.sh.scale(0.45)
+      // The floor lobe also contributes at the horizon. Reduce the
+      // gallery term there so the two returns do not stack on cheeks.
+      const returnLight = new Vector3().fromArray(palette.bounce.toArray())
+      const ground = 0.16
+      const horizontal = 0.45 - 0.72 * ground * returnLight.y / (0.42 * tint.y)
+      gallery.sh.scale(horizontal)
+      // Preserve the small isotropic offset at both poles.
+      c[0].addScaledVector(tint, (0.45 - horizontal) * 0.01 / 0.886227)
       const overhead = (2.64 - sky.intensity) / 4
       c[0].addScaledVector(zenith, overhead * 4 / 3 / 0.886227)
       c[1].addScaledVector(zenith, overhead * 2 / 1.023328)
@@ -140,8 +147,6 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
       c[8].addScaledVector(zenith, -overhead / 2 / 0.429043)
       // On skin facing the floor, replace the indirect light normally
       // returned by the HDR probe. A (1 - y)² lobe leaves paint unchanged.
-      const returnLight = new Vector3().fromArray(palette.bounce.toArray())
-      const ground = 0.14
       c[0].addScaledVector(returnLight, ground * 4 / 3 / 0.886227)
       c[1].addScaledVector(returnLight, -ground * 2 / 1.023328)
       c[6].addScaledVector(returnLight, -ground / 2 / 0.743125)

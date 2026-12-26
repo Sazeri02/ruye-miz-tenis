@@ -196,8 +196,8 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   expect(probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z).toBeCloseTo(1.52, 2)
   const floor = probe.sh.getIrradianceAt(new Vector3(0, -1, 0), new Vector3())
   const bounce = venuePalette(scene).bounce
-  expect(floor.x).toBeCloseTo(0.56 * bounce.r, 2)
-  expect(floor.z).toBeCloseTo(0.56 * bounce.b, 2)
+  expect(floor.x).toBeCloseTo(0.64 * bounce.r, 2)
+  expect(floor.z).toBeCloseTo(0.64 * bounce.b, 2)
   rig.dispose!()
 })
 
