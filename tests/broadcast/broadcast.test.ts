@@ -825,7 +825,7 @@ describe('native review cursor', () => {
   })
 })
 
-it.each([[0, 170], [-1.6, 130], [1.6, 100]])('retains a readable phone table at x=%i m', (dx, min) => {
+it.each([[0, 200], [-1.6, 160], [1.6, 110]])('retains a readable phone table at x=%i m', (dx, min) => {
   const subjects = state(1).players
   subjects[0].position = { x: dx, y: 0, z: 1.92 + Math.abs(dx) }
   const camera = new BroadcastRig().frame({
@@ -846,12 +846,15 @@ it('centres a phone service lane and holds the lens through the toss', () => {
   const rig = new BroadcastRig()
   const subjects = state(0).players
   const score = { top: 0.04, bottom: 0.14, right: 0.57 }
+  let first: number | undefined
   for (let i = 0; i <= 24; ++i) {
     const ball = { x: -0.16, y: 1.02 + 0.27 * Math.sin(Math.PI * i / 24), z: 1.54 }
     const camera = rig.frame({ shot: 'wide', subjects, ball, score, dt: 1 / 60 }, 390 / 844)
     const centre = new Vector3(0, 0.76, 0).project(camera)
     expect(Math.abs(centre.x) * 195).toBeLessThan(4)
-    expect(camera.fov).toBeCloseTo(45.62, 2)
+    first ??= camera.fov
+    expect(camera.fov).toBe(first)
+    expect(camera.fov).toBeLessThan(33)
   }
 })
 

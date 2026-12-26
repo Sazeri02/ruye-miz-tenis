@@ -353,3 +353,7 @@ A new one-pixel resize test reproduced a 116.65 pixel net jump. Blend lane dimen
 ## Portrait 4 · Pan onset
 
 At the beginning of the native D+S retreat the net accelerated sharply sideways before the lens opened. Split the extra space between pan and widening as the first step leaves the static service lane. At 60 Hz the largest measured 390×844 step went from 8.15 pixels to 3.72 on the right and stayed at 4.11 on the left. Inspected the browser at 0, 63, 94, 141 and 235. All 82 tests passed. The wide field on the last frame still reduces the table to a small patch of the screen. Next test a longer lens and a higher mount.
+
+## Portrait 5 · Field of view
+
+On the full diagonal retreat the near edge fell to 78.02 pixels and the lens opened at 62.14°/s. Tested a longer throw at the same pitch in portrait. The 390×844 near edge now spans 206.10 pixels at rest and at least 86.11 in the measured run. The native peak fell to 45.20°/s. Inspected the opening and full retreat in Chromium and strengthened the scale assertions. All 82 tests passed. This intermediate mount reveals lighting hardware at the top during the deepest retreat. A ray check also found the waiting hand on the sightline at tick zero. Next lower or offset the camera to clear both.

@@ -179,7 +179,8 @@ export class BroadcastRig {
           // Reduce lateral offset as the display narrows. Otherwise the
           // diagonal depth of the court consumes most of a phone's width.
           const offset = MathUtils.lerp(1.1, 1.75, MathUtils.smoothstep(camera.aspect, 0.48, 1))
-          eye.set(-offset * side, 6.45, 6.18 * side)
+          const distance = MathUtils.lerp(1.36, 1, expansion)
+          eye.set(-offset * side * distance, 0.77 + 5.68 * distance, (0.15 + 6.03 * distance) * side)
         }
         else eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
