@@ -856,3 +856,7 @@ A continuous control probe across seeds 16–31 won 528/714 points at full left 
 ## Difficulty 13 · Footwork and direction
 
 A stationary experiment alone could not separate movement from aim. Add --steps to compare a lateral step to either side on the first tick after the bounce. Verify identical observations across the 3,840 WASM trials. At delay 25 with full right aim, movement left raised successful returns of left-side feeds from 1/17 to 10/17. Right-side feeds stayed at 1/47. The result is specific to this controlled timing and the current native profile. Desktop and portrait browser checks on the latest runtime still passed. Next compare behavior on the next integrated build.
+
+## Difficulty 14 · Integrated checkpoint 8c8f392
+
+The updated serve turned the fixed tick-399 replay into a fault and changed seed zero to a full-point explanation. Use six fixed timings and delayed releases on seeds zero and three. At 640×360 Chromium now confirmed all four result types and both evidence paths, including 6/39 match points and 2/19 receiving points. On the integrated build 372/384 close serves earned legal replies. The extended 288 native matches gave 40 aligned suggestions and zero equal-pair suggestions over 20,421 points. The 80 held-input matches and equal-duration replay matched exactly, with 70 lower options and no higher. Next verify portrait, the release and the published tree.
