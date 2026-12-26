@@ -854,3 +854,17 @@ it('centres a phone service lane and holds the lens through the toss', () => {
     expect(camera.fov).toBeCloseTo(45.62, 2)
   }
 })
+
+it('avoids a lens jump on a one-pixel resize across square during recovery', () => {
+  const subjects = state(0).players
+  subjects[0].position = { x: 2.1, y: 0, z: 3.9 }
+  const score = { top: 0.04, bottom: 0.22, right: 0.46 }
+  const rig = new BroadcastRig()
+  let last: number | undefined
+  for (let h = 670; h >= 440; h--) {
+    const camera = rig.frame({ shot: 'wide', subjects, score }, 520 / h)
+    const x = new Vector3(0, 0.76, 0).project(camera).x * 260
+    if (last !== undefined) expect(Math.abs(x - last)).toBeLessThan(1.75)
+    last = x
+  }
+})

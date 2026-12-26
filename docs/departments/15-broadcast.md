@@ -345,3 +345,7 @@ At 390×844 the near table edge measured 130.44 pixels despite substantial unuse
 ## Portrait 2 · Service balance
 
 A single full-height court box shifted the centre of the net to x=161 on a 390 pixel phone. Replaced it on portrait displays with a centred service lane and separate moving player limits. The centre is now at x=192, the near edge spans 200.40 pixels and the lens held through a 25-sample toss. Verified 0, 47, 94 and 188 in the browser. The ball separates from the shoulder on the toss, with a natural obstruction at the stroke itself. All 80 tests passed. In an additional native retreat sweep a 0.999→1 aspect change moved the net by 115 pixels. Next remove the abrupt square-display transition.
+
+## Portrait 3 · Square resize
+
+A new one-pixel resize test reproduced a 116.65 pixel net jump. Blend lane dimensions and pan allowance through the tablet transition. All 231 consecutive heights passed the 1.75 pixel step limit. In the native right retreat the 0.999→1.000 change now moves the net by 0.25 pixels at 390 pixels wide. Browser inspection at 520×521, 520×520 and 520×519 showed a consistent angle during D+S recovery. All 81 tests passed. At 390×844 the net still travels up to 8.15 pixels per 60 Hz sample at the beginning of that retreat. Next smooth the initial pan.

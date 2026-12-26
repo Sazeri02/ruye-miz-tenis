@@ -96,7 +96,8 @@ export class BroadcastRig {
       ? cue.score : undefined
     this.crop = !!score
     this.left = this.right = 0
-    this.lateral = this.crop && cue.shot === 'wide' && camera.aspect < 1
+    this.lateral = this.crop && cue.shot === 'wide' && !!cue.subjects && camera.aspect < 1.15
+    const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
     const top = MathUtils.clamp(score && score.bottom < 0.5 ? score.bottom + 0.018 : 0, MathUtils.clamp(safe.top, 0, 0.4), 0.4)
@@ -252,8 +253,10 @@ export class BroadcastRig {
     camera.updateMatrixWorld()
     let tangent = Math.tan(MathUtils.degToRad(fov / 2))
     if (bounds) {
-      for (const point of bounds) {
-        tangent = Math.max(tangent, this.fit(this.scratch.copy(point), safe))
+      for (let i = 0; i < bounds.length; ++i) {
+        this.scratch.copy(bounds[i])
+        if (bounds === lane) this.scratch.lerp(compact[i], expansion)
+        tangent = Math.max(tangent, this.fit(this.scratch, safe))
       }
     } else {
       const face = cue.shot === 'reaction' && cue.head
@@ -315,7 +318,13 @@ export class BroadcastRig {
     // Fit the whole vertical span, allowing the principal point to shift.
     // A symmetric fit wastes space on the side opposite a deep retreat.
     if (this.lateral) {
-      tangent = Math.max(tangent, (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
+      // Taper the permitted pan continuously across a square resize.
+      const room = 0.3 * (1 - expansion)
+      tangent = Math.max(tangent,
+        this.left / (2 * camera.aspect * (0.5 - left + room)),
+        this.right / (2 * camera.aspect * (0.5 - right + room)),
+        (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
+
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
     if ('subjects' in cue && cue.subjects) {
