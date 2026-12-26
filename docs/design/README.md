@@ -566,3 +566,10 @@ input still matches the isolated command, then check every reported receiving
 and point count against the full event sequence. The isolated comparison
 uses a 60 ms block. At 240 Hz the continuous press is about 58 ms, so the
 two trials also differ slightly in hold duration.
+
+Use `--matched` instead of `--pressure` to replay a block charged for
+exactly 14 ticks without preparation frames. Compare it with `--held`
+to isolate preparation. Add `--details` to each run to print the
+per-match results as a JSON array on the last line, in the same order.
+The held version also verifies that every release has the expected
+aim, spin and power within floating point tolerance.

@@ -840,3 +840,7 @@ Eight seeds per pairing produced too few same-level matches to detect a rare sug
 ## Difficulty 9 · Held keyboard input
 
 The old service sweep played isolated command packets with no preparation frames. Add --held to drive one PlayerInput over each match and independently check every receiving and point sample. Both 80-match runs ended in straight-game losses. With continuous 14-tick blocks there were 77 lower options and none higher. Isolated 60 ms blocks gave 72 lower and none higher. Identical serves and complete sample checks passed. Next separate the 1.67 ms duration difference from preparation to identify the cause.
+
+## Difficulty 10 · Separate hold duration
+
+The continuous and replay fixtures differed in hold time and preparation at once. Add a matched-duration command, assert physical release equality and compare every match record. With 14 ticks the two 80-match runs matched byte for byte at 377 wins in 3,017 points. Against the 60 ms replay 57 summaries and seven level prompts differed. One comparison withheld an option at 4/18 while granting it at 5/20. Next assess the discontinuity across 19 and 20 observations without changing the full-match confidence standard.

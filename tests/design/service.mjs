@@ -121,12 +121,15 @@ try {
   // In held mode send preparation, release and idle samples from one
   // controller for the entire match. Keep command replay for comparison.
   const held = process.argv.includes('--held')
-  const pressure = held || process.argv.includes('--pressure')
+  const matched = process.argv.includes('--matched')
+  const pressure = held || matched || process.argv.includes('--pressure')
   if (pressure || process.argv.includes('--matches')) {
+    const holdTicks = 14
+    const holdMs = held || matched ? holdTicks * 1000 / HZ : 60
     const player = new PlayerInput()
     player.button('keyboard', 'KeyU', keyboardLayout.KeyU, true, 0)
-    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, 60)
-    const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
+    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, holdMs)
+    const block = commandFor(player.sample(holdMs), { phase: 'rally', server: 1 })
     assert.ok(block.swing)
     const matches = []
     const evidence = {}
@@ -157,10 +160,15 @@ try {
               press('Space', false)
               for (const key of keys.reverse()) press(key, false)
             }
-            if (tick === next - 14) press('KeyU', true)
+            if (tick === next - holdTicks) press('KeyU', true)
             if (tick === next) press('KeyU', false)
             c = commandFor(input.sample(time), state)
             if (ready) assert.deepEqual(c, delivery)
+            // Subtracting two long-running clock values can lose precision.
+            if (tick === next) {
+              assert.ok(Math.abs(c.power - block.power) < 1e-10)
+              assert.deepEqual({ ...c, power: block.power }, block)
+            }
           }
           const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
           const frame = decode(game.HEAPF64, ptr)
@@ -245,6 +253,7 @@ try {
       }
     }
     console.table(pressure ? evidence : matches)
+    if (process.argv.includes('--details')) console.info(JSON.stringify(matches))
   }
   practice.dispose()
   coach.dispose()
