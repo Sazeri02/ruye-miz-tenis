@@ -537,6 +537,25 @@ describe('tournament venue', () => {
     expect(n.getY(9)).toBeGreaterThan(0.95)
     arena.dispose!()
   })
+  it.each([640, 1280])('varies gallery rest poses within the forearm reach at %i', (width) => {
+    const { batch, arena } = mount(width)
+    const arms = batch('fabric-forearm')
+    const tip = new Vector3(),
+      m = new Matrix4()
+    let left = 0,
+      separated = 0
+    for (let i = 0; i < arms.count; i++) {
+      arms.getMatrixAt(i, m)
+      const reach = tip.setFromMatrixScale(m).y
+      expect(reach).toBeGreaterThan(0.225)
+      expect(reach).toBeLessThan(0.335)
+      tip.set(0, 0.5, 0).applyMatrix4(m)
+      if (i % 2 === 0) left = tip.y
+      else if (Math.abs(left - tip.y) > 0.04) separated++
+    }
+    expect(separated).toBeGreaterThan(arms.count / 8)
+    arena.dispose!()
+  })
   it('seats all compact elbows at their own rotated sleeve centre', () => {
     const { batch, arena } = mount(640)
     const jackets = batch('wardrobe-jacket'),

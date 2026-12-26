@@ -379,19 +379,29 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         )
         for (const s of [-1, 1]) {
           const angle = Math.cos(2 * x + side + row)
+          const elbow = new Vector3(...cuff(s))
+            .multiply(new Vector3(...size))
+            .applyEuler(new Euler(...rotation))
+            .add(new Vector3(...centre))
+          // Some viewers fold their arms or rest one wrist on the other thigh.
+          // Keep both palms together for the spectators that applaud.
+          const folded = !together && actor % 5 === 1
+          const offset = !together && !folded && actor % 3 === 1 && s === (actor % 2 ? -1 : 1)
+          const wrist = together
+            ? new Vector3(x + s * 0.027, shoulder - 0.167 + 0.038 * angle, z + 0.235 + 0.028 * angle)
+            : folded
+              ? new Vector3(x - s * 0.062, shoulder - 0.2 + s * 0.051, z + 0.196 + lean * 0.38)
+              : new Vector3(
+                  x + s * (offset ? -0.018 : 0.097 + 0.047 * angle),
+                  y + (offset ? 0.674 : 0.57) + 0.017 * Math.sin(actor + s),
+                  z + 0.257 + 0.022 * angle,
+                )
+          const reach = wrist.sub(elbow).clampLength(0.226, 0.334).add(elbow)
           const forearm = p.span(
             'fabric',
-            face,
-            new Vector3(...cuff(s))
-              .multiply(new Vector3(...size))
-              .applyEuler(new Euler(...rotation))
-              .add(new Vector3(...centre))
-              .toArray(),
-            [
-              x + s * (together ? 0.027 : 0.097 + 0.047 * angle),
-              together ? shoulder - 0.167 + 0.038 * angle : y + 0.58,
-              z + 0.235 + 0.028 * angle,
-            ],
+            folded ? tee : face,
+            elbow.toArray(),
+            reach.toArray(),
             0.105,
             0.102,
             'forearm',

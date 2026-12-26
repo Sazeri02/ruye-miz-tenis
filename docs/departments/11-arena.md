@@ -415,3 +415,9 @@ Typecheck, 37 arena tests and 12 visible-to-full comparisons passed. Graphite br
 On main 956c56e, the front rows sank into the dark rail in the actual game. Added gentler low-tier falloff for skin and cloth under cool lighting and reduced the glazed rail tint. The palette is constructed once with the same stable seat seed.
 
 At 1280×720 inspected the blue game, the 640×360 game, #seats and #gallery. In x=340–949 and y=55–97, luma standard deviation went from 9.4 to 15.7 with p90 from 31 to 39. The y=320–480 region stayed at 30.4. Typecheck and 37 tests passed. The gallery silhouettes still hold the same arm poses. Next, vary their seated posture.
+
+## Broadcast audience 02 · Seated posture
+
+Every compact spectator held their wrists level. A bind-pose scan found 491 compact arm vectors outside our 225–335 mm design interval, ranging from 145 to 365 mm. Added folded arms, single wrists across the lap and independently offset resting palms. Clamp reach from the transformed cuff, retaining the applause hinges.
+
+Inspected #gallery and the compact game. 234 of 728 paired wrists now differ by more than 40 mm in elevation. Both detail modes measure 226–334 mm and all cuff positions remain attached. Typecheck, 39 tests and six compact comparisons passed. Compact heads still face forward during play. Next, carry neck tracking to the lower compact rows.
