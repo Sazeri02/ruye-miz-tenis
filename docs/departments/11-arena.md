@@ -343,3 +343,69 @@ Checked 728 neck ring heights against their own jackets and every upper brow aga
 The compact point close-up had no moving spectators. Extended point, game and match applause to the gallery. Rotate the complete forearm about its own cuff using the spectator’s event timing. The joined hand needs no second matrix. Rally resumption or a backwards seek cancels a future event.
 
 Inspected #galleryClap against #gallery at the same camera, plus a live keyboard point at 640×360 and return to serve. The two synthetic gallery poses differed at 28,617 pixels. Tests require over 250 moving compact arms at the sample, sub-0.01 mm elbow drift, no writes in a repeated 24 Hz step, bit-exact rewind and replay. Typecheck, 32 tests and six graphite cuts passed. The gallery stayed at 22 calls and 22,665 triangles. Next, run full integrated validation and audit CPU work in the moving camera’s visible instance selection.
+
+## Arena visibility 01 · Cluster rejection
+
+The moving camera tested every instance in each large seating and audience batch. Bound consecutive groups of eight in their original order. If a group is outside the frustum, skip its inner loop. The existing exact sphere test handles all surviving instances, including mixed rows and corners.
+
+The first broadside update went from 8,334 individual sphere checks to 5,404 including whole groups. A static repeat adds none. Inspected compact entry and six graphite reference cuts, each matching the uncropped render within one channel level. Typecheck and 33 tests passed. For three browser runs of 18×200 moving updates, the median of each run’s middle batch means was 88.5 → 88 µs desktop and 56 → 53 µs compact. This is noisy and excludes rendering. The measurable win was fewer tests. Next, remove the 24 cm animation allowance from static parts.
+
+## Arena visibility 02 · Static margins
+
+The same 24 cm safety radius covered chairs, glazing and concrete as well as articulated spectators. The pose writers now register their own moving indices. Fixed instances retain a 0.1 mm float precision margin. Officials keep their previous larger signal allowance. Added six new compact camera comparisons with an active applause shot and separate desktop and compact broadside budgets.
+
+Inspected compact entry and the 640×360 gallery cut fixture. Unchanged graphite unculled work, with broadside falling from 65,612 to 60,275 triangles and end view from 52,254 to 47,318. The compact broadside used 39,470 triangles in 40 calls. Typecheck, 33 tests and twelve full-to-visible comparisons passed within the existing one-level tolerance. Next, derive safe group motion bounds from the actual elbow and neck rotations.
+
+## Arena visibility 03 · Pose bounds
+
+The moving parts all carried the same safety radius, despite very different distances from each elbow and neck. Bound the displacement of each sphere centre by the chord of the complete permitted sweep. Include the clamped tracking box and idle amplitudes at both extremes because a first frame can occur mid-replay.
+
+Inspected the compact app and twelve camera comparisons, including applause and the umpire’s fist. No channel exceeded the one-level tolerance. The graphite broadside dropped from 60,275 to 59,815 triangles, end from 47,318 to 46,422 and compact broadside from 39,470 to 39,406. Typecheck and 33 tests passed. Next, measure matrix uploads of inactive instances interleaved with moving audience members.
+
+## Arena visibility 04 · Matrix uploads
+
+Every gaze tick marked the complete visible prefix of shared batches for upload, including idle spectator hands and the official’s stationary fingers. Test only the potentially moving entries when visibility is unchanged, elide equal matrices and upload the single interval spanning the remaining changes. Preserve an earlier interval if another camera update precedes the actual GL upload. A failing range test exposed interleaved ears and fingers, so the two ear matrices now sit together.
+
+Measured the matrix ranges requested by 120 fixed-camera rally updates and 120 subsequent point updates at four ticks per frame in Chromium. Rally 1,238,784 → 761,088 bytes, point 3,041,984 → 1,861,376. Across both sequences there were 624 requested intervals versus 630. These are Three.js ranges before driver transfer. A gaze-only ear refresh takes 32 floats. Inspected the award close-up and compact game. Typecheck, 34 tests and twelve camera comparisons passed. Next, measure the cost of interleaving stationary and animated arms within the requested interval.
+
+## Arena visibility 05 · Dense motion intervals
+
+Even with range detection, stationary sleeves sat between waving and clapping neighbours. Partition opaque large-batch render indices into contiguous stationary and articulated runs. Preserve order within each run and leave all source pose indices and independent instance colours intact.
+
+Measured the same 120+120 fixed-camera update sequence. Rally 761,088 → 549,120 bytes requested, point 1,861,376 → 801,344. The interval count stayed at 624 and the combined reduction versus the original 4,280,768 bytes was 68.5%. Inspected compact entry. All 12 graphite comparisons matched within one channel level, with unchanged triangle counts, 34 tests and typecheck passing. Next, verify the actual WebGL submission sizes and the no-change pause case.
+
+## Arena visibility 06 · Browser transfer guard
+
+The previous measurements counted requested Three.js ranges. Added a browser fixture that intercepts the isolated context’s bufferSubData calls only after initial allocation and counts only instance matrix arrays. A finally block restores the original function. The test also rejects unnecessary traffic on held frames.
+
+Inspected 640×360 blue and graphite games, both upload probes and the blue camera comparisons. In both presets the API received 192 bytes over two calls on the gaze-only step, 11,136 over three during tracking, 17,984 over six on celebration and zero on both held frames. This measures API submissions, not device bandwidth or hardware GPU time. Typecheck, 34 tests and twelve blue comparisons passed. Next, run both full WebGL sequences against the integrated release and investigate the official’s angular fingers in close-up.
+
+## Point gesture 01 · Hand geometry
+
+In #hands and #knuckles, the palm and fingers were scaled spectator primitives with a visibly faceted silhouette. Built closed, tapered geometry for the official and moved both hands into a shared dynamic batch with bounds covering a raised gesture. Folded the seat pedestal into a triangular rather than rectangular section, saving 1,760 triangles to cover the additional detail.
+
+Inspected #hands, #knuckles and the compact app. Graphite broadside used 59,803 triangles, uncropped 247,183, and one extra colour call (43). The new independent hand buffer increases the celebration upload allowance from six to seven calls, still 17,984 bytes at the measured frame within the same 20 KiB budget. Gaze and held frames are unchanged. Typecheck, 35 tests and six comparisons passed. The fingers still move as one rigid shape. Next, build proximal, middle and tip joints with independent lengths.
+
+## Point gesture 02 · Finger chains
+
+The raised-hand view still had four straight fingers turning at a shared angle. Built three sections per finger in different lengths. Propagate the three hinge transforms along each chain with overlap across the joints. The forearm remains driven by the original shoulder and elbow action.
+
+Inspected #hands, #knuckles and 640×360 entry. The fingers now wrap inside the fist, but the thumb disappears behind them. A new test checks both hands over all 241 ticks of lift and return and requires adjoining centres within 0.01 mm. Typecheck, 36 tests and six comparisons passed. The celebration upload measured 19,008 bytes in seven calls, with zero on pause. Next, bring the thumb across the curled fingers and reframe #hands to include its longer fingertips.
+
+## Point gesture 03 · Thumb opposition
+
+The first curled pose kept a single rigid thumb hidden behind the palm. Split the thumb into two linked sections. The base flexes as the fingers close, then an opposing turn across the index and middle fingers is mirrored on the other hand. Reframed the tabletop view to include every fingertip.
+
+Inspected #hands, #knuckles and the compact game. Extended the joint-centre sweep to both thumbs. Typecheck, 36 tests and six comparisons passed. The applause frame sent 19,136 bytes over seven matrix updates. The resting thumb is close to the console and the heel of the hand looks embedded in the panel. Next, sweep all hand vertices over both scoring gestures and correct the contact clearance.
+
+## Point gesture 04 · Surface clearance
+
+Sweeping all vertices of both hands for 241 ticks per side detected a 1.66 mm desk penetration. The thumb also overlapped the tablet’s lateral footprint by 4.82 mm. Shifted the palms, fingertips and thumbs 7 mm outwards and raised the palm centres 2 mm.
+
+Inspected #hands and the compact game. The full sweep now reports 0.34 mm minimum desk clearance and 2.18 mm lateral clearance to the tablet, without changing the underlying arm lengths. Typecheck, 37 tests and twelve full-to-visible comparisons passed. The joints and fingertips still share an unbroken material. Next, add filtered nail and crease detail at hand scale.
+
+## Point gesture 05 · Nail and crease detail
+
+The fingertip ends read as bare tubes. Added local nail, cuticle and fold shading with filtered edges and a separate nail roughness response across the moving finger pieces. Inspected #hands, #knuckles and the compact game. Nails catch highlights at rest and on the thumb across the fist. The palm is still faceted at macro zoom.
+
+Typecheck, 37 arena tests and 12 visible-to-full comparisons passed. Graphite broadcast used 60,667 of 248,047 triangles in 43 colour calls. The signal uploaded 19,136 bytes in seven matrix writes. Next, inspect updated main lighting and measure the complete entry point.

@@ -28,12 +28,30 @@ try {
   await server.listen()
   const fixture = new URL('tests/arena/', server.resolvedUrls.local[0])
   for (const venue of ['blue', 'graphite']) {
-    for (const shot of ['thread', 'ink', 'stripe', 'apron', 'shadow', 'cuts']) {
+    for (const shot of [
+      'uploads',
+      'thread',
+      'ink',
+      'stripe',
+      'apron',
+      'shadow',
+      'cuts',
+      'galleryCuts',
+    ]) {
       const page = await open(fixture.href + '?venue=' + venue + '#' + shot)
       const data = await page.locator('canvas[data-stats]').evaluate((c) => ({ ...c.dataset }))
       const result = JSON.parse(data[shot])
       console.log(venue, shot, result)
-      if (shot === 'thread') {
+      if (shot === 'uploads') {
+        assert.deepEqual(result.gaze, { calls: 2, bytes: 192 })
+        assert.ok(result.track.calls > 0 && result.track.calls <= 3)
+        assert.ok(result.track.bytes > 0 && result.track.bytes <= 12288)
+        // The articulated official hands occupy one additional small instance batch.
+        assert.ok(result.celebrate.calls > 0 && result.celebrate.calls <= 7)
+        assert.ok(result.celebrate.bytes > 0 && result.celebrate.bytes <= 20480)
+        assert.deepEqual(result.held, { calls: 0, bytes: 0 })
+        assert.deepEqual(result.paused, { calls: 0, bytes: 0 })
+      } else if (shot === 'thread') {
         assert.deepEqual(result, [
           [1, 1120],
           [0, 0],
@@ -52,6 +70,10 @@ try {
         assert.equal(result.leaked, 0)
       } else {
         assert.equal(result.length, 6)
+        if (shot === 'galleryCuts') {
+          assert.equal(result[3].shot, 'celebration')
+          assert.ok(result[0].triangles < 42000)
+        } else assert.ok(result[0].triangles < 62000)
         for (const frame of result) {
           assert.equal(frame.changed, 0)
           assert.ok(frame.triangles > 0 && frame.triangles < frame.total)

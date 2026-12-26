@@ -11,10 +11,18 @@ export function compareCuts(
   camera: PerspectiveCamera,
   renderer: WebGLRenderer,
   venue: StudioModule,
+  compact = false,
 ) {
   const gl = renderer.getContext()
   const root = scene.getObjectByName('Arena') as LOD
-  const shots = ['broadcast', 'portrait', 'end', 'audience', 'fist', 'broadcast']
+  const shots = [
+    'broadcast',
+    'portrait',
+    'end',
+    compact ? 'celebration' : 'audience',
+    'fist',
+    'broadcast',
+  ]
   function draw(shot: string, i: number) {
     camera.fov = 34
     camera.updateProjectionMatrix()
@@ -38,6 +46,12 @@ export function compareCuts(
         camera.position.set(-1.2, 1.4, 0.04)
         camera.lookAt(-3.68, 1.3, 0)
         break
+      case 'celebration':
+        venue.event?.(
+          { kind: 'point', side: 1, tick: i * 63 } as import('../../src/contracts').StudioEvent,
+          {} as Snapshot,
+        )
+      // fall through to gallery
       case 'audience':
         camera.position.set(3.1, 1.8, 0)
         camera.lookAt(7, 1.73, 0.35)
@@ -46,7 +60,7 @@ export function compareCuts(
     venue.frame?.(
       {
         score: [5 + i, 8],
-        phase: shot === 'fist' ? 'point' : 'rally',
+        phase: shot === 'fist' || shot === 'celebration' ? 'point' : 'rally',
         tick: 110 + i * 63,
         ball: { position: { x: 0.28, y: 1, z: i % 2 ? -1.2 : 1.2 } },
       } as Snapshot,
@@ -180,4 +194,63 @@ export function printCoverage(scene: Scene, camera: PerspectiveCamera, renderer:
     }
   }
   return { samples, worst }
+}
+
+// Count matrix bytes passed to the WebGL API after initial allocation.
+// Instrument only the isolated fixture context and restore its methods
+// before any following frame, including on a failed render.
+export function matrixUploads(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  renderer: WebGLRenderer,
+  arena: StudioModule,
+) {
+  broadside(camera)
+  renderer.setSize(640, 360, false)
+  function draw(tick: number, phase: 'rally' | 'point') {
+    arena.frame?.(
+      { tick, phase, score: [0, 0], ball: { position: { x: 0.12, y: 1, z: 0.79 } } } as Snapshot,
+      1 / 60,
+      0,
+    )
+    renderer.render(scene, camera)
+  }
+  draw(0, 'rally')
+  const matrices = new Set<unknown>()
+  for (const child of scene.getObjectByName('Arena')!.children)
+    matrices.add((child as import('three').InstancedMesh).instanceMatrix.array)
+  const gl = renderer.getContext()
+  const original = gl.bufferSubData
+  let calls = 0,
+    bytes = 0
+  gl.bufferSubData = new Proxy(original, {
+    apply(fn, ctx, args) {
+      const data = args[2]
+      if (matrices.has(data)) {
+        calls++
+        bytes += (args[4] ?? data.length) * data.BYTES_PER_ELEMENT
+      }
+      return Reflect.apply(fn, ctx, args)
+    },
+  })
+  function sample(tick: number, phase: 'rally' | 'point') {
+    calls = 0
+    bytes = 0
+    draw(tick, phase)
+    return { calls, bytes }
+  }
+  try {
+    const gaze = sample(8, 'rally'),
+      track = sample(10, 'rally'),
+      held = sample(10, 'rally')
+    arena.event?.(
+      { kind: 'point', side: 1, tick: 120 } as import('../../src/contracts').StudioEvent,
+      {} as Snapshot,
+    )
+    const celebrate = sample(324, 'point'),
+      paused = sample(324, 'point')
+    return { gaze, track, held, celebrate, paused }
+  } finally {
+    gl.bufferSubData = original
+  }
 }

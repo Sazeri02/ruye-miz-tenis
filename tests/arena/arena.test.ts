@@ -1,6 +1,7 @@
+import { overlap } from '../../src/arena/digit'
 import { applyInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
-import { PerspectiveCamera, LOD, Line3 } from 'three'
+import { PerspectiveCamera, LOD, Line3, Frustum } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { MeshStandardMaterial, type DataTexture } from 'three'
@@ -231,6 +232,72 @@ describe('tournament venue', () => {
     expect(mic.min.y).toBeGreaterThan(1.36)
     arena.dispose!()
   })
+  it('rounds the wrist and fingertip towards their outward poles', () => {
+    const { arena, batch } = mount()
+    const hand = batch('hand-digit')
+    expect(hand.count).toBe(30)
+    expect(hand.geometry.index!.count / 3).toBe(48)
+    const normals = hand.geometry.attributes.normal
+    expect(normals.getZ(0)).toBeLessThan(-0.99)
+    expect(normals.getZ(normals.count - 1)).toBeGreaterThan(0.99)
+    arena.dispose!()
+  })
+  it('holds the finger joint centres together during lift and return', () => {
+    const { batch, arena } = mount()
+    const hands = batch('hand-digit')
+    const state = { phase: 'point', score: [1, 0] } as Snapshot
+    const m = new Matrix4(),
+      a = new Vector3(),
+      b = new Vector3()
+    let gap = 0
+    for (const side of [0, 1] as const) {
+      arena.event!({ kind: 'point', side, tick: 0 } as StudioEvent, state)
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        for (let j = 0; j < 5; j++) {
+          const first = side * 15 + 1 + 3 * j
+          for (let k = first; k < first + (j === 4 ? 1 : 2); k++) {
+            hands.getMatrixAt(k, m)
+            a.set(0, 0, 0.5 / overlap).applyMatrix4(m)
+            hands.getMatrixAt(k + 1, m)
+            b.set(0, 0, -0.5 / overlap).applyMatrix4(m)
+            gap = Math.max(gap, a.distanceTo(b))
+          }
+        }
+      }
+    }
+    expect(gap).toBeLessThan(0.00001)
+    arena.dispose!()
+  })
+  it('keeps both hands clear of the tablet and prevents desk penetration', () => {
+    const { arena, batch, bounds } = mount()
+    const hands = batch('hand-digit')
+    const pad = bounds('console-frame').max.z
+    const state = { phase: 'point', score: [0, 1] } as Snapshot
+    const m = new Matrix4(),
+      v = new Vector3(),
+      pos = hands.geometry.attributes.position
+    let deskGap = Infinity,
+      tabletGap = Infinity
+    for (const side of [0, 1] as const) {
+      arena.event!({ kind: 'point', side, tick: 0 } as StudioEvent, state)
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        for (let i = 0; i < hands.count; i++) {
+          hands.getMatrixAt(i, m)
+          for (let j = 0; j < pos.count; j++) {
+            v.fromBufferAttribute(pos, j).applyMatrix4(m)
+            deskGap = Math.min(deskGap, v.y - 1.082)
+            tabletGap = Math.min(tabletGap, Math.abs(v.z) - pad)
+          }
+        }
+      }
+    }
+    expect(deskGap).toBeGreaterThanOrEqual(0)
+    expect(deskGap).toBeLessThan(0.001)
+    expect(tabletGap).toBeGreaterThan(0.001)
+    arena.dispose!()
+  })
   it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {
     const { arena, batch, bounds } = mount(640)
     const limbs = batch('fabric-limb')
@@ -389,7 +456,7 @@ describe('tournament venue', () => {
     const { batch } = mount()
     const seats = batch('seat-pans')
     expect(seats.count).toBe(880)
-    expect(seats.geometry.attributes.position.count / 3).toBe(28)
+    expect(seats.geometry.attributes.position.count / 3).toBe(26)
     seats.geometry.computeBoundingBox()
     expect(seats.geometry.boundingBox!.max.y).toBeCloseTo(0.887, 5)
     expect(seats.geometry.boundingBox!.min.y).toBeLessThan(0)
@@ -778,6 +845,48 @@ describe('tournament venue', () => {
     expect(batch('led-ribbon').count).toBe(4)
   })
 
+  it('rejects banks of hidden seats before testing their individual spheres', () => {
+    const { root, arena } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const total = root.children.reduce((sum, mesh) => {
+      const m = mesh as InstancedMesh
+      return sum + (m.count >= 128 && !m.castShadow && m.name !== 'net-threads' ? m.count : 0)
+    }, 0)
+    const tests = vi.spyOn(Frustum.prototype, 'intersectsSphere')
+    try {
+      ;(root as LOD).update(camera)
+      const calls = tests.mock.calls.length
+      expect(calls).toBeLessThan(total * 0.75)
+      ;(root as LOD).update(camera)
+      expect(tests).toHaveBeenCalledTimes(calls)
+    } finally {
+      tests.mockRestore()
+      arena.dispose!()
+    }
+  })
+  it('limits a gaze-only upload to the two visible ears between spectator steps', () => {
+    const { root, arena, batch } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const update = (tick: number) => {
+      arena.frame!({ phase: 'ready', score: [0, 0], tick } as Snapshot, 1 / 60, 0)
+      ;(root as LOD).update(camera)
+    }
+    update(0)
+    const oval = batch('fabric-oval').instanceMatrix
+    oval.clearUpdateRanges()
+    const version = oval.version
+    update(8)
+    expect(oval.version).toBe(version + 1)
+    expect(oval.updateRanges).toHaveLength(1)
+    expect(oval.updateRanges[0]!.count).toBe(32)
+    const end = oval.updateRanges[0]!.start + 32
+    // Simulate an update before a previous range has reached WebGL.
+    update(10)
+    expect(oval.updateRanges[0]!.start + oval.updateRanges[0]!.count).toBeGreaterThanOrEqual(end)
+    arena.dispose!()
+  })
   it('reuses compact draw buffers and repacks after a camera cut and animated frame', () => {
     const { root, arena, batch } = mount()
     const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
