@@ -61,7 +61,7 @@ bool valid(const Snapshot& s) noexcept {
         const auto& p = s.players[i];
         const double norm = dot(p.rotation, p.rotation);
         if (!finite(p.position) || !finite(p.paddle) || !std::isfinite(norm) ||
-            norm < 1e-12 || s.score[i] < 0 || s.games[i] < 0) return false;
+            std::abs(norm - 1) > 1e-5 || s.score[i] < 0 || s.games[i] < 0) return false;
     }
     return true;
 }
@@ -132,10 +132,55 @@ void step(Snapshot& state, const InputCommand& input, Events& events) {
         bridge_replay.record(input, state, bridge_components);
 }
 
+namespace {
+bool valid_input(const InputCommand& input) noexcept {
+    const auto clean = sanitize(input);
+    return input.moveX == clean.moveX && input.moveZ == clean.moveZ &&
+           input.aimX == clean.aimX && input.aimZ == clean.aimZ &&
+           input.power == clean.power && input.spin == clean.spin;
+}
+
+bool consistent(const Checkpoint& cp, bool custom) noexcept {
+    const auto& c = cp.components;
+    for (const auto& input : c.command)
+        if (!valid_input(input)) return false;
+    if (custom) return true;
+#ifdef TT_ENGINE_MOVEMENT
+    for (const auto& motion : c.motion) {
+        if (!finite(motion.velocity) || !finite(motion.acceleration) ||
+            !(motion.balance >= 0 && motion.balance <= 1) ||
+            !(motion.rightLoad >= 0 && motion.rightLoad <= 1) ||
+            !std::isfinite(motion.compression) || motion.splitTicks < 0 ||
+            motion.strokeTicks < 0) return false;
+    }
+#endif
+#ifdef TT_ENGINE_MATCH
+    const auto& s = cp.current;
+    const auto& score = c.rules.score();
+    if (score.points.a != static_cast<unsigned>(s.score[0]) ||
+        score.points.b != static_cast<unsigned>(s.score[1]) ||
+        score.games.a != static_cast<unsigned>(s.games[0]) ||
+        score.games.b != static_cast<unsigned>(s.games[1]) ||
+        s.server != static_cast<int>(score.server) ||
+        c.rules.live() != (s.phase == Phase::rally) ||
+        c.toss.has_value() != (c.rules.phase() == match::Phase::Tossing) ||
+        c.pauseTicks < 0 || c.pauseTicks > Hz * 2 || c.releaseTick > s.tick ||
+        !finite(c.release) || !finite(c.ready.paddle) || !valid_input(c.service))
+        return false;
+    for (const auto& stroke : c.stroke) {
+        if (stroke.age < 0 || stroke.age > 33 || !finite(stroke.target) ||
+            !valid_input(stroke.command)) return false;
+    }
+#endif
+    return true;
+}
+} // namespace
+
 bool Simulation::restore(const Checkpoint& cp) noexcept {
     if (cp.version != StateVersion || cp.features != Features || cp.clock.tick != cp.current.tick ||
         cp.previous.tick != (cp.current.tick ? cp.current.tick - 1 : 0) ||
-        !valid(cp.current) || !valid(cp.previous) || !clock_.restore(cp.clock)) return false;
+        !(systems_ == cp.pipeline) || !valid(cp.current) || !valid(cp.previous) ||
+        !consistent(cp, custom_) || !clock_.restore(cp.clock)) return false;
     components_ = cp.components;
     previous_ = cp.previous;
     current_ = cp.current;

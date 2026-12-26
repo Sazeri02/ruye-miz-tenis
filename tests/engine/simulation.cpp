@@ -102,5 +102,28 @@ int main() {
     invalid = checkpoint;
     invalid.current.players[0].rotation = {0, 0, 0, 0};
     assert(!sim.restore(invalid) && sim.current().tick == 480);
+    // Capturing one system pipeline must not allow restoring it into an
+    // unrelated world that would interpret the same state differently.
+    Simulation unrelated;
+    assert(!unrelated.restore(checkpoint) && unrelated.current().tick == 0);
+    Simulation compatible(0, fixture);
+    assert(compatible.restore(checkpoint) && compatible.current().tick == 240);
+    auto broken = unrelated.save();
+    broken.current.players[0].rotation = {0, 0, 0, 2};
+    assert(!unrelated.restore(broken));
+    broken = unrelated.save();
+    broken.components.command[0].power = NAN;
+    assert(!unrelated.restore(broken));
+    broken = unrelated.save();
+    broken.features ^= 1u;
+    assert(!unrelated.restore(broken));
+#ifdef TT_ENGINE_MATCH
+    broken = unrelated.save();
+    broken.current.score[0] = 5;
+    assert(!unrelated.restore(broken));
+    broken = unrelated.save();
+    broken.components.pauseTicks = -1;
+    assert(!unrelated.restore(broken));
+#endif
     std::puts("simulation: transactional systems, interpolation and 60->120 Hz replay passed");
 }

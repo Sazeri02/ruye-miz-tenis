@@ -7,7 +7,7 @@
 
 namespace tt::engine {
 
-inline constexpr std::uint32_t StateVersion = 2;
+inline constexpr std::uint32_t StateVersion = 3;
 using FrameClock = Clock<Hz, 16>;
 
 InputCommand sanitize(InputCommand input) noexcept;
@@ -27,6 +27,11 @@ struct Systems {
     System pose{};
     System contact{};
     System rules{};
+
+    bool operator==(const Systems& other) const noexcept {
+        return intent == other.intent && pose == other.pose &&
+               contact == other.contact && rules == other.rules;
+    }
 };
 
 bool advance_tick(Snapshot&, const InputCommand&, Events&, Systems = {}) noexcept;
@@ -40,6 +45,8 @@ struct Checkpoint {
     Snapshot previous{}, current{};
     unsigned features{Features};
     Components components{};
+    // Process-local adapter identity only. Never serialize code pointers.
+    Systems pipeline{};
 };
 
 class Simulation {
@@ -58,7 +65,7 @@ public:
 
     [[nodiscard]] const Snapshot& current() const noexcept { return current_; }
     [[nodiscard]] Checkpoint save() const noexcept {
-        return {StateVersion, clock_.state(), previous_, current_, Features, components_};
+        return {StateVersion, clock_.state(), previous_, current_, Features, components_, systems_};
     }
     bool restore(const Checkpoint&) noexcept;
     void pause(bool paused) noexcept { clock_.pause(paused); }

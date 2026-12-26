@@ -171,3 +171,27 @@ GitHub job 160522069709 also exposed an aggregate assignment failure in
 the engine reset. Explicit Snapshot value initialization passed local GCC
 14, Clang 21 and Emscripten 4.0.10 release builds. Check the remote build
 before integration. Next, verify updated peer parity and checkpoint safety.
+
+## Cycle 10 — checkpoint integrity and normal test path
+
+GitHub Actions run 51919411057 passed at 6c8228f. Before this change,
+npm test on the engine branch reported no tests. It now runs the native
+suite when Bash and a C++ compiler are available. The full dual-target
+command remains bash tests/engine/run.sh.
+
+A red regression reproduced restoring a custom pipeline's checkpoint into
+the built-in match pipeline. Local checkpoints now include system identity
+and use state version 3. The external packet stays v1. Reject mismatched
+systems, corrupted commands, invalid quaternion lengths, inconsistent
+scores, toss phase, stroke ages and pause bounds before modifying a world.
+Checkpoints are same-process values only. Do not persist their object bytes.
+
+Integrated against architecture 09a1d75, controls 0dfea3a, ball 239aa0c,
+paddle 8a59597, biomechanics 1201df6, AI b71a4e4 and rules 5fd4213.
+The 2,400-frame native/WASM parity command logged 25 events and three
+points with maximum field delta 0. Replay comparisons and the keyboard
+serve passed. Chromium reached ticks 172/424 and Space produced a point
+at tick 628. Standalone npm test, release and feature checks passed.
+Both targets completed 16 matches, 48 games and 551 points over 355,146
+ticks. Next, verify scoring for a pre-bounce hit beyond the end line and
+measure directional response across the depth axis.

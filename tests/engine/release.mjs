@@ -3,7 +3,7 @@ import init from '../../dist/wasm/studio.mjs'
 
 const game = await init()
 assert.equal(game._tt_hz(), 240)
-assert.equal(game._tt_engine_state_version(), 2)
+assert.equal(game._tt_engine_state_version(), 3)
 const features = game._tt_engine_features()
 if (!game._tt_step) {
   console.log('Seed bridge exposes only Hz. Testing module feature negotiation only.', features)
