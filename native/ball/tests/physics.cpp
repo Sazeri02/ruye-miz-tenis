@@ -1,0 +1,110 @@
+#include "ball/ball.hpp"
+#include <cassert>
+#include <cstdio>
+
+namespace {
+using namespace tt::ball;
+bool close(double a, double b, double epsilon = 1e-9) { return std::abs(a-b) < epsilon; }
+
+void flightTests() {
+    Air vacuum{};
+    vacuum.density = 0;
+    State b{{0,3,0},{-1,3,20},{50,-20,0}};
+    for (int i=0; i<120; ++i) b = flight(b,tt::Dt,vacuum);
+    assert(close(b.position.z,10));
+    assert(close(b.position.y,4.5-gravity/8));
+    assert(close(b.velocity.y,3-gravity/2));
+    assert(close(b.spin.x,50*std::exp(-vacuum.spinDecay/2)));
+    const auto top = flight({{}, {0,0,16}, {400,0,0}},0.01);
+    const auto back = flight({{}, {0,0,16}, {-400,0,0}},0.01);
+    const auto side = flight({{}, {0,0,16}, {0,400,0}},0.01);
+    assert(top.velocity.y < -0.1 && back.velocity.y > 0);
+    assert(side.velocity.x > 0 && side.velocity.z < 16);
+}
+
+void drop() {
+    tt::Snapshot s{};
+    s.ball.position = {0,tableY+radius+0.30,0.6};
+    double peak = 0;
+    int bounces = 0;
+    for (s.tick=1; s.tick<=120; ++s.tick) {
+        tt::Events events{};
+        assert(step(s,events));
+        if (events.count) {
+            const auto& e = events.items[0];
+            assert(e.tick == s.tick && e.kind == tt::Kind::table && e.side == 0);
+            assert(close(e.position.y,tableY+radius,1e-7));
+            ++bounces;
+        }
+        if (bounces) peak = std::max(peak, s.ball.position.y-tableY-radius);
+    }
+    std::printf("30 cm drop, apex %.8f m\n",peak);
+    assert(bounces == 1 && close(peak,0.23,0.00005));
+}
+
+void contacts() {
+    for (double sign : {-1.,1.}) {
+        State b{{0,0.85,sign*0.05},{0,0,-sign*60},{}};
+        tt::Events stream{};
+        stream.count = 1;
+        stream.items[0].kind = tt::Kind::serve;
+        assert(step(b,7,stream));
+        assert(stream.count == 2 && stream.items[0].kind == tt::Kind::serve);
+        assert(stream.items[1].kind == tt::Kind::net && b.velocity.z*sign > 0);
+        assert(b.position.z*sign > radius);
+    }
+    State tableShot{{0,0.88,-0.6},{0,-70,0},{}};
+    auto hits = advance(tableShot);
+    assert(hits.count == 1 && hits.contacts[0].seconds < tt::Dt/2);
+    assert(tableShot.velocity.y > 50 && tableShot.position.y > tableY+radius);
+
+    State around{{netX+0.021,0.85,-0.05},{0,0,40},{}};
+    State clear{{0,netY+0.021,-0.05},{0,0,40},{}};
+    State tape{{0,netY+0.018,-0.05},{0,0,40},{}};
+    assert(advance(around).count == 0 && advance(clear).count == 0);
+    auto clip = advance(tape);
+    assert(clip.count == 1 && clip.contacts[0].kind == Impact::Tape);
+    assert(tape.velocity.y > 0 && tape.velocity.z > 0);
+
+    State rim{{halfWidth+0.01,0.79,-0.6},{0,-5,0},{}};
+    State wide{{halfWidth+0.021,0.79,-0.6},{0,-5,0},{}};
+    assert(advance(rim).count == 1 && rim.velocity.x > 0);
+    assert(advance(wide).count == 0);
+}
+
+void slip() {
+    State top{{0,0.781,0.5},{0,-4,6},{500,0,0}};
+    State back = top;
+    back.spin.x = -500;
+    assert(advance(top).count == 1 && advance(back).count == 1);
+    assert(top.velocity.z > 6 && top.spin.x < 500);
+    assert(back.velocity.z < 6 && back.spin.x > -500);
+}
+
+State rally() {
+    tt::Snapshot s{};
+    s.ball = {{-0.35,1.03,1.6},{2.2,1.1,-13},{-230,40,0}};
+    unsigned bounces = 0;
+    for (s.tick=1; s.tick<=75; ++s.tick) {
+        tt::Events stream{};
+        assert(step(s,stream));
+        for (int i=0; i<stream.count; ++i) {
+            auto& e = stream.items[i];
+            assert(e.kind == tt::Kind::table && e.side == 1);
+            ++bounces;
+        }
+    }
+    assert(bounces == 1);
+    return s.ball;
+}
+}
+
+int main() {
+    flightTests();
+    drop();
+    contacts();
+    slip();
+    const auto a = rally(), b = rally();
+    assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
+    std::printf("Rally endpoint %.9f %.9f %.9f\n",a.position.x,a.position.y,a.position.z);
+}

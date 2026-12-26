@@ -1,0 +1,57 @@
+# Ball dynamics
+
+## Calling from the engine
+
+Include `ball/ball.hpp` using the build's `native` include directory. Call
+`tt::ball::step(snapshot, events)` exactly once per active tick, or split the
+tick around paddle contacts with `tt::ball::step(ball, tick, events, seconds)`
+where 0 < seconds <= tt::Dt. A false return signals invalid duration, too many
+impacts or event overflow. Do not retry on the mutated state. The caller owns
+floor handling, rule decisions and the tick counter.
+
+Table and net events append to the caller's buffer with world-space centre
+at impact, incoming speed, and side of impact (0 for near, 1 for far).
+For prediction or replay use `tt::ball::advance(ball, model, seconds)` on a
+copy. Its result includes sub-tick offsets, surface normals and incoming and
+outgoing velocities. No random, global or mutable clock state is involved.
+
+## Cycle 1 · trajectory, contacts and calibration
+
+The blank baseline had no solver. Implemented RK4 at up to 1/480 s per
+substep, aerodynamic drag, bounded lift and exponential spin decay. The
+finite rectangles include rounded sphere contact at rims and corners.
+A substep distance minimum brackets even a crossing with both endpoints
+clear. After the impulse the remaining time is simulated. Thin-shell
+inertia couples tangential impulse into rotation, capped by Coulomb friction.
+
+Geometry and drop target follow [ITTF Statutes 2026, §§2.1–2.3](https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf#page=39).
+Use a 40 mm diameter, 2.7 g ball over a 2.74 × 1.525 m top at 0.76 m.
+The net rises 0.1525 m and extends that distance outside each sideline.
+Let k = density × area × drag / (2 × mass). For quadratic vertical drag,
+the restitution needed to rebound 0.23 m from a 0.30 m drop satisfies
+e² = expm1(2k × 0.23) / −expm1(−2k × 0.30). Heights measure bottom clearance.
+
+Air density, drag, friction, spin decay, net and tape response are model
+assumptions. Lift uses a smooth saturation with transverse spin. It omits
+the high-speed lift dip reported by [Sakai et al.](https://doi.org/10.1088/1361-6404/aa51ea).
+Spin decay of 0.082/s gives a 4% loss in 0.5 s, consistent with the historical
+[3–5% range](https://www.ittfeducation.com/wp-content/uploads/resources/199208031%20-%20Schiltz%20-%20Reflections.pdf#page=4).
+No footage calibration is claimed.
+
+Run from repository root with assertions enabled.
+
+```sh
+mkdir -p build
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/ball/src/ball.cpp native/ball/tests/physics.cpp -o build/physics
+build/physics
+em++ -std=c++17 -O2 -UNDEBUG -ffp-contract=off -Inative native/ball/src/ball.cpp native/ball/tests/physics.cpp -o build/physics.cjs
+node build/physics.cjs
+```
+
+GCC 14.2 and Emscripten 4.0.23 both yielded 0.22998093 m at sampled apex
+(tolerance 0.00005 m), and the 75-tick rally ended at
+(0.129755347, 0.904435633, −1.582776815) m after one far bounce.
+Analytic vacuum, spin directions, rim, tape, around-net, 60 m/s net and
+70 m/s table cases passed. Native studio and npm run release built on
+103eb86. The app presently displays only startup information. Next, test
+settling and simultaneous contacts and verify gameplay once wired.
