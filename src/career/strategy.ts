@@ -1,6 +1,6 @@
 import { node, button } from './elements'
 import type { Career, Practice, Skill } from './progression'
-import { matchAttributes, rankingPoints } from './progression'
+import { matchAttributes, rankingPoints, trainingCost } from './progression'
 import { rankingForecast, trainingPlans } from './planner'
 
 export function rankPreview(state: Career) {
@@ -54,6 +54,7 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
   const editor = node('div', '', 'session-editor')
   const plans = trainingPlans(state)
   let selected = plans.find(p => p.sessions.every(practice => practice === 'rest'))!
+  let replaced: Practice | undefined
   const steps = Array.from({ length: state.sessions }, (_, i) => {
     const step = node('div', '', 'step')
     const value = node('strong')
@@ -63,8 +64,10 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
       const practice = options[(current + delta + options.length) % options.length]
       const remaining = prefix(i).filter(p => p.sessions[i] === practice)
       // Keep the later choice if legal, otherwise select recovery.
-      selected = remaining.find(p => p.sessions[i + 1] === selected.sessions[i + 1]) ??
+      const previous = selected.sessions[i + 1]
+      selected = remaining.find(p => p.sessions[i + 1] === previous) ??
         remaining.find(p => p.sessions[i + 1] === 'rest')!
+      replaced = selected.sessions[i + 1] === previous ? undefined : previous
       refresh()
     }
     const n = 3 - state.sessions + i
@@ -89,6 +92,7 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
     return plans.find(plan => plan.sessions[0] === second && plan.sessions[1] === first)
   }
   const swap = button('', () => {
+    replaced = undefined
     selected = reversed() ?? selected
     refresh()
   }, 'swap')
@@ -116,6 +120,19 @@ export function sessionEditor(state: Career, finish: (sessions?: readonly Practi
         node('td', String(selected.permanent[skill])), cell)
     }
     report.replaceChildren(node('p', 'Energy  ' + selected.energyPath.join(' → '), 'caption'), table)
+    if (replaced) {
+      const available = selected.energyPath[1]!
+      const cost = trainingCost[replaced]
+      const reason = cost > available ? replaced + ' needs ' + cost + ' energy and only ' + available + ' remains.'
+        : replaced + ' is already in peak form.'
+      report.append(node('p', 'Session 2 switched to rest because ' + reason, 'hint warning'))
+    } else {
+      const forced = steps.filter(step => step.before.disabled)
+      if (forced.length) {
+        const n = steps.indexOf(forced[0]!) + 3 - state.sessions
+        report.append(node('p', 'Only rest is available in session ' + n + '.', 'hint'))
+      }
+    }
     if (selected.fatigue) report.append(node('p', 'Fatigue costs ' + selected.fatigue +
       (selected.fatigue === 1 ? ' point' : ' points') + ' on every skill.', 'hint warning'))
     const form = Object.entries(selected.form).filter(([, penalty]) => penalty > 0)

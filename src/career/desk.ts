@@ -299,7 +299,11 @@ export function mountCareerDesk(root: HTMLElement, career: CareerModule) {
           matchAttributes(state)[practice] + ' → ' + matchAttributes(result)[practice]
         drill.append(node('span', rating))
         drill.append(node('span', String(result.energy), result.energy < 75 ? 'low' : ''))
-      } catch { drill.disabled = true }
+      } catch {
+        drill.disabled = true
+        const low = state.energy < trainingCost[practice]
+        drill.append(node('span', low ? 'Need ' + trainingCost[practice] : 'At peak'), node('span', '—'))
+      }
       section.append(drill)
     }
     section.append(button('Plan sessions', () => { planning = true; render() }, 'plan'))
