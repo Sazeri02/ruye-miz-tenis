@@ -90,3 +90,9 @@ Twenty-four material tests and the Emscripten release succeeded. The same tempor
 ## Iteration 16 · coarse clocks and teardown
 
 A simulated 10 ms clock step with a 0.1 ms requested slice could make preparation return false forever. Preparation now advances at least one group of rows per call. The regression test completes the low-tier eye in at most 20 calls. In the browser, repeated high → medium → low mounts used 17/17/1 textures respectively. After each disposal, the renderer reported zero textures and zero programs. The final high-quality remount retained every swatch and matched the original ten centre samples. Twenty-five tests, Emscripten release and eight browser checks passed. Next, recheck the latest integrated match and diagnose visibility during a real serve.
+
+## Athlete shading 1 · UV-free detail
+
+The character finish adapter in f4901b0 uses UV-free painted skin and eyes, UV-free hair and UV-mapped textile. On 569b6e8 a face close-up had no microstructure. Added high-tier triplanar relief in bind space before skinning. It uses the existing RG8 texture. On a 125 × 38 forehead patch the mean absolute green difference between adjacent pixels changed from 0.24 to 0.93 under front light and from 0.67 to 1.42 under side light. The `?view=portrait` test geometry has no UV attribute and uses one draw and one texture.
+
+Twenty-six material tests, release and eight WebGL checks passed. A disposable 01–15 overlay using architecture 48e0af8, characters f4901b0 and broadcast b449cb1 passed 34 tests, release and entry at 960×540 and 390×844. On the prior 569b6e8 overlay with the same peers, desktop broadside framing had already corrected near-player occlusion. A Space serve showed the ball during toss, return and travel beyond the table. Next, check the new detail's stability under animation.

@@ -79,6 +79,14 @@ if (view === 'court') {
   key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.00035;
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
+} else if (view === 'portrait') {
+  const shape = new SphereGeometry(0.092, 96, 64);
+  shape.deleteAttribute('uv');
+  const paint = module.instantiate('skin', { uv: false });
+  const head = new Mesh(shape, paint);
+  scene.add(head);
+  camera.position.z = 0.62;
+  disposeView = () => paint.dispose();
 } else if (view === 'fabric') {
   disposeView = fabric(scene, camera, module, params.has('paint'));
 } else surfaces.forEach((surface, i) => {

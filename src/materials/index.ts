@@ -1,4 +1,4 @@
-import { applyBeadOptics, applySkinDiffusion, applyFiberSheen } from './optics';
+import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin } from './optics';
 import type { StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
@@ -139,6 +139,11 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
       applyBeadOptics(material);
+    } else if (!uv && kind === 'skin' && quality === 'high') {
+      advance(kind, Infinity);
+      material.bumpMap = textures.get(kind)!.relief;
+      material.bumpScale = recipe.bump;
+      applyProjectedSkin(material);
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.
       if (groomed) material.anisotropyRotation = 0;

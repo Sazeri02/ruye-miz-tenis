@@ -337,3 +337,28 @@ it('makes progress when the host clock advances more than the requested budget',
     lib.dispose();
   }
 });
+
+it('projects relief in bind space only on UV-free high skin', async () => {
+  const { ShaderLib } = await import('three');
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const skin = lib.instantiate('skin', { vertexColors: true, uv: false });
+  expect(skin.bumpMap).toBe(lib.get('skin').bumpMap);
+  expect(skin.customProgramCacheKey()).not.toBe(lib.get('skin').customProgramCacheKey());
+  const shader = {
+    fragmentShader: ShaderLib.physical.fragmentShader,
+    vertexShader: ShaderLib.physical.vertexShader,
+  };
+  skin.onBeforeCompile(shader as Parameters<typeof skin.onBeforeCompile>[0], {} as StudioContext['renderer']);
+  expect(shader.vertexShader).toContain('skinBindPosition = position');
+  expect(shader.vertexShader.indexOf('skinBindPosition = position')).toBeLessThan(
+    shader.vertexShader.indexOf('#include <skinning_vertex>'));
+  expect(shader.fragmentShader).toContain('diffuseWrap');
+  expect(shader.fragmentShader).toContain('axisWeight');
+  skin.dispose();
+  lib.dispose();
+  const medium = createMaterialLibrary({ quality: 'medium' });
+  const fallback = medium.instantiate('skin', { uv: false });
+  expect(fallback.bumpMap).toBeNull();
+  fallback.dispose();
+  medium.dispose();
+});

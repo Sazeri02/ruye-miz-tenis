@@ -55,3 +55,39 @@ export function applyFiberSheen(material: MeshStandardMaterial) {
     `);
   };
 }
+
+// Project the packed relief onto three planes of the bind pose. Coordinates
+// are captured before skinning so surface detail follows the athlete's joints.
+// The triplanar blend avoids the seam and poles of a spherical unwrap.
+export function applyProjectedSkin(material: MeshStandardMaterial) {
+  const diffuse = material.onBeforeCompile;
+  const varying = /* glsl */ `
+    varying vec3 skinBindPosition;
+    varying vec3 skinPlaneWeight;
+  `;
+  material.customProgramCacheKey = () => 'studio.skin.projected.v1';
+  material.onBeforeCompile = (shader, renderer) => {
+    diffuse.call(material, shader, renderer);
+    if (!material.bumpMap) return;
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', /* glsl */ `
+      #include <begin_vertex>
+      skinBindPosition = position * 28.0;
+      vec3 weights = normal * normal;
+      skinPlaneWeight = weights * weights;
+    `);
+    shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `
+        vec3 axisWeight = skinPlaneWeight / max(dot(skinPlaneWeight, vec3(1.0)), 0.0001);
+        vec2 relief = texture2D(bumpMap, skinBindPosition.zy).rg * axisWeight.x
+                    + texture2D(bumpMap, skinBindPosition.xz).rg * axisWeight.y
+                    + texture2D(bumpMap, skinBindPosition.xy).rg * axisWeight.z;
+        float roughnessFactor = roughness * relief.g;
+        float poreHeight = relief.r - 0.5;
+        diffuseColor.rgb *= 1.0 + 0.14 * poreHeight;
+      `)
+      .replace('#include <normal_fragment_maps>', /* glsl */ `
+        vec2 gradient = vec2(dFdx(poreHeight), dFdy(poreHeight));
+        normal = perturbNormalArb(-vViewPosition, normal, bumpScale * gradient, faceDirection);
+      `);
+  };
+}
