@@ -701,3 +701,15 @@ ranges, retaining the raw events but excluding the ambiguous pairs
 from timing. Eleven comparison tests and Ruff passed. All 24 matches
 at 7e3f7e7 now parse with four same-tick pairs. Next, verify integrated
 WASM and presentation for the selected matches.
+
+## Rally diagnosis 01 · Separate gameplay and pilot
+
+Changing both controllers together could not distinguish which side
+shortened rallies. Loaded the AI pilot and gameplay from independent
+release WASM instances. Used the QA assembly tool on 956c56e with the
+opponent delta from 5e761b6. Across 24 matches per assignment, six
+paddle events were reached on 766/1,723 main points, 172/1,808 with
+the new built-in opponent alone, 148/1,406 with the new near pilot
+alone and 23/1,872 with both. The equal-build runs reproduced all
+9,087 and 6,831 native hit ticks and actors respectively. Next, remove
+repeated blades and distinguish net from long and short return errors.
