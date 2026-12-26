@@ -148,7 +148,9 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         // A deep contact does not imply a fast serve. Carry the
         // ball on a compact loop when it arrives gently and take
         // pace off the blade as more speed comes from the bounce.
-        const float absorb = std::clamp((hit.speed - 3.f) * 2.5f, 0.f, 1.f);
+        const float pace = std::clamp((hit.speed - 3.f) * 2.5f, 0.f, 1.f);
+        const float space = std::clamp((hit.ball.z - 1.625f) * 7.f, 0.f, 1.f);
+        const float absorb = pace * space;
         shot = absorb < .5f ? Stroke::loop : Stroke::block;
         output.power = .77f + absorb * (-.55f + .09f * choice);
         output.spin = .69f + .06f * choice + absorb * (-.17f + .06f * choice);

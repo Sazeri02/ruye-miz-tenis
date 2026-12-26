@@ -708,3 +708,13 @@ on 9ee00e63 and 1.50 m/s on 956c56e. Blend the brush and power by
 estimated incoming pace. Both builds returned all 4,032 openings.
 Largest changes fell to 0.62 and 0.64 m/s, respectively. Next, check
 whether the switch in planned depth still creates a sudden pace change.
+
+### Deep receive cycle 3 — use available distance
+
+At a partial positive trim, the paired response speed fell from
+8.14 to 7.52 m/s when power changed from 0.65 to 0.70. Scale pace
+absorption by the amount of retreat beyond the ordinary strike depth.
+The largest adjacent difference across all power groups fell to 0.57
+and 0.52 m/s. Both returned all 4,032 and all 4,032 fixed human swings
+connected in each build. The clean low contact test passed on each
+build. Next, restore tactical variety lost to the continuous blend.
