@@ -95,7 +95,14 @@ export class PlayerRig {
     // Cross-body reaches require the racket shoulder to rotate ahead
     // of the hip. Do not drag both planted feet toward the backhand.
     const wide = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.5))
-    const allowance = Math.max(0.43 * low, 0.38 * wide * wide * (3 - 2 * wide))
+    // In retreat the handle can be far forward as well as low. Hinge
+    // through the hips instead of asking a loaded knee to sink farther.
+    const forward = Math.max(0, Math.min(1, (-this.gripTarget.z - 0.6) / 0.18))
+    const allowance = Math.max(
+      0.43 * low,
+      0.38 * wide * wide * (3 - 2 * wide),
+      0.33 * forward * forward * (3 - 2 * forward),
+    )
     const bend = Math.max(0, Math.min(0.34 + allowance, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
