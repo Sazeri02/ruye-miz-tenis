@@ -1,7 +1,10 @@
 import { it, expect } from 'vitest'
-import { Matrix4, Vector3, type SkinnedMesh } from 'three'
-import { createAthlete } from '../../src/characters'
-import { bindGarment } from '../../src/cloth'
+import { Matrix4, Scene, Vector3, type SkinnedMesh } from 'three'
+import { createAthlete, createModule as characters } from '../../src/characters'
+import { createModule as animation } from '../../src/animation'
+import type { StudioContext } from '../../src/contracts'
+import { inspectionPose } from './start'
+import { bindGarment, createModule } from '../../src/cloth'
 
 it.each([
   ['match','cut'], ['compact','cut'], ['match','240Hz'], ['compact','240Hz'],
@@ -159,4 +162,24 @@ it.each(['match','compact'] as const)('updates the %s blend under a translated j
   expect(normalError(mesh, stride, 20*stride, stride)).toBeLessThan(0.001)
   cloth.dispose()
   actor.dispose()
+})
+
+it.each(['match','compact'] as const)('fits the first retargeted %s pose at zero elapsed time', detail => {
+  const ctx = { scene: new Scene(), canvas: { clientWidth: detail === 'match' ? 820 : 390 } } as StudioContext
+  const motion = animation(ctx)
+  const actors = characters(ctx)
+  const cloth = createModule(ctx)
+  const state = inspectionPose()
+  motion.frame!(state,0,0)
+  actors.frame!(state,0,0)
+  cloth.frame!(state,0,0)
+  const stride = detail === 'match' ? 25 : 17
+  for (const { meshes } of actors.athletes) {
+    const torso = normalError(meshes.jersey,stride,20*stride,stride)
+    const thighs = normalError(meshes.shorts,6*stride,30*stride,stride)
+    expect(Math.max(torso,thighs)).toBeLessThan(0.001)
+  }
+  cloth.dispose!()
+  actors.dispose!()
+  motion.dispose?.()
 })

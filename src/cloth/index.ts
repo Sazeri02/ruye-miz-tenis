@@ -171,7 +171,12 @@ export function createModule(ctx: StudioContext): StudioModule {
     const cache: SectionCache = new Map()
     athletes.clear()
     ctx.scene.traverse(object => {
-      if (object.name === 'athlete-0' || object.name === 'athlete-1') athletes.add(object)
+      if (object.name === 'athlete-0' || object.name === 'athlete-1') {
+        // On first discovery the elapsed time can be zero. Retarget
+        // before visiting the garments so the initial bind sees this pose.
+        object.updateMatrixWorld(true)
+        athletes.add(object)
+      }
       if (!(object instanceof Mesh) || active.has(object)) return
       const tag = object.userData.cloth ?? (object instanceof SkinnedMesh ? object.name : null)
       if (tag !== 'jersey' && tag !== 'shorts' && tag !== 'sleeve') return
@@ -194,10 +199,9 @@ export function createModule(ctx: StudioContext): StudioModule {
       if (rescan <= 0) {
         discover()
         rescan = 0.5
+      } else {
+        for (const root of athletes) if (root.parent) root.updateMatrixWorld(true)
       }
-      // The character adapter retargets in updateMatrixWorld. Run that
-      // callback once per athlete before differencing its joint transforms.
-      for (const root of athletes) if (root.parent) root.updateMatrixWorld(true)
       for (const fabric of active.values()) {
         if (rewind) {
           fabric.reset()

@@ -1,7 +1,8 @@
 import {
   Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, SkinnedMesh, WebGLRenderer,
 } from 'three'
-import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/contracts'
+import type { Side, StudioContext, StudioModule } from '../../src/contracts'
+import { inspectionPose } from './start'
 import { HZ } from '../../src/contracts'
 import { createModule } from '../../src/cloth'
 import { nativeRally } from './native'
@@ -36,14 +37,7 @@ rim.position.set(2, 1, 3)
 scene.background = new Color(0x222833)
 scene.add(key, rim, new HemisphereLight(0xffffff, 0x8390ab, 1.55))
 
-let state: Snapshot = {
-  tick: 0, score: [0,0], games: [0,0], phase: 'rally', server: 0,
-  players: [
-    { position: {x:0,y:0,z:2}, paddle: {x:0.35,y:1.18,z:1.53}, rotation: {x:0,y:1,z:0,w:0} },
-    { position: {x:0,y:0,z:-2}, paddle: {x:-0.35,y:1.18,z:-1.53}, rotation: {x:0,y:0,z:0,w:1} },
-  ],
-  ball: { position: {x:0,y:1,z:0}, velocity: {x:0,y:0,z:0}, spin: {x:0,y:0,z:0} },
-}
+let state = inspectionPose()
 const characters = !args.has('fixture') && peers['../../src/characters/index.ts']
 const close = args.has('knit')
 const materials = characters && close ? peers['../../src/materials/index.ts']?.createModule(ctx) : undefined

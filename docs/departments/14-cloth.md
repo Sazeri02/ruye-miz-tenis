@@ -854,3 +854,14 @@ are required by the waist fit. The probe runs on the test page only.
     tests and build passed. All four native views were byte-identical
     to cycle 72. Next, verify the combined work at the production
     entry and measure the added cost of correcting all three panels.
+
+74. The opening frame of the real animation and character modules
+    reached 3.009 radians match and 2.994 compact before the first
+    nonzero step. Apply the retarget before binding the garment on a
+    discovery frame, including at zero elapsed time. The maximum now
+    stays below 0.001 radians on both kits. In two Chromium opening
+    views the paddle masks part of the waist but all top gaps exceed
+    13 mm. The four native rally views, 81 tests and build passed.
+    The preceding production entry paused at tick 592 and restarted
+    at 144. Next, recheck the opening pose and sustained frame cost
+    on the synchronized branch with the full arena.
