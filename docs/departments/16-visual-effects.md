@@ -173,3 +173,7 @@ In the tight contact camera, a 2 m/s lateral component crossed no brightness thr
 ## Cycle 4 · Mesh and tape
 
 A net approach at 12 m/s with 0.5 mm clearance changed 57 samples on the net side of the ball. Restrict the shutter to the current side using the court dimensions and a rounded exclusion region at the top cord. Inspected approach and departure in the real court's contact camera. Both now change 6 samples on the net side and preserve all 71 on the opposite side, with no darkened core samples. Seventeen tests and TypeScript passed, including a 12–16–20 mm grazing geometry check and clear passes above and beyond the net. Next measure exposure consistency in the sideline shot at different drawing-buffer sizes.
+
+## Cycle 5 · Subpixel stability
+
+At 640×360 and 6 m/s in the sideline camera, moving the ball in 0.9 mm increments made the total absolute change in red values swing from 4 to 99 over sixteen positions. Filter narrow exposures with four rotated subpixel taps, sharing a single lighting evaluation. The range is now 21–39. Reviewed the wide and close camera renders. No bright samples were lost on sideline, wide, approach, contact or follow cuts. The added court sweep uses the production mesh, renderer, arena, lighting, materials and camera. Run `node tests/vfx/browser.mjs --court` after the WASM build. The sweep, both motion preferences, seventeen tests and TypeScript passed. Next check the visible edge of a rim bounce outside the tabletop rectangle.

@@ -81,32 +81,52 @@ export function createExposure() {
       uniform float radius, response;
       uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
-      void main() {
-        vec3 ray = normalize(viewRay);
-        vec3 delta = centre - ray * dot(centre, ray);
-        vec3 sweep = movement - ray * dot(movement, ray);
-        float span = length(sweep);
-        if (span < 0.001 || dot(delta, delta) < radius * radius) discard;
-        float closest = -dot(delta, sweep / span);
-        float height2 = dot(delta, delta) - closest * closest;
-        float halfChord = sqrt(max(radius * radius - height2, 0.));
+      // Return coverage and its weighted midpoint for one eye ray.
+      vec2 shutterAt(vec3 delta, vec3 axis, float span) {
+        float r2 = dot(delta, delta);
+        if (r2 < radius * radius) return vec2(0.);
+        float closest = -dot(delta, axis);
+        float halfChord = sqrt(max(radius * radius - r2 + closest * closest, 0.));
         float start = max(shutter.x * span, closest - halfChord);
         float end = min(shutter.y * span, closest + halfChord);
-        float interval = end - start;
-        if (interval <= 0.) discard;
-        // Resolve the ball's front surface at the midpoint of visible exposure.
-        // The bounding ellipsoid itself can protrude through nearby geometry.
-        float t = (start + end) * 0.5 / span;
-        vec3 offset = delta + sweep * t;
-        float front = dot(centre + movement * t, ray)
-                    - sqrt(max(0., radius * radius - dot(offset, offset)));
-        vec4 clip = projectionMatrix * vec4(ray * front, 1.);
-        gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
+        if (end <= start) return vec2(0.);
         // Integrate a triangular shutter. The centre of the exposure carries
         // more weight and the translucent edge fades gently to zero.
         float nearWeight = 0.5 - min(abs(start), abs(end)) / span;
         float farWeight = 0.5 - max(abs(start), abs(end)) / span;
         float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
+        return vec2(1., (start + end) * 0.5 / span) * coverage;
+      }
+      void main() {
+        vec3 ray = normalize(viewRay);
+        vec3 delta = centre - ray * dot(centre, ray);
+        vec3 sweep = movement - ray * dot(movement, ray);
+        float span = length(sweep);
+        vec3 dx = dFdx(delta);
+        vec3 dy = dFdy(delta);
+        if (span < 0.001 || dot(delta, delta) < radius * radius) discard;
+        vec3 axis = sweep / span;
+        vec2 sampleSum = shutterAt(delta, axis, span);
+        // Analytic edges can be narrower than a pixel at broadcast distance.
+        // Filter the footprint inside the same tiny mesh, with a single light
+        // evaluation and no extra scene pass. Close inserts keep a sharp edge.
+        float filterWidth = smoothstep(0.0035, 0.0065, max(length(dx), length(dy)));
+        if (filterWidth > 0.) {
+          vec3 u = 0.375 * dx + 0.125 * dy;
+          vec3 v = 0.375 * dy - 0.125 * dx;
+          vec2 taps = shutterAt(delta + u, axis, span) + shutterAt(delta - u, axis, span)
+                    + shutterAt(delta + v, axis, span) + shutterAt(delta - v, axis, span);
+          sampleSum = mix(sampleSum, taps * 0.25, filterWidth);
+        }
+        float coverage = sampleSum.x;
+        if (coverage <= 0.) discard;
+        float t = sampleSum.y / coverage;
+        // Resolve actual front-surface depth instead of the bounding mesh.
+        vec3 offset = delta + sweep * t;
+        float front = dot(centre + movement * t, ray)
+                    - sqrt(max(0., radius * radius - dot(offset, offset)));
+        vec4 clip = projectionMatrix * vec4(ray * front, 1.);
+        gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
         vec3 n = normalize(ray * front - centre - movement * t);
         gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage * response);
         #include <tonemapping_fragment>
