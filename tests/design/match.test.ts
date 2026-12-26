@@ -343,3 +343,19 @@ test('a small edge beyond the serve is insufficient and must not bias the next m
   expect(read().suggestedDifficulty).toBeNull()
   expect(read().difficultySample).toEqual({ played: 40, wins: 22, matches: 1 })
 })
+
+test.each([0, 3, 10, 21, 24])('count both depths together even with %d close deliveries', close => {
+  const { send, read } = match()
+  for (let i = 0; i < 24; i++) {
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, i < close ? -0.46 : -1.1)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 14 ? 0 : 1)
+  }
+  send('match', 0)
+  const band = close === 0 ? 'beyond' : close === 24 ? 'close' : 'mixed'
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice).toMatchObject({ server: 0, band, close, unreturnedWins: 24 })
+})

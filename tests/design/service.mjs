@@ -124,16 +124,19 @@ try {
     const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
     assert.ok(block.swing)
     const matches = []
-    for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ']]) {
+    for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ'], ['alternate', null]]) {
       for (const seed of [0, 1, 2, 3]) {
-        const serve = keyboard([depth, trim], 0)
+        const alternate = depth === 'alternate'
+        const serve = keyboard([alternate ? 'ArrowDown' : depth, trim], 0)
+        const longer = keyboard(['ArrowUp', 'KeyQ'], 0)
         let state = decode(game.HEAPF64, game._tt_reset(seed)).state
         coach.configure({})
         let served = 0, serviceWins = 0, localServe = false
         let incoming = false, next = Infinity
         let points = 0, wins = 0
         for (let tick = 1; tick <= 200000; tick++) {
-          const c = state.phase === 'ready' && state.server === 0 ? serve : tick === next ? block : idle
+          const delivery = alternate && served % 2 ? longer : serve
+          const c = state.phase === 'ready' && state.server === 0 ? delivery : tick === next ? block : idle
           const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
           const frame = decode(game.HEAPF64, ptr)
           state = frame.state
@@ -165,7 +168,7 @@ try {
         assert.ok(m.complete)
         assert.deepEqual(m.fullMatch, { played: points, wins })
         if (m.serviceAdvice) assert.equal(m.suggestedDifficulty, null)
-        matches.push({ seed, trim: trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
+        matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
           games: state.games.join('–'), cause: m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }

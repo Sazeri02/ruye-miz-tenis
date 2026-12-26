@@ -75,17 +75,29 @@ export function createOpeningReview() {
 
   function read(winner: Side, played: number, nearWins: number) {
     const row = sides[winner]
-    const band = (['close', 'beyond'] as const).find(name =>
-      row[name].unreturnedWins >= 8 && row[name].unreturnedWins >= row[name].played * 0.8)
+    const bands = {
+      ...row,
+      mixed: {
+        played: row.close.played + row.beyond.played,
+        unreturnedWins: row.close.unreturnedWins + row.beyond.unreturnedWins,
+      },
+    }
+    const band = (['mixed', 'close', 'beyond'] as const).find(name =>
+      (name !== 'mixed' || (row.close.unreturnedWins > 0 && row.beyond.unreturnedWins > 0)) &&
+      bands[name].unreturnedWins >= 8 && bands[name].unreturnedWins >= bands[name].played * 0.8)
     if (!band) return null
-    const { unreturnedWins } = row[band]
+    const { unreturnedWins } = bands[band]
     const wins = winner === 0 ? nearWins : played - nearWins
     // A small lead on the remaining points is weak evidence of a broader
     // advantage. Use the score test against a 50% share on that subset.
     const remaining = played - unreturnedWins
     const lead = 2 * (wins - unreturnedWins) - remaining
     if (remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)) return null
-    const cue = band === 'close'
+    const cue = band === 'mixed'
+      ? winner === 0
+        ? 'You won directly on serves of both lengths. Practise building a rally after the serve.'
+        : 'Read the first bounce and adjust your distance for both short and longer serves.'
+      : band === 'close'
       ? winner === 0
         ? 'Your close serves often went unanswered. Try serving deeper and playing the next ball.'
         : 'Work on close serves. Step in to receive, then recover before the next stroke.'

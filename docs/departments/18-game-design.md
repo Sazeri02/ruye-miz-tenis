@@ -543,3 +543,12 @@ suggested elite on all four. Now check the two landing bands separately
 and tailor the instruction to the winning band. Both directions of the
 longer-serve regression passed. 95 design tests passed. No promotion
 in any of those four matches. Next, test alternating delivery lengths.
+
+## Service and stroke validation 3 · Alternating depths
+
+Three of five mixed-service cases missed some unanswered wins. Assess
+both bands together when the pattern spans the table. All 30 match
+tests passed. Alternating the two commands in WASM won 86/86 service
+points on the same seeds. No elite suggestions. Neutral backspin instead
+lost all 89 service points and gave four club suggestions. Next, count
+where the neutral backspin rallies actually break down.
