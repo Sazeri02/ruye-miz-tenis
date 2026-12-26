@@ -15,7 +15,7 @@ try {
   const { PlayerInput, keyboardLayout, commandFor, defaults } = await server.ssrLoadModule('/src/controls/index.ts')
   const game = await init()
   const api = createModule({ root: {} })
-  function trial(seed, delay, aim) {
+  function trial(seed, delay, aim, step) {
     api.configure({}, 'depth')
     const input = new PlayerInput()
     let state = decode(game.HEAPF64, game._tt_reset(seed)).state
@@ -31,6 +31,7 @@ try {
         key('Space', true)
         key('Space', false)
       }
+      if (step && tick === due - delay + 1) key(step, true)
       if (tick === due - 14) for (const k of chord) key(k, true)
       if (tick === due) for (const k of [...chord].reverse()) key(k, false)
       const c = commandFor(input.sample(ms), state)
@@ -72,13 +73,14 @@ try {
   }
 
   const rows = []
-  for (const delay of [15, 25, 35, 45]) {
-    const feeds = new Map()
+  const feeds = new Map()
+  const steps = process.argv.includes('--steps') ? [null, 'KeyA', 'KeyD'] : [null]
+  for (const step of steps) for (const delay of [15, 25, 35, 45]) {
     for (const aim of [-1, -0.5, 0, 0.5, 1]) {
-      const row = { delay, aim, legal: 0, miss: 0, own: 0, net: 0, wide: 0, long: 0, other: 0, noFeed: 0,
+      const row = { step, delay, aim, legal: 0, miss: 0, own: 0, net: 0, wide: 0, long: 0, other: 0, noFeed: 0,
         fromLeft: 0, fromRight: 0, meanX: 0 }
       for (let seed = 0; seed < 64; seed++) {
-        const { feed, kind, landing } = trial(seed, delay, aim)
+        const { feed, kind, landing } = trial(seed, delay, aim, step)
         if (feeds.has(seed)) assert.deepEqual(feed, feeds.get(seed))
         else feeds.set(seed, feed)
         row[kind]++
@@ -88,13 +90,12 @@ try {
         }
       }
       row.meanX = row.legal ? Math.round(row.meanX * 1000 / row.legal) / 1000 : null
-      if (aim === -1) {
-        const left = Array.from(feeds.values()).filter(f => f && f.position.x < 0).length
-        console.info({ delay, left, right: feeds.size - left - row.noFeed, noFeed: row.noFeed })
-      }
       rows.push(row)
     }
   }
+  const left = Array.from(feeds.values()).filter(f => f && f.position.x < 0).length
+  const right = Array.from(feeds.values()).filter(f => f && f.position.x >= 0).length
+  console.info({ left, right, noFeed: feeds.size - left - right })
   console.table(rows)
   api.dispose()
 } finally {

@@ -852,3 +852,7 @@ A twentieth receive changed the rule even though performance had improved from 4
 ## Difficulty 12 · Stationary block asymmetry
 
 A continuous control probe across seeds 16–31 won 528/714 points at full left and 4/532 at full right. Separate opening feeds, then hold each feed constant across five aims and four release delays. All 1,280 WASM trials checked actual keyboard commands against the configured margin and verified event-based outcomes. Of the 64 unique feeds 47 arrived on the right and 17 on the left. Releasing after 15 ticks gave 46 legal left-aim blocks, all from the right, and none at full right with 54 wide samples. The three other delays yielded 44/2, 39/5 and 5/1 legal left/right pairs. Next distinguish angles from upper-body reach with the same feeds.
+
+## Difficulty 13 · Footwork and direction
+
+A stationary experiment alone could not separate movement from aim. Add --steps to compare a lateral step to either side on the first tick after the bounce. Verify identical observations across the 3,840 WASM trials. At delay 25 with full right aim, movement left raised successful returns of left-side feeds from 1/17 to 10/17. Right-side feeds stayed at 1/47. The result is specific to this controlled timing and the current native profile. Desktop and portrait browser checks on the latest runtime still passed. Next compare behavior on the next integrated build.

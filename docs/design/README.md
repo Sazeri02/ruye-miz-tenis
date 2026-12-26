@@ -592,3 +592,8 @@ are diagnostic estimates and can overlap, with wide counted first. They
 do not affect scoring. A net touch followed by a legal landing remains
 legal. Do not infer handedness or physical controller latency from the
 keyboard results.
+
+Pass `--steps` to compare stationary play with holding A or D starting
+one tick after the near bounce. Match the input through the bounce
+across every timing, aim and movement choice. This is a controlled
+comparison of the available response, not an estimate of human reactions.
