@@ -62,9 +62,14 @@ try {
         const hits = Object.fromEntries(Object.entries(zones).map(([name, zone]) => [
           name, result.kind === 'landed' && insideTarget(zone, result.x, result.z),
         ]))
-        const score = session.read().practice.results[0]
+        const { results, bounceToContactMs } = session.read().practice
+        const score = results[0]
+        const near = trace.find(e => e.kind === 'paddle' && e.side === 0)
+        const bounced = trace.find(e => e.kind === 'table' && e.position.z > 0)
+        const gap = near && bounced ? near.tick - bounced.tick : 0
+        assert.equal(bounceToContactMs, gap > 0 ? gap * 1000 / HZ : null)
         assert.equal(score === 'target', hits.touch)
-        return { bounce, approach, score, hits, trace }
+        return { bounce, approach, score, hits, trace, bounceToContactMs }
       }
       if (state.phase === 'point') break
     }
@@ -143,6 +148,23 @@ try {
     }
     console.info({ adaptive: hand, windows: 301, passed, consecutive })
     assert.ok(consecutive >= 15, 'Selected controls rarely meet the switch criterion')
+  }
+  if (process.argv.includes('--timing')) {
+    const timing = []
+    for (const { goal, key, aim, depth, offset } of comparison.slice(0, 3)) {
+      for (const delay of [0, 2, 4, 6, 8, 12]) {
+        const tests = Array.from({ length: 80 }, (_, i) => receive(i * 2 + 33,
+          { key, aim, depth, offset: offset + delay }))
+        const hits = tests.filter(r => r?.hits[goal])
+        const measured = hits.map(r => r.bounceToContactMs).filter(ms => ms !== null)
+        timing.push({
+          goal, delayMs: Math.round(delay * 1000 / HZ), hits: hits.length,
+          measured: measured.length, earliestMs: measured.length ? Math.round(Math.min(...measured)) : null,
+          latestMs: measured.length ? Math.round(Math.max(...measured)) : null,
+        })
+      }
+    }
+    console.table(timing)
   }
   session.dispose()
 } finally {

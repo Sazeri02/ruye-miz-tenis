@@ -10,6 +10,7 @@ export function createReturnObserver() {
   let feedDepthM = 0
   let feedXM = 0
   let bounceTick = -1
+  let bounceToContactMs: number | null = null
   let earlyCandidate: number | null = null
   let earlyLoss = false
   let reading: ReceiveReading | null = null
@@ -18,8 +19,9 @@ export function createReturnObserver() {
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    const result = { ...outcome, feedDepthM, feedXM, contact, reading }
+    const result = { ...outcome, feedDepthM, feedXM, contact, reading, bounceToContactMs }
     reading = null
+    bounceToContactMs = null
     incomingTick = null
     contact = null
     return result
@@ -34,6 +36,7 @@ export function createReturnObserver() {
       case 'let':
       case 'serve':
         reading = null
+        bounceToContactMs = null
         incomingTick = null
         contact = null
         stage = event.kind === 'serve' && event.side === 1 ? 'incoming' : 'waiting'
@@ -78,6 +81,9 @@ export function createReturnObserver() {
           stage = 'struck'
           // A post-tick snapshot can already include the blade response.
           if (event.tick === bounceTick) reading = null
+          if (Number.isSafeInteger(event.tick) && Number.isSafeInteger(bounceTick) && event.tick > bounceTick) {
+            bounceToContactMs = (event.tick - bounceTick) * 1000 / HZ
+          }
           if (incomingTick !== null && event.tick > incomingTick && Number.isFinite(event.position.y)) {
             contact = {
               exchangeMs: (event.tick - incomingTick) / HZ * 1000,

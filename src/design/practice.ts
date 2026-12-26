@@ -51,6 +51,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   let earlyContacts = 0
   let earlyCue: string | null = null
   let lastReceive: ReceiveReading | null = null
+  let bounceToContactMs: number | null = null
   let lastOpportunity: {
     exchangeMs: number, heightM: number, targetMarginM: number, recommended: Tactic
   } | null = null
@@ -80,6 +81,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
     unanswered = 0
     feedCue = null
     lastReceive = outcome.reading
+    bounceToContactMs = outcome.bounceToContactMs
     const zone = target()
     lastOpportunity = null
     // Touch has a prescribed soft stroke. For the other drills compare options
@@ -140,7 +142,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       needsSwitch, needsRedirect, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue, earlyContacts, earlyCue, unanswered, feedCue,
       receiveSplits: complete ? received.read() : null,
-      lastReceive: lastReceive && { ...lastReceive },
+      bounceToContactMs, lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },
     }
   }

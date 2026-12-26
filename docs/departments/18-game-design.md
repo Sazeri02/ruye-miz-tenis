@@ -469,3 +469,15 @@ two further real keyboard serves produced the expected first and repeat
 feedback and preserved the target. Both WASM replays matched. The isolated
 integration passed 483 tests with one optional native audio check skipped.
 Next, examine robustness of these block outcomes under input timing variation.
+
+## Contact timing 1 · Compare release offsets with physical contacts
+
+A fresh overlay of 0b0176b, a7753ba and 32eb579 plus controls 0aa1013
+and audio 9b0cdc4 passed all 517 tests, including native audio. Added
+bounceToContactMs and a release-delay experiment with the recompiled
+WASM. All 88 design tests and build passed. Across 80 evaluation seeds,
+an extra eight ticks (33.3 ms) changed touch hits from 42 to 3, precision
+from 39 to zero and depth from 50 to 30. The 42 original touch hits
+landed after a measured 217 ms between bounce and blade. Never infer
+a human reaction time from that interval. Next, compare successful and
+faulted returns only for similar feeds.
