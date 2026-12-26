@@ -401,3 +401,18 @@ matches passed. A pilot with four short-service matches won every service
 point. Two of the four still suggested elite on small remaining samples.
 Next, check uncertainty after separating those points and prevent their
 reuse in rematch advice.
+
+## Service review 5 · Check remaining points and subsequent matches
+
+A 12/20 lead outside an unanswered serve pattern still triggered a change.
+Require sufficient evidence from remaining points, then exclude narrowly
+serve-driven results from rematch pooling. The new full WASM benchmark
+compares four seeds, a tap serve and a 60 ms block triggered 35 ticks
+after each incoming bounce. Short aim won all 86 service points and four
+matches 3–0. Neutral aim won 68/154 service points. Stronger difficulty
+prompts after short service fell from two to zero. No score changed.
+All 82 design tests, both builds, 1,728 serve checks, eight full WASM
+matches, 72 native matches and compact Chromium at both sizes passed.
+478 integrated tests passed. The separate optional AUDIO_NATIVE=1 test
+failed on a footstep tick mismatch in tests/audio/native.test.ts.
+Next, recalibrate practice reachability against the new CPU and contacts.

@@ -321,3 +321,23 @@ test('strong results away from the serve still support moving up', () => {
   send('match', 0)
   expect(read().suggestedDifficulty).toBe('elite')
 })
+
+test('a small edge beyond the serve is insufficient and must not bias the next match', () => {
+  const { send, read } = match()
+  for (let i = 0; i < 20; i++) {
+    send('serve', 0)
+    send('table', 0, 0.96)
+    send('table', 1, -0.56)
+    send('point', 0)
+    send('serve', 1)
+    send('point', i < 12 ? 0 : 1)
+  }
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().serviceAdvice?.unreturnedWins).toBe(20)
+  send('serve', 0)
+  for (let i = 0; i < 40; i++) send('point', i < 22 ? 0 : 1)
+  send('match', 0)
+  expect(read().suggestedDifficulty).toBeNull()
+  expect(read().difficultySample).toEqual({ played: 40, wins: 22, matches: 1 })
+})

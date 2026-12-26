@@ -108,6 +108,61 @@ try {
   }
   console.table(rows)
   console.table(observed)
+  if (process.argv.includes('--matches')) {
+    const player = new PlayerInput()
+    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, true, 0)
+    player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, 60)
+    const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
+    assert.ok(block.swing)
+    const matches = []
+    for (const depth of ['ArrowDown', null]) {
+      for (const seed of [0, 1, 2, 3]) {
+        const serve = keyboard([depth], 0)
+        let state = decode(game.HEAPF64, game._tt_reset(seed)).state
+        coach.configure({})
+        let served = 0, serviceWins = 0, localServe = false
+        let incoming = false, next = Infinity
+        let points = 0, wins = 0
+        for (let tick = 1; tick <= 200000; tick++) {
+          const c = state.phase === 'ready' && state.server === 0 ? serve : tick === next ? block : idle
+          const ptr = game._tt_step(c.moveX, c.moveZ, c.aimX, c.aimZ, c.power, c.spin, +c.swing, +c.serve)
+          const frame = decode(game.HEAPF64, ptr)
+          state = frame.state
+          assert.equal(state.tick, tick)
+          for (const event of frame.events) {
+            coach.event(event, state)
+            if (event.kind === 'serve') localServe = event.side === 0
+            if (event.kind === 'paddle') incoming = event.side === 1
+            if (incoming && event.kind === 'table' && event.position.z > 0) {
+              next = tick + 35
+              incoming = false
+            }
+            if (event.kind === 'let' || event.kind === 'point') {
+              next = Infinity
+              incoming = false
+            }
+            if (event.kind === 'point') {
+              points++
+              wins += +(event.side === 0)
+              if (localServe) {
+                served++
+                serviceWins += +(event.side === 0)
+              }
+            }
+          }
+          if (state.phase === 'match') break
+        }
+        const m = coach.read().match
+        assert.ok(m.complete)
+        assert.deepEqual(m.fullMatch, { played: points, wins })
+        if (m.serviceAdvice) assert.equal(m.suggestedDifficulty, null)
+        matches.push({ seed, depth: depth ?? 'neutral', points, wins, served, serviceWins,
+          games: state.games.join('–'), closeWins: m.serviceAdvice?.unreturnedWins ?? 0,
+          nextLevel: m.suggestedDifficulty })
+      }
+    }
+    console.table(matches)
+  }
   coach.dispose()
 } finally {
   await server.close()

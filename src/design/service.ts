@@ -78,10 +78,12 @@ export function createOpeningReview() {
   function read(winner: Side, played: number, nearWins: number) {
     const { close, unreturnedWins } = sides[winner]
     const wins = winner === 0 ? nearWins : played - nearWins
-    // Withhold a level change only when the match winner would have no
-    // point advantage outside these unreturned serves. Keep official totals.
-    if (unreturnedWins < 8 || unreturnedWins < close * 0.8 ||
-        2 * wins - played > unreturnedWins) return null
+    if (unreturnedWins < 8 || unreturnedWins < close * 0.8) return null
+    // A small lead on the remaining points is weak evidence of a broader
+    // advantage. Use the score test against a 50% share on that subset.
+    const remaining = played - unreturnedWins
+    const lead = 2 * (wins - unreturnedWins) - remaining
+    if (remaining >= 20 && lead > 1.96 * Math.sqrt(remaining)) return null
     const cue = winner === 0
       ? 'Your close serves often went unanswered. Try serving deeper and playing the next ball.'
       : 'Work on close serves. Step in to receive, then recover before the next stroke.'

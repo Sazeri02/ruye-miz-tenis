@@ -321,3 +321,38 @@ The follow-up integration with engine a7753ba and AI 32eb579 produced
 criterion gave zero changes. Rematch pooling gave three suggestions, all
 in the expected direction. Treat this as a conservative prompt for large
 mismatches. Adjacent CPU levels can have similar observed point shares.
+
+## Service effectiveness
+
+After integrating the engine, opponent and controls run
+`node tests/design/service.mjs --matches`. Keyboard and simulated standard
+gamepad commands must agree across 108 combinations. The WASM fixture plays
+16 even seeds for each, then four paired full matches using a stationary
+near player. Each match compares short aim with neutral aim. Both use a tap
+serve and a 60 ms block command 35 ticks after a playable near bounce.
+
+Read `match.servicePatterns` for the most recent 32 points. Each side has
+close and beyond bands. The 68 cm line describes the first receiver bounce.
+A short command can land beyond that line. It is not a prediction of a
+second bounce. Require observed service bounces on both halves and discard
+lets. Count a reply only after a receiver contact and return bounce on the
+server's half. All won counts use the near player's perspective.
+
+If eight or more close serves went unanswered and won the point for the match
+winner, and that accounts for at least 80% of their close serves, check the
+remaining points. Require at least 20 remaining points and a lead greater
+than 1.96 times the square root of that count before recommending a level
+change. Otherwise give `serviceAdvice` instead. Break the rematch series
+so later advice cannot reuse the same pattern. Official points and the
+opponent's physical behavior do not change.
+
+In a build combining main 0b0176b, engine a7753ba and AI 32eb579, short aim
+produced 28 CPU replies in 576 openings. None of 416 close landings came
+back. Short aim won all 86 service points across four matches. Neutral aim
+won 68 of 154. These automated openings identify a CPU weakness. The
+advisor avoids interpreting the imbalance as broad player skill. The AI
+and engine still need to address the underlying response.
+
+For browser verification, add `--menu --short-serve` to the Chromium check.
+If software rendering is too slow, `--compact` uses 640×360 for the wide
+viewport while retaining the 390×844 narrow check.

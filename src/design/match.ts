@@ -101,7 +101,9 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
   function forRematch(level: Difficulty) {
     if (!complete || played < minimumSample || repeated) return history
     if (played > maxPooledPoints) return []
-    const suggested = read(level).suggestedDifficulty !== null
+    const review = read(level)
+    if (review.serviceAdvice) return []
+    const suggested = review.suggestedDifficulty !== null
     return [...history, { played, wins: winsTotal, suggested, pointLog }].slice(-2)
   }
 
