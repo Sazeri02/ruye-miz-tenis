@@ -198,3 +198,22 @@ time produced 480 updates (2000 simulated ms). Every batch reached the host's
 comparison advanced 156 ticks in 649.9 ms, maximum 12 per batch, zero missing
 ticks. Real hardware and final host behavior remain unverified.
 Next step is to measure a keyboard-triggered serve through the live WASM app.
+
+## Cycle 10 | keyboard release through the live app
+
+Base 1e86d6f exercised synthetic commands only. Use PERF_SERVE=1 with the browser
+runner on a compatible build starting in an unpaused local service turn. It
+presses and releases Space via Playwright, records trusted keyup timestamps in
+the test page, and correlates the release with a new local serve event. The
+module stores only the last serve event tick, count and callback timestamp.
+Timing ends at the event hook, excluding physical device and display latency.
+
+Build, 21 tests and controls passed on branch. In the cycle 8 integration
+build (26 tests passed), the strict keyboard test exposed a failure. Controls
+9ca3274 received the release after 241.8 ms, beyond the 75 ms deadline. No
+serve event in 12 callbacks. The cycle 7 control plus those same controls
+delivered in 33.1 ms (32.2 queue + 0.9 until event). With controls 4b18032
+and its 250 ms serve-specific buffer, the heavy build passed the same test
+in 164.3 ms (163.4 + 0.9) at tick 689. These are individual measurements,
+not evidence that every release survives sustained overload.
+Next step is to verify presentation tier changes against the renderer adapter.

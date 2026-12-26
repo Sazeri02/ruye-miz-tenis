@@ -51,3 +51,14 @@ test('bounded history survives snapshots and uses nearest rank', () => {
   }
   assert.deepEqual(p.report().gpuMs, {count: 100, mean: 50.5, p50: 50, p95: 95, p99: 99, max: 100});
 });
+
+test('correlates a new local serve without confusing unrelated events or the opponent', () => {
+  const p = new FrameProfiler();
+  const event = { tick: 10, position: { x: 0, y: 1, z: 1.54 }, speed: 2.2 };
+  p.recordEvent({ ...event, kind: 'serve', side: 1 }, 40);
+  p.recordEvent({ ...event, kind: 'paddle', side: 0 }, 41);
+  assert.equal(p.report().localServe, null);
+  p.recordEvent({ ...event, kind: 'serve', side: 0 }, 42);
+  p.recordEvent({ ...event, kind: 'serve', side: 0, tick: 900 }, 1000);
+  assert.deepEqual(p.report().localServe, { count: 2, tick: 900, timestampMs: 1000 });
+});

@@ -1,4 +1,5 @@
 // Run from repository root with playwright-core available to Node.
+import { measureKeyboardServe } from './serve.mjs';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -8,8 +9,9 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
   const requireRally = process.env.REQUIRE_RALLY === '1';
+  const keyboardServe = process.env.PERF_SERVE === '1';
   const adapter = existsSync('src/app/engine.ts');
-  if (requireRally && !adapter) throw Error('Rally check requested without app engine adapter');
+  if ((keyboardServe || requireRally) && !adapter) throw Error('Rally check requested without app engine adapter');
   await server.listen();
   browser = await chromium.launch({
     executablePath: process.env.CHROME ?? process.env.CHROMIUM ?? '/usr/bin/chromium',
@@ -34,6 +36,7 @@ try {
     console.log('Studio', JSON.stringify(game, null, 2));
     assert.ok(game.resources?.bytes > 0);
     assert.equal(game.progress?.observed, game.last - game.first);
+    if (keyboardServe) await measureKeyboardServe(page);
     assert.ok(game.last > game.first && game.steady.count === samples && game.simulation?.count > 0);
   } else {
     console.log('Engine adapter absent on this base. Studio gameplay and replay unverified.');

@@ -1,7 +1,7 @@
 import { meshResources } from './resource';
 import { QualityController, type QualityTier } from './quality';
 export * from './quality';
-import type { StudioContext, StudioModule } from '../contracts';
+import type { StudioContext, StudioModule, StudioEvent } from '../contracts';
 
 /** Presentation-only budgets. Never change simulation step size or skip engine inputs. */
 export const budgets = {
@@ -73,6 +73,9 @@ export class FrameProfiler {
   private readonly triangles: Samples;
   private readonly geometries: Samples;
   private readonly textures: Samples;
+  private serveCount = 0;
+  private serveTick = 0;
+  private serveTimestamp = 0;
   private previous = NaN;
   private readonly quality: QualityController;
   private started = NaN;
@@ -100,6 +103,14 @@ export class FrameProfiler {
 
   /** Elapsed time for all fixed ticks in this frame, including boundary copies. */
   recordSimulation(ms: number) { this.simulation.add(ms); }
+
+  /** Monotonic timestamp of a local serve event. No raw input history is retained. */
+  recordEvent(event: StudioEvent, now = performance.now()) {
+    if (event.kind !== 'serve' || event.side !== 0 || !Number.isFinite(now)) return;
+    this.serveCount++;
+    this.serveTick = event.tick;
+    this.serveTimestamp = now;
+  }
 
   /** GPU completions are asynchronous and have their own sample count. */
   recordGpu(ms: number) { this.gpu.add(ms); }
@@ -150,6 +161,9 @@ export class FrameProfiler {
       series === null ? null : series.p95 <= limit;
     return {
       target: this.target, recommendedTier: this.recommendedTier, budget, intervalMs,
+      localServe: this.serveCount ? {
+        count: this.serveCount, tick: this.serveTick, timestampMs: this.serveTimestamp,
+      } : null,
       fps: intervalMs ? 1000 / intervalMs.mean : null,
       lateFrames: this.intervals.above(period * 1.5),
       stallsOver50ms: this.intervals.above(50),
@@ -207,6 +221,9 @@ export function createModule(ctx: StudioContext, options: {
   return {
     profiler,
     report: () => profiler.report(),
+    event(event) {
+      if (!disposed && !doc.hidden) profiler.recordEvent(event);
+    },
     input() {
       // First tick starts the batch. The app calls frame after all catch-up ticks.
       if (!disposed && !options.manual && !doc.hidden && Number.isNaN(batchStart)) {
