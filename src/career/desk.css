@@ -135,3 +135,43 @@
   .tt-career-summary button { padding:11px 6px;margin-top:2px }
   .tt-career-summary strong { font-size:18px }
 }
+.tt-career .history:empty { display:none }
+.tt-career .history small { font-size:12px }
+.tt-career .history .expires { color:#ffb171 }
+.tt-career .history td.steady { color:#99b2cb }
+.tt-career .history th:first-child { width:48% }
+.tt-career .history button.event-toggle {
+  padding:4px 3px 4px 0;min-height:46px;gap:2px;border:0;background:none;
+  font-weight:500;text-align:left;scroll-margin-block:10px;
+}
+.tt-career .history button.event-toggle::after { color:#a6bdd8 }
+.tt-career .history button.event-toggle:is(:hover,[aria-expanded=true]) {color:#c3f75a}
+.tt-career .history button.event-toggle:focus { outline-offset:0 }
+.tt-career .history tbody th:first-child { padding-block:3px }
+.tt-career .history .breakdown td:last-child {
+  padding:12px;text-align:left;white-space:normal;background:#13273e;color:#c4d6ea;
+  font-size:14px;font-weight:500;
+}
+.tt-career .history .breakdown strong { font-size:16px }
+.tt-career .history .breakdown p { margin:5px 0 0 }
+.tt-career .season-panel { margin:10px 0 20px }
+.tt-career .season-toggle { display:flex;justify-content:space-between;text-transform:none;font-weight:650 }
+.tt-career .season-toggle::after { content:'+';color:#c3f75a }
+.tt-career .season-toggle[aria-expanded=true]::after { content:'−' }
+.tt-career .season-panel [hidden] { display:none }
+.tt-career .season-content { padding-block:4px 12px;border-bottom:1px solid #49617b }
+.tt-career .season-content .caption { margin-top:6px }
+.tt-career .season-content .skills strong { font-size:20px }
+.tt-career .season-content .meta { flex-wrap:wrap }
+.tt-career .season-content .stops li { display:block;padding:0;min-height:0 }
+.tt-career .season-content .season-stop {
+  display:grid;grid-template-columns:1.6em 1fr auto;align-items:center;gap:5px;
+  padding:8px 1px;border:none;background:none;font-weight:500;
+  text-transform:none;text-align:left;scroll-margin-block:8px;
+}
+.tt-career .season-content .season-stop span { font-size:16px;color:#edf5ff }
+.tt-career .season-content .season-stop:is(:hover,[aria-expanded=true]) span { color:#c3f75a }
+.tt-career .season-content .season-stop:focus { outline-offset:0 }
+.tt-career .event-record { padding:10px 12px;background:#13273e;color:#c4d6ea;font-size:14px }
+.tt-career .event-record strong {font-size:16px}
+.tt-career .event-record p {margin:4px 0 0}
