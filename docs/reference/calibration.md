@@ -28,3 +28,24 @@ and reserve tight portraits for breaks. The two lighting references differ.
 One has a blue tabletop, cool blue edge lighting and a dark audience. The other
 has a charcoal tabletop, red trim and a warmer audience. Use these as separate
 comparison cases. Exact hues, exposure, lens and shot durations remain unmeasured.
+
+## One annotated backhand counter-loop
+
+The video author reports these values on screen. The studio has not independently
+measured them. Use them as one diagnostic scenario. Neither the angle convention
+nor the spin axes have been resolved. Preserve signs only in the source columns.
+
+| Phase | Caption window (s) | Angle shown | Speed (m/s) | Spin (rpm) | Angular speed (rad/s) | Equatorial speed (m/s) |
+|---|---|---:|---:|---:|---:|---:|
+| Before contact | 10–15 | −17.3° | 5.2 | 3,605 | 377.51 | 7.55 |
+| After contact | 20–32 | −8.9° | 17.33 | 6,437 | 674.08 | 13.48 |
+
+The second window also reports a racket face angle of −65°, path angle of −27.9°
+and speed of 14.2 m/s. The point on the racket used to measure speed is unknown.
+
+Using a 20 mm radius and ω = 2π × rpm / 60, the magnitude ratio Rω / speed
+drops from 1.452 to 0.778 despite rising angular speed. Compare both translation
+and rotation. Do not derive a restitution or friction coefficient from these
+magnitudes, assign a spin axis, or interpret the reported angles as engine Euler
+angles. Ball–paddle slip also requires a contact normal and the velocity at the
+contact point.

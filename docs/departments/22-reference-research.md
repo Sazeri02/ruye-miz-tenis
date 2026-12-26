@@ -139,3 +139,11 @@ of the 132,860 reported frames found nominal duration residuals of 0, 0, 0.277
 and 3.333 ms. Substituting marked capture rate for encoded rate correctly failed.
 Recorded anonymous observations with unconfirmed sizes left null. Next, convert
 the authored caption values to SI with explicit limits on interpretation.
+
+## Observations 02 · Counter-loop magnitudes
+
+The authored spin numbers are rpm while the engine uses rad/s. Added a scalar
+conversion and retained unknown signs and axes. Two checks pass. The captions
+imply 377.51 and 674.08 rad/s and a spin parameter falling from 1.452 to 0.778.
+A newly assumed angle convention requires review. Next, evaluate the motion
+relative to the engine step and quantify a swept-contact regression case.
