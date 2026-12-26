@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, Group, DataUtils, HemisphereLight, InstancedMesh, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
+import { soleContacts } from '../../src/lighting/soles'
 import { createModule } from '../../src/lighting'
 
 function fixture(width = 1440, hdr = true) {
@@ -72,7 +73,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.getIndex()?.count).toBe(30)
+    expect(contacts.geometry.getIndex()?.count).toBe(54)
     rig.dispose!()
   }
 })
@@ -182,4 +183,34 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   expect(renderer.shadowMap.enabled).toBe(true)
   expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.16)
   rig.dispose!()
+})
+
+it('projects the posed sole, rotates its long axis, fades on lift and unbinds removed actors', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-1'
+  actor.position.set(-1, 0, -2)
+  actor.rotation.y = Math.PI / 2
+  const foot = new Bone()
+  foot.name = 'rightFoot'
+  foot.position.y = 0.092
+  actor.add(foot)
+  const contacts = soleContacts()
+  contacts.sample(scene)
+  expect(contacts.soles[3].length()).toBe(0)
+  scene.add(actor)
+  scene.updateMatrixWorld()
+  contacts.sample(scene)
+  const sole = contacts.soles[3]
+  expect(sole.x).toBeCloseTo(-0.93)
+  expect(sole.y).toBeCloseTo(-2)
+  expect(sole.z).toBeCloseTo(1)
+  expect(sole.w).toBeCloseTo(0)
+  foot.position.y += 0.2
+  scene.updateMatrixWorld()
+  contacts.sample(scene)
+  expect(sole.z).toBeLessThan(0.05)
+  actor.removeFromParent()
+  contacts.sample(scene)
+  expect(sole.length()).toBe(0)
 })

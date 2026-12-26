@@ -1,12 +1,14 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial } from 'three'
+import { soleContacts } from './soles'
 import { TABLE, type Snapshot } from '../contracts'
 
 // Each receiver gets one quad. Restrict its geometry to the actual surface so
 // a grazing ball cannot leave a floating halo past the edge of the table.
 export function contactShadows(parent: Group) {
+  const feet = soleContacts()
   const geometry = new BufferGeometry()
-  const positions = new BufferAttribute(new Float32Array(60), 3).setUsage(DynamicDrawUsage)
-  const profile = new BufferAttribute(new Float32Array(60), 3).setUsage(DynamicDrawUsage)
+  const positions = new BufferAttribute(new Float32Array(108), 3).setUsage(DynamicDrawUsage)
+  const profile = new BufferAttribute(new Float32Array(108), 3).setUsage(DynamicDrawUsage)
   geometry.setAttribute('position', positions)
   geometry.setAttribute('profile', profile)
   const indices = []
@@ -15,15 +17,28 @@ export function contactShadows(parent: Group) {
   }
   geometry.setIndex(indices)
   const material = new ShaderMaterial({
-    uniforms: { tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] } },
+    uniforms: {
+      tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
+      soles: { value: feet.soles },
+    },
     transparent: true, depthWrite: false, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     vertexShader: `
       attribute vec3 profile;
+      uniform vec4 soles[4];
       varying vec3 vProfile;
       void main() {
         vProfile = profile;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vec3 local = position;
+        if (profile.z >= 1.) {
+          vec4 sole = soles[int(profile.z) - 1];
+          float weight = length(sole.zw);
+          vec2 forward = sole.zw / max(weight, 0.0001);
+          vec2 right = vec2(forward.y, -forward.x);
+          local.xz = sole.xy + (right * position.x + forward * position.z) * (1.45 - 0.45 * weight);
+          vProfile.z = weight * 0.58;
+        }
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
       uniform vec2 tableScale;
@@ -47,6 +62,7 @@ export function contactShadows(parent: Group) {
   shadows.frustumCulled = false
   shadows.visible = false
   shadows.renderOrder = -1
+  shadows.onBeforeRender = (_renderer, scene) => feet.sample(scene)
   parent.add(shadows)
 
   function quad(index: number, x: number, z: number, rx: number, rz: number,
@@ -61,6 +77,9 @@ export function contactShadows(parent: Group) {
       profile.setXYZ(index + i, (px - x) / rx, (pz - z) / rz, opacity)
     }
   }
+
+  // Four sole receivers use local axes. An unbound foot collapses its quad.
+  for (let i = 0; i < 4; i++) quad(20 + 4 * i, 0, 0, 0.135, 0.225, i + 1)
 
   // Soft occlusion from the entire overhead grid. On desktop the key map
   // already blocks part of the light. Keep only the ambient component there.
@@ -82,8 +101,7 @@ export function contactShadows(parent: Group) {
       const floorGap = Math.max(0, y - TABLE.ballRadius)
       const floorRadius = TABLE.ballRadius * 1.45 + floorGap * 0.21
       quad(16, x, z, floorRadius, floorRadius, exposed * 0.51 / (1 + floorGap * 18))
-      // The snapshot exposes player roots. Use a broad ambient occlusion
-      // footprint and leave individual foot silhouettes to the shadow map.
+      // Body-scale ambient occlusion is independent of individual foot poses.
       for (let i = 0; i < 2; i++) {
         const root = state.players[i].position
         quad(4 + i * 4, root.x, root.z, 0.63, 0.34, 0.24 * Math.exp(-6 * Math.max(0, root.y)))
