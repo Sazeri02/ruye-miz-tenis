@@ -12,6 +12,7 @@ export interface Sound {
   pan: number
   hard: boolean
   room?: number
+  trebleDb?: number
   hardness?: number
   edge?: number
   brush?: number
@@ -27,6 +28,8 @@ export function location(p: Vec3, view?: CourtView) {
     pan: view?.pan(p, fallback) ?? fallback,
     // The diffuse hall return falls off more slowly than the direct path.
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
+    // A mild off-axis shelf keeps the nearest transients most present.
+    trebleDb: -0.68 * clamp(distance - 2, 0, 6),
     level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
   }
 }
@@ -77,12 +80,12 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
   if (kind === 'table' && incoming && incoming.y < 0 && Number.isFinite(incoming.y)) {
     speed = Math.min(speed, Math.hypot(1.52 * incoming.y, 0.18 * speed))
   }
-  const { pan, level, room } = location(position, view)
+  const { pan, level, room, trebleDb } = location(position, view)
   const force = Math.sqrt(clamp(speed / 22, 0, 1))
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
   const hardness = x * x * (3 - 2 * x)
-  const base = { tick, pan, room, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  const base = { tick, pan, room, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
@@ -218,8 +221,8 @@ export class Court {
       if (!landing) continue
       const { speed, loaded } = landing
       const foot = { x: p.x + landing.lateral, y: 0, z: p.z }
-      const { level, pan, room } = location(foot, this.view)
-      play({ cue: 'shoe', tick, room, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+      const { level, pan, room, trebleDb } = location(foot, this.view)
+      play({ cue: 'shoe', tick, room, trebleDb, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
     }
   }

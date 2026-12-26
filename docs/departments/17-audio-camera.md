@@ -68,3 +68,15 @@ and browser point passed. The first seven recorded seconds contained only
 room sound on this slow run. Listening used the full recording starting
 at the first transient. Next compare the spectral balance at opposite
 microphone distances and retain a repeatable browser test.
+
+## 6 · Distance colour
+
+Near and far direct attacks gave identical first-difference brightness
+before the 12 ms wall arrival. Add a mild 2.6 kHz high shelf on the
+direct court path with up to 4.08 dB of cut. The distanceColour() probe
+measured 1.329 and 1.338 dB relative brightness differences at 44.1 and
+48 kHz. The 48 kHz probe retained 7.02 ms onset and a 0.8985 stress
+peak. All mute channels returned zero. Build, 44 checks and a player-view
+audition passed with no browser errors. The two blade pans were −0.021
+and −0.057 in this view. Next verify full event coverage and camera
+agreement through a scripted multi-return keyboard rally.

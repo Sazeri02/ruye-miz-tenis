@@ -268,3 +268,31 @@ export async function nextServe() {
   }
   return { before, contact, after }
 }
+
+// Compare the first 10 ms of direct sound before the first wall arrival.
+// First-difference energy is a repeatable relative brightness measure.
+export async function distanceColour(rate = 48000) {
+  async function read(z: number) {
+    const ctx = new OfflineAudioContext(2, Math.round(rate / 10), rate)
+    const mix = createMix(ctx, ctx.destination, false, { crowd: 0 })
+    try {
+      mix.play(contact({ kind: 'paddle', tick: 0, side: 0, speed: 14, position: { x: 0, y: 1, z } })!)
+      const data = (await ctx.startRendering()).getChannelData(0)
+      let energy = 0, changes = 0
+      for (let i = Math.round(0.007 * rate); i < Math.round(0.017 * rate); i++) {
+        energy += data[i] ** 2
+        changes += (data[i] - data[i - 1]) ** 2
+      }
+      return { level: 10 * Math.log10(energy), brightness: 10 * Math.log10(changes / energy) }
+    } finally {
+      mix.dispose()
+    }
+  }
+  const near = await read(1.9)
+  const far = await read(-1.9)
+  const tilt = near.brightness - far.brightness
+  if (!(near.level > far.level && tilt > 0.5 && tilt < 2)) {
+    throw new Error(JSON.stringify({ rate, near, far, tilt }))
+  }
+  return { rate, near, far, tilt }
+}

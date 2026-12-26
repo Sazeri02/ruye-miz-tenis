@@ -179,7 +179,17 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     if (cue === 'applause') reactions.add(fader)
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
     stereoPan.pan.value = pan
-    source.connect(fader).connect(stereoPan).connect(channel)
+    source.connect(fader)
+    // Shape the direct path only. The venue impulse already includes
+    // wall absorption, and the menu and audience bypass this stage.
+    const colour = channel === channels.court && sound.trebleDb ? ctx.createBiquadFilter() : undefined
+    if (colour) {
+      colour.type = 'highshelf'
+      colour.frequency.value = 2600
+      colour.gain.value = sound.trebleDb!
+      fader.connect(colour).connect(stereoPan)
+    } else fader.connect(stereoPan)
+    stereoPan.connect(channel)
     // Send before panning. A wall reflection can reach both ears even
     // when a direct contact is hard to one side of the microphone pair.
     const send = channel === channels.court ? ctx.createGain() : undefined
@@ -193,6 +203,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       reactions.delete(fader)
       fader.disconnect()
       stereoPan.disconnect()
+      colour?.disconnect()
       send?.disconnect()
       voices.delete(source)
     }

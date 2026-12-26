@@ -94,3 +94,15 @@ it('gives only a bounded early sector cue towards the scoring end', () => {
   expect(left.gain).toBe(right.gain)
   expect(reaction(-12, 1).pan).toBeCloseTo(left.pan)
 })
+
+it('bounds distance colour and leaves a close strike clear', () => {
+  const court = new Court()
+  court.listen(lens(12, 0))
+  function treble(x: number, tick: number) {
+    const position = { x, y: 1, z: 0 }
+    return court.event({ ...strike, tick, position }, {} as Snapshot)!.trebleDb!
+  }
+  expect(treble(2, 20)).toBeCloseTo(0)
+  expect(treble(0, 40)).toBeCloseTo(-1.36)
+  expect(treble(-50, 60)).toBeCloseTo(-4.08)
+})
