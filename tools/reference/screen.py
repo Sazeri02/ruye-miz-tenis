@@ -59,6 +59,31 @@ def bounds(image, paint, x, y, width, height):
     return near_left, near_right, y0 + top, y0 + bottom, far_right - far_left
 
 
+def floor_wedge(image):
+    """Specific regression cue for the blue court on the wide retreat route."""
+    h, w = image.shape[:2]
+    navy = (image[:, :, 0].astype(np.int16) - image[:, :, 2] > 19) & (
+        image[:, :, 1] < 45
+    )
+    patch = navy[round(0.36 * h) : round(0.62 * h), round(0.775 * w) : round(0.95 * w)]
+    if not patch.size or patch.mean() < 0.8:
+        return False
+    crop = navy[round(0.48 * h) : round(0.91 * h), round(0.48 * w) : round(0.95 * w)]
+    edges = cv2.Canny(crop.astype(np.uint8) * 255, 80, 180)
+    lines = cv2.HoughLinesP(
+        edges,
+        1,
+        np.pi / 180,
+        max(1, round(0.08 * w)),
+        minLineLength=w * 0.14,
+        maxLineGap=w * 0.01,
+    )
+    return lines is not None and any(
+        x1 > x0 and 0.55 < (y1 - y0) * w / ((x1 - x0) * h) < 0.95
+        for x0, y0, x1, y1 in lines.reshape(-1, 4).tolist()
+    )
+
+
 def measure(image):
     h, w = image.shape[:2]
     if w / h < 1.35:
@@ -91,6 +116,7 @@ def measure(image):
         options.append(
             {
                 "status": "candidate",
+                "possible_floor_occlusion": floor_wedge(image),
                 "width": (right - left) / w,
                 "far_width": far_width / w,
                 "top": float(top / h),
@@ -154,6 +180,9 @@ def sequence(manifest):
         prior_step, prior_tick, prior_presented = step, tick, shown
     return {
         "status": "measured",
+        "possible_floor_occlusion_ticks": [
+            row["presented"] for row in results if row["possible_floor_occlusion"]
+        ],
         "max_lag_ticks": max(row["lag_ticks"] for row in results),
         "max_center_error": max(abs(row["center"] - 0.5) for row in results),
         "width_change": results[-1]["width"] - results[0]["width"],

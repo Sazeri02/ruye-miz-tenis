@@ -394,3 +394,13 @@ more than 5 mm. Stance ranged from 0.406 to 0.826 m without a crossover.
 During visual review a dark triangle hid the far player's shoes at
 ticks 364 and 393. The production route reproduced it. Next, isolate
 the arena geometry and automate detection on real captures.
+
+## Movement 06 · Isolate the retreat occlusion
+
+The table stayed in frame even when a triangle obscured the receiver.
+Added a repeatable release capture route and a two-part occlusion check.
+It flagged all three affected ticks among ten samples and neither of two
+clean controls. At tick 384 temporarily shortening only the X span of the
+arena underfloor cleared the image. Resetting it reproduced the original
+defect byte for byte. No runtime code was changed. Next, rerun with the
+current integrated renderer and exact engine and opponent candidates.

@@ -2,6 +2,7 @@
 // The Vite transform adds a read-only StudioModule in memory, never to the built app.
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { diagonal } from './diagonal.mjs'
 
 function observe(modules, canvas, scene, camera) {
   const rigs = modules.find(m => m.rigs)?.rigs
@@ -84,13 +85,8 @@ try {
   if (route === 'drive') keys.set(1720, 'j').set(2560, 'j')
   if (route === 'block') keys.set(1720, 'u').set(2600, 'j')
   for (let ms = 0; ms < 3840; ms += 20) {
-    if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
-    if (route === 'wide') {
-      if (ms === 620) await page.keyboard.down('s')
-      if (ms === 840) await page.keyboard.down('d')
-      if (ms === 1260) await page.keyboard.up('d')
-      if (ms === 1520) await page.keyboard.up('s')
-    }
+    if (route === 'wide') await diagonal(page.keyboard, ms)
+    else if (keys.has(ms)) await page.keyboard.press(keys.get(ms))
     await page.clock.fastForward(20)
   }
   if (errors.length) throw Error(errors.join('\n'))
