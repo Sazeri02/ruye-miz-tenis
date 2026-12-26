@@ -125,3 +125,31 @@ it.each([0, 1] as const)('mirrors the 16-tick receiver flight on side %i only', 
     }
   }
 })
+
+it.each([-1, 1])(
+  'rolls heel and toe with depth direction %i and keeps slow corrections close to the floor',
+  (dir) => {
+    const { animation, state, frame } = fixture()
+    const p = state.players[0]
+    let slow = 0,
+      fast = 0,
+      roll = 0
+    for (let t = 0; t <= 360; t++) {
+      p.position.z = 3 + (dir * (Math.min(t, 240) * 0.35 + Math.max(0, t - 240) * 2.4)) / HZ
+      p.paddle.z = p.position.z - 0.4
+      frame(t)
+      for (const foot of [animation.rigs[0].feet.left, animation.rigs[0].feet.right]) {
+        const lift = foot.anchor.y - 0.083
+        if (t <= 240) slow = Math.max(slow, lift)
+        if (t > 300 && foot.swing) {
+          fast = Math.max(fast, lift)
+          if (t / HZ - foot.start < foot.duration * 0.5) roll = Math.max(roll, dir * foot.pitch)
+        }
+      }
+    }
+    expect(slow).toBeGreaterThan(0.01)
+    expect(slow).toBeLessThan(0.024)
+    expect(fast).toBeGreaterThan(0.045)
+    expect(roll).toBeGreaterThan(0.04)
+  },
+)

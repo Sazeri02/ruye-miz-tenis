@@ -24,7 +24,8 @@ interface Engine {
 }
 const query = new URLSearchParams(location.search)
 const useWasm = query.has('wasm')
-const reversal = query.has('move')
+const depth = query.has('depth')
+const reversal = query.has('move') || depth
 const series = query.has('series')
 const serviceTrace = query.has('qa')
 const pole = query.has('pole')
@@ -151,7 +152,8 @@ function draw() {
     if (serviceTrace) frame(0)
     for (let i = 1; i <= f; i++) {
       command.serve = !reversal && i === 30
-      if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
+      if (depth) command.moveZ = i < 280 ? 0.13 : i < 450 ? 1 : i < 700 ? -1 : 0
+      else if (reversal) command.moveX = i < 136 ? 1 : i < 440 ? -1 : i < 532 ? 1 : i < 712 ? -1 : 0
       if (series) {
         ready = state.phase === 'ready' ? ready + 1 : 0
         command.serve = ready === 55 && state.server === 0

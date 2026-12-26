@@ -58,8 +58,13 @@ class Foot {
     this.#takeoff = this.yaw
     this.#landing =
       -this.sign * (toeOut + Math.min(0.34, Math.max(-0.09, 0.095 * vx * dir * this.sign)))
-    this.#stride = Math.min(1, Math.hypot(vx, vz) / 2)
-    this.#lift = this.#stride < 0.075 ? 0.018 : 0.048
+    // Keep adjustment steps low. In reverse the toe leaves first and
+    // receives the weight before the heel, opposite to a forward lunge.
+    const travel = Math.hypot(vx, vz)
+    const amplitude = Math.min(1, travel / 1.85)
+    const retreat = Math.max(0, (dir * vz) / Math.max(0.01, travel))
+    this.#lift = 0.018 + 0.03 * amplitude * amplitude * (3 - 2 * amplitude)
+    this.#stride = amplitude * (1 - 2 * retreat)
     this.start = t
     this.swing = true
     const lead = 1.26 * this.duration
