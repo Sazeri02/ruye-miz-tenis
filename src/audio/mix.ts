@@ -1,6 +1,5 @@
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, synthesize, type Cue } from './synthesis'
-
 import { renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
@@ -14,15 +13,22 @@ function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array)
 }
 
 export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
-                          background = false) {
+                          background = false, initial: Partial<Record<Channel, number>> = {}) {
   const clock = new EventClock()
   const master = ctx.createGain()
   const channels = { court: ctx.createGain(), crowd: ctx.createGain(), ui: ctx.createGain(), master }
+  for (const name of Object.keys(channels) as Channel[]) {
+    const level = initial[name] ?? 1
+    channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
+  }
+  // Attenuate dry and wet together so a court mute also silences room tails.
+  const courtInput = ctx.createGain()
   const reverb = ctx.createConvolver()
   reverb.normalize = false
   const send = ctx.createGain()
   send.gain.value = 0.31
-  channels.court.connect(send).connect(reverb).connect(master)
+  courtInput.connect(channels.court)
+  courtInput.connect(send).connect(reverb).connect(channels.court)
   for (const channel of [channels.court, channels.ui, channels.crowd]) channel.connect(master)
 
   const safety = ctx.createWaveShaper()
@@ -105,7 +111,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const source = ctx.createBufferSource()
     const fader = ctx.createGain()
     const stereoPan = ctx.createStereoPanner()
-    const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
+    const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : courtInput
     const variation = next[cue]++ % 5
     source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
@@ -126,7 +132,15 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
 
   function setVolume(channel: Channel, level: number) {
     if (!disposed && Number.isFinite(level)) {
-      channels[channel].gain.setTargetAtTime(Math.max(0, Math.min(1, level)), ctx.currentTime, 0.012)
+      const param = channels[channel].gain
+      const now = ctx.currentTime
+      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now)
+      else {
+        const current = param.value
+        param.cancelScheduledValues(now)
+        param.setValueAtTime(current, now)
+      }
+      param.linearRampToValueAtTime(Math.max(0, Math.min(1, level)), now + 0.005)
     }
   }
 
@@ -139,7 +153,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       source.stop()
       release()
     }
-    for (const node of [bed, bedGain, send, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    for (const node of [bed, bedGain, courtInput, send, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()
   }
 

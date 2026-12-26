@@ -95,3 +95,32 @@ export async function rally() {
   mix.dispose()
   return result
 }
+
+// Check the same saved-level path used on first gesture, including a live
+// mid-impact mute. A lingering wet tail would fail the last assertion.
+export async function silence() {
+  const results: Record<string, number> = {}
+  for (const channel of ['master', 'court', 'ui', 'crowd', 'live'] as const) {
+    const ctx = new OfflineAudioContext(2, 24000, 48000)
+    const mix = createMix(ctx, ctx.destination, false,
+      channel === 'live' ? { crowd: 0 } : { crowd: channel === 'master' ? 1 : 0, [channel]: 0 })
+    mix.play({ cue: channel === 'ui' ? 'ui' : channel === 'crowd' ? 'applause' : 'racket',
+      tick: 0, gain: 1, rate: 1, hard: true, pan: 0 })
+    if (channel === 'live') {
+      void ctx.suspend(0.012).then(() => {
+        mix.setVolume('court', 0)
+        return ctx.resume()
+      })
+    }
+    const output = await ctx.startRendering()
+    const offset = channel === 'live' ? 960 : 0
+    const peak = (data: Float32Array) => data.reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+    if (offset && peak(output.getChannelData(0).subarray(0, offset)) < 0.2) {
+      throw new Error('Missing signal before mute')
+    }
+    results[channel] = Math.max(...[0, 1].map(c => peak(output.getChannelData(c).subarray(offset))))
+    mix.dispose()
+    if (results[channel] > 1e-6) throw new Error(JSON.stringify(results))
+  }
+  return results
+}

@@ -51,3 +51,14 @@ was available to validate against during these tests.
    the same applause window, 3.16 dB below the blade. Audition confirmed a
    softer swell and individually audible claps. Build, 13 tests, worker and
    44.1/48 kHz browser probes passed. Next verify pre-unlock mute behavior.
+5. A pre-activation zero still leaked peaks of 0.3605 master/court, 0.3681
+   UI and 0.000119 crowd. Gains now initialize before playback, follow a
+   finite 5 ms live ramp, and affect the room return with the direct signal.
+   Chromium silence() rendered exact zeros on both channels for each saved
+   mute and after a mid-impact court mute. Worker startup, gesture teardown,
+   both sample rates, audition, 13 tests and build passed on V1. Next test the
+   production worker bundle and the integrated game loop as it becomes available.
+
+The browser fixture also exports startup(), silence() and rally(). To listen in
+a user-activated browser, play the AudioBuffer returned by rally() through a
+BufferSource connected to a running AudioContext.

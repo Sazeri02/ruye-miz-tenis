@@ -30,10 +30,7 @@ export function createModule(ctx: StudioContext): AudioModule {
       output ??= new AudioContext({ latencyHint: 'interactive' })
       if (output.state !== 'running') await output.resume()
       if (disposed || output?.state !== 'running') return false
-      if (!mix) {
-        mix = createMix(output, output.destination, true)
-        for (const key of Object.keys(volumes) as Channel[]) mix.setVolume(key, volumes[key])
-      }
+      mix ??= createMix(output, output.destination, true, volumes)
       return true
     } catch {
       // Browsers can refuse audio or suspend it on device changes.
