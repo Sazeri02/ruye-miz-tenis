@@ -83,6 +83,47 @@ Rim rim(const Crossing& c, const Air& air) {
     return {}; // unresolved shallow dip
 }
 
+// Match the game's fractional first step. An earlier net or own
+// contact invalidates the free-flight extrapolation to the target.
+struct Observed {
+    int kind{}; // 0 no target, 1 target, 2 other surface
+    double time{};
+    Vector centre{}, normal{};
+};
+
+Observed observe(State b, double lag, const Model& model) {
+    double elapsed = 0;
+    const double initial = b.position.z;
+    for (int i=0; i<=2*tt::Hz; ++i) {
+        const double dt = !i && lag>0 ? lag : fixedStep;
+        const auto result = advance(b,model,dt);
+        assert(!result.exhausted && detail::valid(b));
+        if (result.count) {
+            const auto& c = result.contacts[0];
+            if (c.kind!=Impact::Table || c.centre.z*initial>=0) return {2};
+            return {1,elapsed+c.seconds,c.centre,c.normal};
+        }
+        elapsed += dt;
+        if (b.position.y<tableY && b.velocity.y<0) break;
+    }
+    return {};
+}
+
+struct Difference {
+    double time{}, position{}, normal{};
+};
+
+Difference compare(const Crossing& c, const Rim& r, const Observed& o) {
+    if (o.kind==2 || !(c.time>0 && c.arc.position.z>0)) return {};
+    const bool interior = c.side>=0 && c.end>=0;
+    assert((o.kind==1)==(interior || r.seconds>0));
+    if (!o.kind) return {};
+    const auto point = interior ? c.arc.position : r.centre;
+    const auto time = interior ? c.time : r.seconds;
+    const auto d = offset({point,{},{}});
+    return {std::abs(o.time-time),norm(o.centre-point),norm(o.normal-d*(1/norm(d)))};
+}
+
 void analytic() {
     Air vacuum{};
     vacuum.density = 0;
@@ -122,9 +163,13 @@ int main(int argc, char**) {
         for (const auto& m : calibration::variations()) {
             const auto c = crossing(b,m.air);
             const auto r = rim(c,m.air);
-            std::printf("%.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g\n",
+            const auto event = observe(b,lag,m);
+            const auto diff = compare(c,r,event);
+            std::printf("%.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g %.15g "
+                        "%d %.15g %.15g %.15g\n",
                         c.time,c.side,c.end,c.arc.position.x,c.arc.position.z,
-                        r.gap,r.seconds,r.centre.x,r.centre.y,r.centre.z);
+                        r.gap,r.seconds,r.centre.x,r.centre.y,r.centre.z,
+                        event.kind,diff.time,diff.position,diff.normal);
         }
     }
 }

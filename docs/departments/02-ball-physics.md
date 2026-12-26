@@ -1148,3 +1148,22 @@ by 5.793 mm within the height band. Changing Cd to 0.44 and lift slope
 to 0.50 gives an inward contact at 428.026 ms for both. Their launch
 states and lag are identical. Next, group repeated states explicitly
 and compare with actual collision responses across all air scenarios.
+
+## Boundary 3 · Repeated inputs
+
+Separate distinct (launch state, remaining impact tick) pairs from
+command counts. Reproduce the fractional first step through the game
+solver for all five air models and compare its contact time, centre
+and normal with the fine rim search. Intervening net and own-side
+events invalidate the uninterrupted extrapolation.
+
+The two staged grids give 226 distinct double-bounce replies from
+258 commands, 8 distinct misses from 10 commands, and 1,092 target
+contacts from 1,130 distinct model scenarios. The two altered-air
+edge cases reduce to a single trajectory. Across both main and staged
+release comparisons the worst differences were below 4e-12 s,
+1.01 nm and 1.4e-9 in normal-vector length difference. The standalone
+fixtures passed native and Wasm. A separate 0.02 m/s inward rim probe
+then showed a restitution defect. At 2 m/s around the rim the solver
+discarded all rebound even though the free separation acceleration
+was +192.15 m/s². Next, isolate curved-surface release from settling.

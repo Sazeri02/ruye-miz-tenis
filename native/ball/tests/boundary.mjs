@@ -11,12 +11,13 @@ export function boundary(grid) {
   const rows = execFileSync('build/ball-boundary',[],{input,encoding:'utf8',maxBuffer:4*1024*1024})
     .trim().split('\n').map(line=>line.split(' ').map(Number))
   assert.equal(rows.length,entries.length*5)
-  assert.ok(rows.every(r=>r.length===10 && r.every(Number.isFinite)))
+  assert.ok(rows.every(r=>r.length===14 && r.every(Number.isFinite)))
   let checked = 0, worst = 0, edges = 0, edgeError = 0
   for (const [i,s] of entries.entries()) {
     const [t,side,end,x,z] = rows[5*i]
+    assert.equal(rows[5*i][10]===1,s.first==='target')
     if (t>0 && z>0 && (side<0 || end<0)) {
-      const [, , , , ,gap,time,...centre] = rows[5*i]
+      const [, , , , ,gap,time,...centre] = rows[5*i].slice(0,10)
       assert.notEqual(gap,0,'Unresolved rim approach')
       assert.equal(time>0,s.first==='target')
       if (time>0) {
@@ -33,11 +34,24 @@ export function boundary(grid) {
   assert.ok(worst<1e-6 && edgeError<1e-7)
   const span = a=>a.length ? [Math.min(...a),Math.max(...a)] : null
   for (const carry of ['double','long']) {
-    const subset = entries.map((s,i)=>({s,row:rows[i*5]})).filter(({s})=>s.carry===carry)
+    const subset = entries.map((s,i)=>({s,row:rows[i*5],i})).filter(({s})=>s.carry===carry)
     if (!subset.length) continue
+    // Different inputs can produce the same launch state. Keep the
+    // fractional phase in the key because it affects collision timing.
+    const unique = group=>new Map(group.map(({s,i})=>[[s.lag,...s.launchState].join(' '),i]))
+    const cases = unique(subset)
+    const trials = [...cases.values()].flatMap(i=>rows.slice(5*i,5*i+5))
+    const edgeCount = r=>r[10]===1 && r[6]>0
+    const all = subset.flatMap(({i})=>rows.slice(5*i,5*i+5))
+    const errors = [11,12,13].map(j=>Math.max(...all.map(r=>r[j])))
+    assert.ok(errors[0]<1e-7 && errors[1]<1e-7 && errors[2]<1e-5)
     const misses = subset.filter(({s})=>!s.first)
     const descending = misses.filter(({row})=>row[0]>0 && row[4]>0)
     console.log({boundary:carry, total:subset.length, misses:misses.length,
+      distinct:cases.size, distinctMisses:unique(misses).size,
+      scenarios:trials.length, targets:trials.filter(r=>r[10]===1).length,
+      scenarioEdges:all.filter(edgeCount).length, distinctEdges:trials.filter(edgeCount).length,
+      intervening:trials.filter(r=>r[10]===2).length, errors,
       targetPlane:descending.length,
       wide:descending.filter(({row})=>row[1]<0).length,
       long:descending.filter(({row})=>row[2]<0).length,
