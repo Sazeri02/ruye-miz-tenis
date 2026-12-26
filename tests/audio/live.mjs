@@ -25,10 +25,12 @@ try {
     // Identify the scheduled bank layers as well as measuring output.
     // The longest one-shots and looping background cannot stand in for
     // an actual service impact, even if they produce a louder peak.
+    let roomStarted = Infinity
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args)
-      if (this.buffer && !this.loop) {
+      if (this.loop) roomStarted = this.context.currentTime
+      else if (this.buffer) {
         window.cues.push({
           ms: Math.round(1000 * this.buffer.duration),
           tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
@@ -60,7 +62,7 @@ try {
           return { max, rms: Math.sqrt(sum / 8192) }
         }
       })
-      const stats = { peak: 0, left: 0, right: 0, frames: 0, largestGap: 0, missed: 0 }
+      const stats = { roomAge: 0, peak: 0, left: 0, right: 0, frames: 0, largestGap: 0, missed: 0 }
       window.meters.push(stats)
       let previous = Math.round(ctx.currentTime * ctx.sampleRate)
       const read = () => {
@@ -76,6 +78,7 @@ try {
         stats.peak = Math.max(stats.peak, l.max, r.max)
         stats.left = l.rms
         stats.right = r.rms
+        stats.roomAge = Math.max(0, ctx.currentTime - roomStarted)
         stats.frames++
         requestAnimationFrame(read)
       }
@@ -87,12 +90,28 @@ try {
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
   await page.waitForFunction(() => +document.querySelector('canvas[data-tick]')?.dataset.tick > 8)
   assert.equal(await page.evaluate(() => window.meters.length), 0, 'Sound before gesture')
-  await page.mouse.click(480, 270)
-  await page.waitForFunction(() => window.meters.some(s => s.left > 0.002 && s.right > 0.002))
+  const menu = page.getByRole('button', { name: 'Pause match', exact: true })
+  const hasMenu = await menu.count() > 0
+  if (hasMenu) await menu.click()
+  else await page.mouse.click(480, 270)
+  // A menu transient can satisfy an RMS check for one frame. Inspect
+  // the sustained bed after its fade and the click have both finished.
+  await page.waitForFunction(() => window.meters.some(s =>
+    s.roomAge > 0.65 && s.left > 0.002 && s.right > 0.002))
   const bed = await page.evaluate(() => window.meters)
   assert.equal(bed.length, 1)
+  assert(bed[0].left > 0.001 && bed[0].right > 0.001)
   assert(bed[0].peak < 0.1, 'Unexpected foreground audio before serve')
   console.log({ bed })
+  if (hasMenu) {
+    const frozen = await tick()
+    await page.getByRole('dialog', { name: 'Match paused' }).getByRole('button', { name: 'Resume' }).click()
+    await page.waitForFunction(t => Number(document.querySelector('canvas[data-tick]').dataset.tick) > t, frozen)
+    const ui = await page.evaluate(() => window.cues.filter(c => c.ms === 50))
+    assert.equal(ui.length, 2, 'Expected one click each on pause and resume')
+    assert.equal(ui[0].tick, ui[1].tick, 'Simulation ran while paused')
+    console.log({ ui })
+  }
   if (play) {
     const start = await tick()
     await page.keyboard.down('Space')

@@ -31,3 +31,14 @@ Web Audio clock to size the peak scan up to 32768 samples and explicitly
 flag unobserved samples. Keep a short RMS window. The next run encountered
 the same maximum gap, missed zero samples and measured peak 0.276. Next
 probe actual menu gestures and pause audio.
+
+## 4 · Menu false positives
+
+On the first Pause click, the UI transient triggered the early RMS check.
+The reported room levels then read 0 and 0. Require at least 650 ms of
+loop playback before measuring. Pause and Resume each produced exactly one
+50 ms cue at the same displayed tick (232 on the composite and 236 on
+calibration). Both builds measured 0.0038–0.0039 RMS per ear while
+paused. The resumed composite produced two blade and two board sources
+with a peak of 0.260. Next exercise blocked worker policy at the release
+entry rather than only on the direct mixer.
