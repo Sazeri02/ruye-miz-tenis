@@ -19,6 +19,8 @@ struct Motion {
   double balance{1};      // 0..1 control available to the stroke
   double rightLoad{.5};   // anatomical right, including on the far side
   double compression{};   // metres below neutral pelvis height
+  double stanceWidth{.57}; // target separation of foot centres in metres
+  int plantTicks{};        // loaded stance retained through a crossover stop
   double lift{};          // ballistic vertical displacement during flight (m)
   bool airborne{};        // no ground force or weight on either foot
   int splitTicks{};

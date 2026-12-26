@@ -15,6 +15,7 @@ constexpr double endLine = 1.37 + .24;
 constexpr double depth = 5.2;
 constexpr int splitDuration = 36;
 constexpr int strokeDuration = 56;
+constexpr int plantDuration = 48;
 constexpr int landing = 10;
 constexpr int flight = 16;
 constexpr int liftOff = landing + flight;
@@ -196,9 +197,22 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double control = std::clamp(1 - .24 * effort - .28 * speed / lateral
                                     - (m.splitTicks > landing ? .18 : 0.), .28, 1.);
   m.balance += (control - m.balance) * Dt / (control < m.balance ? .058 : .125);
+  // A retreat needs continued knee flexion even once acceleration fades.
+  // Retain a wide base as the outside foot absorbs a lateral stop. Do not
+  // drag that plant through a renewed push in the opposite direction.
+  if (stopping && std::abs(v.x) >= 2.15 && lateralSpeed < 2.15)
+    m.plantTicks = plantDuration;
+  if (m.splitTicks || (!stopping && lateralSpeed > .65)) m.plantTicks = 0;
+  const double retreating = std::max(0., s * m.velocity.z) / retreat;
+  const double plant = std::min(1., m.plantTicks / 16.);
+  const double stance = .57 + .16 * plant + .06 * retreating;
   const double crouch = .043 * effort + (m.strokeTicks ? .034 : 0.)
-                       + (m.splitTicks ? .035 : 0.);
-  if (!m.airborne) m.compression += (crouch - m.compression) * Dt / .041;
+                       + (m.splitTicks ? .035 : 0.) + .042 * retreating + .026 * plant;
+  if (!m.airborne) {
+    m.compression += (crouch - m.compression) * Dt / .041;
+    m.stanceWidth += (stance - m.stanceWidth) * Dt / (stance > m.stanceWidth ? .05 : .115);
+  }
+  if (m.plantTicks) --m.plantTicks;
   if (m.splitTicks) --m.splitTicks;
   if (m.strokeTicks) --m.strokeTicks;
 }

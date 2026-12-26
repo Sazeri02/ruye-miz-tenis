@@ -190,6 +190,31 @@ void splitFlight() {
   }
 }
 
+void retreatAndPlant() {
+  Motion m{}, other{};
+  PlayerState near = athlete(), far = athlete(-2);
+  near.position.x = -.9;
+  far.position.x = .9;
+  double low = 0, planted = 0;
+  for (int i = 1; i <= 380; ++i) {
+    step(m, near, 0, i <= 145 ? InputCommand{1, .7} : InputCommand{});
+    step(other, far, 1, i <= 145 ? InputCommand{-1, -.7} : InputCommand{});
+    assert(m.stanceWidth == other.stanceWidth && m.compression == other.compression);
+    if (i == 145) {
+      assert(m.gait == Gait::crossover && m.compression > .02 && !m.plantTicks);
+      low = m.compression;
+    }
+    if (i == 210) {
+      assert(m.plantTicks > 0 && m.support == Support::both);
+      assert(m.stanceWidth > .7 && m.rightLoad > .75);
+      planted = m.stanceWidth;
+    }
+  }
+  assert(!m.plantTicks && m.compression < .001 && m.stanceWidth < .571);
+  std::printf("retreat compression %.3fmm, plant %.3fm, recovery %.3fm\n",
+              low * 1000, planted, m.stanceWidth);
+}
+
 void midStepReplay() {
   PlayerState player = athlete();
   Motion motion{};
@@ -309,6 +334,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  retreatAndPlant();
   midStepReplay();
   forecastTiming();
   reachGrid();

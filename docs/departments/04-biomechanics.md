@@ -150,3 +150,16 @@ overlay had zero peak position error. A mid-flight checkpoint interleaved
 with an unrelated world also matched through 480 native and WASM ticks.
 Chromium repeated the 120-tick keyboard drive and release. Next, model a
 wide plant after a crossover and a lower stance during retreat.
+
+### 10 · Loaded retreat and wide plant
+
+A studio review of 80 consecutive 25 fps frames described a lowered lateral
+retreat, crossover, wide plant and recovery. In this department's test at
+32a6839, pelvis compression fell to 0.079 mm during steady retreat with
+no model for stance width. Added velocity-dependent knee flexion and a
+short loaded plant after lateral deceleration. The mirrored 145-tick
+diagonal retreat now holds 24.158 mm of compression, widens to 0.719 m
+at tick 210 and recovers to 0.570 m at tick 380. These SI numbers are
+simulation choices, not footage measurements. The native and WASM suites,
+scratch engine tests, 7,200 packet comparisons and Chromium D input passed.
+Next, measure weight transfer during a planted swing and a serve.
