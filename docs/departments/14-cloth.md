@@ -380,3 +380,19 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     higher in both configurations. The build, 36 tests and the three
     image comparisons passed. Next, measure a complete two-athlete
     bind on the integrated branch and inspect the collar during play.
+
+### Sleeve response
+
+32. Inspected the synchronized rig in Chromium. The public build rendered
+    the match at 960×540 and 390×844 and passed pause/reset. A separate
+    local build used native engine d27f091 and 0b0176b character, animation,
+    material and broadcast code. On the latter a held 0.6 rad lean with
+    0.3 rad twist added up to 2.98 mm to the sleeves, while raising the arm
+    alone drove no settled crease. Excluded upper-arm-weighted particles
+    from trunk folds. Both sleeves now stay within 0.01 mm in the lean and
+    torso peak remains 7.36 mm. Close front, side and rear replay views
+    showed smooth sleeves and intact piping. Across 190 frames from the
+    first paddle replay, none of 483,360 jersey face comparisons reversed
+    or collapsed. All 9,120 outer neckline samples cleared the neck by
+    8.82–24.09 mm along rays from the neck centre. This excludes the
+    inward return. Next, shape creases on the compressed side of each arm.

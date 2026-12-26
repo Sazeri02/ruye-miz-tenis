@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from
 import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
+import { sleeves } from './sleeve'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
@@ -126,6 +127,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     // Rigidly parented shorts still need a free lower edge.
     if (!hasLegPanel) support.fill(1)
   }
+  const panel = kind === 'jersey' ? sleeves(wearer, particle, count) : undefined
   const weight = new Float32Array(count)
   const crease = new Float32Array(count)
   const shear = new Float32Array(count)
@@ -152,7 +154,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     const ridge = gather * (0.73 + 0.27*gather)
     const waist = Math.exp(-((t-0.79)**2)/0.027)
     const underarm = Math.exp(-((t-0.34)**2)/0.02) * side*side
-    if (kind === 'jersey' && t > 0.35 && t < 0.92) {
+    if (kind === 'jersey' && !panel?.[j] && t > 0.35 && t < 0.92) {
       const taper = relief[j] * smooth((t-0.35)*6) * smooth((0.92-t)*9)
       // Store diagonal fold shapes once. Opposing lines tighten or relax
       // according to the direction of torso twist in the current pose.

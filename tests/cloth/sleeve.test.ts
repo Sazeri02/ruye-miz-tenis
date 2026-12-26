@@ -1,0 +1,54 @@
+import { Bone, CylinderGeometry, Float32BufferAttribute, Skeleton, SkinnedMesh, Uint16BufferAttribute } from 'three'
+import { expect, it } from 'vitest'
+import { bindGarment } from '../../src/cloth'
+
+// Three material regions on a continuous grid, each with independent
+// weights, to detect any leakage between the arm and trunk drivers.
+function pose() {
+  const geometry = new CylinderGeometry(0.18, 0.18, 0.5, 32, 24, true)
+  const position = geometry.getAttribute('position')
+  const bones = ['hips','chest','leftUpperArm','rightUpperArm'].map(name => {
+    const bone = new Bone()
+    bone.name = name
+    return bone
+  })
+  const [hips, chest, left, right] = bones
+  hips.add(chest)
+  chest.add(left, right)
+  const region: number[] = [], ids = [], weights = []
+  for (let v = 0; v < position.count; v++) {
+    const x = position.getX(v)
+    const side = x > 0.08 ? 2 : x < -0.08 ? 3 : 0
+    region.push(side)
+    ids.push(1, side, 0, 0)
+    weights.push(0.15, 0.85, 0, 0)
+  }
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(ids, 4))
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute(weights, 4))
+  const mesh = new SkinnedMesh(geometry)
+  mesh.add(hips)
+  mesh.bind(new Skeleton(bones))
+  const garment = bindGarment(mesh, 'jersey')
+  const p = mesh.geometry.getAttribute('position').array
+  const baseline = p.slice()
+  function read() {
+    garment.reset()
+    const peak = [0,0,0,0]
+    for (let v = 0; v < position.count; v++) {
+      const i = 3*v
+      const d = Math.hypot(p[i]-baseline[i], p[i+1]-baseline[i+1], p[i+2]-baseline[i+2])
+      peak[region[v]] = Math.max(peak[region[v]],d)
+    }
+    return { torso: peak[0], left: peak[2], right: peak[3] }
+  }
+  return { garment, hips, chest, left, right, read }
+}
+
+it('keeps a relaxed sleeve free of waist and torso creases when the player leans', () => {
+  const rig = pose()
+  rig.chest.rotation.set(0.6, 0.3, 0)
+  const { torso, left, right } = rig.read()
+  expect(torso).toBeGreaterThan(0.002)
+  expect(Math.max(left, right)).toBeLessThan(1e-6)
+  rig.garment.dispose()
+})
