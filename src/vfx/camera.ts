@@ -42,6 +42,10 @@ export function createCameraMotion() {
     // Reconstruct only X and Y from the two perspective projections.
     // Keeping view-space Z in metres avoids a false impulse when near/far change.
     const from = previous.projection.elements, to = current.projection.elements;
+    // A broadcast zoom can ease back at 24 degrees/s. A lens swap or
+    // instantaneous view-offset change must not add to ball velocity.
+    if (Math.abs(from[5] - to[5]) > 3 * dt * Math.min(from[5], to[5]) ||
+        Math.abs(from[8] - to[8]) > 3 * dt || Math.abs(from[9] - to[9]) > 3 * dt) return velocity;
     prior.copy(ball.position).addScaledVector(velocity, -dt).applyMatrix4(previous.view);
     prior.x = (prior.x * from[0] + prior.z * (from[8] - to[8])) / to[0];
     prior.y = (prior.y * from[5] + prior.z * (from[9] - to[9])) / to[5];

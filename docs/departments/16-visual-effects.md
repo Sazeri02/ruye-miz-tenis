@@ -99,3 +99,7 @@ A near-plane change from 0.01 to 0.12 m during a lateral test turned the previou
 ## Cycle 3 · Responsive framing
 
 A change in aspect from 0.5 to 1.5 widened an off-axis stationary ball to 65 px. Discarding the obsolete sensor framing on resize brought the ball back to the 61 px stationary reference and removed a redundant draw. Inspected both renders in Chromium and tested mobile, desktop and reduced motion. All eleven tests and TypeScript passed. Next distinguish a lens cut from a smooth change of focal length.
+
+## Cycle 4 · Lens cuts
+
+Changing vertical FoV from 42° to 25° while holding the camera position and subject still gave the stationary ball a two-pixel fringe. Large focal or principal point jumps now invalidate only camera motion. A continuous 24°/s zoom remains part of the velocity calculation. Inspected the new 61 px result in Chromium against the earlier 63 px render, with one fewer draw. Twelve VFX tests, TypeScript and browser tests passed. Next address the 64 px silhouette seen with exact tracking at 16 fps, where a 60 px silhouette should persist.
