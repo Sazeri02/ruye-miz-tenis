@@ -89,6 +89,25 @@ try {
     peak = Math.max(peak, workers.size)
   })
   await page.addInitScript(({ variation, parallel }) => {
+    // Browser close events can arrive after a replacement worker is ready.
+    // Count only constructed, non-terminated table workers on this page.
+    window.tableWorkers = { live: 0, peak: 0 }
+    const NativeWorker = window.Worker
+    window.Worker = class ObservedWorker extends NativeWorker {
+      constructor(url, options) {
+        super(url, options)
+        this.tracked = String(url).includes('table.worker')
+        if (this.tracked) {
+          const stats = window.tableWorkers
+          stats.peak = Math.max(stats.peak, ++stats.live)
+        }
+      }
+      terminate() {
+        if (this.tracked) window.tableWorkers.live--
+        this.tracked = false
+        super.terminate()
+      }
+    }
     window.variation = variation
     window.tournamentOptions = { workerCount: parallel ? 2 : 1 }
   }, { variation, parallel })
@@ -156,6 +175,7 @@ try {
   await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
   const count = await page.evaluate(() => {
     window.session.leave()
+    if (window.tableWorkers.live !== 0) throw Error('Table worker retained after leaving match')
     return window.session.tour.current.results.length
   })
   assert.equal(count, 0)
@@ -252,6 +272,9 @@ try {
           } else {
             await session.resume()
           }
+        }
+        if (window.tableWorkers.peak !== window.tournamentOptions.workerCount) {
+          throw Error('Incorrect table worker budget ' + JSON.stringify(window.tableWorkers))
         }
         return {
           winners, played, last: session.lastResult, phase: session.phase, saved: session.tour.save(),

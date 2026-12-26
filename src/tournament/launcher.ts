@@ -298,6 +298,9 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (ownsMatch && !observer?.activeMatchId) actions.setPaused(true)
     }
     active = null
+    worker?.release()
+    second?.release()
+    verified = !worker
     notify()
   }
 

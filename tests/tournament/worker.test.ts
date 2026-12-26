@@ -97,3 +97,18 @@ test('a readiness check warms the same worker but cannot masquerade as a result'
   await expect(attempt).rejects.toThrow('Missing worker score')
   expect(draw.results).toHaveLength(0)
 })
+
+test('leaving a warmed table releases its engine and allows the next session to restart', async () => {
+  const { workers, table, draw, match } = setup()
+  const check = table.check()
+  workers[0].reply({ ready: true })
+  await check
+  table.release()
+  table.release()
+  expect(workers[0].terminate).toHaveBeenCalledOnce()
+  const after = table.run(match, draw.event)
+  workers[1].reply({ games: result(match).games })
+  await expect(after).resolves.toEqual(result(match).games)
+  table.dispose()
+  expect(workers[1].terminate).toHaveBeenCalledOnce()
+})
