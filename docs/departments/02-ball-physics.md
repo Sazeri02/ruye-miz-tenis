@@ -1104,3 +1104,29 @@ could damage those cases. A seed 0 reproducer uses first-tick aim
 double bounces. Both browser builds matched all 32 observed ball centres
 with peak projection difference under 2e-13 px. Next, check the newer
 over-table slice action separately for edge, net and grip clearance.
+
+## Boundary 1 · Descending plane
+
+A return with no subsequent table or net event lacked an impact
+location. Reintegrate the outgoing arc at 1,920 Hz and intersect
+y = 0.780 m on descent. Compare in-bounds crossings with the
+production event centre. Neither this projection nor the next sample
+is enough to reject a subsequent edge contact.
+
+The 54 vacuum fixtures passed native and Wasm. The inherited two
+serve grids on a079f7d yielded 694 comparable interior crossings.
+Staging native/engine 616ac6f with native/ai 5e761b6 yielded 2,005.
+Worst horizontal error across both releases was below 1e-11 m.
+The corrected slice returned 248/258 genuine double bounces. All ten
+misses were long. Six seed-0 centres crossed 431–1,220 mm past the end
+and four seed-2 centres 16.29–129.61 mm past it. All ten remained at
+least 392 mm inside the sidelines. Two of the misses had less than
+one ball radius of overhang. Next, compute continuous rim separation.
+
+After the Receive 1 adapter builds, run
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o build/ball-boundary
+node native/ball/tests/serves.mjs --boundary
+node native/ball/tests/serves.mjs --boundary --holdout
+```

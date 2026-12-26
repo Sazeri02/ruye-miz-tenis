@@ -112,6 +112,12 @@ for (let i=0; i<rows.length; ++i) {
     bounded:+bounded,min:+min,max:+max,inside:+inside,slope:+slope})
 }
 
+if (process.argv.includes('--boundary')) {
+  const {boundary} = await import('./boundary.mjs')
+  boundary(valid)
+  process.exit(0)
+}
+
 const top = .76+.1525+.020
 assert.ok(!valid.some(s=>s.first==='target' && s.inside && s.max<top))
 const measurable = valid.filter(s=>s.seconds>=0)
