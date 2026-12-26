@@ -1309,3 +1309,9 @@ em++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/boundary.cpp -o
 node native/ball/tests/serves.mjs --boundary-parity
 node native/ball/tests/serves.mjs --boundary-parity --holdout
 ```
+
+## Return 1 · Full-point control
+
+The landing probe ended on first target contact and could not exclude subsequent stalls. Run `node native/ball/tests/serves.mjs --paired` and repeat with `--holdout` using release Wasm and the strike/carry binaries above. The server supplies a first-tick command only. Check every tick number and finite velocity, reject a full second below 0.05 m/s during a rally and require point/let by six seconds.
+
+Release main 956c56e resolved 1,050 + 1,024 points by tick 653 at 240 Hz, at most two consecutive low-speed ticks. Packet spin magnitude medians (linear interpolation) were 80.123 / 65.362 rad/s at serve and 47.129 / 69.719 at return. These are end-of-hit-tick simulation observations, separate from footage and from instantaneous contact. Of 210 matched commands at |X|=1, 13 hit floor first only at positive X. At |X|=.9, 26 of 256 behaved that way. One inner pair had own/floor, and central X is unpaired. Next distinguish end-line from sideline misses and compare launch states.

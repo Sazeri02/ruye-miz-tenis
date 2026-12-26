@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import init from '../../../dist/wasm/studio.mjs'
 
 const holdout = process.argv.includes('--holdout')
+const paired = process.argv.includes('--paired')
 const game = await init()
 assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
 
@@ -14,15 +15,26 @@ function serve(x, z, power, spin) {
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
   const previous = new Float64Array(16)
-  for (let t=1; t<=600; ++t) {
+  let quiet = 0
+  const limit = paired ? 1440 : 600
+  for (let t=1; t<=limit; ++t) {
     const index = game._tt_step(0,0,t===1 ? x : 0,t===1 ? z : 0,t===1 ? power : 0,
       t===1 ? spin : 0,0,+(t===1))/8
     const p = game.HEAPF64
-    assert.equal(p[index+2], t)
+    assert.equal(p[index+2], t, `Clock stalled at ${t} for ${[x,z,power,spin]}`)
+    if (paired) {
+      const speed = Math.hypot(p[index+12],p[index+13],p[index+14])
+      assert.ok(Number.isFinite(speed))
+      quiet = p[index+3]===1 && speed<.05 ? quiet+1 : 0
+      shot.quiet = Math.max(shot.quiet||0,quiet)
+    }
     for (let j=0; j<p[index+38]; ++j) {
       const e = index+39+7*j
       const kind = p[e+1], side = p[e+2]
-      if (kind===0 && side===0 && !shot.launch) shot.launch = t
+      if (kind===0 && side===0 && !shot.launch) {
+        shot.launch = t
+        if (paired) shot.serveSpin = Math.hypot(p[index+15],p[index+16],p[index+17])
+      }
       if (kind===1 && !side && !shot.bounce) shot.bounce = t
       if (kind===1 && side && !shot.receive && !shot.returned) {
         shot.receive = t
@@ -46,15 +58,20 @@ function serve(x, z, power, spin) {
         }
       }
       if (kind===1 && !side && shot.returned) {
-        shot.landed = t
+        shot.landed ??= t
+        if (!paired) return shot
+      }
+      if (paired && kind===3 && shot.returned && !shot.first) shot.first = 'floor'
+      if (kind===5 || kind===6) {
+        shot.stop = kind===5 ? 'point' : 'let'
+        shot.done = t
         return shot
       }
-      if (kind===5 || kind===6) return shot
     }
     previous.set(p.subarray(index+9,index+18))
     previous.set(p.subarray(index+31,index+38),9)
   }
-  throw new Error('Unresolved serve at 600 ticks')
+  throw new Error(`Unresolved serve after ${limit} ticks for ${[x,z,power,spin]}`)
 }
 
 const grid = []
@@ -115,6 +132,12 @@ for (let i=0; i<rows.length; ++i) {
 if (process.argv.some(arg=>arg==='--boundary' || arg==='--boundary-parity')) {
   const {boundary} = await import('./boundary.mjs')
   boundary(valid)
+  process.exit(0)
+}
+
+if (paired) {
+  const {audit} = await import('./paired.mjs')
+  audit(grid)
   process.exit(0)
 }
 
