@@ -68,6 +68,7 @@ export function createModule(ctx: StudioContext): VisualEffects {
       }
     },
     frame(state) {
+      if (disposed) return;
       observe(state.tick);
       frame.time = state.tick * DT;
       frame.camera = ctx.camera;

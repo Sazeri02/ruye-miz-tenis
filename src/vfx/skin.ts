@@ -102,7 +102,8 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
 
 export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
-  const binding = skin?.isSkinnedMesh ? sampleSkin(skin, side) : undefined;
+  let geometry = skin?.geometry;
+  let binding = skin?.isSkinnedMesh ? sampleSkin(skin, side) : undefined;
   let time = -Infinity, load = 0;
   function level(now: number) {
     return load * Math.exp(-Math.max(0, now - time) / 90);
@@ -113,7 +114,16 @@ export function athleteDetail(scene: Scene, side: number) {
       load = Math.min(1, level(now) + Math.max(0, Math.min(1, speed / 15)) * 0.09);
       time = now;
     },
-    update(frame: EffectsFrame) { binding?.update(frame, level(frame.time)); },
+    update(frame: EffectsFrame) {
+      // The character module swaps compact and full skin buffers in place.
+      // Keep exertion, but never reuse sample sites from a different surface.
+      if (skin?.isSkinnedMesh && geometry !== skin.geometry) {
+        binding?.dispose();
+        geometry = skin.geometry;
+        binding = sampleSkin(skin, side);
+      }
+      binding?.update(frame, level(frame.time));
+    },
     reset() {
       binding?.hide();
       time = -Infinity;

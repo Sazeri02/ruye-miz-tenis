@@ -77,3 +77,9 @@ Profiled module construction against two 5da6e9e athlete rigs, each with 13,300 
 ## Cycle 12 · Credible shoe scuffs
 
 An explicit floor cue with only vertical velocity emitted seven grains. A true slide placed all seven at one site, producing an isolated bright speck. Scuffs now require 1.3 m/s tangential speed. A stratified 42×16 mm contact patch, smaller radii and gravity with linear drag limit the visible plume. At 3 m/s and seed 42 the laboratory camera showed seven separate faint sites on release, two after 20 ticks and none by tick 27. A vertical plant produced zero particles. Eight tests and build passed. This channel still requires an explicit dusty-surface cue. Next check compatibility with the integrated app after the first review.
+
+## Cycle 13 · Responsive character geometry
+
+The updated character module keeps its skeleton but replaces the skin geometry when crossing its responsive thresholds. Prior samples remained on the old surface after a resize. A 2 mm shift in the test geometry reproduced a 2 mm placement error. The binding now detects a geometry swap, releases its own previous resources and samples the active triangles while retaining exertion. The replacement test passed within 0.5 micrometres, with one surviving bead mesh. Inspected both front and rotated compact views with the updated character model. Eight tests and build passed.
+
+Before this fix, VFX 80ab180 passed an additional local 640×360 broadside release trial with architecture 48e0af8, engine 879b147, ball f211bfe, paddle ee23263, biomechanics eafbaf2, animation 04511f6, controls 29147e0, AI 89c5e1c, match c8f9f24, render ad3113a, lights 75f517d, arena 8ff796e, characters 16f066b, materials d5c2941 and broadcast fa3865e. The Space-key trial used controlled 65 ms frames. The shader drew eight times through tick 577. The white core remained visible across the net and through the far-side return. Next rerun this same local integration on the candidate commit.

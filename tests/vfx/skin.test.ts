@@ -56,8 +56,17 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   camera.position.z = 0.5;
   render(20);
   expect(detail.visible).toBe(true);
+  const compact = geometry.clone().translate(0, 0, -0.002);
+  skin.geometry = compact;
+  render(21);
+  const replacement = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const shifted = new Matrix4();
+  replacement.getMatrixAt(0, shifted);
+  expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
+  expect(head.children).toHaveLength(1);
   fx.reset();
-  expect(detail.visible).toBe(false);
+  expect(replacement.visible).toBe(false);
+  compact.dispose();
   fx.dispose!();
   expect(head.children).toHaveLength(0);
   expect(skin.parent).toBe(actor);
