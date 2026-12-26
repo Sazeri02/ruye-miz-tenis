@@ -311,3 +311,28 @@ it('preserves illumination at the calibrated distance as fallback and mapped ban
   }
   rig.dispose!()
 })
+
+it('releases depth and strengthens contact shading when shadow rendering stops', () => {
+  const { ctx, scene, renderer } = fixture(960)
+  const rig = createModule(ctx)
+  const key = scene.getObjectByName('Court key') as SpotLight
+  const contacts = scene.getObjectByName('Contact shadows') as Mesh
+  const table = () => contacts.geometry.attributes.profile.getZ(12)
+  const mapped = table()
+  let releases = 0
+  key.shadow.map = { dispose: () => releases++ } as unknown as typeof key.shadow.map
+  const position = { x: 0, y: 1, z: 0 }
+  const state = { ball: { position }, players: [{ position }, { position }] } as Snapshot
+  renderer.shadowMap.enabled = false
+  rig.frame!(state, 0, 0)
+  rig.frame!(state, 0, 0)
+  expect(key.castShadow).toBe(false)
+  expect(key.shadow.map).toBeNull()
+  expect(releases).toBe(1)
+  expect(table()).toBeLessThan(mapped)
+  renderer.shadowMap.enabled = true
+  rig.frame!(state, 0, 0)
+  expect(key.castShadow).toBe(true)
+  expect(table()).toBe(mapped)
+  rig.dispose!()
+})

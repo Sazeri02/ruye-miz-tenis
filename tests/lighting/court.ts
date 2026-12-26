@@ -167,3 +167,16 @@ if (mode === 'edge') {
 canvas.dataset.shadow = String(renderer.shadowMap.enabled)
 canvas.dataset.probe = String(scene.environment !== null)
 canvas.dataset.shadowSize = String((scene.getObjectByName('Court key') as import('three').SpotLight).shadow.map?.width ?? 0)
+if (mode === 'switch') {
+  const key = scene.getObjectByName('Court key') as import('three').SpotLight
+  const frames = [true, false, true, false].map(enabled => {
+    renderer.shadowMap.enabled = enabled
+    lighting.frame?.(state, 1 / 60, 0)
+    present()
+    return {
+      enabled, casting: key.castShadow, map: key.shadow.map?.width ?? 0,
+      floor: sample(0, 0, 0.36), textures: renderer.info.memory.textures,
+    }
+  })
+  canvas.dataset.frames = JSON.stringify(frames)
+}

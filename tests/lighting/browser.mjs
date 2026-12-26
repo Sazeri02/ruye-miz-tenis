@@ -29,6 +29,13 @@ try {
     assert.equal(data.shadow, String(mapped))
     assert.equal(data.probe, String(mapped))
     assert.equal(Number(data.shadowSize), mapped ? high ? 2048 : 1024 : 0)
+    if (data.frames) {
+      const frames = JSON.parse(data.frames)
+      assert.deepEqual(frames.map(f => f.map), [1024, 0, 1024, 0])
+      assert(frames.every(f => f.casting === f.enabled))
+      assert(frames[0].textures > frames[1].textures)
+      assert.deepEqual(frames.slice(0, 2), frames.slice(2))
+    }
     console.log(width, view, data.stripe || data.wide || data.meter)
     if (process.env.CAPTURE) {
       const suffix = view.replace(/[^a-zA-Z0-9-]/g, '-')
@@ -73,6 +80,7 @@ try {
     const { ball, table } = await sample(960, 'play&render=' + profile)
     assert(luma(ball) > luma(table) + 65)
   }
+  await sample(960, 'switch')
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

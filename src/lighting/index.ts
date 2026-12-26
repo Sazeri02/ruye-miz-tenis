@@ -63,6 +63,19 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
     probe = null
   }
 
+  function syncShadows() {
+    // A runtime budget change can disable rendering of the key map without
+    // changing viewport size. A casting light would still sample stale depth.
+    const enabled = renderer.shadowMap.enabled
+    if (enabled === key.castShadow) return
+    if (!enabled) {
+      key.shadow.map?.dispose()
+      key.shadow.map = null
+    }
+    key.castShadow = enabled
+    contacts.setMapped(enabled)
+  }
+
   function resize(width: number) {
     const quality = fixed ?? (width < 720 ? 'low' : width < 1280 ? 'medium' : 'high')
     if (disposed || tier === quality || width <= 0) return
@@ -96,7 +109,11 @@ export function createLighting({ scene, renderer, canvas }: StudioContext, fixed
   resize(canvas.clientWidth || canvas.width || 1)
   return {
     resize,
-    frame: contacts.frame,
+    frame(state) {
+      if (disposed) return
+      syncShadows()
+      contacts.frame(state)
+    },
     dispose() {
       if (disposed) return
       disposed = true
