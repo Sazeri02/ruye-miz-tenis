@@ -75,3 +75,28 @@ it('detects reversed winding and collapsed triangles separately after deformatio
   audit.sample()
   expect(audit.report()).toMatchObject({ checked: 4, reversed: 1, collapsed: 1 })
 })
+
+it('retains a curved six-millimetre hem without pinning the jersey', () => {
+  const mesh = new Mesh(new LatheGeometry([
+    new Vector2(0.158, 0), new Vector2(0.159, 0.006),
+    new Vector2(0.15, 0.035), new Vector2(0.142, 0.11),
+    new Vector2(0.16, 0.24), new Vector2(0.17, 0.41),
+  ], 24))
+  const kit = bindGarment(mesh, 'jersey')
+  const p = mesh.geometry.getAttribute('position')
+  const fit = p.clone()
+  let slip = 0, peak = 0
+  for (let i = 0; i < 90; i++) {
+    mesh.position.x = 0.14*Math.sin(7*i/60)
+    kit.update(1/60, 'full')
+    for (let j = 0; j < p.count; j += 6) {
+      const at = (v: number) => new Vector3().fromBufferAttribute(p, v)
+        .sub(new Vector3().fromBufferAttribute(fit, v))
+      slip = Math.max(slip, at(j).distanceTo(at(j+1)))
+      peak = Math.max(peak, at(j).length())
+    }
+  }
+  expect(peak).toBeGreaterThan(0.004)
+  expect(slip).toBeLessThan(1e-6)
+  kit.dispose()
+})

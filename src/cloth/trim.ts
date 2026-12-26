@@ -16,7 +16,10 @@ export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
     const distance = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
-    if (distance < 0.005) parent[root(a/3)] = root(b/3)
+    // Bottom hems vary slightly in width around a curved cut. Keep
+    // them continuous even where the outer and inner rows fan apart.
+    const outer = boundary[a/3] !== boundary[b/3]
+    if (distance < (outer ? 0.008 : 0.005)) parent[root(a/3)] = root(b/3)
   }
   const sets = new Map<number, number[]>()
   for (let j = 0; j < parent.length; j++) {

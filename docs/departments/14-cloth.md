@@ -246,3 +246,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     all subpixel folds. Twenty-four tests and build passed. Next,
     constrain the two affected triangles on the jersey bottom edge
     and check the blended thigh-to-hip transition.
+
+19. Both jersey faces in the posed audit shared the curved bottom hem.
+    Increased the trim run threshold from 5 to 8 mm only for edges
+    that join an open boundary to an interior row. In the same 181
+    frames all 28 jersey reversals and the single area collapse were
+    eliminated. Minimum posed jersey area rose from 8.59% to 20.51%
+    of the unmodified mesh. The 30° front and 164° rear views retained
+    a free-moving lower edge, with 26.81 mm peak jersey displacement.
+    The three bind-space stress configurations still had zero reversals.
+    Build and 25 tests passed. One posed shorts reversal remains.
