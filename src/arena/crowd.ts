@@ -80,8 +80,36 @@ export function head() {
     position.setXYZ(i, rx * Math.sin(a), position.getY(i), z + relief)
     colors.set([tone, row === 2 && u <= 1 ? tone * 0.849 : tone, tone], i * 3)
   }
-  mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
-  return faceDetails(mesh, false)
+  // The eye, nostril and lip stations need full resolution only at the
+  // front of the face. Collapse the corresponding rows behind the ears
+  // and discard the degenerate triangles before generating normals.
+  const compact = new BufferGeometry()
+  const xyz: number[] = [],
+    rgb: number[] = [],
+    triangles: number[] = []
+  const remap: number[] = []
+  for (let i = 0; i < position.count; i++) {
+    const row = Math.floor(i / 12),
+      column = i % 12
+    if (column >= 4 && column <= 8 && (row === 2 || row === 4 || row === 5)) {
+      remap.push(remap[i - 12]!)
+    } else {
+      remap.push(xyz.length / 3)
+      xyz.push(position.getX(i), position.getY(i), position.getZ(i))
+      rgb.push(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!)
+    }
+  }
+  const index = mesh.index!
+  for (let i = 0; i < index.count; i += 3) {
+    const a = remap[index.getX(i)]!,
+      b = remap[index.getX(i + 1)]!,
+      c = remap[index.getX(i + 2)]!
+    if (a !== b && b !== c && a !== c) triangles.push(a, b, c)
+  }
+  compact.setIndex(triangles)
+  compact.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  compact.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+  return faceDetails(compact, false)
 }
 // At match distance, spend the same 20 triangles as the original
 // icosahedron on two rings at the cheek and brow. Include a tapered chin,

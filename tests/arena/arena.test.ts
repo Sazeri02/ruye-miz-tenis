@@ -128,6 +128,11 @@ describe('tournament venue', () => {
     const { arena, batch } = mount()
     for (const name of ['crowd-heads', 'gallery-heads', 'face-head']) {
       const geometry = batch(name).geometry
+      if (name === 'crowd-heads') {
+        expect(geometry.index!.count / 3).toBeLessThanOrEqual(172)
+        const used = new Set(geometry.index!.array)
+        expect(used.size).toBe(geometry.attributes.position.count)
+      }
       const normal = geometry.getAttribute('normal')
       expect(normal.count).toBe(geometry.getAttribute('color').count)
       for (let i = 0; i < normal.count; i++) {

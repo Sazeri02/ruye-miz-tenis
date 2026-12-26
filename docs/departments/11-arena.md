@@ -313,3 +313,9 @@ Inspected #rest, #seats and the compact game after the change. The knees follow 
 The post-point compact view showed open cylinders ending abruptly at spectators’ wrists. Swapped the tubes for tapered forearms with a narrow wrist and a turned palm end. Varied the hand separation and position deterministically. Added #gallery to inspect the compact construction close to the front seats.
 
 The initial trial exceeded the 250,000 full geometry ceiling by 390 triangles. Capping the hidden elbow with a single triangle restored the margin. The graphite camera fixture submitted 66,652 broadside and 247,326 uncropped, excluding unresolved fastener turns. Inspected #gallery and the 640×360 game. Typecheck, 29 tests and six cuts passed. The angular sleeve joins and pointed skulls remain conspicuous. Next, recover the triangles spent on the back of each front face, then model the compact sleeve joins.
+
+## Spectator silhouettes 03 · Hidden face topology
+
+At 202 triangles per detailed face, the three rings shaping the eyes and lips continued behind both ears into the hair. Removed their hidden segments while preserving the central face and reconstructed the indices without degenerate triangles.
+
+Inspected the detailed #seats view and the 1280×720 graphite game. The visible brows, mouth and iris relief are retained. New checks require at most 172 triangles and every vertex referenced, in addition to unit normals. Typecheck, 29 tests and all six graphite cuts passed. Full geometry reduced by 7,350 triangles and broadside from 66,652 to 64,762. Next, use that margin for shaped sleeves in the gallery silhouettes.
