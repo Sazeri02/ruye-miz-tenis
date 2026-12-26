@@ -85,3 +85,9 @@ Typecheck and 15 tests passed, including measured guide centres and count. #cuts
 Faceted heads and cool, dark shirts overwhelmed the distant seating. Replaced rear head polyhedra with closed cheek and brow rings, rounded jacket shoulders and smoothed hair highlights within the same full-scene triangle count. Graphite uses a separate deterministic wardrobe and warmer material multipliers. Inspected the combined game broadside, compact and #stand renders.
 
 The 95th percentile of display luma in the broadside audience region x = [240,575), y = [0,139) rose from 28.1 to 71.2 on the 0–255 scale, keeping the upper section subordinate to the table lines. All five #cuts matched, total geometry remained 249,262 triangles, typecheck and 15 tests passed. Close gallery shots still reveal simple faces and some angular sleeve transitions. Next, improve the shoulder and elbow joins without adding triangles.
+
+## Graphite 05 · Elbow joins
+
+Close crowd views showed flat shoulder caps, separate elbow balls and squared-off sleeve transitions. Replaced the capped straight sleeves with domed tapered profiles that extend past each fixed pivot, removed the extra spheres and adjusted shoulder and wrist placement. Inspected applause and combined broadside. In the compact path, arms start further inside each torso. A manifold test checks all 30 edges on a limb and both end normals.
+
+Typecheck and 16 tests passed. Total broadside geometry fell from 249,262 to 239,462 triangles, saving 9,800. Visible geometry fell from 64,978 to 62,478, all five #cuts comparisons matched, and #clap used 29,816 triangles. Faces still read as soft patches on the close camera. Next, spend part of the freed budget on facial contours.

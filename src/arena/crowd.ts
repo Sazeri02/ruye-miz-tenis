@@ -87,21 +87,35 @@ export function head() {
 // icosahedron on two rings at the cheek and brow. Include a tapered chin,
 // a forehead and a neck-facing lower pole. Smooth normals remove facets.
 export function galleryHead() {
-  const vertices = [0, -0.5, 0.15],
+  return roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.51, 0.5, 0], [0.5, -0.02])
+}
+
+// Both pivots stay at ±0.5. The domes extend a little past them so the
+// elbow remains joined even at the maximum applause angle.
+export function roundedLimb() {
+  return roundedProfile([-0.647, 0], [-0.407, 0.524, 0.53, 0], [0.408, 0.45, 0.44, 0], [0.65, 0])
+}
+
+function roundedProfile(
+  base: [number, number],
+  lower: [number, number, number, number],
+  upper: [number, number, number, number],
+  tip: [number, number],
+) {
+  const vertices = [0, ...base],
     indices: number[] = []
-  for (let ring = 0; ring < 2; ring++) {
+  for (const [y, rx, rz, z] of [lower, upper]) {
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 0.4
-      const rx = ring ? 0.51 : 0.44
-      const rz = ring ? 0.5 : 0.46
-      vertices.push(Math.sin(a) * rx, ring ? 0.218 : -0.237, Math.cos(a) * rz + (ring ? 0 : 0.065))
-      const u = 1 + i,
-        v = 1 + ((i + 1) % 5)
-      if (ring) indices.push(u, v, u + 5, v, v + 5, u + 5)
-      else indices.push(0, v, u, u + 5, v + 5, 11)
+      vertices.push(Math.sin(a) * rx, y, Math.cos(a) * rz + z)
     }
   }
-  vertices.push(0, 0.5, -0.02)
+  vertices.push(0, ...tip)
+  for (let i = 0; i < 5; i++) {
+    const u = 1 + i,
+      v = 1 + ((i + 1) % 5)
+    indices.push(0, v, u, u, v, u + 5, v, v + 5, u + 5, u + 5, v + 5, 11)
+  }
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
   geometry.setIndex(indices)
@@ -246,8 +260,8 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           p.span(
             'fabric',
             together ? tee : face,
-            [x + s * width * 0.49, shoulder - 0.274, z + 0.08],
-            [x + s * 0.043, together ? shoulder - 0.165 : y + 0.57, z + 0.21],
+            [x + s * width * 0.443, shoulder - 0.274, z + 0.049 + lean * 0.19],
+            [x + s * 0.033, together ? shoulder - 0.165 : y + 0.57, z + 0.21],
             0.077,
             0.084,
             'wire',
@@ -309,7 +323,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         const shift = Math.sin(headIndex * 5.11)
         const folded = !together && headIndex % 4 === 1
         const elbow: Point = [
-          x + s * width * 0.566,
+          x + s * width * 0.543,
           shoulder - 0.302 + shift * 0.027,
           z + lean * 0.34 + 0.026,
         ]
@@ -325,20 +339,19 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         p.span(
           'fabric',
           tee,
-          [x + s * width * 0.374, shoulder - 0.042, chinZ - 0.03],
+          [x + s * width * 0.354, shoulder - 0.056, chinZ - 0.033],
           elbow,
-          0.127,
-          0.143,
+          0.139,
+          0.144,
           'limb',
         )
-        p.solid('oval', 'fabric', tee, elbow, [0.117, 0.115, 0.129])
         const forearm = p.span(
           'fabric',
           together || folded ? tee : face,
           elbow,
           wrist,
-          0.084,
-          0.081,
+          0.093,
+          0.092,
           'limb',
         )
         const palm = p.solid('oval', 'fabric', face, wrist, [0.078, 0.081, 0.134])

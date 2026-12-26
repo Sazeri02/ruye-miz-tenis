@@ -81,6 +81,27 @@ describe('tournament venue', () => {
     }
     arena.dispose!()
   })
+  it('closes both ends of the modelled sleeves and carries normals across the cap', () => {
+    const { arena, batch } = mount()
+    const geo = batch('fabric-limb').geometry
+    geo.computeBoundingBox()
+    expect(geo.boundingBox!.min.y).toBeLessThan(-0.5)
+    expect(geo.boundingBox!.max.y).toBeGreaterThan(0.5)
+    expect(geo.index!.count / 3).toBe(20)
+    const edge = new Map<string, number>()
+    for (let i = 0; i < geo.index!.count; i++) {
+      const a = geo.index!.getX(i),
+        b = geo.index!.getX(i % 3 === 2 ? i - 2 : i + 1)
+      const key = [Math.min(a, b), Math.max(a, b)].join('-')
+      edge.set(key, (edge.get(key) ?? 0) + 1)
+    }
+    expect([...edge.values()].every((n) => n === 2)).toBe(true)
+    const normals = geo.getAttribute('normal')
+    expect(normals.getY(0)).toBeLessThan(-0.99)
+    expect(normals.getY(11)).toBeGreaterThan(0.99)
+    arena.dispose!()
+  })
+
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

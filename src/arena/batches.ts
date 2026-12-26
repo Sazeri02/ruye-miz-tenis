@@ -1,6 +1,6 @@
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
-import { galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
+import { roundedLimb, galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -75,7 +75,7 @@ function makeGeometry(shape: Shape): BufferGeometry {
     case 'block':
       return new BoxGeometry()
     case 'limb':
-      return new CylinderGeometry(0.42, 0.5, 1, 5)
+      return roundedLimb()
     case 'wire':
       return new CylinderGeometry(0.5, 0.5, 1, 5, 1, true)
     case 'round':
