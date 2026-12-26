@@ -241,15 +241,20 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
     }
   }
   let peak = 0;
+  let power = 0;
   for (let i = 0; i < out.length; i++) {
     if ((i & 4095) === 4095) yield;
     const fade = Math.min(1, i / 5, (out.length - 1 - i) / 300);
     out[i] = out[i]! * fade;
     peak = Math.max(peak, Math.abs(out[i]!));
+    if (cue === 'applause') power += out[i]! ** 2;
   }
-  if (peak > 0) for (let i = 0; i < out.length; i++) {
+  // Different hand timings can put a single unusually loud clap in one
+  // ear. Match sustained energy between channels with a hard peak bound.
+  const scale = cue === 'applause' ? Math.max(peak, Math.sqrt(power / out.length) / 0.094) : peak;
+  if (scale > 0) for (let i = 0; i < out.length; i++) {
     if ((i & 4095) === 4095) yield;
-    out[i] = out[i]! / peak;
+    out[i] = out[i]! / scale;
   }
   return out;
 }

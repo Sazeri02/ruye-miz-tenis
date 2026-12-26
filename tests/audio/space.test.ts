@@ -49,3 +49,11 @@ it('avoids large holes between claps during the main audience response', () => {
     expect(percentile(0.95) - percentile(0.05)).toBeLessThan(10)
   }
 })
+
+it('matches sustained response level across the four independent applause seeds', () => {
+  for (const channel of renderSpace(48000).reactions.flat()) {
+    const power = channel.reduce((s, v) => s + v * v, 0)
+    expect(Math.sqrt(power / channel.length)).toBeCloseTo(0.094, 5)
+    expect(channel.every(v => Math.abs(v) <= 1)).toBe(true)
+  }
+})

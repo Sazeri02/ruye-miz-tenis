@@ -71,3 +71,13 @@ interval, resonant pitch, distance and stopping time. Spread fell to
 The integrated build, 35 tests, keyboard exchange (mono peak −13.0 dBFS)
 and three-reaction audition passed. The first pair now leans left by
 2.38 dB in RMS. Next balance reaction channels across seeds.
+
+## 7 · Stereo centre
+
+Peak-only normalization created a 2.75 dB RMS range across four seeds.
+Normalize the longer reactions by sustained energy while retaining the
+unit peak bound. All four are now −20.54 dBFS RMS, with peak below
+0.979 and absolute interchannel correlations below 0.026. The repeated
+serve probe retained 10.50 dB separation and the integrated 36 tests
+and keyboard point passed. Audition peak −13.3 dBFS after mono Opus
+conversion. Next bring repeatable live output checks into the checkout.
