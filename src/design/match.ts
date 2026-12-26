@@ -17,7 +17,7 @@ const minimumSample = 20
 function recommend(level: Difficulty, wins: number, count: number): Difficulty | null {
   if (count < minimumSample) return null
   const p = wins / count
-  const z = 1.96
+  const z = 2.24
   const adjustment = z * z / count
   const centre = (p + adjustment / 2) / (1 + adjustment)
   const span = z * Math.sqrt((p * (1 - p) + adjustment / 4) / count) / (1 + adjustment)
@@ -35,9 +35,16 @@ export function createMatchReview() {
   let current = newPoint()
   const observer = createReturnObserver()
   let lastPointTick = -1
+  let played = 0
+  let winsTotal = 0
+  let complete = false
 
   function observe(event: StudioEvent) {
-    if (event.kind === 'point' && lastPointTick === event.tick) return
+    if (complete || (event.kind === 'point' && lastPointTick === event.tick)) return
+    if (event.kind === 'match') {
+      complete = true
+      return
+    }
     const outcome = observer.observe(event)
     if (outcome?.kind === 'landed') current.returns++
     else if (outcome) current.missed = true
@@ -49,6 +56,8 @@ export function createMatchReview() {
       case 'point':
         lastPointTick = event.tick
         current.won = event.side === 0
+        played++
+        if (current.won) winsTotal++
         points.push(current)
         if (points.length > windowSize) points.shift()
         current = newPoint()
@@ -69,7 +78,9 @@ export function createMatchReview() {
       : returns >= points.length * 2 ? 'switch' : 'touch'
     return {
       played: points.length, wins, serving: split(0), receiving: split(1),
-      returns, misses, practice, suggestedDifficulty: recommend(level, wins, points.length),
+      returns, misses, practice, complete,
+      fullMatch: { played, wins: winsTotal },
+      suggestedDifficulty: complete ? recommend(level, winsTotal, played) : null,
     }
   }
   return { observe, read }

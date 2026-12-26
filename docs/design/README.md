@@ -64,8 +64,25 @@ and six observed opportunities are the minimum for a drill recommendation.
 Frequent losses on the return lead to depth work. Sustained exchanges lead to
 switching direction. Otherwise the player can work on touch.
 
-For the next match, suggest at most one difficulty step when at least 20 points
-have been recorded and a Wilson interval (z = 1.96) for the win share excludes
+After a match event, suggest at most one difficulty step when at least 20 points
+have been recorded and a Wilson interval (z = 2.24) for the full match win share excludes
 50%. The interval is a heuristic for withholding weak suggestions. Match points
 can be correlated. Never apply a suggestion automatically or use it to manipulate
 the score. A new `configure` starts a fresh match sample.
+
+## Calibration playtest
+
+Run `npm test -- tests/design/playtest.test.ts --reporter=verbose`. A fixed seed generates
+2,048 best-of-five series per scenario with independent point outcomes, playing each
+game to 11 by two. The fixture sends 339,472 point events through the public adapter.
+It deliberately isolates advice from physics and opponent implementation.
+
+| Near-side point chance | Before, change at finish | Revised, change at finish | Expected |
+| --- | ---: | ---: | --- |
+| 25% | 1,782 | 1,934 | Over 80% lower, none higher |
+| 50% | 212 | 69 | Below 5% either way |
+| 75% | 1,798 | 1,949 | Over 80% higher, none lower |
+
+Keep the last 32 points for recent rally feedback. Only the full sample informs
+future difficulty, and the match event closes it. Recheck with real match traces
+for serve bias, rally length, learning effects and differences between controllers.

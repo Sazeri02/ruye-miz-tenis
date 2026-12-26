@@ -51,6 +51,8 @@ test('no advice from a short streak, balanced sample, or beyond the playable lev
       expect(read().suggestedDifficulty).toBeNull()
       send('point', n < won ? 0 : 1)
     }
+    expect(read().suggestedDifficulty).toBeNull()
+    send('match', won > 10 ? 0 : 1)
     expect(read().suggestedDifficulty).toBe(expected)
     expect(api.read().settings.difficulty).toBe(level)
   }
@@ -59,7 +61,10 @@ test('no advice from a short streak, balanced sample, or beyond the playable lev
 test('last 32 points replace old results, guidance off and practice suppress advice', () => {
   const { api, read, send } = match()
   for (let i = 0; i < 100; i++) send('point', i < 68 ? 0 : 1)
-  expect(read()).toMatchObject({ played: 32, wins: 0, suggestedDifficulty: 'foundation' })
+  send('match', 0)
+  expect(read()).toMatchObject({
+    played: 32, wins: 0, suggestedDifficulty: 'league', fullMatch: { played: 100, wins: 68 },
+  })
   api.configure({ guidance: 'off' })
   expect(api.read().match).toBeNull()
   api.configure({}, 'depth')

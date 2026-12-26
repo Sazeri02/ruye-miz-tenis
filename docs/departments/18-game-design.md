@@ -47,3 +47,14 @@ the practice return observer fixed that result to zero. A 14/20 sample suggested
 no change and 20/20 suggested one step. A 100-point trace retained only the final
 32. All 19 tests, build and three-drill browser fixture passed. Next, quantify
 false recommendations from repeated sampling and refine advice timing.
+
+## 5 · Validate recommendation stability
+
+At 1dda20a the rolling window suggested a level change during 732 of 2,048 balanced
+series and at the finish of 212 (10.35%). Wait for the native match event, use
+all points and widen the uncertainty band. Across 6,144 seeded best-of-five
+series the mid-match count dropped to zero. End-of-match false suggestions
+fell to 69/2,048 (3.37%). The two skewed samples detected 1,934/2,048 and
+1,949/2,048 mismatches, both above 80%, with zero reversed suggestions.
+22 tests, production build and Chromium adapter checks passed. See docs/design
+for the reproduction command. Next, test drill criteria for unintended shortcuts.
