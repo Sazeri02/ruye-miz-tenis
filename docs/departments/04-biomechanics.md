@@ -210,3 +210,16 @@ reference with no clearance violations. The older build without replay
 still passes live checks. Chromium D/W/A/S tested 372 ticks beside the
 table and returned to Z = 2.0164 m. Next, measure near-corner running
 times and investigate motion latency under changing input direction.
+
+### 14 · Corner alignment
+
+Three of 900 native routes at b0eceb1 stalled with up to 1.03 m remaining.
+Starting 2.5 mm outside the sideline clearance at end-line depth, a tiny
+inward correction prevented any forward step. Prefer the dominant
+component when choosing the corridor there. A six-case mirrored regression,
+the original 900-route sweep and five million stress ticks passed. The
+longest route took 508 ticks to settle within 5 mm. Native and WASM checks,
+the cycle 13 overlay release, 7,200 live samples and 7,200 replay seeks
+passed. Chromium tested 380 sideline ticks down to Z = 0.55 m and X =
+1.0025 m. Next, check whether a short forward step and a braking step
+produce distinguishable forefoot loading.

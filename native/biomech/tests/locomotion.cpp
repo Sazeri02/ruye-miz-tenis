@@ -108,6 +108,20 @@ void aroundTable() {
   }
 }
 
+void cornerPrecision() {
+  for (double sign : {-1., 1.}) {
+    for (double z : {.58, .95, 1.54}) {
+      Motion motion{};
+      auto p = athlete(1.61);
+      p.position.x = sign * 1.005;
+      const Vec3 goal{sign * 1.0025, 0, z};
+      for (int i = 0; i < Hz * 2; ++i)
+        step(motion, p, 0, track(motion, p, 0, goal));
+      assert(std::hypot(p.position.x - goal.x, p.position.z - z) < 1e-6);
+    }
+  }
+}
+
 void boundarySteering() {
   Motion m{};
   PlayerState p = athlete();
@@ -384,6 +398,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  cornerPrecision();
   boundarySteering();
   analogStability();
   weightTransfer();

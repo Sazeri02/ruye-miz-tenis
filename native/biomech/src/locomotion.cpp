@@ -64,7 +64,10 @@ Court corridor(Vec3 p, Vec3 velocity, Vec3 request, double s) {
   const double brakeX = std::max(0., inward - approach(x - sideline));
   const double brakeZ = std::max(0., -s * velocity.z - approach(s * p.z - endLine));
   if (brakeX > 0 || brakeZ > 0) return brakeZ > brakeX ? side : Court{};
-  if (request.z * s >= 0 || (x < sideline + .01 && request.x * p.x < 0)) return {};
+  // A tiny correction toward the inside edge must not block a forward
+  // step right on the corner. Prefer the larger requested component.
+  const bool cutAcross = request.x * p.x < 0 && std::abs(request.x) > std::abs(request.z);
+  if (request.z * s >= 0 || (x < sideline + .01 && cutAcross)) return {};
   return side;
 }
 
