@@ -247,3 +247,35 @@ receiver's half first. Positive outer aims missed 166/320 versus 12/320 on
 the negative side. All 288 full cuts reversed spin on staging. Spin −0.65
 still gave positive projected topspin. These grid counts do not estimate
 match frequency. The combined native low-return assertion needs follow-up.
+
+## Cycle 26 · Return to the career desk
+
+On the integration candidate based on a079f7d (23 heads, tree 159bb9f67885b159ca4a0b82ca7eb076900d712d), the finished scoreboard still received frame calls and its menu button was visible behind the second-week desk at tick 27359. Retire the HUD when the desk pauses after a result. A match pause keeps the HUD. Inspected the returned desk, paused court and next opponent in Chromium. With this change the old score and dialog counts were zero, the second match had one HUD, and the 0–3 Lina Chen loss survived reload. The next opponent was Omar Rafi. Used `npm run build`, `npm test -- tests/integration` (21 passed on branch and candidate), and `FROM_MENU=1 SEEDED=1 npm run test:career` on the candidate. Next address repeated identical paused presentations.
+
+## Cycle 27 · Stop repeated paused submissions
+
+The release preview submitted 32 fences during 32 consecutive animation callbacks after pausing at tick 48. Keep running the menu and controls, but stop re-submitting a settled court until restart, resize, recovery or resume. Allow the high profile to finish its eight still samples. The candidate release with this change submitted zero additional fences over 32 callbacks at the same tick and resumed. Visually inspected the pause dialog and restored wide camera in Chromium at 640×360. Used `node tests/integration/paused.mjs` and `npm test -- tests/integration` (22 passed). Next verify measured score clearance when a fresh career HUD is installed without a viewport change.
+
+## Cycle 28 · Career score clearance
+
+On actual main 956c56e a new career board had no broadcast ResizeObserver. The camera first connected before the desk launched a game and a second fixture can arrive without rotating the device. Invalidate display layout on both HUD installation and retirement, allowing the normal pre-draw resize hook to reconnect the camera. `npm run release`, `npm test -- tests/integration` (22 passed) and `SEEDED=1 npm run test:career` verified both boards were observed. Inspected the wide court, pause, winner, cleared desk and subsequent board. The fixture paused at tick 15, resumed at 71, completed 0–3, and reloaded with the correct result. Next measure paused CPU work and keep gamepad navigation live.
+
+## Cycle 29 · Controller navigation during a held frame
+
+A stationary menu still ran the entire scene update. In 64 browser callback samples at a fixed tick the median was 0.3 ms and p90 0.6 ms. Exclude the unchanged 3D scene modules from the idle callback list only on a settled pause. Reset, resize, controller navigation and live updates retain their normal paths. Repeating the same measurement gave median 0.1 ms and p90 0.2 ms, with no extra submissions. These are rounded single-run Chromium timings, not a hardware benchmark. Inspected the wide pause and resumed court showing the RB cue. A synthetic standard controller moved focus to How to play, back to Resume, and resumed the match. `npm run build`, `npm test -- tests/integration` (23 passed), `node tests/integration/paused.mjs` passed. Next test a CSS viewport change while the GPU is held.
+
+## Cycle 30 · A paused viewport can change without a window resize
+
+Changing only the CSS height from 360 to 300 px at 640 px wide left a stretched 640×360 buffer. Observe actual canvas size changes and coalesce invalidations until the next available draw. Identical notifications cause no redraw and disposal disconnects the observer. On `npm run test:pause` at tick 48 the new buffer was 640×300 after exactly one new fence. Restoring 100dvh and navigating with the standard gamepad test resumed play. `npm run test:recovery` held context loss and restoration at tick 368, rotated to portrait and submitted tick 576. Inspected both portrait and landscape captures along with the paused menu and resumed court. `npm run build` and `npm test -- tests/integration` passed 24 tests. Next verify the exact candidate against the independent department branches.
+
+### Independent 09:42 checkpoint
+
+Verified main 956c56e30be5b30f4823a38691904debcf3cebae with a clean CMake and release build, 855 tests passed and ten conditional skips, all four QA release views, 2,400 native/WASM packets with 29 events and zero peak difference, and 4,806 replay checks. `node tests/qa/series.mjs --stress` ran 8,533,872 ticks, 8,342 points, 443 games, 128 matches, 167 deuce observations and a 54/74 split of winners. The accelerated Chromium QA driver verified 95 scoreboard updates in a five-game match and no leaked results after restart. Keyboard cut and top landed 0.159 m and 0.304 m past the net. Separate staged short-return and signed-spin findings belong to their tested combinations until Claire integrates the corresponding changes.
+
+## Cycle 31 · Explicit capture while paused
+
+The performance diagnostic from #100 f7d40e1 timed out waiting for repeated `data-presented` writes on the held court. Give diagnostics and paused scene edits a synchronous way to request asynchronous work via `studio:request-frame` on the canvas. The event clears old still samples. Presentation stays behind the GPU fence. `npm run build`, `npm test -- tests/integration` (24 passed) and `npm run test:pause` confirmed two requests produced exactly one new medium-tier submission and zero clock advance at tick 48. Another CSS-only resize produced exactly one frame. Inspected the menu and resumed broadcast with the gamepad cue. The old performance probe needs to send this event. Next verify the matching performance adapter and integrated release.
+
+## Cycle 32 · Resolve the paused HDR image
+
+On composite 34cd0628 plus #102 4e8436c the previous high-profile renderer stopped after eight samples while still reporting 72 calls. The optional renderer check timed out waiting for the fully cached presentation. Allow one bounded extra pass when a completed exposure still reports scene work, with equivalent behavior on the single-exposure fallback. The same high-profile Chromium test settled at tick 320 with eight samples, one call and two triangles, resumed at tick 384 with 96 calls and no rejected pixels. Inspected the live court, paused menu and resumed gamepad view. Both players and the full table remained visible in live play, and the paused menu kept the focus ring clear at 640×360. Production build and 25 integration tests passed. The pause test held tick 48 with zero submissions over 64 callbacks, coalesced two requests into one submission and resized once. Next check final integration and the paused performance adapter.
