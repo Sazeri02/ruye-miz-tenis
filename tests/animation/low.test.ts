@@ -113,6 +113,12 @@ it('rotates the shoulder around a planted stance on a wide cross-body chop', () 
   for (let t = 406; t <= 440; t++) {
     frame(t)
     expect(rig.gripError).toBeLessThan(0.02)
+    const head = rig.head.getWorldPosition(new Vector3())
+    const wrist = rig.leftArm.end.getWorldPosition(new Vector3())
+    const fingers = new Vector3(0, -0.15 * Math.cos(1.1), -0.15 * Math.sin(1.1))
+    fingers.applyQuaternion(rig.leftArm.end.getWorldQuaternion(new Quaternion()))
+    const f = Math.max(0, Math.min(1, fingers.dot(head.clone().sub(wrist)) / fingers.lengthSq()))
+    expect(wrist.addScaledVector(fingers, f).distanceTo(head)).toBeGreaterThan(0.16)
     for (const [leg, foot] of [
       [rig.leftLeg, rig.feet.left],
       [rig.rightLeg, rig.feet.right],
