@@ -1,6 +1,7 @@
 #pragma once
 
 #include "contracts/studio.hpp"
+#include <algorithm>
 
 #if __has_include("biomech/locomotion.hpp")
 #include "biomech/locomotion.hpp"
@@ -45,6 +46,18 @@ inline constexpr unsigned Features = 0
 #endif
     ;
 
+#ifdef TT_ENGINE_MATCH
+// A setup target for scripted service. Court geometry is unchanged.
+inline Vec3 service_stance(int side, Vec3 position, const InputCommand& serve) noexcept {
+    const double sign = side ? -1 : 1;
+    // For a touch serve, step up to the end line before releasing.
+    // The 25 mm setup tolerance still leaves a regulation release.
+    const bool touch = sign*serve.aimZ > .54 && serve.power < .40;
+    return {sign*.16 + std::clamp(position.x - sign*.16, -.52, .52),
+            0, sign*std::clamp(sign*position.z, 1.67, touch ? 1.92 : 2.1)};
+}
+#endif
+
 // All hidden, mutable state for a single world belongs here. It is copied
 // by value on rollback. A Snapshot alone is only the public projection.
 struct Components {
@@ -59,6 +72,7 @@ struct Components {
 #ifdef TT_ENGINE_MATCH
     struct Stroke {
         int age{};
+        double rise{};
         Vec3 target{};
         InputCommand command{};
     } stroke[2]{};
@@ -67,6 +81,8 @@ struct Components {
     std::uint32_t releaseTick{};
     Vec3 release{};
     InputCommand service{};
+    bool preparing{};
+    Vec3 stance{};
     PlayerState ready{};
     int pauseTicks{};
 #endif
