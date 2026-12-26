@@ -72,3 +72,15 @@ regressed from 689.6 to 731.8 ms and short-bank timing was inconsistent.
 The release audition retained blade peaks of 0.243 and 0.276, four shoes
 and one reaction. Build, 54 checks and delayed delivery passed. Next
 recover if a worker accepts the request but never answers.
+
+## 7 · Missing response
+
+A browser fixture that accepted messages but sent no reply left the
+venue silent after five seconds. Add a two-second timeout, cancel it on
+completion or disposal, and detach callbacks before termination. A clock
+trial now terminated both the abandoned and disposed worker. The real
+`--compact --stalled-worker` route started the wash at 2.16 s and the
+full venue at 14.94 s with no gaps in measured playback. All 54 checks,
+build and the delayed transition test passed. An earlier point can still
+lose its reaction. A 550 ms score followed by 2.5 s installation stayed
+at −48.19 dBFS with zero active voices. Next protect such scores.

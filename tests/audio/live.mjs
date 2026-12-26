@@ -2,6 +2,7 @@
 // gameplay engine and keyboard controls, add --play to exercise a serve.
 // Use --compact for a 320 by 180 low tier on software renderers.
 // Add --no-worker to test a browser policy that blocks the audio worker.
+// Use --stalled-worker to simulate an accepted but unanswered message.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -129,20 +130,23 @@ try {
       return result
     }
   })
-  const noWorker = process.argv.includes('--no-worker')
+  const stalled = process.argv.includes('--stalled-worker')
+  const noWorker = stalled || process.argv.includes('--no-worker')
   if (noWorker) {
-    await page.addInitScript(() => {
+    await page.addInitScript(stalled => {
       window.audioBlocked = 0
       window.Worker = class extends Worker {
         constructor(url, options) {
-          if (String(url).includes('space.worker-')) {
+          const audio = String(url).includes('space.worker-')
+          if (audio) {
             window.audioBlocked++
-            throw new DOMException('Audio worker blocked for test', 'SecurityError')
+            if (!stalled) throw new DOMException('Audio worker blocked for test', 'SecurityError')
           }
           super(url, options)
+          if (audio && stalled) this.postMessage = () => {}
         }
       }
-    })
+    }, stalled)
   }
   await page.goto(server.resolvedUrls.local[0] + (compact ? '?render=low' : ''))
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
@@ -160,7 +164,7 @@ try {
   if (noWorker) {
     const blocked = await page.evaluate(() => window.audioBlocked)
     assert.equal(blocked, 1, 'Expected exactly one blocked venue worker')
-    assert(bed[0].roomStarted < 0.5, 'Blocked worker left the hall silent')
+    assert(bed[0].roomStarted < (stalled ? 4 : 0.5), 'Fallback left the hall silent')
     await page.waitForFunction(() => window.meters[0]?.fullAge > 0.65)
     const complete = await page.evaluate(() => window.meters[0])
     console.log({ complete })

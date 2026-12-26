@@ -92,14 +92,23 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   let disposed = false
 
   let worker: Worker | undefined
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  function stopWorker() {
+    if (timeout !== undefined) clearTimeout(timeout)
+    timeout = undefined
+    if (worker) {
+      worker.onmessage = worker.onmessageerror = worker.onerror = null
+      worker.terminate()
+      worker = undefined
+    }
+  }
   let cancelFallback: (() => void) | undefined
   let starter: { source: AudioBufferSourceNode, gain: GainNode, started: number } | undefined
   let ready = false
   let pending: Sound | undefined
   let expires = 0
   function install(space: Space) {
-    worker?.terminate()
-    worker = undefined
+    stopWorker()
     if (disposed || ready) return
     cancelFallback = undefined
     const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
@@ -139,8 +148,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   }
 
   function fallback() {
-    worker?.terminate()
-    worker = undefined
+    stopWorker()
     if (disposed || ready || cancelFallback) return
     const source = ctx.createBufferSource()
     const gain = ctx.createGain()
@@ -178,6 +186,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
         fallback()
       }
       worker.onmessageerror = fallback
+      // Some embed policies accept a Worker but never deliver any
+      // response or error. Do not leave the venue silent indefinitely.
+      timeout = setTimeout(fallback, 2000)
       worker.postMessage(ctx.sampleRate)
     } catch {
       fallback()
@@ -350,7 +361,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function dispose() {
     if (disposed) return
     disposed = true
-    worker?.terminate()
+    stopWorker()
     cancelFallback?.()
     if (starter) {
       starter.source.stop()
