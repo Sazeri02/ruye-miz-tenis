@@ -71,6 +71,27 @@ try {
     await click('Resume draw')
     await page.getByText('Seeded draw · 8 players').waitFor()
     assert.deepEqual(await page.locator('.rivals h2').allTextContents(), second)
+    await click(/Seeded draw · 8 players/)
+    assert.equal(await page.locator('.bracket-match').count(), 2)
+    await click('Quarterfinals')
+    const card = page.locator('.bracket-match').filter({ has: page.locator('.mine') })
+    assert.equal(await card.locator('.entrant').last().locator('.identity').textContent(), 'You')
+    assert.equal(await card.locator('.winner').count(), 1)
+    assert.deepEqual(await card.locator('.game-total').allTextContents(), [String(result.games[1]), String(result.games[0])])
+    for (const side of [0, 1]) {
+      assert.deepEqual(await card.locator('.entrant').nth(side).locator('.game-scores span').allTextContents(),
+        result.card.map(pair => String(pair[1 - side])))
+    }
+    for (const [width, height] of [[320, 568], [1060, 760]]) {
+      await page.setViewportSize({ width, height })
+      await card.focus()
+      assert.equal(await page.locator('.tt-career').evaluate(d => d.scrollWidth - d.clientWidth), 0)
+      if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'scores' + width + '.png' })
+    }
+    await page.keyboard.press('Enter')
+    assert.match(await page.locator('.bracket-match:focus').innerText(), /SF 1/)
+    await click('Back to match')
+    assert.deepEqual(await page.locator('.rivals h2').allTextContents(), second)
     console.log('Resumed semifinal', second)
   } else {
     await page.getByText('SEASON 1 / WEEK 2').waitFor()

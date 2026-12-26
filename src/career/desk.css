@@ -192,3 +192,10 @@
 .tt-career .bracket-match:focus { outline:2px solid #edf5ff;outline-offset:2px }
 .tt-career .bracket-match .successor { display:block;margin-top:5px;font-size:13px;color:#c4d6ea;text-align:right }
 .tt-career .bracket-match:hover .successor { color:#c3f75a }
+.tt-career .entrant .identity { margin-left:6px;font-size:11px;text-transform:uppercase;letter-spacing:.05em }
+.tt-career .entrant:has(.game-scores) { grid-template-columns:22px 1fr auto 24px;gap:4px }
+.tt-career .game-total { text-align:right }
+.tt-career .game-scores { display:flex;gap:2px;font-size:13px;color:#9fb6cc;font-weight:500 }
+.tt-career .game-scores span { min-width:1.6em;text-align:center }
+.tt-career .game-scores .won { color:#fff;font-weight:750 }
+.tt-career .game-scores + .game-total { border-left:1px solid #49617b }
