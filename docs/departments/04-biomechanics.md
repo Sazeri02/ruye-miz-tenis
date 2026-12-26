@@ -594,3 +594,15 @@ clearance shortfall fell from 28.458 mm to below 0.001 mm. Across 49,972
 game samples the shortfall count fell from 321 to 276. The worst still
 reached 48.10 mm on low returns. The same 37-frame late-drive check
 showed no sampled intrusion. Next, cover vertical transitions.
+
+### 4 · Include the lower and upper edges of the trunk
+
+A low recovery can pass behind the jersey as it rises even with no
+lateral movement. Evaluate the two height transitions in addition to the
+two lateral transitions. The new low return test reaches guard at 3 m/s
+without crossing the modelled clearance. In the game sweep 56 of 49,972
+samples fell short, with a 9.56 mm maximum. The W/D/J browser drive
+produced zero intruding vertices in 37 frames and grip error below
+0.01 mm. In a wider generated test, however, 2,809 of one million
+active requests produced a waypoint outside the reachable ellipsoid.
+Next, constrain the entire route and check reprojection.

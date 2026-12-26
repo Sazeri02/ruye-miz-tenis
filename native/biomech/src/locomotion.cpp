@@ -468,31 +468,38 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   Vec3 result{center.x + dx * k, center.y + dy * k, center.z + dz * k};
   // A late cross-body swing must pass in front of the jersey. Taper
   // the clearance for a wide backswing or a high/low reach.
-  const double lateralGap = std::max(0., std::abs(result.x - p.x) - .19);
-  const double verticalGap = std::max(0., std::abs(result.y - 1.09) - .25);
-  const double clearance = .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
+  auto front = [&](double x, double y) {
+    const double lateralGap = std::max(0., std::abs(x) - .19);
+    const double verticalGap = std::max(0., std::abs(y - 1.09) - .25);
+    return .228 + .6 * m.forwardShift - 1.65 * lateralGap - 1.5 * verticalGap;
+  };
+  const double clearance = front(result.x - p.x, result.y);
   bool bodyLimited = s * (p.z - result.z) + 1e-12 < clearance;
   if (bodyLimited) result.z = p.z - s * clearance;
-  // The engine moves a finite distance toward the target. When the
-  // straight segment would cut through the torso, steer toward the
-  // first clearance boundary instead of crossing it on the follow-through.
+  // The blade follows a speed-limited line toward the new target.
+  // Clearance along that line is piecewise linear. Visit its four
+  // possible slope changes and divert at the first unsafe boundary.
   const auto from = player.paddle;
   const double x0 = from.x - p.x;
-  const double x1 = result.x - p.x;
   const double z0 = s * (p.z - from.z);
-  const double z1 = s * (p.z - result.z);
-  if ((m.strokeTicks || m.recoveringGrip) && !m.service && std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 &&
-      from.y > .2 && from.y < 2. && std::abs(x1 - x0) > .001) {
-    const double edge = x0 < -.19 ? -.19 : x0 > .19 ? .19 : std::copysign(.19, x1);
-    const double t = (edge - x0) / (x1 - x0);
-    if (t > 0 && t < 1) {
-      const double y = from.y + (result.y - from.y) * t;
-      const double need = .228 + .6 * m.forwardShift
-                        - 1.5 * std::max(0., std::abs(y - 1.09) - .25);
-      if (z0 + (z1 - z0) * t < need && y >= .76) {
-        result = {p.x + edge, y, p.z - s * (need + .005)};
+  if ((m.strokeTicks || m.recoveringGrip) && !m.service &&
+      std::abs(x0) < 1.1 && z0 > -.4 && z0 < 1.2 && from.y > .2 && from.y < 2.) {
+    const double dxArm = result.x - from.x, dyArm = result.y - from.y;
+    const double dzArm = s * (p.z - result.z) - z0;
+    double first = 1.;
+    auto check = [&](double t) {
+      if (t <= 1e-8 || t >= first) return;
+      const double x = x0 + dxArm * t, y = from.y + dyArm * t;
+      const double need = front(x, y);
+      if (z0 + dzArm * t + 1e-10 < need && y >= .76) {
+        first = t;
+        result = {p.x + x, y, p.z - s * (need + .005)};
         bodyLimited = true;
       }
+    };
+    for (double dir : {-1., 1.}) {
+      if (dxArm != 0) check((dir * .19 - x0) / dxArm);
+      if (dyArm != 0) check((1.09 + dir * .25 - from.y) / dyArm);
     }
   }
   return {result, effort, !bodyLimited && !obstructed && effort <= 1 + 1e-12,

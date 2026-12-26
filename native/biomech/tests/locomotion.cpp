@@ -791,6 +791,25 @@ void edgeContinuity() {
   std::printf("maximum edge step %.3f mm per 1 mm\n", peak * 1000);
 }
 
+void lowRecovery() {
+  auto p = athlete();
+  p.paddle = {.1, .68, 1.98};
+  Motion m{};
+  m.strokeTicks = 16;
+  for (int i = 0; i < 50; ++i) {
+    const auto next = reach(m, p, 0, {.1, 1, 1.75}).closest;
+    auto& a = p.paddle;
+    const double dy = next.y - a.y, dz = next.z - a.z;
+    const double speed = std::hypot(dy, dz);
+    const double k = speed > 0 ? std::min(1., 3 * Dt / speed) : 1.;
+    a = {.1, a.y + dy * k, a.z + dz * k};
+    const double need = .228 - 1.5 * std::max(0., .84 - a.y);
+    assert(p.position.z - a.z >= need - 1e-8);
+    step(m, p, 0, {});
+  }
+  assert(std::abs(p.paddle.y - 1.) < 1e-8);
+}
+
 void crossBodyRecovery() {
   auto p = athlete();
   p.paddle = {-.38, .97, 2.05};
@@ -907,6 +926,7 @@ int main() {
   midStepReplay();
   forecastTiming();
   edgeContinuity();
+  lowRecovery();
   crossBodyRecovery();
   bodyClearance();
   reachGrid();
