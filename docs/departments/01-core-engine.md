@@ -130,3 +130,27 @@ out without diagnostics. Added diagnostics, waited for 64 warmup ticks and
 used a 480×270 keyboard viewport. Space then triggered one serve at tick 85
 and one point at 614. Further keyboard reliability checks are warranted.
 Next, exercise replay with full-state comparisons and rollback corrections.
+
+## Cycle 8 — read-only instant replay
+
+The public bridge could only move forward. The bridge now retains the
+latest 1,920 ticks plus a preceding checkpoint. Each seek reruns at most
+30 commands on a separate state including opponent observations, movement,
+stroke and match internals. No replay events are sent back into live play.
+Reset invalidates history. The replay is in memory, for the same build only.
+
+C++ callers include engine/replay.hpp and use review(tick, alpha, state, events).
+The optional WASM export _tt_engine_replay(tick, alpha) returns a separate
+borrowed v1 packet pointer or zero on an invalid tick or alpha. Copy before
+the next seek. Alpha 1 selects the requested tick exactly. Other values
+blend from its predecessor without blending phases. Events are always
+from the requested tick. Dispatch them at most once per replay tick.
+
+Cycle 7 peers and standalone builds passed. Native and WASM exercised 4,097
+writes, expiry, oldest sample and reset. Integrated memory was 339,448 bytes
+for the replay object. The real release artifact matched all fields of 801
+out-of-order packets including events, refused invalid seeks, preserved its
+live packet and continued to tick 801. Chromium reached ticks 176/444,
+Space produced a serve at 136 and a point at 665. The frontend has not
+been changed to request replay. Next, measure worst-case resimulation cost
+and improve rollback validation under malformed checkpoints.

@@ -66,3 +66,29 @@ if (features & 16) {
   assert.deepEqual(events, serve())
   console.log('Serve trace [tick, kind, side]', events.map(e => e.slice(0, 3)))
 }
+
+// Replay nonsequentially. Compare every published field and every event,
+// including ticks exactly on a checkpoint, while the live pointer is held.
+const frames = [read(game._tt_reset(0), 0)]
+let live
+for (let tick = 1; tick <= 800; ++tick) {
+  live = game._tt_step(0, 0, 0, 0, .55, 0, +(tick === 395), +(tick === 1))
+  frames.push(read(live, tick))
+}
+for (const tick of [NaN, Infinity, -1, .1, 801, 2**32])
+  assert.equal(game._tt_engine_replay(tick, 1), 0)
+for (const alpha of [-1, NaN, Infinity, 1.1])
+  assert.equal(game._tt_engine_replay(1, alpha), 0)
+for (let i = 0; i <= 800; ++i) {
+  const tick = (i * 91) % 801
+  const pointer = game._tt_engine_replay(tick, 1)
+  assert.ok(pointer && pointer !== live)
+  assert.deepEqual(read(pointer, tick), frames[tick])
+}
+assert.deepEqual(read(live, 800), frames[800])
+read(game._tt_step(0, 0, 0, 0, 0, 0, 0, 0), 801)
+if (features & 16) {
+  const half = read(game._tt_engine_replay(24, .5), 24)
+  assert.equal(half[10], (frames[23][10] + frames[24][10]) * .5)
+}
+console.log('Replay: 801 full packet comparisons, invalid seeks and live continuation passed')

@@ -1,4 +1,5 @@
 #include "engine/engine.hpp"
+#include "engine/replay.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -88,9 +89,15 @@ Snapshot interpolate(const Snapshot& a, const Snapshot& b, double alpha) noexcep
 // The v1 C bridge owns one active game per WASM instance. Independent
 // native simulations use their own Components or Simulation instance.
 static Components bridge_components;
+static Replay<> bridge_replay;
+
+bool review(std::uint32_t target, double alpha, Snapshot& state, Events& events) noexcept {
+    return bridge_replay.read(target, alpha, state, events);
+}
 
 void reset(Snapshot& s, std::uint32_t seed) {
     initialize(s, bridge_components, seed);
+    bridge_replay.reset(s, bridge_components);
 }
 
 void initialize(Snapshot& s, Components& components, std::uint32_t seed) noexcept {
@@ -121,7 +128,8 @@ bool advance_tick(Snapshot& state, const InputCommand& input, Events& events,
 }
 
 void step(Snapshot& state, const InputCommand& input, Events& events) {
-    tick(state, bridge_components, input, events);
+    if (tick(state, bridge_components, input, events))
+        bridge_replay.record(input, state, bridge_components);
 }
 
 bool Simulation::restore(const Checkpoint& cp) noexcept {
