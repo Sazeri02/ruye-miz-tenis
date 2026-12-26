@@ -865,3 +865,17 @@ are required by the waist fit. The probe runs on the test page only.
     The preceding production entry paused at tick 592 and restarted
     at 144. Next, recheck the opening pose and sustained frame cost
     on the synchronized branch with the full arena.
+
+75. Synced to 8c8f392 including the revised serve, arm, head and
+    animation. The fixed-period swing missed the third contact. The
+    receiver struck at tick 332 rather than 342. Schedule a single
+    reply 121 ticks after that actual event, keeping the command
+    strength and lateral input. The third contact was at 0.9245 m
+    at tick 471. All four native Chromium runs reached 139, 332,
+    471. The blue V and rear red piping are visible and clear.
+    With unchanged criteria 12,816 top and 20,352 neck samples
+    had zero misses or intrusions. Minimum gaps were 7.29 mm top
+    and 7.98 mm neck. One middle and 778 lower rays missed, with
+    zero intrusions among matches. All 81 tests and release passed.
+    The shoulder and seat joins are still visible at close range.
+    Next, verify the public tree and production entry at both widths.

@@ -9,6 +9,7 @@ import { matchBall } from '../../src/app/matchBall'
 export async function nativeRally(ctx: StudioContext, modules: StudioModule[]) {
   const engine = await loadEngine()
   const contacts: number[] = []
+  let reply = -1
   let dropped = 0
   let pose: Snapshot
   const input: StudioModule = {
@@ -16,10 +17,14 @@ export async function nativeRally(ctx: StudioContext, modules: StudioModule[]) {
       command.serve = state.phase === 'ready' && state.tick > 42
       command.moveX = state.phase === 'rally' ? 0.58*Math.sin(7*state.tick/240) : 0
       command.power = 0.47
-      command.swing = state.phase === 'rally' && state.tick%116 === 1
+      command.swing = state.phase === 'rally' && state.tick === reply
     },
     event(event) {
-      if (event.kind === 'paddle') contacts.push(event.tick)
+      if (event.kind !== 'paddle') return
+      contacts.push(event.tick)
+      // Time the low return from the receiver's actual strike. This
+      // half-second drill survives a change in the service flight time.
+      if (contacts.length === 2 && event.side === 1) reply = event.tick + 121
     },
     frame(state) { pose = state },
   }
