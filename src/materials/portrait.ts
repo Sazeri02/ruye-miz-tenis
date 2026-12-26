@@ -26,7 +26,10 @@ export function trackHead(material: MeshStandardMaterial) {
 export const portraitVertex = /* glsl */ `
   faceZones = vec4(0.0);
   #ifdef USE_SKINNING
-    if (skinIndex.x == headBind.w) {
+    // The continuous neck and head share two bones. The head is
+    // often the second influence even where it carries all the weight.
+    float headWeight = dot(skinWeight, vec4(equal(skinIndex, vec4(headBind.w))));
+    if (headWeight > 0.0) {
       vec3 local = position - headBind.xyz;
       vec2 forehead = (local.xy - vec2(0.0, 0.099)) / vec2(0.055, 0.030);
       vec2 nose = (local.xy - vec2(0.0, 0.043)) / vec2(0.020, 0.044);
@@ -52,6 +55,7 @@ export const portraitVertex = /* glsl */ `
       }
       vec2 lips = (local.xy - vec2(0.0, -0.0063)) / vec2(0.023, 0.0066);
       faceZones.w = (1.0 - smoothstep(0.55, 1.0, dot(lips, lips))) * smoothstep(0.067, 0.078, local.z);
+      faceZones *= headWeight;
     }
   #endif
 `;
@@ -59,7 +63,7 @@ export const portraitVertex = /* glsl */ `
 /** Avoid a texture or a new fragment path on the compact athlete. */
 export function applyCompactPortrait(material: MeshStandardMaterial, moisture: { value: number }) {
   const head = trackHead(material);
-  material.customProgramCacheKey = () => 'studio.skin.compact.v1';
+  material.customProgramCacheKey = () => 'studio.skin.compact.v2';
   material.onBeforeCompile = shader => {
     shader.uniforms.headBind = { value: head };
     shader.uniforms.studioMoisture = moisture;

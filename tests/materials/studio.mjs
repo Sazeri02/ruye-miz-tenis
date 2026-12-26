@@ -16,6 +16,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 
+  const warmth = new Map();
   async function inspect(query) {
     await page.goto(server.resolvedUrls.local[0] + 'tests/materials/studio.html?shot=' + query);
     await page.locator('canvas[data-ready]').waitFor({ timeout: 60000 });
@@ -32,9 +33,23 @@ try {
         if (Math.min(red, green, blue) > 250) bright++;
         if (red > 90 && red > green * 1.15 && green > blue && green > 40) skin++;
       }
-      return { lit: lit / (width * height), clipped: bright / (width * height), skin, tier: canvas.dataset.ready, reactionTick: Number(canvas.dataset.reactionTick || 0) };
+      // The native detail lens follows the winning head. The sample
+      // straddles both cheeks so it also works with the opposite winner.
+      let cheek = 0;
+      if (canvas.dataset.reactionTick) {
+        for (let y = 300; y < 400; y++) for (let x = 320; x < 620; x++) {
+          const i = 4 * ((height - y - 1) * width + x);
+          cheek += Math.max(0, pixels[i] - pixels[i + 1]);
+        }
+      }
+      return {
+        lit: lit / (width * height), clipped: bright / (width * height), skin,
+        tier: canvas.dataset.ready, reactionTick: Number(canvas.dataset.reactionTick || 0),
+        cheek: cheek / 30000,
+      };
     });
     console.log(query, data);
+    warmth.set(query, data.cheek);
     const requested = new URLSearchParams('shot=' + query).get('materialTier');
     if (requested) assert.equal(data.tier, requested);
     if (query.startsWith('winner')) assert.ok(data.reactionTick > 12, 'Missing native winner reaction');
@@ -49,9 +64,17 @@ try {
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
     'winner', 'winner&detail', 'winner&detail&moisture=1',
+    'winner&detail&materialTier=medium', 'winner&detail&moisture=1&materialTier=medium',
     'winner&detail&eyes', 'winner&detail&eyes&materialTier=medium', 'winner&detail&eyes&materialTier=low',
     'reaction&detail', 'reaction&detail&moisture=1', 'reaction&side=1&detail&moisture=1',
   ]) await inspect(view);
+  for (const tier of ['', '&materialTier=medium']) {
+    const dry = warmth.get('winner&detail' + tier);
+    const wet = warmth.get('winner&detail&moisture=1' + tier);
+    if (dry !== undefined && wet !== undefined) {
+      assert.ok(wet > dry + 0.5, 'No visible cheek response. Check head skin indices and weights');
+    }
+  }
 } finally {
   await browser?.close();
   await server.close();
