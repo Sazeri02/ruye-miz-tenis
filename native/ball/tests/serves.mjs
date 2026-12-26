@@ -1,0 +1,73 @@
+// Offline sample from the actual game bridge. Do not tune to the landing
+// count. Input grid, CPU policy and adjudication all affect that number.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import init from '../../../dist/wasm/studio.mjs'
+
+const game = await init()
+assert.equal(game._tt_engine_features?.() & 31, 31, 'Integrated release required')
+
+function serve(x, z, power, spin) {
+  game._tt_reset(0)
+  const shot = { x, z, power, spin }
+  for (let t=1; t<=600; ++t) {
+    const index = game._tt_step(0,0,t===1 ? x : 0,t===1 ? z : 0,t===1 ? power : 0,
+      t===1 ? spin : 0,0,+(t===1))/8
+    const p = game.HEAPF64
+    assert.equal(p[index+2], t)
+    for (let j=0; j<p[index+38]; ++j) {
+      const e = index+39+7*j
+      const kind = p[e+1], side = p[e+2]
+      if (kind===0 && side===0 && !shot.launch) shot.launch = t
+      if (kind===1 && !side && !shot.bounce) shot.bounce = t
+      if (kind===1 && side && !shot.receive && !shot.returned) {
+        shot.receive = t
+        shot.depth = -p[e+5]
+        shot.after = [...p.slice(index+9,index+18)]
+      }
+      if (kind===0 && side && !shot.returned) {
+        shot.returned = t
+        // End-of-tick state no longer belongs to the incoming flight.
+        if (shot.receive===t) delete shot.after
+      }
+      if (kind===1 && !side && shot.returned) {
+        shot.landed = t
+        return shot
+      }
+      if (kind===5 || kind===6) return shot
+    }
+  }
+  throw new Error('Unresolved serve at 600 ticks')
+}
+
+const grid = []
+for (let x=-2; x<=2; ++x) for (let z=-2; z<=2; ++z)
+  for (let power=0; power<=5; ++power) for (let spin=-3; spin<=3; ++spin)
+    grid.push(serve(x/2,z/2,power/5,spin/3))
+
+const valid = grid.filter(s => s.after)
+assert.ok(valid.length)
+const input = valid.map(s => s.after.join(' ')).join('\n')
+const rows = execFileSync('build/ball-carry', [], { input, encoding:'utf8' }).trim().split('\n')
+assert.equal(rows.length,valid.length)
+for (let i=0; i<rows.length; ++i) {
+  const [carry,apex] = rows[i].split(' ')
+  assert.ok(Number.isFinite(+apex))
+  Object.assign(valid[i],{carry,apex:+apex})
+}
+
+function report(name, shots) {
+  const count = key => shots.filter(s => s[key]).length
+  const carry = {}
+  for (const s of shots) {
+    const key = s.carry || 'noSample'
+    carry[key] = (carry[key] || 0)+1
+  }
+  return { name, shots: shots.length, received: count('receive'), carry,
+    blade: count('returned'), landed: count('landed') }
+}
+console.log(JSON.stringify([
+  report('all',grid),
+  report('aimZ >= 0.5',grid.filter(s=>s.z>=.5)),
+  report('double bounce',grid.filter(s=>s.carry==='double'))
+],null,2))

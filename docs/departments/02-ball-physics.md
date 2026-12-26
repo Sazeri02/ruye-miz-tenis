@@ -638,3 +638,36 @@ also completed 16 matches (547 points, 353,081 ticks).
 
 Next, retest against the latest merged paddle, presentation and movement
 code before submission.
+
+## Receive 1 · physical shortness
+
+The depth of a first bounce and the service command alone do not tell
+the receiver whether a ball will carry past the end line. Added an
+offline continuation from the packet after the receiver bounce. A
+double bounce requires a second unopposed table contact on that half.
+A net hit, reversal, side exit and long flight are separate outcomes.
+A paddle in the same packet invalidates that post-bounce sample.
+
+Tested with the assembled main 0b0176b, contact changes 5022c20, engine
+a7753ba and opponent 32eb579. From the public Wasm bridge, seed 0, first
+tick serve, vary both aim axes from −1 to 1 by 0.5, power 0 to 1 by 0.2
+and spin −1 to 1 by 1/3. All 1,050 reached the receiver half and carried
+long. There were 1,049 receiver contacts and 504 subsequent opposite-half
+landings. In the subset commanded at aimZ ≥ 0.5, all 420 reached a blade,
+139 returned to the opposite half and none would bounce twice on the
+receiving half. A separate native integration found the same counts.
+
+This measures an input grid, not a frequency estimate. It provides no
+sample of true double-bounce serves from these commands. A counterexample
+fixture in vacuum with 1.4 m/s upward and 2.5 m/s outward velocity from
+0.45 m depth bounced again at 1.163801349 m after 0.285520540 s on
+both halves. Doubling outward speed carried long. GCC and Wasm agreed.
+
+```sh
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/tests/serve.cpp -o build/serve && build/serve
+g++ -O2 -std=c++17 -ffp-contract=off -Inative native/ball/calibration/carry.cpp -o build/ball-carry
+node native/ball/tests/serves.mjs
+```
+
+The Node check needs a release build with all five engine features.
+Next, recover sub-tick crossings and separate low balls from shallow ones.
