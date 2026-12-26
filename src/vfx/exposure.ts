@@ -1,5 +1,5 @@
 import { TABLE, type BallState } from '../contracts';
-import { type PerspectiveCamera, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
+import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
 
@@ -122,7 +122,7 @@ export function createExposure() {
     displacement.set(v.x, v.y, v.z).multiplyScalar(shutterSeconds * Math.min(1, playbackRate));
     const distance = displacement.length();
     if (distance < 0.003 || !Number.isFinite(distance + mesh.position.lengthSq())) return;
-    if (distance > maxTravel) displacement.multiplyScalar(maxTravel / distance);
+    let travel = Math.min(distance, maxTravel);
     // Avoid submitting an invisible mesh for balls moving towards the lens
     // or covering less than a pixel during the exposure. No frame history,
     // so a cut or abrupt camera change cannot leave a trail.
@@ -130,13 +130,21 @@ export function createExposure() {
       centre.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
       const depth = -centre.z;
       if (depth <= 0) return;
+      // Preserve a readable exposure in the master shot where the ball
+      // covers about 1% of frame height. Ease from 1/800 to 1/320 s only
+      // for fast play. Slow shots, replays and inserts retain a tight shutter.
+      const diameter = radius * camera.projectionMatrix.elements[5] / depth;
+      const wide = 1 - MathUtils.smoothstep(diameter, 0.011, 0.035);
+      const fast = MathUtils.smoothstep(distance / shutterSeconds, 3, 5);
+      travel = Math.min(maxTravel, distance * (1 + 1.5 * wide * fast));
       direction.copy(displacement).transformDirection(camera.matrixWorldInverse);
       const x = direction.x + centre.x * direction.z / depth;
       const y = direction.y + centre.y * direction.z / depth;
-      const span = Math.hypot(x, y) * Math.min(distance, maxTravel);
+      const span = Math.hypot(x, y) * travel;
       const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
       if (pixels < 0.9) return;
     }
+    displacement.multiplyScalar(travel / distance);
     mesh.visible = true;
   }
 

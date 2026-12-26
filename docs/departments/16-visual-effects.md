@@ -4,7 +4,7 @@
 
 Use the contracts v1 factory `createModule(ctx)` from `src/vfx`. It attaches one group to the supplied Three scene. Call its standard event, frame, resize and dispose hooks. The module owns no render loop, gameplay state, assets, input or DOM. All meshes are procedural.
 
-- The renderer owns the opaque 40 mm ball. The VFX shader adds depth-tested, partial shutter coverage just outside the ball silhouette. At 1/800 s the sweep is capped at 26 mm. It clears on contact ticks and outside rallies.
+- The renderer owns the opaque 40 mm ball. The VFX shader adds depth-tested, partial shutter coverage just outside the ball silhouette. Exposure is 1/800 s in inserts and eases to 1/320 s for fast wide shots. The sweep is capped at 26 mm. It clears on contact ticks and outside rallies.
 - Arena can read `effectsFor(scene)?.crowd ?? 0` for a delayed 0–1 reaction after a point. Use this as a blend weight. The arena owns spectator geometry.
 - For an explicit replay call `effectsFor(scene)?.replay(rate, dipProgress)`. A rate of zero freezes exposure. Optional progress 0–1 gives a short dip to black, peaking at 0.5. Call `replay()` to resume live play.
 - Character and venue adapters can supply `emit({ kind, origin, velocity, strength, seed }, tick)` on the same handle. Use SI world-space values, strength 0–1 and stable integer seeds. Only shed sweat from confirmed moving skin anchors, and only scuff a dusty floor at shoe contact. Contracts v1 has neither signal, so these channels remain opt-in. No table or paddle dust.
@@ -59,3 +59,13 @@ The frontal close-up revealed two rows of beads tied to the rig tessellation. Sw
 ## Cycle 9 · Distance fade
 
 A direct transition from opacity 0.32 to hidden made a whole cluster appear in one frame. Smoothstep now fades the material between 650 and 1200 projected pixels per metre. The camera test measured 0.167 at 1.23 m and 0.000405 at 1.73 m, and both Chromium views were inspected. The unit test verifies midpoint and cutoff behaviour. Six tests and build passed. Next measure the shutter in the latest multi-department match build through keyboard serve.
+
+## Cycle 10 · Wide-shot exposure and keyboard verification
+
+The close-up fixture concealed a master-shot problem. Over five independent WASM serves (seeds 0, 2, 4, 6, 8 with aim X from −1 to +1 in 0.5 steps and power 0.76), the 960×540 broadcast camera culled the shutter on all 2,181 rally ticks with speed above 3 m/s. The revised adaptive exposure eases to 1/320 s for fast shots when the ball spans under 1.1% of frame height. It retained 819 of those ticks at 540p and 1,411 at 1080p. Slow motion, axial shots, contact exclusions and the core silhouette are preserved. Seven Vitest tests and frontend build passed.
+
+At the Vite root run `(await import('/tests/vfx/broadside.ts')).broadside()` for the 640×360 broadside scale check. Measured table width 31.31% of frame. At 6 m/s, 17 edge pixels changed across eight subpixel positions with no loss of bright core samples. Reduced motion changed none. The isolated matte geometry is a scale fixture only.
+
+Combined release experiment used architecture cd4afab, engine cb1ad35, ball 77eb7a8, paddle e0a4351, biomechanics 08eaa65, animation c2619b3, controls ea9db28, AI 8eb5591, match de30e69, rendering 00dead0, lighting 365626b, arena 8eeb580, characters 5da6e9e, materials 13c407e and broadcast 8884517. Used local source exports only. No other department files are included in the PR.
+
+The standard 12 s architecture entry timeout failed on software WebGL2 with this larger build. Real-time Space input did not visibly start play under that load. Repeating the actual Space key through the Vite build with Playwright's clock advancing 65 ms per frame produced a visible serve, crossing and return. Shader draw counts reached 1 at tick 187, 2 at tick 343 and 5 at tick 405. The clock-controlled functional check does not establish real-time GPU performance. Next profile idle and cold-start work for reduction.

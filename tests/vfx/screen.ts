@@ -39,6 +39,9 @@ export function screen(width = 960, height = 540) {
     velocity.z = 0;
     camera.position.z = 9;
     const distant = sample(3);
+    const wide = sample(6);
+    if (wide.calls !== (matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 2))
+      throw new Error('Incorrect wide shot exposure');
     camera.position.z = 1;
     const blocked = sample(20, true);
     camera.position.z = 0.45;
@@ -72,7 +75,7 @@ export function screen(width = 960, height = 540) {
       || blocked.red.some((value, i) => still.red[i] === 0 && value !== 64) || gl.getError() !== gl.NO_ERROR) {
       throw new Error(JSON.stringify({ gain, calls: moving.calls, blocked: [...new Set(blocked.red.filter((_,i)=>still.red[i]===0))], dip: dip.width }));
     }
-    return { reduced, axial: axial.calls, distant: distant.calls, padding, shadow, highlight, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
+    return { reduced, wide: wide.calls, axial: axial.calls, distant: distant.calls, padding, shadow, highlight, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
   } finally {
     fx.dispose!();
     ball.geometry.dispose();

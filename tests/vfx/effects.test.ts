@@ -104,3 +104,24 @@ it('keeps an explicit replay cut on a backwards seek and coalesces scoring signa
   expect(fx.crowd).toBe(0);
   expect(scene.getObjectByName('vfx.replayDip')?.visible).toBe(false);
 });
+
+it('keeps actual wide-angle rally speeds visible while preserving the travel cap', async () => {
+  const { PerspectiveCamera } = await import('three');
+  const camera = new PerspectiveCamera(24, 16 / 9, 0.04, 100);
+  camera.position.set(1.05, 6.35, 9.4);
+  camera.lookAt(0, 0.77, 0.15);
+  const { scene, render, velocity, fx } = fixture(undefined, camera, { height: 540 } as HTMLCanvasElement);
+  const exposure = scene.getObjectByName('vfx.ballExposure') as Mesh<never, ShaderMaterial>;
+  velocity.x = 0;
+  velocity.z = 8.07;
+  render(1);
+  expect(exposure.visible).toBe(true);
+  expect(exposure.material.uniforms.travel.value.length()).toBeCloseTo(8.07 / 320, 5);
+  velocity.z = 40;
+  render(2);
+  expect(exposure.material.uniforms.travel.value.length()).toBeCloseTo(0.026, 5);
+  fx.replay(0.05);
+  render(3);
+  expect(exposure.visible).toBe(false);
+  fx.dispose!();
+});
