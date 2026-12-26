@@ -307,3 +307,12 @@ swept bounds, including rotation and flight curvature, reduced this to
 2,090 ns. The grip now defaults on. Set Equipment.includeHandle to false
 for an isolated blade, as in the analytic rim test. Browser serve 161
 led to point 658. Next, check tighter bounds against rotating strikes.
+
+### Grip cycle 5 · Rotation and first contact
+
+The loose axis bounds still admitted unnecessary corner cases. Used
+squared distance to the grip box and capped the search at the time of
+any known earlier contact. Median translation cost fell to 376 ns per
+call. Across 512 rotating strikes with both endpoints clear, no native
+or Wasm strike was missed and worst time error was 1.55e-11 s. Browser
+serve 153 led to point 650. Next, test overlapping components on restore.

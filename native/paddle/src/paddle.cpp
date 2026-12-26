@@ -331,13 +331,15 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
         // Any point of the grip moves at most extent*angle under rotation.
         // Bound the entire translated segment in the initial blade frame.
         const double pad = radius+deviation+extent*omega*seconds;
-        const auto clear = [&](Vec axis, double lo, double hi) {
+        const auto gap = [&](Vec axis, double lo, double hi) {
             const double a = dot(axis,offset), b = a+dot(axis,speed)*seconds;
-            return std::min(a,b)>hi+pad || std::max(a,b)<lo-pad;
+            return std::max(0.0,std::max(lo-std::max(a,b),std::min(a,b)-hi));
         };
-        if (clear(blade.up,handle->low,handle->high) ||
-            clear(x,-handle->bottom,handle->bottom) ||
-            clear(z,-.73*handle->bottom,.73*handle->bottom)) return {};
+        const double dy = gap(blade.up,handle->low,handle->high);
+        if (dy>pad) return {};
+        const double dx = gap(x,-handle->bottom,handle->bottom);
+        const double dz = gap(z,-.73*handle->bottom,.73*handle->bottom);
+        if (dx*dx+dy*dy+dz*dz>pad*pad) return {};
     }
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
@@ -424,7 +426,10 @@ Contact query(const BallState& ball, const PlayerState& from, const PlayerState&
             const double shift = .079-blade.halfHeight;
             shape.low += shift;
             shape.high += shift;
-            const Contact handle = solve(ball,blade,seconds,arc,&shape);
+            // Nothing later than a known contact can change the winner.
+            const double horizon = hit.hit ? hit.time : seconds;
+            if (horizon<=0) break;
+            const Contact handle = solve(ball,blade,horizon,arc,&shape);
             if (handle.hit && (!hit.hit || handle.time<hit.time)) hit = handle;
         }
     }
