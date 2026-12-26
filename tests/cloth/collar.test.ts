@@ -99,3 +99,20 @@ it.each(['match','compact'] as const)('checks %s piping midpoints as the body ch
   kit.dispose()
   actor.dispose()
 })
+
+it.each(['row','stitch'] as const)('rejects an out-of-tolerance inner collar %s', variant => {
+  const actor = createAthlete(0)
+  const mesh = actor.meshes.jersey
+  const geometry = mesh.geometry.clone()
+  const p = geometry.getAttribute('position')
+  for (let c = 0; c <= 24; c++) {
+    if (variant === 'stitch' && c !== 2) continue
+    const v = 23*25+c
+    p.setY(v,p.getY(v)+0.00011)
+  }
+  const source = p.array.slice()
+  fitCollar(mesh, geometry)
+  expect(p.array.every((value,i) => value === source[i])).toBe(true)
+  geometry.dispose()
+  actor.dispose()
+})

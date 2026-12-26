@@ -603,3 +603,12 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     Camera images remained byte-identical to cycle 61, including
     the shoulder under rotation. Next, verify that profile recognition
     rejects a displaced whole row and a malformed individual stitch.
+
+63. A single stitch displaced by 0.11 mm failed the profile check
+    as intended. Moving the whole ring the same distance went
+    unnoticed. Verify the rear stack heights before pressing, retaining
+    the same tolerance. Both custom cuts now pass through unchanged.
+    All 59 tests passed. Front, side and rear renders were byte-identical
+    to cycle 62, with no missed rays or penetration. The registered
+    rig and animation on bde767a match 956c56e. Next, verify the
+    synchronized department head against the entire production build.

@@ -35,6 +35,13 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
   const raised = start + 3*stride
   const rise = drop - (p.getY(raised+n/2)-p.getY(raised))
   const lift = Math.abs(rise) < 0.0001 ? 0 : 0.0015
+  // Comparing only the shape within a ring cannot catch a whole
+  // row slipping over its neighbour. Check the rear stack too.
+  const heights = [0, 0.001, 0.003, 0.004, 0.008, 0.009, 0.003]
+  for (let row = 0; row < heights.length; row++) {
+    const back = start + n/2
+    if (Math.abs(p.getY(back+row*stride)-p.getY(back)-heights[row]) > 0.0001) return
+  }
   for (let v = yoke; v <= end; v += stride) {
     if (Math.abs(uv.getY(v)-v/end) > 1e-6 ||
         p.getX(v) !== p.getX(v+n) || p.getY(v) !== p.getY(v+n) || p.getZ(v) !== p.getZ(v+n)) return
