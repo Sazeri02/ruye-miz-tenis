@@ -32,6 +32,38 @@ with sync_playwright() as api:
     click('Change name')
     field = page.locator('.tt-registration input')
     assert field.evaluate('el => el === document.activeElement')
+    if os.getenv('CHECK_FIELD'):
+        page.set_viewport_size(dict(width=320, height=292))
+        dialog = page.locator('.tt-menu')
+        def measure(label):
+            metrics = dialog.evaluate('''el => ({
+              overflow: [el.scrollWidth-el.clientWidth, el.scrollHeight-el.clientHeight],
+              actionHeight: Math.min(...Array.from(el.querySelectorAll('button'), b=>b.clientHeight))
+            })''')
+            print(label, metrics)
+            snap(label)
+            return metrics
+        labelled = page.get_by_role('textbox', name='Player name', exact=True).count()
+        print('Exact accessible label', labelled)
+        initialSize = measure('compact')
+        field.fill(initial[1])
+        page.keyboard.press('Enter')
+        invalidSize = measure('compact-error')
+        field.fill('Morgan')
+        alert = dialog.locator('[role=alert]').count()
+        print('Stale alerts', alert)
+        if os.getenv('CHECK_FIELD') == 'before':
+            browser.close()
+            sys.exit()
+        assert labelled == 1 and alert == 0
+        for metrics in (initialSize, invalidSize):
+            assert metrics['overflow'] == [0,0] and metrics['actionHeight'] >= 44
+        assert field.get_attribute('aria-invalid') is None
+        page.keyboard.press('Escape')
+        assert page.locator(':focus').inner_text() == 'Change name'
+        assert page.locator('.tt-fixture bdi').all_text_contents() == initial
+        page.set_viewport_size(dict(width=640,height=360))
+        click('Change name')
     field.fill(initial[1])
     page.keyboard.press('Enter')
     assert field.get_attribute('aria-invalid') == 'true'

@@ -260,7 +260,8 @@ export function createMenu(
     if (!season) return
     page = 'registration'
     label(kicker, 'Circuit entry')
-    const field = element('label', 'tt-registration')
+    const field = element('div', 'tt-registration')
+    const caption = element('label', '', 'Player name')
     const input = element('input')
     input.type = 'text'
     input.value = current
@@ -268,9 +269,19 @@ export function createMenu(
     input.autocomplete = 'off'
     input.maxLength = 56
     input.enterKeyHint = 'done'
-    const note = element('span', '', 'Up to 28 characters. Entering the draw locks the name for all three events.')
-    note.setAttribute('role', 'alert')
-    field.append(element('span', '', 'Player name'), input, note)
+    const help = 'Up to 28 characters. Once you start, the name applies to all three events.'
+    const note = element('span', '', help)
+    note.id = 'tt-entry-guidance'
+    input.id = 'tt-entry-name'
+    caption.htmlFor = input.id
+    input.setAttribute('aria-describedby', note.id)
+    field.append(caption, input, note)
+    input.oninput = () => {
+      if (!input.hasAttribute('aria-invalid')) return
+      input.removeAttribute('aria-invalid')
+      note.removeAttribute('role')
+      label(note, help)
+    }
     const done = () => {
       tournament()
       list.querySelector<HTMLButtonElement>('.tt-edit')?.focus()
@@ -278,6 +289,7 @@ export function createMenu(
     const save = () => {
       const issue = season.rename(input.value)
       if (issue) {
+        note.setAttribute('role', 'alert')
         label(note, issue)
         input.setAttribute('aria-invalid', 'true')
         input.focus()
@@ -289,7 +301,7 @@ export function createMenu(
       event.preventDefault()
       save()
     }
-    screen('Enter the draw', field, [button('Use name', save, 'tt-primary'), button('Cancel', done)])
+    screen('Change name', field, [button('Use name', save, 'tt-primary'), button('Cancel', done)])
     input.focus()
     input.select()
   }

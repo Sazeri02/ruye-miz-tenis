@@ -472,5 +472,14 @@
   user-select: text;
 }
 .tt-registration input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
-.tt-registration [role=alert] { font-weight: 500; color: #c5d5e7; }
+.tt-registration > span { font-weight: 500; color: #c5d5e7; }
 .tt-registration input[aria-invalid=true] + [role=alert] { color: #ffb59b; }
+/* Keep the field and both choices above an on-screen keyboard. */
+@media (max-width: 519px) and (max-height: 390px) {
+  .tt-menu[data-page=registration] .tt-kicker { display: none; }
+  .tt-menu[data-page=registration] h2 { font-size: 1.45em; }
+  .tt-menu[data-page=registration] .tt-body { margin-block: .6em; }
+  .tt-menu[data-page=registration] .tt-actions { grid-template-columns: 1fr 1fr; }
+  .tt-registration { gap: .45em; }
+  .tt-registration > span { font-size: .88em; }
+}
