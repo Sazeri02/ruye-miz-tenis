@@ -1,0 +1,78 @@
+import { gameNumber, spokenScore, stakes, type Pair, type Score } from './score'
+import type { Side } from '../contracts'
+
+export function label(element: HTMLElement, value: string) {
+  if (element.textContent !== value) element.textContent = value
+}
+
+export function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K, className = '', text = '',
+) {
+  const node = document.createElement(tag)
+  node.className = className
+  if (text) node.textContent = text
+  return node
+}
+
+function scoreRow() {
+  const row = element('div', 'tt-row')
+  const name = element('bdi', 'tt-name')
+  const service = element('span', 'tt-serve')
+  const games = element('span', 'tt-games')
+  const points = element('strong', 'tt-points')
+  row.append(name, service, games, points)
+  return { row, name, games, points }
+}
+
+export function createBoard(names: Pair<string>, shortNames: Pair<string> = names) {
+  const board = element('section', 'tt-board')
+  board.setAttribute('aria-label', 'Scoreboard')
+  const display = element('div', 'tt-display')
+  display.setAttribute('aria-hidden', 'true')
+  const heading = element('div', 'tt-heading')
+  const game = element('span', 'tt-game')
+  const status = element('span', 'tt-stakes')
+  heading.append(game, status)
+  const serve = element('span', 'tt-cue')
+  heading.append(serve)
+  const rows = [scoreRow(), scoreRow()] as const
+  for (const side of [0, 1] as const) {
+    rows[side].name.textContent = shortNames[side].trim() || names[side]
+    rows[side].name.title = names[side]
+  }
+  const live = element('div', 'tt-sr')
+  live.setAttribute('role', 'status')
+  live.setAttribute('aria-atomic', 'true')
+  display.append(heading, rows[0].row, rows[1].row)
+  board.append(display, live)
+
+  // The host may mutate its frame object. Cache the values, never the reference.
+  let previous: Score | undefined
+  function update(score: Score) {
+    const { server, games, points, winner, bestOf, target } = score
+    if (previous && previous.server === server && previous.winner === winner &&
+        previous.betweenGames === score.betweenGames && previous.bestOf === bestOf && previous.target === target &&
+        previous.games[0] === games[0] && previous.games[1] === games[1] &&
+        previous.points[0] === points[0] && previous.points[1] === points[1]) return
+    label(game, 'Game ' + String(gameNumber(score)).padStart(2, '0'))
+    label(status, stakes(score))
+    const paint = (side: Side) => {
+      const row = rows[side]
+      label(row.games, String(games[side]))
+      label(row.points, String(points[side]))
+      row.row.classList.toggle('tt-serving', winner === undefined && !score.betweenGames && server === side)
+      row.row.classList.toggle('tt-winner', winner === side)
+    }
+    paint(0)
+    paint(1)
+    label(live, spokenScore(score, names))
+    previous = { ...score, games: [...games], points: [...points] }
+  }
+  let cue = ''
+  function prompt(value: string) {
+    if (cue === value) return
+    cue = value
+    label(serve, value)
+  }
+  return { board, update, prompt }
+}

@@ -1,0 +1,191 @@
+import { EventClock, type Sound } from './court'
+import { BANK_RATE, synthesize, type Cue } from './synthesis'
+import { renderSpace, type Space } from './space'
+
+export const MAX_VOICES = 20
+export type Channel = 'court' | 'crowd' | 'ui' | 'master'
+
+function stereo(ctx: BaseAudioContext, left: Float32Array, right?: Float32Array) {
+  const buffer = ctx.createBuffer(right ? 2 : 1, left.length, BANK_RATE)
+  buffer.getChannelData(0).set(left)
+  if (right) buffer.getChannelData(1).set(right)
+  return buffer
+}
+
+export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.destination,
+                          background = false, initial: Partial<Record<Channel, number>> = {}) {
+  let clock = new EventClock()
+  const master = ctx.createGain()
+  const channels = { court: ctx.createGain(), crowd: ctx.createGain(), ui: ctx.createGain(), master }
+  for (const name of Object.keys(channels) as Channel[]) {
+    const level = initial[name] ?? 1
+    channels[name].gain.value = Number.isFinite(level) ? Math.min(1, Math.max(0, level)) : 1
+  }
+  // Attenuate dry and wet together so a court mute also silences room tails.
+  let reverb = ctx.createConvolver()
+  reverb.normalize = false
+  reverb.connect(channels.court)
+  for (const channel of [channels.court, channels.ui, channels.crowd]) channel.connect(master)
+
+  const safety = ctx.createWaveShaper()
+  safety.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = i / 1024 - 1
+    return Math.abs(x) < 0.7 ? x : Math.sign(x) * (0.7 + 0.23 * Math.tanh((Math.abs(x) - 0.7) / 0.23))
+  })
+  master.connect(safety).connect(destination)
+
+  const bed = ctx.createBufferSource()
+  bed.loop = true
+  const bedGain = ctx.createGain()
+  bedGain.gain.value = 0
+  bed.connect(bedGain).connect(channels.crowd)
+
+  const buffers = new Map<string, AudioBuffer>()
+  const voices = new Map<AudioBufferSourceNode, () => void>()
+  // Independent round robins keep alternating racket/table patterns from
+  // locking to one timbre per player. UI clicks never change a court voice.
+  const next: Record<Cue, number> = { racket: 0, table: 0, floor: 0, net: 0, shoe: 0, ui: 0, applause: 0 }
+  let disposed = false
+
+  let worker: Worker | undefined
+  let ready = false
+  let pending: Sound | undefined
+  let expires = 0
+  function install(space: Space) {
+    worker?.terminate()
+    worker = undefined
+    if (disposed) return
+    const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
+    ir.getChannelData(0).set(space.ir[0])
+    ir.getChannelData(1).set(space.ir[1])
+    reverb.buffer = ir
+    bed.buffer = stereo(ctx, ...space.bed)
+    space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
+    bedGain.gain.setValueAtTime(0, ctx.currentTime)
+    bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
+    bed.start()
+    ready = true
+    if (pending && ctx.currentTime < expires) play(pending)
+    pending = undefined
+  }
+
+  if (background) {
+    try {
+      worker = new Worker(new URL('./space.worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = (e: MessageEvent<Space>) => install(e.data)
+      worker.onerror = () => { if (!disposed) install(renderSpace(ctx.sampleRate)) }
+      worker.postMessage(ctx.sampleRate)
+    } catch {
+      install(renderSpace(ctx.sampleRate))
+    }
+  } else install(renderSpace(ctx.sampleRate))
+
+  function clip(cue: Cue, hard: boolean, variant: number) {
+    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor') ? '+' : '') + variant
+    const cached = buffers.get(key)
+    if (cached) return cached
+    const seed = 3659 + variant * 4232
+    const sound = stereo(ctx, synthesize(cue, seed, hard))
+    buffers.set(key, sound)
+    return sound
+  }
+
+  function play(sound: Sound) {
+    if (disposed) return
+    const { cue, hard, tick, rate, pan, gain } = sound
+    if (cue === 'applause' && !ready) {
+      pending = sound
+      expires = ctx.currentTime + 0.45
+      return
+    }
+    if (voices.size >= MAX_VOICES) {
+      const [oldest, release] = voices.entries().next().value!
+      oldest.stop()
+      release()
+    }
+    const source = ctx.createBufferSource()
+    const fader = ctx.createGain()
+    const stereoPan = ctx.createStereoPanner()
+    const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
+    const variation = next[cue]++ % 5
+    source.buffer = clip(cue, hard, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
+    source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
+    fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
+    stereoPan.pan.value = pan
+    source.connect(fader).connect(stereoPan).connect(channel)
+    // Send before panning. A wall reflection can reach both ears even
+    // when a direct contact is hard to one side of the microphone pair.
+    const send = channel === channels.court ? ctx.createGain() : undefined
+    if (send) {
+      send.gain.value = (sound.room ?? 0.3) * Math.SQRT1_2
+      fader.connect(send).connect(reverb)
+    }
+    const release = () => {
+      source.onended = null
+      source.disconnect()
+      fader.disconnect()
+      stereoPan.disconnect()
+      send?.disconnect()
+      voices.delete(source)
+    }
+    source.onended = release
+    voices.set(source, release)
+    // A cold cache miss can span multiple Web Audio quanta. Read the clock
+    // after synthesis so we never intentionally schedule in the past.
+    const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
+    source.start(start)
+  }
+
+  function setVolume(channel: Channel, level: number) {
+    if (!disposed && Number.isFinite(level)) {
+      const param = channels[channel].gain
+      const now = ctx.currentTime
+      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now)
+      else {
+        const current = param.value
+        param.cancelScheduledValues(now)
+        param.setValueAtTime(current, now)
+      }
+      param.linearRampToValueAtTime(Math.max(0, Math.min(1, level)), now + 0.005)
+    }
+  }
+
+  function stopVoices() {
+    pending = undefined
+    for (const [source, release] of voices) {
+      source.stop()
+      release()
+    }
+  }
+
+  // Suspending the AudioContext freezes scheduled starts and convolution
+  // tails in place. Keep the audience bed but discard the old exchange.
+  function clearExchange() {
+    if (disposed) return
+    stopVoices()
+    clock = new EventClock()
+    if (!ready) return
+    const ir = reverb.buffer
+    reverb.disconnect()
+    reverb = ctx.createConvolver()
+    reverb.normalize = false
+    reverb.buffer = ir
+    reverb.connect(channels.court)
+  }
+
+  function dispose() {
+    if (disposed) return
+    disposed = true
+    worker?.terminate()
+    if (ready) bed.stop()
+    stopVoices()
+    for (const node of [bed, bedGain, reverb, safety, ...Object.values(channels)]) node.disconnect()
+    buffers.clear()
+  }
+
+  function frame(tick: number) {
+    clock.frame(tick, ctx.currentTime)
+  }
+
+  return { play, frame, setVolume, clearExchange, dispose, get ready() { return ready }, get voices() { return voices.size } }
+}

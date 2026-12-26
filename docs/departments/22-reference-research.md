@@ -1,0 +1,204 @@
+# Department 22 · Reference research
+
+## 01 · Frame integrity
+
+The first risk was treating a nominal frame rate as a clock. Added a sequential decoder
+with an interval histogram, cut candidates and per-frame CSV. Tested via both command
+line modes using a generated, variable-cadence clip. Two tests pass. All 30 frames
+appear in order, with 28 intervals of 40 ms and one of 60 ms, last PTS 1.18 s.
+The only flagged cut was the scripted change at frame 25. No input name in JSON.
+
+These figures are synthetic test evidence. Source decoding is pending private access.
+No footage-derived calibration is claimed. Next, measure table perspective with
+independent control points and bound sensitivity to corner annotation errors.
+
+## 02 · Camera fit and independent reprojection
+
+Baseline 103eb86 supplies right-handed SI coordinates and the net height. The
+offline fit now emits a Three.js world matrix, vertical field of view, tape
+landmarks and perturbation sensitivity. All four Python tests pass. The synthetic
+Three.js round trip passed 0.001 px tolerance, and deliberately moving one tape
+landmark by 8 px failed at 3 px as expected. A 128-trial ±1 px sensitivity run
+gave a vertical field range of 22.85°–24.41° around the fixture's 23.64° value.
+These numbers demonstrate sensitivity only. Initial frontend build passed, while
+the baseline Vitest command found zero tests. Next, distinguish moving ball
+candidates from static lines and explicitly represent gaps.
+
+## 03 · Ball observations
+
+Whole-frame change did not localize the ball. Added a temporal contrast and size
+filter for selected shots. Five CLI and geometry tests pass. On the artificial
+30-frame sequence, 25 of 26 eligible visible locations were recovered at zero
+centroid error. The first frame and cut were excluded. Both hidden frames were
+blank. At frame 12 a white marking split the ball into two competing components.
+Next, test a narrowly constrained repair and challenge it with a second moving dot.
+
+## 04 · Stripe crossing and distractors
+
+The two frame-12 fragments measured 2 × 5 px each across a static 3 px stripe.
+Added a separately labelled split observation only when a bright stripe extends
+past both fragments in current and previous frames. Seven tests pass. Eligible
+recovery rose from 25/26 to 26/26 on the lossless fixture, with two blanks still
+preserved. Rejected distinct dot pairs at 8, 12 and 25 px separation and an
+interrupted horizontal stripe. A separate FFmpeg H.264 CRF 27 transcode kept
+26/26 locations below 0.28 px error, but its timestamp at frame 15 shifted
+from 0.62 to 0.64 s. Use originals for timing. Next, propagate timing and landmark
+uncertainty to stroke intervals and projected joint estimates.
+
+## 05 · Timing and pose uncertainty
+
+A single contact frame loses the uncertainty between samples. The review command
+now propagates bracketing times into interval bounds, reports projected joint
+ranges, rejects overlapping contacts and refuses a cut within a segment.
+Nine tests pass. Synthetic contacts at frames [5,6] and [14,15] span 0.32–0.42 s
+or an outward envelope of 76–101 ticks. A 90° projected elbow with 30/40 px
+segments and 2 px radial errors spans 76.60°–103.40°. The missing knee stays
+null. Next, verify timing precision against an independent decoder and check for
+outward rounding drift at clock boundaries.
+
+## 06 · Exact tick boundaries
+
+Decimal timestamps 0.033333333 and 0.066666667 produced an incorrect [7,17]
+tick envelope for 30 fps frame boundaries. Added exact per-row time bases
+and rational PTS arithmetic. The same case now gives [8,16], with nonzero
+stream start covered. All 11 tests pass including a comparison with FFprobe
+of 30 timestamps and the time base. The H.264 stress file also agrees on
+640 × 360, 750/31 fps, 1/12800 s time base and 1.24 s duration. Unknown
+sample aspect is reported as null. Next, run the original source audit
+when accessible and validate court appearance statistics.
+
+## Court audit 01 · Stationary view retrieval
+
+A hard-cut detector cannot identify which views share a camera. Sampling 48 paired
+RGB probes per perimeter edge retrieved all 30 generated frames despite a background
+change. Masking the lower edge still left three supported sides. Horizontal shifts
+of −12, +12 and +26 px were rejected. Both court tests pass. Next, probe a false
+match with the same edges but a different playing surface.
+
+## Court audit 02 · Surface consistency
+
+A color-swapped table scored 1.00 on every edge. Added four perspective-normalized
+surface patches and an optional encoded RGB ratio check. It rejected the changed
+surface with zero supported patches and gave four of four at 0.5×, 1× and 1.5×
+unclipped gain. Three tests pass. An occluder leaving only two patches moves the
+raw median from [40,75,120] to [140,157.5,180]. Next, withhold unreliable samples
+and quantify spatial variability on accepted frames.
+
+## Court audit 03 · Photometric validity
+
+Excluded unsupported patches from the median and withheld all color on failed
+matches. Added a display-code brightness proxy for four spatial zones. Five
+tests pass. One obscured patch left [40,75,120] unchanged. Two obscured patches
+yielded blanks. Four zones stepped by 5 values recovered a 15-level range.
+The H.264 fixture shifted [40,75,120] to [37,73,116]. Even with unchanged court
+color, frame 25 changed background abruptly. Next, isolate cuts before aggregating
+appearance across time.
+
+## Court audit 04 · Segment boundaries
+
+The previous detector conflated two matching camera views around an edit. Join
+the anchored scan against the frame audit, check exact indices and presentation
+times, and split on unmatched frames and cut candidates. Seven tests pass.
+The lossless fixture separated [0,24] and [25,29] into 0.98 and 0.16 s spans,
+and the default cutoff removed the short span. A 40 ms clock mismatch failed.
+Next, check for large unsampled time gaps inside apparently continuous views.
+
+## Court audit 05 · Sampling continuity
+
+Six frames with a 5 s gap previously passed as a 5.16 s continuous shot.
+Split on large PTS jumps and expose maximum sample gaps. The regression case
+now gives two 0.08 s spans and no matches over 0.5 s. In the H.264 fixture a
+60 ms threshold split the known 80 ms interval at frame 15 separately from
+the cut at 25. All 19 tests pass (eight court, eleven core). Next, apply
+both passes to reviewed originals and verify false positives across scenes
+when accessible. No inferred values from these synthetic examples are presets.
+
+## Motion review 01 · Leading-edge bias
+
+At 1 px displacement a synthetic 6 px diameter target's positive temporal
+contrast shifted its centroid 2.2 px forward. Recovering the complete compact
+bright component reduced peak error to zero across ten movements of 1, 2, 3,
+5 and 7 px in both directions. All 20 tests pass. A 13-sample horizontal
+exposure smear is still missed at 20 px displacement. Next, test a constrained
+blur response with explicit lower-confidence labelling.
+
+## Motion review 02 · Fast horizontal smear
+
+Eleven of eleven moving smears of length 13 were absent from the original
+scan. The optional contrast-weighted detector now recovers all 33 visible
+centres across box widths 13, 17 and 21 at 22 px displacement with under
+0.03 px error on a uniform background. A square patch remained blank and
+two smears stayed ambiguous. Both motion tests pass. Next, challenge the
+baseline with competing moving highlights and known speed changes.
+
+## Observations 01 · Verify the two time bases
+
+The coordinator supplied metadata for four original edits and caption values
+for one counter-loop. Local source decode remains unavailable. Numeric validation
+of the 132,860 reported frames found nominal duration residuals of 0, 0, 0.277
+and 3.333 ms. Substituting marked capture rate for encoded rate correctly failed.
+Recorded anonymous observations with unconfirmed sizes left null. Next, convert
+the authored caption values to SI with explicit limits on interpretation.
+
+## Observations 02 · Counter-loop magnitudes
+
+The authored spin numbers are rpm while the engine uses rad/s. Added a scalar
+conversion and retained unknown signs and axes. Two checks pass. The captions
+imply 377.51 and 674.08 rad/s and a spin parameter falling from 1.452 to 0.778.
+A newly assumed angle convention requires review. Next, evaluate the motion
+relative to the engine step and quantify a swept-contact regression case.
+
+## Observations 03 · Contact sampling
+
+The coordinator confirmed 640 × 360 for the remaining two sources. Added a
+sampling-scale and synthetic plane-crossing test. All three scenario checks
+pass. At the annotated incoming and racket speed magnitudes an aligned closing
+case travels 80.83 mm per tick, skipping the entire contact band at endpoints.
+The analytic first touch 1.0524055 ms yields a 20 mm separation when integrated
+independently. Next, propagate coordinator-reviewed stroke windows to gameplay
+and animation timing without confusing replay time with live cadence.
+
+## Observations 04 · Reviewed exchange windows
+
+Three coordinator-reviewed intervals cover 80 + 60 + 30 frames. The scenario
+audit checks inclusive counts and refuses replay timing. Four tests pass. The
+live sample gives three alternating phase envelopes of 0.60–0.76, 0.32–0.52
+and 0.36–0.60 s. We widened the first approximate mark by ±1 frame. Distinct
+retreat, close-table and replay movement notes are in the calibration guide.
+Next, solve a feasible broadcast camera against uncertain screen bounds.
+
+## Observations 05 · Framing ambiguity
+
+The reported broadside bounds leave focal length undetermined. Added an
+analytic camera construction and checked its landmarks with Three.js. Five
+scenario tests pass. Vertical fields of 15°, 22° and 30° each reproduce the
+assumed width 0.315 and vertical range 0.53–0.67. A synthetic 1.6 m reference
+segment spans 26.84–27.99% height. These are projection checks only. Next,
+validate against moving game geometry when available and obtain reviewed ball
+locations before assigning any image-space sample to an actual rally.
+
+## Motion review 03 · Multiple moving highlights
+
+Four of nine eligible positions went blank when a second object moved into
+the frame. Optional short-flight continuity recovered the four unique
+candidates in the predicted neighborhood. Three motion tests pass, including
+an unresolved tie and a doubled inter-frame time. Next, test what happens
+when only the distractor remains and the actual ball is hidden.
+
+## Motion review 04 · Distractor during occlusion
+
+The synthetic ball was hidden at expected x = 90, but the tracker output a
+lone unrelated highlight at x = 260. Added an explicit discontinuity state
+and guarded against a long clock gap. Four motion tests pass. The outlier
+and a separate 320 ms gap stayed blank. The next real detection at x = 110
+was available for review. Next, challenge the detector at the observed
+broadcast scale of roughly three pixels per ball.
+
+## Motion review 05 · Broadcast resolution
+
+The reviewed width near 201.6 px implies a diameter around 2.94 px at the
+same depth. In the synthetic five-position small-object sweep a 6 px filter
+retained just one target. Deriving scale from the long edge yielded four
+centres, tagged three one-row footprints and left the longest smear blank.
+Five motion tests pass. The scale needs validation on real ball-frame
+annotations and cannot resolve rotation or unobserved locations.

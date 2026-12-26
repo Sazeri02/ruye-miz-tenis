@@ -9,14 +9,19 @@
     "wasm": "emcmake cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release && cmake --build build/wasm --parallel 2",
     "build": "npm run check && vite build",
     "release": "npm run wasm && npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:entry": "node tests/integration/entry.mjs",
+    "test:parity": "node tests/integration/parity.mjs"
   },
-  "dependencies": {"three": "0.180.0"},
+  "dependencies": {
+    "three": "0.180.0"
+  },
   "devDependencies": {
-    "@types/three": "0.180.0",
     "@types/node": "22.18.6",
+    "@types/three": "0.180.0",
+    "playwright-core": "1.58.2",
     "typescript": "5.9.3",
-    "vite": "7.3.5",
-    "vitest": "4.1.5"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }

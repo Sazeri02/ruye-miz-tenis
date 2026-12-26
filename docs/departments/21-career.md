@@ -1,0 +1,95 @@
+# Department 21 · Career
+
+## Integration with contracts v1
+
+Import `createModule` from `src/career`. It automatically reads browser storage at construction and stays inactive during exhibitions. Supply a second argument implementing `getItem` and `setItem` for a custom store. Inspect `status` for recovery, conflicts or unavailable storage.
+
+1. Call `start({ name, hand: 'left', style: 'attack' })` only for a new player. Resume via `state` otherwise. UI can read `calendar[state.week - 1]`, `state.results`, `state.achievements`, `state.rank` and `rankingPoints(state)`.
+2. Call `train('spin')` and `train('rest')` or choose other drills from `trainingCost`. Two preparation slots precede each stop. Energy below 75 reduces effective skills. Permanent skills cap at 99.
+3. Preview `nextMatch(state)`. Call `beginMatch()` to activate the fixture and reset the engine for a best of five with the human on side 0. The fixture supplies ID, opponent, round, difficulty (1–99), event, player and adjusted attributes. Pass a fresh per-tick command to the career input hook after controls. It limits reach, aim, power and spin only for active fixtures.
+4. Forward post-step events to `event`. A terminal match event with the winning side and matching final games advances exactly one fixture. Call `leaveMatch()` to abandon without recording a result. Use the same fixture ID and player-first games when adapting another competition through `advance(save, { id, games })`. Use one result path per match. Native scoring and tournament bracket ownership stay external.
+
+Eight fictional events award 12.5%, 25%, 50% or 100% (rounded down) of their listed points for a quarterfinal loss, semifinal loss, final loss or title. The latest eight finishes determine rank, with one place gained per nine points from rank 100. Lifetime totals and best rank survive rollover. The latest 24 results feed the form view. All rules and coefficients here are provisional game balance.
+
+Two local storage slots alternate. On load the longest valid action history wins. Invalid checksums and illegal transitions are rejected. Save conflicts preserve the existing history. Export via `exportCareer` and restore via `importCareer`. Local saves are offline data and provide no online integrity guarantee.
+
+## Cycle 1 · Progression and storage
+
+Baseline `103eb869d8fc86d2c5a7467fe76f40621295b475`. Node 24.22.3. `npm test` passed 6/6 including the public module lifecycle, single-counted match events, a 24-win season reaching 960 points and rank 1, stale writes and damaged-slot recovery. `npm run build` passed strict checking and Vite bundling. The baseline app still prints a toolchain banner. Actual native match, UI and tournament wiring are pending. Next step is a playable browser integration fixture and multi-season recovery checks.
+
+## Cycle 2 · Seeded bracket interoperability
+
+Cycle 1 commit `0a55ee2fd99efcd335e9c9967aa1fcddafd1a3f8`. The quarterfinal and final loser payouts differed from tournament standings. Aligned both with department 20 and added a callback path that preserves bracket opponent and side through reload. `npm test` passed 7/7 and `npm run build` passed. A local compatibility run against the actual Tournament class from `b8ec94c3bbb018ee2374eddbf9da3d52b663546a` played scripted match scores for 32 draws (four finishes × eight stops). All 32 player awards matched tournament standings and each reload reproduced the same career. Next, measure and reduce autosave latency after long careers.
+
+For a full draw, call `drawSetup(state, startsAtUtcMs)`, then construct `new Tournament(event, field)` once per stop. Resolve other matches through the tournament system. When `drawFixture(state, draw)` returns a fixture, call `const b = career.beginDrawMatch(draw)` and `tournament.bind(draw, b.matchId, b.nearIndex, b.onRecorded)`. A draw-bound career ignores raw terminal events. Use the bracket checkpoint described in cycle 12. Persist other-table results separately if needed. On abandonment call both `tournament.cancel()` and `career.leaveMatch()`.
+
+## Cycle 3 · Long-career saves
+
+Cycle 2 commit `f1c789d7b8c558f05f843d978b783142c46955fd`. Autosave replayed both slots plus the proposed history every action. The live module now replays once on opening, checks both exact slot values before each write, and verifies the replacement. In Node 24 with an in-memory store, 1,000 previous actions, 20 warmups, then 100 measured training/terminal event calls, median latency fell from 3.37 to 0.22 ms and p95 from 9.71 to 2.79 ms. This measures the reducer and serialization, excluding browser disk I/O. Local storage is still synchronous and cross-tab checks are optimistic. `npm test` passed 10/10 including a full reload after 1,120 actions and recovery from a transient quota failure. `npm run build` passed. Next, allow users to rescue an offline session and recover from two damaged slots, and test browser storage through Vite.
+
+## Cycle 4 · Portable browser recovery
+
+Cycle 3 commit `10e0c635b2de2f71b3e9c979be10f21b5c7d67b6`. A Chromium test reached a dead end after both slots were damaged. `career.backup()` now exports even an offline session, and `career.recover(encoded)` restores only into an empty or damaged slot after replay validation and conflict checking. A damaged sibling is replaced on the next action. Already occupied careers stay intact.
+
+`npm test` passed 12/12 and `npm run build` passed. With Playwright available, run `npm run dev` then `node tests/career/browser.cjs` (optional VITE_PORT and CHROMIUM_PATH). In an isolated Chromium context the script loaded the Vite entry, imported the career module, sent a scripted 3–2 result, damaged both test slots, restored the backup, and verified the full state after three reloads. No actual match was simulated by the baseline banner. Next, expose preparation tradeoffs and persistent season records to the UI.
+
+## Cycle 5 · Planning and season history
+
+Cycle 4 commit `cc4b8b842cdaafaff82f391e3481121dd7a6acea`. The form window discarded a season after 24 subsequent matches and provided no way to compare fatigue before training. `state.seasons` now archives all eight finishes, rank, points, match and game records per season. `trainingPlans(state)` previews legal sequences and both permanent and effective attributes. `rankingForecast(state)` lists reachable finishes, payouts and expiring points. Both are read-only projections.
+
+`npm test` passed 15/15 including all 25 opening training orders and 96 finish forecasts across three seasons. Build, Chromium recovery and all 32 compatibility draws against department 20 commit `b1277661dcaf16102875b9245dc416e09c7e6dc1` passed. Next, test the actual native scoring stream end to end. The shared app still needs career navigation and fixture launch wiring.
+
+## Cycle 6 · Native scorecards
+
+Cycle 5 commit `c4468287d58f741a70cc539be29797e1751345a2`. Results previously kept only a game tally. Forward the full game and match stream to retain each final game score in `result.card`. The module verifies deuce, tally, ordering and winner consistency. Inspect `career.scoringError` after a rejected card and restart that fixture. Older terminal-only saves remain readable.
+
+With match rules `fe59ce4455ac6aa5514bb37c44c955497d9f0373`, scripted contacts in the native harness produced 109 points, five game events and one match event. Five end changes and a deciding 14–12 produced the expected 3–2 result. The Chromium recovery script restored the entire card. A separate Node run routed the same 115 events through Tournament and Career together with player 0 as bracket entrant 1, recording the same five scores exactly once. `npm test` passed 18/18 and `npm run build` passed. These are native umpire events from an offline executable. The WASM loop still requires integrated verification.
+
+Once department 08 is present, compile and run the harness from the repo root with the Vite server running and Playwright available.
+
+```sh
+mkdir -p build/career
+c++ -std=c++17 -I native tests/career/native-stream.cpp native/match/src/studio.cpp -o build/career/score
+build/career/score > build/career/events.jsonl
+CAREER_STREAM=build/career/events.jsonl node tests/career/browser.cjs
+```
+
+Next, check the actual app and controls loading path and address any integration mismatch.
+
+## Cycle 7 · Host-to-UI activation
+
+Cycle 6 commit `581d5082af83ae7ae172a1294a559775c72de8f9`. The host constructed the module without exposing its instance to UI. A fresh module would have been disconnected from match events. Use `careerFor(ctx.root)` in UI after host registration. Subscribe on the same root to `careerchange` for changes to the current fixture or career. A remount invalidates the old binding. For single-player mode use `launchCareerMatch(ctx.root, actions)` with the host's `restart` and `setPaused` callbacks. It arms the fixture, requests the reset and resumes. Show the returned fixture's names in the UI. Call `leaveMatch()` before switching to exhibition. Active career input should follow controls and precede animation sampling.
+
+In a local run of architecture's actual `createLoop` from `cd4afabaf98e3349f9f7410d892c459803bf8ae9` with a replay of cycle 6 native events, 796 ticks produced one 3–2 win and five change notifications (creation, two sessions, launch and settlement). Power scaled from 1 to 0.9 through tick 655 only. `npm test` passed 21/21, production build and Chromium recovery passed. Actual menu buttons require UI integration. Next, inspect long-running training and player progression for a stagnant endgame.
+
+## Cycle 8 · Training after mastery
+
+Cycle 7 commit `9efba9b56d1befbec4ff64c674e35af303d04cc7`. In a scripted run with a balanced player, training the weakest skill and resting once at each stop produced all 99s at season 14 week 1. Only rest/rest remained. Advanced skills (85+) now lose one effective level per skipped stop up to four, with no permanent loss. A drill restores that discipline's form. UI can query `formPenalty(state, skill)` and `canTrain(state, practice)`.
+
+The same 104-stop run yielded 13 legal plans at 94 energy, retaining all four 99 ratings. Tests cover the 21 legal sequences for a fully rested, out-of-form veteran and the season boundary. `npm test` passed 23/23. Build and native-stream Chromium recovery passed. Next, stress-test multi-season saves and invalid inputs, particularly imported scores and stability when storage is unavailable.
+
+## Cycle 9 · Storage reconnect
+
+Cycle 8 commit `78168615d6ef375a1da064f13dcd853bf94a6b65`. With an initial storage read exception followed by healthy storage, the same create/train/rest script returned unavailable/empty before this change and saved/loaded afterward. On a later action the module reopens the store and checks the complete prior action prefix before writing. Use `career.retryStorage()` to retry a pending result without spending another session or to resume a profile after an initial read failure. A conflicting offline profile remains exportable.
+
+`npm test` passed 26/26 including a cross-player conflict after reconnection, `npm run build` and native-stream Chromium recovery passed. Next, inspect score import validation with malformed records and long multi-season histories.
+
+## Cycle 10 · Backup compatibility and long-run reliability
+
+Cycle 9 commit `60b9ef56b8ebdd2b2fea4b8d8ac1e5642802365f`. Before the fix only one of four representations of an exported backup loaded. A newline, indentation or a Unicode BOM broke the outer JSON comparison. The importer now validates the original embedded history independently of the envelope layout. All four load and altered histories still fail. A sparse two-slot games array containing only a home score previously awarded a win. Both sides are now explicitly validated.
+
+`npm test` passed 29/29. A 100-season fixture (800 stops, 1,200 wins, 200 titles) restored identical state and byte-identical export below 250,000 characters. Build and native-stream Chromium recovery passed. Next, verify current tournament scheduling and interrupted bracket recovery with the latest tournament and host branches.
+
+## Cycle 11 · Actual WASM matches
+
+Cycle 10 commit `21a7168eaf197477030d02a78f8c31c7975b04d1`. Previous browser tests supplied scoring events. Added `node tests/career/wasm.mjs` for an integrated checkout after `npm run release`. It opens the Vite app in isolated Chromium, obtains the registered career instance from the host root and drives a second engine via the host's loop. The only local commands set power and serve when ready. No scores or contacts are supplied.
+
+Combined Emscripten 4.0.10 build and 36 tests passed. Desktop and portrait WebGL entry checks passed separately at 960×540 and 390×844. Three native decisions, all 0–3 for a player who never returned a ball, completed after 26,591, 26,846 and 26,460 ticks. All nine game scores, three fixture IDs, native winners, match totals and serialized histories matched after reloads with zero page errors. This does not verify UI navigation, manual rallies or AI difficulty selection.
+
+Peer revisions used in a disposable overlay only: architecture cd4afab, engine 01166a0, ball 239aa0c, paddle 8a59597, biomechanics 1201df6, AI b71a4e4, match 5fd4213, tournament 416bc3f and controls 0dfea3a. Next, verify joint career and bracket recovery at the end of a round.
+
+## Cycle 12 · Mid-event checkpoint consistency
+
+Cycle 11 commit `656fafc108319f452790c7de32c5d586f412c272`. Career and tournament previously needed separate writes even on a human win, allowing one half to go missing after interruption. A draw exposing `save()` now supplies its checkpoint to the same career journal write for quarterfinal and semifinal wins. Use `career.restoreDraw(Tournament.load)` on reload. It validates the edition, field, points, expected round, earlier winners, opponents and player-first game scores. The next stop automatically clears the old bracket. If unrelated matches advance after the player's last win, use tournament's save path for those additional results.
+
+30/30 standalone tests and 37/37 combined tests passed. Both builds passed. The 32-draw check against Tournament 416bc3f restored all 40 mid-event checkpoints byte for byte. Mismatched scorecards were rejected. The three-match WASM regression still passed after these changes. Next, check fixture scheduling and launch with actual controls and pending host changes.
