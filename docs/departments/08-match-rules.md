@@ -424,3 +424,27 @@ practice mode and supply targets before players can access it through UI.
    service change and a final return fault. Both builds passed 2,171,838
    standalone checks. Next, compare complete game lines and scoring runs
    with actual app release packets and the career scorecard.
+
+5. Final scores obscure consecutive scoring runs. Report the current
+   and best runs, preserving them across lets and clearing the current
+   run at the next game. A forked checkpoint changed the next scorer
+   without retaining the discarded run. The release fixture passed
+   all 16 matches through the app decoder and career capture function.
+   The 58 game lines and both players' longest runs matched the native
+   report across 1,116 points. Standalone tests passed 2,171,945 checks
+   on each target. The integrated app passed 169 tests, zero peak error
+   across 2,400 parity frames, keyboard scores 0–1 then 0–2, desktop and
+   mobile entry checks. The report is an optional native observer. The
+   browser comparison uses existing release events and adds no UI or ABI.
+   Next, make missed updates distinguishable from repeated polls.
+
+   Reproduce from an integrated checkout with the peer modules from
+   step 1, career, and the release decoder present.
+
+   ```sh
+   mkdir -p build/match
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/competition.cpp native/*/src/*.cpp -o build/match/competition
+   build/match/competition > build/match/competition.txt
+   npm run release
+   node native/match/tests/report.mjs < build/match/competition.txt
+   ```

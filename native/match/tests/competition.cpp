@@ -1,8 +1,7 @@
-#include "match/report.hpp"
 // Requires the engine, ball, paddle and opponent departments. Validate the
 // complete public score stream without assuming who wins a particular point.
 #include "engine/engine.hpp"
-#include "match/match.hpp"
+#include "match/report.hpp"
 #include <cstdio>
 #include <cstdlib>
 
@@ -95,6 +94,13 @@ int main() {
         }
         std::printf("contacts=%u strokes=%u returns=%u longest=%u\n", counted,
                     unsigned(stats.strokes), unsigned(stats.returns), longest.returns);
+        std::printf("card %u %u %u %u", seed, state.tick,
+                    unsigned(stats.bestRun.a), unsigned(stats.bestRun.b));
+        for (unsigned g = 1; g <= report.games().total(); ++g) {
+            const auto& line = *report.game(g);
+            std::printf(" %u %u", unsigned(line.points.a), unsigned(line.points.b));
+        }
+        std::puts("");
         const auto& gp = report.totals().gamePoints;
         const auto& mp = report.totals().matchPoints;
         REQUIRE(gp.converted.total() == report.games().total());

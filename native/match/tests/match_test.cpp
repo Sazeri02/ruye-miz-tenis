@@ -1128,7 +1128,34 @@ void reportExchanges() {
     CHECK(s.strokes == 20 && s.returns == 11);
 }
 
+void reportRuns() {
+    Fixture f({3});
+    Report<> report(f.rules);
+    for (int i = 0; i < 11; ++i) {
+        f.point(left);
+        CHECK(report.record(f.rules));
+        if (i == 6) {
+            CHECK(f.land(true).call == Call::Let);
+            CHECK(report.record(f.rules) && report.totals().run == 7);
+        }
+    }
+    CHECK(f.send(A::NextGame).accepted());
+    f.point(left);
+    CHECK(report.record(f.rules));
+    CHECK(report.totals().run == 1 && report.totals().bestRun.a == 11);
+    const auto checkpoint = report;
+    const auto state = f;
+    f.point(left);
+    CHECK(report.record(f.rules) && report.game(2)->bestRun.a == 2);
+    report = checkpoint;
+    f = state;
+    f.point(right);
+    CHECK(report.record(f.rules) && report.game(2)->bestRun.a == 1);
+    CHECK(report.game(2)->bestRun.b == 1 && report.totals().lastWinner == right);
+}
+
 int main() {
+    reportRuns();
     reportExchanges();
     serviceReport();
     reportGames();

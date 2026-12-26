@@ -35,6 +35,11 @@ struct Exchange {
 };
 
 struct Statistics {
+    // Runs span consecutive points within a game. Lets and warnings
+    // preserve the run. A new game always starts at zero.
+    Counts bestRun{};
+    Player lastWinner = Player::None;
+    Tick run = 0;
     std::optional<Exchange> longest;
     Tick strokes = 0, returns = 0;
     Opportunities gamePoints{}, matchPoints{};
@@ -62,6 +67,9 @@ struct Statistics {
         returns += r.returns;
         if (r.receiverBounce && (!longest || longest->returns < r.returns))
             longest = Exchange{r.id, r.begin, r.end, r.strokes, r.returns, r.winner};
+        run = r.before.points.total() && r.winner == lastWinner ? run + 1 : 1;
+        lastWinner = r.winner;
+        if (run > bestRun.get(r.winner)) bestRun.add(r.winner);
         points.add(r.winner);
         servicePoints.add(server);
         if (r.winner == server) serviceWon.add(server);
