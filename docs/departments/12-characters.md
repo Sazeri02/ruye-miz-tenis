@@ -33,3 +33,12 @@ The two kit designs are original. Source frame measurements are unavailable.
    or 16,288 triangles at compact detail. The profile shows detached-looking
    eyes and nostrils. The animation rig has since appeared on its own branch
    with a −Z forward convention. Next, retarget and test with that rig.
+3. At 0d5c320 the rig was static and fallback soles hovered 16.87 mm.
+   Added a parent-first IK adapter with +Z/−Z bind corrections, garment tags
+   and floor calibration. Fallback soles now measure −0.002 mm. Four tests
+   pass including a hand-target check within 1 µm on a synthetic rig. A
+   temporary combined checkout of animation 0921539 and cloth 06f7653 ran
+   with `?rig` at the fixture route. Chromium confirmed both rigs moving into
+   the stance at frame zero. Front, profile and rear oblique views revealed
+   hanging fingers and the waist piercing the jersey. Next, fit the hand to
+   the grip and inspect it with a physical handle.

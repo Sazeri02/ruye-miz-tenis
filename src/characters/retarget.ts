@@ -1,0 +1,90 @@
+import { Bone, Group, Matrix4, Object3D, Quaternion, Vector3 } from 'three'
+import type { AthleteBones, Joint } from './rig'
+
+const sourceNames: Record<Joint, string> = {
+  hips: 'Hips',
+  spine: 'Spine',
+  chest: 'Chest',
+  neck: 'Neck',
+  head: 'Head',
+  leftUpperArm: 'LeftUpperArm',
+  leftLowerArm: 'LeftForearm',
+  leftHand: 'LeftHand',
+  rightUpperArm: 'RightUpperArm',
+  rightLowerArm: 'RightForearm',
+  rightHand: 'RightHand',
+  leftUpperLeg: 'LeftThigh',
+  leftLowerLeg: 'LeftShin',
+  leftFoot: 'LeftFoot',
+  rightUpperLeg: 'RightThigh',
+  rightLowerLeg: 'RightShin',
+  rightFoot: 'RightFoot',
+}
+
+/** The app can run characters before animation. Read the final IK transforms
+ * during scene traversal, before any shadow, culling or skeleton upload. */
+export class AthleteRoot extends Group {
+  follow?: ReturnType<typeof retarget>
+  override updateMatrixWorld(force?: boolean) {
+    if (this.follow) {
+      if (this.follow.source.parent) this.follow.sample()
+      else this.follow = undefined
+    }
+    super.updateMatrixWorld(force)
+  }
+}
+
+export function retarget(source: Object3D, bones: AthleteBones) {
+  const forward = new Quaternion(0, 1, 0, 0)
+  const down = new Vector3(0, -1, 0)
+  const local = new Matrix4(),
+    base = new Matrix4(),
+    world = new Matrix4()
+  const scale = new Vector3()
+  const samples: { ref: Bone; target: Bone; bind: Matrix4 }[] = []
+  for (const joint of Object.keys(bones) as Joint[]) {
+    const ref = source.getObjectByName(sourceNames[joint])
+    if (!(ref instanceof Bone)) return
+    const target = bones[joint]
+    const offset = new Vector3()
+    // Chest origin in the animation rig lies on the shoulder line.
+    if (joint === 'chest') offset.y = -0.13
+    if (joint === 'head') offset.set(0, -0.046, -0.015)
+    if (joint.endsWith('Foot')) offset.y = 0.009
+    const correction = forward.clone()
+    if (joint.endsWith('Arm') || joint.endsWith('Leg')) {
+      // The mesh's relaxed limbs splay out, while the IK rig binds vertically.
+      const child = target.children[0]
+      correction.multiply(
+        new Quaternion().setFromUnitVectors(
+          child.position.clone().normalize(),
+          down,
+        ),
+      )
+    }
+    const bind = new Matrix4()
+      .makeRotationFromQuaternion(correction)
+      .setPosition(offset)
+    samples.push({ ref, target, bind })
+  }
+  return {
+    source,
+    sample() {
+      // Parent first. Scene transforms are expressed relative to the same root.
+      const group = bones.hips.parent!
+      group.updateMatrix()
+      base.copy(group.matrix)
+      if (group.parent) base.premultiply(group.parent.matrixWorld)
+      for (const { ref, target, bind } of samples) {
+        world.multiplyMatrices(ref.matrixWorld, bind)
+        const parent = target.parent!
+        local
+          .copy(parent === group ? base : parent.matrixWorld)
+          .invert()
+          .multiply(world)
+        local.decompose(target.position, target.quaternion, scale)
+        target.matrixWorld.copy(world)
+      }
+    },
+  }
+}

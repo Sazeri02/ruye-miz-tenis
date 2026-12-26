@@ -1,4 +1,4 @@
-import { Group } from 'three'
+import { AthleteRoot, retarget } from './retarget'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { body, kits } from './body'
 import { head } from './head'
@@ -11,7 +11,7 @@ export function createAthlete(
   side: Side,
   quality: 'match' | 'compact' = 'match',
 ) {
-  const root = new Group()
+  const root = new AthleteRoot()
   root.name = `athlete-${side}`
   const { bones, skeleton } = bindRig(root)
   const layer = () => new Surface(skeleton, quality === 'match' ? 24 : 16)
@@ -31,11 +31,14 @@ export function createAthlete(
     hair: hair.finish('hair', 0.69),
     eyes: eyes.finish('eyes', 0.27),
   }
+  meshes.jersey.userData.cloth = 'jersey'
+  meshes.shorts.userData.cloth = 'shorts'
   root.add(...Object.values(meshes))
   let disposed = false
   function dispose() {
     if (disposed) return
     disposed = true
+    root.follow = undefined
     root.removeFromParent()
     for (const m of Object.values(meshes)) {
       m.geometry.dispose()
@@ -49,7 +52,7 @@ export type Athlete = ReturnType<typeof createAthlete>
 
 /** Fallback ready stance applied only at creation. Animation owns subsequent rotations. */
 export function readyPose({ bones: b }: Athlete) {
-  b.hips.position.y = 0.817
+  b.hips.position.y = 0.80013
   b.spine.rotation.x = 0.28
   b.chest.rotation.x = 0.12
   b.head.rotation.x = -0.32
@@ -79,8 +82,14 @@ export function createModule(ctx: StudioContext): CharacterModule {
   return {
     athletes,
     frame(state) {
-      athletes[0].root.position.copy(state.players[0].position)
-      athletes[1].root.position.copy(state.players[1].position)
+      for (const side of [0, 1] as const) {
+        const { root, bones } = athletes[side]
+        root.position.copy(state.players[side].position)
+        if (!root.follow) {
+          const source = ctx.scene.getObjectByName('studio.animation.' + side)
+          if (source) root.follow = retarget(source, bones)
+        }
+      }
     },
     dispose() {
       for (const athlete of athletes) athlete.dispose()

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { Box3, Scene, Vector3 } from 'three'
+import { Bone, Group, Box3, Scene, Vector3 } from 'three'
 import type { Snapshot, StudioContext } from '../../src/contracts'
 import {
   createAthlete,
@@ -56,7 +56,7 @@ describe('athlete kit', () => {
       readyPose(athlete)
       const box = bounds(athlete)
       console.info(level, { tris, blended, sole: box.min.y, crown: box.max.y })
-      expect(Math.abs(box.min.y)).toBeLessThan(0.04)
+      expect(Math.abs(box.min.y)).toBeLessThan(0.0001)
       expect(box.max.y).toBeLessThan(1.75)
       athlete.dispose()
     })
@@ -86,4 +86,50 @@ describe('athlete kit', () => {
     expect(scene.children).toHaveLength(0)
     expect(disposed).toBe(24)
   })
+})
+
+it('samples world-space IK after the character frame and keeps cloth tags', () => {
+  const scene = new Scene()
+  const characters = createModule({ scene } as StudioContext)
+  const player = characters.athletes[0]
+  const source = new Group()
+  source.name = 'studio.animation.0'
+  scene.add(source)
+  const names = ['Hips', 'Spine', 'Chest', 'Neck', 'Head']
+  for (const prefix of ['Left', 'Right'])
+    for (const suffix of [
+      'UpperArm',
+      'Forearm',
+      'Hand',
+      'Thigh',
+      'Shin',
+      'Foot',
+    ])
+      names.push(prefix + suffix)
+  for (const name of names) {
+    const b = new Bone()
+    b.name = name
+    source.add(b)
+  }
+  const state = {
+    players: [
+      { position: { x: 0.3, y: 0, z: 2 } },
+      { position: { x: 0, y: 0, z: -2 } },
+    ],
+  } as Snapshot
+  characters.frame!(state, 0, 0)
+  const ref = source.getObjectByName('RightHand')!
+  source.rotation.y = 0.67
+  source.position.set(0.3, 0, 2)
+  ref.position.set(0.32, 1.12, -0.47)
+  source.updateMatrixWorld(true)
+  scene.updateMatrixWorld(true)
+  expect(
+    player.bones.rightHand
+      .getWorldPosition(new Vector3())
+      .distanceTo(ref.getWorldPosition(new Vector3())),
+  ).toBeLessThan(1e-6)
+  expect(player.meshes.jersey.userData.cloth).toBe('jersey')
+  expect(player.meshes.shorts.userData.cloth).toBe('shorts')
+  characters.dispose!()
 })

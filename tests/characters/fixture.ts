@@ -12,7 +12,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { createModule } from '../../src/characters'
-import type { Snapshot } from '../../src/contracts'
+import type { Snapshot, StudioModule, CreateModule } from '../../src/contracts'
 
 const query = new URLSearchParams(location.search)
 const canvas = document.querySelector('canvas')!
@@ -22,19 +22,36 @@ const camera = new PerspectiveCamera(27, 1, 0.01, 25)
 const renderer = new WebGLRenderer({ canvas, antialias: true })
 renderer.toneMapping = ACESFilmicToneMapping
 renderer.shadowMap.enabled = true
-const module = createModule({
+const context = {
   scene,
   renderer,
   camera,
   canvas,
   root: document.body,
-})
+}
+const module = createModule(context)
 const players = [0, 1].map((i) => ({
   position: { x: 0, y: 0, z: i === 0 ? 1.95 : -1.95 },
-  paddle: { x: 0, y: 0, z: 0 },
-  rotation: { x: 0, y: 0, z: 0, w: 1 },
+  paddle: { x: i === 0 ? 0.35 : -0.35, y: 1.18, z: i === 0 ? 1.48 : -1.48 },
+  rotation: { x: 0, y: 1 - i, z: 0, w: i },
 }))
-module.frame!({ players } as Snapshot, 0, 0)
+const state = {
+  players,
+  tick: 0,
+  ball: { position: { x: 0, y: 1, z: 0 } },
+} as Snapshot
+const plugins = import.meta.glob<{ createModule: CreateModule }>(
+  ['../../src/animation/index.ts', '../../src/cloth/index.ts'],
+  { eager: true },
+)
+const modules: StudioModule[] = [module]
+if (query.has('rig')) {
+  for (const plugin of Object.values(plugins))
+    modules.push(plugin.createModule(context))
+}
+for (const mod of modules) mod.frame?.(state, 1 / 60, 0)
+scene.updateMatrixWorld(true)
+canvas.dataset.rig = String(!!module.athletes[0].root.follow)
 const key = new DirectionalLight(0xfff4ea, 2.35)
 key.position.set(2, 4, 3)
 key.castShadow = true
@@ -56,14 +73,14 @@ const face = query.has('face')
 const match = query.has('match')
 const angle =
   (Number(query.get('angle') ?? 0) * Math.PI) / 180 + (side === 0 ? Math.PI : 0)
-const radius = face ? 0.84 : 3.82
+const radius = face ? 0.84 : 4.1
 if (match) {
   camera.position.set(0.55, 3.1, 6.8)
   controls.target.set(0, 1, 0)
 } else {
   module.athletes[1 - side].root.visible = false
   if (face) athlete.bones.head.getWorldPosition(controls.target).y += 0.065
-  else controls.target.copy(athlete.root.position).y = 0.84
+  else controls.target.copy(athlete.root.position).y = 0.87
   camera.position.copy(controls.target)
   camera.position.x += radius * Math.sin(angle)
   camera.position.z += radius * Math.cos(angle)
