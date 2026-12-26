@@ -59,3 +59,15 @@ fixture's 75 ms buffer, and did not trigger a serve.
 An isolated 384 × 216 rerun delivered release in 33 ms and confirmed four
 shoe sources and a complete scored serve. Next cover the two-foot landing
 omitted by the alternating support estimator.
+
+## 5 · Two-foot landing
+
+The native split trace also contained 11 returns from flight to double
+support. These were inaudible. Add one quieter centred plant on the first
+estimated grounded tick, avoiding alternating shoe sounds in the air.
+With 48 support changes and 11 landings, 59 of 59 matched their simulation
+tick. The combined build and 28 tests passed. Chromium Space + D emitted
+five shoe sources around a scored point. The public ABI cannot confirm a
+cancelled takeoff at a court boundary, so this is a prediction. Next check
+the estimator against changes to the composite engine and keep a repeatable
+regression fixture for the support trace.

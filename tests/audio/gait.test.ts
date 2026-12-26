@@ -63,9 +63,21 @@ it('suppresses split-step shuffles on a slow receiver unless a swing intervenes'
     gait.split(0)
     if (swing) gait.stroke(0)
     for (let tick = 0; tick < 150; tick++) {
-      if (gait.observe(tick, { x: tick / 300, y: 0, z: 2 }, true)) return tick
+      const contact = gait.observe(tick, { x: tick / 300, y: 0, z: 2 }, true)
+      if (contact && !contact.plant) return tick
     }
   }
   expect(firstLanding(false)).toBe(111)
   expect(firstLanding(true)).toBe(75)
+})
+
+it('adds one centred low-load plant on estimated landing and none during flight', () => {
+  const gait = new Gait()
+  const contacts = []
+  for (let tick = 0; tick <= 80; tick++) {
+    if (tick === 8) gait.split(tick)
+    const event = gait.observe(tick, { x: 0, y: 0, z: -2 }, true)
+    if (event) contacts.push([tick, event.lateral, event.loaded, event.plant])
+  }
+  expect(contacts).toEqual([[35, 0, false, true]])
 })

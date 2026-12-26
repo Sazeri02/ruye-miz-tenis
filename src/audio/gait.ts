@@ -44,6 +44,7 @@ export class Gait {
       }
       this.cue = -Infinity
     }
+    const landed = tracking && this.tick < this.splitUntil - 9 && tick >= this.splitUntil - 9
     this.tick = tick
     this.x = p.x
     this.z = p.z
@@ -55,6 +56,9 @@ export class Gait {
       this.phase = 0
       this.crossing = false
       this.supportX = 0
+      // First grounded tick after the 16-tick split flight. The V1
+      // observer cannot see a boundary-cancelled takeoff or CPU stroke.
+      if (landed) return { speed: 1.5, lateral: 0, loaded: false, plant: true }
       return
     }
     if (!Number.isFinite(speed) || speed < 0.15 || speed > 10) {
@@ -73,6 +77,6 @@ export class Gait {
     if (this.phase < 1) return
     this.phase %= 1
     this.supportX *= -1
-    return { speed, lateral: this.supportX * 0.285, loaded: (braking && speed > 1.15) || this.crossing }
+    return { speed, lateral: this.supportX * 0.285, plant: false, loaded: (braking && speed > 1.15) || this.crossing }
   }
 }
