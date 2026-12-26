@@ -97,3 +97,18 @@ it('preserves grounded cadence when acceleration disproves a requested flight', 
   }
   expect(contacts(true)).toEqual(contacts(false))
 })
+
+it('does not alternate onto the opposite foot when both are about to settle', () => {
+  function trial(brake: boolean) {
+    const gait = new Gait()
+    let x = 0
+    const ticks = []
+    for (let i = 0; i <= 84; i++) {
+      x += (i < 73 || !brake ? 0.8 : Math.max(0, 0.8 - 0.09 * (i - 72))) / HZ
+      if (gait.observe(i, { x, y: 0, z: 2 }, true)) ticks.push(i)
+    }
+    return ticks
+  }
+  expect(trial(false)).toEqual([75])
+  expect(trial(true)).toEqual([])
+})
