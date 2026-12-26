@@ -18,7 +18,8 @@ BallState turn(BallState b) {
 }
 
 int total=0, low=0, wrong=0, world=0, travel=0;
-double peak=0;
+int direct=0, lowDirect=0, blocked=0;
+double distance=0, peak=0;
 void measure(const Snapshot& before, const Snapshot& after) {
     const auto hit=paddle::sweepFlight(before.ball,flight(before.ball,Dt),
                                       before.players[1],after.players[1]);
@@ -38,6 +39,35 @@ void measure(const Snapshot& before, const Snapshot& after) {
     wrong+=b->top*out.spin.x*v.z<0;
     world+=incoming.spin.x*out.spin.x<0;
     travel+=a->top*b->top<0;
+    const auto land=paddle::placement(hit);
+    check(land.first!=paddle::Landing::Unknown);
+    auto probe=after.ball;
+    bool verified=false;
+    for (int i=0;i<2*Hz;++i) {
+        const auto res=advance(probe);
+        check(!res.exhausted);
+        if (res.count) {
+            const auto& first=res.contacts[0];
+            check((first.kind==Impact::Table ? paddle::Landing::Table : paddle::Landing::Net)==land.first);
+            const auto err=norm(first.centre-land.centre);
+            distance=std::max(distance,err);
+            check(err<1e-8);
+            check(std::abs(land.seconds-((i+1)*Dt-hit.time+first.seconds))<1e-8);
+            verified=true;
+            break;
+        }
+        if (probe.position.y<tableY && probe.velocity.y<0) {
+            check(land.first==paddle::Landing::BelowTable);
+            verified=true;
+            break;
+        }
+    }
+    check(verified);
+    const bool far=land.first==paddle::Landing::Table && land.centre.z>0;
+    direct+=far;
+    blocked+=land.first==paddle::Landing::Net;
+    lowDirect+=far && hit.point.y<=netY+radius;
+
 }
 } // namespace
 
@@ -72,5 +102,6 @@ int main() {
     }
     std::printf("receptions %d low %d heading errors %d world X reversals %d travel reversals %d peak %.3g rad/s\n",
                 total,low,wrong,world,travel,peak);
+    std::printf("direct %d low direct %d net %d max location error %.3g m\n",direct,lowDirect,blocked,distance);
     check(total>0 && peak<1e-8);
 }

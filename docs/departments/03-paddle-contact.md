@@ -651,3 +651,8 @@ The private controller trials below used separate builds.
 
 Using only spin X and the sign of velocity Z misclassified 27 of 360 simulated returns. Project spin onto horizontal heading, transverse and vertical axes. 255 world X reversals and 78 sign changes in the travel frame. Peak error 1.42e-14 rad/s against vertical lift identity. Browser serve 177 led to point 702.
 Next, measure direct landing at the true contact phase.
+
+### Placement cycle 2 · Measure direct landing at the true contact phase
+
+A real strike did not imply clearance or a legal bounce. Continue from impact through the remaining tick and find the first surface. 187 direct, 104 net first, no low direct returns. Peak centre difference 6.61e-12 m against engine continuation. Browser serve 161 led to point 686.
+Next, sweep an elevation change about the actual face heading.
