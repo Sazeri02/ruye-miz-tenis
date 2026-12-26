@@ -1,0 +1,81 @@
+// Run from the project root with the integration toolchain installed.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 5178 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage({ viewport: { width: 1120, height: 720 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', event => { if (event.type() === 'error') errors.push(event.text()); });
+
+  async function inspect(query) {
+    await page.goto(server.resolvedUrls.local[0] + 'tests/materials/fixture.html?' + query);
+    await page.locator('output').filter({ hasText: 'draws' }).waitFor();
+    const metrics = await page.locator('canvas').evaluate(canvas => {
+      const gl = canvas.getContext('webgl2');
+      const { width, height } = canvas;
+      const data = new Uint8Array(4 * width * height);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      const rgb = (x, y) => {
+        const p = 4 * ((height - 1 - y) * width + x);
+        return Array.from(data.subarray(p, p + 3));
+      };
+      const view = new URLSearchParams(location.search).get('view');
+      if (view === 'replay') {
+        // Within the white ball, the dark printed pixels should follow its rotation.
+        let sum = 0, count = 0;
+        for (let y = 160; y < 280; y++) for (let x = 470; x < 720; x++) {
+          if (Math.max(...rgb(x, y)) < 105) { count++; sum += x; }
+        }
+        return { count, centre: sum / count };
+      }
+      if (view === 'court') {
+        return { floor: rgb(160, 365), table: rgb(385, 306), shadow: rgb(450, 390) };
+      }
+      const background = rgb(2, 2);
+      const centres = Array.from({ length: 10 }, (_, i) => rgb(114 + 218 * (i % 5), i < 5 ? 110 : 328));
+      const visible = centres.filter(c => c.some((n, i) => Math.abs(n - background[i]) > 3)).length;
+      return { visible, centres };
+    });
+    assert.deepEqual(errors, []);
+    if (process.env.CAPTURE) {
+      const name = query.replaceAll(/[^a-zA-Z0-9]/g, '-');
+      await page.locator('canvas').screenshot({ path: process.env.CAPTURE + name + '.png' });
+    }
+    const summary = await page.locator('output').innerText();
+    console.log(query, summary, JSON.stringify(metrics));
+    return { ...metrics, summary };
+  }
+
+  for (const quality of ['low', 'medium', 'high']) {
+    const result = await inspect('quality=' + quality);
+    assert.equal(result.visible, 10);
+    assert.ok(result.summary.includes('10 draws'));
+    assert.ok(result.summary.endsWith(quality === 'low' ? ' 1 textures' : ' 17 textures'));
+    if (quality === 'high') {
+      const prepared = await inspect('quality=high&prepare');
+      assert.deepEqual(prepared.centres, result.centres);
+    }
+  }
+  const initial = await inspect('view=replay');
+  const rotated = await inspect('view=replay&spin=0.75');
+  assert.ok(initial.count > 100 && rotated.count > 100);
+  assert.ok(rotated.centre > initial.centre + 80);
+  for (const palette of ['blue', 'graphite']) {
+    const { table, floor, shadow } = await inspect('view=court&palette=' + palette);
+    assert.ok(shadow[1] > floor[1] * 0.4 && shadow[1] < floor[1] * 0.95);
+    if (palette === 'blue') assert.ok(table[2] > floor[2] + 45);
+    else assert.ok(floor[1] > table[1] + 35);
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}
