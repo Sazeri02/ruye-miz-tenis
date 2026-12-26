@@ -5,13 +5,17 @@ import { Box3, SkinnedMesh, Vector3, type Mesh } from 'three'
  * vertices predominantly influenced by the target bone. Sparse or differently
  * constructed meshes fall back to the normal clearance in the fabric solver.
  */
-function sections(skin: SkinnedMesh, joint: number, scale: Vector3) {
+function sections(skin: SkinnedMesh, joints: number[], scale: Vector3) {
   const { position, skinIndex, skinWeight } = skin.geometry.attributes
-  const rows = new Map<number, { box: Box3, count: number }>()
+  const groups = new Map<number, Map<number, { box: Box3, count: number }>>()
+  for (const id of joints) groups.set(id, new Map())
   const p = new Vector3()
   for (let i = 0; i < position.count; i++) {
     for (let c = 0; c < 4; c++) {
-      if (skinIndex.getComponent(i,c) !== joint || skinWeight.getComponent(i,c) < 0.65) continue
+      if (skinWeight.getComponent(i,c) < 0.65) continue
+      // Skin weights sum to one, so at most one bone can dominate.
+      const rows = groups.get(skinIndex.getComponent(i,c))
+      if (!rows) break
       p.fromBufferAttribute(position, i).multiply(scale)
       const key = Math.round(p.y*10000)
       let row = rows.get(key)
@@ -21,13 +25,16 @@ function sections(skin: SkinnedMesh, joint: number, scale: Vector3) {
       break
     }
   }
-  return [...rows.values()].filter(r => r.count >= 8)
-    .map(({ box }) => ({
-      center: box.getCenter(new Vector3()),
-      radii: box.getSize(new Vector3()).multiplyScalar(0.5),
-    }))
-    .filter(r => Math.min(r.radii.x,r.radii.z) > 0.01)
-    .sort((a,b) => a.center.y - b.center.y)
+  return [...groups].map(([id, rows]) => ({
+    id,
+    rows: [...rows.values()].filter(r => r.count >= 8)
+      .map(({ box }) => ({
+        center: box.getCenter(new Vector3()),
+        radii: box.getSize(new Vector3()).multiplyScalar(0.5),
+      }))
+      .filter(r => Math.min(r.radii.x,r.radii.z) > 0.01)
+      .sort((a,b) => a.center.y - b.center.y),
+  }))
 }
 
 export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uint32Array,
@@ -40,10 +47,10 @@ export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uin
   const center = new Vector3(), radius = new Vector3(), normal = new Vector3()
   const seen = new Uint8Array(clearance.length)
   const groups = arm ? ['leftUpperArm', 'rightUpperArm'] : ['leftUpperLeg', 'rightUpperLeg']
-  for (const name of groups) {
-    const id = mesh.skeleton.bones.findIndex(b => b.name === name)
-    if (id < 0) continue
-    const rows = sections(skin, id, scale)
+  const joints = groups.map(name => mesh.skeleton.bones.findIndex(b => b.name === name))
+    .filter(id => id >= 0)
+  if (!joints.length) return
+  for (const { id, rows } of sections(skin, joints, scale)) {
     if (rows.length < 2) continue
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v], i = j*3

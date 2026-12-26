@@ -324,3 +324,15 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     motion and no reversals or collapses. The standalone checkout
     reported an untextured test garment. Build and 34 tests passed.
     Next, check oblique court views during dynamic resolution changes.
+
+## Binding cost
+
+26. A Chromium counter around the skin's index and weight attribute
+    reads found 114,880 reads at match-detail startup (81,696 compact).
+    Grouped left and right limb sections in one pass per garment and
+    stopped after the dominant influence. Startup counts fell to
+    30,784 and 21,992 respectively, with no further reads in 120
+    movement frames. A second-influence regression test exercises
+    the lookup. All 35 tests and the build passed. The three
+    textured Chromium views were byte-identical to 858eba1. Next,
+    share the section scan across garments during a single discovery.

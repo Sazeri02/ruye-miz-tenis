@@ -284,3 +284,42 @@ it.each([false, true])('supports hip blends without freezing the leg opening (bl
   if (blended) expect(blend).toBeLessThan(1e-6)
   studio.dispose!()
 })
+
+it('fits a dominant second influence without rescanning for each limb', () => {
+  const scene = new Scene()
+  const bones = ['hips','leftUpperArm','rightUpperArm'].map(name => {
+    const bone = new Bone()
+    bone.name = name
+    scene.add(bone)
+    return bone
+  })
+  const skeleton = new Skeleton(bones)
+  const part = (name: string, radius: number) => {
+    const g = new CylinderGeometry(radius, radius, 0.16, 16, 8, true)
+    const n = g.getAttribute('position').count
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(
+      Array.from({ length: n }, () => [0,2,0,0]).flat(), 4))
+    g.setAttribute('skinWeight', new Float32BufferAttribute(
+      Array.from({ length: n }, () => [0.2,0.8,0,0]).flat(), 4))
+    const mesh = new SkinnedMesh(g)
+    mesh.name = name
+    mesh.bind(skeleton)
+    scene.add(mesh)
+    return mesh
+  }
+  const skin = part('skin', 0.05)
+  const sleeve = part('sleeve', 0.052)
+  sleeve.userData.cloth = 'sleeve'
+  const ids = skin.geometry.getAttribute('skinIndex')
+  const get = ids.getComponent.bind(ids)
+  let reads = 0
+  ids.getComponent = (i,c) => {
+    reads++
+    return get(i,c)
+  }
+  const studio = createModule({ scene } as StudioContext)
+  studio.frame!({ tick: 0 } as Snapshot, 0, 0)
+  expect(reads).toBe(ids.count)
+  expect(sleeve.geometry.getAttribute('position').getZ(0)).toBeGreaterThan(0.053)
+  studio.dispose!()
+})
