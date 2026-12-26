@@ -7,6 +7,12 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const doc = host.ownerDocument;
   const clock = doc.defaultView!.performance;
   const timestamp = (e: Event) => eventTime(e.timeStamp, clock);
+  // Capture before hit testing or DOM writes so gesture work cannot
+  // expand the stationary service allowance.
+  function edge(e: Event) {
+    const received = clock.now();
+    return { time: eventTime(e.timeStamp, clock, received), received };
+  }
   const panel = doc.createElement('div');
   panel.setAttribute('role', 'group');
   panel.setAttribute('aria-label', 'Table tennis controls');
@@ -229,27 +235,27 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = labels[shot];
-    function stroke(e: Event, down: boolean) {
-      const time = timestamp(e);
-      if (Number.isFinite(time)) input.button('touch', shot, shot, down, time, clock.now());
+    function stroke({ time, received }: ReturnType<typeof edge>, down: boolean) {
+      if (Number.isFinite(time)) input.button('touch', shot, shot, down, time, received);
       else if (!down) input.cancel('touch');
     }
     button.onkeydown = e => {
+      const key = edge(e);
       // A focused HTML button synthesizes another click on every Enter repeat.
       if (e.key !== 'Enter' && e.key !== ' ') return;
       if (e.repeat) e.preventDefault();
       if (tap || e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
-      if (held || !input.accepts(timestamp(e))) return;
+      if (held || !input.accepts(key.time)) return;
       held = button;
       activationKey = e.key;
       button.classList.add('tt-touch-held');
-      stroke(e, true);
+      stroke(key, true);
     };
     button.onkeyup = e => {
       if (held !== button || activationKey !== e.key) return;
       e.preventDefault();
-      stroke(e, false);
+      stroke(edge(e), false);
       resetShot();
     };
     button.onblur = () => {
@@ -258,30 +264,35 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       resetShot();
     };
     button.onpointerdown = e => {
-      if (held || e.button !== 0 || !input.accepts(timestamp(e))) return;
+      const press = edge(e);
+      if (held || e.button !== 0 || !input.accepts(press.time)) return;
+      if (!tap) {
+        origin = { x: e.clientX, y: e.clientY };
+        radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
+      }
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
       held = button;
       button.classList.add('tt-touch-held');
       button.classList.toggle('tt-touch-placing', !tap);
-      sync();
-      origin = { x: e.clientX, y: e.clientY };
-      radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
-      stroke(e, true);
+      if (!tap) sync();
+      stroke(press, true);
     };
     button.onpointerup = e => {
       if (pressing !== e.pointerId) return;
+      const release = edge(e);
       position(e);
       if (aborting) return abort(e);
-      stroke(e, false);
+      stroke(release, false);
       resetShot();
     };
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
-      if (e.detail || held || !input.accepts(timestamp(e))) return;
-      stroke(e, true);
-      stroke(e, false);
+      const click = edge(e);
+      if (e.detail || held || !input.accepts(click.time)) return;
+      stroke(click, true);
+      stroke(click, false);
     };
     shots.append(button);
   }

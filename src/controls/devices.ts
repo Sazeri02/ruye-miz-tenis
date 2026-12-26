@@ -27,7 +27,8 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
   }
   function onKey(event: KeyboardEvent) {
     if (!enabled || !Object.hasOwn(keys, event.code)) return;
-    const time = eventTime(event.timeStamp, target.performance);
+    const received = target.performance.now();
+    const time = eventTime(event.timeStamp, target.performance, received);
     if (!input.accepts(time)) {
       if (!Number.isFinite(time) && event.type === 'keyup' && held.has(event.code)) cancel();
       return;
@@ -42,7 +43,7 @@ export function bindKeys(input: PlayerInput, target: Window, keys: Bindings = ke
     if (event.repeat) return;
     if (down) held.add(event.code);
     else held.delete(event.code);
-    input.button('keyboard', event.code, action, down, time, target.performance.now());
+    input.button('keyboard', event.code, action, down, time, received);
   }
   function cancel() {
     input.cancel('keyboard');

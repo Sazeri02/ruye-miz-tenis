@@ -112,8 +112,18 @@ with sync_playwright() as pw:
     assert last["aimX"] > 0.87 and last["aimZ"] > 0.87 and last["spin"] > 0.47
     page.goto(page.url + "?press&left")
     page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
-    page.get_by_role("button", name="Drive").tap()
+    drive = page.get_by_role("button", name="Drive")
+    drive.evaluate("""button => {
+      const width = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth')
+      window.aimReads = 0
+      Object.defineProperty(button, 'clientWidth', {get() {
+        window.aimReads++
+        return width.get.call(button)
+      }})
+    }""")
+    drive.tap()
     expect(out).to_have_text("1 strokes")
+    assert page.evaluate("aimReads") == 0, "tap-mode shots require no drag geometry"
     last = json.loads(out.get_attribute("data-last"))
     print("Left-handed single press", last)
     assert last["aimX"] < -0.8 and last["aimZ"] < -0.8
