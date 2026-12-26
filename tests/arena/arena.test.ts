@@ -1,6 +1,6 @@
 import { applyInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
-import { PerspectiveCamera, LOD, Line3 } from 'three'
+import { PerspectiveCamera, LOD, Line3, Frustum } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { MeshStandardMaterial, type DataTexture } from 'three'
@@ -778,6 +778,26 @@ describe('tournament venue', () => {
     expect(batch('led-ribbon').count).toBe(4)
   })
 
+  it('rejects banks of hidden seats before testing their individual spheres', () => {
+    const { root, arena } = mount()
+    const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)
+    broadside(camera)
+    const total = root.children.reduce((sum, mesh) => {
+      const m = mesh as InstancedMesh
+      return sum + (m.count >= 128 && !m.castShadow && m.name !== 'net-threads' ? m.count : 0)
+    }, 0)
+    const tests = vi.spyOn(Frustum.prototype, 'intersectsSphere')
+    try {
+      ;(root as LOD).update(camera)
+      const calls = tests.mock.calls.length
+      expect(calls).toBeLessThan(total * 0.75)
+      ;(root as LOD).update(camera)
+      expect(tests).toHaveBeenCalledTimes(calls)
+    } finally {
+      tests.mockRestore()
+      arena.dispose!()
+    }
+  })
   it('reuses compact draw buffers and repacks after a camera cut and animated frame', () => {
     const { root, arena, batch } = mount()
     const camera = new PerspectiveCamera(34, 16 / 9, 0.025, 75)

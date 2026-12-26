@@ -343,3 +343,9 @@ Checked 728 neck ring heights against their own jackets and every upper brow aga
 The compact point close-up had no moving spectators. Extended point, game and match applause to the gallery. Rotate the complete forearm about its own cuff using the spectator’s event timing. The joined hand needs no second matrix. Rally resumption or a backwards seek cancels a future event.
 
 Inspected #galleryClap against #gallery at the same camera, plus a live keyboard point at 640×360 and return to serve. The two synthetic gallery poses differed at 28,617 pixels. Tests require over 250 moving compact arms at the sample, sub-0.01 mm elbow drift, no writes in a repeated 24 Hz step, bit-exact rewind and replay. Typecheck, 32 tests and six graphite cuts passed. The gallery stayed at 22 calls and 22,665 triangles. Next, run full integrated validation and audit CPU work in the moving camera’s visible instance selection.
+
+## Arena visibility 01 · Cluster rejection
+
+The moving camera tested every instance in each large seating and audience batch. Bound consecutive groups of eight in their original order. If a group is outside the frustum, skip its inner loop. The existing exact sphere test handles all surviving instances, including mixed rows and corners.
+
+The first broadside update went from 8,334 individual sphere checks to 5,404 including whole groups. A static repeat adds none. Inspected compact entry and six graphite reference cuts, each matching the uncropped render within one channel level. Typecheck and 33 tests passed. For three browser runs of 18×200 moving updates, the median of each run’s middle batch means was 88.5 → 88 µs desktop and 56 → 53 µs compact. This is noisy and excludes rendering. The measurable win was fewer tests. Next, remove the 24 cm animation allowance from static parts.

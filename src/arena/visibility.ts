@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type Sphere,
   DynamicDrawUsage,
   Frustum,
   InstancedBufferAttribute,
@@ -32,17 +33,30 @@ function bank(source: InstancedMesh) {
     sphere.radius += signal.has(i) ? 1.1 : 0.24
     return sphere
   })
+  // Neighbours in the generation order usually sit together. A coarse
+  // sphere can reject an entire group without changing the draw order.
+  const stride = 8
+  const clusters: { sphere: Sphere; first: number; end: number }[] = []
+  for (let first = 0; first < bounds.length; first += stride) {
+    const sphere = bounds[first]!.clone()
+    const end = Math.min(first + stride, bounds.length)
+    for (let i = first + 1; i < end; i++) sphere.union(bounds[i]!)
+    clusters.push({ sphere, first, end })
+  }
   const indices = new Uint32Array(source.count)
   let version = -1
   function select(frustum: Frustum, moved: boolean) {
     let changed = false
     if (moved) {
       let n = 0
-      for (let i = 0; i < bounds.length; i++)
-        if (frustum.intersectsSphere(bounds[i]!)) {
-          if (indices[n] !== i) changed = true
-          indices[n++] = i
-        }
+      for (const { sphere, first, end } of clusters) {
+        if (!frustum.intersectsSphere(sphere)) continue
+        for (let i = first; i < end; i++)
+          if (frustum.intersectsSphere(bounds[i]!)) {
+            if (indices[n] !== i) changed = true
+            indices[n++] = i
+          }
+      }
       changed ||= n !== draw.count || version === -1
       draw.count = n
     }
