@@ -621,3 +621,16 @@ and median post-contact height from 0.831 to 0.860 m above the floor.
 The short grid rose from 1,378 to 1,400 of 1,440, with zero net touches.
 The 12-match clean low count remained 2,258/2,942. Next, check the
 long replies on higher, moderately charged short serves.
+
+### Integrated stroke cycle 5 — depth on the push
+
+At 0.64 charge on the short command, neutral and positive trims
+returned 84 and 82 of 96. The outgoing ball often went long from a
+higher contact. Reduce forward power progressively over the observed
+20–25 cm height range while retaining the steep-drop pickup.
+
+The same two groups now return 96 and 94 of 96. The unchanged native
+depth grid reports 1,426 short, 1,439 neutral and 1,440 deep returns
+per 1,440, all without tape. The engine's clean low and high counts
+are 2,412/3,130 and 1,218/1,441. Next, add lasting regression coverage
+for the rejected ticks and later strokes, then check the release.

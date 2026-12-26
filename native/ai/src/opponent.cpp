@@ -155,7 +155,10 @@ void Opponent::plan(const detail::Intercept& hit, float gap, float rivalX, bool 
         // couples blade pitch and brush direction through spin.
         shot = Stroke::push;
         const float low = std::clamp((1.33f - hit.ball.z) * 10.f, 0.f, 1.f);
-        output.power = .90f + .10f * low;
+        // A push near the apex travels further than a pickup. Ease
+        // off the forward drive as the observed height rises.
+        const float high = std::clamp((hit.ball.y - .20f) * 20.f, 0.f, 1.f);
+        output.power = .90f + .10f * low - .075f * high;
         output.spin = axis(-.24f + 1.6f * hit.rise - .55f * low);
     } else if (hit.speed >= 5.7f && hit.ball.y < .20f) {
         // Borrow pace from the drive. For a low, fast ball take speed
