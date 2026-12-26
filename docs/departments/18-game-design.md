@@ -352,3 +352,17 @@ engine a7753ba and AI 32eb579 passed 472 tests with one skipped. Its
 on single matches, all in the intended direction. Suppressed unrelated
 Vite dependency scans in the offline fixtures after shutdown warnings.
 Next, measure short service reception via live input and physical bounces.
+
+## Service review 1 · Reproduce the CPU vulnerability
+
+This build combines 0b0176b, engine a7753ba and AI 32eb579. A no-input
+probe over 512 odd seeds found no CPU serve inside 48 cm. The near-side
+player's controls told a different story. Added a WASM benchmark through
+PlayerInput, commandFor and the live design hook. With 16 even seeds,
+four holds, three lateral aims and three trims per depth, short aim
+produced only 28 legal CPU replies in 576 serves, neutral 417 and deep
+305. The CPU contacted all 576 short deliveries. None of 384 flat or
+topspin short deliveries came back. All 1,728 official results agreed
+with the adapter. Next, check controller parity and distinguish command
+depth from actual bounce position. The AI and physics departments own
+the response.
