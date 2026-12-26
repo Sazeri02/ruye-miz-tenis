@@ -542,3 +542,14 @@ very slow contacts. Added up to three safeguarded Newton steps for
 confirmed impacts closing below 1 mm/s. Peak error fell to 0.109 ns
 without extra events on either target. Serve 161 led to point 685.
 Next, check the cost of tilted grazing queries.
+
+### Return cycle 6 · Near-parallel rotation
+
+Eight exact grazing shots with the spin axis nominally parallel to a
+tilted face normal took 812 ms in a local native run. Tiny roundoff
+triggered the full rotational acceleration bound. Weighting it by
+the angular speed perpendicular to the support normal reduced the
+same run to 0.439 ms. A fixture now includes ±100 nm offsets. All
+24 cases passed on both targets, as did the sanitizer suite. Serve 161
+led to point 685. Next, check narrow gaps between the net and a moving
+blade during a short counter.

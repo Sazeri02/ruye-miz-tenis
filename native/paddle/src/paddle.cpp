@@ -148,16 +148,19 @@ struct Sweep {
     const Blade& blade;
     Basis axes;
     Vec offset, speed;
-    double accelerationBound, duration;
+    double accelerationBound, duration, rotationFactor;
     Arc arc;
     const GripShape* handle;
 
-    // A rotation around the supporting normal cannot accelerate its
-    // associated plane. In this case only projected flight curvature counts.
+    // The rotating support normal moves at |omega x n|, constant on
+    // the arc. Bound the projected acceleration at its initial direction
+    // plus the maximum change in direction and both rotation terms.
+    // A near-parallel axis still receives a tight bound after roundoff.
     double projectedBound(Vec n) const {
-        if (norm(cross(n,blade.omega))!=0) return accelerationBound;
         const double initial = 2*dot(n,arc.quadratic);
-        return std::max(std::abs(initial),std::abs(initial+6*duration*dot(n,arc.cubic)));
+        const double projected = std::max(std::abs(initial),
+            std::abs(initial+6*duration*dot(n,arc.cubic)));
+        return std::min(accelerationBound,projected+norm(cross(n,blade.omega))*rotationFactor);
     }
 
     Sample sample(double t) const {
@@ -395,7 +398,8 @@ Contact solve(const BallState& ball, const Blade& blade, double seconds, Arc arc
     const double distance = std::max(norm(offset),norm(offset+speed*seconds))+deviation;
     const double speedBound = norm(speed)+acceleration*seconds;
     const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
-                     acceleration+omega*(2*speedBound+omega*distance),seconds,arc,handle};
+                     acceleration+omega*(2*speedBound+omega*distance),seconds,
+                     acceleration*seconds+2*speedBound+omega*distance,arc,handle};
     if (!std::isfinite(path.accelerationBound)) return {};
     // No point on the blade can reach a sphere outside its expanded
     // normal slab. On a translating blade the slab entry time is exact.
