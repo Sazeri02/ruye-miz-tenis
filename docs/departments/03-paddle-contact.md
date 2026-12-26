@@ -803,3 +803,4 @@ Each round used a separate build of integrated main 956c56e with the support cal
 |Round|Observed|Change|Result|Keyboard serve to point ticks|Next check|
 |---|---|---|---|---|---|
 |P1|Four of eight original ticks exhausted the earlier support loop|Detect repeated gap reductions greater than one third|All eight completed. 360/3,528 neighboring trials still exceeded budget|193 to 714|Investigate late returns|
+|P2|Near-equilibrium contacts consumed 16 passes|Permit 0.20 mm only after three repeated contractions|360 to 10 unresolved trials|177 to 701|Inspect remaining gap ratios|

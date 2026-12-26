@@ -19,6 +19,10 @@ class Support {
     // Numerical contact envelope, not a measured deformation.
     static constexpr double tolerance = 1e-6;
     static constexpr double collapse = 5e-5;
+    // A fourth progressively closer blade return leaves little space
+    // for another resolved flight. Keep the extended envelope at or below
+    // one percent of the ball radius and local to the same witness.
+    static constexpr double persistent = 2e-4;
     bool opposed(const Contact& hit, double limit) const {
         if (!hit.hit || dot(normal_,hit.normal)>=0) return false;
         // A previous support plane extends beyond the net tape. Only
@@ -64,12 +68,13 @@ public:
         // Alternating impacts can converge to sustained contact. Require
         // two successive contractions of at least one third for the same actor and support normal.
         if (player!=previous_ || gap>=previousGap_*(2./3)) shrinking_=0;
-        else if (shrinking_<2) ++shrinking_;
+        else if (shrinking_<3) ++shrinking_;
         previous_=player;
         previousGap_=gap;
-        if (!opposed(hit,shrinking_>=2 ? collapse : tolerance)) return false;
+        const double limit=shrinking_>=3 ? persistent : shrinking_>=2 ? collapse : tolerance;
+        if (!opposed(hit,limit)) return false;
         pinned_=player;
-        envelope_=opposed(hit,tolerance) ? tolerance : collapse;
+        envelope_=opposed(hit,tolerance) ? tolerance : opposed(hit,collapse) ? collapse : limit;
         const auto project = [this](Vec3 v, double d) {
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};
         };
