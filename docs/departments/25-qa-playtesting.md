@@ -201,3 +201,9 @@ c3febc795 a7ac58c13 e66897916 eecfbfc6d b44e5512a c54233fb5 7791b04ee 4235b971a 
 ```
 
 Default suite passed 306 tests with the one opt-in view check skipped. Native, release, six mirrored serve paths and strict replay passed. Running the view check separately confirmed the near grip issue at tick 260. The revised 16:9 camera now projects the table over 31.50% width and Y 52.92–66.96%, consistent with the supplied broadside example. The smallest projected ball diameter during sampled over-table frames increased from 4.61 to 5.54 CSS pixels at 1280×720. Next, test history rollover during live scoring.
+
+## Cycle 8 · Replay rollover during live points
+
+The initial differential replay covered six seconds, shorter than the new eight-second instant replay. It could not detect stale reads or corruption of the current match when old frames were overwritten. Run `node tests/qa/history.mjs` after a release containing engine instant replay. The test instantiates two real WASM engines, issues identical input to both and seeks throughout just one of them. Every live packet is compared to the untouched instance.
+
+On the cycle 7 candidate, two runs each exercised 11,594 live ticks across two seeds, including 14 points and 118 events. The 1,920-tick history passed 8,762 exact seek comparisons and rejected 8,260 future or expired targets. No live differences appeared after scrubbing. Browser entry also passed pause and restart. At 960×540 the broadside view displayed both players head to shoes, the centred official, a blue table, charcoal floor, blue rail lighting and the lower-left score. This was an inspection of the game itself. Next, verify live player and scoreboard separation during lateral movement and check lower-frame-rate service.
