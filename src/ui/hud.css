@@ -334,3 +334,7 @@
   .tt-games-report { margin-bottom: .15em; }
   .tt-result-row { padding-block: .28em; }
 }
+/* At SD the round identifies a fixture more clearly than a clipped event name. */
+@media (max-width: 880px) {
+  .tt-circuit .tt-format { display: none; }
+}

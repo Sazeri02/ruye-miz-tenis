@@ -152,21 +152,18 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     label(kicker, view.number ? 'Circuit  /  Stop ' + view.number + ' of 3' : 'Tournament  /  Singles')
     const content = element('div', 'tt-guide')
     const buttons: HTMLButtonElement[] = []
-    const action = (text: string, play = false) => buttons.push(button(text, async () => {
+    const action = (text: string) => buttons.push(button(text, async () => {
       const ticket = ++request
       screen('Preparing tables', element('p', '', 'Recording completed matches on this device.'), [
         button('Cancel', back),
       ])
       try {
-        if (play) {
-          await season.play()
-          if (request !== ticket) return
+        const started = await season.advance()
+        if (request !== ticket) return
+        if (started) {
           paused = false
           close()
-        } else {
-          await season.advance()
-          if (request === ticket) tournament()
-        }
+        } else tournament()
       } catch {
         if (request === ticket) tournament('The next fixture could not be prepared. Try again.')
       }
@@ -174,20 +171,21 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
     if (view.issue) content.append(element('p', '', view.issue))
     else if (!view.step) {
-      content.append(element('p', '', 'Eight players. Three events. Win three games to take the match. Results save on this device.'))
+      content.append(element('p', '', 'Eight players. Three events. Win three games to take the match. Results save on this device.'),
+        element('p', '', 'Starting replaces the current match.'))
       action('Start circuit')
     } else if (view.step.kind === 'play') {
       const { match, opponent } = view.step.appearance
       content.append(element('strong', '', match.round + ' · Table ' + match.table),
         element('p', '', 'You vs ' + opponent.name),
         element('p', '', 'Starting this fixture replaces the current match.'))
-      action('Play fixture', true)
+      action('Resume circuit')
     } else if (view.step.kind === 'otherTables') {
-      content.append(element('p', '', view.results + ' matches complete. Finish the other tables to see the next fixture.'))
-      action('Finish other tables')
+      content.append(element('p', '', view.results + ' of 7 matches complete. Resolve other tables and play your next fixture if you advance.'))
+      action('Continue draw')
     } else {
       content.append(element('strong', '', view.step.champion.name + ' wins the event'),
-        element('p', '', view.complete ? 'Circuit complete.' : 'Continue to your next event.'))
+        element('p', '', view.complete ? 'Circuit complete.' : 'Play the opening match of your next event.'))
       if (!view.complete) action('Next event')
     }
     if (failure && !view.issue) content.append(element('p', '', failure))

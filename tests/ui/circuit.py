@@ -26,14 +26,18 @@ with sync_playwright() as api:
     open_draw()
     snap('intro')
     click('Start circuit')
-    page.get_by_role('button', name='Play fixture').wait_for()
-    snap('preview')
-    print('Fixture', page.locator('dialog').inner_text())
-    click('Play fixture')
     page.wait_for_selector('canvas[data-paused=false]')
     assert page.locator('.tt-name').first.text_content() == 'You'
     names = page.locator('.tt-name').all_text_contents()
     print('Active', names)
     snap('playing')
+    assert page.locator('.tt-event bdi').evaluate('el => el.scrollWidth <= el.clientWidth')
+    page.reload()
+    open_draw()
+    snap('preview')
+    assert names[1] in page.locator('dialog').inner_text()
+    click('Resume circuit')
+    page.wait_for_selector('canvas[data-paused=false]')
+    assert page.locator('.tt-name').all_text_contents() == names
     assert not errors, errors
     browser.close()

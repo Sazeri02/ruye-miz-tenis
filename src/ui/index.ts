@@ -43,7 +43,10 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
     labels.splice(0, 2, ...match.names)
     board.rename()
     score.bestOf = match.bestOf
-    label(eventTitle, match.eventTitle)
+    eventBug.title = match.eventTitle
+    eventBug.setAttribute('aria-label', match.eventTitle + ', best of ' + match.bestOf)
+    eventBug.classList.add('tt-circuit')
+    label(eventTitle, match.round)
     label(format, 'Best of ' + match.bestOf)
     format.hidden = false
   })
