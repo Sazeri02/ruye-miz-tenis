@@ -222,3 +222,16 @@ replay correctly ignored all mismatched event timestamps. On a consistent
 clock it reported ten measured topspin feeds and ten targets. All 58 tests
 and build passed. Next, test whether realistic openings support useful advice
 without drawing conclusions from one or two samples.
+
+## Receive analysis 4 · Require repeated faults before giving spin advice
+
+Generic fault feedback ignored repeated spin patterns. Issue a targeted cue
+only if the block failed, faults dominate the error breakdown and one clear
+spin family has at least four measured attempts, at least three faults, at
+least 50% faults and a strict majority of all stroke faults. Whiffs, ties and
+sparse samples suppress it. A Chromium WASM ten-fault block returned the
+topspin cue. With seven serve durations, normal loop landings totalled 32/420
+and reduced spin 104/420. Each of the seven setups improved. This supports an
+optional cue on these feeds rather than a physics change. Run
+`node tests/design/strokes.mjs --vary-serve` after integration. 60 tests and
+build passed. Next, audit whether mixed axes and same-tick events leak advice.

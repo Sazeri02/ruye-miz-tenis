@@ -11,7 +11,7 @@ try {
   const game = await init()
   const observer = createModule({ root: {} })
 
-  function trial(shot, holdMs, offset, aim, trim) {
+  function trial(shot, holdMs, offset, aim, trim, serveHold = 0) {
     const keyboard = new PlayerInput()
     const idle = commandFor(keyboard.sample(0), { phase: 'ready', server: 0 })
     function release(action, held) {
@@ -20,7 +20,7 @@ try {
       const phase = action === 'serve' ? 'ready' : 'rally'
       return commandFor(keyboard.sample(held), { phase, server: 0 })
     }
-    const serve = release('serve', 0)
+    const serve = release('serve', serveHold)
     if (aim) keyboard.button('keyboard', aim, aim, true, 0)
     if (trim) keyboard.button('keyboard', 'KeyQ', 'backspin', true, 0)
     const strike = release(shot, holdMs)
@@ -60,6 +60,25 @@ try {
     }
   }
   console.table(rows)
+  if (process.argv.includes('--vary-serve')) {
+    const varied = []
+    for (const serveHold of [0, 60, 120, 180, 240, 300, 360]) {
+      const row = { serveHold, full: 0, reduced: 0, pending: 0 }
+      for (const trim of [false, true]) {
+        for (const held of [60, 240]) {
+          for (const aim of [null, 'aimLeft', 'aimRight']) {
+            for (let offset = 82; offset <= 127; offset += 5) {
+              const { outcome } = trial('loop', held, offset, aim, trim, serveHold)
+              if (outcome === 'pending') row.pending++
+              if (outcome === 'target' || outcome === 'outside') row[trim ? 'reduced' : 'full']++
+            }
+          }
+        }
+      }
+      varied.push(row)
+    }
+    console.table(varied)
+  }
   observer.dispose()
 } finally {
   await server.close()

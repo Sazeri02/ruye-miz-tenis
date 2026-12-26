@@ -94,8 +94,8 @@ test('reports contact, placement and measured sample count separately after a co
   }
   const splits = api.read().practice!.receiveSplits!
   expect(splits).toEqual([
-    { family: 'topspin', attempts: 5, landed: 5, targets: 3 },
-    { family: 'backspin', attempts: 4, landed: 2, targets: 0 },
+    { family: 'topspin', attempts: 5, faults: 0, landed: 5, targets: 3 },
+    { family: 'backspin', attempts: 4, faults: 0, landed: 2, targets: 0 },
   ])
   splits[0].targets = 500
   expect(api.read().practice!.receiveSplits![0].targets).toBe(3)
@@ -108,5 +108,30 @@ test('spin bands compare rotation with speed, retaining slanted axes as mixed', 
   ] as const) {
     const reading = measureReceive(event, state({ x: 0, y: 3, z: 4 }, { x, y, z: 5 }))!
     expect(spinFamily(reading)).toBe(expected)
+  }
+})
+
+test('a receive cue needs repeated stroke faults from a single measured group', () => {
+  const { api, emit } = practice()
+  for (let i = 0; i < 10; i++) {
+    emit('paddle', 1, -1.6)
+    emit('table', 1, 0.6, i < 6 ? 110 : -100)
+    emit('paddle', 0, 1.5)
+    emit('table', 0, i < 5 ? 0.4 : -1)
+  }
+  expect(api.read().review?.cue).toContain('topspin')
+})
+
+test('no spin diagnosis on whiffs, sparse data, or a tied split', () => {
+  for (const scenario of ['miss', 'sparse', 'tie']) {
+    const { api, emit } = practice()
+    for (let i = 0; i < 10; i++) {
+      emit('paddle', 1, -1.6)
+      const top = scenario === 'sparse' && i >= 3 ? undefined : i < 5 ? 110 : -100
+      emit('table', 1, 0.6, top)
+      if (scenario !== 'miss') emit('paddle', 0, 1.5)
+      emit('point', 1, 1.8)
+    }
+    expect(api.read().review?.cue).not.toMatch(/spin/)
   }
 })

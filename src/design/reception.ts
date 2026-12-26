@@ -34,6 +34,7 @@ export type SpinFamily = 'light' | 'topspin' | 'backspin' | 'sidespin' | 'mixed'
 export interface ReceiveSplit {
   family: SpinFamily
   attempts: number
+  faults: number
   landed: number
   targets: number
 }
@@ -52,8 +53,9 @@ export function createReceiveSummary() {
   const splits = new Map<SpinFamily, ReceiveSplit>()
   function record(reading: ReceiveReading, result: 'miss' | 'fault' | 'target' | 'outside') {
     const family = spinFamily(reading)
-    const entry = splits.get(family) ?? { family, attempts: 0, landed: 0, targets: 0 }
+    const entry = splits.get(family) ?? { family, attempts: 0, faults: 0, landed: 0, targets: 0 }
     entry.attempts++
+    if (result === 'fault') entry.faults++
     if (result === 'target' || result === 'outside') entry.landed++
     if (result === 'target') entry.targets++
     splits.set(family, entry)
@@ -62,4 +64,18 @@ export function createReceiveSummary() {
     return Array.from(splits.values(), entry => ({ ...entry }))
   }
   return { record, read }
+}
+
+/** A whiff does not show how the player handled the spin at contact. */
+export function receiveCue(splits: ReceiveSplit[] | null, faults: number): string | null {
+  const group = splits?.find(row =>
+    row.attempts >= 4 && row.faults >= 3 &&
+    row.faults * 2 >= row.attempts && row.faults * 2 > faults
+  )
+  switch (group?.family) {
+    case 'topspin': return 'Against topspin, try a compact return with less added spin.'
+    case 'backspin': return 'Against backspin, lift through contact before adding pace.'
+    case 'sidespin': return 'Against sidespin, leave more room inside the sidelines.'
+    default: return null
+  }
 }
