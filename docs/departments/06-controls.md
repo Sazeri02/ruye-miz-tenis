@@ -1,0 +1,93 @@
+# Player controls
+
+The app calls `createModule(ctx)` from `src/controls` once, then `input(command, snapshot)` before each 240 Hz step and `dispose()` on teardown. The v1 command is for player 0. Positive X points to the right, forward movement and deep placement use negative Z. The spin field is signed from backspin to topspin. Native code decides contact, timing tolerance and outcome.
+
+| Intent | Keyboard | Standard gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD | left stick | drag Move |
+| Place | arrows | right stick or d-pad | drag a shot or tap Place in press mode |
+| Drive / Loop / Push | J / K / L | south / west / east | labelled keys |
+| Block / Smash / Serve | U / I / Space | LB / north / RB | labelled keys |
+| Spin trim | Q / E | LT / RT | Back, Base, Top |
+| Precision | left Shift | left stick click | small drag |
+| Cancel backswing | R | right stick click | slide inward until Cancel, then lift |
+
+Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms for a rally or 250 ms to initiate a toss and is superseded by a newer release. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
+
+Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
+Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
+Digital placement is retained for 32 ms after key or d-pad release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
+
+## Verification
+
+Use `npm ci`, `npm test`, `npm run build`. With `npm run dev`, visit `/tests/controls/fixture.html` or run `python tests/controls/browser.py` with Python Playwright and system Chromium. The fixture displays the module command and counts single-step edges. The initial app entry at 103eb86 only prints toolchain versions. No integrated game or physical controller was available.
+
+### Iteration 1
+
+Baseline lacked player input. Added the three device paths, explicit shot profiles and the v1 command adapter. Seven Vitest cases passed, including a 2 ms strike sampled at 240 Hz, cancellation, timing, service and pad reconnection. Strict build passed. Chromium at 320 by 568 passed keyboard placement, text entry exclusion, touch push, service and width checks. Next investigate lost or misdirected placement in touch accessibility mode and inspect multi-pointer gestures.
+
+### Iteration 2
+
+At e0f591b a 320 by 568 Chromium viewport constrained a Smash drag to the lower right to (0.591, 0.529). Single-press touch could only hit centre, and had no separate spin trim. Projected circular aim onto the table rectangle, scaled thumb travel near edges, added Back/Base/Top and provided a persistent Place pad in press mode. A two-finger Chromium gesture now reached (0.88, 0.88) with +0.48 spin. Left-handed press mode reached (-0.88, -0.866) at power 0.51. Eight Vitest cases and the build passed. Both fingers lifted together produced zero movement on the strike step. Next inspect whether movement and buttons survive rapid transitions in a single device sample.
+
+### Iteration 3
+
+At b78e5c2 four failing regressions showed lost d-pad placement on same-poll press and release, a lost Loop when slot 0 reconnected, and phantom spin from a remapped trigger. Resolve modifiers before shots, stay with the current controller and reserve remapped triggers. Support swapped stick axes and inverted Y via `axes`. Releasing both touch fingers ends movement, as intended. Fourteen Vitest cases passed, including exactly 200 strokes over 1,000 noisy samples. Build and Chromium fixture passed. A simulated navigator gamepad produced (0.88, -0.88) aim on simultaneous Loop and d-pad. Next inspect stale strokes across focus and phase boundaries.
+
+### Iteration 4
+
+At c8aaa76, transferring focus into text entry during a backswing and cycling through ready during another produced two unintended shots. The invalid Loop leaked 0.82 spin during ready. Cancel keyboard input on interactive focus, reject invalid preparations and suspend devices outside playable phases. Chromium now recorded zero unintended shots across both transitions and a point break, zero invalid Loop power and spin, and restored the touch panel on return. Fifteen Vitest cases, build and browser suite passed. Next measure delivery of short releases and expiry under irregular frame pacing.
+
+### Iteration 5
+
+At 9465ad3 a synthetic 180 ms controller hold sampled irregularly registered 0.72 power instead of 0.64, and a 170 ms old release fired. Use hardware sample timestamps if newer than the last poll and no later than the current one. Preserve the newest strike across sources. `metrics()` returns delivered, expired and superseded counts plus last and maximum delivered event age. The measure ends at input sampling. Controller timestamps indicate latest reading, so the exact physical button time can be earlier.
+
+Both regressions now pass. All 3,000 synthetic 2 ms keyboard taps delivered once on the first available step at simulated 30, 60, 90, 120, 144 and 240 Hz. Twenty Vitest cases, frontend build and Chromium suite passed. Next inspect the real application loop when integrated and verify command semantics against the engine.
+
+### Iteration 6
+
+A private composite of public branches exposed 60 movement ticks and one serve from a simulated pad while the UI menu was open at 9ca3274. Suspend input on dialog focus, clear device preparation and reconnect on exit. The same browser path now records zero movement or service from menu navigation. Twenty tests, build and fixture passed.
+
+Cross-branch check with architecture f2385f6, engine 7359e64, ball c132d71, paddle 8ab9d6e, biomechanics 4038959, opponent 3bd7d2a, match fe59ce4 and UI 592f919. Emscripten 4.0.10 release passed. Run `npm run preview -- --host 127.0.0.1 --port 4199` on a compatible release, then `python tests/controls/entry.py`. The observer forwards original arguments to the real Wasm step and reads its output. In Chromium, D moved the player from X 0 to +0.557 m. Aimed backspin service produced one edge and entered rally. An earlier run missed service, two instrumented repeats passed with 33.9 and 31.8 ms event-to-step ages. Next stress delayed frames and distinguish slow service initiation from time-sensitive rally input.
+
+### Iteration 7
+
+The integration test with `DROP_FRAMES=1` reproduced missing service at 111.4 ms after Space release. Keep the 75 ms rally limit, and give pre-toss initiation a separate 250 ms limit via `serveBufferMs`. Focus loss, phase invalidation and supersession still cancel. With UI b8c4ac7 in the same composite, delayed and normal entry runs each produced exactly one backspin serve in Wasm at ages 103.5 ms and 42.4 ms respectively. Twenty-seven Vitest cases passed, including deadline boundaries and rejection of the equivalent delayed rally strike. Build and Chromium fixture passed. Next profile the steady 240 Hz polling path and test event timing under repeated unchanged inputs.
+
+### Iteration 8
+
+At ea9db28 changing a sampled movement vector altered the next tick. Cache unchanged axes internally and return isolated snapshots, including at release. Repeat `python tests/controls/poll.py` against Vite. Across two Chromium runs, median idle computation dropped from 0.447–0.583 to 0.230–0.270 microseconds per synthetic poll. Movement timings overlapped and checksums matched. This excludes OS and display latency.
+
+28 unit tests, build and fixture passed. Updated isolated overlay to architecture cd4afab and engine cb1ad35. 34 tests, release and browser passed with the new paused loop. Space reached serve at tick 132, paddle at 227, CPU return at 438 and CPU point at 661 with no human return. A separate 90-service test found all 45 deep/short pairs produced identical events. The engine consumes aimX but currently ignores aimZ. Next quantify depth control and coordinate any engine-side changes with architecture.
+
+### Iteration 9
+
+With engine 5343ce6 and UI 5a2ee3a, the same signed aimZ inputs still left serve depth unchanged. Added bounded manual effort adjustment alongside aimZ. Neutral aim preserves existing behavior and depthPower 0 opts out. No changes to contact, ball trajectory, authority or timing. Run `node tests/controls/depth.mjs` after an integrated release. Across three lateral aims, three spin settings and five hold lengths, deep placement moved the far-side bounce farther from the net in 45 of 45 paired serves, previously zero. Median separation 0.0473 m. These measurements use seed 0 and the starting stance. Review this coefficient again if native aimZ handling changes.
+
+29 controls tests, 35 isolated composite tests, both builds, Chromium fixture and integrated movement, pause and serve checks passed. Next assess one-handed aiming and cancellation when keys change near release.
+
+### Iteration 10
+
+Lifting the two diagonal aim buttons 10 and 4 ms before Drive at 0dfea3a produced centre placement. Remember the released chord for one stroke with configurable hold time. Preserve live movement, allow immediate reversal and add an explicit cancel action. Verified (-0.88, 0.88) at the same timing, one-handed aim at 755 ms with 1,000 ms configured, strict mode and a cancelled Push in Chromium. 33 controls and 39 composite tests passed, both builds passed, 45/45 depth pairs still ordered, integrated Chromium paused and resumed before one legal service command. Next examine touch cancellation and interference with the HUD in landscape.
+
+### Iteration 11
+
+On the assembled 3D court at a4facae the shot panel covered the right side of the table and the red athlete. Moved the spin row to the movement side in landscape, narrowed the shot grid and respected horizontal safe areas. Inspected Chromium at 568×320, 640×360 and 390×844. In the two landscape views the first shot column now starts at X 446 and 504 respectively, previously 304 and 376. Table and players were visible at ready. The 24 layout checks in `python tests/controls/layout.py` passed including left-handed and single-press modes, minimum 44 px targets and a clear centre 40% strip in landscape. 33 tests and build passed. A concurrent browser smoke missed a Push during software rendering, the isolated rerun passed. Next improve spin legibility and cues without expanding touch bounds.
+
+Local review overlay used architecture 09a1d75, UI 21611aa, engine 5343ce6 and the current animation, render, lighting, arena, character, material, cloth and broadcast modules. No screenshots or third-party assets are included here.
+
+### Iteration 12
+
+At 29147e0 the spin and shot rows were distinguished mainly by position and a dark fill. Added directional vector symbols, grouped accessibility labels, a bright selected state and focus outlines. Inspected the real 568×320 and 390×844 WebGL views. Spin direction and the selected base setting were visible above the pad or shot group without expanding it. 33 tests, build, 24 layout checks and isolated Chromium passed including exactly one selected spin before and after tapping Topspin. Running two browser jobs together again missed a timing-sensitive release. Next verify active drag feedback and cancellation with isolated browser tests.
+
+### Iteration 13
+
+The previous movement text obscured small deflections. Show cardinal ticks and replace the idle label with a high-contrast thumb marker while held. In the 568×320 assembled WebGL view, an upper-right deflection showed the marker at that heading and the blue player displaced from ready. The browser fixture confirmed negative X below -0.5 for left thumb input, restored the label on release, and preserved a simultaneous shot. All 24 layouts, 33 tests and build passed. Next expose placement on the held shot surface.
+
+### Iteration 14
+
+A held button previously indicated only selection. It now displays a marker for the player's drag inside the button. This indicates raw finger intent, independent of the ball. Verified upper-right Serve drag on the real 568×320 court and lower-right two-finger Smash in the fixture. Both marker coordinates exceeded 80% on the lower-right drag and the marker disappeared on release. All 33 tests, build, 24 layouts and browser checks passed. Next verify touch abort and recovery.
+
+### Iteration 15
+
+A committed thumb could not deliberately abort a backswing. In release mode slide inward beyond 2.5 times aim travel until Cancel appears and lift, or slide back to resume aiming. Inspected the red Cancel state on the 568×320 WebGL court. Chromium confirmed no extra strike on abort, then exactly one subsequent two-finger Smash. 33 tests, build, 24 layouts and browser checks passed. Next verify the integrated main build after review, including touch placement and native depth behavior.

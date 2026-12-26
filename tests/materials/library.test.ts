@@ -1,0 +1,339 @@
+import { describe, expect, it, vi } from 'vitest';
+import { DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, RGFormat, Scene, SRGBColorSpace } from 'three';
+import type { StudioContext } from '../../src/contracts';
+import { createMaterialLibrary, createModule, materialsFor, surfaces } from '../../src/materials';
+
+describe('surface library', () => {
+  it.each(['low', 'medium', 'high'] as const)('builds all %s recipes within the texture budget', quality => {
+    const library = createMaterialLibrary({ quality });
+    const maps = new Set<DataTexture>();
+    for (const surface of surfaces) {
+      const material = library.get(surface);
+      expect(material.metalness).toBe(0);
+      expect(material.roughness).toBeGreaterThan(0);
+      expect(material.roughness).toBeLessThanOrEqual(1);
+      expect(material.transparent).toBe(surface === 'sweat');
+      if (material.map) expect(material.map.colorSpace).toBe(SRGBColorSpace);
+      if (material.roughnessMap) {
+        expect(material.roughnessMap.colorSpace).toBe(NoColorSpace);
+        expect(material.roughnessMap.format).toBe(RGFormat);
+      }
+      if (material.bumpMap) {
+        expect(quality).toBe('high');
+        expect(material.bumpMap).toBe(material.roughnessMap);
+      }
+      for (const map of [material.map, material.roughnessMap]) {
+        if (!map) continue;
+        expect(map.wrapS).toBe(RepeatWrapping);
+        expect(map.generateMipmaps).toBe(true);
+        maps.add(map as DataTexture);
+      }
+    }
+    const bytes = [...maps].reduce((n, map) => n + map.image.data.byteLength, 0);
+    expect(bytes).toBe({ low: 32768, medium: 499712, high: 1998848 }[quality]);
+    expect(library.get('hair') instanceof MeshPhysicalMaterial).toBe(quality === 'high');
+    library.dispose();
+  });
+
+  it('shares maps across colour variants and releases them once', () => {
+    const lib = createMaterialLibrary();
+    const red = lib.get('rubber');
+    const black = lib.get('rubber', '#191a1d');
+    expect(lib.get('rubber', 0x191a1d)).toBe(black);
+    expect(black).not.toBe(red);
+    expect(black.map).toBe(red.map);
+    const release = vi.spyOn(red.map!, 'dispose');
+    const dispose = vi.spyOn(black, 'dispose');
+    lib.dispose();
+    lib.dispose();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(() => lib.get('wood')).toThrow(/disposed/);
+  });
+
+  it('bakes deterministic grain regardless of the order of requests', () => {
+    function sample(seed: number, warm: boolean) {
+      const library = createMaterialLibrary({ seed });
+      if (warm) library.get('skin');
+      const pixels = (library.get('wood').map as DataTexture).image.data;
+      library.dispose();
+      return pixels;
+    }
+    expect(sample(4, false)).toEqual(sample(4, true));
+    expect(sample(4, false)).not.toEqual(sample(5, false));
+  });
+
+  it('orients the pupil along local +Z only', () => {
+    const library = createMaterialLibrary();
+    const { data, width, height } = (library.get('eye').map as DataTexture).image;
+    const equator = (u: number) => data[4 * (width * (height / 2) + Math.floor(width * u))];
+    expect(equator(0.25)).toBeLessThan(25);
+    expect(equator(0.3)).toBeGreaterThan(50);
+    expect(equator(0.75)).toBeGreaterThan(200);
+    library.dispose();
+  });
+
+  it('keeps a soft limbal edge and equal angular sampling in close shots', () => {
+    const lib = createMaterialLibrary({ quality: 'high' });
+    const { data, width, height } = (lib.get('eye').map as DataTexture).image;
+    expect(width).toBe(height * 2);
+    const red = Array.from({ length: 55 }, (_, k) =>
+      data[4 * (width * (height / 2) + width / 4 + k)]);
+    expect(red.filter((value, i) => i > 35 && value > 50 && value < 210).length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...red.slice(16, 32)) - Math.min(...red.slice(16, 32))).toBeGreaterThan(18);
+    lib.dispose();
+  });
+
+  it('isolates resources by scene and survives remounting', () => {
+    const ctx = { scene: new Scene(), renderer: { capabilities: { maxTextureSize: 4096 } } } as StudioContext;
+    const first = createModule(ctx);
+    expect(materialsFor(ctx.scene)).toBe(first);
+    expect(() => createModule(ctx)).toThrow(/already/);
+    first.dispose();
+    expect(() => materialsFor(ctx.scene)).toThrow(/Initialize/);
+    const next = createModule(ctx, { quality: 'low' });
+    first.dispose();
+    expect(materialsFor(ctx.scene).quality).toBe('low');
+    next.dispose();
+  });
+});
+
+it('applies local shader edits without modifying other surfaces or global shader chunks', async () => {
+  const { ShaderLib, ShaderChunk } = await import('three');
+  const original = ShaderChunk.lights_physical_pars_fragment;
+  const lib = createMaterialLibrary({ quality: 'high' });
+  function shaderFor(surface: 'skin' | 'sweat' | 'table') {
+    const material = lib.get(surface);
+    const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+    material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0], {} as StudioContext['renderer']);
+    return shader.fragmentShader;
+  }
+  expect(shaderFor('skin')).toContain('diffuseWrap');
+  expect(shaderFor('sweat')).toContain('reflectedLamp');
+  expect(shaderFor('table')).toBe(ShaderLib.physical.fragmentShader);
+  expect(ShaderChunk.lights_physical_pars_fragment).toBe(original);
+  lib.dispose();
+});
+
+it('keeps grain contrast across the handle stronger than along its length', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const { data, width, height } = (lib.get('wood').map as DataTexture).image;
+  let across = 0, along = 0;
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      const i = 4 * (y * width + x);
+      across += Math.abs(data[i] - data[i + 4]);
+      along += Math.abs(data[i] - data[i + 4 * width]);
+    }
+  }
+  expect(across).toBeGreaterThan(along * 2);
+  lib.dispose();
+});
+
+it.each(['medium', 'high'] as const)('bounds the %s ball print to a small front patch', quality => {
+  const lib = createMaterialLibrary({ quality });
+  const { width, height, data } = (lib.get('ball').map as DataTexture).image;
+  let dark = 0;
+  for (let i = 0; i < width * height; i++) {
+    if (data[4 * i] > 180) continue;
+    dark++;
+    expect(Math.abs((i % width) / width - 0.25)).toBeLessThan(0.05);
+    expect(Math.abs(Math.floor(i / width) / height - 0.5)).toBeLessThan(0.075);
+  }
+  expect(dark / (width * height)).toBeGreaterThan(0.001);
+  expect(dark / (width * height)).toBeLessThan(0.005);
+  expect(lib.get('ball').map!.repeat.x).toBe(1);
+  lib.dispose();
+});
+
+it('gives exposed yarn crowns a lower roughness than recessed interlocks', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const { data } = (lib.get('textile').roughnessMap as DataTexture).image;
+  let high = 0, low = 0, highCount = 0, lowCount = 0;
+  for (let i = 0; i < data.length; i += 2) {
+    if (data[i] > 180) { high += data[i + 1]; highCount++; }
+    if (data[i] < 80) { low += data[i + 1]; lowCount++; }
+  }
+  expect(highCount).toBeGreaterThan(1000);
+  expect(lowCount).toBeGreaterThan(1000);
+  expect(high / highCount).toBeLessThan(low / lowCount - 15);
+  lib.dispose();
+});
+
+it('slices map generation without exposing partially initialized textures', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const reference = createMaterialLibrary({ quality: 'high' });
+  let time = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time++);
+  try {
+    expect(lib.prepare(['eye'], 3)).toBe(false);
+    const eye = lib.get('eye');
+    expect(lib.prepare(['eye'], 3)).toBe(true);
+    expect(lib.get('eye')).toBe(eye);
+    let slices = 0;
+    while (!lib.prepare(['wood', 'ball'], 5) && slices < 100) slices++;
+    expect(slices).toBeGreaterThan(1);
+    expect(slices).toBeLessThan(100);
+    expect(lib.prepare(['skin'], 3)).toBe(false);
+  } finally {
+    clock.mockRestore();
+  }
+  for (const kind of ['eye', 'wood', 'ball'] as const) {
+    const actual = (lib.get(kind).map as DataTexture).image.data;
+    const expected = (reference.get(kind).map as DataTexture).image.data;
+    expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+  }
+  lib.dispose();
+  reference.dispose();
+  expect(() => lib.prepare()).toThrow(/disposed/);
+});
+
+it('prepares only requested and enabled maps and rejects invalid budgets', () => {
+  const lib = createMaterialLibrary({ quality: 'low' });
+  expect(lib.prepare(['sweat', 'table', 'floor'])).toBe(true);
+  expect(() => lib.prepare(['eye'], 0)).toThrow(RangeError);
+  lib.dispose();
+});
+
+it('supports independently owned materials without losing custom shading or sharing edits', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  for (const kind of ['skin', 'sweat'] as const) {
+    const shared = lib.get(kind);
+    const instance = lib.instantiate(kind);
+    expect(instance.customProgramCacheKey()).toBe(shared.customProgramCacheKey());
+    expect(instance.customProgramCacheKey()).toMatch(/^studio/);
+    expect(instance.map).toBe(shared.map);
+    instance.roughness = 1;
+    expect(shared.roughness).toBeLessThan(1);
+    instance.dispose();
+  }
+  const skin = lib.instantiate('skin', { vertexColors: true, uv: false });
+  const hair = lib.instantiate('hair', { uv: false }) as MeshPhysicalMaterial;
+  expect(skin.map).toBeNull();
+  expect(skin.vertexColors).toBe(true);
+  expect(skin.color.getHex()).toBe(0xffffff);
+  expect(hair.anisotropy).toBe(0);
+  const spy = vi.spyOn(skin, 'dispose');
+  lib.dispose();
+  expect(spy).not.toHaveBeenCalled();
+  skin.dispose();
+  hair.dispose();
+});
+
+it('retains distinct linear tints even when sRGB bytes round to the same values', async () => {
+  const { Color } = await import('three');
+  const lib = createMaterialLibrary();
+  const a = new Color(0.2, 0.3, 0.4);
+  const b = new Color(0.2001, 0.3, 0.4);
+  expect(a.getHex()).toBe(b.getHex());
+  expect(lib.get('skin', a)).not.toBe(lib.get('skin', b));
+  expect(lib.get('skin', a.clone())).toBe(lib.get('skin', a));
+  lib.dispose();
+});
+
+it('tints cloth sheen after texture and vertex paint are applied', async () => {
+  const { ShaderLib } = await import('three');
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const shirt = lib.instantiate('textile', { vertexColors: true });
+  const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+  shirt.onBeforeCompile(shader as Parameters<typeof shirt.onBeforeCompile>[0], {} as StudioContext['renderer']);
+  const source = shader.fragmentShader;
+  expect(source.indexOf('vec3 fiberTint')).toBeGreaterThan(source.indexOf('#include <color_fragment>'));
+  expect(source.indexOf('material.sheenColor *= mix')).toBeLessThan(source.indexOf('#include <lights_fragment_begin>'));
+  shirt.dispose();
+  lib.dispose();
+});
+
+it.each([
+  [16384, true, 'medium'], [8192, false, 'high'], [2048, false, 'low'],
+] as const)('chooses quality at mount for %i texture size and coarse pointer %s', (size, coarse, expected) => {
+  const ctx = {
+    scene: new Scene(),
+    renderer: { capabilities: { maxTextureSize: size } },
+    canvas: { ownerDocument: { defaultView: { matchMedia: () => ({ matches: coarse }) } } },
+  } as unknown as StudioContext;
+  const module = createModule(ctx);
+  expect(module.quality).toBe(expected);
+  module.dispose();
+  const explicit = createModule(ctx, { quality: 'high' });
+  expect(explicit.quality).toBe('high');
+  explicit.dispose();
+});
+
+it('separates court palettes while reusing the same finish maps and maintaining line contrast', async () => {
+  const { courtFinish } = await import('../../src/materials');
+  const library = createMaterialLibrary();
+  const blue = courtFinish(library);
+  const graphite = courtFinish(library, 'graphite');
+  expect(blue.floor.map).toBe(graphite.floor.map);
+  expect(blue.table.map).toBe(graphite.line.map);
+  expect(blue.table.color.b).toBeGreaterThan(blue.table.color.r);
+  expect(graphite.edge.color.r).toBeGreaterThan(graphite.edge.color.g * 4);
+  for (const palette of [blue, graphite]) {
+    expect(palette.floor.roughness).toBeGreaterThan(0.7);
+    expect(palette.line.color.g).toBeGreaterThan(6 * palette.table.color.g);
+  }
+  library.dispose();
+});
+
+it('keeps flooring matte and limits coarse colour variation across the entire tile', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const floor = lib.get('floor');
+  const { data, width, height } = (floor.map as DataTexture).image;
+  const relief = (floor.roughnessMap as DataTexture).image.data;
+  const means = [];
+  let min = 255;
+  for (let y = 0; y < height; y += 16) {
+    for (let x = 0; x < width; x += 16) {
+      let total = 0;
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+        const index = (y + j) * width + x + i;
+        total += data[index * 4];
+        min = Math.min(min, relief[index * 2 + 1]);
+      }
+      means.push(total / 256);
+    }
+  }
+  expect(Math.max(...means) - Math.min(...means)).toBeLessThan(2.5);
+  expect(floor.roughness * min / 255).toBeGreaterThan(0.62);
+  lib.dispose();
+});
+
+it('supplies skinning-ready unit hair tangents even at growth-axis poles', async () => {
+  const { SphereGeometry, Vector3 } = await import('three');
+  const { hairTangents } = await import('../../src/materials');
+  const geom = new SphereGeometry(1, 16, 8);
+  const tangents = hairTangents(geom);
+  const normal = new Vector3(), tangent = new Vector3();
+  for (let i = 0; i < tangents.count; i++) {
+    normal.fromBufferAttribute(geom.attributes.normal, i);
+    tangent.fromBufferAttribute(tangents, i);
+    expect(tangent.length()).toBeCloseTo(1, 5);
+    expect(tangent.dot(normal)).toBeCloseTo(0, 5);
+    expect(tangents.getW(i)).toBe(1);
+  }
+  expect(geom.hasAttribute('tangent')).toBe(false);
+  expect(() => hairTangents(geom, new Vector3())).toThrow(RangeError);
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const hair = lib.instantiate('hair', { uv: false, hairTangents: true }) as MeshPhysicalMaterial;
+  expect(hair.anisotropy).toBeGreaterThan(0);
+  expect(hair.anisotropyRotation).toBe(0);
+  expect(hair.map).toBeNull();
+  hair.dispose();
+  lib.dispose();
+  geom.dispose();
+});
+
+it('makes progress when the host clock advances more than the requested budget', () => {
+  const lib = createMaterialLibrary({ quality: 'low' });
+  let time = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time += 10);
+  try {
+    let completed = false;
+    for (let i = 0; i < 20 && !completed; i++) completed = lib.prepare(['eye'], 0.1);
+    expect(completed).toBe(true);
+  } finally {
+    clock.mockRestore();
+    lib.dispose();
+  }
+});

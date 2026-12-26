@@ -1,0 +1,75 @@
+import { expect, it } from 'vitest';
+import {
+  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
+  SkinnedMesh, Uint16BufferAttribute,
+} from 'three';
+import { fixture } from './fixture';
+
+it('attaches sweat detail to weighted skin after exertion and releases it safely', () => {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(25, 1, 0.01, 20);
+  camera.position.z = 0.5;
+  const actor = new Group();
+  actor.name = 'athlete-0';
+  scene.add(actor);
+  const head = new Bone();
+  head.name = 'head';
+  actor.add(head);
+  const geometry = new PlaneGeometry(0.06, 0.01, 12, 3).translate(0, 0.105, 0.08);
+  const size = geometry.getAttribute('position').count * 4;
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(size), 4));
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute(
+    Float32Array.from({ length: size }, (_, i) => i % 4 === 0 ? 1 : 0), 4));
+  const skin = new SkinnedMesh(geometry);
+  skin.name = 'skin';
+  actor.add(skin);
+  skin.bind(new Skeleton([head]));
+  const { fx, state, render, position } = fixture(scene, camera, { height: 600 } as HTMLCanvasElement);
+  const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const sites: Vector3[] = [];
+  for (let i = 0; i < detail.count; i++) {
+    const matrix = new Matrix4();
+    detail.getMatrixAt(i, matrix);
+    const point = new Vector3().setFromMatrixPosition(matrix);
+    expect(point.z).toBeCloseTo(0.08, 6);
+    for (const other of sites) expect(point.distanceTo(other)).toBeGreaterThanOrEqual(0.003);
+    sites.push(point);
+  }
+  expect(new Set(sites.map(p => p.y.toFixed(4))).size).toBeGreaterThan(6);
+  expect(detail.visible).toBe(false);
+  for (let tick = 1; tick <= 8; tick++)
+    fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
+  state.phase = 'point';
+  render(12);
+  expect(detail.visible).toBe(true);
+  const opacity = () => Array.isArray(detail.material) ? 0 : detail.material.opacity;
+  const full = opacity();
+  camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 925);
+  render(13);
+  expect(opacity()).toBeCloseTo(full * 0.5);
+  camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 651);
+  render(14);
+  expect(opacity()).toBeLessThan(0.00001);
+  camera.position.z = 5;
+  render(18);
+  expect(detail.visible).toBe(false);
+  camera.position.z = 0.5;
+  render(20);
+  expect(detail.visible).toBe(true);
+  const compact = geometry.clone().translate(0, 0, -0.002);
+  skin.geometry = compact;
+  render(21);
+  const replacement = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const shifted = new Matrix4();
+  replacement.getMatrixAt(0, shifted);
+  expect(shifted.elements[14]).toBeCloseTo(0.078, 6);
+  expect(head.children).toHaveLength(1);
+  fx.reset();
+  expect(replacement.visible).toBe(false);
+  compact.dispose();
+  fx.dispose!();
+  expect(head.children).toHaveLength(0);
+  expect(skin.parent).toBe(actor);
+  skin.skeleton.dispose();
+  geometry.dispose();
+});
