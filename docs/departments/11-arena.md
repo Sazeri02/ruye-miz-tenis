@@ -247,3 +247,9 @@ At y642, x600–610 on the 1280×720 graphite game, the R edge included three sa
 The #footwork camera showed a uniform specular response from the player line to the perimeter. Added two gradual wear envelopes centred 2.25 m from the net. Reused the opaque map's fourth channel for roughness instead of allocating a further texture and restored surface opacity before lighting.
 
 Inspected the stationary #footwork view and game entry. In that stationary fixture, 120,624 pixels changed by at most two grey levels, keeping the highlight understated. Verified roughness between 0.55 and 0.67, both worn regions, 26 tests, typecheck and six matching cuts. The low sixteen bits used for grain can repeat every 128 rows. Next, remove the periodicity and measure startup cost.
+
+## Floor 06 · Repetition and sampling cost
+
+The fourth channel repeated nearly exactly after 128 rows. Of 76,800 pairs offset by that distance in the first 150 rows, 76,414 had equal roughness bytes. Mixed both halves of each seeded sample before quantisation and restricted the ink rasterizer to each stroke's padded extent.
+
+The repeat count fell to 1,092 of 76,800. Inspected #footwork and the compact game, including the mark. Typecheck and 26 tests passed, with no differences in six cut comparisons. Warm local median construction measured 18.6 ms before and 21.0 then 15.6 ms after, so there is no reliable timing gain established. Next, remove the two redundant colour channels from the full-size floor texture and verify its material response in WebGL.

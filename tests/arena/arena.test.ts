@@ -1,4 +1,4 @@
-import { applyInk, floorInk, sideMark } from '../../src/arena/floorPrint'
+import { applyInk, sideMark } from '../../src/arena/floorPrint'
 import { broadside } from './broadcast'
 import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
@@ -440,12 +440,16 @@ describe('tournament venue', () => {
   it('keeps the single matte side print contained and clear of the table', () => {
     expect(sideMark.width * sideMark.height).toBeLessThan(2.5)
     expect(sideMark.x - sideMark.height / 2).toBeGreaterThan(TABLE.width / 2)
-    expect(floorInk(1.6, 0.753)).toBeCloseTo(0.54, 4)
-    expect(floorInk(-1.6, 0.753)).toBe(1)
-    for (const s of [-1, 1]) {
-      expect(floorInk(1.6, s * 0.89)).toBe(1)
-      expect(floorInk(1.6 + s * 0.28, 0)).toBe(1)
+    const mat = new MeshStandardMaterial()
+    const { width, height, data } = applyInk(mat, 8.55, 15.55).image
+    const at = (u: number, v: number) =>
+      data[Math.floor(width * (u / 1.84 + 0.5)) + width * Math.floor(height * (v / 0.69 + 0.5))]
+    expect(at(-0.753, 0)).toBe(138)
+    for (const sign of [-1, 1]) {
+      expect(at(0.89 * sign, 0)).toBe(255)
+      expect(at(0, 0.28 * sign)).toBe(255)
     }
+    mat.dispose()
   })
   it('keeps ink coverage local, monochrome and disposable', () => {
     const mat = new MeshStandardMaterial()
@@ -471,6 +475,9 @@ describe('tournament venue', () => {
         3 + 4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))
       ]
     expect(mat.transparent).toBe(false)
+    let duplicates = 0
+    for (let i = 3; i < 150 * width * 4; i += 4) if (data[i] === data[i + 128 * width * 4]) duplicates++
+    expect(duplicates).toBeLessThan(150 * width * 0.04)
     for (const side of [-1, 1]) {
       expect(at(0, side * 2.25)).toBeLessThan(at(0, side * 4) - 40)
       expect(at(2.5, side * 2.25)).toBeGreaterThan(110)

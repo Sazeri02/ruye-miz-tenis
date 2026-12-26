@@ -67,7 +67,7 @@ export function sportsFloor() {
           Math.round(255 * Math.min(1, dye * c.strip * contact * border))
       // This is a fully opaque mesh. The fourth channel holds local
       // roughness, with less texture in the two worn footwork zones.
-      const grain = (seed & 65535) / 65535 - 0.5
+      const grain = ((seed ^ (seed >>> 16)) & 65535) / 65535 - 0.5
       const wear = polish * c.footwork
       pixels[i + 3] = Math.round(255 * (0.6 - wear + (0.28 - 0.3 * wear) * grain))
     }
