@@ -30,7 +30,6 @@ export function contact(event: StudioEvent): Sound | undefined {
   const base = { tick, pan, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
-    case 'serve':
     case 'paddle': return { ...base, cue: 'racket', gain }
     case 'table': return { ...base, cue: 'table', gain: gain * 0.76 }
     case 'floor': return { ...base, cue: 'table', gain: gain * 0.42, rate: 0.69, hard: false }
@@ -69,11 +68,17 @@ export class Court {
       this.lastReaction = e.tick
       return { cue: 'applause', tick: e.tick, gain, rate: big ? 0.88 : 1, hard: false, pan: 0 }
     }
+    // Engine V1 emits serve on release from the open hand. Only the later
+    // paddle collision excites the blade, even if the serve is a fault.
+    if (e.kind === 'serve') {
+      this.rally = 0
+      return
+    }
     const sound = contact(e)
     if (sound?.cue === 'racket') {
-      if (e.tick - this.lastHit <= 2) return // serve + paddle
+      if (e.tick - this.lastHit <= 2) return // ignore repeated contacts during one compression
       this.lastHit = e.tick
-      this.rally = e.kind === 'serve' ? 1 : this.rally + 1
+      this.rally++
     }
     if (e.kind === 'let') this.rally = 0
     return sound

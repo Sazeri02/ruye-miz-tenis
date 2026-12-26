@@ -22,7 +22,8 @@ describe('court cues', () => {
   it('coalesces compound events and resets after a seek', () => {
     const court = new Court()
     const trigger = (kind: StudioEvent['kind'], tick: number) => court.event({ ...hit, kind, tick }, state)
-    expect(trigger('serve', 20)?.cue).toBe('racket')
+    expect(trigger('serve', 10)).toBeUndefined()
+    expect(trigger('paddle', 20)?.cue).toBe('racket')
     expect(trigger('paddle', 20)).toBeUndefined()
     expect(trigger('table', 31)?.cue).toBe('table')
     expect(trigger('net', 39)?.cue).toBe('net')
@@ -105,4 +106,19 @@ it('delays reaction buildup, rolls off hiss and returns towards quiet', () => {
     const changes = x.reduce((s, v, i) => s + (v - (x[i - 1] ?? 0)) ** 2, 0)
     expect(changes / energy(x)).toBeLessThan(0.35)
   }
+})
+
+it('keeps the V1 toss silent until physical service contact', () => {
+  // Event ordinals from a seed 0 simulation, neutral serve at half power.
+  const court = new Court()
+  const result: [number, string][] = []
+  for (const [tick, kind, speed] of [
+    [1, 'serve', 2.2], [96, 'paddle', 6.30], [125, 'table', 6.21],
+    [248, 'table', 3.98], [408, 'floor', 4.29], [408, 'point', 0],
+  ] as const) {
+    const s = court.event({ ...hit, tick, kind, speed }, state)
+    if (s) result.push([s.tick, s.cue])
+  }
+  expect(result).toEqual([[96, 'racket'], [125, 'table'], [248, 'table'],
+    [408, 'table'], [408, 'applause']])
 })

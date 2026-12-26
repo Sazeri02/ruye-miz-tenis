@@ -62,3 +62,18 @@ was available to validate against during these tests.
 The browser fixture also exports startup(), silence() and rally(). To listen in
 a user-activated browser, play the AudioBuffer returned by rally() through a
 BufferSource connected to a running AudioContext.
+
+6. The integrated V1 engine emits serve on hand release, then paddle on
+   collision. A seed-0, 0.5-power WASM trace had these at ticks 1 and 96.
+   Previously a Chromium Space serve triggered two blade sounds roughly
+   0.4 seconds apart. Reset the rally counter on silent release, play only
+   the paddle and read audio time after any cold synthesis. Rerun produced
+   one racket, two table contacts, one floor and one reaction, with the
+   first blade scheduled 7 ms ahead instead of 2 ms late. Verified 14
+   standalone and 19 combined Vitest cases, build and Chromium audio
+   probes. The temporary composite used architecture f2385f6, engine
+   7359e64, ball c132d71, paddle e0a4351, biomechanics b5911dd, controls
+   9ca3274, AI 4252015 and match c0eea4b. Native and Emscripten 4.0.10 built,
+   the site loaded the module automatically, and no browser errors occurred.
+   The aggregate bundle produced a Vite chunk-size warning. Next evaluate
+   microphone balance on floor rebounds and rapid rally transitions.

@@ -102,7 +102,6 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       expires = ctx.currentTime + 0.45
       return
     }
-    const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
     if (voices.size >= MAX_VOICES) {
       const [oldest, release] = voices.entries().next().value!
       oldest.stop()
@@ -127,6 +126,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     }
     source.onended = release
     voices.set(source, release)
+    // A cold cache miss can span multiple Web Audio quanta. Read the clock
+    // after synthesis so we never intentionally schedule in the past.
+    const start = clock.at(tick, ctx.currentTime) + (cue === 'applause' ? 0.145 : 0)
     source.start(start)
   }
 
