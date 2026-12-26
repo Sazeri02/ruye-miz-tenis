@@ -1,0 +1,71 @@
+// Uses the same playwright-core and Chromium as the architecture entry test.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 4186 } })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', entry => {
+    if (entry.type() === 'error') errors.push(entry.text())
+  })
+
+  async function sample(width, view) {
+    await page.setViewportSize({ width, height: width * 9 / 16 })
+    await page.goto(server.resolvedUrls.local[0] + 'tests/lighting/court.html?view=' + view)
+    await page.waitForSelector('canvas[data-meter]')
+    const data = await page.locator('canvas').evaluate(c => ({ ...c.dataset }))
+    assert.equal(data.shadow, String(width >= 720))
+    console.log(width, view, data.stripe || data.wide || data.meter)
+    if (process.env.CAPTURE) {
+      const suffix = view.replace(/[^a-zA-Z0-9-]/g, '-')
+      await page.screenshot({ path: process.env.CAPTURE + width + '-' + suffix + '.png' })
+    }
+    return JSON.parse(data.stripe || data.wide || data.meter)
+  }
+
+  const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const means = []
+  for (const width of [640, 960, 1440]) {
+    const cards = (await sample(width, 'meter')).map(luma)
+    assert.equal(cards.length, 12)
+    assert(Math.min(...cards) > 115 && Math.max(...cards) < 160)
+    assert(Math.max(...cards) - Math.min(...cards) < 10)
+    means.push(cards.reduce((a, b) => a + b, 0) / cards.length)
+  }
+  assert(Math.max(...means) - Math.min(...means) < 5)
+
+  const green = []
+  for (const mm of [-1, 1, 12, 36]) {
+    green.push((await sample(640, 'edge&mm=' + mm))[1])
+  }
+  assert(Math.abs(green[1] - green[0]) < 15)
+  assert(green[3] - green[1] > 25 && green[1] < green[2] && green[2] <= green[3])
+  const hdr = await sample(640, 'edge&mm=1&hdr')
+  assert(Math.abs(hdr[1] - green[1]) < 18)
+  const direct = await sample(640, 'floor')
+  const linear = await sample(640, 'floor&hdr')
+  assert(Math.abs(direct.floor[0][0] - linear.floor[0][0]) < 10)
+
+  for (const width of [640, 960]) {
+    for (const surface of ['cool', 'teal']) {
+      const { fraction, dips, readings } = await sample(width, 'wide&court=' + surface)
+      assert(fraction > 0.31 && fraction < 0.32)
+      assert.equal(readings.length, 17)
+      assert(Math.min(...readings.map(luma)) > 185)
+      assert(Math.min(...dips) >= 6 && Math.max(...dips) < 24)
+    }
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}

@@ -1,7 +1,8 @@
 import {
-  BoxGeometry, Color, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
-  SphereGeometry, Vector3, WebGLRenderer,
+  BoxGeometry, Color, HalfFloatType, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene,
+  SphereGeometry, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { TABLE, type Snapshot } from '../../src/contracts'
 import { createModule } from '../../src/lighting'
 
@@ -112,7 +113,21 @@ if (mode === 'meter') {
 } else {
   lighting.frame?.(state, 1 / 60, 0)
 }
-renderer.render(scene, camera)
+const hdr = new URLSearchParams(location.search).has('hdr')
+const target = hdr ? new WebGLRenderTarget(innerWidth, innerHeight, {
+  type: HalfFloatType, samples: 4, resolveDepthBuffer: false,
+}) : null
+const output = new OutputPass()
+output.renderToScreen = true
+function present() {
+  renderer.setRenderTarget(target)
+  renderer.render(scene, camera)
+  if (target) {
+    renderer.setRenderTarget(null)
+    output.render(renderer, target, target, 0, false)
+  }
+}
+present()
 const gl = renderer.getContext()
 const sample = (x: number, y: number, z: number) => {
   const v = new Vector3(x, y, z).project(camera)
@@ -133,7 +148,7 @@ if (mode === 'wide') {
     state.ball.position.z = 0.65 + i * 0.004
     ball.position.copy(state.ball.position)
     lighting.frame?.(state, 1 / 240, 0)
-    renderer.render(scene, camera)
+    present()
     readings.push(sample(ball.position.x, ball.position.y, ball.position.z))
     const strip = [-0.06, -0.04, -0.02, 0, 0.02, 0.04, 0.06]
     const level = (x: number, z: number) => {

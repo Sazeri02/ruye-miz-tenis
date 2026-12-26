@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial } from 'three'
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, MathUtils, Mesh, ShaderMaterial, SRGBColorSpace } from 'three'
 import { height, railX } from './ceiling'
 import { soleContacts } from './soles'
 import { TABLE, type Snapshot } from '../contracts'
@@ -19,6 +19,8 @@ export function contactShadows(parent: Group) {
   geometry.setIndex(indices)
   const material = new ShaderMaterial({
     uniforms: {
+      linearTarget: { value: false },
+      halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
       tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
       soles: { value: feet.soles },
     },
@@ -28,6 +30,7 @@ export function contactShadows(parent: Group) {
       attribute vec3 profile;
       uniform vec4 soles[4];
       varying vec3 vProfile;
+      varying vec3 vSurface;
       void main() {
         vProfile = profile;
         vec3 local = position;
@@ -39,23 +42,41 @@ export function contactShadows(parent: Group) {
           local.xz = sole.xy + (right * position.x + forward * position.z) * (1.45 - 0.45 * weight);
           vProfile.z = weight * 0.58;
         }
+        vSurface = local;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
       uniform vec2 tableScale;
+      uniform vec2 halfTable;
+      uniform bool linearTarget;
       varying vec3 vProfile;
+      varying vec3 vSurface;
+      // Direct presentation blends after the sRGB transfer. A linear
+      // intermediate requires greater attenuation before the final pass.
+      float opacity(float alpha) {
+        if (!linearTarget) return alpha;
+        float t = 1. - alpha;
+        t *= t;
+        if (vSurface.y > .5) {
+          // The white edge paint reaches the shoulder of the tone curve.
+          vec2 edge = halfTable - abs(vSurface.xz);
+          float paint = 1. - smoothstep(.018, .022, min(edge.x, edge.y));
+          t = mix(t, t * t, paint);
+        }
+        return 1. - t;
+      }
       void main() {
         // Negative opacity selects the static, broad rectangular table penumbra.
         if (vProfile.z < 0.) {
           vec2 distanceOutside = abs(vProfile.xy) * tableScale - tableScale + vec2(.49, .58);
           float sdf = length(max(distanceOutside, 0.)) + min(max(distanceOutside.x, distanceOutside.y), 0.);
           float edge = 1. - smoothstep(-.28, .48, sdf);
-          gl_FragColor = vec4(0., 0., 0., -vProfile.z * edge);
+          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * edge));
           return;
         }
         float r2 = dot(vProfile.xy, vProfile.xy);
         float fade = max(0., 1. - r2);
-        gl_FragColor = vec4(0., 0., 0., fade * fade * vProfile.z);
+        gl_FragColor = vec4(0., 0., 0., opacity(fade * fade * vProfile.z));
       }`,
   })
   const shadows = new Mesh(geometry, material)
@@ -63,7 +84,11 @@ export function contactShadows(parent: Group) {
   shadows.frustumCulled = false
   shadows.visible = false
   shadows.renderOrder = -1
-  shadows.onBeforeRender = (_renderer, scene) => feet.sample(scene)
+  shadows.onBeforeRender = (renderer, scene) => {
+    feet.sample(scene)
+    const target = renderer.getRenderTarget()
+    material.uniforms.linearTarget.value = !!target && target.texture.colorSpace !== SRGBColorSpace
+  }
   parent.add(shadows)
 
   function quad(index: number, x: number, z: number, rx: number, rz: number,
