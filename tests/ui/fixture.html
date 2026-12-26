@@ -10,8 +10,9 @@
   <main aria-label="Match"></main>
   <script type="module">
     import { createModule } from '../../src/ui/index.ts'
+    import { court } from './court.ts'
     const root = document.querySelector('main')
-    const ui = createModule({ root }, { names: ['A. Kaya', 'S. Ventura'], bestOf: 3 })
+    const ui = createModule(court(root), { names: ['A. Kaya', 'S. Ventura'], bestOf: 3 })
     const state = { tick: 0, games:[1, 0], score:[10, 9], server:0, phase:'ready' }
     const paint = () => ui.frame(state, 1/60, 0)
     paint()

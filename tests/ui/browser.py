@@ -10,7 +10,7 @@ with sync_playwright() as api:
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(sys.argv[1].rstrip('/') + '/tests/ui/fixture.html')
     page.wait_for_function('!!window.fixture', timeout=5000)
-    for width, height in [(1920, 1080), (1280, 720), (320, 568), (568, 320)]:
+    for width, height in [(1920, 1080), (1280, 720), (320, 568), (568, 320), (667, 375), (844, 390), (360, 640)]:
         page.set_viewport_size(dict(width=width, height=height))
         board = page.locator('.tt-board')
         rect = board.bounding_box()
@@ -18,7 +18,11 @@ with sync_playwright() as api:
         assert 0 <= rect['y'] <= height - rect['height']
         assert page.locator('.tt-stakes').text_content() == 'Match point'
         assert page.locator('.tt-serving .tt-name').text_content() == 'A. Kaya'
-        print(width, height, rect)
+        page.wait_for_function('document.querySelector("canvas").width === innerWidth')
+        top, bottom = page.locator('canvas').evaluate('el => JSON.parse(el.dataset.table)')
+        gap = max(top - rect['y'] - rect['height'], rect['y'] - bottom)
+        assert gap >= 8, (width, height, gap)
+        print(width, height, 'table gap', round(gap, 1))
     count = page.evaluate('''() => {
         const observer = new MutationObserver(() => {})
         observer.observe(document.querySelector('.tt-board'), {

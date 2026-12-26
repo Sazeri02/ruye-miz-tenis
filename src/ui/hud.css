@@ -32,13 +32,19 @@
   width: min(17em, calc(100% - 2 * var(--inset-x)));
   box-shadow: 0 .4em 1.7em #01091b55;
 }
-.tt-display { overflow: hidden; border-radius: .28em; }
+.tt-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.5em minmax(2em, auto) minmax(2.5em, auto);
+  overflow: hidden;
+  border-radius: .28em;
+}
 .tt-heading, .tt-row {
   display: grid;
   align-items: center;
   background: #081628f5;
 }
 .tt-heading {
+  grid-column: 1 / -1;
   grid-template-columns: auto 1fr;
   padding: .42em 1em;
   background: #1e354d;
@@ -50,7 +56,8 @@
 .tt-stakes { color: var(--signal); text-align: right; }
 .tt-row {
   --side: #51c6ff;
-  grid-template-columns: minmax(0, 1fr) 1.5em minmax(2em, auto) minmax(2.5em, auto);
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   border-left: .26em solid var(--side);
 }
 .tt-row + .tt-row { --side: #ff8860; border-top: 1px solid var(--line); }
@@ -97,4 +104,12 @@
   text-align: center;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+/* Leave both the net and the near edge clear on shallow landscape displays. */
+@media (max-height: 430px) and (orientation: landscape) {
+  .tt-board { top: var(--inset-y); bottom: auto; }
+  .tt-flash { top: auto; bottom: var(--inset-y); padding-block: .4em; }
+}
+@supports not (grid-template-columns: subgrid) {
+  .tt-row { grid-template-columns: minmax(0, 1fr) 1.5em 2em 2.5em; }
 }
