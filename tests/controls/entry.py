@@ -49,6 +49,26 @@ with sync_playwright() as pw:
     def advance():
         p.wait_for_function("n => calls.length > n", arg=p.evaluate("calls.length") + 40)
 
+    if getenv("CONTROLS_CONTEXT"):
+        p.keyboard.down("Space")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] > 0")
+        p.evaluate("""() => {
+          const canvas = document.querySelector('canvas[data-tick]')
+          window.ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+          window.lost = false
+          canvas.addEventListener('webglcontextlost', () => { window.lost = true }, { once: true })
+          ext.loseContext()
+        }""")
+        p.wait_for_function('window.lost')
+        assert not p.get_by_role("button", name="Serve").is_visible()
+        p.evaluate("ext.restoreContext()")
+        advance()
+        assert p.evaluate("calls.at(-1).args[4] === 0")
+        p.keyboard.up("Space")
+        advance()
+        assert p.evaluate("calls.every(c => !c.args[7])")
+        print("Context restoration discarded a held service.")
     p.keyboard.down("d")
     advance()
     p.keyboard.up("d")

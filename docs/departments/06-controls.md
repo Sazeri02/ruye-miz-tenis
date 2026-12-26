@@ -128,3 +128,7 @@ At 959a202 a simultaneous LT and RB release cancelled the requested -1 spin at t
 ### Iteration 23 · Service reliability, cycle 8
 
 At 4590d3b, six of 24 release permutations for Precision, Left, Deep and Serve lost precision. An integrated keyboard test prepared -0.44 lateral aim but served at -0.88 when Shift lifted first. Include precision release in the one-shot grace for held shots. All 24 permutations now match. Early intentional release still restores full effort and changing direction supersedes the retained chord. The full game kept -0.44 at tick 153 on release. All 45 controls tests and both builds passed. Next examine stale charge on WebGL context restoration.
+
+### Iteration 24 · Service reliability, cycle 9
+
+At 0766b14, losing WebGL context mid-service left the panel active. On restoration, the old 0.76 preparation survived and releasing Space started an unintended rally. Include context loss in the same suspension rules as menu and blur. The integrated game with engine d27f091 and architecture 1d85306 passed `CONTROLS_CONTEXT=1 CONTROLS_PORT=4299 python tests/controls/entry.py` using the browser's WEBGL_lose_context extension. The old charge cleared, the touch panel hid, and only a new deliberate service entered rally at tick 709. 45 controls tests, build, fixture, 24 layouts, release and the 45-pair depth test passed. Next inspect rapid device switching and controller fallback when a pad is idle.

@@ -38,6 +38,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   if (touch) ctx.root.append(host);
   let focused = doc.hasFocus();
   let playing = true;
+  let contextLost = false;
   let enabled = true;
   const modalSelector = 'dialog[open], [aria-modal="true"]';
   let modal = doc.activeElement?.closest(modalSelector);
@@ -55,7 +56,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   }
   function refresh() {
     if (modal && (!modal.isConnected || !modal.matches(modalSelector))) modal = null;
-    const next = !doc.hidden && focused && playing && !modal;
+    const next = !doc.hidden && focused && playing && !modal && !contextLost;
     if (next === enabled) return;
     enabled = next;
     keyboard.setEnabled(enabled);
@@ -68,10 +69,14 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     modal = doc.activeElement?.closest(modalSelector);
     refresh();
   }
+  function lost() { contextLost = true; refresh(); }
+  function restored() { contextLost = false; refresh(); }
   function blur() { focused = false; refresh(); }
   function focus() { focused = true; refresh(); }
   function visibility() { focused = doc.hasFocus(); refresh(); }
   refresh();
+  ctx.canvas.addEventListener('webglcontextlost', lost);
+  ctx.canvas.addEventListener('webglcontextrestored', restored);
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
@@ -98,6 +103,8 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     dispose() {
       if (disposed) return;
       disposed = true;
+      ctx.canvas.removeEventListener('webglcontextlost', lost);
+      ctx.canvas.removeEventListener('webglcontextrestored', restored);
       win.removeEventListener('blur', blur);
       win.removeEventListener('focus', focus);
       doc.removeEventListener('visibilitychange', visibility);
