@@ -95,3 +95,11 @@ Both the pair and the six-head build passed the same Chromium root landscape, po
 ## Cycle 16 · Trusted result and next draw
 
 At 7027230 the generic rematch could reset a scored fixture. Withhold rematch during an invitation, restore its event and round on the pause and outcome screen, and distinguish Finish event, Next fixture and Next tournament. On tree 545383c plus the current host, 14 integration tests and the new npm run test:tournament passed. Its accelerated display clock uses keyboard serve events and real WASM scoring. The inspected 640×360 result showed Opal Quay quarterfinals, Dara Veil winning 3–0 with a final 11–2 game, no Play again, and Finish event changing to Next tournament after the native table worker settled the draw. The next court and reload both showed Cinder Arch Masters quarterfinals against Dara Veil. Tested the loss path. The live bug still truncates the long name. Failed persistence currently leaves no way to continue in the menu. Next add retry without abandoning the checkpoint.
+
+### Live grip follow-up
+
+On the exact two-head tree d6701af, re-ran the original grip probe with twelve display callbacks per browser animation cycle, retaining its 60 Hz sample clock and real 240 Hz engine. The three layouts (1280×720, 844×390 and 390×844) each completed all 181 frames with 218 rally samples and zero misses. Tick 568 gaps were below 8e-16 m for each hand. This validates geometry and timing order only. It does not measure real-time frame rate.
+
+## Cycle 17 · Storage failure and safe exit
+
+At 7c2335a the only recovery was a console message. Distinguish invalid data, a competing tab, unavailable storage and a recoverable pending save. Guard disabled actions without removing them from cyclic keyboard navigation. On 545383c plus this host, 14 integration tests and the 390×844 Chromium recovery test passed. A forced first-write quota error left no slot and the menu offered Retry tournament save. Retry produced one empty event. Inspected the paused fixture, the recovery button and the separate singles menu. Leave preserved the checkpoint byte-for-byte, restored exhibition restart, and resume yielded one dialog and one scoreboard for the same opponent. Next verify the isolated table worker before starting a fixture.

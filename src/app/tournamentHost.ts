@@ -14,6 +14,9 @@ interface Session {
   readonly phase: 'empty' | 'ready' | 'playing' | 'preparing' | 'results' | 'complete' | 'blocked'
   readonly active: Match | null
   readonly lastResult?: { winner: string; ids: readonly [string, string] } | null
+  readonly saveError?: 'invalid' | 'unavailable' | 'conflict' | null
+  readonly tour?: object | null
+  retrySave?(): void
   start(name: string): Promise<Match | null>
   resume(): Promise<Match | null>
   nextEvent(): Promise<Match | null>
@@ -32,6 +35,8 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
   let appearance: Match | null = null
   let disposed = false
   let launching = false
+  let failed = false
+  const retryable = () => session.saveError === 'unavailable' && !!session.tour && !!session.retrySave
   const button = document.createElement('button')
   button.type = 'button'
   let dialog: HTMLDialogElement | null = null
@@ -44,14 +49,19 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
       title.textContent = appearance.eventTitle
     }
     const settled = appearance && session.lastResult
-    const caption = {
+    const caption = failed && session.phase !== 'blocked' ? 'Retry tournament' : {
       empty: 'Start tournament', ready: !settled ? 'Resume tournament' :
         settled.winner === settled.ids[0] ? 'Next fixture' : 'Finish event', preparing: 'Preparing fixture…',
       playing: 'Leave tournament', results: 'Next tournament', complete: 'Circuit complete',
-      blocked: 'Save unavailable',
+      blocked: retryable() ? 'Retry tournament save' :
+        session.saveError === 'invalid' ? 'Invalid tournament save' :
+        session.saveError === 'conflict' ? 'Save changed · reload' : 'Storage unavailable',
     }[session.phase]
     if (button.textContent !== caption) button.textContent = caption
-    button.disabled = launching || ['preparing', 'blocked', 'complete'].includes(session.phase)
+    // Keep the action focusable in the UI's cyclic gamepad/keyboard list.
+    const unavailable = launching || session.phase === 'complete' || session.phase === 'preparing' ||
+      (session.phase === 'blocked' && !retryable())
+    button.setAttribute('aria-disabled', String(unavailable))
     if (!list.contains(button)) list.append(button)
   }
   const observer = new MutationObserver(update)
@@ -71,10 +81,15 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     watch()
   }
   button.onclick = async () => {
-    if (launching || disposed) return
+    if (launching || disposed || button.getAttribute('aria-disabled') === 'true') return
+    failed = false
     launching = true
     update()
     try {
+      if (session.phase === 'blocked') {
+        session.retrySave?.()
+        return
+      }
       if (session.active) {
         session.leave()
         replace(null)
@@ -85,8 +100,8 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
       const match = session.phase === 'empty' ? await session.start('Player 1') :
         session.phase === 'results' ? await session.nextEvent() : await session.resume()
       if (match && !disposed) replace(match)
-    } catch (error) {
-      if (!disposed) console.warn('Tournament launch failed', error)
+    } catch {
+      if (!disposed) failed = true
     } finally {
       launching = false
       update()
