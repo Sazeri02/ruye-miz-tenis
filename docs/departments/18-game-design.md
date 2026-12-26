@@ -711,3 +711,14 @@ candidate all 260 short-service contacts followed it, landing 32 to 62
 ticks after the near bounce and 121 to 158 after the CPU stroke.
 Next, separate misses, net contacts and own-half landings before choosing
 a cue.
+
+## Third-ball feedback 3 · Separate the cause
+
+Repeated third-ball failures looked identical in the match review.
+Classify the failed stroke from observed contacts. Distinguish misses,
+own-side bounces, net clips and unresolved other cases. Require a strict
+majority to label a pattern. Four new cases failed before implementation,
+then all 38 match tests passed. All 20 full matches per build preserved
+the loss totals. On the combined candidate 209 of 260 failed short-serve
+follow-ups bounced on the player's own half without touching the net.
+Next, check whether changes to stroke, effort and timing can avoid it.

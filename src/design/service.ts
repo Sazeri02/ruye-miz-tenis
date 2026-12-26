@@ -2,12 +2,14 @@ import type { Side, StudioEvent } from '../contracts'
 
 // This marks the opening touch exercise. It does not predict a second bounce.
 export const closeZoneM = 0.68
+type ThirdBallLoss = 'miss' | 'own' | 'net' | 'other'
 type Band = 'close' | 'beyond'
 export interface Service {
   server: Side
   band: Band
   returned: boolean
   thirdBall: boolean
+  failure: ThirdBallLoss | null
 }
 
 export function createServiceTracker() {
@@ -34,7 +36,11 @@ export function createServiceTracker() {
     }
     if (server === null) return
     if (event.kind === 'paddle' && event.side !== server && sample) struck = true
-    if (event.kind === 'paddle' && event.side === server && sample?.returned) serverHit = true
+    if (event.kind === 'paddle' && event.side === server && sample?.returned && !serverHit) {
+      serverHit = true
+      sample.failure = 'other'
+    }
+    if (event.kind === 'net' && sample?.failure === 'other') sample.failure = 'net'
     if (event.kind !== 'table') return
     const z = event.position.z * (server === 0 ? 1 : -1)
     if (!Number.isFinite(z) || z === 0) return
@@ -42,12 +48,15 @@ export function createServiceTracker() {
       if (z > 0) firstBounce = true
       else server = null
     } else if (!sample) {
-      if (z < 0) sample = { server, band: -z <= closeZoneM ? 'close' : 'beyond', returned: false, thirdBall: false }
+      if (z < 0) sample = { server, band: -z <= closeZoneM ? 'close' : 'beyond', returned: false, thirdBall: false, failure: null }
       else server = null
     } else if (struck && z > 0) {
+      if (!sample.returned) sample.failure = 'miss'
+      else if (sample.failure === 'other') sample.failure = 'own'
       sample.returned = true
     } else if (serverHit && z < 0) {
       sample.thirdBall = true
+      sample.failure = null
     }
   }
   return { observe }
@@ -71,14 +80,22 @@ export function servicePatterns(points: readonly { won: boolean, service?: Servi
 /** Track a concentrated opening pattern separately from recent rally stats. */
 export function createOpeningReview() {
   function bucket() { return { played: 0, unreturnedWins: 0 } }
-  function side() { return { close: bucket(), beyond: bucket(), returned: 0, thirdBalls: 0, thirdBallLosses: 0 } }
+  function side() {
+    return {
+      close: bucket(), beyond: bucket(), returned: 0, thirdBalls: 0, thirdBallLosses: 0,
+      losses: { miss: 0, own: 0, net: 0, other: 0 },
+    }
+  }
   const sides = [side(), side()]
   function record(sample: Service, winner: Side) {
     const server = sides[sample.server]
     if (sample.returned) {
       server.returned++
       if (sample.thirdBall) server.thirdBalls++
-      else if (winner !== sample.server) server.thirdBallLosses++
+      else if (winner !== sample.server) {
+        server.thirdBallLosses++
+        server.losses[sample.failure ?? 'other']++
+      }
     }
     const row = server[sample.band]
     row.played++
@@ -104,7 +121,9 @@ export function createOpeningReview() {
     const cue = server === 0
       ? 'Recover as soon as you serve. Meet the return with a compact stroke through the middle.'
       : 'Your returns often won the point. Try sustaining the next exchange with a controlled block.'
-    return { server, deliveries, thirdBallLosses, cue }
+    const losses = { ...row.losses }
+    const cause = (Object.keys(losses) as ThirdBallLoss[]).find(kind => losses[kind] * 2 > thirdBallLosses) ?? null
+    return { server, deliveries, thirdBallLosses, losses, cause, cue }
   }
 
   function read(winner: Side, played: number, nearWins: number) {

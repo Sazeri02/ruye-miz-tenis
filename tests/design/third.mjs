@@ -32,6 +32,7 @@ try {
     let receiverStroke = false
     let contactTick = null
     let replyTick = null
+    let net = false, own = false
     for (let tick = 1; tick <= 1400; tick++) {
       const command = tick === 1 ? serve : tick === due ? stroke : idle
       const { moveX, moveZ, aimX, aimZ, power, spin, swing, serve: serving } = command
@@ -46,12 +47,15 @@ try {
         }
         if (event.kind === 'paddle' && event.side === 0 && receiverStroke) contactTick ??= tick
         if (event.kind === 'table' && event.position.z > 0 && receiverStroke && due === Infinity) due = tick + delay
+        if (contactTick && event.kind === 'net') net = true
+        if (contactTick && event.kind === 'table' && event.position.z > 0) own = true
         if (event.kind === 'let') return { result: 'let' }
       }
       if (!events.length) continue
       const { results } = coach.read().practice
       if (results.length) return {
         result: results[0],
+        detail: results[0] === 'fault' ? net ? 'net' : own ? 'own' : 'other' : null,
         before: contactTick !== null && contactTick < due,
         afterBounce: contactTick !== null ? contactTick - (due - delay) : null,
         afterReply: contactTick !== null ? contactTick - replyTick : null,
@@ -64,7 +68,7 @@ try {
   const rows = []
   const responses = {}
   for (const [name, keys] of [['short', ['ArrowDown']], ['neutral', []], ['deepCut', ['ArrowUp', 'KeyQ']]]) {
-    const gaps = responses[name] = { early: 0, afterBounce: [], afterReply: [] }
+    const gaps = responses[name] = { own: 0, net: 0, other: 0, early: 0, afterBounce: [], afterReply: [] }
     const serve = shot('Space', keys, 0, 'ready')
     for (const code of ['KeyU', 'KeyL', 'KeyJ', 'KeyK', 'KeyI']) {
       const stroke = shot(code, [], 60, 'rally')
@@ -73,6 +77,7 @@ try {
         for (let i = 0; i < 16; i++) {
           const t = run(i * 2, serve, stroke, delay)
           row[t.result]++
+          if (t.detail) gaps[t.detail]++
           if (t.before) gaps.early++
           if (Number.isFinite(t.afterBounce)) gaps.afterBounce.push(t.afterBounce)
           if (Number.isFinite(t.afterReply)) gaps.afterReply.push(t.afterReply)
@@ -84,8 +89,8 @@ try {
   }
   console.table(rows)
   const range = a => a.length ? [Math.min(...a), Math.max(...a)] : null
-  for (const [name, { early, afterBounce, afterReply }] of Object.entries(responses)) {
-    console.info({ name, early, contacts: afterBounce.length, bounceTicks: range(afterBounce), replyTicks: range(afterReply) })
+  for (const [name, { early, afterBounce, afterReply, ...faults }] of Object.entries(responses)) {
+    console.info({ name, early, faults, contacts: afterBounce.length, bounceTicks: range(afterBounce), replyTicks: range(afterReply) })
   }
   console.info('Offsets in ms', [15, 25, 35, 45].map(ticks => Math.round(ticks * 1000 / HZ)))
   coach.dispose()

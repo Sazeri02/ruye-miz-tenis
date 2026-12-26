@@ -404,3 +404,23 @@ test.each([0, 1] as const)('a single third-ball weakness on side %d gets practic
   send('match', other)
   expect(read().difficultySample?.matches).toBe(1)
 })
+
+test.each(['miss', 'own', 'net', 'other'] as const)('explain repeated %s losses after a legal return', cause => {
+  const { send, read } = match()
+  for (let i = 0; i < 20; ++i) {
+    send('serve', 0)
+    send('table', 0, 1)
+    send('table', 1, -1)
+    send('paddle', 1)
+    send('table', 0, 0.84)
+    if (cause !== 'miss') send('paddle', 0)
+    if (cause === 'net') send('net', 0)
+    if (cause === 'own' || cause === 'net') send('table', 0, 0.52)
+    send('point', 1)
+    send('serve', 1)
+    send('point', i % 2 ? 0 : 1)
+  }
+  send('match', 1)
+  expect(read().thirdBallAdvice?.cause).toBe(cause)
+  expect(read().thirdBallAdvice?.losses[cause]).toBe(20)
+})
