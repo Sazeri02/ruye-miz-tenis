@@ -1219,3 +1219,19 @@ and boundary grids. Testing arbitrary impact phases exposed a defect
 in the Boundary 5 flat-normal check. Across 11,760 trials, 44 had
 velocity disagreement above 1 mm/s and two changed event counts.
 Next, remove dependence on the exact normalized vertical component.
+
+## Boundary 7 · Split stability
+
+One horizontal face produced normalized Y = 0.99999999999999989
+at full step and exactly 1 after a split. The settling decision must
+depend on the absence of lateral normal components. Check those
+components explicitly. Add a 23-way split test covering 11,760
+incoming phases, speeds, spin directions and edge distances.
+
+The peak velocity discrepancy fell from 0.028229 to 0.000385 m/s.
+Two event mismatches fell to zero, with maximum position difference
+10.15 µm. GCC, Wasm, both integrated builds and both pairs of serve
+grids passed. The phase grid approached from above the tabletop.
+An additional probe approaching from outside while rising found a
+missed early grazing contact. Next, bracket that first inward root
+even when the ball is already descending again by the end of the step.

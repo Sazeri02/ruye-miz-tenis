@@ -427,7 +427,9 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         } else if (separatingSpeed < detail::settleSpeed &&
             detail::gapAcceleration(b,hit.normal,hit.kind==Impact::Table ?
                                     detail::table : detail::net,m.air) < 0 &&
-            !(hit.kind==Impact::Table && hit.normal.y==1 && detail::leavesTable(b,m.air))) {
+            // A normalized vertical component can round just below 1.
+            !(hit.kind==Impact::Table && hit.normal.x==0 && hit.normal.z==0 &&
+              detail::leavesTable(b,m.air))) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
             // Sustained contacts have no rebound. A separation bias here
             // lets a short split end inside the gap and duplicate the tap.

@@ -405,6 +405,39 @@ void spunEscape() {
     assert(airborne>=400 && !suppressed && peak<1e-12);
 }
 
+void rimPhases() {
+    int samples = 0;
+    double peakPosition = 0, peakVelocity = 0;
+    for (double v : {.3,.45,.5,1.,2.,5.,10.,20.})
+    for (double spin : {-700.,0.,700.})
+    for (double down : {.001,.01,.02,.032,.034,.05})
+    for (double d : {.00001,.0001,.001,.005,.01,.015,.017,.019,.02,.025,.035,.05,.07,.09})
+    for (double phase : {0.,.00005,.00025,.0005,.0015,.0021,.0035}) {
+        // Generate nearby launch states. No assumption of RK reversibility.
+        const State contact{{0,tableY+radius,halfLength-d},{0,-down,v},{spin,0,0}};
+        auto b = flight(contact,-phase);
+        if (b.position.y<tableY+radius) continue;
+        auto split = b;
+        const auto r = advance(b);
+        assert(!r.exhausted);
+        unsigned count = 0;
+        for (int j=0; j<23; ++j) {
+            const auto q = advance(split,{},fixedStep/23);
+            assert(!q.exhausted);
+            for (unsigned k=0; k<q.count; ++k) {
+                assert(count<r.count && r.contacts[count].kind==q.contacts[k].kind);
+                ++count;
+            }
+        }
+        assert(count==r.count);
+        peakPosition = std::max(peakPosition,norm(split.position-b.position));
+        peakVelocity = std::max(peakVelocity,norm(split.velocity-b.velocity));
+        ++samples;
+    }
+    std::printf("Rim phases %d trials, peak deltas %.5g m %.5g m/s\n",samples,peakPosition,peakVelocity);
+    assert(samples>11000 && peakPosition<2e-5 && peakVelocity<.001);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -596,6 +629,7 @@ int main() {
     grazingRelease();
     nearEdgeRebound();
     spunEscape();
+    rimPhases();
     changingSlip();
     recapture();
     curvedSupport();
