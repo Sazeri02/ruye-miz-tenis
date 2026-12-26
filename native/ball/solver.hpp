@@ -82,6 +82,13 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
         double hi = dt;
         if (gap(end) > 0) {
             if (dot(delta(end),end.velocity) <= 0) return {};
+            // An outward-moving ball cannot return through its initial
+            // separating plane if even maximal deceleration is insufficient.
+            const auto d0 = delta(start);
+            const double speedBound = norm(start.velocity) + gravity*dt;
+            const double accelBound = gravity + 0.5*air.density*area/mass
+                * (air.drag+air.maxLift)*speedBound*speedBound;
+            if (dot(d0,start.velocity) > norm(d0)*accelBound*dt) return {};
             // The squared distance derivative has the sign of d dot v.
             double lo = 0;
             for (int i=0; i<24; ++i) {
@@ -92,14 +99,20 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
             }
             if (gap(flight(start,hi,air)) >= 0) return {};
         }
+        // Newton on signed clearance converges in one iteration for a
+        // plane in uniform motion. Preserve a bracket for curved/grazing hits.
         double lo = 0;
-        for (int i=0; i<30; ++i) {
-            const double mid = (lo+hi)*0.5;
-            if (gap(flight(start,mid,air)) > 0) lo = mid;
-            else hi = mid;
+        for (int i=0; i<40; ++i) {
+            const Vector d = delta(at);
+            const double length = norm(d);
+            const double approach = -dot(d,at.velocity);
+            if (approach > 0 && std::abs(length-radius) < 1e-13) break;
+            if (length > radius) lo = t;
+            else hi = t;
+            const double trial = approach > 0 ? t+(length-radius)*length/approach : hi;
+            t = (i<10 && trial > lo && trial < hi) ? trial : (lo+hi)*0.5;
+            at = flight(start,t,air);
         }
-        t = hi;
-        at = flight(start,t,air);
     }
     Vector d = delta(at);
     const double length = norm(d);

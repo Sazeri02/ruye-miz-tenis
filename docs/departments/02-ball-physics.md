@@ -67,3 +67,17 @@ Wasm passed 2,400 ticks at rest on table and tape with no events, 44 real
 bounces in the 10-second drop with no exhaustion, and a rolling departure
 over the end. The sampled first apex and rally endpoint were unchanged.
 Next, quantify and eliminate false rim results for very fast near-tangencies.
+
+## Cycle 3 · timing precision and cost
+
+An offline 200,000-case edge search with 64 interior samples per reported
+miss found no missed penetrations over 10 nm. The measurable problem was
+cost. Even linear net hits ran a full root bisection followed by a redundant
+closest-approach search while moving away. Added a gravity and aerodynamic force
+bound for separating trajectories and safeguarded Newton iterations with
+bisection fallback. For 200,000 vacuum 60 m/s net crossings the median of
+three GCC -O3 trials on the same host fell from 3.437 to 1.168 s. Worst
+time error against the analytic crossing fell from 1.54e-12 to 2.17e-19 s.
+The permanent 2,048-case regression measured 3.253e-19 s on GCC and Wasm.
+The edge search still found zero misses. Next, validate transactional failure
+behavior and engine callback compatibility.

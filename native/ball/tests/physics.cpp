@@ -81,6 +81,21 @@ void slip() {
     assert(back.velocity.z < 6 && back.spin.x > -500);
 }
 
+void highSpeedTiming() {
+    Model vacuum{};
+    vacuum.air.density = 0;
+    double worst = 0;
+    for (int i=0; i<2048; ++i) {
+        const double distance = 1e-7 + 0.08*i/2048;
+        State b{{0,0.85,-radius-distance},{0,0,60},{}};
+        const auto r = advance(b,vacuum);
+        assert(!r.exhausted && r.count == 1);
+        worst = std::max(worst,std::abs(distance/60-r.contacts[0].seconds));
+    }
+    std::printf("Worst net timing error %.4g s\n",worst);
+    assert(worst < 1e-14);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -123,6 +138,7 @@ int main() {
     drop();
     contacts();
     slip();
+    highSpeedTiming();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
