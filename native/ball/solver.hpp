@@ -172,6 +172,27 @@ inline bool supported(const State& b, const Rectangle& rect) {
     return std::abs(dot(b.velocity,d)) < radius*1e-10;
 }
 
+// Resolve support up to the edge of a flat face. Otherwise a substep
+// whose endpoint is beyond the rim drops the entire normal impulse.
+// Ignore the normal coordinate of each zero-thickness rectangle.
+inline double faceExit(const State& start, const State& end, double dt,
+                       const Rectangle& rect, const Air& air) {
+    const auto inside = [&](Vector p) {
+        return p.x>=rect.lo.x && p.x<=rect.hi.x &&
+               (rect.lo.y==rect.hi.y || (p.y>=rect.lo.y && p.y<=rect.hi.y)) &&
+               (rect.lo.z==rect.hi.z || (p.z>=rect.lo.z && p.z<=rect.hi.z));
+    };
+    if (inside(end.position) || !inside(start.position)) return dt;
+    double lo = 0, hi = dt;
+    for (int i=0; i<42; ++i) {
+        const double mid = (lo+hi)*0.5;
+        if (inside(flight(start,mid,air).position)) lo = mid;
+        else hi = mid;
+    }
+    // At the boundary already. Allow the next step to leave the surface.
+    return lo>1e-13 ? lo : dt;
+}
+
 inline void support(State& b, const Rectangle& rect, double friction) {
     const auto point = rect.nearest(b.position);
     const auto d = b.position-point;
@@ -191,7 +212,7 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     if (!(dt > 0 && dt <= fixedStep)) { out.exhausted = true; return out; }
     double elapsed = 0;
     while (elapsed < dt) {
-        const double step = std::min(dt-elapsed, fixedStep*0.5);
+        double step = std::min(dt-elapsed, fixedStep*0.5);
         const bool rolling = detail::supported(b,detail::table);
         const bool onNet = detail::supported(b,detail::net);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
@@ -200,6 +221,12 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             if (onNet) detail::support(at,detail::net,netFriction);
         };
         State end = flight(b,step,m.air);
+        if (rolling || onNet) {
+            const auto original = step;
+            if (rolling) step = detail::faceExit(b,end,step,detail::table,m.air);
+            if (onNet) step = std::min(step,detail::faceExit(b,end,original,detail::net,m.air));
+            if (step < original) end = flight(b,step,m.air);
+        }
         constrain(end);
         auto hit = rolling ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::table,true);
         const auto net = onNet ? detail::Hit{} : detail::sweep(b,end,step,m.air,detail::net,false);

@@ -283,6 +283,35 @@ void splitPressure() {
     assert(worst<1e-5);
 }
 
+void rimRelease() {
+    // With no drag or friction, the ball remains level until its centre
+    // crosses the edge. At 10 m/s the rim curves away faster than gravity.
+    Model vacuum{};
+    vacuum.air.density = 0;
+    vacuum.table.friction = vacuum.table.slipSlope = 0;
+    double worst = 0, split = 0;
+    for (bool lateral : {false,true}) for (double sign : {-1.,1.}) {
+        for (int i=1; i<=64; ++i) {
+            const double flat = fixedStep*i/65, falling = fixedStep-flat;
+            State b = lateral
+                ? State{{sign*(halfWidth-10*flat),tableY+radius,.5},{sign*10,0,0},{}}
+                : State{{0,tableY+radius,sign*(halfLength-10*flat)},{0,0,sign*10},{}};
+            auto fine = b;
+            const auto r = advance(b,vacuum);
+            assert(!r.exhausted && !r.count);
+            for (int j=0; j<16; ++j) {
+                const auto sub = advance(fine,vacuum,fixedStep/16);
+                assert(!sub.exhausted && !sub.count);
+            }
+            worst = std::max(worst,std::abs(b.velocity.y+gravity*falling));
+            split = std::max(split,norm(b.velocity-fine.velocity));
+            assert(std::abs(b.position.y-(tableY+radius-gravity*falling*falling/2))<1e-10);
+        }
+    }
+    std::printf("Rim release 256 cases, peak analytic %.4g split %.4g m/s\n",worst,split);
+    assert(worst<1e-9 && split<1e-9);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -333,6 +362,7 @@ int main() {
     splitAtImpact();
     sustainedPressure();
     splitPressure();
+    rimRelease();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);

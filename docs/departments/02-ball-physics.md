@@ -496,3 +496,22 @@ flag on the omitted frame, removing that scan row, or declaring a replay
 rejected each track. These are synthetic timing checks only.
 
 Next, inspect solver continuity when contact changes between adjacent ticks.
+
+## Contact 1 · rolling off a finite surface
+
+A sweep of 10,000 initially supported shots near a sideline compared
+one tick against 16 smaller calls. The peak speed-vector difference
+reached 0.13188 m/s. Support was skipped for an entire substep when
+the endpoint lay beyond the edge. Now split at the last instant on
+the flat face. The same sweep peaked at 0.00648 m/s or less. Five event
+counts still differed for near-zero normal velocities.
+
+A deterministic fixture crosses each edge at 64 phases. With drag and
+friction disabled and 10 m/s travel, free fall starts when the centre
+crosses that edge. GCC and Wasm measured peak vertical velocity error
+4.58e-15 m/s against the analytical solution. Tested in the integrated
+candidate (main cf14115 plus engine e7eff58 and AI 84634f1). All 2,400
+native/Wasm ticks matched exactly, three serve tracks passed and a
+Chromium Space serve led to a point at tick 686.
+
+Next, examine the remaining discrepancy when sliding changes to rolling.
