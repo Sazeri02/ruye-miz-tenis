@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2
 import type { StudioContext, StudioModule } from '../contracts';
 import type { StillId } from './temporal';
 import { IncompleteTarget, Optics } from './optics';
-import { commonSamples, requestedEV, requestedMinDpr, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
+import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, requestedTier, settings, targetBytes, viewport, type RenderOptions, type RenderTier } from './settings';
 
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
@@ -18,7 +18,7 @@ export interface RenderModule extends StudioModule {
   invalidateStill(): void;
   stats(): {
     tier: RenderTier; width: number; height: number; hdr: boolean; samples: number;
-    exposure: number; fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
+    exposure: number; occlusion: number; fallback: RenderFallback; accumulated: number; targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
@@ -32,15 +32,14 @@ export function readRenderStats(canvas: HTMLCanvasElement) {
 
 export function createModule(ctx: StudioContext, options: RenderOptions = {}): RenderModule {
   const { renderer, camera, scene, canvas } = ctx;
-  if (options.tier === undefined || options.minDpr === undefined || options.exposureEV === undefined) {
-    const search = canvas.ownerDocument.defaultView?.location.search ?? '';
-    options = {
-      ...options,
-      tier: options.tier ?? requestedTier(search),
-      exposureEV: options.exposureEV ?? requestedEV(search),
-      minDpr: options.minDpr ?? requestedMinDpr(search),
-    };
-  }
+  const search = canvas.ownerDocument.defaultView?.location.search ?? '';
+  options = {
+    ...options,
+    tier: options.tier ?? requestedTier(search),
+    occlusion: options.occlusion ?? requestedOcclusion(search),
+    exposureEV: options.exposureEV ?? requestedEV(search),
+    minDpr: options.minDpr ?? requestedMinDpr(search),
+  };
   const original = {
     clear: renderer.getClearColor(new Color()), alpha: renderer.getClearAlpha(),
     tone: renderer.toneMapping, exposure: renderer.toneMappingExposure,
@@ -106,14 +105,15 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
     const requested = profile.glare > 0 || profile.smoothing > 0 ||
-      profile.samples > canvasSamples || profile.temporal;
+      profile.samples > canvasSamples || profile.temporal || profile.occlusion > 0;
     if (fallback !== 'incomplete-target') {
       fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
     }
     const needsHDR = !fallback && requested;
-    if (!needsHDR || optics?.samples !== samples) {
+    const depth = profile.occlusion > 0;
+    if (!needsHDR || optics?.samples !== samples || optics.depth !== depth) {
       optics?.dispose();
-      optics = needsHDR ? new Optics(samples) : undefined;
+      optics = needsHDR ? new Optics(samples, depth) : undefined;
     }
     if (profile.glare === 0 && previous.glare > 0) optics?.releaseGlare();
     if (size) resize(...size);
@@ -146,7 +146,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     try {
       if (optics) {
         try {
-          optics.render(renderer, scene, camera, profile.glare, profile.smoothing, captureId(stillId), profile.targetBytes);
+          optics.render(renderer, scene, camera, profile, captureId(stillId));
         } catch (error) {
           if (!(error instanceof IncompleteTarget)) throw error;
           optics.dispose();
@@ -165,7 +165,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function stats() {
     return {
-      tier: profile.tier, exposure, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      tier: profile.tier, exposure, occlusion: optics?.depth ? profile.occlusion : 0, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,

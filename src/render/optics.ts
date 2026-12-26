@@ -1,9 +1,10 @@
 import {
-  HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
+  DepthTexture, HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
-import { targetBytes } from './settings';
+import { contactPass } from './contacts';
+import { targetBytes, type settings } from './settings';
 import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
@@ -82,7 +83,7 @@ const average = radiance + /* glsl */ `
     gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
   }`;
 
-const finish = radiance + /* glsl */ `
+const finish = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
   uniform float amount;
@@ -118,6 +119,7 @@ const finish = radiance + /* glsl */ `
       }
       gl_FragColor.rgb = filtered;
     }
+    if (occlusion > 0.) gl_FragColor.rgb *= visibility();
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -127,6 +129,7 @@ const finish = radiance + /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
+      occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
       resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
@@ -167,8 +170,11 @@ export class Optics {
 
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
-  constructor(readonly samples: number) {
-    this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
+  constructor(readonly samples: number, readonly depth: boolean) {
+    this.image = new WebGLRenderTarget(1, 1, {
+      type: HalfFloatType, samples, resolveDepthBuffer: depth,
+      depthTexture: depth ? new DepthTexture(1, 1) : null,
+    });
     this.quad.frustumCulled = false;
   }
 
@@ -252,7 +258,8 @@ export class Optics {
     return this.history;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, smoothing: number, stillId: StillId | undefined, budget: number) {
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, profile: ReturnType<typeof settings>, stillId?: StillId) {
+    const { glare, smoothing, targetBytes: budget, occlusion } = profile;
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
@@ -273,6 +280,10 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.occlusion!.value = this.accumulated ? 0 : occlusion;
+      this.display.uniforms.surfaceDepth!.value = this.image.depthTexture;
+      this.display.uniforms.inverseLens!.value = camera.projectionMatrixInverse;
+      this.display.uniforms.focalLengthPx!.value = camera.projectionMatrix.elements[5] * height * .5;
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
       this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;
