@@ -1,6 +1,7 @@
 #pragma once
 
 #include "match/umpire.hpp"
+#include "match/studio.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -80,7 +81,7 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
         const auto& e = events.items[i];
         if (e.tick != state.tick) return false;
         if (i < first) {
-            if (e.kind < Kind::paddle || e.kind > Kind::serve) return false;
+            if (!detail::rawContact(e, state.tick)) return false;
         } else if (e.kind != calls[i-first] || e.side != actor) return false;
     }
     return true;
@@ -90,6 +91,11 @@ inline bool rulingMatches(const Replay& r, const Snapshot& state, const Events& 
 // which ends an attempt can already show the award and next server.
 inline bool rallyFrameMatches(const Replay& r, const Snapshot& state, const Events& events) {
     if (state.tick == r.end) return rulingMatches(r, state, events);
+    // Before the decision only physical contacts can belong to this
+    // rally. A stale award in the same batch invalidates the sample.
+    if (events.count < 0 || events.count > static_cast<int>(std::size(events.items))) return false;
+    for (int i = 0; i < events.count; ++i)
+        if (!detail::rawContact(events.items[i], state.tick)) return false;
     const auto& score = r.before;
     return state.tick >= r.begin && state.tick < r.end && state.phase == tt::Phase::rally &&
            valid(score.server) && state.server == static_cast<int>(score.server) &&

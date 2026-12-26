@@ -940,6 +940,42 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void reviewFrameEvents() {
+    Fixture f;
+    const auto result = f.point(left);
+    const auto& r = f.rules.lastRally();
+    tt::Snapshot state{};
+    state.tick = static_cast<unsigned>(*r.serviceStrike);
+    state.phase = tt::Phase::rally;
+    tt::Events batch{};
+    batch.items[batch.count++] = {state.tick, tt::Kind::paddle, 0, {}, 1};
+    CHECK(rallyFrameMatches(r, state, batch));
+    for (int i = 0; i < 5; ++i) {
+        auto bad = batch;
+        auto& event = bad.items[bad.count++];
+        event = {state.tick, tt::Kind::table, 0, {}, 1};
+        switch (i) {
+        case 0: event.kind = tt::Kind::point; break;
+        case 1: --event.tick; break;
+        case 2: event.side = 2; break;
+        case 3: event.position.z = NAN; break;
+        case 4: event.speed = -1; break;
+        }
+        CHECK(!rallyFrameMatches(r, state, bad));
+    }
+    for (auto n : {-1, 17}) {
+        batch.count = n;
+        CHECK(!rallyFrameMatches(r, state, batch));
+    }
+    state.tick = static_cast<unsigned>(r.end);
+    batch.count = 1;
+    batch.items[0] = {state.tick, tt::Kind::floor, 1, {}, 1};
+    CHECK(publish(f.rules, result, state, batch));
+    CHECK(rallyFrameMatches(r, state, batch));
+    batch.items[0].side = 2;
+    CHECK(!rallyFrameMatches(r, state, batch));
+}
+
 void forkedClip() {
     Fixture first, second;
     first.point(left);
@@ -1593,6 +1629,7 @@ void corruptCall() {
 }
 
 int main() {
+    reviewFrameEvents();
     forkedClip();
     reviewContactOrder();
     adjacentScores();
