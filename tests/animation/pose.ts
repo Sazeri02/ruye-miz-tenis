@@ -17,7 +17,9 @@ import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
 import { attempt } from './sweep'
+import { retreat, serveVariant } from './serve'
 import { lateReturn } from './late'
+import { lowReplay } from './lowReplay'
 
 // Optional replay of a real release from the architecture WASM entry.
 interface Engine {
@@ -30,7 +32,7 @@ const depth = query.has('depth')
 const reversal = query.has('move') || depth
 const series = query.has('series')
 const sweep = query.has('sweep')
-const seed = Number(query.get('sweep') ?? 0)
+const seed = query.has('low') ? 2 : Number(query.get('sweep') ?? 0)
 const serviceTrace = query.has('qa')
 const pole = query.has('pole')
 const bridge = Object.values(
@@ -197,7 +199,10 @@ function draw() {
         command.spin = 0.1
       }
       if (sweep) Object.assign(command, attempt(seed, i, query.has('travel')))
+      if (query.has('serve')) Object.assign(command, serveVariant(Number(query.get('serve')), i))
+      if (query.has('retreat')) Object.assign(command, retreat(i))
       if (query.has('late')) Object.assign(command, lateReturn(i, query.has('repeat')))
+      if (query.has('low')) Object.assign(command, lowReplay(i))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)

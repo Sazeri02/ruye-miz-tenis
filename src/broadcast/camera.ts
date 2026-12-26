@@ -66,8 +66,10 @@ export class BroadcastRig {
   private extraTilt = 0
   private focusZ = 0
   private retreat = 0
+  private depthLead = 0
   private previousShot?: CameraCue['shot']
   private previousAspect = 0
+  private previousRise = 0
   private previousShift = 0
   private previousTangent = 0
 
@@ -98,6 +100,8 @@ export class BroadcastRig {
     this.crop = !!score
     this.left = this.right = 0
     this.lateral = this.crop && (cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects)) && camera.aspect < 1.15
+    const portrait = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.05)
+    const insert = 1 - MathUtils.smoothstep(camera.aspect, 0.9, 1.5)
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
@@ -105,7 +109,9 @@ export class BroadcastRig {
     // Hold room for the result title above the receiver on phones. Its
     // first visible frame must not move the court abruptly after landing.
     const header = score && score.bottom < 0.5 ? score.bottom : 0
-    const reserve = cue.shot === 'player' && this.lateral && header ? 0.082 * (1 - expansion) : 0
+    const approaching = cue.shot === 'wide' && cue.ball
+      ? MathUtils.smoothstep(this.end * cue.ball.z, 2.6, 3.85) : 0
+    const reserve = this.lateral && header ? 0.082 * (1 - expansion) * (cue.shot === 'player' ? 1 : approaching) : 0
     const top = MathUtils.clamp(Math.max(title, header + reserve) + 0.018,
       MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
@@ -117,6 +123,13 @@ export class BroadcastRig {
     if (cue.shot !== this.previousShot) this.previousAspect = 0
     this.previousShot = cue.shot
     if (cue.shot !== 'player') this.following = false
+    // Lead a deep return toward the camera before it runs under the
+    // near player. Ease the retreat back after the point without a cut.
+    if (cue.shot === 'player' || cue.shot === 'wide') {
+      const lead = this.lateral && cue.ball ? portrait * MathUtils.smoothstep(side * cue.ball.z, 1.82, 4.48) : 0
+      this.depthLead = this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0
+        ? Math.max(lead, this.depthLead * Math.exp(-cue.dt / 0.72)) : lead
+    }
     if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
     switch (cue.shot) {
       case 'sideline': {
@@ -175,6 +188,19 @@ export class BroadcastRig {
             }
           }
         }
+        // In compact landscape the scoreboard sits directly over a
+        // near-end lob. Lead the top rim of the ball below the panel
+        // before it reaches the panel's right edge. Hold the fixed mount.
+        if (cue.ball && cue.score && cue.score.bottom < 0.5) {
+          const { x, y, z } = cue.ball
+          const distance = throwDistance - side * (x * along + z * across)
+          const depth = distance * Math.cos(normal) + (eye.y - y) * Math.sin(normal)
+          const screenX = 0.5 + side * (x * across - z * along) / (2 * depth * camera.aspect * tangent)
+          const weight = 1 - MathUtils.smoothstep(screenX - cue.score.right, 0.04, 0.19)
+          const top = Math.min(0.44, cue.score.bottom + 0.031)
+          const limit = Math.atan2(eye.y - y - 0.02, distance) + Math.atan((1 - 2 * top) * tangent) - normal
+          if (limit < tilt) tilt = MathUtils.lerp(tilt, limit, weight)
+        }
         if (cue.dt !== undefined && cue.dt >= 0) {
           // Protect immediately, then ease back from either direction.
           if (Math.abs(this.extraTilt) > Math.abs(tilt) && tilt * this.extraTilt >= 0) {
@@ -216,7 +242,7 @@ export class BroadcastRig {
         const depth = Math.max(1.8, side * this.shoulder.z, side * cue.player.z - 0.3)
         const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.4)
         eye.set(x * 0.92 - (0.29 + 0.21 * narrow) * side, 3.76 + 0.85 * narrow,
-          (depth + 1.73 + 0.65 * narrow) * side)
+          (depth + 1.73 + 0.65 * narrow + 1.15 * this.depthLead) * side)
         aim.set(x * (0.31 + 0.23 * narrow), 0.97, (0.44 + 0.48 * narrow) * side)
         fov = 36
         bounds = table
@@ -241,19 +267,29 @@ export class BroadcastRig {
         fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
         break
       }
-      case 'approach':
-        eye.set(5.65 * side, 2.88, side * 3.9)
+      case 'approach': {
+        // Look down the long dimension of a phone. A sideline lens
+        // spends most of this frame on the ceiling and a near barrier.
+        // Look toward the server for the portrait opening. Interpolate
+        // around the table to avoid flipping ends on a narrow resize.
+        const angle = MathUtils.lerp(Math.atan2(3.9, 5.65), Math.atan2(-6.25, 2.5), portrait)
+        const radius = MathUtils.lerp(Math.hypot(5.65, 3.9), Math.hypot(2.5, 6.25), portrait)
+        eye.set(side * radius * Math.cos(angle), 2.88 + 1.15 * portrait, side * radius * Math.sin(angle))
         aim.set(0, 0.9, 0)
         fov = 28
         bounds = table
         break
+      }
       case 'contact': {
         const { x, y, z } = cue.impact
-        eye.set(4.4 * side, 1.63, -z * 0.24)
+        // A steeper insert puts the court under the blade in portrait.
+        // Leave the header clear of the contact and the striking hand.
+        eye.set((4.4 - 0.9 * insert) * side, 1.63 + 2.8 * insert, -z * (0.24 + 1.35 * insert))
         // Keep a tight, steady composition over the strike itself, then
         // follow the ball away with a two-subject frame on either side.
-        const blend = 0.48 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
+        const blend = (0.48 - 0.15 * insert) * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
+        if (cue.score) aim.y -= portrait * 0.105
         fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
         break
       }
@@ -276,6 +312,15 @@ export class BroadcastRig {
         aim.set(0, 0.91, cue.finish
           ? Math.sign(cue.finish.z) * MathUtils.clamp((Math.abs(cue.finish.z) - 1.8) * 0.43, 0, 1.1)
           : MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
+        if (portrait && finish) {
+          // The portrait follow has to fit the landing as well as the
+          // two ends. Look down the return and leave space on its side.
+          const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
+          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), Math.atan2(6.95 * behind, 0.65), portrait)
+          const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, 3.85, portrait), radius * Math.sin(angle))
+          aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
+        }
         fov = 27
         bounds = table
         break
@@ -319,8 +364,13 @@ export class BroadcastRig {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.impact), safe))
         }
       }
+      // The blade needs its own clearance at the impact location. As the
+      // ball exits, a second blade-sized envelope produces a visible zoom
+      // surge on tall displays. Keep 45 mm half-width around the 20 mm
+      // radius ball at full portrait, plus the normal action-safe insets.
+      const ballScale = cue.shot === 'contact' ? MathUtils.lerp(1, 0.045 / 0.14, insert) : 1
       for (const corner of contactZone) {
-        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.ball), safe))
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).multiplyScalar(ballScale).add(cue.ball), safe))
         if (cue.shot === 'follow' && cue.finish) {
           tangent = Math.max(tangent, this.fit(this.scratch.copy(corner).add(cue.finish), safe))
         }
@@ -350,6 +400,13 @@ export class BroadcastRig {
       }
     }
     if (cue.shot === 'player' || cue.shot === 'wide' || cue.shot === 'sideline') {
+      if (this.depthLead > 0 && cue.shot !== 'sideline') {
+        // Start from the athlete-only frame before fitting the descending
+        // ball. The exact point fit below may always widen this further.
+        const base = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+        const open = MathUtils.degToRad(cue.shot === 'player' ? 81 : 59) / 2
+        tangent = Math.max(tangent, Math.tan(MathUtils.lerp(Math.atan(base), open, this.depthLead)))
+      }
       const b = cue.ball
       // Stay on a live return down to the floor. A wide miss can remain
       // in play for dozens of ticks after dropping below the table.
@@ -372,13 +429,16 @@ export class BroadcastRig {
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+    let desiredRise = 0
     let desiredShift = 0
     if (cue.shot === 'player' || ('subjects' in cue && cue.subjects)) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
         // A point removes the ball from the active bounds. Keep the net
         // moving continuously while the lens releases. The new crop still
         // takes precedence if a moving subject needs immediate protection.
-        desiredShift = this.previousShift * Math.exp(-cue.dt / 0.24)
+        const settle = Math.exp(-cue.dt / 0.24)
+        desiredRise = this.previousRise * settle
+        desiredShift = this.previousShift * settle
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.
         const released = tangent + excess * Math.exp(-cue.dt / 0.65)
@@ -393,7 +453,7 @@ export class BroadcastRig {
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
     // Recompute the allowable shift after the lens release. Prefer the
     // unshifted camera whenever both subject bounds already fit.
-    let rise = this.crop ? MathUtils.clamp(0,
+    let rise = this.crop ? MathUtils.clamp(desiredRise,
       this.down / (2 * tangent) + bottom - 0.5, 0.5 - top - this.up / (2 * tangent)) : 0
     if (this.lateral && eye.y > 6.9) {
       // The nearest end of the 7 m lighting bank can enter the frame on
@@ -413,6 +473,7 @@ export class BroadcastRig {
     const span = 2 * camera.aspect * tangent
     const shift = this.lateral ? MathUtils.clamp(desiredShift,
       this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
+    this.previousRise = rise
     this.previousShift = shift
     if (rise || shift) {
       camera.setViewOffset(camera.aspect, 1, shift * camera.aspect, rise, camera.aspect, 1)

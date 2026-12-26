@@ -33,7 +33,7 @@ const sourceNames: Record<Joint, string> = {
 /** The app can run characters before animation. Read the final IK transforms
  * during scene traversal, before any shadow, culling or skeleton upload. */
 export class AthleteRoot extends Group {
-  supportSleeves?: () => void
+  supportJoints?: () => void
   gaze?: ReturnType<typeof gaze>
   follow?: ReturnType<typeof retarget>
   override updateMatrixWorld(force?: boolean) {
@@ -41,7 +41,7 @@ export class AthleteRoot extends Group {
       if (this.follow.source.parent) this.follow.sample()
       else this.follow = undefined
     }
-    this.supportSleeves?.()
+    this.supportJoints?.()
     super.updateMatrixWorld(force)
     this.gaze?.update()
   }

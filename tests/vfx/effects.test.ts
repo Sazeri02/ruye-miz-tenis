@@ -149,3 +149,45 @@ it('keeps scuffs at a sliding sole and clears grains after landing', () => {
   expect(dust.count).toBe(0);
   fx.dispose!();
 });
+
+it('returns from an explicit backward replay without clearing the held point', () => {
+  const { fx, state, position, render } = fixture();
+  fx.event!({ kind: 'point', tick: 2900, side: 1, position, speed: 0 }, state);
+  state.phase = 'point';
+  render(3000);
+  expect(fx.crowd).toBeCloseTo(0.65);
+  fx.replay(0.1);
+  render(2800);
+  render(2500);
+  expect(fx.crowd).toBe(0);
+  fx.replay();
+  render(3000);
+  expect(fx.crowd).toBeCloseTo(0.65);
+  render(0);
+  render(3000);
+  expect(fx.crowd).toBe(0);
+  fx.dispose!();
+});
+
+it('keeps individual recorded contact ticks sharp when scrubbing', () => {
+  const { scene, fx, state, position, render } = fixture();
+  const shell = scene.getObjectByName('vfx.ballExposure')!;
+  for (const [kind, tick] of [['paddle', 120], ['table', 240], ['net', 360], ['floor', 480]] as const) {
+    fx.event!({ kind, tick, side: 0, position, speed: 12 }, state);
+  }
+  render(500);
+  fx.replay(0.8);
+  for (const tick of [480, 120, 360, 240]) {
+    render(tick - 1);
+    expect(shell.visible).toBe(true);
+    render(tick);
+    expect(shell.visible).toBe(false);
+    render(tick + 1);
+    expect(shell.visible).toBe(true);
+  }
+  fx.reset();
+  fx.replay(0.8);
+  render(120);
+  expect(shell.visible).toBe(true);
+  fx.dispose!();
+});

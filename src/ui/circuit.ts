@@ -1,3 +1,4 @@
+import { entryName } from './registration'
 import type { MatchActions } from './menu'
 import type { Pair } from './score'
 
@@ -56,6 +57,8 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
   const session = api.openTournament(root, { restart: actions.restart, setPaused: actions.setPaused })
   let participating = false
   let invitation: Tour | undefined
+  let playerName = 'You'
+  const entryTime = Date.now()
   return {
     get participating() { return participating },
     get active() { return !!session.active },
@@ -67,7 +70,7 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         conflict: 'The circuit changed in another tab. Reload to use the newer save.',
       })[saveError]
       // Preview the published field without creating a save or resetting the engine.
-      const preview = tour ?? (invitation ??= api.invitation('You', Date.now()))
+      const preview = tour ?? (invitation ??= api.invitation(playerName, entryTime))
       const { current, playerId } = preview
       return {
         issue, retry: !!tour && saveError === 'unavailable', fresh: !tour,
@@ -78,6 +81,14 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
         player: current.seeds.find(p => p.id === playerId)!,
         size: current.seeds.length,
       }
+    },
+    rename(display: string) {
+      if (!invitation || session.tour || session.saveError) return 'This circuit already has a registered player.'
+      const rivals = invitation.current.seeds.filter(p => p.id !== invitation!.playerId).map(p => p.name)
+      const result = entryName(display, rivals)
+      if (!result.name) return result.problem
+      playerName = result.name
+      invitation = api.invitation(playerName, entryTime)
     },
     async check() {
       if (!session.saveError) await session.checkHost?.()
@@ -94,8 +105,10 @@ export function circuit(root: HTMLElement, actions: MatchActions, apply: (match:
       try {
         const { tour } = session
         if (replace && (!session.newSeason || !tour?.complete)) throw new Error('Circuit incomplete')
-        const match = replace ? await session.newSeason!('You')
-          : !tour ? await session.start('You')
+        // The invitation can have been loaded from storage on this page.
+        const registered = tour?.current.seeds.find(p => p.id === tour.playerId)?.name
+        const match = replace ? await session.newSeason!(registered ?? playerName)
+          : !tour ? await session.start(playerName)
           : tour.current.champion ? await session.nextEvent()
           : await session.resume()
         if (!match) return false

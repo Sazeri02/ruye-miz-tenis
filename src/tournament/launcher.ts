@@ -99,11 +99,12 @@ function launch(
     operation?.addEventListener('abort', cancel, { once: true })
     binding.addEventListener('abort', () => {
       operation?.removeEventListener('abort', cancel)
-      // On settlement the observer calls onRecorded synchronously after aborting.
-      // Wait for it to distinguish a result from an interrupted stream.
+      // Errors must clear the session before the UI builds this frame's
+      // result menu. For a normal abort, let onRecorded settle first.
       if (!operation?.aborted && onInterrupted) {
         const reason = observer?.error ?? null
-        queueMicrotask(() => onInterrupted(reason))
+        if (reason) onInterrupted(reason)
+        else queueMicrotask(() => onInterrupted(null))
       }
     }, { once: true })
     if (match.bestOf !== 5) throw new Error('This host requires best of five')
@@ -202,14 +203,33 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
     if (hostError) throw new Error('Check tournament host before launching')
   }
 
+  // Previewing a draw does not enter it. Back may leave a verified worker
+  // attached to the exhibition for an entire play session.
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  function releaseTables() {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
+    worker?.release()
+    second?.release()
+    verified = !worker
+  }
+
   function reserve() {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
     const operation = pending = new AbortController()
     preparing.set(observer!, operation)
     return operation
   }
 
   function release(operation: AbortController) {
-    if (pending === operation) pending = null
+    if (pending === operation) {
+      pending = null
+      // An external signal may have cancelled the second check after a
+      // successful first check. No reservation survives a failed preflight.
+      if (!verified) releaseTables()
+      else if (worker && !disposed) idleTimer = setTimeout(releaseTables, 30_000)
+    }
     if (preparing.get(observer!) === operation) preparing.delete(observer!)
   }
 
@@ -309,9 +329,7 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
       if (ownsMatch && !observer?.activeMatchId) actions.setPaused(true)
     }
     active = null
-    worker?.release()
-    second?.release()
-    verified = !worker
+    releaseTables()
     notify()
   }
 
@@ -327,8 +345,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   return {
     get phase() {
-      if (saveError || hostError) return 'blocked'
+      // The UI only offers cancellation for preparing. A previous check
+      // failure remains in hostError until the retry actually succeeds.
       if (pending) return 'preparing'
+      if (saveError || hostError) return 'blocked'
       if (active) return 'playing'
       if (matchError) return 'interrupted'
       if (!tour) return 'empty'

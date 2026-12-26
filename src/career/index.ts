@@ -18,6 +18,7 @@ export { advance, exportCareer, importCareer, loadCareer, saveCareer, startCaree
 export type { CareerSave, LoadResult, SaveStorage } from './save'
 export * from './draw'
 export * from './planner'
+export * from './history'
 
 export * from './fixture'
 export * from './host'

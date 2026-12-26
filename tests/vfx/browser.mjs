@@ -36,6 +36,13 @@ try {
       return courtSweep()
     }))
   }
+  if (process.argv.includes('--review')) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    console.log('native review', await page.evaluate(async () => {
+      const { nativeReview } = await import('/tests/vfx/native.ts')
+      return nativeReview()
+    }))
+  }
   if (errors.length) throw new Error(errors.join('\n'))
 } finally {
   await browser?.close()

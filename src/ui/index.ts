@@ -75,7 +75,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       eventBug.removeAttribute('title')
       eventBug.removeAttribute('aria-label')
       eventBug.classList.remove('tt-circuit')
-      label(eventTitle, options.eventTitle?.trim() || 'Singles')
+      label(eventTitle, options.eventTitle?.trim() || 'Exhibition')
       label(format, options.bestOf ? 'Best of ' + options.bestOf : '')
       format.hidden = !options.bestOf
       return
@@ -94,6 +94,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   }
   const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, apply)
   const career = careerFeed(ctx.root, hud, actions, apply)
+  if (!title && (season || career?.available)) label(eventTitle, 'Exhibition')
   const menu = createMenu(hud, names, actions, stats, labels, season, () => title, career)
 
   const coarse = matchMedia('(any-pointer: coarse)')
@@ -131,7 +132,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.betweenGames = state.phase === 'game'
       score.winner = winner
       board.update(score)
-      menu.update(score)
+      menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints)
       const canServe = state.phase === 'ready' && state.server === 0
       const serve = charging ? 'Release' : coarse.matches ? 'Your serve' :
         menu.controller ? 'Serve · RB' : 'Serve · Space'
