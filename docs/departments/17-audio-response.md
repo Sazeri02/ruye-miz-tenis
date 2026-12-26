@@ -64,3 +64,20 @@ level in the 950–2400 Hz band rose above the median by 7.26 and
 8.35 dB, up from 6.22 and 5.67 dB. All 61 checks and the build
 passed. Production response peak 0.071. Next inspect successive
 point reactions for an obvious repetition.
+
+## 6 · Repeated scoring
+
+The two synthesized responses alternated inside a five-step pitch
+cycle. That repeated the same bank on points five and six. A Chromium
+source trace found three adjacent repeats and five distinct bank/rate
+pairs in 16 points. Select the bank directly from the point count.
+The same trace found zero adjacent repeats and ten distinct pairs.
+No additional buffers are stored. Call `responseSequence()` from
+`tests/audio/browser.ts` to repeat this check.
+
+All 11 browser fixture exports, 61 audio tests and the build passed.
+The cue at the next service fell 9.43 dB with hush enabled. Live
+mute was silent. A production point peaked at 0.287 through play
+and 0.077 during the reaction. Next inspect startup on the next
+integrated build, particularly quiet time before a healthy worker
+delivers its full venue.

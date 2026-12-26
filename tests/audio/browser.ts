@@ -296,3 +296,36 @@ export async function distanceColour(rate = 48000) {
   }
   return { rate, near, far, tilt }
 }
+
+// Inspect actual sources without changing any shared browser prototypes.
+// A five-step pitch variation should visit both applause banks in turn.
+export function responseSequence() {
+  const ctx = new OfflineAudioContext(2, 24000, 24000)
+  const mix = createMix(ctx)
+  try {
+    const create = ctx.createBufferSource.bind(ctx)
+    const starts: AudioBufferSourceNode[] = []
+    ctx.createBufferSource = () => {
+      const source = create()
+      starts.push(source)
+      return source
+    }
+    const banks = new Set<AudioBuffer | null>()
+    const combinations = new Set<string>()
+    let previous = -1
+    for (let n = 0; n < 16; n++) {
+      mix.play({ cue: 'applause', tick: n * 240, pan: 0, rate: 1, gain: 0.3, hard: false })
+      const source = starts[n]
+      if (!source?.buffer) throw Error('Missing applause source')
+      banks.add(source.buffer)
+      const bank = Array.from(banks).indexOf(source.buffer)
+      if (bank === previous) throw Error('Repeated applause at point ' + (n + 1))
+      previous = bank
+      combinations.add(bank + '/' + source.playbackRate.value)
+    }
+    if (banks.size !== 2 || combinations.size !== 10) throw Error('Unexpected reaction bank')
+    return { banks: banks.size, combinations: combinations.size }
+  } finally {
+    mix.dispose()
+  }
+}

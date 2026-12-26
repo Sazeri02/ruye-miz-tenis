@@ -272,8 +272,11 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const fader = ctx.createGain()
     const stereoPan = ctx.createStereoPanner()
     const channel = cue === 'applause' ? channels.crowd : cue === 'ui' ? channels.ui : channels.court
-    const variation = next[cue]++ % 5
-    source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? variation % 2 : variation)
+    // Two applause banks alternate independently of the five pitch
+    // offsets. Wrapping pitch must not repeat the previous performance.
+    const serial = next[cue]++
+    const variation = serial % 5
+    source.buffer = impactLayer(sound, cue === 'ui' ? 0 : cue === 'applause' ? serial % 2 : variation)
     source.playbackRate.value = rate * (cue === 'ui' ? 1 : 1 + [0, -0.015, 0.009, 0.019, -0.008][variation])
     if (cue === 'applause') reactions.add(fader)
     fader.gain.value = gain * (cue === 'applause' ? 0.54 : 1)
