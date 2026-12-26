@@ -316,6 +316,10 @@ export class PlayerRig {
     // racket advances. Reduce the arc on deep reaches and during toss.
     const guide =
       (0.12 * action.yaw + 0.056 * action.pelvis) * (1 - open) * (1 - counter) * (1 - action.toss)
+    // When a wide return wraps behind the lead leg, draw the free
+    // elbow back and open the forearm away from the blade's path.
+    const behind = Math.max(0, Math.min(1, (this.gripTarget.z + 0.51) / 0.39))
+    const wrap = open * behind * behind * (3 - 2 * behind)
     this.gripTarget.applyQuaternion(this.root.quaternion).add(this.root.position)
     target.set(
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
@@ -329,6 +333,9 @@ export class PlayerRig {
         0.65 * drop,
       -0.41 - guide - 0.1 * action.toss + 0.16 * relax + 0.06 * clear + 0.23 * open + 0.14 * counter,
     )
+    target.x -= 0.085 * wrap
+    target.y += 0.085 * wrap
+    target.z += 0.44 * wrap
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
     const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
@@ -367,7 +374,7 @@ export class PlayerRig {
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
-    this.#pole.set(-0.86, -1, 0.62)
+    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)
