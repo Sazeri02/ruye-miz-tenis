@@ -284,3 +284,14 @@ I inspected the serve, retreat and point views. Both players remained visible.
 A destination inside the checkout was rejected. At three samples the last
 presentation lagged the engine by 14–15 ticks. Next, calculate movement on
 the presented timeline and reject stale or unmeasurable sequences.
+
+## Screen comparison 05 · Presented timing
+
+The steepest interval spanned 72 simulation ticks but only 58 presented
+ticks. Using presentation times changed its magnitude from 10.19 to 12.65
+percentage points per second. Added sequence analysis with stale time,
+path and missing-court checks. The staged release widened by 9.27 points,
+with horizontal centre error below 0.1 px. The fallback returned missing.
+The suite passed 39 offline tests and 154 frontend tests with one skipped.
+The build passed with a chunk size warning. Next, inspect a controlled
+multi-contact rally for recovery and paddle timing relative to contact.

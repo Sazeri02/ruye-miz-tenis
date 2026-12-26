@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import cv2
@@ -102,16 +103,75 @@ def measure(image):
     return options[0]
 
 
+def read_image(file):
+    data = np.fromfile(file, dtype=np.uint8)
+    if not data.size:
+        raise ValueError("Empty capture")
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("Unreadable capture")
+    return image
+
+
+def sequence(manifest):
+    """Compare frames using the 240 Hz tick of the last canvas presentation."""
+    frames = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(frames, list) or len(frames) < 2:
+        raise ValueError("Need at least two frames")
+    results = []
+    prior_step = prior_tick = prior_presented = -1
+    shape = None
+    for frame in frames:
+        if not isinstance(frame, dict):
+            raise TypeError("Invalid manifest record")
+        step, tick, shown = (frame.get(k) for k in ("step", "tick", "presented"))
+        if not (
+            all(type(n) is int for n in (step, tick, shown))
+            and step > prior_step
+            and tick > prior_tick
+            and prior_presented < shown <= tick
+        ):
+            raise ValueError("Stale or inconsistent clock")
+        name = frame.get("name")
+        if not isinstance(name, str) or not re.fullmatch(r"frame-\d+\.png", name):
+            raise ValueError("Invalid frame name")
+        path = manifest.parent / name
+        if path.is_symlink() or name != f"frame-{step:02d}.png":
+            raise ValueError("Unexpected frame path")
+        image = read_image(path)
+        if shape is not None and shape != image.shape:
+            raise ValueError("Inconsistent capture size")
+        shape = image.shape
+        row = measure(image)
+        if row["status"] != "candidate":
+            return {"status": row["status"], "step": step}
+        row.update(presented=shown, lag_ticks=tick - shown)
+        if results:
+            row["width_rate"] = (
+                (row["width"] - results[-1]["width"]) * 240 / (shown - prior_presented)
+            )
+        results.append(row)
+        prior_step, prior_tick, prior_presented = step, tick, shown
+    return {
+        "status": "measured",
+        "max_lag_ticks": max(row["lag_ticks"] for row in results),
+        "max_center_error": max(abs(row["center"] - 0.5) for row in results),
+        "width_change": results[-1]["width"] - results[0]["width"],
+        "frames": results,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("captures", type=Path, nargs="+")
+    p.add_argument("--sequence", type=Path)
+    p.add_argument("captures", type=Path, nargs="*")
     args = p.parse_args()
-    results = []
-    for file in args.captures:
-        image = cv2.imdecode(np.fromfile(file, dtype=np.uint8), cv2.IMREAD_COLOR)
-        if image is None:
-            raise ValueError("Unreadable capture")
-        results.append(measure(image))
+    if bool(args.sequence) == bool(args.captures):
+        p.error("Supply a sequence manifest or individual captures")
+    if args.sequence:
+        results = sequence(args.sequence)
+    else:
+        results = [measure(read_image(file)) for file in args.captures]
     print(json.dumps(results, indent=2, allow_nan=False))
 
 
