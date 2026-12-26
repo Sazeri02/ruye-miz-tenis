@@ -473,3 +473,7 @@ At 568×320 the high return left the blade behind the upper-left score for 12 of
 ## Review stability 6 · Aperture through the apex
 
 The large-score 568×320 replay lens changed by 4.77° while climbing. Record the highest ball pose with the swept player ranges, including an extra radius to account for changing depth. Keep the exact per-pose fit for other trajectories. The same 64 follow samples now have zero field variation. The inspection fixture captures the maximum sampled ball and guards fixed-shot variation below 0.1°. Actual Chromium showed the ball just below the header around (247,121) at apex and clear on the floor around (113,273) near the finish. All 152 high samples were clear of score and athlete geometry. 111 tests passed. Next verify the routine exchange at multiple shapes and address the remaining exit obstruction.
+
+## Review stability 7 · Routine exchange
+
+The phone lost one of 41 follow samples to the near shoulder at tick 314. Raise and offset the portrait mount for ordinary central returns, leaving the wide and deep alternatives intact. All 128 samples in the 390×844 routine clip cleared the animated players and score. Chromium showed the outgoing ball just left of the striker’s head and the floor miss left of the table. 111 tests passed. Next check replay at the wider lateral miss and tablet widths.

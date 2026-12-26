@@ -103,10 +103,10 @@ try {
       assert.equal(frames.filter(f => f.covered).length, 0, 'Ball under score in ' + shot)
       if (shot !== 'contact') assert(Math.max(...fields) - Math.min(...fields) < 0.1, 'Unstable replay lens')
       if (shot === 'contact' && !portrait) assert(Math.max(...fields) - Math.min(...fields) < 1, 'Contact zoom surge')
-      if (process.env.HIGH) assert.equal(blocked.length, 0, 'Player obstructs high replay during ' + shot)
-      if (blocked.length && process.env.CAPTURE) {
-        await page.evaluate(at => window.scrub(at), blocked[blocked.length >> 1].at)
-        await page.screenshot({ path: process.env.CAPTURE + shot + '-blocked.png' })
+      assert.equal(blocked.length, 0, 'Player obstructs replay during ' + shot)
+      if (shot === 'follow' && process.env.CAPTURE) {
+        await page.evaluate(at => window.scrub(at), frames[0].at)
+        await page.screenshot({ path: process.env.CAPTURE + 'first-follow.png' })
       }
     }
   }
