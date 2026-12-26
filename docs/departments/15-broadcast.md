@@ -477,3 +477,7 @@ The large-score 568×320 replay lens changed by 4.77° while climbing. Record th
 ## Review stability 7 · Routine exchange
 
 The phone lost one of 41 follow samples to the near shoulder at tick 314. Raise and offset the portrait mount for ordinary central returns, leaving the wide and deep alternatives intact. All 128 samples in the 390×844 routine clip cleared the animated players and score. Chromium showed the outgoing ball just left of the striker’s head and the floor miss left of the table. 111 tests passed. Next check replay at the wider lateral miss and tablet widths.
+
+## Review stability 8 · Wide miss
+
+The replay check only requested routine and high points. During a fixture edit one tablet invocation labeled high actually returned the routine point at tick 525. Add WIDE=1 for the same lateral stroke used in live tests. Validate the destination and rally height against the requested scenario before counting samples. Re-ran high on 630×844 with decision 876 and all 152 samples clear. Chromium on wide showed the ball in the right foreground on 390×844, 740×440 and 568×320 large score, with the blade and white ball visible in the insert. No athlete or score intersections across 135 samples per size. At tick 786 the wide endpoint is 2.68 m from the centre line. 111 tests passed. The high tablet finish at 79.7° shows excessive empty floor on the opposite side. Next evaluate an asymmetric crop.

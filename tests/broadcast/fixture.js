@@ -11,7 +11,7 @@ import { createReviewReplay, BroadcastRig, createModule } from '../../src/broadc
 const modules = import.meta.glob('../../src/{arena,lighting,characters,animation}/index.ts', { eager: true })
 
 // Use a separate engine and render context so a scrub cannot advance live play.
-export async function mount(root, high = false) {
+export async function mount(root, mode = 'routine') {
   const engine = await loadEngine()
   // Run the normal app binding as an independent control while the review
   // cursor is tested on a second instance of the same native binary.
@@ -25,12 +25,14 @@ export async function mount(root, high = false) {
   const idle = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: false }
   let point, held
   const tape = []
+  let peak = 0
   for (let step = 1; step <= 4 * HZ; ++step) {
     const command = { ...idle, serve: step === 1 }
-    if (high) strike(command, step, 'high')
+    strike(command, step, mode)
     const { state, events } = engine.step(command)
     stepNative(command)
     tape.push(...events)
+    if (state.phase === 'rally') peak = Math.max(peak, state.ball.position.y)
     point ??= events.find(event => event.kind === 'point')
     if (point && state.tick >= point.tick + 54) {
       held = state
@@ -46,6 +48,11 @@ export async function mount(root, high = false) {
     return ptr ? decode(wasm.HEAPF64, ptr) : undefined
   }, 0, point)
   if (!clip) throw Error('No contiguous native rally around the deciding stroke')
+  // Detect a changed engine trajectory or stale fixture before crediting
+  // coverage for the wrong point. Measure the pinned, pre-decision pose.
+  const { x, z } = clip.frame(clip.duration).state.ball.position
+  const scenario = Math.abs(x) > 2 ? 'wide' : peak > 2.3 && Math.abs(z) > 3.7 ? 'high' : 'routine'
+  if (scenario !== mode) throw Error(`Expected ${mode}, saw ${scenario} at x=${x}, z=${z}, peak=${peak}`)
   if (reads !== point.tick + 1) throw Error('Unexpected review window')
   if (JSON.stringify(stepNative(idle)) !== JSON.stringify(engine.step(idle))) {
     throw Error('Review changed the next live packet')

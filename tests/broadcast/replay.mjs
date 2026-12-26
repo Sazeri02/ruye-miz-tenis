@@ -33,13 +33,13 @@ try {
   }, !!process.env.LARGE)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('canvas', { state: 'attached' })
-  const tick = await page.evaluate(async high => {
+  const tick = await page.evaluate(async mode => {
     window.drawOnce()
     const tick = document.querySelector('canvas[data-tick]')?.dataset.tick
     const { mount } = await import('/tests/broadcast/fixture.js')
-    window.scrub = await mount(document.querySelector('#app'), high)
+    window.scrub = await mount(document.querySelector('#app'), mode)
     return Number(tick)
-  }, !!process.env.HIGH)
+  }, process.env.WIDE ? 'wide' : process.env.HIGH ? 'high' : 'routine')
   assert(Number.isFinite(tick), 'Root failed to present an engine tick')
   let contact
   let atImpact
