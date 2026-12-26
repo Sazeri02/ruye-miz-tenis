@@ -119,6 +119,28 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
                 rally.id, rally.seed, rally.winner, rally.reason, rally.mode};
 }
 
+// Two valid rulings can still represent incompatible branches after
+// restoring a checkpoint. Check the scoreboard on both sides of the gap.
+inline bool follows(const Replay& previous, const Replay& next) {
+    if (previous.seed != next.seed || previous.mode != next.mode ||
+        previous.bestOf != next.bestOf || previous.id + 1 != next.id ||
+        previous.end >= next.begin || previous.matchWon) return false;
+    if (previous.mode != Mode::Singles) return true;
+    const auto& a = previous.after;
+    const auto& b = next.before;
+    if (a.games.a != b.games.a || a.games.b != b.games.b ||
+        (a.expedite && !b.expedite)) return false;
+    if (previous.gameWon)
+        return b.game == a.game + 1 && !b.points.total() && b.nearEnd == other(a.nearEnd);
+    if (a.game != b.game || a.points.a != b.points.a || a.points.b != b.points.b ||
+        a.nearEnd != b.nearEnd) return false;
+    // Expedite may be requested between rallies. The previous
+    // receiver serves first, even after a service let.
+    if (!a.expedite && b.expedite)
+        return a.points.total() < 18 && b.server == other(previous.before.server);
+    return b.server == a.server;
+}
+
 // Give editors context around a point without re-announcing a neighbouring
 // decision. Pass the immediate neighbours when available. With no previous
 // or next record the history window supplies the corresponding bound.
@@ -126,15 +148,11 @@ inline std::optional<Clip> isolatedClip(const Replay& rally, Tick oldest, Tick n
                                         Tick lead, Tick tail, const Replay* previous,
                                         const Replay* next) {
     if (previous) {
-        if (!completed(*previous) || previous->seed != rally.seed ||
-            previous->id + 1 != rally.id || previous->end >= rally.begin)
-            return std::nullopt;
+        if (!completed(*previous) || !follows(*previous, rally)) return std::nullopt;
         oldest = std::max(oldest, previous->end + 1);
     }
     if (next) {
-        if (!completed(*next) || next->seed != rally.seed ||
-            next->id != rally.id + 1 || next->begin <= rally.end)
-            return std::nullopt;
+        if (!completed(*next) || !follows(rally, *next)) return std::nullopt;
         newest = std::min(newest, next->begin - 1);
     }
     return clip(rally, oldest, newest, lead, tail);
@@ -197,10 +215,7 @@ public:
 
     bool record(const Replay& r) {
         if (!completed(r)) return false;
-        if (const auto* last = at(0)) {
-            if (last->seed != r.seed || r.id != last->id + 1 || r.begin <= last->end)
-                return false;
-        }
+        if (const auto* last = at(0); last && !follows(*last, r)) return false;
         // Retain the last evicted decision as a cut boundary even when its
         // metadata has fallen out of the ring. A cold start mid-match has
         // no trustworthy lead-in before the first observed service.

@@ -756,3 +756,5 @@ Counted 24,623 paddle events against 23,746 approved strokes over the 128-match 
 ## Review across interrupted score histories
 
 1. A saved point with an extra point on its starting scoreboard still matched an authentic concluding engine frame. Require the existing umpire transition check on formatted singles replays before accepting their clips or terminal packets. The probe changed from accepted to rejected for both paths. Tested both opening servers, preserved unformatted historical clips without issuing a match-point call, and passed 2,549,118 checks over 1,024 matches. Next, test adjacent but individually valid awards from diverging histories.
+
+2. Reproduced adjacent attempt IDs and matching seed with different first-point winners. Both directions of isolated clip selection and the recent-rallies index had accepted the pair. Share an adjacency check for points, games, match format, service and end changes. The three probes now reject the splice. Genuine replacement after a rewind, a net let, between-point expedite and the next game still pass. GCC passed 2,549,224 checks. Next, check whether an omitted receiving bounce can survive return review.

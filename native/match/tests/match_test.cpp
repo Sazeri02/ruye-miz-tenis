@@ -940,6 +940,33 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void adjacentScores() {
+    Fixture one, two;
+    one.point(left);
+    const auto first = one.rules.lastRally();
+    two.point(right);
+    two.point(left);
+    const auto alternate = two.rules.lastRally();
+    CHECK(completed(first) && completed(alternate));
+    RecentRallies<2> recent;
+    CHECK(recent.record(first));
+    CHECK(!recent.record(alternate) && recent.size() == 1);
+    CHECK(!isolatedClip(first, 0, alternate.end, 0, 720, nullptr, &alternate));
+    CHECK(!isolatedClip(alternate, 0, alternate.end, 720, 0, &first, nullptr));
+    CHECK(one.land(true).call == Call::Let);
+    CHECK(recent.record(one.rules.lastRally()));
+    CHECK(one.send(A::RequestExpedite).expediteStarted);
+    one.point(left);
+    CHECK(recent.record(one.rules.lastRally()));
+    for (int i = 2; i < 11; ++i) {
+        one.point(left);
+        CHECK(recent.record(one.rules.lastRally()));
+    }
+    CHECK(one.send(A::NextGame).accepted());
+    one.point(right);
+    CHECK(recent.record(one.rules.lastRally()));
+}
+
 void reviewScoreTransition() {
     for (const auto server : {left, right}) {
         Fixture f({3, server});
@@ -1510,6 +1537,7 @@ void corruptCall() {
 }
 
 int main() {
+    adjacentScores();
     reviewScoreTransition();
     archivedEnds();
     corruptCall();
