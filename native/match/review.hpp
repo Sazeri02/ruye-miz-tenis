@@ -111,11 +111,18 @@ struct Clip {
     Player winner;
     Reason reason;
     Mode mode;
+    Tick release;
+    unsigned bestOf;
+    Score opening;
 
     bool belongsTo(const Replay& r) const {
         return completed(r) && decision == r.end && contains(decision) &&
                attempt == r.id && seed == r.seed && winner == r.winner &&
-               reason == r.reason && mode == r.mode;
+               reason == r.reason && mode == r.mode && release == r.begin && bestOf == r.bestOf &&
+               opening.game == r.before.game && opening.server == r.before.server &&
+               opening.nearEnd == r.before.nearEnd && opening.expedite == r.before.expedite &&
+               opening.points.a == r.before.points.a && opening.points.b == r.before.points.b &&
+               opening.games.a == r.before.games.a && opening.games.b == r.before.games.b;
     }
 
     constexpr bool contains(Tick tick) const { return first <= tick && tick <= last; }
@@ -131,7 +138,8 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
     const auto start = rally.begin - std::min(lead, rally.begin);
     const auto end = rally.end + std::min(tail, newest - rally.end);
     return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest,
-                rally.id, rally.seed, rally.winner, rally.reason, rally.mode};
+                rally.id, rally.seed, rally.winner, rally.reason, rally.mode,
+                rally.begin, rally.bestOf, rally.before};
 }
 
 // Two valid rulings can still represent incompatible branches after

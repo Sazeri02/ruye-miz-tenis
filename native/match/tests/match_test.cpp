@@ -940,6 +940,29 @@ void contactsInClip() {
     CHECK(!focus(fault, *clip(fault, 0, miss.tick)));
 }
 
+void forkedClip() {
+    Fixture first, second;
+    first.point(left);
+    second.point(right);
+    // Restart at the same clock after different point outcomes.
+    first.tick = second.tick = 100;
+    first.point(left);
+    second.point(left);
+    const auto& a = first.rules.lastRally();
+    const auto& b = second.rules.lastRally();
+    CHECK(a.end == b.end && a.id == b.id && a.reason == b.reason &&
+          a.winner == b.winner && a.seed == b.seed);
+    const auto cut = clip(a, 0, a.end);
+    CHECK(cut && cut->belongsTo(a) && focus(a, *cut));
+    CHECK(!cut->belongsTo(b) && !focus(b, *cut) && !finishClip(b, *cut, 40));
+    auto earlier = a;
+    --earlier.begin;
+    CHECK(completed(earlier) && !cut->belongsTo(earlier));
+    auto longer = a;
+    longer.bestOf = 7;
+    CHECK(completed(longer) && !cut->belongsTo(longer));
+}
+
 void reviewContactOrder() {
     Fixture f;
     f.point(right);
@@ -1570,6 +1593,7 @@ void corruptCall() {
 }
 
 int main() {
+    forkedClip();
     reviewContactOrder();
     adjacentScores();
     reviewScoreTransition();
