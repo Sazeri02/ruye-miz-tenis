@@ -638,7 +638,8 @@ describe('tournament venue', () => {
     const { arena, batch } = mount()
     const heads = batch('crowd-heads').instanceMatrix
     const hair = batch('fabric-hair').instanceMatrix
-    const rear = hair.array.slice(-16)
+    const rest = hair.array.slice()
+    expect(hair.count).toBe(heads.count + batch('gallery-heads').count)
     const set = (tick: number, z: number) =>
       arena.frame!(
         { tick, phase: 'rally', score: [0, 0], ball: { position: { x: 0.06, y: 1, z } } } as Snapshot,
@@ -654,7 +655,13 @@ describe('tournament venue', () => {
     expect(heads.array.slice(0, 16)).not.toEqual(first.slice(0, 16))
     set(100, 1.5)
     expect(heads.array.every((v, i) => v === first[i])).toBe(true)
-    expect(hair.array.slice(-16)).not.toEqual(rear)
+    let moved = 0
+    for (let i = 0; i < hair.count; i++) {
+      if (hair.array[i * 16 + 12] !== rest[i * 16 + 12] || hair.array[i * 16 + 14] !== rest[i * 16 + 14])
+        moved++
+    }
+    expect(moved).toBe(heads.count)
+    expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
   })
 
   it('rotates applause at fixed elbows and returns to rest on the next rally', () => {

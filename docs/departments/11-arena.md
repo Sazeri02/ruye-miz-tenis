@@ -325,3 +325,9 @@ Inspected the detailed #seats view and the 1280×720 graphite game. The visible 
 The #gallery inspection showed forearms attached to wide rectangular chests with no upper-arm silhouette. Narrowed each jacket and integrated two tapered sleeves into its existing instanced batch. Computed the elbow in the same scaled, rotated garment coordinates as its cuff. The first pass had spikes towards the aisle. Turned the outer point towards the torso and reduced the cuff angle.
 
 Inspected the compact gallery and 640×360 app before and after the rotation. The new clearance test requires all 1,456 elbow centres to meet the corresponding cuff within 0.01 mm. Typecheck, 30 tests and six cuts passed with 65,962 triangles in 42 broadside draws. The post-point spectators’ hair and jaw meet at jagged angles. Next, shape a cap around their heads without another instance batch.
+
+## Spectator silhouettes 05 · Hairlines
+
+Compact spectators had faceted ovals for hair. Replaced the ovals and higher-resolution stock with a 24-triangle scalp shaped at the brow, parting and nape. The first taper resembled a helmet and a narrower attempt exposed skin through the temples. Further inset the upper skull and matched the temple widths to the contour. Explicitly map each detailed head to its new index in the hair batch.
+
+Inspected #seats, #gallery and the 640×360 game. The test checks exactly 245 moving hair matrices among 728 and an unchanged distant spectator after seeking. Typecheck, 30 tests and six cuts passed. Graphite broadside dropped to 64,860 triangles in 42 draws. Compact jaws still have a pointed profile with a narrow contact at the neckline. Next, reshape the mobile face including its neck and check close point shots.

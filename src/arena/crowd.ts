@@ -40,8 +40,8 @@ export function head() {
       [-0.137, 0.451, 0.46, 0.058],
       [-0.022, 0.49, 0.456, 0.029],
       [0.044, 0.491, 0.468, 0.023],
-      [0.139, 0.492, 0.499, 0.011],
-      [0.365, 0.371, 0.377, -0.008],
+      [0.139, 0.442, 0.464, 0.011],
+      [0.35, 0.321, 0.341, -0.008],
     ],
     12,
   )
@@ -116,7 +116,7 @@ export function head() {
 // a forehead and a neck-facing lower pole. Smooth normals remove facets.
 export function galleryHead() {
   return faceDetails(
-    roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.51, 0.5, 0], [0.5, -0.02]),
+    roundedProfile([-0.5, 0.15], [-0.237, 0.44, 0.46, 0.065], [0.218, 0.46, 0.47, 0], [0.5, -0.02]),
     true,
   )
 }
@@ -267,13 +267,34 @@ export function shirt() {
     [0.5, 0.15, 0.24, 0],
   ])
 }
+// The lower contour descends from the brow to the nape. The asymmetric
+// parting has its own station above the brow and rejoins the crown.
 export function hair() {
-  return profile([
-    [-0.39, 0.35, 0.238, -0.24],
-    [0.07, 0.51, 0.53, 0],
-    [0.41, 0.42, 0.45, 0.02],
-    [0.535, 0.01, 0.01, 0],
-  ])
+  const xyz: number[] = [],
+    indices: number[] = []
+  const contour = [
+    [0.351, 0.019, 0.401],
+    [0.521, -0.169, -0.015],
+    [0.268, -0.376, -0.42],
+    [-0.268, -0.376, -0.42],
+    [-0.521, -0.169, -0.015],
+    [-0.351, 0.032, 0.401],
+  ] as const
+  for (const [x, y, z] of contour) xyz.push(x, y, z)
+  for (const [x, y, z] of contour) xyz.push(x * 0.902, 0.335 + 0.24 * y + 0.033 * x, z * 1.037 - 0.012)
+  xyz.push(0.063, 0.448, -0.021, -0.046, 0.003, 0.506)
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6
+    if (i === 5) indices.push(5, 13, 11, 13, 6, 11, 13, 0, 6)
+    else indices.push(i, j, i + 6, j, j + 6, i + 6)
+    indices.push(i + 6, j + 6, 12)
+  }
+  for (let i = 0; i < 5; i++) indices.push(13, i + 1, i)
+  const cut = new BufferGeometry()
+  cut.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  cut.setIndex(indices)
+  cut.computeVertexNormals()
+  return cut
 }
 
 const skin = [0x734b39, 0x915c45, 0xbc8261, 0xb17856, 0xd89a74, 0xcf997c, 0xa67256]
@@ -288,6 +309,7 @@ const clothes = [
 export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
   const arms: Arm[] = []
   const locks = new Map<number, number>()
+  const scalps: number[] = []
   let seed = 911
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -352,12 +374,12 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           'gallery-heads',
         )
         p.solid(
-          'oval',
+          'hair',
           'fabric',
           cut,
-          [chinX - 0.012 * Math.sin(yaw), crest + 0.048 + fringe * 0.37, chinZ - 0.013 * Math.cos(yaw)],
-          [0.21 + 0.01 * part, crown, 0.238],
-          [tilt - 0.31, yaw, sweep],
+          [chinX, crest + 0.026 + fringe * 0.4, chinZ + 0.014],
+          [0.198 + 0.008 * part, crown, 0.227],
+          [tilt - 0.054, yaw, sweep * 0.7],
         )
         for (const s of [-1, 1]) {
           const angle = Math.cos(2 * x + side + row)
@@ -399,13 +421,15 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         [tilt, yaw, 0],
         'crowd-heads',
       )
-      p.solid(
-        'hair',
-        'fabric',
-        cut,
-        [chinX - 0.008 * part, crest + 0.032 + 0.42 * fringe, chinZ - 0.008],
-        [0.192 + 0.008 * Math.sin(x * z * 4.71), crown, 0.228],
-        [tilt - 0.173 + 5 * fringe, yaw + 0.48 * sweep, sweep],
+      scalps.push(
+        p.solid(
+          'hair',
+          'fabric',
+          cut,
+          [chinX - 0.002 * part, crest + 0.032 + 0.34 * fringe, chinZ - 0.003],
+          [0.192 + 0.005 * Math.sin(x * z * 4.71), crown, 0.228],
+          [tilt - 0.068 + 4 * fringe, yaw + 0.48 * sweep, sweep],
+        ),
       )
       p.solid(
         'limb',
@@ -468,5 +492,5 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       }
     })
   })
-  return { locks, arms }
+  return { locks, arms, scalps }
 }

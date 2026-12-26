@@ -23,7 +23,7 @@ export function createModule(
   makeTable(parts, venue)
   makeCourt(parts, venue)
   makeStands(parts, venue)
-  const { locks, arms } = makeCrowd(
+  const { locks, arms, scalps } = makeCrowd(
     parts,
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
@@ -34,7 +34,7 @@ export function createModule(
   const signal = bindSignal(root, signals)
   const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
-  const animate = bindAudience(root, locks)
+  const animate = bindAudience(root, locks, scalps)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
   const arena = new ArenaLOD(root)
   arena.userData.venue = venue.name
