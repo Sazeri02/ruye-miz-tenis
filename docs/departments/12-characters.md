@@ -457,3 +457,12 @@ requires multiples of four for both tick numbers.
    and sampled handle penetration under 0.21 mm. Checked front and back
    in Chromium at centre 508 and opening 44. Next, test between vertices
    and clean the remaining hard crease at the base of the thumb.
+5. Vertex tests alone missed a 2.40 mm penetration between two index
+   finger sections. Added a six-subdivision barycentric sweep of the
+   hand triangles and eased the base of the index, thumb, palm and
+   outer fingertip around the flare. Worst sampled handle penetration
+   fell to 0.402 mm over 42,560 evaluations, with sampled face gaps
+   below 0.67 mm. Inspected centre 508 at 115° and wide 440 at −34°
+   in Chromium. The thumb still shows a tonal join with the palm.
+   These measurements cover the authored hand and grip model, independent
+   of physics contacts. Next, refine the open hand and wrist silhouette.

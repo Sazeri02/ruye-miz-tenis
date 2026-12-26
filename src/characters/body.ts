@@ -520,7 +520,8 @@ function gripHand(surface: Surface, k: Kit) {
     const z = cz + d * Math.cos(a)
     // Palm contacts two facets on the side of the flared handle.
     const handle = 18 - (5 * (y + 56)) / 120
-    const limit = -handle + Math.min(5, Math.abs(z) * 0.34) - 0.15
+    const limit =
+      -handle + Math.min(5, Math.max(0, Math.abs(z) - 1.3) * 0.34) - 0.15
     const x = Math.min(cx + w * Math.sin(a), limit)
     return [point(x, y, z), joint, k.tone]
   })
@@ -536,8 +537,8 @@ function gripHand(surface: Surface, k: Kit) {
       point(15, y - 1, 17),
       point(23, y - 2, 8),
       point(24.4, y - 2.5, -3),
-      point(20.5, y - 2.6, -11 + shortening),
-      point(15.5, y - 2.2, -15 + shortening),
+      point(20.5 + (i === 2 ? 0.65 : 0), y - 2.6, -11 + shortening),
+      point(15.5 + (i === 2 ? 0.85 : 0), y - 2.2, -15 + shortening),
       point(11.5 + shortening, y - 2, -16 + shortening),
     ]
     const finger = [
@@ -571,8 +572,8 @@ function gripHand(surface: Surface, k: Kit) {
     [
       point(-34, 21, 0),
       point(-28, 32, 12),
-      point(-16, 42, 18),
-      point(7, 52, 18),
+      point(-16, 42, 20.5),
+      point(7, 52, 20.2),
       point(29, 65, 15.3),
       point(43, 72, 13.2),
       point(48, 73, 13.1),
@@ -587,8 +588,8 @@ function gripHand(surface: Surface, k: Kit) {
   const thumb = surface.cord(
     [
       point(-32, -5, -11),
-      point(-27, 6, -18),
-      point(-18, 15, -24),
+      point(-27, 6, -21),
+      point(-18, 15, -23.3),
       point(-8, 27, -24.8),
       point(1, 38, -22.4),
       point(10, 48, -19.5),

@@ -171,3 +171,45 @@ it('rests the thumb and index pads on opposite sides of the blade', () => {
   }
   player.dispose()
 })
+
+it('keeps the grip surface from sinking into the handle between vertices', () => {
+  const player = createAthlete(0)
+  const hand = player.skeleton.bones.indexOf(player.bones.rightHand)
+  const g = player.meshes.skin.geometry
+  const idx = g.index!.array
+  const { skinIndex, position } = g.attributes
+  const origin = new Vector3(-0.305, 0.887, 0.02)
+  const local = (i: number) =>
+    new Vector3()
+      .fromBufferAttribute(position, i)
+      .sub(origin)
+      .multiplyScalar(1000)
+  let sampled = 0,
+    worst = Infinity
+  const where = new Vector3(),
+    point = new Vector3()
+  for (let i = 0; i < idx.length; i += 3) {
+    if (skinIndex.getX(idx[i]) !== hand) continue
+    const a = local(idx[i]),
+      b = local(idx[i + 1]),
+      c = local(idx[i + 2])
+    for (let u = 0; u <= 6; u++)
+      for (let v = 0; v <= 6 - u; v++) {
+        point
+          .copy(a)
+          .multiplyScalar(u / 6)
+          .addScaledVector(b, v / 6)
+          .addScaledVector(c, (6 - u - v) / 6)
+        const d = clearance(point)
+        if (d < worst) {
+          worst = d
+          where.copy(point)
+        }
+        sampled++
+      }
+  }
+  console.info('penetration', sampled, worst, where.toArray())
+  expect(sampled).toBeGreaterThan(30000)
+  expect(worst).toBeGreaterThan(-0.75)
+  player.dispose()
+})
