@@ -45,7 +45,7 @@
   }
   .tt-touch-left { grid-template-areas: "shots . spin" "shots . aux"; }
   .tt-touch-shots { grid-template-columns: repeat(2, var(--key)); }
-  .tt-touch-spin { grid-template-columns: repeat(3, clamp(44px, 8vw, 62px)); }
+  .tt-touch-spin { grid-template-columns: repeat(3, clamp(44px, 7vw, 62px)); }
   .tt-touch-move { width: clamp(76px, 28vh, 118px); }
   .tt-touch button.tt-touch-place { min-height: 44px; height: clamp(44px, 16vh, 76px); }
 }

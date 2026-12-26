@@ -1,12 +1,15 @@
 """Check active controls clearance and tap targets in both handed layouts."""
+from os import getenv
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
     page = browser.new_page(has_touch=True)
-    sizes = [(320, 568), (390, 844), (568, 320), (640, 360), (844, 390), (1280, 720)]
+    port = int(getenv("CONTROLS_FIXTURE_PORT", "5173"))
+    sizes = [(320, 568), (390, 844), (568, 320), (600, 360), (640, 360),
+             (720, 360), (844, 390), (960, 540), (1280, 720)]
     for mode in ["", "?left", "?press", "?press&left"]:
-        page.goto("http://127.0.0.1:5173/tests/controls/fixture.html" + mode)
+        page.goto(f"http://127.0.0.1:{port}/tests/controls/fixture.html" + mode)
         page.get_by_role("button", name="Drive").wait_for()
         for w, h in sizes:
             page.set_viewport_size({"width": w, "height": h})
@@ -18,7 +21,7 @@ with sync_playwright() as pw:
                 if (r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight ||
                     r.width < 44 || r.height < 44 || el.clientWidth < el.scrollWidth)
                   faults.push(el.textContent + ' bounds')
-                if (innerWidth > innerHeight && r.left < innerWidth * .70 && r.right > innerWidth * .30)
+                if (innerWidth > innerHeight && r.left < innerWidth * .745 && r.right > innerWidth * .255)
                   faults.push(el.textContent + ' court')
                 if (!el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
                   faults.push(el.textContent + ' occluded')
