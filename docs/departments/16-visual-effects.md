@@ -307,3 +307,7 @@ In the approach shot the high path attenuated the averaged four-tap edge again. 
 ## Cycle 3 · Broadside spread
 
 At the reference 640×360 resolution the filtered high sideline activated twelve samples above one level against five direct. Reduce the gain smoothly below a four-pixel silhouette for broad projected travel. The sideline sum at 9.6 m/s fell from 62 to 40 against 37 direct, with eight affected pixels. At 6 and 16 m/s, high measured 24 and 33 against 23 and 37. The centre stayed unchanged for all three. In the end-on view peak change was three levels at 9.6 m/s and just one at 16 m/s. Inspected the same sideline and end-on captures. Next check adaptive resolution.
+
+## Cycle 4 · Adaptive resolution
+
+At a 512×288 drawing buffer inside a 640×360 layout, the high presenter restores local contrast. In Chromium at 9.6 m/s this raised the close peak to 73 against direct 50 and the approach to 19 against 12. Follow the renderer pixel ratio at draw time and smoothly taper only brighter linear samples. The new peaks were 57 and 14. The sideline retained a peak of seven on both paths and the contact core stayed unchanged. At 6 m/s the close sum declined from 1116 to 830 against direct 1133. Inspected all three high captures. Next make the cross-tier checks permanent and verify the other colour channels and return to direct rendering.

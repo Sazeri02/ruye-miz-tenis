@@ -20,12 +20,13 @@ export function createExposure() {
   const displacement = new Vector3();
   const linearTarget = { value: false };
   const response = { value: 1 };
+  const resampled = { value: 0 };
   const interval = new Vector2(-0.5, 0.5);
   const centre = new Vector3();
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, resampled, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -81,7 +82,7 @@ export function createExposure() {
         #endif
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
-      uniform float radius, response;
+      uniform float radius, response, resampled;
       uniform bool linearTarget;
       uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
@@ -146,6 +147,9 @@ export function createExposure() {
           // neighbouring samples. Preserve faint, nearly axial movement.
           float distant = smoothstep(0.010, 0.015, footprint);
           alpha *= 1. - 0.28 * distant * smoothstep(0.009, 0.018, span);
+          // The upscaler restores peak contrast. Taper only the brighter
+          // part of the fringe to avoid a flash as the drawing buffer shrinks.
+          alpha *= 1. - 0.28 * resampled * smoothstep(0.008, 0.065, alpha);
         }
         gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
@@ -158,6 +162,7 @@ export function createExposure() {
   mesh.onBeforeRender = renderer => {
     const type = renderer.getRenderTarget()?.texture.type;
     linearTarget.value = type === HalfFloatType || type === FloatType;
+    resampled.value = MathUtils.clamp((1 - renderer.getPixelRatio()) * 5, 0, 1);
   };
   mesh.visible = false;
   // The vertex shader expands geometry in view space, including on camera cuts.
