@@ -1,7 +1,15 @@
 import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
-import { BufferGeometry, Color, Float32BufferAttribute, Euler, Vector3 } from 'three'
+import {
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Euler,
+  Matrix4,
+  Quaternion,
+  Vector3,
+} from 'three'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 import { forEachSeat } from './stands'
@@ -144,6 +152,9 @@ function roundedProfile(
   return geometry
 }
 
+const knuckle = 0.33,
+  halfGrip = 0.027
+
 // Two enclosed ends avoid a hollow tube at the elbow or the hand.
 // The palm broadens after the narrow wrist and turns towards the lap.
 export function galleryArm() {
@@ -152,19 +163,24 @@ export function galleryArm() {
   for (const [y, r, z] of [
     [-0.56, 0.58, 0],
     [0.23, 0.37, 0],
-    [0.44, 0.46, 0.06],
+    [0.5, knuckle, 0],
   ] as const) {
     const first = xyz.length / 3
     for (let i = 0; i < 3; i++) {
       const a = (i * 2 * Math.PI) / 3,
         j = first + i,
         k = first + ((i + 1) % 3)
-      xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
+      // The two inner knuckles share a flat contact edge in the +X
+      // direction. Keep the outside of the hand rounded toward the wrist.
+      if (first === 6) {
+        if (i === 2) xyz.push(-0.42, 0.434, 0)
+        else xyz.push(r, y, i === 0 ? 0.32 : -0.32)
+      } else xyz.push(r * Math.sin(a), y, z + r * Math.cos(a))
       if (first > 0) indices.push(j - 3, k - 3, j, k - 3, k, j)
       if (first === 6) indices.push(j, k, 9)
     }
   }
-  xyz.push(0, 0.61, 0.135)
+  xyz.push(-0.061, 0.611, 0)
   const arm = new BufferGeometry()
   arm.setAttribute('position', new Float32BufferAttribute(xyz, 3))
   arm.setIndex(indices)
@@ -307,7 +323,7 @@ const clothes = [
 function clapCentre(left: Vector3, right: Vector3, target: Vector3) {
   const mid = left.clone().lerp(right, 0.5)
   const axis = right.clone().sub(left)
-  const span = axis.length() * 0.5 - 0.027
+  const span = axis.length() * 0.5 - halfGrip
   axis.normalize()
   const radial = target.sub(mid).projectOnPlane(axis)
   const distance = (length: number) => Math.sqrt(Math.max(0, length * length - span * span))
@@ -425,7 +441,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           const folded = !together && actor % 5 === 1
           const offset = !together && !folded && actor % 3 === 1 && s === (actor % 2 ? -1 : 1)
           const wrist = meeting
-            ? meeting.centre.clone().addScaledVector(meeting.axis, s * 0.027)
+            ? meeting.centre.clone().addScaledVector(meeting.axis, s * halfGrip)
             : folded
               ? new Vector3(x - s * 0.062, shoulder - 0.2 + s * 0.051, z + 0.196 + lean * 0.38)
               : new Vector3(
@@ -434,16 +450,37 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
                   z + 0.257 + 0.022 * angle,
                 )
           const reach = wrist.sub(elbow).clampLength(0.226, 0.334).add(elbow)
-          const forearm = p.span(
-            'fabric',
-            folded ? tee : face,
-            elbow.toArray(),
-            reach.toArray(),
-            0.105,
-            0.102,
-            'forearm',
-          )
-          if (together) gallery.push({ actor, forearm, sign: s, side })
+          if (meeting) {
+            // Turn the palm toward its partner around the forearm axis.
+            // Compensate for the foreshortening of the transverse contact
+            // edge so both knuckles land exactly on the common plane.
+            const arm = reach.clone().sub(elbow)
+            const length = arm.length()
+            arm.normalize()
+            const inward = meeting.axis.clone().multiplyScalar(-s).projectOnPlane(arm)
+            const breadth = halfGrip / (knuckle * inward.length())
+            inward.normalize()
+            const basis = new Matrix4().makeBasis(inward, arm, new Vector3().crossVectors(inward, arm))
+            const forearm = p.solid(
+              'forearm',
+              'fabric',
+              face,
+              elbow.lerp(reach, 0.5).toArray(),
+              [breadth, length, 0.105],
+              new Quaternion().setFromRotationMatrix(basis),
+            )
+            gallery.push({ actor, forearm, sign: s, side })
+          } else {
+            p.span(
+              'fabric',
+              folded ? tee : face,
+              elbow.toArray(),
+              reach.toArray(),
+              0.105,
+              0.102,
+              'forearm',
+            )
+          }
         }
         p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])
         return

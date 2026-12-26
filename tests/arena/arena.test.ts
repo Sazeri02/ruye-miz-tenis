@@ -694,6 +694,12 @@ describe('tournament venue', () => {
         hands.getMatrixAt(i, m)
         return new Vector3(0, 0.5, 0).applyMatrix4(m)
       }
+      const closed = hands.instanceMatrix.array.slice()
+      const position = hands.geometry.attributes.position
+      const point = (instance: number, vertex: number) =>
+        new Vector3()
+          .fromBufferAttribute(position, vertex)
+          .applyMatrix4(m.fromArray(closed, 16 * instance))
       const rest = Array.from({ length: hands.count }, (_, i) => wrist(i))
       const state = { score: [0, 1], tick: 324, phase: 'point' } as Snapshot
       arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
@@ -702,6 +708,22 @@ describe('tournament venue', () => {
       for (let i = 0; i < hands.count; i += 2) {
         if (wrist(i).distanceTo(rest[i]!) < 0.000001) continue
         expect(rest[i]!.distanceTo(rest[i + 1]!)).toBeCloseTo(0.054, 5)
+        // Opposite edge order because the palm frames face each other.
+        expect(point(i, 6).distanceTo(point(i + 1, 7))).toBeLessThan(0.000005)
+        expect(point(i, 7).distanceTo(point(i + 1, 6))).toBeLessThan(0.000005)
+        const plane = rest[i + 1]!.clone().sub(rest[i]!).normalize()
+        const centre = rest[i + 1]!.clone().lerp(rest[i]!, 0.5)
+        let overlap = 0
+        for (let v = 0; v < position.count; v++) {
+          overlap = Math.max(
+            overlap,
+            point(i, v).sub(centre).dot(plane),
+            -point(i + 1, v)
+              .sub(centre)
+              .dot(plane),
+          )
+        }
+        expect(overlap).toBeLessThan(0.000005)
         expect(Math.abs(rest[i]!.y - rest[i + 1]!.y)).toBeLessThan(0.006)
         count++
       }

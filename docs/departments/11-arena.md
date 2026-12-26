@@ -555,3 +555,7 @@ The mounted lettering submitted full end caps embedded in opaque panels. Retaine
 ## Geometry 02 · Applause alignment
 
 Compact applause wrists ended 25 to 74 mm apart with 22 mm maximum vertical mismatch because each arm clamped its reach separately. Projected each target onto the elbow bisector and solved a common radial distance. All 249 compact and 168 rear desktop pairs sampled at tick 324 now rest 54 mm apart, within 4 mm vertically to nearest millimetre. Forearms remain 226 to 326 mm long in this group. Typecheck, 51 tests, and all six compact camera comparisons passed. Inspected the 640 game and gallery applause. The triangular hands still pinch to tips and need a contact surface.
+
+## Geometry 03 · Knuckle contact
+
+In the closed pose, measuring the nearest support point of each hand against the meeting plane showed signed gaps from −3 to +13 mm. Recut the palm with a two-vertex contact edge, rolled the transverse axis into the wrist plane and scaled by its projection. Browser inspection of the rest and moving gallery and live compact game showed the closed hands meeting. Both edge endpoints now match within 5 μm in the authored meshes, with no vertex beyond this tolerance through the plane across all measured pairs. Typecheck, 51 tests and six compact cut comparisons passed. The compact broadcast remains at 40,466 triangles. Next measure contact across the animation samples.
