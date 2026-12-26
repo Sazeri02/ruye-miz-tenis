@@ -1,11 +1,12 @@
-// Withhold one notification from the observer only. The visible HUD, app
+// Drop or damage one notification to the observer only. The visible HUD, app
 // loop, controls and C++ rules receive no fabricated state or decisions.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { probe } from './probe.mjs'
 
-const missing = process.argv.includes('--game') ? 'game' : 'match'
+const invalidSide = process.argv.includes('--side')
+const missing = invalidSide || process.argv.includes('--game') ? 'game' : 'match'
 const server = await createServer({ plugins: [probe], server: { host: '127.0.0.1', port: 4189 } })
 let browser
 try {
@@ -26,14 +27,15 @@ try {
   await button('Start circuit').click()
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   const original = await slot()
-  const report = await page.evaluate(async missing => {
+  const report = await page.evaluate(async ({ missing, invalidSide }) => {
     const { tournamentModule } = await import('/src/tournament/index.ts')
     const observer = tournamentModule(document.getElementById('app'))
     const event = observer.event
     let lost = false
     observer.event = (e, state) => {
-      if (e.kind === missing) lost = true
-      else event(e, state)
+      if (e.kind !== missing) return event(e, state)
+      lost = true
+      if (invalidSide) event({ ...e, side: 2 }, state)
     }
     try {
       const decision = window.finishFixture(missing)
@@ -42,10 +44,10 @@ try {
     } finally {
       observer.event = event
     }
-  }, missing)
+  }, { missing, invalidSide })
   assert.equal(report.lost, true)
   assert.equal(report.id, null)
-  assert.match(report.reason, new RegExp('Missing ' + missing))
+  assert.match(report.reason, invalidSide ? /side/ : new RegExp('Missing ' + missing))
   if (missing === 'game') {
     assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
     await page.keyboard.press('Escape')

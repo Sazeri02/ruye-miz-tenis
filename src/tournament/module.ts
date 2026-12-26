@@ -123,6 +123,8 @@ export function createModule(ctx: StudioContext): TournamentModule {
     get notificationError() { return notificationError },
     bind(draw, matchId, nearIndex = 0, onRecorded, order = 'competitor') {
       if (registered.get(key) !== module) throw new Error('Tournament module disposed')
+      if (nearIndex !== 0 && nearIndex !== 1) throw new Error('Invalid player side')
+      if (order !== 'competitor' && order !== 'court') throw new Error('Invalid score order')
       if (active || !draw.next.some(m => m.id === matchId)) throw new Error('Match unavailable')
       error = null
       notificationError = null
@@ -160,8 +162,9 @@ export function createModule(ctx: StudioContext): TournamentModule {
       const game = games.length + (active.tick === event.tick ? 0 : 1)
       const flipped = active.order === 'court' && (game % 2 === 0 || game === draw.event.bestOf)
       const first = flipped ? 1 - nearIndex : nearIndex
-      const winner = event.side === first ? 0 : 1
       try {
+        if (event.side !== 0 && event.side !== 1) throw new Error('Invalid decision side')
+        const winner = event.side === first ? 0 : 1
         if (event.tick !== state.tick || event.tick < active.tick ||
             (state.phase !== 'game' && state.phase !== 'match')) throw new Error('Invalid scoring tick')
         const score: GameScore = [state.score[first], state.score[1 - first]]

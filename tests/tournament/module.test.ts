@@ -150,3 +150,24 @@ test('a missing game stops the attempt on its first frame without trusting a sta
   expect(module.activeMatchId).toBeNull()
   expect(draw.results).toHaveLength(0)
 })
+
+test('invalid decision sides cannot alias the other player in a reversed draw', () => {
+  const { draw, module, emit } = liveMatch()
+  const id = draw.next[0].id
+  for (const bad of [-1, 2, NaN]) {
+    module.bind(draw, id, 1)
+    emit('game', first, bad as Side)
+    expect(module.error).toMatch(/side/)
+    expect(module.activeMatchId).toBeNull()
+    expect(draw.results).toHaveLength(0)
+  }
+})
+
+test('a malformed binding never acquires the live court', () => {
+  const { module, draw } = liveMatch()
+  const id = draw.next[0].id
+  expect(() => module.bind(draw, id, 2 as Side)).toThrow(/player side/)
+  expect(() => module.bind(draw, id, 0, undefined, 'visitor' as never)).toThrow(/score order/)
+  expect(module.activeMatchId).toBeNull()
+  expect(module.bind(draw, id).aborted).toBe(false)
+})
