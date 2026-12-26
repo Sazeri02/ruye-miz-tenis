@@ -321,3 +321,9 @@ Inspected 640×360 tap-mode rally frames. A real pointer hold on the live touch 
 The earlier landscape spin strip reached 165.6 CSS px into a 640×360 court, leaving little clearance for the near player and sometimes covering an arm. A tighter central-court test failed on Top at 568×320. Scale the spin strip with 7% of viewport width per key while retaining a 44 px minimum. The accompanying layout test now covers nine sizes across four configuration combinations, with a central exclusion area 49% of landscape width.
 
 The frontend build, 89 controls tests and all 36 layout cases passed. Inspected the actual game at 640×360 in hold and mirrored tap modes and 568×320 in mirrored tap mode. The horizontal opening at 640 grew from 338.4 to 357.6 px, and at 568 from 298.1 to 302.4 px. The smallest target was 44 px. The 320×568 mirrored portrait frame still obscured the near player's torso. Next adapt the portrait grid around the near athlete.
+
+### Iteration 59 · Touch availability, cycle 6
+
+Real 320×568 portrait screenshots showed the near athlete's torso and legs obscured by Back, Base and the shot grid. On a short portrait screen, arrange six shots down the outer edge, place the spin row below the court and keep movement and placement together at the opposite side. Keep the previous configuration on taller phones.
+
+Inspected 320×568 and 390×844 ready frames for standard hold and mirrored tap in the integrated Chromium game. The gap between the movement and shot areas grew from 58.8 to 174.4 CSS px at 320×568, clearing the near athlete. The tall layout retained its 85.4 px gap. All 44 layout configurations, 89 tests, the build and real-browser fixture passed, including two-finger placement (+0.88, +0.88), three-finger aim retention and mirrored activation. Next test layout changes during a captured shot and square viewport clearance.
