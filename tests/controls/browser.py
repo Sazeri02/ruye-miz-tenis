@@ -1,5 +1,6 @@
 """Optional Chromium smoke test. Run with Vite at localhost:5173 and Python Playwright."""
 import json
+from os import getenv
 from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as pw:
@@ -7,9 +8,17 @@ with sync_playwright() as pw:
     page = browser.new_page(has_touch=True, viewport={"width": 320, "height": 568})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto("http://127.0.0.1:5173/tests/controls/fixture.html")
+    port = int(getenv("CONTROLS_FIXTURE_PORT", "5173"))
+    page.goto(f"http://127.0.0.1:{port}/tests/controls/fixture.html")
     out = page.locator("output")
     page.get_by_text("Loop", exact=True).wait_for()
+    def expect_available_shots(*choices):
+        panel = page.locator(".tt-touch-shots button")
+        expect(panel).to_have_count(6)
+        expect(page.locator('.tt-touch-shots [aria-disabled="false"]')).to_have_text(list(choices))
+        assert panel.evaluate_all("""buttons => buttons.every(b =>
+          b.tabIndex === (b.getAttribute('aria-disabled') === 'true' ? -1 : 0))""")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
     def wait_for_power(active):
         page.wait_for_function("active => (JSON.parse(document.querySelector('pre').textContent).power > 0) === active",
                                arg=active)
@@ -23,6 +32,12 @@ with sync_playwright() as pw:
     wait_for_power(True)
     page.locator("select").select_option("ready")
     wait_for_power(False)
+    expect_available_shots("Serve")
+    page.locator("select").blur()
+    disabled = page.get_by_role("button", name="Drive").bounding_box()
+    page.touchscreen.tap(disabled["x"] + 15, disabled["y"] + 15)
+    assert page.evaluate("document.activeElement.tagName !== 'BUTTON'")
+    expect(out).to_have_text("0 strokes")
     page.locator("select").select_option("rally")
     page.keyboard.up("k")
     page.locator("canvas").click()
@@ -220,6 +235,18 @@ with sync_playwright() as pw:
     expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
     page.get_by_role("button", name="Smash").click()
     expect(out).to_have_text("3 strokes")
+    # Portrait height changes can also move the entire grid.
+    page.set_viewport_size({"width": 375, "height": 750})
+    expect(page.locator(".tt-touch-side")).to_have_count(0)
+    page.get_by_role("button", name="Drive").hover()
+    page.mouse.down()
+    wait_for_power(True)
+    page.set_viewport_size({"width": 375, "height": 725})
+    expect(page.locator(".tt-touch-side")).to_have_count(1)
+    page.mouse.up()
+    wait_for_power(False)
+    expect(out).to_have_text("3 strokes")
+    expect(page.get_by_role("button", name="Topspin")).to_have_attribute("aria-pressed", "true")
     page.goto(fixture + "?press")
     page.get_by_role("button", name="Drive").focus()
     for i in range(7):
@@ -243,12 +270,56 @@ with sync_playwright() as pw:
         assert json.loads(out.get_attribute("data-last"))["power"] == 0.76
     page.keyboard.down("Enter")
     wait_for_power(True)
-    page.keyboard.press("Tab")
+    # Serve is the last available button in ready. Remain in the document.
+    page.keyboard.press("Shift+Tab")
+    expect(page.get_by_role("button", name="Topspin")).to_be_focused()
     wait_for_power(False)
     page.keyboard.up("Enter")
     expect(out).to_have_text("2 strokes")
     service.evaluate("el => el.click()")
     expect(out).to_have_text("3 strokes")
+    service.focus()
+    page.evaluate("document.querySelector('select').value = 'rally'")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
+    expect(service).not_to_be_focused()
+    page.keyboard.down("d")
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 1")
+    page.keyboard.up("d")
+    expect(out).to_have_text("3 strokes")
+    # Keep a movement finger and a serving finger down across the toss.
+    page.goto(fixture + "?press")
+    page.locator("select").select_option("ready")
+    expect_available_shots("Serve")
+    page.get_by_role("button", name="Topspin").tap()
+    page.get_by_label("Tap to set placement").tap(position={"x": 5, "y": 5})
+
+    def finger(control, idx):
+        box = control.bounding_box()
+        return {"x": box["x"] + 8, "y": box["y"] + box["height"]/2, "id": idx}
+
+    moving = finger(page.get_by_label("Drag to move"), 1)
+    tossing = finger(service, 2)
+    returning = finger(page.get_by_role("button", name="Drive"), 3)
+    touch("Start", [moving])
+    touch("Start", [moving, tossing])
+    expect(out).to_have_text("1 strokes")
+    page.evaluate("document.querySelector('select').value = 'rally'")
+    expect_available_shots("Block", "Push", "Loop", "Drive", "Smash")
+    expect(page.locator(".tt-touch-held")).to_have_count(0)
+    live = json.loads(page.locator("pre").inner_text())
+    assert live["moveX"] < -.5 and live["aimX"] < -.7 and live["spin"] == .4, live
+    touch("Start", [moving, tossing, returning])
+    # Lift after the tap. Some browsers throttle interval callbacks during
+    # an ongoing three-finger hold, even when pointerdown was dispatched.
+    expect(page.locator(".tt-touch-held")).to_have_text("Drive")
+    touch("End", [])
+    expect(page.locator(".tt-touch-held")).to_have_count(0)
+    expect(out).to_have_text("2 strokes")
+    last = json.loads(out.get_attribute("data-last"))
+    assert last["swing"] and last["aimX"] < -.7, last
+    assert abs(last["spin"] - .66) < .00001, last
+    page.wait_for_function("JSON.parse(document.querySelector('pre').textContent).moveX === 0")
+    print("Three-finger tap retained spin and aim", last)
     page.goto(fixture + "?never")
     page.wait_for_function("document.querySelector('pre').textContent.length > 0")
     expect(panel).to_have_count(0)

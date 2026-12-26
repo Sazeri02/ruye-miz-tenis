@@ -198,13 +198,17 @@ with sync_playwright() as pw:
         p.goto(f"http://127.0.0.1:{int(fixture)}/tests/controls/fixture.html")
         drive = p.get_by_role("button", name="Drive").bounding_box()
         p.evaluate("""async () => {
-          const {inspectControls} = await import('/tests/controls/fixture.ts')
+          // Use the document's actual module URL, including Vite's revision.
+          // A second import under a bare path mounts another input panel.
+          const fixture = document.querySelector('script[type="module"][src*="fixture.ts"]')
+          const {inspectControls} = await import(fixture.src)
           window.inspectControls = inspectControls
           window.dispatches = []
           addEventListener('pointerup', e => {
             if (e.isTrusted) dispatches.push(performance.now() - e.timeStamp)
           }, true)
         }""")
+        assert p.locator(".tt-touch").count() == 1, "duplicate latency fixture"
         for i in range(10):
             p.touchscreen.tap(drive["x"] + drive["width"]/2, drive["y"] + drive["height"]/2)
             p.wait_for_function("""n => {

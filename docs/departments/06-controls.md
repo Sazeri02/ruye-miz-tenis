@@ -14,6 +14,8 @@ The app calls `createModule(ctx)` from `src/controls` once, then `input(command,
 
 Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is capped and never fires on its own. Each release stores the placement and trim for a single step, expires after 75 ms in a rally and is superseded by a newer release. The toss deadline defaults to 250 ms. The integrated game configures 400 ms, plus up to 600 ms of measured event dispatch delay only while waiting to serve. During rallies select a stroke. At ready only the near server can use Serve. No ball position is read.
 
+The touch panel dims unavailable strokes and removes them from tab order. A focused active shot accepts Enter or Space. After the toss its focus clears so movement keys work immediately. Rotating the screen or changing the button layout during a drag cancels the gesture. Start a fresh drag in the new layout. Selected spin and tap-mode placement survive the layout change.
+
 In the game URL, `?controlMode=tap` sends a stroke on press at a fixed base effort and holds a released direction or spin selection for one second for sequential input. A separate trigger pull stores its peak, while a held trigger uses live pressure. Releasing an already used modifier leaves the next stroke neutral. Use `?controlHand=left` to put the shot buttons on the left or combine them with `?controlMode=tap&controlHand=left`. Tap the Place pad before a touch shot. When Place has keyboard focus, use arrows to adjust the target and Home to centre it. Charge, timing and collision outcomes remain separate. Each shot still requires a fresh button action. No setting is stored. Explicit host options take precedence.
 
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
@@ -295,3 +297,57 @@ All nine published iterations are in studio/06-controls. On ded887e with the mer
 On b62b560 the expanded Chromium run saw exactly one correctly aimed service after lateral movement but failed a same-tick rally assertion. The merged core first plants a moving server. Record the separate authoritative toss event, require exactly one command and one toss, and check that the first rally tick matches the toss within 480 simulation steps. No input is retried. The optional signed spin assertion now requires all 45 matched pairs instead of allowing a single reversal. It rejected the earlier 0/45 engine and passed current main.
 
 With DROP_FRAMES=1, CONTROLS_REQUIRE_REVERSAL=1 and all six entry scenarios enabled, the integrated production build accepted the deliberate command at tick 905 and tossed at tick 930 after 0.712 m movement. A 452 ms late controller sample served exactly once, keeping both axes at −0.88 and spin −1. Focused Enter, controller replacement, context recovery, mixed-device priority and sequential touch placement all passed. Held and sequential Q / E rotations were +25.94 / −110.80 and +26.39 / −109.40 rad/s. Six frame-aligned activations reached the next step in 0.2 to 5.2 ms. This is a mapping check, separate from the unscheduled latency probe. Main 956c56e and the integrated branch both produced 45/45 signed reversals, 243 delayed commands matched their reference, release tests passed 866 with three optional skips, and the native and release Wasm trace agreed across 2,400 frames, 29 events and two points. Next validate the published revision with CI and real uncued touch input.
+
+### Iteration 54 · Touch availability, cycle 1
+
+All six buttons claimed to be available in ready and rally. Reflect the same phase and server restriction already applied to commands in the touch surface, including remounting after a change of pointer capability. Unavailable shots retain their existing positions, expose aria-disabled and leave sequential keyboard navigation. No extra shot is created and an illegal choice cannot start an aiming gesture.
+
+Inspected both ready and rally in the actual 640×360 Chromium WebAssembly game. Serve alone was enabled before toss and the five strokes alone were enabled during play, with subdued borders and text on unavailable actions. The updated focus test tabs backwards from Serve to Topspin so the last enabled button does not leave the document. The production frontend build, 89 controls tests and Chromium fixture passed. Next check whether tapping unavailable controls interferes with keyboard commands.
+
+### Iteration 55 · Touch availability, cycle 2
+
+A real touchscreen tap on unavailable Drive followed by Space left the game's keyboard focus on Drive. The service did not start. Pointer activation now prevents default focus before the permission check and clears a pointer-created button focus while keeping keyboard focus handling intact. The 640×360 ready and rally renders showed the previous white focus ring on Drive disappear. A repeat tap left focus on the document and Space entered rally with the expected five enabled shots. The browser fixture explicitly covers a disabled tap, with no accidental stroke. Build and fixture passed. Next verify held gestures through service-to-rally transitions and renewed keyboard control.
+
+### Iteration 56 · Touch availability, cycle 3
+
+The first two availability changes still stranded focus after a player charged Serve with Enter. In the current 956c56e game with the panel changes, the serve entered rally exactly once but the next D key produced no movement command. The 640×360 browser frame showed a white focus border around unavailable Serve. Release only the currently focused button when it becomes unavailable. The repeated live game reached one serve and a right-movement command. The focus border was gone and the player moved. The browser fixture now checks this keyboard path, and the live entry check covers it under CONTROLS_TAP. The frontend build, 89 controls tests and browser fixture passed. Next check a finger held on a shot across a change in phase.
+
+### Iteration 57 · Touch availability, cycle 4
+
+At 30f1ada, keeping a finger on Serve in tap mode left the held control occupied after the authoritative toss. Release the old gesture when it becomes ineligible and resynchronize movement, placement and selected spin. The three-contact browser fixture kept movement, Serve and Drive on different fingers across the phase transition. Drive retained aim (−0.88, −0.735) and +0.66 spin, with movement present while held and zero after the fingers lifted. No duplicate stroke followed. The production build, 89 tests and fixture passed.
+
+Inspected 640×360 tap-mode rally frames. A real pointer hold on the live touch panel left no held button after the toss and no second service on lift. The successful after-frame used a mouse pointer. Two separate software-rendered touchscreen attempts arrived too late for a toss, including one at 1,575.8 ms. In a prolonged three-finger fixture hold an actual Drive expired after 17.3 ms dispatch and 101.2 ms until poll. The expiry window has not changed. Next check the spin buttons against player silhouettes on narrow landscape courts.
+
+### Iteration 58 · Touch availability, cycle 5
+
+The earlier landscape spin strip reached 165.6 CSS px into a 640×360 court, leaving little clearance for the near player and sometimes covering an arm. A tighter central-court test failed on Top at 568×320. Scale the spin strip with 7% of viewport width per key while retaining a 44 px minimum. The accompanying layout test now covers nine sizes across four configuration combinations, with a central exclusion area 49% of landscape width.
+
+The frontend build, 89 controls tests and all 36 layout cases passed. Inspected the actual game at 640×360 in hold and mirrored tap modes and 568×320 in mirrored tap mode. The horizontal opening at 640 grew from 338.4 to 357.6 px, and at 568 from 298.1 to 302.4 px. The smallest target was 44 px. The 320×568 mirrored portrait frame still obscured the near player's torso. Next adapt the portrait grid around the near athlete.
+
+### Iteration 59 · Touch availability, cycle 6
+
+Real 320×568 portrait screenshots showed the near athlete's torso and legs obscured by Back, Base and the shot grid. On a short portrait screen, arrange six shots down the outer edge, place the spin row below the court and keep movement and placement together at the opposite side. Keep the previous configuration on taller phones.
+
+Inspected 320×568 and 390×844 ready frames for standard hold and mirrored tap in the integrated Chromium game. The gap between the movement and shot areas grew from 58.8 to 174.4 CSS px at 320×568, clearing the near athlete. The tall layout retained its 85.4 px gap. All 44 layout configurations, 89 tests, the build and real-browser fixture passed, including two-finger placement (+0.88, +0.88), three-finger aim retention and mirrored activation. Next test layout changes during a captured shot and square viewport clearance.
+
+### Iteration 60 · Touch availability, cycle 7
+
+At e34661e a resize from 375×750 to 375×725 kept a captured Serve armed after the buttons moved. Releasing it entered a rally without a fresh gesture. A square 320×320 frame clipped the top shot by 16 px and covered Pause. Share one matchMedia decision for the side placement class and cancellation, including a 440 px lower bound. Keep deliberate spin selection. Check both breakpoints, square screens and rotation.
+
+In the real browser the resize cleared the held marker and release left the game waiting for Serve. The square grid moved to y=216 and cleared Pause. Inspection still showed it in front of the near player, so a separate compact arrangement is needed there. All 64 layout checks and 89 controls tests passed, as did the build. The first browser fixture run missed a Push. An unchanged rerun passed all cases, including the new resize and three-finger controls. Next improve square-screen clearance without reducing target size.
+
+### Iteration 61 · Touch availability, cycle 8
+
+At 320×320 the lower-right controls covered most of the near athlete. Split the controls into a two-column shot cluster on one edge, with spin and movement on the other. Match compact layout changes to the cancellation path. Add 360×360 and 375×410 checks and assert that the middle fifth remains clear of every control.
+
+Inspected the live 3D game at 320×320 and 375×410 in standard hold and mirrored tap modes. The central opening was 92 and 134 CSS px respectively. The torso and head were visible in all four frames. In mirrored tap at 320 the player's outer foot was still close to Move. The smallest target was 44 px. All 72 layout checks, 89 controls tests, production frontend build and browser fixture passed. Next verify the phase, focus and handoff paths in the integrated release.
+
+### Iteration 62 · Touch availability, cycle 9
+
+The latency fixture displayed six shot buttons before import and twelve after it. Vite added a revision query to the module script, so importing the bare path booted a second input loop. Reuse the exact script URL and require one mounted touch panel. The focused browser check observed six buttons and ten delivered taps at 26.6 ms median dispatch.
+
+The integrated release passed the new focus check with a single Enter toss at tick 193 followed by rightward movement. Touch placement then Space delivered (−0.88, −0.761) on a mirrored panel. Both controller modifier release and stick return checks passed. In the separate unscheduled SwiftShader run 10/10 keyboard and 0/6 touchscreen returns reached the deadline. Median touchscreen dispatch was 689.0 ms with 2.1 ms to poll. Browser long tasks overlapped 4816.5 of 4875.6 ms of touch dispatch waits. The isolated fixture delivered nine taps and expired one correctly after 76.2 ms to dispatch and 15.7 ms to poll. Next revalidate on integrated main without relaxing the age limits.
+
+### Touch availability verification
+
+The nine branch revisions from 7d770e1 through 2d003ac preserve the tested changes. Run the layout checks with `CONTROLS_FIXTURE_PORT=5173 python tests/controls/layout.py`. Run the integrated entry check with `CONTROLS_TAP=1` for the fresh toss and subsequent keyboard movement. Keep unscheduled latency measurements separate from the mapping checks.

@@ -171,13 +171,25 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     move = neutral();
     resetShot();
   }
-  // Rotation moves the shot grid under captured pointers. Reject the old
+  // Rotation or a height breakpoint moves the grid. Reject the old
   // gesture without discarding the selected spin or tap-mode placement.
   const landscape = doc.defaultView!.matchMedia('(orientation: landscape)');
-  let horizontal = landscape.matches;
+  const side = doc.defaultView!.matchMedia(
+    '(orientation: portrait) and (min-height: 440px) and (max-height: 740px)');
+  const compact = doc.defaultView!.matchMedia('(orientation: portrait) and (max-height: 439px)');
+  const layout = () => landscape.matches ? 'landscape' :
+    side.matches ? 'side' : compact.matches ? 'compact' : 'portrait';
+  let current = layout();
+  function applyLayout() {
+    panel.classList.toggle('tt-touch-side', current === 'side');
+    panel.classList.toggle('tt-touch-compact', current === 'compact');
+  }
+  applyLayout();
   function checkLayout() {
-    if (horizontal === landscape.matches) return;
-    horizontal = landscape.matches;
+    const next = layout();
+    if (current === next) return;
+    current = next;
+    applyLayout();
     if (pressing === null && moving === null) return;
     input.cancel('touch');
     moving = null;
@@ -185,6 +197,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     resetShot();
   }
   landscape.addEventListener('change', checkLayout);
+  side.addEventListener('change', checkLayout);
+  compact.addEventListener('change', checkLayout);
   function position(e: PointerEvent) {
     if (e.pointerId === moving) {
       const rect = movePad.getBoundingClientRect();
@@ -231,10 +245,30 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   const labels: Record<Shot, string> = {
     block: 'Block', push: 'Push', serve: 'Serve', loop: 'Loop', drive: 'Drive', smash: 'Smash',
   };
+  const choices = new Map<Shot, HTMLButtonElement>();
+  let permitted: ((shot: Shot) => boolean) | undefined;
+  function restrictShots(allowed: (shot: Shot) => boolean) {
+    if (allowed === permitted) return;
+    permitted = allowed;
+    for (const [shot, button] of choices) {
+      const disabled = !allowed(shot);
+      button.setAttribute('aria-disabled', String(disabled));
+      button.tabIndex = disabled ? -1 : 0;
+      // A finger still resting on a tap-mode service must not occupy
+      // the shot channel after the toss. Retain movement, trim and tap aim.
+      if (disabled && held === button) {
+        input.cancel('touch');
+        resetShot();
+      }
+      // A retired shot must not keep consuming WASD during the next phase.
+      if (disabled && doc.activeElement === button) button.blur();
+    }
+  }
   for (const shot of Object.keys(labels) as Shot[]) {
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = labels[shot];
+    choices.set(shot, button);
     function stroke({ time, received }: ReturnType<typeof edge>, down: boolean) {
       if (Number.isFinite(time)) input.button('touch', shot, shot, down, time, received);
       else if (!down) input.cancel('touch');
@@ -246,7 +280,7 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
       if (e.repeat) e.preventDefault();
       if (tap || e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
-      if (held || !input.accepts(key.time)) return;
+      if (permitted?.(shot) === false || held || !input.accepts(key.time)) return;
       held = button;
       activationKey = e.key;
       button.classList.add('tt-touch-held');
@@ -265,12 +299,14 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     };
     button.onpointerdown = e => {
       const press = edge(e);
-      if (held || e.button !== 0 || !input.accepts(press.time)) return;
+      if (e.button !== 0) return;
+      // Pointer focus on an unavailable shot would consume the next Space.
+      e.preventDefault();
+      if (permitted?.(shot) === false || held || !input.accepts(press.time)) return;
       if (!tap) {
         origin = { x: e.clientX, y: e.clientY };
         radius = Math.max(40, Math.min(68, button.clientWidth * 0.8));
       }
-      e.preventDefault();
       button.setPointerCapture(e.pointerId);
       pressing = e.pointerId;
       held = button;
@@ -290,7 +326,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.onclick = e => {
       // Keyboard and assistive technology activation has no pointer contact.
       const click = edge(e);
-      if (e.detail || held || !input.accepts(click.time)) return;
+      if (e.detail && doc.activeElement === button) button.blur();
+      if (permitted?.(shot) === false || e.detail || held || !input.accepts(click.time)) return;
       stroke(click, true);
       stroke(click, false);
     };
@@ -299,8 +336,11 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   sync();
   return {
     cancel,
+    restrictShots,
     dispose() {
       landscape.removeEventListener('change', checkLayout);
+      side.removeEventListener('change', checkLayout);
+      compact.removeEventListener('change', checkLayout);
       cancel();
       panel.remove();
     },

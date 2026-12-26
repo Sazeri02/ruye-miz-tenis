@@ -45,10 +45,36 @@
   }
   .tt-touch-left { grid-template-areas: "shots . spin" "shots . aux"; }
   .tt-touch-shots { grid-template-columns: repeat(2, var(--key)); }
-  .tt-touch-spin { grid-template-columns: repeat(3, clamp(44px, 8vw, 62px)); }
+  .tt-touch-spin { grid-template-columns: repeat(3, clamp(44px, 7vw, 62px)); }
   .tt-touch-move { width: clamp(76px, 28vh, 118px); }
   .tt-touch button.tt-touch-place { min-height: 44px; height: clamp(44px, 16vh, 76px); }
 }
+/* On short phones the near athlete stands behind a bottom shot grid.
+   Keep all six positions stable beside the court and park spin below it. */
+.tt-touch-side { grid-template-areas: "aux . shots" "aux spin spin"; }
+.tt-touch-side.tt-touch-left { grid-template-areas: "shots . aux" "spin spin aux"; }
+.tt-touch-side .tt-touch-shots { grid-template-columns: clamp(50px, 17vw, 64px); }
+.tt-touch-side .tt-touch-shots button { min-height: 44px; }
+.tt-touch-side .tt-touch-spin {
+  justify-self: end;
+  grid-template-columns: repeat(3, clamp(44px, 15vw, 60px));
+}
+.tt-touch-side.tt-touch-left .tt-touch-spin { justify-self: start; }
+.tt-touch-side .tt-touch-place { height: clamp(52px, 10vh, 72px); }
+/* Split-screen and square surfaces have room for three rows on each side. */
+.tt-touch-compact {
+  grid-template-columns: auto auto 1fr auto;
+  grid-template-areas: "spin aux . shots";
+}
+.tt-touch-compact.tt-touch-left {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas: "shots . aux spin";
+}
+.tt-touch-compact .tt-touch-spin { grid-template-columns: 44px; }
+.tt-touch-compact .tt-touch-move { width: 76px; }
+.tt-touch-compact .tt-touch-place { height: 60px; }
+.tt-touch-compact .tt-touch-shots { grid-template-columns: repeat(2, clamp(46px, 14vw, 54px)); }
+.tt-touch-compact .tt-touch-shots button { min-height: 44px; font-size: 12px; padding: 0; }
 .tt-touch-spin button {
   display: grid;
   align-content: center;
@@ -115,4 +141,9 @@
   top: 50%;
   width: auto;
   height: auto;
+}
+.tt-touch-shots button[aria-disabled="true"] {
+  background: rgba(9, 21, 34, .55);
+  color: #adbfce;
+  border-color: #7891a455;
 }
