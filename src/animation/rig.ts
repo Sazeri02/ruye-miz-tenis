@@ -284,14 +284,21 @@ export class PlayerRig {
     }
     const reachFactor = Math.min(1, action.forward / 0.6)
     const chase = reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing
+    // Make space ahead of the sternum when the grip crosses the
+    // body on a close backhand or cut. Face the loaded shoulder
+    // toward the table and carry weight back over the stance.
+    const acrossBody = Math.max(0, Math.min(1, (direction * (player.position.x - player.paddle.x) + 0.01) / 0.32))
+    const short = Math.max(0, Math.min(1, (0.47 - depthGap) / 0.42))
+    const cross = action.stroke === 'serve' ? 0 :
+      acrossBody * acrossBody * (3 - 2 * acrossBody) * short * short * (3 - 2 * short)
     const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
     const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
     const lean =
-      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase + 0.16 * cross
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through + 0.185 * cross,
     )
     this.hips.position.y +=
       this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
@@ -301,8 +308,8 @@ export class PlayerRig {
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive - 0.37 * chase, 'YXZ')
-    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42 + 0.48 * cross, -0.185 * drive - 0.37 * chase, 'YXZ')
+    this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2 + 0.25 * cross, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
       .copy(this.chest.position)
@@ -367,7 +374,7 @@ export class PlayerRig {
     this.#pole.set(
       0.63 + rear * 0.52 - 0.9 * chase,
       -1,
-      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase,
+      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase - 2.6 * cross,
     )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     // service_pose moves the grip to the toss line over 70 ticks. Open
