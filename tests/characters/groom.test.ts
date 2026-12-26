@@ -62,3 +62,36 @@ it('binds orthogonal anisotropy frames on both live geometry buffers', async () 
   athlete.dispose()
   library.dispose()
 })
+
+it('preserves concha relief and keeps the swept hair out of the upper ear', () => {
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  for (const detail of ['match', 'compact'] as const)
+    for (const side of [0, 1] as const) {
+      const player = createAthlete(side, detail)
+      const skin = new Mesh(player.meshes.skin.geometry, material)
+      const hair = new Mesh(player.meshes.hair.geometry, material)
+      for (const s of [-1, 1]) {
+        const ray = new Raycaster(
+          new Vector3(),
+          new Vector3(-s, 0, 0),
+          0,
+          0.035,
+        )
+        const profile = (y: number, z: number) => {
+          ray.ray.origin.set(0.105 * s, y, z)
+          const [ear] = ray.intersectObject(skin, false)
+          const [lock] = ray.intersectObject(hair, false)
+          expect(ear).toBeDefined()
+          expect(lock?.distance ?? Infinity).toBeGreaterThan(ear.distance)
+          return 0.105 - ear.distance
+        }
+        const bowl = profile(1.623, 0.001)
+        const rim = profile(1.649, -0.004)
+        expect(rim - bowl).toBeGreaterThan(0.004)
+        for (let i = 0; i <= 6; i++)
+          profile(1.642 + i * 0.001, -0.008 + i * 0.001)
+      }
+      player.dispose()
+    }
+  material.dispose()
+})

@@ -265,3 +265,11 @@ The two kit designs are original. The director measured athlete height at about 
    y 90–144 on a 480 × 450 viewport) changed from 71 to 64 at compact
    54° and stayed at 40 on the 165° rear view. The ear still reads as a
    raised oval. Next, sculpt its rim, bowl and lobe.
+3. Profile views showed a circular ear pad with the hair cutting through
+   the top. Sculpted a continuous shell from the concha to the helix,
+   added a short antihelix and tragus and notched the hairline. The old
+   surface failed the lateral ray test with hair 2.97 mm in front of one
+   sampled ear location. Both cuts and detail levels now expose the rim
+   and bowl on both sides, with over 4 mm of relief. Chromium at 83° and
+   compact −96° showed a clean groove. Rechecked 90° and compact −118°
+   after embedding the ridge tips. Next, eliminate the neck seam.

@@ -122,21 +122,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     return z0 + ((z1 - z0) * (y - a)) / (b - a)
   }
   for (const s of [-1, 1]) {
-    skin.oval([s * 0.074, 1.623, 0], [0.014, 0.032, 0.019], 'head', k.tone)
-    skin.oval([s * 0.084, 1.625, 0.005], [0.0045, 0.018, 0.009], 'head', ear)
-    skin.cord(
-      [
-        [s * 0.085, 1.608, 0.004],
-        [s * 0.087, 1.623, -0.006],
-        [s * 0.085, 1.638, -0.009],
-        [s * 0.082, 1.649, 0.001],
-        [s * 0.084, 1.64, 0.01],
-        [s * 0.087, 1.627, 0.013],
-      ],
-      [0.001, 0.003, 0.004, 0.004, 0.003, 0.001],
-      'head',
-      k.tone,
-    )
+    pinna(skin, s, tone, ear, compact)
     // Inset nostril with a raised alar rim, shaded from the aperture out.
     skin.grid(10, 4, (u, v) => {
       const a = u * 2 * Math.PI
@@ -324,6 +310,62 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
   hairstyle(hair, k, rings)
 }
 
+/** Ear shell in radial sections from concha to helix and back into
+ * the temporal bone. The forward tilt moves the lobe ahead of the rim. */
+function pinna(
+  skin: Surface,
+  s: number,
+  tone: Color,
+  ear: Color,
+  compact: boolean,
+) {
+  const profile = [
+    [0, 0.0795],
+    [0.26, 0.0805],
+    [0.4, 0.082],
+    [0.55, 0.0846],
+    [0.64, 0.083],
+    [0.74, 0.0815],
+    [0.81, 0.084],
+    [0.9, 0.0862],
+    [0.985, 0.082],
+    [1, 0.078],
+    [0.78, 0.068],
+  ]
+  const hollow = ear.clone().multiplyScalar(0.52)
+  const rim = tone.clone().multiplyScalar(1.08)
+  skin.grid(compact ? 14 : 20, profile.length - 1, (u, v) => {
+    const row = Math.round(v * (profile.length - 1))
+    const [r, x] = profile[row]
+    const a = u * 2 * Math.PI
+    const up = r * Math.cos(a),
+      front = -s * r * Math.sin(a)
+    const lobe = Math.max(0, -up) ** 3
+    const y = 1.623 + 0.031 * up - 0.002 * front
+    const z =
+      0.001 + 0.018 * front * (1 + 0.28 * up) - 0.006 * up + 0.002 * lobe
+    const across = x - 0.002 * front - 0.003 * lobe + 0.001 * up
+    const shade =
+      row === 0 ? hollow : row < 3 || row === 5 ? ear : row === 7 ? rim : tone
+    return [[s * across, y, z], 'head', shade.clone().lerp(tone, lobe)]
+  })
+  // Short fork of the antihelix and a small tragus in front of the bowl.
+  skin.cord(
+    [
+      [s * 0.081, 1.61, 0.001],
+      [s * 0.085, 1.62, -0.006],
+      [s * 0.085, 1.63, -0.006],
+      [s * 0.0835, 1.636, -0.003],
+      [s * 0.08, 1.637, 0.002],
+    ],
+    [0.00032, 0.0015, 0.0018, 0.0015, 0.00028],
+    'head',
+    tone,
+    6,
+  )
+  skin.oval([s * 0.081, 1.619, 0.011], [0.0034, 0.0054, 0.004], 'head', tone, 7)
+}
+
 /** Sample the same skull sections as skin, then add a tapered layer of hair.
  * An independently fitted ellipsoid can intersect at the occiput or temples. */
 function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
@@ -334,12 +376,16 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const front = Math.cos(a),
       side = Math.sin(a)
     const fade = Math.abs(side) ** 8
-    const base =
+    const line =
       1.657 +
       (front > 0 ? 0.043 : 0.083) * front -
       0.022 * fade +
       0.004 * Math.sin(4 * a) +
       0.0018 * Math.sin(21 * a)
+    // Follow the top of the pinna. A continuous notch keeps the fade
+    // behind the raised helix rather than piercing the groove beneath it.
+    const earLine = 1.656 - 0.024 * ((front + 0.085) / 0.22) ** 2
+    const base = Math.max(line, earLine)
     const level = base + (1.766 - base) * v
     const index = rings.findIndex(([y]) => y >= level - 1e-7)
     const [y0, w0, d0, , z0 = 0] = rings[index - 1]
