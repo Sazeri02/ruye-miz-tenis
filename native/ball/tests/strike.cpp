@@ -22,7 +22,8 @@ bool read(tt::PlayerState& p) {
 }
 
 int main(int argc, char** argv) {
-    if (argc>2 || (argc==2 && std::string_view(argv[1])!="--vertical")) return 1;
+    const std::string_view mode = argc==2 ? argv[1] : "";
+    if (argc>2 || (argc==2 && mode!="--vertical" && mode!="--pitch")) return 1;
     State from{}, packet{};
     Vector point{};
     tt::PlayerState p0{},p1{};
@@ -37,7 +38,18 @@ int main(int argc, char** argv) {
         if (r.count) end = flight(from,fixedStep);
         const auto c = tt::paddle::sweepFlight(from,end,p0,p1);
         if (!c.hit || (r.count && r.contacts[0].seconds<=c.time)) return 4;
-        if (argc==2) {
+        if (mode=="--pitch") {
+            for (int up=0; up<=2; ++up) for (int angle=0; angle<=18; ++angle) {
+                const auto test = sensitivity::openFace(from,end,p0,p1,c,up,angle);
+                if (!test.hit) { std::puts("0 0 0 0 0"); continue; }
+                const int landings = sensitivity::landings(test);
+                if (landings<0) return 7;
+                std::printf("1 %.17g %.17g %.17g %d\n",test.surfaceVelocity.y,
+                            test.outgoing.velocity.y,norm(test.outgoing.spin),landings);
+            }
+            continue;
+        }
+        if (mode=="--vertical") {
             for (int i=0; i<=20; ++i) {
                 const auto test = sensitivity::vertical(from,end,p0,p1,c,.25*i);
                 if (!test.hit) { std::puts("0 0 0 0 0"); continue; }

@@ -200,3 +200,28 @@ if (chosen.length) {
     repliesWithCommonLanding:first.length, firstUpMps:range(first),
     spinChangeRadPerS:range(spinDelta) })
 }
+
+if (chosen.length) {
+  const trials = execFileSync('build/ball-strike',['--pitch'], {
+    input:chosen.map(s=>s.impact.join(' ')).join('\n'),encoding:'utf8'
+  }).trim().split('\n').map(r=>r.split(' ').map(Number))
+  assert.equal(trials.length,57*chosen.length)
+  for (const up of [0,1,2]) {
+    const first = [], surface = [], spin = []
+    let clear = 0
+    for (let k=0; k<chosen.length; ++k) {
+      const index = k*57+up*19
+      const row = trials.slice(index,index+19)
+      clear += row.filter(r=>r[0]).length
+      if (!up && row[0][0]) assert.ok(Math.abs(row[0][2]-chosen[k].launchState[4])<1e-8)
+      const i = row.findIndex(r=>r[0] && r[4]===5)
+      if (i>=0) {
+        first.push(i)
+        surface.push(row[i][1])
+        spin.push(row[i][3]-Math.hypot(...chosen[k].launchState.slice(6)))
+      }
+    }
+    console.log({ addedUpMps:up, tested:chosen.length*19, clear, any:first.length,
+      firstDegrees:range(first), surfaceUpMps:range(surface), spinChangeRadPerS:range(spin) })
+  }
+}

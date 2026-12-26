@@ -902,3 +902,24 @@ before reach, rate limiting and rotation. The two speeds are related
 but not interchangeable. The intervention changes only one tick and
 does not show that a player can generate this motion. Next, assess
 face rotation with a smaller translation using the same contact times.
+
+## Receive 11 · blade orientation and translation
+
+Rotate the far blade about the world X axis through the ball centre at
+contact. Translate its endpoints so the prescribed centre at impact
+moves with that rotation. Preserve the measured angular motion up to
+the same rotation. Recompute the sweep and require agreement in time
+and ball centre. Unlike the vertical-only probe, a rotation moves the
+material contact point. Require swept separation above or behind the
+table using the blade projection and a full-step rotation margin.
+
+Sampled 0–18° opening in 1° increments at 0, 1 and 2 m/s added upward
+translation. In each set 331/342 trials retained the contact and proved
+table clearance. Unresolved trials do not count as landings. On the
+18 selected replies, the first eligible opposite-table landings across
+all five air settings required an extra 11–13° at unchanged translation,
+8–9° at +1 m/s, and 5–6° at +2 m/s. With +1 m/s, spin magnitude
+changed by 2.50–3.81 rad/s at those first samples. These are local
+sensitivity experiments. They omit the previous and next stroke ticks,
+player reach and command interpolation. Next, check transfer to a
+held-out service grid and measure the cost on already-successful shots.
