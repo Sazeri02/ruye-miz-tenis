@@ -833,3 +833,13 @@ are required by the waist fit. The probe runs on the test page only.
     The shoulder edge remains sharp. All 77 checks, build and four
     browser views passed. Next, remove the repeated bone transforms
     shared by distinct rows of the same garment.
+
+72. The match and compact authored kits each have 63 nonzero
+    influences across distinct jersey weight sets and 19 on the shorts.
+    The corresponding sets reference only seven and three bones.
+    Cache the per-bone matrices and prebind the influence lists.
+    All 77 tests and build passed. The four renders were identical
+    to cycle 71. In 32 measured Chromium batches of 64 publishes,
+    normals matched exactly but match median time was 0.242 ms
+    versus 0.233 previously, so no speedup established. Next, profile
+    the separate point objects and triangle corner references.
