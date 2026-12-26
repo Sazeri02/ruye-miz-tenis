@@ -38,3 +38,14 @@ right over left at 350.75°, 351° and 351.25°. The latest integrated
 build passed all 58 audio checks. The same browser subtraction on
 a planted pair and a single landing showed identical samples with
 the paths toggled. Next include footwork in the early field.
+
+## 4 · Shoe placement
+
+Single supports now reflect from the estimated active foot. Paired
+plants keep the direct stereo spread and send a mono sum from the
+stance centre, so the image pans once. The formerly absent returns
+measured −28.91 dB for the planted pair and −26.53 dB for the next
+step relative to their paths-disabled renders. Peaks held at 0.0317
+and 0.0580. All 58 audio tests passed including the split placement
+assertion. Checking front and rear placement also exposed a level
+mismatch along equal-length rays. Next isolate that gain error.

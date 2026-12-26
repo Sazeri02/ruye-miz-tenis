@@ -2,6 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import type { Snapshot, StudioEvent } from '../../src/contracts'
 import { Court } from '../../src/audio/court'
+import { standPaths } from '../../src/audio/reflections'
 import { CourtView } from '../../src/audio/view'
 
 function lens(x: number, z: number) {
@@ -116,7 +117,10 @@ it('projects both planted feet while scheduling a single landing', () => {
   for (let tick = 0; tick < 60; tick++) {
     const state = { tick, players, phase: 'rally' } as Snapshot
     if (tick === 1) court.event({ ...strike, tick, side: 1 }, state)
-    court.step(state, sound => heard.push(sound.feet ?? []))
+    court.step(state, sound => {
+      heard.push(sound.feet ?? [])
+      expect(sound.returns).toEqual(standPaths({ x: 0, y: 0, z: 2 }))
+    })
   }
   expect(heard).toHaveLength(1)
   expect(heard[0]).toHaveLength(2)

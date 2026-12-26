@@ -303,6 +303,10 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       // Cloth and occupied seats absorb the upper shell click. Feed
       // both paths from one filter so the dry attack stays unmodified.
       const seating = ctx.createBiquadFilter()
+      // Downmix a two-foot plant at the source. The direct sound
+      // already separates the soles. Each returning ray is mono.
+      seating.channelCount = 1
+      seating.channelCountMode = 'explicit'
       seating.type = 'lowpass'
       seating.frequency.value = 2950
       seating.Q.value = -3

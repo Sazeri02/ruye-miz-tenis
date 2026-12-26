@@ -252,7 +252,8 @@ export class Court {
         location({ ...foot, x: p.x - landing.halfWidth }, this.view).pan,
         location({ ...foot, x: p.x + landing.halfWidth }, this.view).pan,
       ] : undefined
-      play({ cue: 'shoe', tick, room, trebleDb, feet, rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
+      play({ cue: 'shoe', tick, room, trebleDb, feet, returns: standPaths(foot, this.view),
+        rate: landing.plant ? 0.78 : 0.88 + speed * 0.033, pan, hard: loaded,
         hardness: slip, gain: level * Math.min(0.176, speed * (0.03 + 0.013 * slip)) })
     }
   }
