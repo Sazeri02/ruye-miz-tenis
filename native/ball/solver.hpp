@@ -70,6 +70,7 @@ inline constexpr Rectangle table{{-halfWidth,tableY,-halfLength},{halfWidth,tabl
 inline constexpr Rectangle net{{-netX,tableY,0},{netX,netY,0}};
 
 inline constexpr double separation = 1e-9;
+inline constexpr double normalTolerance = 1e-10;
 
 struct Hit {
     double time = std::numeric_limits<double>::infinity();
@@ -134,7 +135,10 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
     }
     Vector d = delta(at);
     const double length = norm(d);
-    if (length <= 1e-12 || dot(d,at.velocity) >= 0 || (isTable && d.y <= 0)) return {};
+    // A roundoff-sized inward velocity after projection can coincide
+    // with outward acceleration. This is release, not a new impact.
+    const double closing = t==0 ? normalTolerance : 0.;
+    if (length<=1e-12 || dot(d,at.velocity)>=-length*closing || (isTable && d.y<=0)) return {};
     Vector n = d*(1/length);
     const auto point = rect.nearest(at.position);
     auto kind = isTable ? Impact::Table : (point.y == netY ? Impact::Tape : Impact::Net);
@@ -172,7 +176,7 @@ inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
     const auto d = b.position - rect.nearest(b.position);
     if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
     // Roundoff from a curved rim projection can leave a residual velocity.
-    return std::abs(dot(b.velocity,d)) < radius*1e-10
+    return std::abs(dot(b.velocity,d)) < radius*normalTolerance
         && dot(d,acceleration(b.velocity,b.spin,air))<=0;
 }
 
@@ -253,7 +257,7 @@ inline void support(State& b, Vector origin, const Rectangle& rect, double frict
 // At the table/mesh seam each friction reaction changes the load on
 // the other face. Solve both from the same unconstrained velocity.
 // Replacing the previous impulse avoids charging friction twice.
-inline bool seam(const State& b, double speed=1e-10) {
+inline bool seam(const State& b, double speed=normalTolerance) {
     return std::abs(b.position.x)<halfWidth
         && std::abs(b.position.y-tableY-radius)<2e-9
         && std::abs(std::abs(b.position.z)-radius)<2e-9
@@ -293,6 +297,14 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
     double elapsed = 0;
     while (elapsed < dt) {
         double step = std::min(dt-elapsed, fixedStep*0.5);
+        // Resolve transitions between one and two supports in the
+        // distance a just-settling ball can cover in a tick.
+        constexpr double band = detail::settleSpeed*fixedStep;
+        if (std::abs(b.position.y-tableY-radius)<band &&
+            std::abs(std::abs(b.position.z)-radius)<band &&
+            std::abs(b.velocity.y)<detail::settleSpeed*2 &&
+            std::abs(b.velocity.z)<detail::settleSpeed*2)
+            step = std::min(step,fixedStep/32);
         const bool seam = detail::seam(b);
         const bool rolling = seam || detail::supported(b,detail::table,m.air);
         const bool onNet = seam || detail::supported(b,detail::net,m.air);

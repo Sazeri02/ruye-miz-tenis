@@ -617,3 +617,24 @@ an isolated build. Native and Wasm matched all 2,400 ticks, 24 events
 and three points. All three projected serve tracks passed. The browser
 completed a keyboard point at tick 687. Next, inspect those seven count
 differences across other split sizes.
+
+## Contact 7 · changes of support
+
+A separate 15,000-seed stress sample exposed seven event count
+differences against 16 subdivisions. Refine intervals when both normal
+speeds are low and the ball is within a settling tick of both faces.
+An independent comparison at 31 subdivisions revealed a 1.3e-23 m/s
+velocity residual on release being counted as a net hit. Reuse the
+support normal tolerance at zero-time contact.
+
+The stress sample now has zero count differences against 31 subdivisions,
+no exhaustion and peak speed-vector difference below 0.000447 m/s.
+The committed 4,096-state fixture at 31 splits measured 0.00011001 m/s
+and no count differences on native and Wasm. Added a release reproduction
+at 1, 7, 16, 31, 61 and 128 subdivisions. The updated gameplay peers from
+cycle 6 passed 2,400 ticks with no parity difference, three serve traces
+and a Space-to-point sequence ending at tick 702. A native engine run
+also completed 16 matches (547 points, 353,081 ticks).
+
+Next, retest against the latest merged paddle, presentation and movement
+code before submission.

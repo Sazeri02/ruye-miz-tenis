@@ -427,13 +427,26 @@ void seamPressure() {
             return count;
         };
         auto a = start, b = start;
-        const auto one = run(1,a), many = run(16,b);
+        const auto one = run(1,a), many = run(31,b);
         changed += one!=many;
         peak = std::max(peak,norm(a.velocity-b.velocity));
     }
     std::printf("Seam 4096 seeds, aborted %u event differences %u peak %.5g m/s\n",
                 aborted,changed,peak);
     assert(!aborted && !changed && peak<.002);
+
+    // An outward turn of the net acceleration formerly converted a
+    // residual closing speed of 1.3e-23 m/s into a fresh net event.
+    const State lift{{-.1234297313072466,.78,.02},{17.511596234411364,0,0},
+                     {386.2033821320847,.9755337339416883,717.67102306457832}};
+    for (int n : {1,7,16,31,61,128}) {
+        auto b = lift;
+        for (int k=0; k<n; ++k) {
+            const auto r = advance(b,{},fixedStep/n);
+            assert(!r.count && !r.exhausted);
+        }
+        assert(b.position.y>tableY+radius && b.position.z>radius);
+    }
 }
 
 void settle() {
