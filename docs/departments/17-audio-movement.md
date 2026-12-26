@@ -71,3 +71,21 @@ five shoe sources around a scored point. The public ABI cannot confirm a
 cancelled takeoff at a court boundary, so this is a prediction. Next check
 the estimator against changes to the composite engine and keep a repeatable
 regression fixture for the support trace.
+
+## 6 · Frame boundaries
+
+Department 22 reported approximate visual stroke midpoints at 0.52, 1.20,
+1.62 and 2.10 s in a 25 fps window. They are uncertain visual phases. We
+used only the intervals to stress a synthetic exchange, never as recorded
+audio measurements. Over 240 possible offsets, the first event set an
+arbitrary phase. Worst subsequent spacing error was 20.0, 20.83, 16.67
+and 8.33 ms at 25, 30, 60 and 120 fps. Seed scheduling from the observed
+frame interval after warmup. Error is below 2 ms across that sweep with
+a measured scheduling lead below 48 ms. This deliberately allows up to a
+frame of buffering when rendering slowly. At 120 fps the worst error was
+1.17 ms. Build, 24 standalone tests, 32 composite tests and Chromium
+Space + D passed with two paddle sources, four shoes and three bounces.
+
+The later composite used host 48e0af8, engine 9d2f01a, ball 3fbc483,
+paddle ee23263, biomechanics fb2dac3, controls da9f0bd, AI 82d7f39 and
+match c8f9f24. Next check support agreement on this revision.

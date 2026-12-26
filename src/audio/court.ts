@@ -111,6 +111,7 @@ export class EventClock {
   private anchor = -Infinity
   private previousFrame = -1
   private interval = 0
+  private predicted = -Infinity
 
   // Retain headroom for the largest recent presentation interval. When
   // rendering speeds up, bleed off excess latency without an audible jump.
@@ -118,10 +119,14 @@ export class EventClock {
     const step = (tick - this.previousFrame) / HZ
     if (this.previousFrame >= 0 && step > 0 && step <= 16 / HZ) {
       this.interval = Math.max(step, this.interval * Math.exp(-step / 0.16))
+      // Seed the first event from the observed frame cadence. Otherwise
+      // whichever frame contains the first hit sets the phase for a rally.
+      this.predicted = now - tick / HZ + Math.min(0.045, this.interval + 0.004)
       const excess = this.anchor + tick / HZ - now - this.interval - 0.007
       if (excess > 0) this.anchor -= Math.min(excess, step * 0.04)
     } else if (step < 0 || step > 16 / HZ) {
       this.interval = 0
+      this.predicted = -Infinity
       this.anchor = -Infinity
     }
     this.previousFrame = tick
@@ -129,7 +134,10 @@ export class EventClock {
 
   at(tick: number, now: number) {
     const t = tick / HZ
-    if (this.anchor + t < now || this.anchor + t > now + 0.055) this.anchor = now + 0.007 - t
+    if (this.anchor + t < now || this.anchor + t > now + 0.055) {
+      const lead = this.predicted + t - now
+      this.anchor = lead >= 0.002 && lead <= 0.047 ? this.predicted : now + 0.007 - t
+    }
     return t + this.anchor
   }
 }
