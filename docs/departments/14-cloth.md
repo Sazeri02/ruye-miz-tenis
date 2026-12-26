@@ -789,3 +789,15 @@ are required by the waist fit. The probe runs on the test page only.
     The compact profile exposes the separate seat panel join. The
     71 tests and build passed. Next, make this browser regression
     directly runnable rather than requiring manual dataset checks.
+
+68. After building WASM, run `node tests/cloth/rally.mjs` with
+    Chromium available via CHROME. The local Vite test checks both
+    athletes, both widths, contact progression, material binding,
+    posed triangles, complete top coverage and collar intersections.
+    The four renders showed clearance at both hemlines and a visible
+    shoulder join on the red kit. The test passed with 12,816 top
+    and 20,352 collar samples, minimum gaps 10.01 and 5.82 mm.
+    There were 18 uncovered middle and 1,181 uncovered lower rays,
+    no negative matched gaps, and no reversals or collapses. All 71
+    tests and the build passed. Next, separate the skinned shorts
+    panels' shading error from their geometric overlap.
