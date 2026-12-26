@@ -1,4 +1,4 @@
-import { audience, noise, synthesize } from './synthesis'
+import { audience, finish, noise, renderCue } from './synthesis'
 
 export type Stereo = [Float32Array, Float32Array]
 export interface Space {
@@ -7,7 +7,7 @@ export interface Space {
   reactions: Stereo[]
 }
 
-function reflection(rate: number, seed: number) {
+function* reflection(rate: number, seed: number): Generator<void, Float32Array> {
   const data = new Float32Array(Math.round(rate * 0.76))
   const random = noise(seed)
   let low = 0
@@ -16,6 +16,7 @@ function reflection(rate: number, seed: number) {
   const first = Math.round(0.033 * rate)
   let amplitude = 0.027 * Math.exp(-8 * first / rate) * Math.sqrt(48000 / rate)
   for (let i = first; i < data.length; i++) {
+    if ((i & 4095) === 4095) yield
     low += (random() - low) * tone
     data[i] = low * amplitude
     amplitude *= pole
@@ -27,12 +28,42 @@ function reflection(rate: number, seed: number) {
   return data
 }
 
-// Pure data generation. No Web Audio objects or user gesture required here.
-export function renderSpace(rate: number): Space {
-  return {
-    ir: [reflection(rate, 73), reflection(rate, 95)],
-    bed: [audience(425, 3.83, true), audience(109, 3.83, true)],
-    reactions: [3659, 7891].map(seed =>
-      [synthesize('applause', seed), synthesize('applause', seed + 264)]),
+function* generate(rate: number): Generator<void, Space> {
+  const ir: Stereo = [yield* reflection(rate, 73), yield* reflection(rate, 95)]
+  const bed: Stereo = [yield* audience(425, 3.83, true), yield* audience(109, 3.83, true)]
+  const reactions: Stereo[] = []
+  for (const seed of [3659, 7891]) {
+    reactions.push([yield* renderCue('applause', seed), yield* renderCue('applause', seed + 264)])
   }
+  return { ir, bed, reactions }
+}
+
+export function renderSpace(rate: number): Space {
+  return finish(generate(rate))
+}
+
+// A browser can block worker scripts. Use the same samples in short tasks,
+// giving presentation and controls a chance to run between batches.
+export function prepareSpace(rate: number, install: (space: Space) => void) {
+  const job = generate(rate)
+  const { port1, port2 } = new MessageChannel()
+  function cancel() {
+    port1.onmessage = null
+    port1.close()
+    port2.close()
+  }
+  port1.onmessage = () => {
+    const deadline = performance.now() + 3
+    do {
+      const part = job.next()
+      if (part.done) {
+        cancel()
+        install(part.value)
+        return
+      }
+    } while (performance.now() < deadline)
+    port2.postMessage(0)
+  }
+  port2.postMessage(0)
+  return cancel
 }
