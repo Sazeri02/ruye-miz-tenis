@@ -273,3 +273,9 @@ dba684e631 8894352bac 2d269897eb 6124c9ecb5 881bf30f1a 8bcf6153de 78b2554f12 e7e
 ```
 
 The base candidate passed 396 default tests, native, release and browser pause/restart. With this QA revision all six focused tests passed. The deep return still reached the same low blade at 581 with the ball under the table, before floor contact at 584. The rendered 640×360 view showed the athlete leaning farther forward and the hand at the paddle. All three errors measured below 0.001 mm at tick 581. Next, retain this case when an engine change alters the rally and verify both sides independently.
+
+### 5 · Retain the pose when physics evolves
+
+Captured the original game's numeric ABI packet from cycle 4 tick 581. The default test decodes the packet and checks the bound palm after a seek, then repeats with a half turn and exchanged sides. Both passes switch 1280→640→1280 widths, compare the visible paddle with the authoritative state, and reject any snapshot mutation. This static case contains no command history. Its displacement differs from the moving test. It runs automatically when both character and animation modules exist. The explicit release mode still requires them.
+
+The earlier cycle 1 overlay failed on both sides at 163.46 mm. On the cycle 4 overlay both sides passed. The full default suite passed 400 and skipped five, and `QA_RELEASE=1 npm test -- tests/qa` passed 12 with no skips. The live browser test also passed at 581. On the QA branch based on `cf14115`, 156 default tests passed and six required missing departments or explicit opt-in. Release and both entry sizes passed with pause at 429 and restart at 96. Next, exercise complete matches, service alternation and independent score reconstruction on integrated release builds.
