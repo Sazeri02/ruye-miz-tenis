@@ -32,6 +32,45 @@ def candidates(gray, previous, diameter):
     return observations
 
 
+def refine_overlap(gray, observation, diameter):
+    """Recover complete bright footprint where positive change saw only its leading edge."""
+    x, y, w, h, area = observation
+    r = int(np.ceil(2 * diameter))
+    left, top = round(x) - r, round(y) - r
+    if (
+        left < 0
+        or top < 0
+        or left + 2 * r >= gray.shape[1]
+        or top + 2 * r >= gray.shape[0]
+    ):
+        return None
+    crop = gray[top : top + 2 * r + 1, left : left + 2 * r + 1]
+    n, labels, stats, centers = cv2.connectedComponentsWithStats(
+        cv2.compare(crop, 135, cv2.CMP_GE)
+    )
+    # Reject if the change touches e.g. an extended white table line.
+    k = labels[r, r]
+    if not k or n < 2:
+        return None
+    u, v, bw, bh, count = map(int, stats[k])
+    if not (0 < u and 0 < v and u + bw <= 2 * r and v + bh <= 2 * r):
+        return None
+    if not (
+        area < count
+        and 0.35 * diameter**2 <= count <= 1.45 * diameter**2
+        and max(bw, bh) <= 1.55 * diameter
+        and min(bw, bh) >= 0.5 * diameter
+        and w <= bw
+        and h <= bh
+        and count >= 0.45 * bw * bh
+    ):
+        return None
+    cx, cy = centers[k] + [left, top]
+    if np.hypot(cx - x, cy - y) > 0.55 * diameter:
+        return None
+    return float(cx), float(cy), bw, bh, count
+
+
 def repair_split(gray, previous, pair, diameter):
     """Return a joint observation only across an already bright static stripe."""
     a, b = pair
@@ -97,6 +136,10 @@ def track(path, start, stop, diameter):
                     else "ambiguous"
                 )
             fields = found[0] if state == "candidate" else ("",) * 5
+            if state == "candidate":
+                full = refine_overlap(gray, fields, diameter)
+                if full is not None:
+                    fields, state = full, "overlap"
             if len(found) == 2:
                 repaired = repair_split(gray, previous, found, diameter)
                 if repaired is not None:

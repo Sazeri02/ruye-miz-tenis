@@ -126,3 +126,8 @@ FFprobe test compares every timestamp and time base with a second tool.
 Unknown sample aspect ratio appears as null and requires verification.
 
 See [court appearance audit](court.md) for repeated camera views, patch brightness and segment checks.
+
+The `overlap` state corrects a leading-edge bias when part of a bright object
+overlaps the previous frame. Here the area and bounding box cover the complete
+compact bright footprint. Components touching long lines are excluded. As with
+all candidates, verify the original images before accepting a measurement.

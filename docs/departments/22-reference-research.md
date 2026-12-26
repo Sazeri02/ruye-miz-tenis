@@ -112,3 +112,12 @@ now gives two 0.08 s spans and no matches over 0.5 s. In the H.264 fixture a
 the cut at 25. All 19 tests pass (eight court, eleven core). Next, apply
 both passes to reviewed originals and verify false positives across scenes
 when accessible. No inferred values from these synthetic examples are presets.
+
+## Motion review 01 · Leading-edge bias
+
+At 1 px displacement a synthetic 6 px diameter target's positive temporal
+contrast shifted its centroid 2.2 px forward. Recovering the complete compact
+bright component reduced peak error to zero across ten movements of 1, 2, 3,
+5 and 7 px in both directions. All 20 tests pass. A 13-sample horizontal
+exposure smear is still missed at 20 px displacement. Next, test a constrained
+blur response with explicit lower-confidence labelling.
