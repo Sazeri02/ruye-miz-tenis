@@ -195,3 +195,21 @@ at tick 628. Standalone npm test, release and feature checks passed.
 Both targets completed 16 matches, 48 games and 551 points over 355,146
 ticks. Next, verify scoring for a pre-bounce hit beyond the end line and
 measure directional response across the depth axis.
+
+## Cycle 11 — out or obstruction
+
+GitHub Actions job 160523883649 passed at 879b147. A new red test exposed
+an incorrect server point when the receiver hit an unbounced serve beyond
+the end line. Route each ordered impact through match::consumeContacts and
+use the rules module's FollowA view for absolute court observations. This
+requires the current department 08 adapter with View and courtBall when
+that module is present. No rules logic is copied into the engine.
+
+Using cycle 10 peers with match c8f9f24, both native and WASM credited
+the receiver beyond the line and the server on an over-table obstruction.
+They completed the 16-match stress fixture in 356,705 ticks, 48 games
+and 553 points. Native versus WASM parity remained exact over 2,400
+frames. Replay and Chromium passed at ticks 176/424. A Space-key serve
+at 101 ended at 601. For an ambiguous contact, direction currently uses
+the tick's incoming velocity. A prior impact in that tick may change it.
+Next, preserve the exact incoming segment through multi-impact ticks.

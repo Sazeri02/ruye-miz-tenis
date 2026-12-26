@@ -11,33 +11,21 @@ using match::Action;
 using match::Player;
 
 
-// V1 keeps the local athlete (A) at +Z. View coordinates rotate with
-// the local athlete after each change of ends. Convert only court-space
-// observations back to the match's absolute frame. Scores keep their IDs.
-Player screen_player(const match::Match& rules, double screenZ) {
-    const double courtZ = rules.score().nearEnd == Player::A ? screenZ : -screenZ;
-    return match::occupant(rules, courtZ);
-}
-BallState court_ball(const match::Match& rules, BallState ball) {
-    if (rules.score().nearEnd == Player::B) {
-        for (auto value : {&ball.position, &ball.velocity, &ball.spin}) {
-            value->x = -value->x;
-            value->z = -value->z;
-        }
-    }
-    return ball;
-}
+constexpr auto view = match::View::FollowA;
 
-bool dispatch(Components& c, Snapshot& s, Events& out, Action action,
-              Player actor = Player::None, match::Toss facts = {}) {
-    auto result = c.rules.apply({s.tick, action, actor, facts});
-    if (!result.accepted()) return false;
-    if (!match::publish(c.rules, result, s, out)) return false;
+void finish(Components& c, const match::Decision& result) {
     if (result.rallyEnded()) {
         c.toss.reset();
         for (auto& stroke : c.stroke) stroke = {};
         c.pauseTicks = result.gameWon ? Hz * 2 : Hz;
     }
+}
+
+bool dispatch(Components& c, Snapshot& s, Events& out, Action action,
+              Player actor = Player::None) {
+    auto result = c.rules.apply({s.tick, action, actor});
+    if (!result.accepted() || !match::publish(c.rules, result, s, out)) return false;
+    finish(c, result);
     return true;
 }
 
@@ -62,7 +50,7 @@ bool release(Components& c, Snapshot& s, Events& out) {
     if (!dispatch(c, s, out, Action::TossBall, c.rules.score().server)) return false;
     // Scripted release assumes an open, visible palm and cleared free arm.
     // Rise, descent and court boundaries are measured by the rules tracker.
-    c.toss.emplace(c.rules.score(), s.tick, court_ball(c.rules, s.ball), match::Release{true, true, true, true});
+    c.toss.emplace(c.rules.score(), s.tick, match::courtBall(c.rules, s.ball, view), match::Release{true, true, true, true});
     out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, 2.2};
     return true;
 }
@@ -145,25 +133,35 @@ bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out) {
     }
     const int physicalCount = out.count;
     for (int i = 0; i < physicalCount && c.rules.live(); ++i) {
-        const auto e = out.items[i];
-        if (e.kind == Kind::table) {
-            if (!dispatch(c, s, out, Action::TopBounce, screen_player(c.rules, e.position.z)))
-                return false;
-        } else if (e.kind == Kind::net) {
-            if (!dispatch(c, s, out, Action::Net)) return false;
-        } else if (e.kind == Kind::paddle) {
-            const auto actor = e.side ? Player::B : Player::A;
-            match::Toss facts{};
-            if (c.toss) {
-                if (!c.toss->read(facts)) return false;
-                c.toss.reset();
-            }
-            if (actor != c.rules.nextHitter()) continue;
-            const bool strike = c.rules.phase() == match::Phase::Tossing ||
-                                c.rules.phase() == match::Phase::Playable;
-            if (!dispatch(c, s, out, strike ? Action::Strike : Action::Obstruction,
-                          actor, facts)) return false;
+        const auto& event = out.items[i];
+        match::Toss facts{};
+        if (event.kind == Kind::paddle) {
+            // A raw second blade contact is not evidence of deliberate
+            // double striking. Keep the physics event for presentation.
+            if (static_cast<Player>(event.side) != c.rules.nextHitter()) continue;
+            if (c.toss && !c.toss->read(facts)) return false;
         }
+        // The rules adapter needs the incoming direction for ambiguous
+        // contacts just outside the table. Project onto the closest point
+        // of the playing surface using the pre-impact velocity.
+        const auto p = event.position;
+        const auto v = start.ball.velocity;
+        const double approach = (std::clamp(p.x, -ball::halfWidth, ball::halfWidth)-p.x)*v.x
+            + (ball::tableY-p.y)*v.y
+            + (std::clamp(p.z, -ball::halfLength, ball::halfLength)-p.z)*v.z;
+        const auto flight = approach > 0 ? match::Flight::TowardsSurface
+                                        : match::Flight::AwayFromSurface;
+        Events call{};
+        call.items[call.count++] = event;
+        const auto result = match::consumeContacts(c.rules, s, call, c.toss ? &facts : nullptr,
+                                                   flight, view);
+        if (!result.ok()) return false;
+        if (event.kind == Kind::paddle) c.toss.reset();
+        for (int j = 1; j < call.count; ++j) {
+            if (out.count >= static_cast<int>(std::size(out.items))) return false;
+            out.items[out.count++] = call.items[j];
+        }
+        finish(c, result.last);
     }
     if (!c.rules.live()) return true;
     if (s.ball.position.y <= ball::radius || std::abs(s.ball.position.z) > 6 ||
@@ -198,7 +196,7 @@ bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexc
     if (s.tick - c.releaseTick <= 103) service_pose(c, s);
     else returns(c, s);
     if (!contacts(start, s, out)) return false;
-    if (c.toss && !c.toss->sample(s.tick, court_ball(c.rules, s.ball), true, true)) return false;
+    if (c.toss && !c.toss->sample(s.tick, match::courtBall(c.rules, s.ball, view), true, true)) return false;
     return judge(start, c, s, out);
 }
 

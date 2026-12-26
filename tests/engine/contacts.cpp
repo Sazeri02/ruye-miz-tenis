@@ -40,6 +40,37 @@ int main() {
     assert(events.count == 1 && events.items[0].kind == Kind::net);
     assert(state.ball.velocity.z < 0);
     std::puts("contact: both ends, residual time and net-before-paddle passed");
+#ifdef TT_ENGINE_MATCH
+    // An unbounced serve that already crossed the receiver's end line
+    // is out even if the receiver then touches it with the blade.
+    engine::initialize(state, components, 1);
+    auto& rules = components.rules;
+    using match::Action;
+    using match::Player;
+    const match::Toss toss{220, true, true, true, true, true, true, true, true};
+    assert(rules.apply({1, Action::TossBall, Player::B}).accepted());
+    assert(rules.apply({96, Action::Strike, Player::B, toss}).accepted());
+    assert(rules.apply({125, Action::TopBounce, Player::B}).accepted());
+    const auto afterBounce = components;
+    state.phase = Phase::rally;
+    state.tick = 200;
+    state.ball = {{.31, 1, 1.50}, {0,0,30}, {}};
+    assert(engine::tick(state, components, {}, events));
+    assert(events.count == 2 && events.items[0].kind == Kind::paddle);
+    assert(events.items[1].kind == Kind::point && events.items[1].side == 0);
+    assert(rules.lastRally().reason == match::Reason::BadServe);
+    components = afterBounce;
+    state.phase = Phase::rally;
+    state.tick = 200;
+    state.score[0] = state.score[1] = 0;
+    state.ball = {{.31, 1, 1.09}, {0, 0, 30}, {}};
+    state.players[0].paddle = {.31, 1, 1.16};
+    assert(engine::tick(state, components, {}, events));
+    assert(events.count == 2 && events.items[0].kind == Kind::paddle);
+    assert(events.items[1].kind == Kind::point && events.items[1].side == 1);
+    assert(rules.lastRally().reason == match::Reason::Obstruction);
+    std::puts("contact: out-of-bounds serve and over-table obstruction credited correctly");
+#endif
 #endif
 #else
     std::puts("contacts: ball adapter unavailable in this checkout");
