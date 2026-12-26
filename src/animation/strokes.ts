@@ -10,7 +10,7 @@ export const returnSteps = 33
 // simulation event, never an instruction to create a collision.
 export const strokes = {
   //                  lead, load peak, finish, settle, wind, unwind, sink, arm elevation
-  forehand: [0.29, 0.095, 0.12, 0.34, 0.59, -0.48, 0.066, 0.06],
+  forehand: [0.29, 0.095, 0.148, 0.413, 0.59, -0.48, 0.066, 0.06],
   backhand: [0.2, 0.07, 0.09, 0.26, -0.36, 0.24, 0.042, 0.03],
   serve: [0.64, 0.142, 0.13, 0.42, 0.72, -0.34, 0.086, 0.12],
   chop: [0.29, 0.118, 0.17, 0.43, 0.33, -0.26, 0.095, -0.09],
@@ -151,7 +151,11 @@ export class Motion {
     if (Number.isFinite(this.#commandImpact)) {
       const predicted =
         (tick - this.#commandImpact - 12 * ease((tick - this.#transition) / returnSteps)) / HZ
-      const correction = this.#confirmed ? ease(elapsed / 0.075) : 0
+      // An early contact on a long reach leaves a larger offset to
+      // recover. Spreading it across the recovery avoids a second
+      // acceleration while the trunk is still turning.
+      const duration = this.stroke === 'forehand' ? 0.33 : 0.075
+      const correction = this.#confirmed ? ease(elapsed / duration) : 0
       t = predicted + (elapsed - predicted) * correction
     }
     // The stage reports the event immediately. Body weight transfers over
