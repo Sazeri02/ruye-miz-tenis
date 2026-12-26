@@ -64,12 +64,17 @@ def minimum_slack(bounds, ticks):
     return float(max(0, mismatch) * 500 / HZ)
 
 
+def same_side_pairs(hits, key):
+    """Mark both physical events. Do not assign separate stroke intent to either."""
+    return [[a[key], b[key]] for a, b in pairwise(hits) if a["side"] == b["side"]]
+
+
 def compare(paths):
     gaps = []
     bounds = live_bounds()
     slack = []
     movement = {key: [] for key in ("x0", "z0", "x1", "z1")}
-    total = 0
+    total = repeated_count = 0
     runs = set()
     best = []
     for path in paths:
@@ -77,9 +82,12 @@ def compare(paths):
         for _, events in groupby(read(path, runs), key=lambda r: r["serve_tick"]):
             rally = list(events)
             total += len(rally)
+            repeated = same_side_pairs(rally, "hit_tick")
+            repeated_count += len(repeated)
+            ambiguous = {t for pair in repeated for t in pair}
             for start in range(1, len(rally) - len(bounds) + 1):
                 window = rally[start : start + len(bounds)]
-                if all(a["side"] != b["side"] for a, b in pairwise(window)):
+                if all(r["hit_tick"] not in ambiguous for r in window):
                     for key, values in movement.items():
                         # The first row also contains motion before the window.
                         lo = min(r[key][1] for r in window[1:])
@@ -88,7 +96,7 @@ def compare(paths):
                     slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
             # Start with reception. Omit the service flight.
             for a, b in pairwise(rally[1:]):
-                if a["side"] != b["side"]:
+                if ambiguous.isdisjoint([a["hit_tick"], b["hit_tick"]]):
                     gaps.append(b["hit_tick"] - a["hit_tick"])
         if len(slack) > start_index:
             best.append(min(slack[start_index:]))
@@ -101,6 +109,7 @@ def compare(paths):
             k: percentiles(v) for k, v in movement.items()
         },
         "contacts": total,
+        "same_side_pairs": repeated_count,
         "windows": len(slack),
         "shared_offset_matches": slack.count(0),
         "best_expansion_ms": round(min(slack), 4) if slack else None,

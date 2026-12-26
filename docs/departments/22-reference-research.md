@@ -340,3 +340,12 @@ Kept both markers, excluded incident gaps and flagged both as uncertain.
 The CLI kept two gaps of 104 and 111 ticks. Five focused tests pass. An
 independent set of 24 newer native matches contained three same-side
 pairs. Next, check how the exclusions affect whole-match comparisons.
+
+## Exchange 06 · Native and browser parity for ambiguous strokes
+
+The native comparator initially counted a window ending at the first of
+two same-side taps. Shared the pair rule with the browser analyzer. Across
+24 matches at each snapshot, the older 5,252-contact study was unchanged.
+The newer 6,565-contact set lost three gaps and one window, retaining
+2,919 gaps and 391 windows. Median spacing stayed at 107 ticks. Next,
+check recovery time and foot travel on wider defensive trajectories.

@@ -6,7 +6,7 @@ from itertools import pairwise
 from math import dist
 from pathlib import Path
 
-from compare import live_bounds, minimum_slack
+from compare import live_bounds, minimum_slack, same_side_pairs
 from scenario import HZ
 
 
@@ -98,9 +98,7 @@ def summarize(trace):
         raise ValueError("Invalid contact order or actor")
     # Two physical taps can belong to one stroke. Keep the markers, but
     # exclude every gap or comparison touching either uncertain endpoint.
-    repeated = [
-        [a["tick"], b["tick"]] for a, b in pairwise(hits) if a["side"] == b["side"]
-    ]
+    repeated = same_side_pairs(hits, "tick")
     uncertain = {tick for pair in repeated for tick in pair}
     post_service = [e["tick"] for e in hits[1:]]
     bounds = live_bounds()

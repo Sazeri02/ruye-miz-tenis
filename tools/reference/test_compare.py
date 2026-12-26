@@ -107,6 +107,23 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(movement["z1"], [0.5, 0.5, 0.5])
         self.assertEqual(movement["x0"], [0, 0, 0])
 
+    def test_repeated_event_at_edge_of_window(self):
+        sample = self.trace(
+            [
+                (29, 124, 0),
+                (29, 335, 1),
+                (29, 439, 0),
+                (29, 550, 1),
+                (29, 642, 0),
+                (29, 643, 0),
+            ]
+        )
+        result = compare([sample])
+        self.assertEqual(result["contacts"], 6)
+        self.assertEqual(result["same_side_pairs"], 1)
+        self.assertEqual(result["alternating_gaps"], 2)
+        self.assertEqual(result["windows"], 0)
+
     def test_match_identity(self):
         p = self.trace([(2, 10, 0), (2, 200, 1), (2, 363, 0), (2, 464, 1), (2, 579, 0)])
         q = self.trace([(1, 2, 0)], seed=2)

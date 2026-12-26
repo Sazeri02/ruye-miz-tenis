@@ -86,3 +86,21 @@ position. Projected mesh bounds differed from the mask by under 1 px in
 vertical extent. Compare equivalent landmarks before changing the lens.
 The ball covered 4–9 mask pixels per frame. A mask establishes geometric
 coverage only. Lighting, background contrast and motion blur affect visibility.
+
+## Repeat after engine and opponent updates
+
+Using the [second staging](exchange.md), we repeated the 24 native
+matches at the same seeds and skills. Of 6,565 physical paddle events,
+three adjacent pairs within a service belonged to the same player.
+Their gaps were 3, 14 and 19 ticks. The comparator retains both markers
+in the contact total and excludes all gap and four-hit comparisons
+touching either endpoint. The original 24 matches had no such pairs.
+
+This removed three previously eligible gaps and one window on the newer
+build. The remaining 2,919 gaps had 5th, 50th and 95th percentiles of 86,
+107 and 117 ticks. None of the 391 windows fit the complete reviewed
+sequence. Median best expansion per match was 66.88 ms. Median lateral
+root ranges were 0.102 and 0.106 m and median depth ranges were 0.026 and
+0.024 m. These opponents now produce many close, short movements. The
+source includes larger defensive steps. Check wide defensive scenarios
+separately before drawing conclusions about the movement system.
