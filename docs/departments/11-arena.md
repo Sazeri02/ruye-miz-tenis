@@ -475,3 +475,9 @@ In #word the clear interval between the split mark and R increased from 37 to 83
 The top and side faces in #rail carried wrapped dots, while the split emblem and rules retained the flat fill. Used the local face normal to mask the emission, with matte returns and one shared filtered optical face for words, split bars and rules. Included the two smaller light batches in camera culling.
 
 Inspected #rail, #word and the 640×360 graphite game. The 792-pixel sidewall sample of the I went from luma deviation 23.89 to 0. The emblem interior changed from 0 to 36.23. Broadside held 60,739 triangles in 46 colour calls. Typecheck, 44 tests and twelve comparisons passed. The table still has an older disconnected stroke treatment, floating about 0.96 mm from the apron. Next, seat the emblems on the apron.
+
+## Court boards 05 · Apron identity
+
+The old 1.088 mm strokes were floating 0.956 mm in front of the apron. Reused the new outlines in a non-emitting 1.2 mm relief, with 0.1 mm of backing embedded in both end and side rails. Rebased the plate transforms on the actual outer apron faces.
+
+Inspected #badge and the compact game. Six placement tests measure a 1.1 mm projection with no interference at the deck. The apron-edge probe passed 1,040 samples, typecheck, 45 tests and twelve comparisons passed. Graphite broadside fell to 60,523 triangles but the portrait camera now submits 43,956 because all six badges share bounds. Next, cull hidden plate work.

@@ -171,6 +171,10 @@ switch (location.hash) {
     camera.position.set(-2.32, 0.61, -5.11)
     camera.lookAt(-4.2, 0.43, -5.08)
     break
+  case '#badge':
+    camera.position.set(1.065, 0.712, 0.87)
+    camera.lookAt(0.715, 0.705, 0.818)
+    break
   case '#rail':
     camera.position.set(-3.51, 0.82, -3.45)
     camera.lookAt(-4.2, 0.59, -3.17)

@@ -452,6 +452,26 @@ describe('tournament venue', () => {
     }
   })
 
+  it('insets each of six raised wordmarks 0.1 mm into the apron', () => {
+    const { batch, arena } = mount()
+    const labels = batch('apron-badge')
+    labels.geometry.computeBoundingBox()
+    const m = new Matrix4()
+    expect(labels.count).toBe(6)
+    for (let i = 0; i < labels.count; i++) {
+      labels.getMatrixAt(i, m)
+      const b = labels.geometry.boundingBox!.clone().applyMatrix4(m)
+      const { x, z } = b.getSize(new Vector3())
+      const c = b.getCenter(new Vector3())
+      const support = x < z ? TABLE.width / 2 - 0.0475 : TABLE.length / 2 - 0.0495
+      const depth = Math.abs(x < z ? c.x : c.z) - support
+      expect(depth - Math.min(x, z) / 2).toBeCloseTo(-0.0001, 6)
+      expect(depth + Math.min(x, z) / 2).toBeCloseTo(0.0011, 6)
+      expect(b.max.y).toBeLessThan(TABLE.height - 0.028)
+    }
+    arena.dispose!()
+  })
+
   it('seats all 22 solid channel signs inside their panel face and clears the desk', () => {
     const { arena, batch } = mount()
     const m = new Matrix4()

@@ -48,6 +48,7 @@ export type Finish =
   | 'hand'
 
 type Shape =
+  | 'RUYE MIZ'
   | 'MIZ'
   | 'RUYE'
   | 'digit'
@@ -71,6 +72,7 @@ type Shape =
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'RUYE MIZ':
     case 'MIZ':
     case 'RUYE':
       return channelLetters(shape)

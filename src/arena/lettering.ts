@@ -100,16 +100,21 @@ const counter: Contour = [
   [0.184, 0.826],
 ]
 
-export function channelLetters(word: 'MIZ' | 'RUYE') {
+export function channelLetters(word: 'MIZ' | 'RUYE' | 'RUYE MIZ') {
   let offset = 0
-  const outlines = Array.from(word, (letter) => {
+  const outlines: Shape[] = []
+  for (const letter of word) {
+    if (letter === ' ') {
+      offset += 0.412
+      continue
+    }
     const ring = contour[letter]!
     const points = (path: Contour) => path.map(([x, y]) => new Vector2(offset + x, y - 0.5))
     const outline = new Shape(points(ring))
     if (letter === 'R') outline.holes.push(new Path(points(counter)))
     offset += Math.max(...ring.map(([x]) => x)) + (letter === 'Y' ? 0.106 : 0.192)
-    return outline
-  })
+    outlines.push(outline)
+  }
   return new ExtrudeGeometry(outlines, { bevelEnabled: false, depth: 1 }).center()
 }
 
