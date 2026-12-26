@@ -250,3 +250,24 @@ biomechanics b0eceb1, match c8f9f24 and controls c3059a5. Cycle 12 native
 matched those production scores, 0/7/5 wins out of eight each over 101
 games and 1,887 points. Next compare skill separation on a larger sample
 with paired seeds. Eight matches cannot establish a general ranking.
+
+### Cycle 13 · Compact counter stance
+
+The expanded cycle 12 production series (96 seeds per level) completed 288
+matches and 22,130 points with the current cycle 12 peers. Club / advanced /
+elite won 16 / 57 / 73 against advanced. Median match-level post-reception
+spacing was 111 ticks at every level. The complete integrated native and
+WASM summaries agreed on all ten fixtures. Chromium Space served at 73,
+CPU struck at 379 and its return landed at 456.
+
+Used the three consecutive phase midpoints from [reference research](../reference/calibration.md)
+as one 163 / 101 / 115 tick challenge. Every path, placement and root in this
+fixture is synthetic. The baseline overstepped on compact counters. Just
+200/600 advanced and 200/600 elite contacts had the biomechanics balance
+estimate at or above 0.75. Kept the feet closer to centre when the ball
+fits the ready grip’s asymmetric transfer range (200 mm across the body,
+360 mm to the racket side). Both levels retained 600/600 reaches within
+eight ticks of the synthetic arrival, with 418 and 500 meeting the balance
+threshold. Club went from 397 to 407. Actual browser Space produced a CPU
+contact at tick 383 and a return landing at 460. Next add a measured response
+to wide shots that need a crossover and retreat.

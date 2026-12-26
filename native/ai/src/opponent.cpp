@@ -194,7 +194,11 @@ InputCommand Opponent::step(const Snapshot& state) {
         const auto hit = visible && !committed && !recovery
             ? flight.predict(state.tick * Dt, 1.56f - stepIn) : detail::Intercept{};
         if (hit.playable) {
-            desiredX = std::clamp(hit.ball.x + error, -1.48f, 1.48f);
+            // Leave close balls to the arm. The V1 grip is offset towards
+            // +X on the near side and -X on the far side, so the time
+            // available for an across-body transfer is shorter.
+            const float reachX = sign * std::clamp(sign * hit.ball.x, -.20f, .36f);
+            desiredX = std::clamp(hit.ball.x + error - reachX, -1.48f, 1.48f);
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {
                 sampled = true;
