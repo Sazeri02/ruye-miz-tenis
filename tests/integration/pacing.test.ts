@@ -19,3 +19,25 @@ test('a busy GPU never queues a second presentation or blocks the CPU', () => {
   pacer.clear()
   expect(gl.deleteSync).toHaveBeenCalledTimes(2)
 })
+
+test('loss during submission invalidates readiness and never leaves a foreign fence', () => {
+  let lost = false
+  const gl = {
+    isContextLost: () => lost, fenceSync: vi.fn(() => ({})), deleteSync: vi.fn(),
+    clientWaitSync: vi.fn()
+  }
+  const pacer = framePacer(gl as unknown as WebGL2RenderingContext)
+  const draw = vi.fn()
+  expect(pacer.present(() => { lost = true })).toBe(false)
+  expect(gl.fenceSync).not.toHaveBeenCalled()
+  expect(pacer.present(draw)).toBe(false)
+  expect(draw).not.toHaveBeenCalled()
+  lost = false
+  expect(pacer.present(draw)).toBe(true)
+  lost = true
+  pacer.clear()
+  lost = false
+  expect(pacer.present(draw)).toBe(true)
+  expect(gl.clientWaitSync).not.toHaveBeenCalled()
+  expect(gl.deleteSync).not.toHaveBeenCalled()
+})

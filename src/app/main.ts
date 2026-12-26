@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
+import { connectPresentation, type Monitor } from './adaptive'
 import { framePacer } from './pacing'
 import { display, type Presenter } from './display'
 import { paddles } from './paddles'
@@ -27,12 +28,14 @@ async function boot() {
   const canvas = renderer.domElement
   canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
   canvas.setAttribute('aria-label', 'Table tennis court')
+  canvas.setAttribute('aria-busy', 'true')
   root.replaceChildren(canvas)
   const camera = new PerspectiveCamera(34, 1, 0.04, 120)
   camera.position.set(1.25, 2.35, 5.4)
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
   const actions = {
@@ -63,14 +66,20 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
       }
       else if (name === 'arena') modules.push(calibration(ctx))
       else if (name === 'lighting') modules.push(fallbackLights(ctx))
       if (name === 'materials') modules.push(matchBall(ctx, create ? modules.at(-1) : undefined))
     }
+    const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    function present() {
+      applyBudget?.()
+      screen.present()
+    }
     let lost = false
     function resume() {
       cancelAnimationFrame(raf)
@@ -79,8 +88,13 @@ async function boot() {
     }
     function draw(now: number) {
       try {
+        const ready = pacer.ready()
+        if (ready) screen.resize()
         const result = loop.advance(now)
-        if (pacer.present(screen.present)) canvas.dataset.presented = String(result.tick)
+        if (ready && pacer.present(present)) {
+          canvas.dataset.presented = String(result.tick)
+          if (canvas.hasAttribute('aria-busy')) canvas.removeAttribute('aria-busy')
+        }
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
@@ -88,18 +102,19 @@ async function boot() {
         report(error)
       }
     }
-    screen.resize()
-    window.addEventListener('resize', screen.resize, options)
+    window.addEventListener('resize', screen.invalidate, options)
     document.addEventListener('visibilitychange', resume, options)
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault()
       pacer.clear()
+      delete canvas.dataset.presented
+      canvas.setAttribute('aria-busy', 'true')
       lost = true
       resume()
     }, options)
     canvas.addEventListener('webglcontextrestored', () => {
       lost = false
-      screen.resize()
+      screen.invalidate()
       resume()
     }, options)
     import.meta.hot?.dispose(stop)

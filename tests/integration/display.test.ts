@@ -26,3 +26,44 @@ test('exactly one owner resizes and presents the frame', () => {
     vi.unstubAllGlobals()
   }
 })
+
+test('coalesces orientation bursts while the GPU is busy and resizes before framing', async () => {
+  const { framePacer } = await import('../../src/app/pacing')
+  vi.stubGlobal('devicePixelRatio', 2)
+  try {
+    const canvas = { clientWidth: 800, clientHeight: 450, dataset: {} }
+    const camera = new PerspectiveCamera()
+    const ctx = { canvas, camera } as unknown as StudioContext
+    const history: string[] = []
+    const module = {
+      resize: () => history.push('resize ' + camera.aspect),
+      present: () => history.push('draw')
+    }
+    const screen = display(ctx, [module], module, true)
+    const fence = framePacer({
+      TIMEOUT_EXPIRED: 1, fenceSync: () => ({}), deleteSync() {}, isContextLost: () => false,
+      clientWaitSync: vi.fn().mockReturnValueOnce(1).mockReturnValue(0)
+    } as unknown as WebGL2RenderingContext)
+    function step() {
+      const ready = fence.ready()
+      if (ready) screen.resize()
+      history.push('frame ' + camera.aspect)
+      if (ready) fence.present(screen.present)
+    }
+    step()
+    history.length = 0
+    canvas.clientWidth = 450
+    screen.invalidate()
+    step()
+    expect(history).toEqual(['frame ' + 800 / 450])
+    canvas.clientWidth = 360
+    canvas.clientHeight = 640
+    screen.invalidate()
+    screen.invalidate()
+    step()
+    step()
+    expect(history.slice(1)).toEqual(['resize 0.5625', 'frame 0.5625', 'draw', 'frame 0.5625', 'draw'])
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
