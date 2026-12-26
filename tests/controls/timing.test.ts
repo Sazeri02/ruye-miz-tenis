@@ -1,3 +1,4 @@
+import { eventTime } from '../../src/controls/eventTime';
 import { expect, it } from 'vitest';
 import { gamepadReader, PlayerInput } from '../../src/controls';
 import { HZ } from '../../src/contracts';
@@ -294,4 +295,27 @@ it('reports only the bounded dispatch allowance in a late serve budget', () => {
   p.button('gamepad', '5', 'serve', true, 10, 840);
   p.sample(880);
   expect(p.timing()).toMatchObject({ outcome: 'delivered', dispatchMs: 830, pollMs: 40, budgetMs: 1000 });
+});
+
+it('retains age across epoch and relative clocks without refreshing stale releases', () => {
+  const clock = { now: () => 800, timeOrigin: 1_700_000_000_000.2 };
+  for (const origin of [0, clock.timeOrigin]) {
+    const p = new PlayerInput({ trigger: 'press' });
+    p.button('touch', 'K', 'loop', true, eventTime(origin + 724, clock), 800);
+    expect(p.sample(800).strike).toBeNull();
+    expect(p.timing()?.dispatchMs).toBeCloseTo(76);
+    p.button('keyboard', 'J', 'drive', true, eventTime(origin + 725, clock), 800);
+    expect(p.sample(800).strike?.shot).toBe('drive');
+  }
+});
+
+it('rejects future and malformed times without suppressing the next fresh stroke', () => {
+  const clock = { now: () => 800, timeOrigin: 1_700_000_000_000 };
+  for (const stamp of [801, -1, Infinity, NaN, clock.timeOrigin + 801, clock.timeOrigin - 1]) {
+    const p = new PlayerInput({ trigger: 'press' });
+    p.button('keyboard', 'K', 'loop', true, eventTime(stamp, clock), 800);
+    expect(p.sample(800).strike).toBeNull();
+    p.button('keyboard', 'K', 'loop', true, eventTime(800, clock), 800);
+    expect(p.sample(800).strike?.shot).toBe('loop');
+  }
 });
