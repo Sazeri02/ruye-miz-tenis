@@ -2,6 +2,7 @@ import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { loadEngine } from './engine'
 import { createLoop } from './loop'
+import { framePacer } from './pacing'
 import { display, type Presenter } from './display'
 import { paddles } from './paddles'
 import { matchBall } from './matchBall'
@@ -22,6 +23,7 @@ function report(error: unknown) {
 async function boot() {
   const engine = await loadEngine()
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const pacer = framePacer(renderer.getContext() as WebGL2RenderingContext)
   const canvas = renderer.domElement
   canvas.style.cssText = 'display:block;width:100vw;height:100dvh'
   canvas.setAttribute('aria-label', 'Table tennis court')
@@ -48,14 +50,18 @@ async function boot() {
     cancelAnimationFrame(raf)
     controller.abort()
     for (const m of modules.reverse()) m.dispose?.()
+    pacer.clear()
     renderer.dispose()
   }
   try {
     for (const name of order) {
       const create = factories['../' + name + '/index.ts']?.createModule
       if (create) {
-        const installUI: (ctx: StudioContext, options: { actions: typeof actions }) => StudioModule = create
-        const module = name === 'ui' ? installUI(ctx, { actions }) : create(ctx)
+        const install: (ctx: StudioContext, options?: object) => StudioModule = create
+        const extra = name === 'ui' ? { actions } :
+          name === 'controls' ? { tuning: { serveBufferMs: 400 } } :
+          name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
+        const module = install(ctx, extra)
         modules.push(module)
         if (name === 'render') presenter = module
       }
@@ -74,7 +80,7 @@ async function boot() {
     function draw(now: number) {
       try {
         const result = loop.advance(now)
-        screen.present()
+        if (pacer.present(screen.present)) canvas.dataset.presented = String(result.tick)
         canvas.dataset.tick = String(result.tick)
         raf = requestAnimationFrame(draw)
       } catch (error) {
@@ -87,6 +93,7 @@ async function boot() {
     document.addEventListener('visibilitychange', resume, options)
     canvas.addEventListener('webglcontextlost', e => {
       e.preventDefault()
+      pacer.clear()
       lost = true
       resume()
     }, options)
