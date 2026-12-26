@@ -92,3 +92,17 @@ if (features & 16) {
   assert.equal(half[10], (frames[23][10] + frames[24][10]) * .5)
 }
 console.log('Replay: 801 full packet comparisons, invalid seeks and live continuation passed')
+
+for (let tick = 0; tick <= 800; ++tick) {
+  for (const alpha of [0, .25, .5, .75, 1]) {
+    const sample = read(game._tt_engine_replay(tick, alpha), tick)
+    assert.deepEqual(sample.slice(38), frames[tick].slice(38))
+    if (alpha === 1) assert.deepEqual(sample, frames[tick])
+  }
+}
+game._tt_reset(1)
+assert.equal(game._tt_engine_replay(800, 1), 0)
+assert.equal(read(game._tt_engine_replay(0, 1), 0)[4], 1)
+game._tt_reset(0)
+assert.equal(read(game._tt_engine_replay(0, 1), 0)[4], 0)
+console.log('Replay: 4,005 adjacent and repeated samples, reset and event parity passed')

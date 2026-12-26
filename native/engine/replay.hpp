@@ -19,8 +19,16 @@ class Replay {
     std::uint32_t head_{};
     bool ready_{};
 
+    // Keep a shadow world for sequential playback. Neither this cursor
+    // nor its events alias any live state. Random seeks rebase it.
+    Keyframe cursor_{};
+    Snapshot previous_{};
+    Events emitted_{};
+    bool positioned_{};
+
 public:
     void reset(const Snapshot& initial, const Components& components) noexcept {
+        positioned_ = false;
         frames_.clear();
         inputs_.clear();
         head_ = initial.tick;
@@ -44,21 +52,26 @@ public:
 
     // Alpha 1 selects the exact tick. Interpolation uses the immediately
     // preceding tick. Output objects are untouched if history is missing.
-    bool read(std::uint32_t target, double alpha, Snapshot& out, Events& events) const noexcept {
+    bool read(std::uint32_t target, double alpha, Snapshot& out, Events& events) noexcept {
         if (!ready_ || target < oldest() || target > head_ || !(alpha >= 0 && alpha <= 1))
             return false;
-        const auto* frame = frames_.find(target ? (target - 1) / Stride : 0);
-        if (!frame) return false;
-        auto shadow = *frame;
-        auto previous = shadow.state;
-        Events emitted{};
-        while (shadow.state.tick < target) {
-            const auto* input = inputs_.find(shadow.state.tick + 1);
-            previous = shadow.state;
-            if (!input || !tick(shadow.state, shadow.components, *input, emitted)) return false;
+        const auto base = target ? (target - 1) / Stride : 0;
+        if (!positioned_ || cursor_.state.tick > target || cursor_.state.tick < base*Stride) {
+            const auto* frame = frames_.find(base);
+            if (!frame) return false;
+            cursor_ = *frame;
+            previous_ = cursor_.state;
+            emitted_.count = 0;
         }
-        out = interpolate(previous, shadow.state, alpha);
-        events = emitted;
+        positioned_ = false;
+        while (cursor_.state.tick < target) {
+            const auto* input = inputs_.find(cursor_.state.tick + 1);
+            previous_ = cursor_.state;
+            if (!input || !tick(cursor_.state, cursor_.components, *input, emitted_)) return false;
+        }
+        positioned_ = true;
+        out = interpolate(previous_, cursor_.state, alpha);
+        events = emitted_;
         return true;
     }
 };

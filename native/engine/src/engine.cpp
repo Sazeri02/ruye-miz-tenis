@@ -102,7 +102,7 @@ void reset(Snapshot& s, std::uint32_t seed) {
 
 void initialize(Snapshot& s, Components& components, std::uint32_t seed) noexcept {
     components = Components(seed);
-    s = {};
+    s = Snapshot{};
     s.server = static_cast<int>(seed & 1u);
     s.players[0] = {{0, 0, 1.92}, {0.31, 1, 1.57}, {0, 1, 0, 0}};
     s.players[1] = {{0, 0, -1.92}, {-0.31, 1, -1.57}, {}};

@@ -154,3 +154,20 @@ live packet and continued to tick 801. Chromium reached ticks 176/444,
 Space produced a serve at 136 and a point at 665. The frontend has not
 been changed to request replay. Next, measure worst-case resimulation cost
 and improve rollback validation under malformed checkpoints.
+
+## Cycle 9 — replay latency and compiler compatibility
+
+The cycle 8 release repeated up to 30 simulation steps even for adjacent
+samples. Added a separate replay cursor. At identical input, 5,000 measured
+samples after 1,000 warmups, the median for consecutive seeks fell from
+24.65 to 1.98 µs and four-way slow motion from 24.60 to 0.16 µs. Random
+seeks remained similar at 26.61 versus 26.70 µs. These are local Node
+measurements with cycle 7 peers. Run node tests/engine/latency.mjs after
+integrated release. All 4,005 consecutive/repeated samples preserved events,
+801 random-access packets matched and reset removed the old cursor.
+Chromium entry reached ticks 160/376 and Space went from 117 to point 646.
+
+GitHub job 160522069709 also exposed an aggregate assignment failure in
+the engine reset. Explicit Snapshot value initialization passed local GCC
+14, Clang 21 and Emscripten 4.0.10 release builds. Check the remote build
+before integration. Next, verify updated peer parity and checkpoint safety.
