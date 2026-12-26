@@ -59,3 +59,34 @@ it.each([
   cloth.dispose()
   actor.dispose()
 })
+
+it.each(['match','compact'] as const)('retains %s panel motion when helper weights come first', detail => {
+  const original = createAthlete(0,detail)
+  const reordered = createAthlete(0,detail)
+  const { skinIndex, skinWeight } = reordered.meshes.jersey.geometry.attributes
+  const bones = reordered.meshes.jersey.skeleton.bones
+  let swapped = 0
+  for (let i = 0; i < skinIndex.count; i++) {
+    if (!bones[skinIndex.getY(i)].name.endsWith('Deltoid')) continue
+    skinIndex.setXY(i,skinIndex.getY(i),skinIndex.getX(i))
+    skinWeight.setXY(i,skinWeight.getY(i),skinWeight.getX(i))
+    swapped++
+  }
+  expect(swapped).toBeGreaterThan(0)
+  const samples = [original,reordered].map(actor => {
+    const mesh = actor.meshes.jersey
+    const cloth = bindGarment(mesh,'jersey')
+    actor.bones.rightUpperArm.rotation.set(-1.24,0.67,-0.42)
+    actor.root.updateMatrixWorld(true)
+    cloth.reset()
+    const sample = mesh.geometry.attributes.position.array.slice()
+    cloth.dispose()
+    actor.dispose()
+    return sample
+  })
+  let worst = 0
+  for (let i = 0; i < samples[0].length; i++) {
+    worst = Math.max(worst,Math.abs(samples[0][i]-samples[1][i]))
+  }
+  expect(worst).toBeLessThan(1e-7)
+})

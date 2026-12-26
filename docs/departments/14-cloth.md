@@ -595,3 +595,11 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     side and rear piping remain visible, and the smallest gap across
     the three camera runs is 6.74 mm. Next, verify that changing the
     storage order of helper weights cannot change sleeve motion.
+
+62. Swapping the helper and arm channels without changing their
+    weights moved folds 3.019 mm match and 2.922 mm compact. Give
+    the arm contribution precedence independent of channel order.
+    Both tests now agree within 0.1 µm. All 57 cloth checks passed.
+    Camera images remained byte-identical to cycle 61, including
+    the shoulder under rotation. Next, verify that profile recognition
+    rejects a displaced whole row and a malformed individual stitch.
