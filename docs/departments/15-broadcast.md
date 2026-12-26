@@ -393,3 +393,7 @@ The high left score in short landscape limits downward tilt. Allow more lens lea
 ## Flight 7 · Release the pan
 
 The 390×844 shoulder view peaked at 88.16°/s. Let it shift laterally like the court view. Both now release the principal point over 0.24 s when bounds shrink. In the same 240 Hz command trace with a top board, shoulder peak was 42.40°/s. The previous court net jump at tick 685 was 44.93 px, now 0.77 px maximum across the trace. Shoulder peak displacement 0.64 px. Chromium at 684 and 685 shows the two players, ball and table continuous across the call. 94 tests passed. The title arrives very close to the receiver’s hair on that first frame. Check its layout timing next.
+
+## Flight 8 · First frame of the result
+
+A delayed ResizeObserver let the first point frame land just above the receiver’s hair. Recheck layout once after the HUD processes the event and reserve a header on the shoulder view only. Generalizing the reserve to the court view exposed the lighting bank on deep retreats, so that version was rejected. Chromium at 390×844, tick 685, now places the projected 1.9 m receiver marker 38.95 px below the title (previously −20.88) and the court marker 41.26 px below. The visible winner face clears both overlays at tick 750. The shoulder movement trace now peaks at 37.70°/s and 1.23 px/tick. 94 broadcast tests passed. Next check whether the pinned point replay actually includes the landing.

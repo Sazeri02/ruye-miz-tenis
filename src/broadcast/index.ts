@@ -103,6 +103,7 @@ export const createModule = ((ctx: StudioContext) => {
   let winner: Side | undefined
   let head: Object3D | undefined
   const face = new Vector3()
+  let titleChanged = false
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
@@ -123,6 +124,10 @@ export const createModule = ((ctx: StudioContext) => {
   }
 
   function frame(state: Snapshot) {
+    if (titleChanged) {
+      overlay.refresh()
+      titleChanged = false
+    }
     const edit = selected
     selected = undefined
     if (edit && state === edit.state) {
@@ -183,7 +188,9 @@ export const createModule = ((ctx: StudioContext) => {
       if (width > 0 && height > 0) aspect = width / height
     },
     event(event: StudioEvent) {
+      if (event.kind === 'let') titleChanged = true
       if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
+        titleChanged = true
         if (winner === undefined) pointTick = event.tick
         winner = event.side
         // The optional animated rig updates before this module. Without it

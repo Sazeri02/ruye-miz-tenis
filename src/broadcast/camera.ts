@@ -102,7 +102,11 @@ export class BroadcastRig {
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
     const title = cue.shot === 'wide' || cue.shot === 'player' ? cue.titleBottom ?? 0 : 0
-    const top = MathUtils.clamp(Math.max(title, score && score.bottom < 0.5 ? score.bottom : 0) + 0.018,
+    // Hold room for the result title above the receiver on phones. Its
+    // first visible frame must not move the court abruptly after landing.
+    const header = score && score.bottom < 0.5 ? score.bottom : 0
+    const reserve = cue.shot === 'player' && this.lateral && header ? 0.082 * (1 - expansion) : 0
+    const top = MathUtils.clamp(Math.max(title, header + reserve) + 0.018,
       MathUtils.clamp(safe.top, 0, 0.4), 0.4)
     const bottom = MathUtils.clamp(score && score.top > 0.5 ? 1 - score.top + 0.018 : 0, MathUtils.clamp(safe.bottom, 0, 0.4), 0.4)
     const eye = camera.position

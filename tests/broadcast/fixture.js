@@ -139,12 +139,16 @@ export async function mountFlight(root) {
   director.resize(innerWidth, innerHeight)
   board = root.querySelector('.tt-board').getBoundingClientRect()
   return tick => {
-    while (state.tick < tick) loop.advance((state.tick + 1.1) * 1000 / HZ)
+    while (state.tick < tick) {
+      const previous = state.tick
+      loop.advance((previous + 1.1) * 1000 / HZ)
+      if (state.tick <= previous) throw Error('Fixture clock stalled')
+    }
     renderer.render(scene, camera)
     const opponent = state.players[1].position
     const head = new Vector3(opponent.x, opponent.y + 1.9, opponent.z).project(camera)
     const title = root.querySelector('.tt-flash').getBoundingClientRect()
-    const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.bottom, board.bottom < innerHeight / 2 ? board.bottom : 0)
+    const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.top < innerHeight / 2 ? title.bottom : 0, board.bottom < innerHeight / 2 ? board.bottom : 0)
     return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
       ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }

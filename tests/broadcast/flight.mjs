@@ -33,7 +33,7 @@ try {
       console.log(view, frame.tick, frame.phase, frame.shot, frame.peak, frame.misses, frame.blocked, frame.clearance, frame.ball)
       if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + view + tick + '.png' })
       assert.equal(frame.tick, tick)
-      if (tick === 925 && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
+      if ((tick === 685 || tick === 925) && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
       const master = view === 'broadcast' ? 'sideline' : view === 'court' ? 'wide' : 'player'
       assert.equal(frame.shot, tick === 750 && view !== 'player' ? 'reaction' : master)
       assert.equal(frame.phase, tick < 685 ? 'rally' : tick < 925 ? 'point' : 'ready')
