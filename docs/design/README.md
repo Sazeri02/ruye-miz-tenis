@@ -127,10 +127,24 @@ under identical attempts. It does not estimate a human player's success rate.
 
 | Service aim X | Landed | Touch at 68 cm | Touch at 48 cm | Left target | Right target |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| −0.5 | 1,267 | 211 | 24 | 254 | 439 |
-| 0 | 1,013 | 165 | 11 | 4 | 508 |
-| +0.5 | 516 | 59 | 14 | 293 | 4 |
+| −0.5 | 1,267 | 212 | 24 | 255 | 443 |
+| 0 | 1,013 | 165 | 11 | 4 | 518 |
+| +0.5 | 516 | 59 | 14 | 296 | 4 |
 
 The serve can open a different return angle. The switch drill's `openingCue`
 is an optional hint before serving, only when practice guidance is on.
 Do not change controls automatically. Keep both targets symmetrical.
+
+### Interpreting edge contacts and tempo
+
+A native table event supplies the ball centre. For confirmed edge contacts within
+one ball radius of the surface, use the closest point on the table to measure
+placement. Keep interior target lines exact. A floor or net event cannot award
+placement by itself.
+
+A short real-time sample at 25 frames/s showed apparent alternating stroke intervals
+of about 0.4–0.7 seconds, with occlusion and a 40 ms frame interval. Use this as
+context only. Across the three sweeps 14,547 first opposing paddle pairs after the
+serve ranged from 111 to 132 ticks (0.4625–0.55 s). Their narrow distribution is
+expected for a fixed opening and restricted timing sweep. Avoid assuming all rallies
+share that cadence. Neither timing limits nor contact outcomes are changed by design.

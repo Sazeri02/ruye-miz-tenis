@@ -1,4 +1,4 @@
-import type { StudioEvent } from '../contracts'
+import { TABLE, type StudioEvent } from '../contracts'
 
 export const shortZoneM = 0.48
 
@@ -27,7 +27,12 @@ export function createReturnObserver() {
         if (!Number.isFinite(x) || !Number.isFinite(z) || z === 0) return
         if (stage === 'struck') {
           if (z > 0) return finish({ kind: 'fault' } as const)
-          return finish({ kind: 'landed', x, z } as const)
+          // A confirmed edge impact reports the centre of the ball. Measure
+          // the surface contact without expanding any internal target line.
+          const edgeX = Math.max(-TABLE.width / 2, Math.min(x, TABLE.width / 2))
+          const edgeZ = Math.max(-TABLE.length / 2, z)
+          const onEdge = Math.hypot(edgeX - x, edgeZ - z) <= TABLE.ballRadius
+          return finish({ kind: 'landed', x: onEdge ? edgeX : x, z: onEdge ? edgeZ : z } as const)
         }
         if (z > 0) {
           if (stage === 'received') return finish({ kind: 'miss' } as const)

@@ -5,6 +5,7 @@ import { createServer } from 'vite'
 // Run offline against the native.cpp trace. Only the first playable return is sampled.
 const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 try {
+  const { HZ } = await server.ssrLoadModule('/src/contracts/index.ts')
   const { createModule, createPractice } = await server.ssrLoadModule('/src/design/index.ts')
   const session = createModule({ root: {} })
   const files = process.argv.slice(2)
@@ -13,12 +14,18 @@ try {
     const traces = readFileSync(file, 'utf8').split(/^R /m).slice(1)
     assert.equal(traces.length, 6435)
     const rows = {}
+    const intervals = []
     for (const trace of traces) {
       const [, ...lines] = trace.trim().split('\n')
       const events = lines.map(line => {
         const [tick, kind, side, x, y, z, speed] = line.split(' ')
         return { tick: +tick, kind, side: +side, position: { x: +x, y: +y, z: +z }, speed: +speed }
       })
+      // Sample only the first pair after the opponent's reply. Ignore toss
+      // preparation and the opening service stroke.
+      const far = events.find(event => event.kind === 'paddle' && event.side === 1)
+      const near = far && events.find(event => event.kind === 'paddle' && event.side === 0 && event.tick > far.tick)
+      if (near) intervals.push((near.tick - far.tick) / HZ)
       for (const [drill, handedness = 'right'] of [
         ['depth'], ['touch'], ['switch', 'right'], ['switch', 'left'],
       ]) {
@@ -39,6 +46,12 @@ try {
     }
     console.info(file)
     console.table(rows)
+    intervals.sort((a, b) => a - b)
+    console.info({
+      contacts: intervals.length, minSeconds: intervals[0], maxSeconds: intervals.at(-1),
+      medianSeconds: intervals[Math.floor(intervals.length / 2)],
+      insideSample: intervals.filter(t => t >= 0.4 && t <= 0.7).length,
+    })
     const landed = row => row.target + row.outside
     for (const row of Object.values(rows)) {
       assert.equal(landed(row), landed(rows['depth-right']))

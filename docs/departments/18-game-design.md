@@ -110,3 +110,17 @@ setup cues and keep the same physical target. No pending returns at 800 ticks.
 The neutral rerun matched byte for byte. All 35 tests, build and browser fixture
 passed. Next, evaluate the gap between landing on an edge and the reported
 ball centre, using table events rather than inferring legality.
+
+## 11 · Edge contact and exchange tempo
+
+At d8cf039 confirmed edge contacts 3 mm beyond an end line scored outside.
+Project verified ball centres onto the physical surface within one radius.
+The sweep recovered six depth hits, one touch hit, and eighteen corner hits
+across both corner projections. No new landings and no interior margins changed.
+Added an exchange interval report. 14,547 first opposing contact pairs were
+111–132 ticks apart, consistent with the approximate 0.4–0.7 s observed sample.
+36 tests and build passed. In an isolated release build of the cycle 10 native
+peers, architecture f2385f6, controls 4b18032 and design, Chromium at 1280×720
+and 390×844 used Space to serve. Both registered one actual WASM point and one
+miss in the app's design session with no page errors. Physical gamepad feel remains
+unverified. Next, exercise the same entry after a real reset and successful swing.

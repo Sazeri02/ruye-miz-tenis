@@ -253,3 +253,15 @@ test('switch guidance follows the next world target even for a mirrored start', 
   for (let i = 1; i < 10; i++) returnBall(-1, 0)
   expect(read().openingCue).toBeNull()
 })
+
+test('measure native edge contacts at the table surface, never enlarge interior target boundaries', () => {
+  const depth = session('depth')
+  depth.returnBall(-TABLE.length / 2 - 0.003, 0.30)
+  depth.returnBall(-0.809, 0)
+  depth.returnBall(-1.2, 0.5201)
+  expect(depth.read().results).toEqual(['target', 'outside', 'outside'])
+  const corner = session('switch')
+  corner.returnBall(-1.0, TABLE.width / 2 + 0.0155)
+  corner.returnBall(-TABLE.length / 2 - 0.01, -TABLE.width / 2 - 0.01)
+  expect(corner.read().results).toEqual(['target', 'target'])
+})
