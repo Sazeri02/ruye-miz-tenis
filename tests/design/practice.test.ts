@@ -311,3 +311,52 @@ test('a toss without observed paddle contact does not fabricate timing', () => {
   send('table', 0, -1)
   expect(read().lastOpportunity).toBeNull()
 })
+
+test('simply following the incoming lane cannot demonstrate a change of direction', () => {
+  const { api, send, read } = session('switch')
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? 1 : -1
+    send('paddle', 1)
+    send('table', 1, 0.9, side * 0.33)
+    send('paddle')
+    send('table', 0, -1.05, side * 0.39)
+  }
+  expect(read().hits).toBe(10)
+  expect(read().passed).toBe(false)
+  expect(api.read().review?.cue).toMatch(/redirect/i)
+})
+
+test('the switch instruction explains redirection before the block and clears once met', () => {
+  const { api, send, read } = session('switch')
+  expect(api.coaching()?.text).toMatch(/redirect/i)
+  send('paddle', 1)
+  send('table', 1, 0.92, -0.43)
+  send('paddle', 0)
+  send('table', 0, -0.86, 0.31)
+  send('point', 0)
+  expect(read().corners?.redirected).toBe(1)
+  expect(api.coaching()?.text).not.toMatch(/redirect/i)
+  expect(read().criteria).toMatch(/each corner/)
+})
+
+test('post-bounce timing is measured on a completed touch and never carried over to a miss', () => {
+  const { api, read } = session('touch')
+  function feed(tick: number, kind: StudioEvent['kind'], side: Side, z: number) {
+    api.event({ tick, kind, side, position: { x: 0, z, y: 1 }, speed: 6 })
+  }
+  feed(4, 'paddle', 1, -1.5)
+  feed(70, 'table', 1, 0.8)
+  feed(122, 'paddle', 0, 1.44)
+  expect(read().bounceToContactMs).toBeNull()
+  feed(166, 'table', 0, -0.43)
+  expect(read().bounceToContactMs).toBeCloseTo(216.67, 1)
+  feed(201, 'paddle', 1, -1.55)
+  feed(250, 'table', 1, 0.8)
+  feed(302, 'point', 1, 0)
+  expect(read().bounceToContactMs).toBeNull()
+  feed(405, 'paddle', 1, -1.5)
+  feed(480, 'table', 1, 1.3)
+  feed(480, 'paddle', 0, 1.3)
+  feed(512, 'point', 1, 0)
+  expect(read().bounceToContactMs).toBeNull()
+})

@@ -4,7 +4,7 @@ type Finish = 'skin' | 'hair' | 'eye' | 'textile'
 export interface Finishes {
   instantiate(
     kind: Finish,
-    options: { uv: boolean; vertexColors: boolean },
+    options: { uv: boolean; vertexColors: boolean; hairTangents?: boolean },
   ): MeshStandardMaterial
 }
 interface Peer {

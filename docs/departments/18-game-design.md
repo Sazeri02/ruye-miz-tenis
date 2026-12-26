@@ -295,3 +295,304 @@ benchmark before a later stroke can replace the first review. Verified with
 Software WebGL timed out clicking Restart after the point was measured.
 Changed the menu check to keyboard navigation with explicit focus checks.
 Next, verify that path and measure advice on complete native matches.
+
+## Difficulty calibration 1 · Replace guessed differences with native outcomes
+
+Keyboard restart and both WASM replays passed at 1280×720 and 390×844
+on 29a7d7b. The earlier synthetic probability tests did not exercise an
+opponent. Added a second C++ player in an isolated fixture, checked all
+three profiles and replayed the contact streams through the session.
+Across 72 native matches, 49,045 events included 5,272 official points.
+All totals agreed. There were 10 changes across 48 unequal matches, zero
+reversed and zero across 24 equal matches. Next, test whether repeated
+complete matches can reveal persistent imbalances without mid-match changes.
+
+## Difficulty calibration 2 · Retain completed rematches
+
+A steady 30/50 point advantage could never prompt a change after three
+identical matches. Pool at most two previous complete matches with the
+current result, excluding incomplete restarts. A fresh configuration
+breaks the series. 70 tests and build passed. On the same 72 native traces
+with `--rematch`, 22 of 48 unequal matches prompted a change, up from ten,
+with no reversed suggestions and none on equal levels. Next, test what
+happens when a player turns a losing run around.
+
+## Difficulty calibration 3 · Respect a turnaround
+
+Two new traces exposed advice to lower difficulty immediately after a win.
+Require agreement from the pooled sample, the latest official winner and
+the latest point margin. In a 12/60, 12/60, 36/60 sequence the third
+match no longer suggests club. All 72 tests and the build passed.
+The native series now gives 21 changes across 48 unequal matches, zero
+reversed and zero among 24 equal matches. Next, measure false alarms over
+repeated rematches and check whether advice recurs too often.
+
+## Difficulty calibration 4 · Avoid repeating suggestions
+
+In 1,024 eight-match sessions at 50% point chance, 170 saw a suggestion.
+At 65%, 6,358 suggestions repeated immediately and one underdog result
+(17 of 50 points) reversed the advice. Skip one complete rematch after
+a suggestion and require z = 2.576. Balanced sessions with prompts dropped
+to 79. All 1,024 stronger sessions got advice in the correct direction.
+Adjacent repeats and reversed suggestions both fell to zero. The native
+sweep gave nine prompts in 48 unequal matches, down from 21 before
+the cooldown. None on equal levels. 74 tests and build passed. Next,
+check persistence under repeated identical replays and a second seed.
+
+## Difficulty calibration 5 · Reject duplicated match evidence
+
+Replaying the same 31/50 at identical point ticks inflated the pooled sample
+to 62/100. Store at most two previous sequences of 256 point ticks and winners.
+Five replays now leave the sample at 31/50. Independent seed 2345444 gave
+85/1,024 balanced sessions with prompts and all 1,024 sessions at each
+skew (35% or 65%) in the expected direction. Zero consecutive prompts.
+All 76 design tests passed. A fresh isolated release on 0b0176b plus
+engine a7753ba and AI 32eb579 passed 472 tests with one skipped. Its
+5,446-point native benchmark gave three changes on rematches versus none
+on single matches, all in the intended direction. Suppressed unrelated
+Vite dependency scans in the offline fixtures after shutdown warnings.
+Next, measure short service reception via live input and physical bounces.
+
+## Service review 1 · Reproduce the CPU vulnerability
+
+This build combines 0b0176b, engine a7753ba and AI 32eb579. A no-input
+probe over 512 odd seeds found no CPU serve inside 48 cm. The near-side
+player's controls told a different story. Added a WASM benchmark through
+PlayerInput, commandFor and the live design hook. With 16 even seeds,
+four holds, three lateral aims and three trims per depth, short aim
+produced only 28 legal CPU replies in 576 serves, neutral 417 and deep
+305. The CPU contacted all 576 short deliveries. None of 384 flat or
+topspin short deliveries came back. All 1,728 official results agreed
+with the adapter. Next, check controller parity and distinguish command
+depth from actual bounce position. The AI and physics departments own
+the response.
+
+## Service review 2 · Compare controller reports and actual bounce depth
+
+Aiming short was not the same as landing short. Only 416 of 576 short
+commands landed within 68 cm, and none of those 416 came back. Beyond
+that line 750 of 1,312 came back. Added standard gamepad reports through
+gamepadReader. Commands matched the keyboard for all 108 combinations
+of placement, trim and charge. This verifies simulated hardware reports
+only. Next, capture measured service patterns and legal replies in matches.
+
+## Service review 3 · Track actual replies in the match adapter
+
+Added separate near and far service bands. A reply requires a receiver
+paddle and a bounce back on the server's half. A let clears the sample.
+Passed 78 tests, build and 1,728 WASM comparisons of measured bounce,
+reply and point. The integrated browser originally timed out waiting
+90 seconds at 1280×720 under software rendering. At 640×360 the new
+post-point menu placed a review button after Restart, breaking a fixed
+position assumption. Search by keyboard focus instead. Chromium passed
+at 640×360 and 390×844, short aim plus Space, pause, confirmed restart
+and WASM replays. Both short serves won without a legal reply. The idle
+replay missed, and the commanded stroke landed outside its target.
+Next, check whether a repeated opening can distort a difficulty suggestion.
+
+## Service review 4 · Separate opening wins from rally skill
+
+A synthetic match split evenly on the other player's serve still suggested
+elite after 20 unanswered close serves. A mirrored trace suggested club.
+Added a full-match check to withhold changes where these points alone
+account for the advantage. Both tests now pass. Strong results elsewhere
+still allow a change. 81 tests, build, 1,728 WASM openings and 72 native
+matches passed. A pilot with four short-service matches won every service
+point. Two of the four still suggested elite on small remaining samples.
+Next, check uncertainty after separating those points and prevent their
+reuse in rematch advice.
+
+## Service review 5 · Check remaining points and subsequent matches
+
+A 12/20 lead outside an unanswered serve pattern still triggered a change.
+Require sufficient evidence from remaining points, then exclude narrowly
+serve-driven results from rematch pooling. The new full WASM benchmark
+compares four seeds, a tap serve and a 60 ms block triggered 35 ticks
+after each incoming bounce. Short aim won all 86 service points and four
+matches 3–0. Neutral aim won 68/154 service points. Stronger difficulty
+prompts after short service fell from two to zero. No score changed.
+All 82 design tests, both builds, 1,728 serve checks, eight full WASM
+matches, 72 native matches and compact Chromium at both sizes passed.
+478 integrated tests passed. The separate optional AUDIO_NATIVE=1 test
+failed on a footstep tick mismatch in tests/audio/native.test.ts.
+Next, recalibrate practice reachability against the new CPU and contacts.
+
+## Practice calibration 1 · Measure the receive against new opponents
+
+The tap-serve sweep had one recurring opening. Added a separate receiver
+benchmark through the controls and WASM using 16 odd seeds, five strokes,
+three lateral aims, three depths and nine timing offsets. All 6,480
+attempts resolved. Touch hit 556 times. Freeze the best fixed command per
+target before evaluating 80 further seeds. Depth hit 50, touch 42, precision
+39, left 20 and right 42. Both corners selected the same control. Next,
+test whether a fixed command can earn switch mastery on varied feeds.
+
+## Practice calibration 2 · Require a redirected stroke
+
+The same fixed short block produced back-to-back switch passes in 32 of
+301 overlapping twenty-feed windows from the left and 39 from the right.
+Ten straight replies to feeds already in the requested lane also passed.
+Require one target hit from the centre or opposite side with at least
+19 cm lateral displacement. Update saved record validation since ten
+target hits can now still fail. Both fixed-input counts fell to zero,
+83 tests and build passed. Next, verify success is reachable using
+different commands selected from visible feed information.
+
+## Practice calibration 3 · Test active redirection
+
+Added an adaptive benchmark. It chooses the return using the requested
+target and the side of the server's first bounce. The player sees the
+new condition in the drill criteria and live guidance until achieved.
+Over 301 overlapping windows per hand, this strategy earned paired
+passes 49 times starting left and 51 starting right. A fixed block earned
+none. 84 tests and build passed. Next, prevent repeated unanswered serves
+from leaving the player without practice feedback.
+
+## Practice calibration 4 · Explain a point without a feed
+
+Winning with a short serve left the target unchanged without explaining
+why. A measured serve with no legal reply now explains that the target
+remains live. A repeated unanswered short delivery suggests a deeper
+serve to start the rally. Lets and opposing service faults do not qualify.
+Two regression tests initially failed, then all 86 tests and build passed.
+Verified the practice and match hooks together on 1,728 keyboard openings.
+Next, test the practice session at the page entry point after a restart.
+
+## Practice calibration 5 · Confirm readiness on live restart
+
+The first browser run had to infer service availability from English text.
+Added a host-facing canServe field independent of coaching visibility.
+The first readiness regression failed, then all 87 design tests and both
+builds passed. At 640×360 and 390×844 the page accepted short aim plus
+Space, keyboard pause and restart. After programmatic drill selection,
+two further real keyboard serves produced the expected first and repeat
+feedback and preserved the target. Both WASM replays matched. The isolated
+integration passed 483 tests with one optional native audio check skipped.
+Next, examine robustness of these block outcomes under input timing variation.
+
+## Contact timing 1 · Compare release offsets with physical contacts
+
+A fresh overlay of 0b0176b, a7753ba and 32eb579 plus controls 0aa1013
+and audio 9b0cdc4 passed all 517 tests, including native audio. Added
+bounceToContactMs and a release-delay experiment with the recompiled
+WASM. All 88 design tests and build passed. Across 80 evaluation seeds,
+an extra eight ticks (33.3 ms) changed touch hits from 42 to 3, precision
+from 39 to zero and depth from 50 to 30. The 42 original touch hits
+landed after a measured 217 ms between bounce and blade. Never infer
+a human reaction time from that interval. Next, compare successful and
+faulted returns only for similar feeds.
+
+## Contact timing 2 · Compare like feeds
+
+A timing difference between left and right feeds can reflect positioning.
+Only compare one lane, spin family and service or rally context. Require
+three targets, three faults, non-overlapping groups and at least four ticks
+between medians. Exclude switch, missing data and large placement or speed
+spreads. Three tests initially failed, then all 91 tests and build passed.
+Artificial gaps of eight ticks in either direction recovered 33 ms. A
+single tick or different lanes produced no cue. Next, check actual native
+feeds for misleading or missed comparisons.
+
+## Contact timing 3 · Check comparison specificity
+
+A fixed delay can consistently miss, but cannot show a within-block
+timing difference alone. Replay the same 320 real CPU openings with
+normal, delayed and alternating short blocks. In each fixed set none
+of the 311 overlapping blocks showed a timing cue. In the alternating set
+32 showed later contact on faults, none earlier. Added regression limits
+and retained the observed bounce snapshots. Next, check the four-tick
+boundary in both directions.
+
+## Contact timing 4 · Remove rounding asymmetry
+
+A four-tick lead at a 52-tick baseline gave no cue, while the same delay
+reported 17 ms. Compare in integer simulation ticks. Convert only the
+reported median difference to milliseconds. Checked 94 baseline values,
+both directions and both three- and four-tick gaps. All 376 blocks now
+respect the boundary. Next, measure robustness to contradictory samples
+and verify the cue through the integrated session.
+
+## Contact timing 5 · Keep conflicting spin out of comparisons
+
+Opposite directions of sidespin produced a false cue despite their
+different blade requirements. Limit the range of each signed spin ratio
+to 0.20 within a group. One new test failed before the change. All 93
+design tests, the full 523-test overlay and builds passed afterwards.
+The integrated check initially assumed every trace ended in a rally,
+but some ended on official points with a valid review. Test the actual
+phase. No cues in either set of 311 fixed-release blocks, and 32 later
+comparisons with no earlier comparisons in the alternating set. Next,
+revalidate after the integration merge and share the measured findings.
+
+## Service and stroke validation 1 · Real input order
+
+On a079f7d the previous stroke probe failed at the first nonzero service
+hold. It moved the input clock back to zero. Use the real keyboard bindings
+and release each chord in order on one monotonic clock. The complete
+10,632-trial sweep passed. Deeper aim moved 67 of 72 matched legal triples
+farther, with median displacement 31.37 cm. All 465 rightward tap openings
+lacked a playable feed. Next, investigate the 176 unreturned deep backspin
+deliveries in 192 observed openings.
+
+## Service and stroke validation 2 · Longer delivery
+
+On main a079f7d the CPU contacted all 416 close bounces but legally
+returned none. An additional deep backspin probe with ArrowUp, Q and
+a Space tap won 86/86 service points over seeds 0–3. The review had
+suggested elite on all four. Now check the two landing bands separately
+and tailor the instruction to the winning band. Both directions of the
+longer-serve regression passed. 95 design tests passed. No promotion
+in any of those four matches. Next, test alternating delivery lengths.
+
+## Service and stroke validation 3 · Alternating depths
+
+Three of five mixed-service cases missed some unanswered wins. Assess
+both bands together when the pattern spans the table. All 30 match
+tests passed. Alternating the two commands in WASM won 86/86 service
+points on the same seeds. No elite suggestions. Neutral backspin instead
+lost all 89 service points and gave four club suggestions. Next, count
+where the neutral backspin rallies actually break down.
+
+## Service and stroke validation 4 · Third ball
+
+The first reply alone could not distinguish immediate breakdown from
+a later rally loss. Track the server's next stroke and require a legal
+bounce on the receiver's half. Both mirrored regression cases passed
+with 32 match tests. In the neutral backspin set, the CPU returned all
+89 serves. The fixed block landed zero third balls and received four
+club suggestions. In the neutral flat set, 90 replies led to 90 third-ball
+losses out of 168 serves. Next, isolate concentrated third-ball losses
+from evidence of a skill gap elsewhere.
+
+## Service and stroke validation 5 · Recovery before difficulty
+
+Two mirrored regressions failed before separating third-ball breakdowns.
+For at least eight such losses and a share of at least 80% of deliveries,
+check whether the winner still has a convincing advantage elsewhere.
+Offer recovery practice and clear the biased rematch sample when that
+evidence is weak. All four neutral backspin matches now get a cue in
+place of a club suggestion. TypeScript and all 104 design tests passed.
+Over 72 native matches the review matched 5,507 official points and gave
+four advice prompts, all in the expected direction. No equal pairing
+prompted a change. Next, recheck the integrated keyboard navigation
+after the new tournament menu joined main.
+
+## Service and stroke validation 6 · Practice from the integrated menu
+
+The tournament menu can arrange actions in two columns, so repeated
+ArrowDown stayed in the column opposite Restart. Tab now walks both
+columns in the browser test. A new test also showed a second longer
+unanswered serve repeated the initial cue. Suggest a neutral serve.
+The failing test now passes among 105 design tests. At 640×360 and
+390×844 the Vite app accepted a keyboard serve, pause, restart and two
+more keyboard serves after practice selection through the host API.
+Both matched native replay checks passed. The practice picker is still
+a UI integration task.
+
+Built native and WebAssembly release on main a079f7d. Peak difference
+was zero in 2,400 parity frames. QA_RELEASE=1 gave 678 passes and three
+skips. An additional AUDIO_NATIVE=1 run failed at the gait comparison.
+The isolated native, audio, contract and test files from unmodified
+a079f7d produced the same mismatch without design code. No audio files
+changed here. Next, measure attainable intermediate challenges between
+a first attempt and full mastery in normal match sequences.

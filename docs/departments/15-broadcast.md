@@ -337,3 +337,71 @@ The return near the left sideline was zooming from 32.78° to 49.29°, with the 
 ## Direction 8 · Native cursor
 
 Live snapshot copying duplicated the engine's history. Added createReviewReplay to read up to four seconds from the native cursor only when requested. A new test also exposed an 800th-tick approach marked 799 by rounding. Snap only near-exact endpoint fractions between contiguous poses. All 76 broadcast tests passed. The 740×440 Chromium fixture read 526 native packets from ticks 0–525. The next live packet matched a control engine which never sought. Inspected reaction, approach, contact, follow, scrub and the return to the scored sideline. The ball at the end of replay was 31.9 pixels clear of the score. The non-playing ball on the floor after return to live can still be behind the score. Next verify replay with the common application clock once the host exposes its playback controls.
+
+## Portrait 1 · Down-table scale
+
+At 390×844 the near table edge measured 130.44 pixels despite substantial unused vertical space. A ray check from the opposite shoulder hid the toss, so the camera stayed on its original side. Reduced lateral displacement and used a horizontal optical shift for portrait coverage. In Chromium at 0, 47, 94 and 188 the toss and net crossing read more clearly. The table now spans 175.24 pixels at the near edge. In a sampled native serve the character no longer blocked the ball centre at tick 112. The blade still crosses it from ticks 94 to 105. All 79 tests passed. The net now sits 34 pixels left of centre. Next rebalance this composition.
+
+## Portrait 2 · Service balance
+
+A single full-height court box shifted the centre of the net to x=161 on a 390 pixel phone. Replaced it on portrait displays with a centred service lane and separate moving player limits. The centre is now at x=192, the near edge spans 200.40 pixels and the lens held through a 25-sample toss. Verified 0, 47, 94 and 188 in the browser. The ball separates from the shoulder on the toss, with a natural obstruction at the stroke itself. All 80 tests passed. In an additional native retreat sweep a 0.999→1 aspect change moved the net by 115 pixels. Next remove the abrupt square-display transition.
+
+## Portrait 3 · Square resize
+
+A new one-pixel resize test reproduced a 116.65 pixel net jump. Blend lane dimensions and pan allowance through the tablet transition. All 231 consecutive heights passed the 1.75 pixel step limit. In the native right retreat the 0.999→1.000 change now moves the net by 0.25 pixels at 390 pixels wide. Browser inspection at 520×521, 520×520 and 520×519 showed a consistent angle during D+S recovery. All 81 tests passed. At 390×844 the net still travels up to 8.15 pixels per 60 Hz sample at the beginning of that retreat. Next smooth the initial pan.
+
+## Portrait 4 · Pan onset
+
+At the beginning of the native D+S retreat the net accelerated sharply sideways before the lens opened. Split the extra space between pan and widening as the first step leaves the static service lane. At 60 Hz the largest measured 390×844 step went from 8.15 pixels to 3.72 on the right and stayed at 4.11 on the left. Inspected the browser at 0, 63, 94, 141 and 235. All 82 tests passed. The wide field on the last frame still reduces the table to a small patch of the screen. Next test a longer lens and a higher mount.
+
+## Portrait 5 · Field of view
+
+On the full diagonal retreat the near edge fell to 78.02 pixels and the lens opened at 62.14°/s. Tested a longer throw at the same pitch in portrait. The 390×844 near edge now spans 206.10 pixels at rest and at least 86.11 in the measured run. The native peak fell to 45.20°/s. Inspected the opening and full retreat in Chromium and strengthened the scale assertions. All 82 tests passed. This intermediate mount reveals lighting hardware at the top during the deepest retreat. A ray check also found the waiting hand on the sightline at tick zero. Next lower or offset the camera to clear both.
+
+## Portrait 6 · Hardware clearance
+
+The longer mount admitted the 7 m lighting housing during a deep diagonal retreat. Lowered the mount and limited the upper edge against the nearest bank while retaining the far player's headroom. In a sweep of 60 camera cases the actual instanced lighting geometry passed from 21 views with passing frustum tests to zero. The body no longer intercepted the ready-state centre ray. The blade still crossed that ray at 94–106. Chromium at 0, 94 and 235 showed a clear truss-free foreground. The near edge reached 209.05 pixels at rest. All 83 tests passed. The longest step leaves too much foreground, so next check whether an under-bank camera can avoid that lift.
+
+## Portrait 7 · Foreground balance
+
+At native tick 235 the net sat around row 260 of 844, leaving the lower court empty. Lowered the mount to 7.14 m at phone aspect and used the end of the low lighting housing to constrain the lift. Inspected start, retreat and the late recovery at 390×844 in Chromium. The tick-235 net now sits near row 380. The opening near edge measures 207.23 pixels, its centre within 3 pixels of screen centre at net depth. All 60 instrumented lighting cases still excluded the banks, and 84 tests passed. A ready-state body obstruction was absent in the centre-ray check. The brief blade crossing remains. Next rerun the full browser checks with the newly merged engine, lighting, player, and arena modules.
+
+## Flight 1 · Wide landing
+
+A command sweep found a native 2.011 m return, with a strike at tick 399, peak 513, floor call 685 and ready at 925. At 800×450 the master lost 25 centre samples with a two-pixel margin. Follow live returns through their descent below table height. A Chromium fixture drives the app loop with commands, the real HUD and a second native instance. The sideline and down-table shots each kept every projected rally sample on screen. Inspected peak, descent, reaction at 750 and ready in both modes. At 684 a sliver of white still coincides with the near board in the sideline angle. All 86 tests passed. Next fix the optional player view which missed 206 centre samples at 390×844.
+
+## Flight 2 · Player coverage
+
+The shoulder view ignored the ball entirely. In the browser the two-pixel safety test missed 208 of 684 rally samples at 390×844. Pass the live ball to that mount too and release the widened field gradually. The measured misses fell to zero and the browser showed both the peak and descent inside the right edge. All 87 tests passed. At tick 925 the lingering point title hid the receiver's face. Next reserve this graphic during the return to service.
+
+## Flight 3 · Receiver visibility
+
+At the return to ready, the portrait point title covered the far face. Reserve the measured score and title in both down-table views and include the two full player bounds for the HUD-enabled shoulder camera. Inspected the native return and held point at 390×844. The title now clears the projected receiver crown by 38.5 pixels at tick 925. No rally misses or blocked ball samples. All 89 tests passed. Next clear the low sideline board at the end of the same shot.
+
+## Flight 4 · Near-board occlusion
+
+The tick-684 ball projected on screen but intersected the foreground barrier. Solved for a shorter fixed throw at the same projected table width. At 9.5 m out and 6 m high the low ray now clears 0.82 m at the board. Inspected the full ball above the near barrier, the peak and the return to service. Department 22's detector measured 31.56% ready width with 52.89–66.89% vertical bounds at 800×450, consistent with the director's broadside estimate. All 90 tests passed. The pull-back still reaches 72.38°/s and the table shrinks to 20.43% at landing. Next ease that move.
+
+## Flight 5 · Landing pace
+
+At 800×450 the abrupt zoom at the floor call hid much of the action's scale. Start a small tilt and lens move only 1.55 m out on the near side. Across the same native return the peak 16:9 opening rate fell from 72.38 to 12.33°/s. The browser render retained 25.30% table width at landing, up from 20.43%. Inspected peak and descent with the actual HUD, and all 91 tests passed. A subsequent 568×320 upper-board stress case still peaks at 72.54°/s. Next account for that layout.
+
+## Flight 6 · Short landscapes
+
+The high left score in short landscape limits downward tilt. Allow more lens lead as this constraint tightens. At 568×320 with a conservative top score, worst optical speed over the same native return dropped from 72.54 to 24.73°/s. Actual Chromium compact HUD at 513, 684, 750 and 925 showed the white ball just above the barrier before the point, both heads clear of the score in play, then an unobstructed winner face above the bottom point title. Zero misses or board overlaps. 92 broadcast tests passed. Next address player mode’s rapid zoom.
+
+## Flight 7 · Release the pan
+
+The 390×844 shoulder view peaked at 88.16°/s. Let it shift laterally like the court view. Both now release the principal point over 0.24 s when bounds shrink. In the same 240 Hz command trace with a top board, shoulder peak was 42.40°/s. The previous court net jump at tick 685 was 44.93 px, now 0.77 px maximum across the trace. Shoulder peak displacement 0.64 px. Chromium at 684 and 685 shows the two players, ball and table continuous across the call. 94 tests passed. The title arrives very close to the receiver’s hair on that first frame. Check its layout timing next.
+
+## Flight 8 · First frame of the result
+
+A delayed ResizeObserver let the first point frame land just above the receiver’s hair. Recheck layout once after the HUD processes the event and reserve a header on the shoulder view only. Generalizing the reserve to the court view exposed the lighting bank on deep retreats, so that version was rejected. Chromium at 390×844, tick 685, now places the projected 1.9 m receiver marker 38.95 px below the title (previously −20.88) and the court marker 41.26 px below. The visible winner face clears both overlays at tick 750. The shoulder movement trace now peaks at 37.70°/s and 1.23 px/tick. 94 broadcast tests passed. Next check whether the pinned point replay actually includes the landing.
+
+## Flight 9 · Whole return in replay
+
+HIGH=1 node tests/broadcast/replay.mjs exercises the same drive with a separate native review cursor and held official score. The ordinary 0.95 s stroke edit ended at tick 627, 57 ticks before the final rally sample. Point highlights now extend through 684 while individual stroke edits still end at 627. Chromium at 740×440 verified 686 packets, held 739, rewind to 399 and return to 739. 95 tests passed. Visual inspection still found the low barrier in front of the finish. Also the wrist intersects the table in the contact shot, outside camera ownership. Next adjust replay position to clear the barrier.
+
+## Flight 10 · Clear line of sight
+
+The low follow camera projected the landing inside the frame, but the near court board completely obscured it. Test the lower ball ray against the near board from the known endpoint and switch to a fixed inside corner at the cut when needed. In the 740×440 high replay Chromium now shows the ball around (687,262) clear of both court hardware and the score. Both athletes remain in frame and a 60 Hz sweep kept follow FOV at 48.1°. 96 broadcast tests passed. Follow on a phone still reaches a very wide 116.8° vertical field. Inspect the portrait review next.

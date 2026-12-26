@@ -141,3 +141,43 @@ export function apronOcclusion(scene: Scene, camera: PerspectiveCamera, renderer
   }
   return { sampled, leaked }
 }
+
+// Sample physical points along all three stripes and each vertical letter
+// stem. A missing mark, swapped UVs, or reversed map would fail this probe.
+export function printCoverage(scene: Scene, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+  camera.position.set(1.601, 2, 0)
+  camera.lookAt(1.6, 0, 0)
+  renderer.setSize(640, 360, false)
+  renderer.render(scene, camera)
+  const gl = renderer.getContext()
+  const { drawingBufferWidth: w, drawingBufferHeight: h } = gl
+  const pixels = new Uint8Array(w * h * 4)
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+  const point = new Vector3()
+  function grey(u: number, v: number) {
+    point.set(1.6 - v, 0, -u).project(camera)
+    const x = Math.floor(((point.x + 1) * w) / 2),
+      y = Math.floor(((point.y + 1) * h) / 2)
+    const i = 4 * (y * w + x)
+    // Average across a small patch to reject individual grit texels.
+    let sum = 0
+    for (const row of [-1, 0, 1])
+      for (const col of [-1, 0, 1]) {
+        const j = i + 4 * (row * w + col)
+        sum += pixels[j]! + pixels[j + 1]! + pixels[j + 2]!
+      }
+    return sum / 27
+  }
+  let samples = 0,
+    worst = Infinity
+  for (let i = -5; i <= 5; i++) {
+    const v = i * 0.032
+    const outside = (grey(-0.986, v) + grey(0.986, v)) * 0.5
+    const u = -0.83 + 0.153 * (0.5 + v / 0.44)
+    for (const stroke of [u, u + 0.175, u + 0.35, -0.187, 0.203, 0.719]) {
+      samples++
+      worst = Math.min(worst, outside - grey(stroke, v))
+    }
+  }
+  return { samples, worst }
+}

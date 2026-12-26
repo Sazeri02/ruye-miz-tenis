@@ -1,3 +1,4 @@
+import { attachCareer, type Career, type CareerAPI } from './careerHost'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
@@ -11,7 +12,7 @@ import { matchBall } from './matchBall'
 import { calibration, fallbackLights } from './calibration'
 
 const root = document.querySelector<HTMLElement>('#app')!
-const factories = import.meta.glob<TournamentAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
+const factories = import.meta.glob<TournamentAPI & CareerAPI & { createModule?: CreateModule; handlesTournament?: boolean }>(
   ['../*/index.ts', '!../contracts/index.ts', '!../app/index.ts'], { eager: true }
 )
 const order = ['design', 'perf', 'render', 'materials', 'arena', 'lighting',
@@ -36,6 +37,7 @@ async function boot() {
   camera.lookAt(0, .72, 0)
   const ctx: StudioContext = { scene: new Scene(), camera, renderer, root, canvas }
   const modules: StudioModule[] = []
+  let career: Career | undefined
   let monitor: Monitor | undefined
   let presenter: Presenter | undefined
   const loop = createLoop(engine, modules, 0)
@@ -64,6 +66,11 @@ async function boot() {
       if (create) {
         const install: (ctx: StudioContext, options?: object) => StudioModule = create
         if (name === 'ui') {
+          if (career && root.querySelector('dialog.tt-career[open]')) {
+            modules.push(attachCareer(ctx, career, actions, install,
+              tournament?.fixtureSeed, factories['../career/index.ts']))
+            continue
+          }
           // A single controller owns the slot. Leave it dormant in the career desk.
           const eligible = engine.competition && !!tournament?.createModule && !!tournament.openTournament
             && !root.querySelector('dialog.tt-career')
@@ -79,6 +86,7 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (name === 'career') career = module
         if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
       }
@@ -89,6 +97,7 @@ async function boot() {
     const applyBudget = connectPresentation(monitor, presenter)
     modules.push(paddles(ctx))
     const screen = display(ctx, modules, presenter, !!factories['../broadcast/index.ts']?.createModule)
+    const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
     function present() {
       applyBudget?.()
       screen.present()
@@ -101,7 +110,11 @@ async function boot() {
     }
     function draw(now: number) {
       try {
-        const ready = pacer.ready()
+        // Keep polling career navigation on every frame. The untouched desk
+        // background only needs a new draw after mounting, resize or recovery.
+        const hold = desk?.open && canvas.dataset.paused === 'true' &&
+          canvas.dataset.presented !== undefined && !screen.invalidated
+        const ready = !hold && pacer.ready()
         if (ready) screen.resize()
         const result = loop.advance(now)
         if (ready && pacer.present(present)) {

@@ -5,7 +5,7 @@ import argparse
 from playwright.sync_api import sync_playwright
 
 
-def check(page, url):
+def check(page, url, short_serve):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(url)
@@ -19,10 +19,17 @@ def check(page, url):
         if (!window.sessionUnderTest) throw Error('Design session missing')
       }
     """)
+    if short_serve:
+        page.keyboard.down("ArrowDown")
     page.keyboard.press("Space")
+    if short_serve:
+        page.keyboard.up("ArrowDown")
     page.wait_for_function("sessionUnderTest.read().match.played > 0", timeout=90000)
     match = page.evaluate("sessionUnderTest.read().match")
     assert match["played"] == 1 and match["serving"]["played"] == 1, match
+    if short_serve:
+        samples = match["servicePatterns"]["serving"]
+        assert samples["close"]["played"] + samples["beyond"]["played"] == 1, match
     assert not errors, errors
     print(page.viewport_size, match)
 
@@ -31,14 +38,46 @@ def restart_from_menu(page):
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('canvas').dataset.paused === 'true'")
     assert page.evaluate("sessionUnderTest.read().match.played") == 1
-    # Wrap to the final option from Resume and again from Keep playing.
+    # Tab traverses both columns when the compact menu uses a grid.
     for expected in ["Resume", "Keep playing"]:
         assert page.evaluate("document.activeElement.textContent") == expected
-        page.keyboard.press("ArrowUp")
-        assert page.evaluate("document.activeElement.textContent") == "Restart match"
+        count = page.locator("dialog[open] button").count()
+        for _ in range(count):
+            page.keyboard.press("Tab")
+            if page.evaluate("document.activeElement.textContent") == "Restart match":
+                break
+        else:
+            raise AssertionError("Restart match unreachable by keyboard")
         page.keyboard.press("Enter")
     page.wait_for_function("Number(document.querySelector('canvas').dataset.tick) < 300")
     assert page.evaluate("sessionUnderTest.read().match.played") == 0
+
+
+def practice_after_restart(page):
+    # The host currently provides the design API but no practice picker.
+    page.evaluate("sessionUnderTest.configure({guidance:'practice'}, 'switch')")
+    initial = page.evaluate("sessionUnderTest.read().practice.target")
+    for expected in (1, 2):
+        page.wait_for_function("sessionUnderTest.read().practice.canServe", timeout=90000)
+        page.keyboard.down("ArrowDown")
+        page.keyboard.press("Space")
+        page.keyboard.up("ArrowDown")
+        page.wait_for_function(
+            "n => {const p = sessionUnderTest.read().practice; return p.unanswered >= n || p.results.length > 0}",
+            arg=expected, timeout=90000,
+        )
+        practice = page.evaluate("sessionUnderTest.read().practice")
+        if practice["results"]:
+            assert practice["unanswered"] == 0 and practice["feedCue"] is None
+            print("Playable feed", practice["results"])
+            break
+        assert practice["target"] == initial and practice["hits"] == 0
+        assert practice["unanswered"] == expected
+        if expected == 1:
+            assert "No return" in practice["feedCue"]
+        else:
+            assert any(cue in practice["feedCue"] for cue in ["deeper serve", "neutral serve"])
+        print(expected, practice["feedCue"])
 
 
 def replay(page):
@@ -73,7 +112,7 @@ def replay(page):
               }
               if (event.kind === 'point' && expected === null) expected = contact ? 'fault' : 'miss'
             }
-            if (next.state.phase === 'point') break
+            if (session.read().practice?.results.length || next.state.phase === 'point') break
           }
           return { ...session.read(), expected }
         }
@@ -97,17 +136,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:5173/")
     parser.add_argument("--chromium")
+    parser.add_argument("--short-serve", action="store_true", help="Hold short aim until Space release")
+    parser.add_argument("--compact", action="store_true", help="Use a 640×360 wide view for software rendering")
     parser.add_argument("--menu", action="store_true", help="Exercise the integrated UI restart")
+    parser.add_argument("--practice", action="store_true", help="Test practice after a menu restart")
     args = parser.parse_args()
     with sync_playwright() as driver:
         browser = driver.chromium.launch(
             executable_path=args.chromium, args=["--enable-unsafe-swiftshader"]
         )
-        for width, height in [(1280, 720), (390, 844)]:
+        wide = (640, 360) if args.compact else (1280, 720)
+        for width, height in [wide, (390, 844)]:
             tab = browser.new_page(viewport={"width": width, "height": height})
-            check(tab, args.url)
-            if args.menu:
+            check(tab, args.url, args.short_serve)
+            if args.menu or args.practice:
                 restart_from_menu(tab)
+            if args.practice:
+                practice_after_restart(tab)
             replay(tab)
             tab.close()
         browser.close()

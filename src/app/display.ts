@@ -10,6 +10,7 @@ export function display(ctx: StudioContext, modules: StudioModule[], render?: Pr
   canvas.dataset.presenter = render?.present ? 'render' : 'three'
   let dirty = true
   return {
+    get invalidated() { return dirty },
     invalidate() { dirty = true },
     // First prepare the camera and viewport, then let the directors frame
     // this aspect ratio. Never clear the buffer in a DOM event callback.

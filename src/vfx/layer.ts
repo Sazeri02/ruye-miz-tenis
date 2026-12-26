@@ -11,6 +11,8 @@ export interface EffectsFrame {
   camera?: PerspectiveCamera;
   /** Drawing buffer height, after resolution scaling. */
   height?: number;
+  /** Layout height in CSS pixels, stable during adaptive resolution changes. */
+  displayHeight?: number;
   /** Zero for a held replay, 0.25 for quarter speed. */
   playbackRate?: number;
   /** Disable all motion cues, including crowd animation and dip transitions. */
@@ -78,7 +80,13 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     if (time < lastTime) reset();
     lastTime = time;
     if (frame.height) frame.camera?.updateWorldMatrix(true, false);
-    exposure.update(ball, playbackRate, frame.camera, frame.height, time);
+    // Adaptive resolution may change between the update and presentation.
+    // Threshold motion in displayed pixels when upscaling, while limiting
+    // compensation on very small buffers to avoid sub-sample noise.
+    const exposureHeight = frame.height
+      ? Math.max(frame.height, Math.min(frame.height * 1.6, frame.displayHeight ?? 0))
+      : frame.height;
+    exposure.update(ball, playbackRate, frame.camera, exposureHeight, time);
     if (lowPower) {
       sweat.reset();
       shoe.reset();

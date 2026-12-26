@@ -33,6 +33,7 @@ struct Motion {
   double stepIn{};         // approach carried into a short stroke, 0..1
   double strokeLoad{};     // signed load amplitude latched at commitment
   bool service{};          // determines when a return may interrupt recovery
+  bool recoveringGrip{};  // blade still clearing the torso after weight recovery
   double depthPlant{};    // retained support after braking along the table, 0..1
 };
 
@@ -58,10 +59,11 @@ InputCommand track(const Motion&, const PlayerState&, int side, Vec3 target,
                    InputCommand = {}) noexcept;
 
 struct Reach {
-  Vec3 closest{};    // closest feasible paddle centre along the requested ray
+  Vec3 closest{};    // constrained centre after reach and body clearance
   double effort{};   // ellipsoid radius fraction, >1 means unreachable
   bool reachable{};
   bool obstructed{}; // clipped at the tabletop or limited by edge clearance
+  bool bodyLimited{}; // deflected to keep the blade in front of the torso
 };
 
 Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;

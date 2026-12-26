@@ -161,6 +161,13 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
 #endif
 #ifdef TT_ENGINE_MATCH
     const auto& s = cp.current;
+    if (!finite(c.stance)) return false;
+    if (c.preparing) {
+        const auto target = service_stance(s.server, c.stance, c.service);
+        if (s.phase != Phase::ready || !c.service.serve ||
+            std::abs(c.stance.x - target.x) > 1e-12 ||
+            c.stance.y != target.y || c.stance.z != target.z) return false;
+    }
     const auto& score = c.rules.score();
     // The rules return to Ready as soon as the point is awarded.
     // The presentation still holds the point for one second. A let
@@ -183,7 +190,7 @@ bool consistent(const Checkpoint& cp, bool custom) noexcept {
         return false;
     for (const auto& stroke : c.stroke) {
         if ((stroke.age && s.phase != Phase::rally) ||
-            stroke.age < 0 || stroke.age > 33 || !finite(stroke.target) ||
+            stroke.age < 0 || stroke.age > 33 || !std::isfinite(stroke.rise) || !finite(stroke.target) ||
             !valid_input(stroke.command)) return false;
     }
 #endif

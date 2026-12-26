@@ -1,7 +1,7 @@
 import { bindAthlete } from './athlete'
 import { HZ, type Side, type StudioContext, type StudioModule } from '../contracts'
 import { PlayerRig } from './rig'
-import { classify, type Stroke } from './strokes'
+import { classify, returnSteps, type Stroke } from './strokes'
 
 export { PlayerRig } from './rig'
 export { strokes, type Stroke, type Stage } from './strokes'
@@ -27,10 +27,10 @@ export function createModule(ctx: StudioContext): AnimationModule {
     return athlete ? bindAthlete(athlete, rig) : undefined
   })
   let lastTick = -1
-  let serviceEnd = -Infinity
+  let committedUntil = -Infinity
   function advance(tick: number) {
     if (tick < lastTick) {
-      serviceEnd = -Infinity
+      committedUntil = -Infinity
       for (const rig of rigs) rig.reset()
     }
     lastTick = tick
@@ -44,11 +44,24 @@ export function createModule(ctx: StudioContext): AnimationModule {
     input(command, state) {
       advance(state.tick)
       const serving = state.phase === 'ready' && state.server === 0 && command.serve
-      const returning = state.phase === 'rally' && state.tick >= serviceEnd && command.swing
+      const returning = state.phase === 'rally' && state.tick >= committedUntil && command.swing
       if (!serving && !returning) return
+      if (returning) committedUntil = state.tick + returnSteps
       rigs[0].feet.plant(state.tick + 1, serving ? 134 : 56)
-      const stroke = classify(state.players[0], 0, serving ? command : { ...command, serve: false })
-      rigs[0].motion.cue(stroke, state.tick + (serving ? tossToStrike : commandToStrike), state.tick)
+      const player = state.players[0]
+      const { position, velocity } = state.ball
+      // At input the resting racket is still on the forehand side. Read
+      // the incoming lane once, without steering the engine’s paddle.
+      const lead = commandToStrike / HZ
+      const incoming = velocity.z > 0.8 && position.z + lead * velocity.z > 0
+      const lane = incoming ? position.x + lead * velocity.x : player.paddle.x
+      const stroke = classify(player, 0, serving ? command : { ...command, serve: false }, lane)
+      rigs[0].motion.cue(
+        stroke,
+        state.tick + (serving ? tossToStrike : commandToStrike),
+        state.tick,
+        returning,
+      )
     },
     event(event, state) {
       advance(state.tick)
@@ -60,7 +73,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
       const rig = rigs[event.side]
       const action = rig.motion
       if (event.kind === 'serve') {
-        serviceEnd = event.tick + serviceDuration
+        committedUntil = event.tick + serviceDuration
         rig.release(event)
         action.cue('serve', event.tick + tossToStrike, event.tick)
         return
@@ -71,7 +84,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
         Math.abs(action.impact - event.tick) < HZ * 0.24
           ? action.stroke
           : classify(state.players[event.side], event.side)
-      action.cue(stroke, event.tick, event.tick)
+      action.confirm(stroke, event.tick)
     },
     frame(state, _dt, alpha) {
       advance(state.tick)

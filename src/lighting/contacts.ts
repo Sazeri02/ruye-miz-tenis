@@ -23,7 +23,8 @@ export function contactShadows(parent: Group) {
     uniforms: {
       linearTarget: { value: false },
       halfTable: { value: [TABLE.width / 2, TABLE.length / 2] },
-      tableScale: { value: [TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5] },
+      projection: { value: [height / (height - TABLE.height), railX * TABLE.height / (height - TABLE.height)] },
+      keyShare: { value: 0.65 },
       soles: { value: feet.soles },
       pivot: { value: feet.pivot },
       bodies: { value: feet.bodies },
@@ -70,7 +71,8 @@ export function contactShadows(parent: Group) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(local, 1.);
       }`,
     fragmentShader: `
-      uniform vec2 tableScale;
+      uniform vec2 projection;
+      uniform float keyShare;
       uniform vec2 halfTable;
       uniform bool linearTarget;
       varying vec3 vProfile;
@@ -92,10 +94,18 @@ export function contactShadows(parent: Group) {
       void main() {
         // Negative opacity selects the static, broad rectangular table penumbra.
         if (vProfile.z < 0.) {
-          vec2 distanceOutside = abs(vProfile.xy) * tableScale - tableScale + vec2(.49, .58);
+          vec2 distanceOutside = abs(vSurface.xz) - halfTable + vec2(.04, .08);
           float sdf = length(max(distanceOutside, 0.)) + min(max(distanceOutside.x, distanceOutside.y), 0.);
           float edge = 1. - smoothstep(-.28, .48, sdf);
-          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * edge));
+          // The two overhead banks project the deck towards opposite
+          // sidelines. Approximate lens spread along the long and short
+          // axes independently, preserving a broad ambient component.
+          vec2 slab = halfTable * projection.x;
+          vec2 dx = abs(vSurface.x + vec2(projection.y, -projection.y)) - slab.x;
+          vec2 across = 1. - smoothstep(vec2(-.17), vec2(.17), dx);
+          float along = 1. - smoothstep(-.56, .56, abs(vSurface.z) - slab.y);
+          float banks = mix(across.y, across.x, keyShare) * along;
+          gl_FragColor = vec4(0., 0., 0., opacity(-vProfile.z * mix(edge, banks, .42)));
           return;
         }
         float r2 = dot(vProfile.xy, vProfile.xy);
@@ -135,7 +145,8 @@ export function contactShadows(parent: Group) {
   // shader clips its receiver and recomputes UVs at the clipped locations.
   for (let i = 0; i < 6; i++) quad(36 + 4 * i, 0, 0, 0.5, 0.5, i + 9, true)
 
-  // The four torso quads are only submitted without a real depth pass.
+  // Broad indirect shading survives the narrower mapped silhouette.
+  // Missing joints collapse their quads without another draw.
   for (let i = 0; i < 4; i++) quad(60 + 4 * i, 0, 0, 0.69, 0.44, i + 5)
 
   // Only the first five quads move in CPU space. The other quads track
@@ -161,7 +172,9 @@ export function contactShadows(parent: Group) {
   // term limits distant attribution as the illuminated area expands.
   const spreadX = railX / (height - TABLE.height)
   const spreadZ = 0.39
-  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 18 : 6) + gap * gap * 44)
+  // At broadcast scale the wider PCF kernel filters away most of the
+  // 40 mm sphere. Keep its near-field penumbra on both render paths.
+  const strength = (gap: number) => 0.51 / (1 + gap * (hasMap ? 8 : 6) + gap * gap * 44)
 
   // Soft occlusion from the entire overhead grid. On desktop the key map
   // already blocks part of the light. Keep only the ambient component there.
@@ -169,8 +182,10 @@ export function contactShadows(parent: Group) {
     setMapped(mapped: boolean) {
       hasMap = mapped
       previous[0] = NaN
-      geometry.setDrawRange(0, (mapped ? 15 : 19) * 6)
-      quad(12, 0, 0, TABLE.width / 2 + 0.45, TABLE.length / 2 + 0.5, mapped ? -0.155 : -0.29)
+      // A real depth pass already accounts for the shadow of the key.
+      material.uniforms.keyShare.value = mapped ? 0.38 : 0.65
+      geometry.setDrawRange(0, indices.length)
+      quad(12, 0, 0, TABLE.width / 2 + 0.49, TABLE.length / 2 + 0.75, mapped ? -0.236 : -0.29)
       upload(profile)
     },
     frame(state: Snapshot) {
@@ -187,12 +202,27 @@ export function contactShadows(parent: Group) {
       const baseRadius = TABLE.ballRadius * 1.45
       const radius = baseRadius + gap * spreadX
       const above = MathUtils.smoothstep(y, TABLE.height, TABLE.height + TABLE.ballRadius)
-      quad(0, x, z, radius, baseRadius + gap * spreadZ, above * strength(gap), true)
-      const outside = Math.max(Math.abs(x) - TABLE.width / 2, Math.abs(z) - TABLE.length / 2)
-      const exposed = 1 - above * (1 - MathUtils.smoothstep(outside, -radius, radius))
+      // Project the lower tangent of the ball so the footprint meets the
+      // bounce point exactly at zero clearance. At greater heights the two
+      // banks combine into a power-weighted centre. A mapped key already
+      // contributes to this shift and only needs the remaining fill.
+      const rise = Math.min(gap, 1.5)
+      const scale = rise / (height - TABLE.height - rise)
+      const sourceX = railX * (2 * material.uniforms.keyShare.value - 1)
+      const tx = x + (x - sourceX) * scale
+      const tz = z + z * scale
+      const along = baseRadius + gap * spreadZ
+      quad(0, tx, tz, radius, along, above * strength(gap), true)
+      // Blend through the edge in projected space. Corners can reveal a
+      // floor patch on both axes and the long axis clears the deck later.
+      const overlapX = 1 - MathUtils.smoothstep(Math.abs(tx) - TABLE.width / 2, -radius, radius)
+      const overlapZ = 1 - MathUtils.smoothstep(Math.abs(tz) - TABLE.length / 2, -along, along)
+      const exposed = 1 - above * overlapX * overlapZ
       const floorGap = Math.max(0, y - TABLE.ballRadius)
-      quad(16, x, z, baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ,
-        exposed * strength(floorGap))
+      const floorRise = Math.min(floorGap, 1.5 + TABLE.height)
+      const floorScale = floorRise / (height - floorRise)
+      quad(16, x + (x - sourceX) * floorScale, z + z * floorScale,
+        baseRadius + floorGap * spreadX, baseRadius + floorGap * spreadZ, exposed * strength(floorGap))
       // Body-scale ambient occlusion is independent of individual foot poses.
       for (let i = 0; i < 2; i++) {
         const root = state.players[i].position

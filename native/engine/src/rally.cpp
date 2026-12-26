@@ -87,19 +87,40 @@ void service_pose(const Components& c, Snapshot& s) {
     const auto age = s.tick - c.releaseTick;
     const double sign = s.server ? -1 : 1;
     const double depth = -sign * c.service.aimZ;
-    const double speed = 3.55 + .55*c.service.power + .38*depth;
+    // Brush underneath a falling toss on a cut serve. Open the blade
+    // and trade forward drive for downward travel. The paddle solver
+    // remains responsible for all spin and impulse transfer.
+    const double cut = std::max(0., -c.service.spin);
+    // A hard backspin drive carries further. Taper the top third of
+    // the power range while keeping speed monotone for every spin.
+    const double trim = .47*cut*std::max(0., c.service.power - .67);
+    // A gentle, short serve uses a slower forward stroke and a more
+    // open face. The second bounce is entirely up to flight and friction.
+    const double touch = std::clamp((-depth - .54)/.34, 0., 1.)
+                       * std::clamp((.40 - c.service.power)/.23, 0., 1.);
+    const double drive = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
+    const double top = std::max(0., c.service.spin);
+    const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
+    // Compensate for the longer path of a cross-court short cut.
+    const double cross = std::max(0., -offset*c.service.aimX);
+    const double soft = 2.2 + 1.2*cut*(1-cut) - .30*top + .2*cut*cross;
+    const double speed = drive + touch*(soft - drive);
+    const double brush = c.service.spin - 2*cut;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
     const auto& a = c.ready.paddle;
     player.paddle = {a.x + (c.release.x - a.x)*u,
-                     a.y + (1.105 - a.y + t*c.service.spin)*u,
+                     a.y + (1.105 - a.y + t*brush)*u,
                      a.z + (c.release.z + sign*(.026 - t*speed) - a.z)*u};
 #ifdef TT_ENGINE_MOVEMENT
     player.paddle = biomech::reach(c.motion[s.server], player, s.server, player.paddle).closest;
 #endif
-    const double pitch = -.14*u;
-    const double yaw = .09*c.service.aimX*u;
+    const double face = -.14 + .08*cut;
+    const double pitch = (face + touch*(.06 - .19*cut - .01*top - face))*u;
+    // From a wide stance turn slightly back toward the court. Do not
+    // change central service or adjust the ball after it leaves the blade.
+    const double yaw = (.09*c.service.aimX - .08*offset)*u;
     const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
     player.rotation = s.server ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
 }
@@ -131,8 +152,11 @@ void returns(Components& c, Snapshot& s) {
                 }
                 if (complete && sign * prediction.position.z > 0 &&
                     sign * prediction.velocity.z > 0) {
+                    stroke.rise = prediction.velocity.y;
                     stroke.target = prediction.position;
-                    stroke.target.z = sign*std::clamp(sign*stroke.target.z, 1.35, 2.15);
+                    // A short ball can be taken over the playing surface.
+                    // Anatomical limits are applied by the reach solver.
+                    stroke.target.z = sign*std::clamp(sign*stroke.target.z, .79, 2.15);
                 }
             }
         }
@@ -143,22 +167,58 @@ void returns(Components& c, Snapshot& s) {
             const auto& shot = stroke.command;
             const double dt = std::clamp((stroke.age - impact)*Dt, -.030, .044);
             const double depth = -sign * shot.aimZ;
-            const double forward = 1.60 + 2.4*shot.power + .15*depth;
+            // At low contact trade some forward drive for an upward
+            // brush. Keep the deliberate chop and high strokes intact.
+            const double low = std::clamp((1.015 - stroke.target.y)/.095, 0., 1.)
+                             * std::clamp((shot.spin + .72)/.52, 0., 1.);
+            // A low, soft underspin touch still needs forward travel
+            // and an open face. Blend continuously into the normal drive.
+            const double push = low * std::clamp((.45 - shot.power)/.18, 0., 1.)
+                                    * std::clamp((.10 - shot.spin)/.28, 0., 1.);
+            // A steep drop inside the end line gives a hard underspin
+            // stroke less room to drive. Shorten the stroke and open
+            // the face without altering the requested brush direction.
+            const double slice = std::clamp((-shot.spin - .55)/.35, 0., 1.)
+                               * std::clamp((1.46 - sign*stroke.target.z)/.23, 0., 1.)
+                               * std::clamp((shot.power - .55)/.32, 0., 1.)
+                               * std::clamp((-stroke.rise - .35)/.5, 0., 1.);
+            const double forward = 1.60 - 1.25*slice + 2.4*shot.power + .15*depth - 1.20*low + .45*push;
             target = stroke.target;
-            target.z += sign*(.026 - dt*forward);
-            target.y += dt*(.65 + shot.spin*1.8);
+            // Just above the playing surface take a falling ball earlier on the blade.
+            // The contact window still depends on player timing.
+            const double pickup = slice*std::clamp((.842 - stroke.target.y)/.045, 0., 1.);
+            target.z += sign*(.026 - dt*forward - .013*pickup);
+            // A ball still rising off the table needs less help than
+            // one dropping below the tape. Use the prediction at commit,
+            // never a correction based on the ball after the swing starts.
+            const double lift = std::clamp(2.25 - 2*stroke.rise, .15, 2.9);
+            // Aim a little below the middle of the blade at low contact
+            // over the table. Leave room for a brush before impact.
+            const double nearTable = std::clamp((1.57-sign*stroke.target.z)/.18,0.,1.);
+            target.y += nearTable*std::max(0., .876-target.y) + dt*(.65 + shot.spin*1.8 + lift*low);
             // Close the face a little on strong, close-to-table drives.
             // Deeper contact positions need a more open face for clearance.
             const double reach = std::clamp((sign*stroke.target.z - 1.50)*.085
                                             - .020*(shot.power - .4), -.025, .033);
-            pitch = -.027 + .002*depth - .050*shot.spin + reach
+            pitch = .08*push - .027 + .002*depth - .050*shot.spin + reach
                     + std::clamp((1.03 - target.y)*.19, -.04, .04);
+            // Open the face for a steeply descending approach. On a
+            // push the existing open-face preparation supplies part
+            // of this correction. A rising ball needs no extra lift.
+            const double drive = std::clamp((shot.spin + .10)/.50, 0., 1.);
+            const double fall = std::max(0., -stroke.rise);
+            const double closing = std::clamp(stroke.rise*.022, 0., .035);
+            pitch += drive*(std::min(.075, .053*fall) - closing)
+                   + push*std::clamp(.048*(fall - 1.26), 0., .055);
+            pitch += slice*std::clamp(.015 + .083*fall - .024*pickup, 0., .215);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
         }
 #ifdef TT_ENGINE_MOVEMENT
         target = biomech::reach(c.motion[side], player, side, target).closest;
 #endif
+        const double room = std::clamp((1.64-sign*target.z)/.18, 0.,1.);
+        target.y = std::max(target.y, .76 + .087*room);
         auto& p = player.paddle;
         const double x = target.x - p.x, y = target.y - p.y, z = target.z - p.z;
         const double length = std::sqrt(x*x + y*y + z*z);
@@ -166,7 +226,20 @@ void returns(Components& c, Snapshot& s) {
         const double k = length > limit ? limit/length : 1;
         p = {p.x + x*k, p.y + y*k, p.z + z*k};
         const double w = std::sqrt(1 - pitch*pitch - yaw*yaw);
-        const Quat rotation = side ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+        Quat rotation = side ? Quat{-pitch, yaw, 0, w} : Quat{0, w, pitch, yaw};
+        // Turn the wrist to keep the grip above a low over-table ball.
+        // Rotate about the blade normal, preserving the chosen face.
+        const double inside = std::min(sign*p.z, sign*target.z);
+        const double height = std::min(p.y, target.y);
+        const double extension = std::clamp((1.70-inside)/.30, 0., 1.);
+        const double lowGrip = std::clamp((1.03-height)/.10, 0., 1.);
+        // About 94 degrees at full extension. Use the same normalized
+        // blend as replay, avoiding platform-dependent sin/cos rounding.
+        constexpr Quat across{0, 0, .7311458297268958, .6822212072876136};
+        const auto roll = blend_rotation({}, across, extension*lowGrip);
+        const double u = roll.z, v = roll.w;
+        const auto q = rotation;
+        rotation = {q.x*v + q.y*u, q.y*v - q.x*u, q.z*v + q.w*u, q.w*v - q.z*u};
         player.rotation = blend_rotation(player.rotation, rotation, .25);
     }
 }

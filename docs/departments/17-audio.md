@@ -4,8 +4,12 @@ The V1 adapter in `src/audio/index.ts` implements `createModule(ctx)`. Install i
 under the app loop, deliver every StudioEvent, call frame and dispose on teardown.
 It requires a keyboard, touch or pointer gesture to unlock browser sound. UI may call
 `unlock()`, `click()` or `setVolume(channel, 0..1)` for master, court, crowd and ui.
-The position model follows a fixed pair of near-end microphones. Shoe steps are
-estimates from player motion. Effects are synthesized locally, see assets/audio.
+The position model uses the last live camera lens for direction. A virtual
+courtside pair follows the same azimuth at a fixed radius, falling back to
+the near end until a camera frame arrives. Keep the broadcast module before
+audio in frame order and call input before each physics step so the contact
+model can compare consecutive velocities. Shoe steps are estimates from
+player motion. Effects are synthesized locally, see assets/audio.
 
 ## Verification
 
@@ -14,6 +18,21 @@ run `await (await import('/tests/audio/browser.ts')).probe(48000)` in DevTools.
 The probe uses Web Audio OfflineAudioContext. Its timing excludes hardware latency.
 All timings and sound parameters here refer to synthetic outputs. No match media
 was available to validate against during these tests.
+
+For a bundled game use `npm run release` and `node tests/audio/live.mjs`.
+The `--compact` flag selects the low rendering tier and `--no-worker`
+exercises the fallback venue. Add `--play` only with the gameplay engine
+and controls present. With those modules and AI, run
+`node tests/audio/stream.mjs drive` and `node tests/audio/stream.mjs block`
+to compare scheduled cues against a deterministic keyboard exchange. The
+additional `net`, `tape` and `skim` routes exercise three net approaches.
+`AUDIO_NATIVE=1 npm test -- tests/audio` also checks native foot contacts
+using a C++17 compiler and the locomotion module.
+
+For detailed changes see the [movement](17-audio-movement.md),
+[contact](17-audio-contacts.md), [venue](17-audio-arena.md),
+[production](17-audio-live.md), [camera](17-audio-camera.md),
+[net](17-audio-net.md) and [foot support](17-audio-support.md) reports.
 
 ## Iterations
 

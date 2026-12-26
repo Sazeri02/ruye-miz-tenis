@@ -357,3 +357,276 @@ The integrated release matched 2,400 native and Wasm frames with 24 events
 and three points. Chromium Space served at tick 81, paddle contacts at
 176 and 381 led to a point at 605. Next, test grazing trajectories that
 start at rest on a surface and return during the same tick.
+
+## Shallow counter strokes
+
+World Y is up. A topspin shot moving toward +Z has positive X spin.
+After a return toward −Z, the same positive X component is backspin.
+Some contacts reverse the angular velocity and others preserve it,
+depending on the available friction impulse. The tests use specified
+inputs to check the equations. None of these outputs measures a player's
+spin or sets a target frequency for particular shots.
+
+Each cycle also exercised the app with main 0b0176b and paddle d253b64
+plus the work in that cycle, engine a7753ba, opponent 32eb579 and match
+f37a6d7. In every cycle all 8,192 contact records matched across C++
+and Wasm. The 2,400-frame game trace had 24 events, three points and
+no measured target difference. Chromium used Space to serve.
+
+### Counter cycle 1 · Normal projection
+
+The contact point velocity included spin before projection onto the
+normal. In 4,091 of 4,096 nearly tangential pairs the computed impulse
+changed with spin even on a frictionless face. The largest relative
+error was 1.4e-10 at these deliberately small closing speeds. This
+is a numerical invariant, with no claim of perceptible shot error.
+Now project the center velocity before adding the rotational term
+to slip. No differences remained for the prescribed blade. Browser
+serve 177 led to point 701. Next, test blade recoil.
+
+### Counter cycle 2 · Recoiling blade
+
+The free-blade path still projected the combined velocity. At a fixture
+mass of 0.17 kg, 4,091 of 4,096 frictionless pairs still differed. Pass
+the center normal velocity to the coupled solve and skip the tangential
+solve if the material transmits no traction. All 8,192 pairs now agree.
+The 4,096 finite-inertia energy, restitution and momentum cases passed.
+Browser serve 161 led to point 685. Next, restore the default rim.
+
+### Counter cycle 3 · Face identity
+
+With normal rim friction restored, 128 of 8,192 face pairs no longer
+had exact face weight and spin-independent frictionless response.
+World-space projection could mix a trace of wood into a flat rubber
+strike. Carry the local normal projection from the geometry calculation
+and set the exact sign on the face fast path. All pairs pass, with zero
+misses in the 8,192 rotating corner cases and zero wrong edge labels in
+the 364 rim samples. Browser serve 161 led to point 685. Next, inspect
+normal-only torque.
+
+### Counter cycle 4 · Isolate torque
+
+A cross product of the total impulse with the sphere radius generated
+minute spurious spin in 4,104 of 8,192 zero-grip strikes. The peak was
+3.01e-13 rad/s. Apply only the tangential component to ball spin, leaving
+the entire impulse in translation and blade recoil. Unintended spin is
+now exactly zero across the fixture. Browser serve 161 led to point 685.
+Next, separate friction saturation from a sign change in shot direction.
+
+### Counter cycle 5 · Friction limit and mirrored returns
+
+An impulse vector alone did not record whether friction constrained
+the requested transfer. Contact now reports normalImpulse in N s and
+frictionLimited for both prescribed and finite-mass motion. These are
+internal C++ values. The public game event stays unchanged.
+
+The 15,000 mirrored counter cases cover both faces, five tilts, 0.05–12 m/s
+normal closing, vertical cuts and brushes, and ±650 rad/s initial spin.
+Of 12,000 nonzero initial spins, 610 reversed X sign and 11,390 retained
+it. Friction limited 7,780 cases overall. The analytic comparison measured
+maximum error of 9.66e-13 rad/s in spin and 4.86e-17 N s in normal impulse.
+The largest mirrored spin residual was 5.68e-13 rad/s. Browser serve 161
+led to point 685.
+
+With the engine present, run `bash native/paddle/tests/engine_counter.sh`.
+For 5,000 imposed poses 120 mm from the net at five heights, compare the
+engine event and remaining flight against an independent thin-shell strike
+at a known time. Native and Wasm produced one correct-face contact each
+and zero spin sign errors. There were 240 X sign reversals. Following
+the outgoing ball gave 1,412 net or tape contacts, 1,876 clearances and
+1,712 short bounces. Maximum residuals were 8.38e-6 rad/s in spin,
+3.74e-10 N s in normal impulse and 1.21e-7 m/s in velocity. The poses
+isolate contact and do not test reach or service legality.
+
+### Two contacts during one swing
+
+Reproduced the [reference block case](../reference/exchange.md) in the
+staged browser and replayed the three command packets on both targets.
+At ticks 642 and 643 two front-face hits were 1.99164 ms apart. After
+the first 0.007929 N s normal impulse, the ball separated at 1.314 m/s.
+At the tick boundary there was 2.090 mm clearance with a 6.573 mm radial
+offset from the blade axis. The two contact-point velocities differed
+by 9.021 m/s. The second approach was 5.180 m/s with 0.025313 N s normal
+impulse. The prescribed motion caught the ball again. A blanket cooldown
+would suppress a distinct closing contact. Review the stroke target
+transition before changing impact or scoring logic. With the newer
+assembly above, this input ended the point at 515, before that exchange.
+Initially tangent paths are tested in the next section.
+
+### Shot timing diagnostic for the engine team
+
+The later isolated assembly with these counter changes, the following
+tangent fixes and match a05db6b used the regular keyboard commands.
+In Chromium with a controlled clock, Space at 120 ms and one of U, J, K,
+L or I at 1,720 ms reached the bridge at 29 and 413. Against this seed-0
+serve, the incoming X spin one tick before the loop return was +107.36
+rad/s. The return at 442 had −2.32 m/s Z velocity and +13.54 rad/s X
+spin, retaining the sign. The same input timing with push gave +77.34
+rad/s. These are tick samples, not impact-time measurements.
+
+In a separate trace, tapped serve power was 0.28 × 0.76 on tick 29.
+Set a single swing after ticks 388–450, inclusive, with zero movement
+and aim. Multiply the five shot power profiles by 0.28, 0.64 or 1.00
+and use their corresponding spin values. Native and Wasm matched at
+the logged precision on all 945 inputs. The first table, net or point
+event after a near strike was a far-half bounce in 127 cases. Of 189 loop
+attempts, 132 made contact, 119 reversed X spin and none landed directly
+on the far half. The sample includes deliberately mistimed strokes.
+
+A separate local experiment on engine a7753ba added 0.020 to the near
+player's pitch quaternion component before normalization and used 0.035
+instead of 0.050 for its positive spin coefficient. The other player's
+pose and both rubbers were unchanged. On the same grid, the count became
+480, including 100 loops. This is a sensitivity test on a single serve.
+The extension below tests that adjustment against
+other seeds and movement.
+
+A separate grid tested even seeds 2 through 16, near service power
+0.2128, 0.50 or 0.76, movement X −0.4, 0 or +0.4 for ticks 341–380,
+and 22 swing times after ticks 354–459 in five-tick increments. Power
+was 0.64 times each profile. Native and Wasm agreed on the grouped counts.
+Both versions made 3,687 contacts in 7,920 attempts. Far-half bounce
+counts changed from 66 to 234, 351 to 231 and 259 to 44 respectively as
+serve power rose. The aggregate fell from 676 to 509. The single-serve
+improvement did not generalize. No change was made to the engine or
+the default rubber coefficients. Next, test shallow tangent re-entry.
+
+## Tangent returns
+
+Tests for a ball initially touching the surface, with its relative normal
+velocity at or near zero. Every cycle used the same isolated integrated
+game as counter cycle 5, retaining the counter fixes. In each build
+8,192 contact replays matched exactly
+and 2,400 native and Wasm game frames agreed with 24 events and three
+points. Chromium keyboard results below use Space to start a point.
+
+### Return cycle 1 · Initial rest
+
+All 512 curved strokes that began at rest on the front or back face or
+the end band and then separated and returned were missed. For a fixed
+support normal, check for separation where the quadratic and cubic
+terms peak. Native and Wasm now catch all returns within 5.4e-11 s
+without introducing any event on 512 clear controls. Serve 161 led
+to point 685. Next, test tangential motion in tilted frames.
+
+### Return cycle 2 · Tilted brushes
+
+Of 2,048 posed brushes, 689 had a vanishingly small negative rate from
+rounding and skipped the later return. Preserve the initial closing
+threshold but allow a lift-off search for those cases too. Zero misses
+or false events in the native and Wasm tests, maximum time error
+2.34e-11 s. Serve 161 led to point 685. Next, change orientation in flight.
+
+### Return cycle 3 · Rotation
+
+A rotating face moving tangentially at the start missed 512 of 512
+known re-entries. Used the second derivative of signed distance in
+the blade frame with a bound on its third derivative. All 512 contacts
+and 512 shortened controls classified correctly on both targets. Worst
+time error was 6e-11 s. Serve 161 led to point 685. Next, shorten the arc.
+
+### Return cycle 4 · Small rotations
+
+Reducing the angle at return to 0.03–0.22 rad exposed 168 misses in
+512 cases. The absolute third derivative bound lost the cancellation
+in shallow swings. Kept the signed cubic coefficient, bounded the
+fourth-order remainder and found a safe separating interval. All tests
+in the group now classify correctly on both targets. Worst time
+error was still 124 ns. Serve 161 led to point 685. Next, refine that
+timing after confirming the crossing.
+
+### Return cycle 5 · Shallow timing
+
+The penetration threshold that rules out tangent touches delayed
+very slow contacts. Added up to three safeguarded Newton steps for
+confirmed impacts closing below 1 mm/s. Peak error fell to 0.109 ns
+without extra events on either target. Serve 161 led to point 685.
+Next, check the cost of tilted grazing queries.
+
+### Return cycle 6 · Near-parallel rotation
+
+Eight exact grazing shots with the spin axis nominally parallel to a
+tilted face normal took 812 ms in a local native run. Tiny roundoff
+triggered the full rotational acceleration bound. Weighting it by
+the angular speed perpendicular to the support normal reduced the
+same run to 0.439 ms. A fixture now includes ±100 nm offsets. All
+24 cases passed on both targets, as did the sanitizer suite. Serve 161
+led to point 685. Next, check narrow gaps between the net and a moving
+blade during a short counter.
+
+## Opposing surface support
+
+A moving paddle can press the ball into a stationary net. In an isolated
+integration test with the same engine and opponent as the counter cases,
+242 of 28,800 poses exhausted the engine's 16-event budget. The events
+alternated between blade and net. The initial ball center was 20.1 mm
+from the net, speeds ranged from 0.5 to 40 m/s, and the remaining space
+after accounting for a 40 mm ball was 0.25–6 mm before rotation. These are
+synthetic stress cases. No rate of occurrence in normal play is inferred.
+
+An opt-in `paddle::Support` helper is available in `paddle/support.hpp`.
+The engine still owns event ordering and must adopt this explicitly.
+Create one helper per residual-time loop, outside its pass loop.
+
+1. After committing a surface prefix, pass the last accepted ball center
+   and outward surface normal to `support.observe(centre,normal)`.
+2. During selection, skip a candidate if `support.sustained(side,hit)`.
+3. Following `paddle::apply`, call `support.settle(side,hit,ball)`.
+   This applies a passive support reaction after the blade impulse.
+   Preserve the actual blade event and integrate the remaining time.
+
+The helper does not infer net geometry, change match rules, or impose a
+time cooldown. It approximates compression with a positional tolerance.
+The standalone pinch fixture compares the two paths with the ball solver.
+The isolated engine build with the same call sequence also passed 2,400
+native and Wasm frames, 24 events and three points in every support cycle.
+
+### Support cycle 1 · Initial overlap
+
+Apply a passive opposing normal reaction when a closing paddle would
+place the ball inside the previous support. Treat continuing pressure
+as sustained contact. Limit failures fell from 242 to 213 on both
+targets. Browser serve 177 led to point 701. Next, check submicron gaps.
+
+### Support cycle 2 · Small positive gaps
+
+A sequence converged through gaps of 49, 5.1 and 0.45 nm before reaching
+the pass limit. Replaced the exact zero-time requirement with a 1 µm
+numerical envelope around the support. Seven failures remained on
+each target. Browser serve 161 led to point 685. Next, examine tape hits.
+
+### Support cycle 3 · Converging tape bounces
+
+A tape sequence on the opposite end still needed more than 16 passes.
+Track successive gap halvings for the same actor and aligned normal.
+After two halvings the solver may settle within 50 µm. These tolerances
+are numerical settings, not measured deformations. All 28,800 paths
+completed on each target with at most 12 events. Browser serve 177 led
+to point 701. Next, test balls moving beyond the previous net plane.
+
+### Support cycle 4 · Release above tape
+
+An infinite support plane applied 128 false constraints to balls moving
+above the tape. Require the previous surface point still to be within
+the sphere's contact envelope. Zero false constraints or suppressed
+returns on all 128 cases. No failures in the full pinch suite. Browser
+serve 161 led to point 685. Next, check separation from the support.
+
+### Support cycle 5 · Outgoing motion
+
+The held state still suppressed 256 separating responses and 256 new
+strikes outside the original narrow envelope. Retain the activation
+envelope and require a velocity into the support to suppress continued
+pressure. Both counts dropped to zero and the other player's candidate
+was always preserved. Browser serve 177 led to point 701. Next, test
+caller-provided normal vectors of different lengths.
+
+### Support cycle 6 · Stable support directions
+
+Scaled normals missed 192 of 256 constraints. Normalize on observation
+and reject zero or nonfinite data. The 256 cases now leave zero measured
+normal velocity. All three invalid directions are rejected. In the final
+28,800-case run both targets completed with at most 12 events per tick
+and no positive energy residual relative to the work performed by the
+paddle. Browser serve 161 led to point 685. The helper remains opt-in.
+Next, verify with the integrated engine after adoption.

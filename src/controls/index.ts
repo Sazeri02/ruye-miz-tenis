@@ -23,10 +23,22 @@ export interface ControlsModule extends StudioModule {
   metrics(): Readonly<InputMetrics>;
 }
 
+/** Direct links for players who need one-handed input before they can open a menu. */
+export function controlOptions(search: string, options: ControlOptions = {}): ControlOptions {
+  const params = new URLSearchParams(search);
+  const tap = params.get('controlMode') === 'tap' && options.tuning?.trigger !== 'release';
+  return {
+    ...options,
+    leftHanded: options.leftHanded ?? params.get('controlHand') === 'left',
+    tuning: tap ? { trigger: 'press', aimHoldMs: 1000, ...options.tuning } : options.tuning,
+  };
+}
+
 /** The app polls this module immediately before each native step. */
-export function createModule(ctx: StudioContext, options: ControlOptions = {}): ControlsModule {
+export function createModule(ctx: StudioContext, overrides: ControlOptions = {}): ControlsModule {
   const doc = ctx.root.ownerDocument;
   const win = doc.defaultView!;
+  const options = controlOptions(win.location.search, overrides);
   const player = new PlayerInput(options.tuning);
   const keyboard = bindKeys(player, win, options.keys);
   const pad = gamepadReader(player, options.buttons, options.padIndex, options.axes);
@@ -82,6 +94,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
     modal = doc.activeElement?.closest(modalSelector);
     refresh();
   }
+  function unplug(event: GamepadEvent) { pad.disconnect(event.gamepad.index); }
   function lost() { contextLost = true; refresh(); }
   function restored() { contextLost = false; refresh(); }
   function blur() { focused = false; refresh(); }
@@ -90,6 +103,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
   refresh();
   ctx.canvas.addEventListener('webglcontextlost', lost);
   ctx.canvas.addEventListener('webglcontextrestored', restored);
+  win.addEventListener('gamepaddisconnected', unplug);
   win.addEventListener('blur', blur);
   win.addEventListener('focus', focus);
   doc.addEventListener('visibilitychange', visibility);
@@ -118,6 +132,7 @@ export function createModule(ctx: StudioContext, options: ControlOptions = {}): 
       disposed = true;
       ctx.canvas.removeEventListener('webglcontextlost', lost);
       ctx.canvas.removeEventListener('webglcontextrestored', restored);
+      win.removeEventListener('gamepaddisconnected', unplug);
       win.removeEventListener('blur', blur);
       win.removeEventListener('focus', focus);
       doc.removeEventListener('visibilitychange', visibility);

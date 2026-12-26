@@ -217,3 +217,129 @@ Inspected the front row, aisle and compact game in Chromium. The full view has c
 The collar shading curved away from the neck and repeated jacket patterns clustered along the seat pitch. Reoriented the neckline, narrowed plackets, added a shoulder seam and mixed the position components before selecting from four cuts. The material still works with the same visibility buffers.
 
 A CPU approximation over 540 seat pairs separated by 550 ± 18 mm horizontally and under 110 mm vertically counted 217 identical neighbouring styles before and 145 after. Approximate cut counts now range from 176 to 192 of 728. This is a distribution diagnostic, not a GPU precision guarantee. Inspected the front-row and 640×360 views. Typecheck, 23 tests and six camera cut checks passed without increasing geometry or draw count. Next, verify both venues through the latest production host and measure the default camera envelope.
+
+## Floor 01 · Furniture contact
+
+In #deskfeet and #towels the cabinets stopped sharply at the floor with no shadow cue. Added separable occlusion falloff under the scoring panel, its two shoes and the two opposite towel stations. The shading is a deterministic part of the floor material. No new light or shadow draw.
+
+In the 1280×720 graphite probe a fixed patch at x570–714 y510–524 by the desk went from mean grey 90.9 to 77.9. At x956–1029 y415–433 by a towel box it went from 84.9 to 69.7. Inspected the desk and compact game in Chromium, tested that the opposite edge remains clear, and matched all six camera cuts. Typecheck and 23 tests passed. Next, replace the uneven vinyl strip spacing with continuous five-roll welds.
+
+## Floor 02 · Five continuous rolls
+
+The old material offset its four dye transitions by half a roll from the nearest weld. Built five 1.68 m lanes centred across the court with four subdued welds. An overhead #mat render exposed 393 pixels below 70 grey where highlighted map samples wrapped to zero. Clamped the linear intensity and added a test spanning the full width of the vinyl.
+
+The same 1280×720 probe now has zero pixels below 70 and a minimum of 90. All four seams pass averaged column tests. Inspected the 640×360 entry without dotted lines, matched six camera cuts, and passed typecheck and 23 tests. Next, lay a restrained original event mark into the foreground roll without changing floor height or friction.
+
+## Floor 03 · Event mark
+
+The wide and portrait entries had a bare foreground. Applied one original monochrome split-stripe RMT mark to the physical floor material. Its envelope is 1.76 × 0.54 m beside the table, below the 2.5 m² side limit of ITTF 3.2.5.5. The table, ground plane, friction, player positions and collision shapes are unchanged.
+
+At 640×360 the mark sits near x252–385 under the table, clear of the HUD. Verified full 1280×720 and portrait 390×844 browser entries. Typecheck, 24 tests and six camera cuts passed. No extra geometry or draw. The mark is softer than the board type at 1280×720, with the R stem taking about five pixels to reach its interior grey value. Next, separate ink sampling density from the floor grain.
+
+## Floor 04 · Print resolution
+
+The R stem blurred through the low-density floor map. Added a local 256 × 96 single-channel ink mask generated from the same strokes. Its base level costs 24 KiB plus mipmaps, sampled in the existing material. A clear border avoids a repeated edge and the material disposes the mask.
+
+At y642, x600–610 on the 1280×720 graphite game, the R edge included three samples strictly between 74 and 95 grey. It now has two. Inspected that view and the compact entry. No geometry change, all six cuts matched and 25 tests passed with typecheck. Next, introduce a modest change in vinyl roughness in the two footwork lanes.
+
+## Floor 05 · Worn vinyl response
+
+The #footwork camera showed a uniform specular response from the player line to the perimeter. Added two gradual wear envelopes centred 2.25 m from the net. Reused the opaque map's fourth channel for roughness instead of allocating a further texture and restored surface opacity before lighting.
+
+Inspected the stationary #footwork view and game entry. In that stationary fixture, 120,624 pixels changed by at most two grey levels, keeping the highlight understated. Verified roughness between 0.55 and 0.67, both worn regions, 26 tests, typecheck and six matching cuts. The low sixteen bits used for grain can repeat every 128 rows. Next, remove the periodicity and measure startup cost.
+
+## Floor 06 · Repetition and sampling cost
+
+The fourth channel repeated nearly exactly after 128 rows. Of 76,800 pairs offset by that distance in the first 150 rows, 76,414 had equal roughness bytes. Mixed both halves of each seeded sample before quantisation and restricted the ink rasterizer to each stroke's padded extent.
+
+The repeat count fell to 1,092 of 76,800. Inspected #footwork and the compact game, including the mark. Typecheck and 26 tests passed, with no differences in six cut comparisons. Warm local median construction measured 18.6 ms before and 21.0 then 15.6 ms after, so there is no reliable timing gain established. Next, remove the two redundant colour channels from the full-size floor texture and verify its material response in WebGL.
+
+## Floor 07 · Reduce texture memory
+
+Three identical colour channels stored the same grayscale value. Packed the original R, G, B and roughness data into RG8 as neutral dye and roughness. The floor material reconstructs the tinted colour and roughness before the existing lighting pass. Its base map allocation fell from 2 MiB to 1 MiB, and the filtered print remains 24 KiB.
+
+Inspected the compact game and stationary #footwork probe. On that 1280×720 stationary camera the RG implementation is byte-identical across all 2,764,800 RGB components. Six cuts matched, typecheck and 26 tests passed. The game itself has moving athletes and is not used for an exact pixel comparison. Next, validate the packed floor and print in the production entry and after a renderer context loss.
+
+## Floor 08 · Integrated material checks
+
+The map-only tests could pass even with a missing or reversed shader print. Added #ink to the Chromium suite. It projects eleven sample rows through each of the three slashes and each upright of the RMT letters. A 3×3 pixel mean at each location must be over eight RGB levels darker on average than the flanking surface.
+
+The worst of 66 contrasts was 8.22 on blue and 13.43 on graphite. Inspected the two overhead views and the compact game. The previous production build on 0b0176b also passed 404 tests with two skipped, release, both built entry checks and both camera suites. The 640×360 → 360×640 context-loss test restored at tick 352 and resumed at 560, with the original mark present. Typecheck and 26 arena tests pass. Next, check this full suite after the next shared integration and study the net posts at replay distance.
+
+## Net hardware 01 · Floating lower collar
+
+A new #post probe exposed a visible 4 mm air gap beneath each cantilever. The collar also extended 4.5 mm beyond the shaft's outer limit. Repositioned both collars inward, extended them into the lower face and set the end caps flush to the nominal height. Reduced shaft diameter by 0.4 mm where it enters the cap to prevent coplanar glints.
+
+Inspected #post before and after, plus the compact entry. Both collars now overlap by 1 mm, and the arms and end caps reach the 152.5 mm side overhang without exceeding it. Typecheck, 26 tests and six visibility comparisons passed. Dedicated part labels cost two additional submissions, bringing the graphite broadside to 44. Next, batch those pieces and build visible jaws and a grip for the plain adjuster.
+
+## Net hardware 02 · Adjuster grip and batching
+
+In the first underslung #knob shot the entire adjuster was an unfeatured blue cylinder. Modelled ten tangential ribs per thumbwheel, a recessed two-piece boss, a sliding steel bar and two captive ends. Returned the cantilevers and collars to the existing finish batches and retained the measured overhang and attachment tests.
+
+Inspected #knob and the 640×360 browser game. Graphite broadside returned from 44 to 42 colour submissions with 248,338 total triangles and 67,596 visible. All six cut comparisons and 26 tests passed with typecheck. The shaft still reads as an unthreaded rod. Next, model the exposed screw thread without exceeding the geometry limit.
+
+## Net hardware 03 · Thread geometry
+
+The #knob view still had a plain rod running through the lower jaw. Swept two flanks over fourteen turns of a 1.6 mm pitch helix and duplicated crest vertices to preserve the ridge normal. The root radius lies inside the existing shaft. The game does not simulate fastener torque.
+
+Inspected #knob and the compact game. The profile is visible from below, and its complexity is wasted at match distance. Both threads together add 1,120 triangles. Typecheck, 27 tests and all six camera comparisons passed at 249,458 full graphite triangles. Next, omit the thread draw when its pitch projects to less than a pixel, including at smaller viewports.
+
+## Net hardware 04 · Camera-dependent fasteners
+
+The new threads cost a submission even when the pitch was far below a pixel. Before each draw, project a single turn in the current camera and viewport. Omit the two helices when neither is resolved at one pixel. Leave the smooth cores present and restore the instance count after each pass.
+
+Measured the thread contribution by toggling only that batch in a close → broadcast → close WebGL sequence. It was one draw and 1,120 triangles, then zero of each, then one and 1,120. Inspected the returned close-up and compact game. Graphite broadside returned to 42 submissions. Typecheck, 27 tests and all six visibility comparisons passed. Next, model the binding rolled over its top cable and check the upper surface against the collision height.
+
+## Net hardware 05 · Tensioned binding
+
+The post close-up showed an unshaped white rectangular tape. Replaced it with a 23-station swept section. The material now wraps over a rounded crown and tapers down to the two-sided hem, with end caps normal-separated from the length of fabric. The highest point remains at 0.9125 m.
+
+Inspected the new #tape view at roughly 10 cm from the cloth, and the compact entry. Height measures 15 mm and maximum thickness 3.18 mm. Typecheck, 27 tests and all six cuts passed. The broadside adds 80 triangles and remains at 42 calls. The post's dark sleeve protrudes through the crown in the close-up and the surface still reads as plastic. Next, tuck in the sleeve and finish both seam rows.
+
+## Net hardware 06 · Cloth finish
+
+The crown showed a sliver of dark post sleeve and the cloth lacked surface relief at replay distance. Tucked the sleeve under the tape, added two 2.5 mm lockstitch rows and a fine weave, fading the two details independently with screen footprint.
+
+Inspected the stitched #tape close-up and 640×360 graphite game. The tape meets the post cleanly and the stitches disappear at broadcast distance. Typecheck and 27 tests passed with identical pixels on six camera cuts. Graphite broadside submitted 67,676 of 248,418 triangles in 42 draws. Next, validate the integrated scene against the current main cameras and profile spectator geometry.
+
+## Spectator silhouettes 01 · Bent knee
+
+The first-row inspection exposed long spikes where each shin crossed the thigh. A geometry profile found 492 legs costing 29,520 triangles. Replaced the stacked cross sections with a watertight bent sweep, rotating the sections around the knee. Both seated officials and spectators use the same stock.
+
+Inspected #rest, #seats and the compact game after the change. The knees follow the lap with a continuous surface. Tested the sole, knee normals and closed edges. Typecheck and 28 tests passed. Six graphite cuts had zero changed pixels against uncropped rendering. Broadside fell from 67,676 to 65,856 triangles, full from 248,418 to 241,530. The compact point close-up still shows angular heads and bare open forearms. Next, repair the open wrists and attach hands in the compact gallery.
+
+## Spectator silhouettes 02 · Gallery forearms
+
+The post-point compact view showed open cylinders ending abruptly at spectators’ wrists. Swapped the tubes for tapered forearms with a narrow wrist and a turned palm end. Varied the hand separation and position deterministically. Added #gallery to inspect the compact construction close to the front seats.
+
+The initial trial exceeded the 250,000 full geometry ceiling by 390 triangles. Capping the hidden elbow with a single triangle restored the margin. The graphite camera fixture submitted 66,652 broadside and 247,326 uncropped, excluding unresolved fastener turns. Inspected #gallery and the 640×360 game. Typecheck, 29 tests and six cuts passed. The angular sleeve joins and pointed skulls remain conspicuous. Next, recover the triangles spent on the back of each front face, then model the compact sleeve joins.
+
+## Spectator silhouettes 03 · Hidden face topology
+
+At 202 triangles per detailed face, the three rings shaping the eyes and lips continued behind both ears into the hair. Removed their hidden segments while preserving the central face and reconstructed the indices without degenerate triangles.
+
+Inspected the detailed #seats view and the 1280×720 graphite game. The visible brows, mouth and iris relief are retained. New checks require at most 172 triangles and every vertex referenced, in addition to unit normals. Typecheck, 29 tests and all six graphite cuts passed. Full geometry reduced by 7,350 triangles and broadside from 66,652 to 64,762. Next, use that margin for shaped sleeves in the gallery silhouettes.
+
+## Spectator silhouettes 04 · Rotated sleeve joints
+
+The #gallery inspection showed forearms attached to wide rectangular chests with no upper-arm silhouette. Narrowed each jacket and integrated two tapered sleeves into its existing instanced batch. Computed the elbow in the same scaled, rotated garment coordinates as its cuff. The first pass had spikes towards the aisle. Turned the outer point towards the torso and reduced the cuff angle.
+
+Inspected the compact gallery and 640×360 app before and after the rotation. The new clearance test requires all 1,456 elbow centres to meet the corresponding cuff within 0.01 mm. Typecheck, 30 tests and six cuts passed with 65,962 triangles in 42 broadside draws. The post-point spectators’ hair and jaw meet at jagged angles. Next, shape a cap around their heads without another instance batch.
+
+## Spectator silhouettes 05 · Hairlines
+
+Compact spectators had faceted ovals for hair. Replaced the ovals and higher-resolution stock with a 24-triangle scalp shaped at the brow, parting and nape. The first taper resembled a helmet and a narrower attempt exposed skin through the temples. Further inset the upper skull and matched the temple widths to the contour. Explicitly map each detailed head to its new index in the hair batch.
+
+Inspected #seats, #gallery and the 640×360 game. The test checks exactly 245 moving hair matrices among 728 and an unchanged distant spectator after seeking. Typecheck, 30 tests and six cuts passed. Graphite broadside dropped to 64,860 triangles in 42 draws. Compact jaws still have a pointed profile with a narrow contact at the neckline. Next, reshape the mobile face including its neck and check close point shots.
+
+## Spectator silhouettes 06 · Compact faces
+
+At point distance the compact spectators had needle-shaped chins and hollow spaces above their collars. Built a continuous mesh moving from the collar through the jaw and nose to the forehead. Added local-space filtered skin shading for eyelids, brows, the underside of the nose and the lips. The original detailed face keeps its individual sculpted features.
+
+Checked 728 neck ring heights against their own jackets and every upper brow against its hairline. Inspected #gallery, compact entry and the post-point shot. A focused 135 ms Space press scored 0–1, the HUD switched to Player 2 and the camera returned to serve with no logged exceptions. Typecheck, 31 tests and six cuts passed. Graphite broadside used 65,612 triangles and 42 colour draws. A Chromium sweep of 18 batches of 200 moving-camera frame and LOD update pairs gave median batch means of 152 µs desktop and 62 µs compact on this software test host, excluding rendering. Spectators in the compact shot stayed still during the celebration. Next, animate selected compact palms from the same point events.
+
+## Spectator silhouettes 07 · Compact audience reaction
+
+The compact point close-up had no moving spectators. Extended point, game and match applause to the gallery. Rotate the complete forearm about its own cuff using the spectator’s event timing. The joined hand needs no second matrix. Rally resumption or a backwards seek cancels a future event.
+
+Inspected #galleryClap against #gallery at the same camera, plus a live keyboard point at 640×360 and return to serve. The two synthetic gallery poses differed at 28,617 pixels. Tests require over 250 moving compact arms at the sample, sub-0.01 mm elbow drift, no writes in a repeated 24 Hz step, bit-exact rewind and replay. Typecheck, 32 tests and six graphite cuts passed. The gallery stayed at 22 calls and 22,665 triangles. Next, run full integrated validation and audit CPU work in the moving camera’s visible instance selection.

@@ -227,3 +227,33 @@ export function profileFrame(changes?: RenderOptions) {
   stack.present();
   return stack.stats();
 }
+
+// Twelve poses cross a drawing pixel of vertical camera motion. At each
+// pose keep geometry identical between the two live draws and the reference.
+export function motionFrame(phase: number, mode: 'raw' | 'reference' | 'live' | 'scaled') {
+  const locked = mode === 'reference';
+  stack.configure({ resolutionScale: mode === 'scaled' ? .8 : 1, temporal: locked, smoothing: mode === 'raw' ? 0 : .65 });
+  broadside(camera, innerWidth, innerHeight);
+  camera.position.z = .26;
+  camera.lookAt(0, TABLE.height, 0);
+  camera.setViewOffset(innerWidth, innerHeight, 0, -.095 * innerHeight + phase / 12, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+  ball.position.z = .645 - phase * .011;
+  ball.position.y = 1.04 - phase * .0015;
+  for (let i = 0; i < (locked ? 8 : 1); ++i) stack.present(locked ? phase : undefined);
+  const p = ball.position.clone().project(camera);
+  return { ...stack.stats(), x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
+}
+
+// A tiny 3D emitter calibrates the optical scatter centre near a screen edge.
+// It is confined to the fixture. Place it with the actual inverse camera lens.
+export function meterLight(u: number, v: number, glare: number) {
+  camera.updateMatrixWorld();
+  const ray = new Vector3(2 * u - 1, 1 - 2 * v, .5).unproject(camera).sub(camera.position).normalize();
+  ball.position.copy(camera.position).addScaledVector(ray, 3);
+  ball.scale.setScalar(.69);
+  ball.material.emissive.setRGB(8, 8, 8);
+  stack.configure({ glare, smoothing: 0, temporal: true });
+  stack.present();
+  return stack.stats();
+}

@@ -13,13 +13,13 @@ export * from './replay'
 export type View = 'broadcast' | 'player' | 'court'
 
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
-export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) {
+export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent, extent: 'stroke' | 'point' = 'stroke') {
   if (hit.kind !== 'paddle') return
   const segment = history.segmentAt(hit.tick / HZ, adjacentPoses)
   if (!segment || segment.first >= segment.last || segment.frame.phase !== 'rally' ||
       segment.frame.tick !== hit.tick) return
   const impact = segment.recorded
-  const plan = planReplay(segment.first, impact, segment.last, hit.speed)
+  const plan = planReplay(segment.first, impact, segment.last, hit.speed, extent)
   const clip = history.pin(plan.start, plan.end)
   const centre = { ...hit.position }
   const finish = replayPose(clip.sample(plan.end)!).ball.position
@@ -53,7 +53,7 @@ export function createPointReplay(history: ReplayBuffer<Snapshot>, events: reado
     if (event.kind === 'paddle' && event.tick < point.tick && (!hit || event.tick > hit.tick)) hit = event
   }
   if (!hit || hit.tick / HZ < rally.first - 1e-8) return
-  const clip = createReplay(history, hit)
+  const clip = createReplay(history, hit, 'point')
   if (clip) return { ...clip, impactTick: hit.tick }
 }
 
@@ -103,6 +103,7 @@ export const createModule = ((ctx: StudioContext) => {
   let winner: Side | undefined
   let head: Object3D | undefined
   const face = new Vector3()
+  let titleChanged = false
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
@@ -123,6 +124,10 @@ export const createModule = ((ctx: StudioContext) => {
   }
 
   function frame(state: Snapshot) {
+    if (titleChanged) {
+      overlay.refresh()
+      titleChanged = false
+    }
     const edit = selected
     selected = undefined
     if (edit && state === edit.state) {
@@ -144,6 +149,7 @@ export const createModule = ((ctx: StudioContext) => {
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
     wide.score = overlay.rect
+    wide.titleBottom = overlay.titleBottom
     wide.subjects = state.players
     lastTick = state.tick
     // A routine point has a 1 s break in the current native match loop.
@@ -153,7 +159,8 @@ export const createModule = ((ctx: StudioContext) => {
     let cue: CameraCue = wide
     if (view === 'player') {
       cue = {
-        shot: 'player', player: state.players[0].position, opponent: state.players[1].position, dt: wide.dt,
+        shot: 'player', player: state.players[0].position, opponent: state.players[1].position,
+        ball: wide.ball, score: wide.score, titleBottom: wide.titleBottom, dt: wide.dt,
       }
     } else if (winner !== undefined && elapsed >= hold) {
       const player = state.players[winner].position
@@ -181,7 +188,9 @@ export const createModule = ((ctx: StudioContext) => {
       if (width > 0 && height > 0) aspect = width / height
     },
     event(event: StudioEvent) {
+      if (event.kind === 'let') titleChanged = true
       if (event.kind === 'point' || event.kind === 'game' || event.kind === 'match') {
+        titleChanged = true
         if (winner === undefined) pointTick = event.tick
         winner = event.side
         // The optional animated rig updates before this module. Without it

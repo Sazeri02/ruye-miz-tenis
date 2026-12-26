@@ -73,8 +73,11 @@ misses lead to depth work. Sustained exchanges lead to switching direction.
 Withhold a suggestion if none of these patterns is present.
 
 After a match event, suggest at most one difficulty step when at least 20 points
-have been recorded and a Wilson interval (z = 2.24) for the full match win share excludes
-50%. The interval is a heuristic for withholding weak suggestions. Match points
+have been recorded and a Wilson interval (z = 2.576) for the pooled point share
+excludes 50%. Include up to two previous completed rematches from this session.
+Require agreement with the latest point margin and official match winner.
+After a suggestion, skip the next completed match. The `difficultySample`
+contains pooled counts and `fullMatch` always contains just the latest match. The interval is a heuristic for withholding weak suggestions. Match points
 can be correlated. Never apply a suggestion automatically or use it to manipulate
 the score. A new `configure` starts a fresh match sample.
 
@@ -87,12 +90,14 @@ It deliberately isolates advice from physics and opponent implementation.
 
 | Near-side point chance | Before, change at finish | Revised, change at finish | Expected |
 | --- | ---: | ---: | --- |
-| 25% | 1,782 | 1,934 | Over 80% lower, none higher |
-| 50% | 212 | 69 | Below 5% either way |
-| 75% | 1,798 | 1,949 | Over 80% higher, none lower |
+| 25% | 1,782 | 1,799 | Over 80% lower, none higher |
+| 50% | 212 | 29 | Below 5% either way |
+| 75% | 1,798 | 1,815 | Over 80% higher, none lower |
 
-Keep the last 32 points for recent rally feedback. Only the full sample informs
-future difficulty, and the match event closes it. Recheck with real match traces
+Keep the last 32 points for recent rally feedback. The match event closes the
+sample. The rematch test also runs 1,024 eight-match sessions at each of two
+point chances. At 50%, 79 sessions got advice. At 65%, all 1,024 sessions got
+advice to move up and none to move down. No consecutive prompts. Recheck with real match traces
 for serve bias, rally length, learning effects and differences between controllers.
 
 ## Placement diagnosis
@@ -280,3 +285,150 @@ All other unscored contacts had Z from 1.351 to 1.355 m, within the end-line
 uncertainty region. `--openings` labels those three as pending. The benchmark
 stops on the first resolved attempt to avoid assigning a later contact review
 to an earlier landing.
+
+## Difficulty in native play
+
+Use the optional fixture after all six native departments are integrated.
+It selects the engine's opponent profile directly before the match. This lets
+us test all nine matchups even when the browser only exposes the default.
+The near player uses a second native opponent with a separate seed. Both
+players act on the same pre-movement snapshot. No trajectory is injected.
+
+```sh
+mkdir -p build/design
+g++ -std=c++17 -O2 -ffp-contract=off -Inative native/{engine,ball,paddle,biomech,ai,match}/src/*.cpp tests/design/series.cpp -o build/design/series
+build/design/series > build/design/events
+node tests/design/series.mjs build/design/events
+```
+
+Read each row as near skill followed by far skill. Eight seeds per matchup
+alternate the starting server. Check latency, aim error and attack targets
+against the native profiles. Verify every point count through the public
+session and disallow changes mid-match. At engine e7eff58 and AI b671ec5
+the initial advisor suggested 10 changes in 48 unequal matchups, all in
+the expected direction. No changes in 24 equal matchups. These are seeded
+automated matches. A low signal rate can reflect similar playing strength,
+particularly the club player winning 310 of 619 points against advanced.
+
+Run the same file with `--rematch` to preserve up to two prior results in
+each pairing. Rematches can rewind the clock. Ignore a completed sample
+when the sequence of point ticks and winners exactly repeats a retained
+match. Matches over 256 points get a standalone review and clear the history
+to bound storage. No match log is serialized with practice progression.
+
+The follow-up integration with engine a7753ba and AI 32eb579 produced
+5,446 points across 72 matches. On those traces the current single-match
+criterion gave zero changes. Rematch pooling gave three suggestions, all
+in the expected direction. Treat this as a conservative prompt for large
+mismatches. Adjacent CPU levels can have similar observed point shares.
+
+## Service effectiveness
+
+After integrating the engine, opponent and controls run
+`node tests/design/service.mjs --matches`. Keyboard and simulated standard
+gamepad commands must agree across 108 combinations. The WASM fixture plays
+16 even seeds for each, then four full match seeds per pattern with a
+stationary near player. Compare short and neutral flat taps, deep and
+neutral backspin taps and alternating short flat and deep backspin taps.
+Use a 60 ms block command 35 ticks after a playable near bounce.
+
+Read `match.servicePatterns` for the most recent 32 points. Each side has
+close and beyond bands. The 68 cm line describes the first receiver bounce.
+A short command can land beyond that line. It is not a prediction of a
+second bounce. Require observed service bounces on both halves and discard
+lets. Count a reply only after a receiver contact and return bounce on the
+server's half. All won counts use the near player's perspective.
+
+Use `match.followUp` for the full match. The two rows track service by
+the near player (serving) and the far player (receiving). Read `returned`
+for playable replies, `thirdBalls` for replies the server played back
+legally and `thirdBallLosses` for losses before that third shot landed.
+
+After the match, first check for unanswered winning deliveries in both
+bands together, then individually. Next check for the losing server
+repeatedly losing before landing the third shot on a playable reply.
+Each pattern requires at least eight wins for the match winner and at
+least 80% of deliveries in the relevant sample. Exclude these wins
+and check whether the remaining lead exceeds 1.96 times the square
+root of the remaining point count with at least 20 points left.
+If evidence elsewhere is insufficient, show `serviceAdvice.cue` for
+unanswered serves or `thirdBallAdvice.cue` for a follow-up weakness
+and break rematch pooling. Keep the official outcome unchanged.
+
+On main a079f7d the CPU contacted every close opening but returned
+none of 416. Hold ArrowDown and tap Space. With this setup and the block
+above, the server won 86/86 service points on seeds 0–3. ArrowUp with
+Q and a Space tap also gave 86/86, as did alternating the two. A neutral
+flat tap produced 78/168. Q without a depth modifier gave 0/89 and the
+stationary block landed zero third balls. These automated probes identify
+specific weaknesses to investigate in the native response and in recovery
+after service. They measure neither human win rates nor physical controller
+latency. The advisor never changes the opponent or difficulty automatically.
+
+For browser verification, add `--menu --short-serve` to the Chromium check.
+If software rendering is too slow, `--compact` uses 640×360 for the wide
+viewport while retaining the 390×844 narrow check.
+
+## Reading the first bounce
+
+Run `node tests/design/receive.mjs` with the integrated native opponent.
+Choose from 405 keyboard commands at nine trigger times, five strokes,
+three lateral aims and three depth settings. Each key is held for 14 ticks
+and released 15–55 ticks after a near bounce. This isolates placement and
+timing with no footwork. The first 16 odd seeds calibrate the command, then
+80 fresh seeds measure the fixed choice for each target.
+
+For switch, one return must redirect a feed from the middle or opposite
+side into a deep corner. Allow 10 cm either side of centre for a middle
+feed. Measure at least 19 cm of lateral change from the near bounce to the
+far bounce toward the requested side. Keep the goal at five with two per
+side and a linked pair. Use `practice.criteria` for the complete instruction.
+A straight reply can hit its target without demonstrating redirection.
+
+The adaptive comparison sees only the requested corner and the side of
+the server's first bounce when choosing a command. The fixture replays
+actual events with the reset clocks offset to concatenate ten receives.
+Each of 301 overlapping windows per hand contains two ten-feed blocks
+drawn from 320 seeds outside calibration. Require at least 15 two-pass
+windows per starting side and none for a fixed short block. These
+overlapping windows measure reachability, not independent player odds.
+
+## Practice after a restart
+
+When the server wins before a reply, keep the target and explain the missing
+feed. After another unanswered close serve, suggest a deeper delivery.
+After a longer one, suggest returning to a neutral serve.
+`practice.canServe` is true only for an incomplete drill when the engine
+is ready for the near player to serve. It is independent of prompt visibility.
+For host integration call `configure` after restarting. Then wait for the
+first frame to learn the server. Do not infer availability from cue text.
+With the app running, use `--practice --short-serve --compact` in the
+browser check. Practice selection uses the API, then the real keyboard
+plays up to two more services through the app.
+
+## Timing evidence
+
+Run `node tests/design/receive.mjs --timing` on the integrated release.
+Keep the stroke fixed and delay the trigger by 0, 2, 4, 6, 8 or 12 ticks
+at 240 Hz. Use the near bounce and blade timestamps for the observed
+`practice.bounceToContactMs`. A missed ball, simultaneous contact or
+missing bounce gives no value. These samples measure contact timing.
+They cannot determine how quickly a person saw the incoming ball.
+
+A second pass compares 311 overlapping ten-feed windows from 320 seeds
+using a regular short block, an eight-tick delay, and the two alternating.
+The benchmark deliberately keeps both constant schedules as controls.
+With main 0b0176b, engine a7753ba, AI 32eb579 and controls 0aa1013, neither
+constant schedule produced a timing cue. In the alternating set, 32 windows
+showed later contact on faults and none showed earlier contact. Many mixed
+blocks lack enough comparable samples. Never force a timing conclusion.
+
+For depth and touch only, `practice.timing` compares target hits with
+faults at the end of a block. Group by incoming lane, spin family and
+service versus rally. Require at least three examples of each outcome
+and a majority of the block's faults in one group. Within that group
+allow at most 25 cm of spread on either table axis, 0.5 m/s of speed
+spread and 0.20 spread in each signed spin ratio. Require non-overlapping
+contact times and at least four ticks between the two medians. The cue
+compares the player's own successful and unsuccessful contacts. It is
+a suggestion to test, not a new strike deadline.

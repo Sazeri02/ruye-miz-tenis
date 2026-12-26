@@ -1,9 +1,12 @@
+import { galleryHead, gallerySkin } from './gallery'
+import { binding, tapeCloth } from './binding'
+import { screwThread } from './screw'
 import { spectatorCloth } from './wardrobe'
 import { bucketSeat } from './seat'
 import { portrait } from './portrait'
 import { netYarn } from './thread'
 import { sportsFloor } from './floor'
-import { roundedLimb, galleryHead, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
+import { roundedLimb, galleryArm, galleryJacket, head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -24,11 +27,13 @@ import {
 export type Point = [number, number, number]
 export type Finish =
   | 'wardrobe'
+  | 'binding'
   | 'seating'
   | 'yarn'
   | 'paint'
   | 'floor'
   | 'display'
+  | 'complexion'
   | 'face'
   | 'apron'
   | 'lacquer'
@@ -40,8 +45,11 @@ export type Finish =
 
 type Shape =
   | 'seat'
+  | 'tape'
+  | 'screw'
   | 'portrait'
   | 'gallery'
+  | 'forearm'
   | 'jacket'
   | 'lap'
   | 'oval'
@@ -58,6 +66,10 @@ function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
     case 'seat':
       return bucketSeat()
+    case 'tape':
+      return binding()
+    case 'screw':
+      return screwThread()
     case 'portrait':
       return portrait()
     case 'gallery':
@@ -72,6 +84,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
     }
     case 'leg':
       return trouserLeg()
+    case 'forearm':
+      return galleryArm()
     case 'jacket':
       return galleryJacket()
     case 'lap':
@@ -102,6 +116,8 @@ function makeGeometry(shape: Shape): BufferGeometry {
 }
 
 function makeSurface(finish: Finish) {
+  if (finish === 'complexion') return gallerySkin()
+  if (finish === 'binding') return tapeCloth()
   if (finish === 'wardrobe') return spectatorCloth()
   if (finish === 'yarn') return netYarn()
   if (finish === 'paint') throw new Error('Register inlaid paint before building panels')

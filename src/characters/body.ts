@@ -1,4 +1,4 @@
-import { Color } from 'three'
+import { Color, MathUtils } from 'three'
 import { fingers, sides, type Joint, type SkinJoint } from './rig'
 import {
   mix,
@@ -40,6 +40,10 @@ export function body(
       : mix('spine', 'chest', y, 1.18, 1.345)
   const dark = new Color(k.shirt).multiplyScalar(0.5)
   const light = new Color(k.shirt).multiplyScalar(1.25)
+  // Share one dye ramp in bind space along the shoulder. Sleeve rows and
+  // yoke rows meet obliquely and do not share vertex or cloth indices.
+  const panel = (y: number) =>
+    dark.clone().lerp(light, Math.max(0, Math.min(1, (y - 1.356) / 0.112)))
   jersey.loft(
     [
       [0.944, 0.184, 0.142, 0, -0.009],
@@ -61,7 +65,7 @@ export function body(
       [1.4, 0.212, 0.112],
       [1.432, 0.22, 0.1],
       [1.459, 0.202, 0.088],
-      [1.476, 0.143, 0.078],
+      [1.476, 0.153, 0.08],
       [1.487, 0.09, 0.078],
       [1.488, 0.087, 0.076],
       [1.49, 0.083, 0.074],
@@ -80,7 +84,16 @@ export function body(
         (i < 12 ? 1 : 0.22)
       p[2] += wrinkle * Math.cos(a)
       p[0] += wrinkle * Math.sin(a)
-      if (i >= 19) p[1] -= Math.max(0, Math.cos(a)) ** 6 * 0.036
+      if (i >= 16) {
+        // Ease the chest down to the neckline before turning under the
+        // binding. Dropping only the collar pushes its trim into the body.
+        const front = Math.max(0, Math.cos(a))
+        const cut = front ** 4 * (1 - 0.47 * side)
+        const drop = i === 16 ? 0.12 : i === 17 ? 0.46 : i === 18 ? 0.84 : 1
+        p[1] -= cut * drop * 0.036
+        if (i === 19 || i === 20) p[2] += cut * (i === 19 ? 0.004 : 0.002)
+        if (i === 23 || i === 24) p[1] += 0.0015 * cut
+      }
       if (i > 10 && i < 18) {
         const sweep = 0.032 * Math.sin(a) + 0.027 * side ** 2
         p[1] -= sweep * (i < 12 ? 0.5 : i > 16 ? 0.6 : 1)
@@ -91,25 +104,10 @@ export function body(
       }
       if (i === 21 || i === 22 || i === 14) return k.trim
       if (i >= 23 || i === 0) return k.ink
-      if (i === 15 || i === 16 || i === 17) return dark
+      if (i >= 15) return panel(p[1])
       if (side > 0.88 && i < 13) return dark
-      return i >= 18 ? light : k.shirt
+      return k.shirt
     },
-  )
-  skin.loft(
-    [
-      [1.412, 0.087, 0.071],
-      [1.46, 0.072, 0.064],
-      [1.5, 0.06, 0.058],
-      [1.543, 0.056, 0.057, 0, 0.006],
-      [1.59, 0.065, 0.064, 0, 0.009],
-      [1.616, 0.063, 0.055, 0, 0.009],
-    ],
-    (y) =>
-      y < 1.52
-        ? mix('chest', 'neck', y, 1.448, 1.52)
-        : mix('neck', 'head', y, 1.528, 1.602),
-    k.tone,
   )
   shorts.loft(
     [
@@ -167,7 +165,6 @@ export function body(
         [1.203, 0.047, 0.057, 0.25, -0.003],
         [1.25, 0.052, 0.06, 0.237, 0],
         [1.302, 0.053, 0.059, 0.224, 0],
-        [1.353, 0.059, 0.062, 0.211, 0],
       ]),
       arm,
       k.tone,
@@ -207,17 +204,25 @@ export function body(
         [1.355, 0.069, 0.082, 0.21],
         [1.405, 0.078, 0.085, 0.193],
         [1.432, 0.073, 0.078, 0.186],
-        [1.456, 0.062, 0.067, 0.177],
-        [1.478, 0.034, 0.045, 0.168],
-        [1.48, 0.002, 0.004, 0.16],
+        [1.453, 0.062, 0.067, 0.177],
+        [1.465, 0.034, 0.045, 0.168],
+        [1.468, 0.002, 0.004, 0.16],
       ]),
-      (y) => mix(upper, 'chest', y, 1.362, 1.494),
+      (y) => {
+        const t = 2 * MathUtils.smoothstep(y, 1.285, 1.49)
+        const helper: SkinJoint = `${side}Deltoid`
+        return t < 1 ? [upper, helper, t] : [helper, 'chest', t - 1]
+      },
       k.shirt,
       (p, a, i) => {
+        // Tip the sleeve cap down across the deltoid. Bury the inner seam
+        // behind the shoulder yoke while preserving the folded outer cuff.
+        if (i >= 9 && i <= 12)
+          p[1] -= s * [0.004, 0.006, 0.009, 0.006][i - 9] * Math.sin(a)
         if (i < 7) p[1] += s * 0.016 * Math.sin(a)
         if (i === 2 || i === 3) return k.trim
         if (i < 6) return k.ink
-        return i > 8 ? dark : undefined
+        return i > 7 ? panel(p[1]) : undefined
       },
     )
     jersey.closeTop()

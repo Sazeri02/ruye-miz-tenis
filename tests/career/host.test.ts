@@ -68,3 +68,130 @@ it('drops partial game scores when a host reset rewinds simulation tick', () => 
   expect(career.state?.wins).toBe(1)
   expect(career.state?.results[0]?.card).toHaveLength(3)
 })
+
+it('carries the HUD labels, stable seed and requested opponent tier through the host reset', () => {
+  const { root, career } = setup()
+  const requested: unknown[] = []
+  const actions = {
+    restart(seed?: number, skill?: string) { requested.push([seed, skill]) },
+    setPaused(paused: boolean) { requested.push(paused) }
+  }
+  const match = launchCareerMatch(root, actions)
+  expect(match.names).toEqual(['Eva', 'Ines Valo'])
+  expect(match.eventTitle).toBe('River Open · Quarterfinal')
+  expect(match.bestOf).toBe(5)
+  expect(requested).toEqual([[match.engineSeed, 'club'], false])
+  expect(career.active).toBe(match)
+  career.leaveMatch()
+  expect(launchCareerMatch(root, actions).engineSeed).toBe(match.engineSeed)
+})
+
+it('does not unpause a cancelled reset', () => {
+  const { root, career } = setup()
+  let unpaused = false
+  expect(() => launchCareerMatch(root, {
+    restart() { career.leaveMatch() }, setPaused() { unpaused = true }
+  })).toThrow('interrupted')
+  expect(unpaused).toBe(false)
+  expect(career.active).toBeNull()
+})
+
+it('scopes presentation to one root and disposes the previous HUD on launch', async () => {
+  const { installCareerMenu, careerHost } = await import('../../src/career')
+  const { ctx, root, career } = setup()
+  const actions = { restart() {}, setPaused() {} }
+  const names: (readonly string[])[] = []
+  let disposed = 0
+  const install = installCareerMenu(ctx, actions, (_ctx, options) => {
+    if (options.names) names.push(options.names)
+    return { dispose() { disposed++ } }
+  })
+  expect(() => installCareerMenu(ctx, actions, () => ({}))).toThrow('already attached')
+  expect(disposed).toBe(0)
+  const match = launchCareerMatch(root, actions)
+  expect(names).toEqual([match.names])
+  expect(disposed).toBe(1)
+  expect(careerHost(root)).toBeDefined()
+  career.leaveMatch()
+  install.dispose!()
+  expect(disposed).toBe(2)
+  expect(careerHost(root)).toBeUndefined()
+})
+
+it('retains the old board if the host rejects or interrupts its reset', async () => {
+  const { attachCareerHost } = await import('../../src/career')
+  for (const failure of ['reject', 'interrupt', 'detach']) {
+    const { root, career } = setup()
+    const previous = career.backup()
+    const seen: string[] = []
+    const actions = {
+      restart() {
+        if (failure === 'reject') throw new Error('reset failed')
+        if (failure === 'interrupt') career.leaveMatch()
+        if (failure === 'detach') detach()
+      },
+      present() { seen.push('present') },
+      setPaused() { seen.push('unpause') }
+    }
+    const detach = attachCareerHost(root, actions)
+    expect(() => launchCareerMatch(root, actions)).toThrow(/interrupted|reset failed/)
+    expect(seen).toEqual([])
+    expect(career.active).toBeNull()
+    expect(career.backup()).toBe(previous)
+  }
+})
+
+it('never resumes the engine if presentation interrupts a queued launch', async () => {
+  const { attachCareerHost } = await import('../../src/career')
+  const { root, career } = setup()
+  const calls: string[] = []
+  const actions = {
+    restart() { calls.push('restart') },
+    present() { calls.push('present'); career.leaveMatch() },
+    setPaused() { calls.push('unpause') }
+  }
+  attachCareerHost(root, actions)
+  expect(() => launchCareerMatch(root, actions)).toThrow('interrupted')
+  expect(calls).toEqual(['restart', 'present'])
+  expect(career.active).toBeNull()
+})
+
+it('preserves the full event and round for menus with a separate round label', async () => {
+  const { installCareerMenu } = await import('../../src/career')
+  const { ctx, root } = setup()
+  const actions = { restart() {}, setPaused() {} }
+  const labels: string[] = []
+  const menu = installCareerMenu(ctx, actions, (_ctx, options) => {
+    if (options.eventTitle && options.round) labels.push(options.eventTitle, options.round)
+    return {}
+  }, { separateRound: true })
+  launchCareerMatch(root, actions)
+  expect(labels).toEqual(['River Open · Quarterfinal', 'Quarterfinal'])
+  menu.dispose!()
+})
+
+it('binds career hand and skill to the same tactical review without enabling guidance', async () => {
+  const design = await import('../../src/design')
+  const { ctx, root } = setup()
+  const review = design.createModule(ctx)
+  review.configure({ guidance: 'off' })
+  const actions = { restart() {}, setPaused() {} }
+  expect(() => launchCareerMatch(root, { ...actions, restart() { throw Error('No reset') } })).toThrow('No reset')
+  expect(review.read().settings).toEqual({ difficulty: 'advanced', guidance: 'off', handedness: 'right' })
+  const match = launchCareerMatch(root, actions)
+  expect(review.read().settings).toEqual({ difficulty: match.skill, guidance: 'off', handedness: 'left' })
+  expect(review.read().opponent.skill).toBe('club')
+  review.dispose()
+})
+
+it('respects an independent practice session when a host starts career play', async () => {
+  const design = await import('../../src/design')
+  const { ctx, root } = setup()
+  const review = design.createModule(ctx)
+  review.configure({ guidance: 'practice', difficulty: 'elite' }, design.drills[0])
+  const before = review.read()
+  expect(before.practice).not.toBeNull()
+  launchCareerMatch(root, { restart() {}, setPaused() {} })
+  expect(review.read()).toEqual(before)
+  review.dispose()
+})

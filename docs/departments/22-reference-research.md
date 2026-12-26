@@ -487,3 +487,152 @@ All seven events per route matched the replay at each actual release tick,
 with zero position delta. Six service tests and 52 Python tests pass.
 Next, compare later engine changes against these command and placement
 diagnostics before recommending a specific contact adjustment.
+
+## Response test 01 · Preserve the decision boundary
+
+Launch sweeps skipped command and movement physics. Added a single-tick
+adapter path and compared against complete native and WASM runs. All 360
+controls matched through first event. A 1-tick error was rejected. Five
+swings began before the last service bounce, including trial 312. The
+delayed observer lacked the completed bounce in 184 cases. Next, vary
+one command component at a time without changing commitment time.
+
+## Response test 02 · Isolate power and spin
+
+Added one-axis command changes with speed, elevation and signed rotation
+after the hit. All 11,520 altered native shots reached the receiver.
+At least one power or spin value gave a buffered landing in 302 control
+or varied trials combined, but none of the 25 low-centre trials. Trial
+312 still had negative top at every spin setting. Next, measure whether
+varying both controls together removes these limitations.
+
+## Response test 03 · Check for interactions
+
+The single-axis scans could miss jointly necessary changes. Tested 83,160
+power/spin combinations. Buffered coverage rose to 323 of 360, including
+all four deep low trials at power zero and spin −1, −0.9 or −0.8. All
+4,851 low short shots met net or own side first. Next, isolate earlier
+timing on those same shots with unchanged original power and spin.
+
+## Response test 04 · Separate commitment and contact time
+
+Replayed each swing 1–12 ticks earlier with a single trigger and the
+same movement instructions. No early variant alone landed cleanly in
+the low group. The earliest shot moved trial 112's bounce 0.354 m closer
+to the net, while trial 312 overshot farther. Next, combine an earlier
+swing with different commands and test how many low short cases remain.
+
+## Response test 05 · Test jointly earlier, stronger and softer strokes
+
+Added two earlier decision times to the 231-command grid. Of 11,550
+replays across 25 low trials, 50 ms advance yielded at least one buffered
+landing in four short trials and none of the deep trials. A 25 ms advance
+helped one short and three deep. Trial 112 remained unsolved. Next, use
+recorded paddle paths to measure face-angle sensitivity independently.
+
+## Response test 06 · Isolate the blade normal
+
+The previous experiments left the pose generator in control of pitch.
+Replayed 1,525 orientations on the recorded centre paths. All 25 zero
+offsets matched the native first event and position. The closest tested
+offsets had median +7° short and −5.5° deep. Every case admitted a
+buffered landing at some tested tilt. Next, exercise replay checks at
+the actual browser release ticks and automate negative controls.
+
+## Response test 07 · Verify actual browser release times
+
+The grid used tick 29 even for a long hold. Added release ticks to the
+native reader and a browser-to-WASM-to-native test. Two new Chromium
+runs gave seven events each with zero position error. All five altered
+inputs per route were rejected. The 116-tick deep release confirmed
+the same −6° sample as the fixed-clock grid. Next, retest the two user
+routes when the candidate engine or opponent changes.
+
+## Response test 08 · Preserve a simultaneous service bounce
+
+On a079f7d with engine d3eb84f the probe rejected trial 198 when the
+decision and service bounce shared tick 279. Accepted one far-side
+table event and kept all other guards. All 360 controls passed for
+main, that engine alone and the engine plus opponent 5e761b6. On main
+all 1,525 orientation variants and both browser routes also reproduced.
+Next, diagnose an ambiguous altered contact in candidate trial 98.
+
+## Response test 09 · Account for missed receptions
+
+The new engine's short serve permits two receiver-side bounces. The
+command probe previously stopped at trial 98 when a modified shot
+missed. Added a distinct double-bounce outcome with empty kinematics.
+Both 5,544-command short-tap sweeps completed. The combined candidate
+had 376 such misses. The integrated baseline and browser regressions
+were unchanged. Next, test command resolution near the best short push.
+
+## Response test 10 · Resolve the narrow push region
+
+Added a 0.025-step command scan and checks for samples outside the
+specified range. Across 6,936 short-tap candidates the best shared
+setting rose from 14 to 15 buffered placements. No cut-input trial
+succeeded. Both candidate keyboard routes reproduced exactly (seven
+and eight events). Current main control placements and the two browser
+replays also passed. Next, test which delayed visual cues distinguish
+the short falling delivery without reading the server's input.
+
+## Analog test 01 · Cover intermediate controls
+
+The digital grid omitted intermediate spin, diagonal aim and short
+holds. Passed 300 new inputs through the actual pad reader and WASM
+on four separate seeds. Main a079f7d landed 61/1,200 and the staged
+616ac6f plus 5e761b6 landed 1,185/1,200. A second candidate run matched
+byte for byte. Next, check how charge time changes actual submission
+and whether the failures persist at realistic release ticks.
+
+## Analog test 02 · Verify controller timing
+
+Added clock-aware submission and a real app route with synthetic browser
+controller readings. The diagonal serve released at 34. All eight
+candidate events agreed with WASM. Across 1,200 retimed cases, no
+outcomes or relative event ticks changed. Coordinates differed by up
+to 1.07 micrometres. Two mapper tests pass. Next, isolate rotational
+sign changes before and after table friction at partial pressure.
+
+## Analog test 03 · Trace reversal at the bounce
+
+Paired spin samples across contact, distinguishing zero and missing
+brackets. All 240 full cuts on 616ac6f plus 5e761b6 reversed to positive
+top on the first bounce. None of the partial −0.55 inputs started
+negative. All 1,200 receiver exits were negative. Three tests passed.
+Next, find the smallest sampled pressure for negative service spin.
+
+## Analog test 04 · Bound the sign transition
+
+The −0.55 and −1 samples left a wide pressure interval. Added 51 steps
+per angle, radius and hold, detecting multiple, absent and incomplete
+crossings. All 60 candidate series transitioned once, with first sampled
+negative pressure 0.72 to 0.76. Four tests pass. Next, check whether
+the strongest candidate results hide failures on new seeds and less
+regular controller samples.
+
+## Analog test 05 · Check generalization on different seeds
+
+The first grid had few holds and just four seeds. Added 1,024 matched
+pairs on 16 different seeds and 64 low-discrepancy input combinations.
+Candidate 616ac6f plus 5e761b6 landed 984 interior and 970 full-stick
+returns. Full-stick failures ranged from 11 to 50 ms hold. Five tests
+passed. Next, validate the distinction between wrong-side bounces,
+overshoots and lateral misses on the paired sample.
+
+## Analog test 06 · Separate floor and net contacts
+
+Observed the exact WASM packets on either side of a descending crossing
+of ball-centre height 0.78 m. All 2,048 traces were unchanged when the
+observer was enabled. Of 38 clean floor misses, 32 were already beyond
+the end line and six crossed within the tick. Twelve analog and service
+tests pass. Next, resolve the six ambiguous lines with native substeps.
+
+## Analog test 07 · Resolve the edge of the table
+
+Added a native substep replay with two-endpoint agreement checks. All
+38 unobstructed floor misses were long by 3.55–161.09 mm at table
+height. Straight interpolation differed by at most 0.065 mm. Altered
+ticks, altered endpoint coordinates and trailing fields were rejected.
+Twelve Node/C++ tests passed. Next, compare later candidate timing and
+detection of short falling deliveries against this validation sample.

@@ -25,6 +25,11 @@ try {
     const medians = new Map()
     for (const view of ['sideline', 'near', 'far', 'approach', 'follow', 'player']) {
       const report = await page.evaluate(view => window.inspectLighting(view), view)
+      if (view === 'sideline') {
+        const contrast = await page.evaluate(() => window.shadowContrast())
+        console.log('ground contrast', contrast)
+        assert(contrast.every(delta => delta >= 5 && delta <= 18))
+      }
       console.log(JSON.stringify({ view, venue, tier, report }))
       if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + (tiers.length > 1 ? tier + '-' : '') + view + '.png' })
       for (const { name, n, y, clipped } of report) {

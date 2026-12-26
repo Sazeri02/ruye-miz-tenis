@@ -8,7 +8,10 @@ export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
   let feedDepthM = 0
+  let feedXM = 0
+  let onServe = false
   let bounceTick = -1
+  let bounceToContactMs: number | null = null
   let earlyCandidate: number | null = null
   let earlyLoss = false
   let reading: ReceiveReading | null = null
@@ -17,8 +20,10 @@ export function createReturnObserver() {
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    const result = { ...outcome, feedDepthM, contact, reading }
+    const result = { ...outcome, feedDepthM, feedXM, contact, reading, bounceToContactMs, onServe }
+    onServe = false
     reading = null
+    bounceToContactMs = null
     incomingTick = null
     contact = null
     return result
@@ -33,9 +38,11 @@ export function createReturnObserver() {
       case 'let':
       case 'serve':
         reading = null
+        bounceToContactMs = null
         incomingTick = null
         contact = null
-        stage = event.kind === 'serve' && event.side === 1 ? 'incoming' : 'waiting'
+        onServe = event.kind === 'serve' && event.side === 1
+        stage = onServe ? 'incoming' : 'waiting'
         return
       case 'table': {
         // Event.side is the actor. The bounce position determines the receiving half.
@@ -55,6 +62,7 @@ export function createReturnObserver() {
           if (stage === 'incoming') {
             stage = 'received'
             feedDepthM = z
+            feedXM = x
             bounceTick = event.tick
             reading = measureReceive(event, state)
           }
@@ -76,6 +84,9 @@ export function createReturnObserver() {
           stage = 'struck'
           // A post-tick snapshot can already include the blade response.
           if (event.tick === bounceTick) reading = null
+          if (Number.isSafeInteger(event.tick) && Number.isSafeInteger(bounceTick) && event.tick > bounceTick) {
+            bounceToContactMs = (event.tick - bounceTick) * 1000 / HZ
+          }
           if (incomingTick !== null && event.tick > incomingTick && Number.isFinite(event.position.y)) {
             contact = {
               exchangeMs: (event.tick - incomingTick) / HZ * 1000,
@@ -89,6 +100,7 @@ export function createReturnObserver() {
         if (stage === 'struck') return finish({ kind: 'fault' } as const)
         if (stage === 'received') return finish({ kind: 'miss' } as const)
         stage = 'waiting'
+        onServe = false
         return
       // A net clip can still land legally. Resolve on bounce or end of rally.
     }
