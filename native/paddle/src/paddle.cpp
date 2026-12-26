@@ -89,18 +89,35 @@ Vec segment(Vec p, Vec a, Vec b) {
     return a+v*std::clamp(dot(p-a,v)/dot(v,v),0.0,1.0);
 }
 Vec closestHandle(Vec q) {
-    const double height = std::clamp(q.y,-.186,-.066);
-    const Vec target{q.x,0,q.z};
-    Vec best = profile[0]*.0155;
+    constexpr double low = -.186, high = -.066, bottom = .018, top = .013;
+    constexpr double slope = (top-bottom)/(high-low);
+    const double y = std::clamp(q.y,low,high);
+    const double radiusAtY = bottom+slope*(y-low);
+    Vec best{0,y,0};
     bool outside = false;
+    const auto consider = [&](Vec test) {
+        if (dot(test-q,test-q)<dot(best-q,best-q)) best = test;
+    };
+    // Each side is a flat trapezoid. Project to its plane and test the
+    // span between both tapered generators. Edge segments cover corners.
     for (int i=0; i<12; ++i) {
-        const Vec a = profile[i]*.0155, b = profile[(i+1)%12]*.0155;
-        const Vec v = b-a;
-        if (dot(target-a,{-v.z,0,v.x})>0) outside = true;
-        const Vec p = segment(target,a,b);
-        if (dot(p-target,p-target)<dot(best-target,best-target)) best = p;
+        const Vec a = profile[i], b = profile[(i+1)%12], v = b-a;
+        const double k = -v.z*a.x+v.x*a.z;
+        const Vec n{-v.z,-slope*k,v.x};
+        if (v.x*q.z-v.z*q.x>radiusAtY*k) outside = true;
+        const Vec p0 = a*bottom+Vec{0,low,0}, p1 = a*top+Vec{0,high,0};
+        const double distance = dot(q-p0,n);
+        const Vec p = q-n*(distance/dot(n,n));
+        if (p.y>=low && p.y<=high) {
+            const double r = bottom+slope*(p.y-low);
+            const double along = dot(p-a*r,v);
+            if (along>=0 && along<=r*dot(v,v)) consider(p);
+        }
+        consider(segment(q,p0,p1));
+        consider(segment(q,p0,p0+v*bottom));
+        consider(segment(q,p1,p1+v*top));
     }
-    return outside ? Vec{best.x,height,best.z} : Vec{q.x,height,q.z};
+    return outside ? best : Vec{q.x,y,q.z};
 }
 
 struct Sample {

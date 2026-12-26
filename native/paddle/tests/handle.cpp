@@ -15,11 +15,13 @@ int main() {
         const auto c = paddle::sweep(ball,{},{},Dt,gear);
         if (!c.hit || c.surface!=paddle::Surface::Handle || c.faceWeight!=0) continue;
         ++hits;
+        // Centered along X, the sphere touches the front generator.
+        const double slope = .73*.005/.12;
         const double face = .73*(.013+(-y-.066)*.005/.12);
-        worst = std::max(worst,std::abs(c.outgoing.position.z-.020-face));
+        worst = std::max(worst,std::abs(c.outgoing.position.z-.020*std::sqrt(1+slope*slope)-face));
         if (paddle::sweep(c.outgoing,{},{},Dt-c.time,gear).hit) ++repeats;
     }
     std::printf("handle: %d/64 hits, %d repeats, max centerline offset %.7g m\n",
                 hits,repeats,worst);
-    return hits!=64 || repeats || worst>.0015;
+    return hits!=64 || repeats || worst>1e-9;
 }

@@ -282,3 +282,11 @@ The blade missed all 64 shots through the center of the visible handle at
 64 crossings with no immediate repeat. Browser serve 133 led to point 630.
 A uniform shaft still deviated up to 1.308 mm from the tapered profile.
 Next, measure contacts against the changing cross-section.
+
+### Grip cycle 2 · Tapered sides
+
+The twelve faces now taper from an 18 mm base radius to 13 mm at the
+neck. Project onto the face planes, edges and caps to find the nearest
+point. The same 64 shots showed at most 7.84e-13 m centerline position
+error in native and Wasm. Browser serve 141 led to point 638. Next, check
+the wider band near the butt.
