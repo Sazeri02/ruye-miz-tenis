@@ -15,21 +15,31 @@ with sync_playwright() as api:
             page.screenshot(path=os.environ['CAPTURE'] + name + '.png')
     def click(label):
         page.get_by_role('button', name=label, exact=True).click()
+    page.wait_for_selector('canvas[data-tick][data-paused=true]')
+    canvas = page.locator('canvas[data-tick]')
+    assert page.locator('.tt-hud').is_hidden()
+    assert int(canvas.get_attribute('data-tick')) == 0
     page.get_by_placeholder('Alex').fill('Morgan')
     click('Start career')
     for i in range(2):
         page.locator('.tt-career button.drill').first.click()
     snap('training')
+    assert int(canvas.get_attribute('data-tick')) == 0
     names = page.locator('.tt-career .rivals h2').all_text_contents()
     print('Expected competitors', names)
     click('Play match')
-    page.wait_for_selector('canvas[data-tick]')
+    page.wait_for_selector('canvas[data-tick][data-paused=false]')
+    page.wait_for_function('Number(document.querySelector("canvas").dataset.tick)>0')
     page.wait_for_selector('.tt-board')
     print('HUD', page.locator('.tt-name').all_text_contents(), page.locator('.tt-event').text_content())
     assert names == page.locator('.tt-name').all_text_contents()
     assert page.locator('.tt-format').text_content() == 'Best of 5'
     assert page.locator('.tt-event bdi').text_content() == 'Quarterfinal'
     snap('playing')
+    page.keyboard.down('Space')
+    page.wait_for_function('document.querySelector(".tt-cue").textContent === "Release"')
+    page.keyboard.up('Space')
+    page.wait_for_function('document.querySelector(".tt-cue").textContent === ""')
     page.keyboard.press('Escape')
     page.get_by_role('heading', name='Match paused').wait_for()
     snap('pause')

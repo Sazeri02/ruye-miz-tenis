@@ -1,3 +1,4 @@
+import type { MatchActions } from './menu'
 import type { Appearance } from './circuit'
 
 interface Fixture {
@@ -14,10 +15,19 @@ interface Career {
 }
 
 /** Observe department 21's mounted career. It owns selection, results and persistence. */
-export function careerFeed(root: HTMLElement, apply: (fixture: Appearance) => void) {
+export function careerFeed(
+  root: HTMLElement, hud: HTMLElement, actions: MatchActions, apply: (fixture: Appearance) => void,
+) {
   const api = import.meta.glob<Career>('../career/index.ts', { eager: true })['../career/index.ts']
   const career = api?.careerFor?.(root)
   if (!career) return
+  const desk = root.querySelector<HTMLDialogElement>('dialog.tt-career')
+  // The desk owns its controls. Suspend the exhibition until the actual fixture is chosen.
+  let waiting = !!desk?.open
+  if (waiting) {
+    hud.hidden = true
+    actions.setPaused?.(true)
+  }
   let id: string | undefined
   function update() {
     const fixture = career?.active
@@ -29,8 +39,20 @@ export function careerFeed(root: HTMLElement, apply: (fixture: Appearance) => vo
       round: fixture.round,
       bestOf: fixture.bestOf,
     })
+    if (waiting) {
+      waiting = false
+      actions.restart?.()
+      actions.setPaused?.(false)
+      hud.hidden = false
+    }
   }
   root.addEventListener('careerchange', update)
   update()
-  return { dispose() { root.removeEventListener('careerchange', update) } }
+  return {
+    get active() { return !!id },
+    dispose() {
+      root.removeEventListener('careerchange', update)
+      if (waiting) actions.setPaused?.(false)
+    },
+  }
 }
