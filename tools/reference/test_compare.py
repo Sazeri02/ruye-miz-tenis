@@ -39,6 +39,28 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(out["alternating_gaps"], 3)
         self.assertEqual(out["gap_ticks_p05_p50_p95"], [101, 110, 119])
 
+    def test_joint_bounds(self):
+        from compare import live_bounds, minimum_slack
+
+        self.assertEqual(minimum_slack(live_bounds(), [200, 363, 464, 579]), 0)
+        # Gaps 145,77,87 fit independently, but the combined span is too short.
+        self.assertAlmostEqual(
+            minimum_slack(live_bounds(), [100, 245, 322, 409]), 96.25
+        )
+        path = self.trace(
+            [
+                (1, 10, 1),
+                (1, 200, 0),
+                (1, 363, 1),
+                (1, 464, 0),
+                (1, 579, 1),
+                (1, 680, 0),
+            ]
+        )
+        out = compare([path])
+        self.assertEqual(out["windows"], 2)
+        self.assertEqual(out["shared_offset_matches"], 1)
+
     def test_bad_order(self):
         for rows in [[(2, 8, 1), (2, 7, 0)], [(2, 8, 1), (5, 10, 0)], []]:
             with self.assertRaises(ValueError):

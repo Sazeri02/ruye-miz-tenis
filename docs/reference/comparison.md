@@ -23,3 +23,16 @@ completed traces. The program groups by match and serve tick. A gap starts
 no earlier than reception, ends on the other side's next contact and excludes
 the serve flight. The three reported percentiles weight each eligible gap
 equally. Avoid duplicate files or overlapping traces.
+
+Each run of four alternating non-service contacts is compared with the live
+stroke windows in [the observations](observations.json). Either side may start.
+For each phase, subtract the simulation event time from its reviewed time
+interval. A common offset exists exactly when all resulting intervals intersect.
+The minimum expansion is half the positive gap between the largest lower bound
+and smallest upper bound. It expands both ends of every interval equally. The
+test holds playback speed fixed and uses rational timing before rounding.
+
+These sequences overlap and are not independent samples. An apparent stroke
+phase may differ from the physical impact even outside its stated bracket.
+A mismatch identifies a case to inspect. One short sample cannot establish
+a target distribution or justify slowing every stroke.

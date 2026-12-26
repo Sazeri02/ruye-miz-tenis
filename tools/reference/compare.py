@@ -3,10 +3,12 @@
 import argparse
 import csv
 import json
+from fractions import Fraction
 from itertools import groupby, pairwise
 from pathlib import Path
 
 import numpy as np
+from scenario import HZ, OBSERVATIONS
 
 
 def read(path):
@@ -29,13 +31,36 @@ def percentiles(seq):
     return np.percentile(seq, [5, 50, 95]).round(4).tolist() if seq else None
 
 
+def live_bounds():
+    data = json.loads(OBSERVATIONS.read_text())
+    live = next(clip for clip in data["review_windows"] if clip["mode"] == "live")
+    source = next(row for row in data["sources"] if row["view"] == live["view"])
+    unit = Fraction(HZ, source["encoded_fps"])
+    return [(e["first"] * unit, e["last"] * unit) for e in live["stroke_windows"]]
+
+
+def minimum_slack(bounds, ticks):
+    """Minimum symmetric expansion of every phase for a single shared clock offset."""
+    offsets = [
+        (lo - tick, hi - tick) for (lo, hi), tick in zip(bounds, ticks, strict=True)
+    ]
+    mismatch = max(lo for lo, _ in offsets) - min(hi for _, hi in offsets)
+    return float(max(0, mismatch) * 500 / HZ)
+
+
 def compare(paths):
     gaps = []
+    bounds = live_bounds()
+    slack = []
     total = 0
     for path in paths:
         for _, events in groupby(read(path), key=lambda r: r["serve_tick"]):
             rally = list(events)
             total += len(rally)
+            for start in range(1, len(rally) - len(bounds) + 1):
+                window = rally[start : start + len(bounds)]
+                if all(a["side"] != b["side"] for a, b in pairwise(window)):
+                    slack.append(minimum_slack(bounds, [r["hit_tick"] for r in window]))
             # Start with reception. Omit the service flight.
             for a, b in pairwise(rally[1:]):
                 if a["side"] != b["side"]:
@@ -43,6 +68,10 @@ def compare(paths):
     return {
         "matches": len(paths),
         "contacts": total,
+        "windows": len(slack),
+        "shared_offset_matches": slack.count(0),
+        "best_expansion_ms": round(min(slack), 4) if slack else None,
+        "expansion_ms_p05_p50_p95": percentiles(slack),
         "alternating_gaps": len(gaps),
         "gap_ticks_p05_p50_p95": percentiles(gaps),
     }

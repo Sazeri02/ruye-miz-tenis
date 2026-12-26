@@ -218,3 +218,11 @@ file, toss and side boundaries with two passing tests. The 24-match sample
 contains 5,252 paddle events and 2,252 eligible gaps. The 5th, 50th and
 95th percentiles are 87, 111 and 121 ticks. Next, check whether whole
 four-stroke sequences align to one common origin within the observed bounds.
+
+## Exchange comparison 03 · One clock across all contacts
+
+Three separately plausible gaps can imply incompatible offsets for shared
+contacts. Added a common-offset intersection check. Three tests pass. Gaps
+145, 77 and 87 ticks require 96.25 ms of phase expansion despite fitting
+individually. None of 274 overlapping simulated windows fit as recorded. The
+best needed 56.25 ms per end. Next, examine lateral and depth excursions.
