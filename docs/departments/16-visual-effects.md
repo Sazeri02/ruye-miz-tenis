@@ -211,3 +211,7 @@ A close-up with two exerted players prepared four meshes even when only one face
 ## Cycle 4 · Cooling
 
 After a 210-second simulation interval the film and droplets looked dry, yet both hidden meshes stayed attached. Calculate an upper bound on the last visible moment from the decaying effort envelope. Release the geometry once that bound passes while preserving effort for later strokes. Chromium now reports zero idle meshes instead of two and zero retained source triangles instead of 498. The five matching captures were byte-identical. Twenty VFX tests and TypeScript passed, including reactivation by a single strike after partial recovery. Next check GPU instance uploads during a held close-up.
+
+## Cycle 5 · Held close-ups
+
+Re-presenting tick 3000 twelve times incremented the matrix version twelve times and issued twelve WebGL bufferSubData calls on the 768-byte bead buffer. Preserve the last growing site's index and radius, restoring a full-size site only if it actually changed. A second twelve-frame run recorded zero version changes and zero matching uploads. The front and oblique renders showed the same reflections. Five inspected captures matched byte for byte. Twenty tests and TypeScript passed, including repeated sampling during partial growth. Next verify this against the fully integrated character, renderer and match build.

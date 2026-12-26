@@ -87,7 +87,7 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
   beads.computeBoundingSphere();
   beads.instanceMatrix.setUsage(DynamicDrawUsage);
   const growing = new Matrix4(), scale = new Vector3();
-  let previousTail = -1;
+  let previousTail = -1, previousRadius = 1;
   const head = skin.skeleton.bones[joint];
   // The high-tier skin already handles the moisture film in its clearcoat.
   // Leave the broad response to that material and add discrete beads only.
@@ -121,11 +121,18 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
     const filled = count * load;
     beads.count = Math.ceil(filled);
     const tail = beads.count - 1;
-    if (previousTail >= 0 && previousTail !== tail) beads.setMatrixAt(previousTail, samples[previousTail]);
     const radius = Math.max(0.001, MathUtils.smoothstep(filled - tail, 0, 0.8));
-    beads.setMatrixAt(tail, growing.copy(samples[tail]).scale(scale.setScalar(radius)));
-    beads.instanceMatrix.needsUpdate = true;
-    previousTail = tail;
+    // A held replay can change the camera and opacity without changing any
+    // head-local transforms. Upload only if a site actually changes size.
+    if (tail !== previousTail || radius !== previousRadius) {
+      const restore = previousTail >= 0 && tail !== previousTail && previousRadius !== 1;
+      if (restore) beads.setMatrixAt(previousTail, samples[previousTail]);
+      const resize = radius !== 1 || (tail === previousTail && previousRadius !== 1);
+      if (resize) beads.setMatrixAt(tail, growing.copy(samples[tail]).scale(scale.setScalar(radius)));
+      if (restore || resize) beads.instanceMatrix.needsUpdate = true;
+      previousTail = tail;
+      previousRadius = radius;
+    }
     beads.visible = true;
   }
   function dispose() {

@@ -134,7 +134,9 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   render(1100);
   expect(radius(6)).toBeGreaterThan(0.0001);
   const growth = radius(6);
-  render(1100);
+  const version = drops.instanceMatrix.version;
+  for (let i = 0; i < 12; i++) render(1100);
+  expect(drops.instanceMatrix.version).toBe(version);
   expect(radius(6)).toBe(growth);
   fx.resize!(390, 844, 1);
   render(1101);
