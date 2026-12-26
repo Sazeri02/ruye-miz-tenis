@@ -125,15 +125,12 @@ function official(p: Parts, head: Joint[], arms: SignalArm[]) {
         depth += length
       }
     }
+    // Two thumb sections share a hinge outside the index finger.
     fingers.push(
-      p.solid(
-        'digit',
-        'fabric',
-        skin,
-        [s * 0.087, 1.104, 0.515],
-        [0.027, 0.031, 0.056],
-        [0.42, s * 0.25, 0],
-      ),
+      p.solid('digit', 'fabric', skin, [s * 0.081, 1.096, 0.516], [0.027, 0.027, overlap * 0.042]),
+    )
+    fingers.push(
+      p.solid('digit', 'fabric', skin, [s * 0.081, 1.096, 0.553], [0.022, 0.022, overlap * 0.032]),
     )
     arms.push({ upper, lower, fingers })
   }

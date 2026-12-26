@@ -391,3 +391,9 @@ Inspected #hands, #knuckles and the compact app. Graphite broadside used 59,803 
 The raised-hand view still had four straight fingers turning at a shared angle. Built three sections per finger in different lengths. Propagate the three hinge transforms along each chain with overlap across the joints. The forearm remains driven by the original shoulder and elbow action.
 
 Inspected #hands, #knuckles and 640×360 entry. The fingers now wrap inside the fist, but the thumb disappears behind them. A new test checks both hands over all 241 ticks of lift and return and requires adjoining centres within 0.01 mm. Typecheck, 36 tests and six comparisons passed. The celebration upload measured 19,008 bytes in seven calls, with zero on pause. Next, bring the thumb across the curled fingers and reframe #hands to include its longer fingertips.
+
+## Point gesture 03 · Thumb opposition
+
+The first curled pose kept a single rigid thumb hidden behind the palm. Split the thumb into two linked sections. The base flexes as the fingers close, then an opposing turn across the index and middle fingers is mirrored on the other hand. Reframed the tabletop view to include every fingertip.
+
+Inspected #hands, #knuckles and the compact game. Extended the joint-centre sweep to both thumbs. Typecheck, 36 tests and six comparisons passed. The applause frame sent 19,136 bytes over seven matrix updates. The resting thumb is close to the console and the heel of the hand looks embedded in the panel. Next, sweep all hand vertices over both scoring gestures and correct the contact clearance.

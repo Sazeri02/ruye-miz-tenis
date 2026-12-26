@@ -253,9 +253,9 @@ describe('tournament venue', () => {
       arena.event!({ kind: 'point', side, tick: 0 } as StudioEvent, state)
       for (let tick = 0; tick <= 240; tick++) {
         arena.frame!({ ...state, tick }, 1 / 240, 0)
-        for (let j = 0; j < 4; j++) {
-          const first = side * 14 + 1 + 3 * j
-          for (let k = first; k < first + 2; k++) {
+        for (let j = 0; j < 5; j++) {
+          const first = side * 15 + 1 + 3 * j
+          for (let k = first; k < first + (j === 4 ? 1 : 2); k++) {
             hands.getMatrixAt(k, m)
             a.set(0, 0, 0.5 / overlap).applyMatrix4(m)
             hands.getMatrixAt(k + 1, m)

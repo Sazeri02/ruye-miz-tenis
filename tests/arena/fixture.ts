@@ -101,8 +101,8 @@ switch (location.hash) {
     break
   }
   case '#hands':
-    camera.position.set(-3.527, 1.294, 0.176)
-    camera.lookAt(-3.686, 1.109, 0.118)
+    camera.position.set(-3.473, 1.329, 0.195)
+    camera.lookAt(-3.664, 1.109, 0.118)
     break
   case '#knuckles':
   case '#game':

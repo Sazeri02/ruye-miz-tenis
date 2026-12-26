@@ -94,7 +94,17 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
           matrix,
           part,
           hinge: new Vector3(0, 0, -0.5 / overlap).applyMatrix4(matrix),
-          flex: i === 0 || i === 13 ? 0 : [1.23, 1.52, 1.05][part]!,
+          opposed: i === 14,
+          flex:
+            i === 0
+              ? 0
+              : i === 13
+                ? 1.32
+                : i === 14
+                  ? side === 0
+                    ? -0.99
+                    : 0.99
+                  : [1.23, 1.52, 1.05][part]!,
         }
       }),
     }
@@ -133,7 +143,9 @@ export function bindSignal(root: Group, arms: SignalArm[]) {
     for (const digit of arm.digits) {
       if (!digit.flex || digit.part === 0) folded.copy(turn)
       if (digit.flex) {
-        curl.makeRotationZ(-digit.flex * close)
+        // Oppose the thumb across the folded index and middle fingers.
+        if (digit.opposed) curl.makeRotationY(digit.flex * ease((w - 0.55) / 0.45))
+        else curl.makeRotationZ(-digit.flex * close)
         pivot.copy(digit.hinge).applyMatrix4(curl)
         curl.setPosition(pivot.subVectors(digit.hinge, pivot))
         folded.multiply(curl)
