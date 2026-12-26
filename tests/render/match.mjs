@@ -21,7 +21,8 @@ try {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
   const fault = Boolean(process.env.REJECT_HISTORY);
-  if (fault) await page.addInitScript(rejectColorOnce);
+  const glare = Boolean(process.env.REJECT_GLARE);
+  if (glare || fault) await page.addInitScript(rejectColorOnce, glare ? 4 : 1);
   await page.goto(server.resolvedUrls.local[0] + '?render=high&renderAO=.55');
   await page.waitForSelector('canvas[data-tick]');
   // Access the same module instance as the running application, including
@@ -38,6 +39,7 @@ try {
   });
   const live = await page.evaluate(() => window.sampleCourt());
   assert.equal(live.presenter, 'render');
+  if (glare) assert.equal(live.fallback, 'no-glare');
   assert.ok(live.calls > 4 && live.triangles > 100);
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'live.png' });
   await page.keyboard.press('Escape');
@@ -57,8 +59,8 @@ try {
   const bytes = frame => {
     if (!frame.hdr) return 0;
     const scene = frame.width * frame.height * 12 * (1 + frame.samples);
-    const glare = Math.ceil(frame.width / 4) * Math.ceil(frame.height / 4) * 16;
-    return scene + glare;
+    const halo = frame.fallback === 'no-glare' ? 0 : Math.ceil(frame.width / 4) * Math.ceil(frame.height / 4) * 16;
+    return scene + halo;
   };
   assert.equal(live.targetBytes, bytes(live));
   if (live.hdr) {
@@ -67,7 +69,7 @@ try {
     // settles. A smaller target may successfully retry accumulation.
     if (fault) assert.ok(settled.rejectedPixels > 0);
     const held = fault && settled.width * settled.height >= settled.rejectedPixels;
-    assert.equal(settled.fallback, held ? 'no-history' : null);
+    assert.equal(settled.fallback, held ? 'no-history' : live.fallback);
     assert.equal(settled.targetBytes - bytes(settled), held ? 0 : 8 * settled.width * settled.height);
     assert.ok(settled.targetBytes <= 128 * 1024 * 1024);
   }

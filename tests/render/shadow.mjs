@@ -21,7 +21,8 @@ try {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
   const fault = Boolean(process.env.REJECT_HISTORY);
-  if (fault) await page.addInitScript(rejectColorOnce);
+  const glare = Boolean(process.env.REJECT_GLARE);
+  if (glare || fault) await page.addInitScript(rejectColorOnce, glare ? 4 : 1);
   await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&headroom&shot=broadside&render=high&renderAO=.55');
   await page.waitForSelector('canvas[data-report]');
   const samples = [];
@@ -30,10 +31,10 @@ try {
       const url = performance.getEntriesByType('resource').find(r => r.name.includes('/tests/render/fixture.ts')).name;
       const { shadowProbe } = await import(url);
       const gl = document.querySelector('canvas').getContext('webgl2');
-      const { targetBytes, accumulated, calls, triangles, automatic, clear, hdr, fallback } = shadowProbe(i);
+      const { targetBytes, accumulated, calls, triangles, automatic, clear, hdr, fallback, samples: msaa } = shadowProbe(i);
       gl.readPixels(5, 5, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
       if (gl.getError()) throw Error('WebGL error after still presentation');
-      return { targetBytes, accumulated, calls, triangles, automatic, clear, hdr, fallback };
+      return { targetBytes, accumulated, calls, triangles, automatic, clear, hdr, fallback, msaa };
     }, i);
     samples.push(result);
     if ([0, 7, 11].includes(i) && process.env.CAPTURE)
@@ -41,6 +42,10 @@ try {
   }
   console.table(samples);
   assert.ok(samples.every(s => s.automatic && s.clear));
+  if (glare) {
+    assert.ok(samples.every(s => s.hdr && s.fallback === 'no-glare'));
+    assert.equal(samples[11].targetBytes, 640 * 360 * 12 * (1 + samples[11].msaa));
+  }
   if (fault) {
     assert.ok(samples.every(s => s.hdr && !s.accumulated));
     assert.equal(samples[0].fallback, 'no-history');

@@ -187,6 +187,7 @@ export class Optics {
   // A cached halo depends on radiance and exposure. Its presentation strength
   // is applied later, so changing only that value needs no blur pass.
   private haloExposure?: number;
+  glareRejected = false;
   private shortSide = 0;
   private shadowMode?: number;
   private environment?: number;
@@ -356,28 +357,22 @@ export class Optics {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
-      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0, true) <= budget;
+      const fits = stillId !== undefined && targetBytes(width, height, this.samples, glare > 0 && !this.glareRejected, true) <= budget;
       const source = this.capture(renderer, scene, camera, stillId, fits, occlusion);
-      if (glare > 0 && this.haloExposure !== renderer.toneMappingExposure) {
-        const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
-        this.a.setSize(w, h);
-        this.b.setSize(w, h);
-        this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
-        this.draw(renderer, this.down, source, this.a);
-        if (this.shortSide !== Math.min(width, height)) {
-          this.shortSide = Math.min(width, height);
-          const { centre, taps } = scatterKernel(this.shortSide);
-          this.blur.uniforms.centre = { value: centre };
-          this.blur.uniforms.taps = { value: taps };
+      if (glare > 0 && !this.glareRejected && this.haloExposure !== renderer.toneMappingExposure) {
+        try {
+          this.scatter(renderer, source);
+        } catch (error) {
+          if (!(error instanceof IncompleteTarget)) throw error;
+          // The scene is already resolved. Keep the same camera sample,
+          // contact shadows and AA even if a quarter-size buffer failed.
+          renderer.setRenderTarget(null);
+          this.releaseGlare();
+          this.glareRejected = true;
         }
-        this.blur.uniforms.stepUV!.value.set(1 / w, 0);
-        this.draw(renderer, this.blur, this.a, this.b);
-        this.blur.uniforms.stepUV!.value.set(0, 1 / h);
-        this.draw(renderer, this.blur, this.b, this.a);
-        this.haloExposure = renderer.toneMappingExposure;
       }
-      this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
-      this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.halo!.value = glare > 0 && !this.glareRejected ? this.a.texture : null;
+      this.display.uniforms.amount!.value = this.glareRejected ? 0 : glare;
       this.contacts(this.display, camera, this.accumulated ? 0 : occlusion);
       this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
@@ -386,6 +381,26 @@ export class Optics {
     } finally {
       renderer.setRenderTarget(null);
     }
+  }
+
+  private scatter(renderer: WebGLRenderer, source: WebGLRenderTarget) {
+    const { width, height } = source;
+    const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
+    this.a.setSize(w, h);
+    this.b.setSize(w, h);
+    this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
+    this.draw(renderer, this.down, source, this.a);
+    if (this.shortSide !== Math.min(width, height)) {
+      this.shortSide = Math.min(width, height);
+      const { centre, taps } = scatterKernel(this.shortSide);
+      this.blur.uniforms.centre = { value: centre };
+      this.blur.uniforms.taps = { value: taps };
+    }
+    this.blur.uniforms.stepUV!.value.set(1 / w, 0);
+    this.draw(renderer, this.blur, this.a, this.b);
+    this.blur.uniforms.stepUV!.value.set(0, 1 / h);
+    this.draw(renderer, this.blur, this.b, this.a);
+    this.haloExposure = renderer.toneMappingExposure;
   }
 
   private draw(renderer: WebGLRenderer, shader: ShaderMaterial, source: WebGLRenderTarget, target: WebGLRenderTarget | null) {
