@@ -87,8 +87,32 @@ export class Footwork {
   depth = 0
   load = 0
   #next = 1
+  #split = -Infinity
+  #plantedUntil = -Infinity
+  splitLift = 0
+  splitLoad = 0
+
+  // The v1 packet contains the root on the court, not the native lift.
+  // Mirror locomotion.cpp's split window after an opponent paddle event.
+  split(tick: number) {
+    if (
+      tick < this.#plantedUntil ||
+      tick - this.#split <= 36 ||
+      this.left.swing ||
+      this.right.swing ||
+      Math.hypot(this.#vx, this.#vz) >= 1.2
+    )
+      return
+    this.#split = tick
+  }
+
+  plant(tick: number, duration: number) {
+    this.#plantedUntil = tick + duration
+    if (tick - this.#split <= 10) this.#split = -Infinity
+  }
   reset() {
-    this.#time = -Infinity
+    this.#time = this.#split = this.#plantedUntil = -Infinity
+    this.splitLift = this.splitLoad = 0
   }
 
   update(root: Vec3, dir: number, tick: number) {
@@ -150,6 +174,12 @@ export class Footwork {
     const l = left.sample(root, dir, t, this.#vx, this.#vz, dt)
     const r = right.sample(root, dir, t, this.#vx, this.#vz, dt)
     const speed = Math.hypot(this.#vx, this.#vz)
+    const age = tick - this.#split
+    const flight = Math.max(0, Math.min(16, age - 10)) / HZ
+    this.splitLift = 0.5 * 9.81 * flight * (16 / HZ - flight)
+    const compress = Math.max(0, Math.min(1, age / 10, (36 - age) / 10))
+    this.splitLoad = 0.023 * compress * (2 - compress)
+    if (age > 10 && age < 26) return
     const threshold = speed > 0.15 ? 0.048 : 0.078
     const release = Math.max(0.145, 0.2 - speed * 0.013)
     let foot: Foot | undefined
@@ -166,6 +196,7 @@ export class Footwork {
       if (Math.max(lTurn, rTurn) > 0.055) foot = lTurn > rTurn ? left : right
     }
     if (foot) {
+      if (age <= 10) this.#split = -Infinity
       const instantaneous = dt > 0 ? Math.hypot(dx, dz) / dt : 0
       foot.step(root, dir, t, this.#vx, this.#vz, Math.max(speed, instantaneous))
       this.#next = -foot.sign

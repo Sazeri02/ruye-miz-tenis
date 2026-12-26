@@ -178,6 +178,7 @@ export class PlayerRig {
   }
 
   endPoint(tick: number) {
+    this.feet.plant(tick, 0)
     this.#restUntil = tick + 0.73 * HZ
   }
 
@@ -219,6 +220,7 @@ export class PlayerRig {
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
       0.055 + 0.025 * depth,
     )
+    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
     this.hips.quaternion.setFromAxisAngle(yAxis, 0.38 * action.yaw)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
@@ -344,6 +346,7 @@ export class PlayerRig {
     for (let sign = -1; sign <= 1; sign += 2) {
       const foot = sign < 0 ? this.feet.left : this.feet.right
       target.copy(foot.local)
+      target.y += this.feet.splitLift
       const sole = this.#rotation
         .setFromAxisAngle(yAxis, foot.yaw)
         .multiply(this.#tilt.setFromAxisAngle(xAxis, foot.pitch))

@@ -104,3 +104,24 @@ it('keeps the estimated landing fixed on repeated presentation of the same tick'
     }
   }
 })
+
+it.each([0, 1] as const)('mirrors the 16-tick receiver flight on side %i only', (side) => {
+  const { animation, state, frame } = fixture()
+  frame(0)
+  state.tick = 10
+  animation.event!(
+    { tick: 10, kind: 'paddle', side: side ? 0 : 1, position: state.ball.position, speed: 7 },
+    state,
+  )
+  const ankle = new Vector3()
+  for (let i = 10; i <= 60; i++) {
+    frame(i)
+    const dt = Math.max(0, Math.min(16, i - 20)) / HZ
+    for (const rig of animation.rigs) {
+      const lift = rig.side === side ? 0.5 * 9.81 * dt * (16 / HZ - dt) : 0
+      for (const leg of [rig.leftLeg, rig.rightLeg])
+        expect(leg.end.getWorldPosition(ankle).y).toBeCloseTo(0.083 + lift, 6)
+      expect(rig.gripError).toBeLessThan(1e-6)
+    }
+  }
+})

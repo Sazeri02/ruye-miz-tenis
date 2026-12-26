@@ -226,6 +226,10 @@ function draw() {
   const a = view.value === 'side' ? Math.PI / 2 : view.value === 'rear' ? Math.PI - 0.32 : 0.23
   camera.position.set(p.position.x + Math.sin(a) * 2.9, 1.26, p.position.z - Math.cos(a) * 2.9)
   camera.lookAt(p.position.x, 0.83, p.position.z)
+  if (query.has('feet')) {
+    camera.position.set(p.position.x + Math.sin(a) * 1.22, 0.18, p.position.z - Math.cos(a) * 1.22)
+    camera.lookAt(p.position.x, 0.31, p.position.z)
+  }
   output.value = f + ' · ' + rig.motion.stage + ' · ' + (rig.gripError * 1000).toFixed(1) + ' mm'
   renderer.render(scene, camera)
 }
