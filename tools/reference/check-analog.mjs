@@ -1,0 +1,26 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { inputs, mapper, pad } from './analog.mjs'
+
+test('synthetic pad is constrained to one stick and one active trigger', () => {
+  for (const v of [[1, 1, 0], [0, 0, 1.1], [NaN, .2, 0]]) assert.throws(() => pad(...v, false))
+  const raw = pad(0, 1, -.6, true)
+  assert.equal(raw.buttons[5].pressed, true)
+  assert.equal(raw.buttons[6].value, .6)
+  assert.equal(raw.buttons[7].value, 0)
+})
+
+test('the standard mapper shapes the grid and rejects repeated held shots', async () => {
+  const map = await mapper()
+  const rows = Array.from(inputs(), map)
+  assert.equal(rows.length, 300)
+  assert.equal(new Set(rows.map(x => JSON.stringify(x))).size, rows.length)
+  const raw = {x: Math.SQRT1_2, y: Math.SQRT1_2, trim: -.55, hold: 20}
+  const release = map(raw)
+  assert.ok(Math.abs(release.spin + .5/.95) < 1e-12)
+  assert.ok(Math.abs(release.aimX - .88) < 1e-12)
+  assert.ok(Math.abs(release.aimZ - .88) < 1e-12)
+  assert.ok(Math.abs(release.power - .76 * .32 * .78) < 1e-12)
+  assert.ok(map({...raw, hold: 140}).power > release.power)
+  assert.throws(() => map({...raw, hold: 0}))
+})

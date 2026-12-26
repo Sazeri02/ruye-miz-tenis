@@ -584,3 +584,12 @@ on four separate seeds. Main a079f7d landed 61/1,200 and the staged
 616ac6f plus 5e761b6 landed 1,185/1,200. A second candidate run matched
 byte for byte. Next, check how charge time changes actual submission
 and whether the failures persist at realistic release ticks.
+
+## Analog test 02 · Verify controller timing
+
+Added clock-aware submission and a real app route with synthetic browser
+controller readings. The diagonal serve released at 34. All eight
+candidate events agreed with WASM. Across 1,200 retimed cases, no
+outcomes or relative event ticks changed. Coordinates differed by up
+to 1.07 micrometres. Two mapper tests pass. Next, isolate rotational
+sign changes before and after table friction at partial pressure.

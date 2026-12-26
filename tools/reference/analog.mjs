@@ -59,14 +59,17 @@ export function* inputs() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const timed = process.argv[2] === '--timed'
+  if (process.argv.length > (timed ? 3 : 2)) throw Error('Use --timed or no flags')
   const map = await mapper()
   const { default: init } = await import(pathToFileURL(resolve('dist/wasm/studio.mjs')).href)
   const wasm = await init()
   for (const raw of inputs()) {
     const command = map(raw)
     for (const seed of [16, 18, 20, 22]) {
-      const point = run(wasm, seed, command)
-      console.log(JSON.stringify({raw, ...point}))
+      const at = timed ? Math.floor((120 + raw.hold) * 240 / 1000) + 1 : 29
+      const point = run(wasm, seed, command, at)
+      console.log(JSON.stringify({raw, at, ...point}))
     }
   }
 }
