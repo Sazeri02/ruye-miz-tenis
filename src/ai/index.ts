@@ -3,6 +3,7 @@ import type { InputCommand, Phase, Side, Snapshot, StudioContext, StudioModule }
 export type Skill = 'club' | 'advanced' | 'elite'
 export interface OpponentWasm {
   _tt_ai_reset(seed: number, skill: number, side: Side): void
+  _tt_ai_change_ends(): void
   _tt_ai_step(tick: number, phase: number, server: Side, a: number, b: number,
     bx: number, by: number, bz: number, x0: number, z0: number, x1: number, z1: number): number
   _tt_ai_axis(axis: number): number
@@ -13,6 +14,7 @@ const skillId: Record<Skill, number> = { club: 0, advanced: 1, elite: 2 }
 
 export interface OpponentModule extends StudioModule {
   bind(wasm: OpponentWasm, seed: number, skill?: Skill, side?: Side): void
+  changeEnds(): void
   command(state: Snapshot): InputCommand
 }
 
@@ -24,6 +26,10 @@ export function createModule(_ctx: StudioContext): OpponentModule {
     bind(wasm, seed, skill = 'advanced', side = 1) {
       wasm._tt_ai_reset(seed, skillId[skill], side)
       api = wasm
+    },
+    changeEnds() {
+      if (!api) throw new Error('Bind the studio WASM instance before changing ends')
+      api._tt_ai_change_ends()
     },
     command(state) {
       if (!api) throw new Error('Bind the studio WASM instance before requesting opponent input')

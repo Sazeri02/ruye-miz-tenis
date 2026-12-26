@@ -36,6 +36,18 @@ for (let i = 0; i < 170; i++, state.tick++) {
   state.players[1].position.x += command.moveX / 80
 }
 assert.equal(swings, 1)
+cpu.changeEnds()
+state.server = 0
+state.phase = 'ready'
+let services = 0
+for (let tick = 0; tick < 240; tick++, state.tick++) {
+  const c = cpu.command(state)
+  if (c.serve) {
+    assert.ok(c.aimZ < 0)
+    services++
+  }
+}
+assert.equal(services, 1)
 cpu.dispose()
 assert.throws(() => cpu.command(state))
 console.log('Studio WASM + TS command path passed for serve and rally')

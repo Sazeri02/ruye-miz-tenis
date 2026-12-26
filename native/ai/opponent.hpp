@@ -27,6 +27,8 @@ public:
         reset(seed, skill, side);
     }
     void reset(std::uint32_t seed, Skill skill = Skill::advanced, int side = 1);
+    // Call once on a rules change of ends, between points.
+    void changeEnds();
     InputCommand step(const Snapshot& state);
     Stroke stroke() const { return shot; }
     float placementBias() const { return learnedX; }

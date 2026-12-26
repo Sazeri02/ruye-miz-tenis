@@ -23,6 +23,14 @@ void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     clearPoint();
 }
 
+void Opponent::changeEnds() {
+    side = 1 - side;
+    learnedX = -learnedX;
+    if (lastZone) lastZone = lastZone % 2 ? lastZone + 1 : lastZone - 1;
+    active = false;
+    clearPoint();
+}
+
 void Opponent::clearPoint() {
     samples = readyTicks = recovery = 0;
     flight = {};

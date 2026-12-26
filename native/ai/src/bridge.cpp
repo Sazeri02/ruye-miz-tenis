@@ -15,6 +15,11 @@ EMSCRIPTEN_KEEPALIVE void tt_ai_reset(unsigned seed, int skill, int side) {
     command = {};
 }
 
+EMSCRIPTEN_KEEPALIVE void tt_ai_change_ends() {
+    cpu.changeEnds();
+    command = {};
+}
+
 EMSCRIPTEN_KEEPALIVE int tt_ai_step(unsigned tick, int phase, int server, int a, int b,
     double bx, double by, double bz, double x0, double z0, double x1, double z1) {
     tt::Snapshot state{};

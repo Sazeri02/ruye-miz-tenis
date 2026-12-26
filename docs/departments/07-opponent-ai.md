@@ -75,3 +75,41 @@ The same test now covers 52 start times, 900 serves into space, 664 short
 choices and 116 consecutive repetitions. Exactly one trigger per phase.
 Run `tests/ai/service.cpp` like the rallies fixture. Release and real WASM
 adapter smoke passed. Next evaluate repeatable games with delayed strokes.
+
+### Cycle 5 · Change of ends and scoring
+
+A game test found that leaving difficulty on a physical court end caused the
+initial elite player to lose 20/20 games when ends changed at five. On a rules
+change of ends, call `changeEnds()` on each CPU, then swap the player-to-side
+mapping. This mirrors learned placement and service lanes, discards pending
+observations and retains the skill and random stream with each player.
+
+The optional `tests/ai/games.cpp` fixture combines ball eaf9ae3, biomechanics
+9ba2b8a and match f63d457. It synthesizes the serve through its first bounce
+and outgoing racket velocity, accepts reachable contacts 19 ticks after
+input within 100 mm of a nominal contact depth, and processes physical ball
+and rules events thereafter. A 145 mm gate produced excessively long rallies
+including a timeout with equal opponents, so a narrower gate was used for
+both sides of the comparison. This is a command and scoring regression,
+not a simulation of blade collisions or a competitive balance estimate.
+
+The elite player now wins 20/20 in each starting position. Two advanced
+players split their series 13–7. Over the 60 games, 815 points produced
+4,759 swing attempts and 3,944 timed reaches. No wrong-player or duplicate
+attempts were seen. All 60 deterministic reruns agreed on point and swing
+counts, reaches, winners, longest rally and ticks.
+
+`bash tests/ai/run.sh` runs the standalone tests. Set `WASM=1` to compare
+native and Emscripten output, build the release and exercise the TS adapter.
+Set `INTEGRATION=1` after the three peer departments land or point `DEPS` at
+a separate native directory containing their modules. No peer source is
+committed here. Next measure the actual engine’s stroke/ball interaction
+when the ready and swing actions are connected.
+
+A separate scratch release combined the same peers with architecture ac62bfc,
+engine c7a117e and paddle eb23042. Chromium's entry test passed at 960×540
+and 390×844 with ticks 163 and 389. Feature mask 15 included the CPU.
+In the production bridge, the far root moved from −1.920 m to −1.948 m in
+240 ticks. Phase remained ready, as this engine revision lacks serve execution.
+All six native and WASM fixture summaries matched and the TS smoke verified
+a serve from each end and one rally swing.
