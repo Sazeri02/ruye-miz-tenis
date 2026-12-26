@@ -94,3 +94,19 @@ it('clears spring return on reversal, expiry, disconnect or strict input', () =>
     else expect(strike?.aim.x).toBe(mode === 'reverse' ? 0.88 : 0);
   }
 });
+
+it('keeps spin until the shared release, rejects resting trigger noise and clears next serve', () => {
+  const p = new PlayerInput();
+  const pad = gamepadReader(p);
+  pad.poll([sample([])], 0);
+  const noisy = sample([]);
+  noisy.buttons[7].value = 0.03;
+  pad.poll([noisy], 1);
+  expect(p.sample(1).trim).toBe(0);
+  pad.poll([sample([5, 6])], 10);
+  pad.poll([sample([])], 111);
+  expect(p.sample(111).strike?.trim).toBe(-1);
+  pad.poll([sample([5])], 115);
+  pad.poll([sample([])], 118);
+  expect(p.sample(118).strike?.trim).toBe(0);
+});

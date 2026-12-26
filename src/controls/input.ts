@@ -13,6 +13,7 @@ export interface Tuning {
   /** Retain a released direction for one stroke, never for movement. */
   aimHoldMs: number;
   deadZone: number;
+  triggerDeadZone: number;
   response: number;
   /** Maximum age of a strike while waiting for the next simulation step. */
   bufferMs: number;
@@ -24,7 +25,7 @@ export interface Tuning {
 }
 
 export const defaults: Readonly<Tuning> = Object.freeze({
-  margin: 0.12, depthPower: 0.25, aimHoldMs: 32, deadZone: 0.14, response: 1.35,
+  margin: 0.12, depthPower: 0.25, aimHoldMs: 32, deadZone: 0.14, triggerDeadZone: 0.05, response: 1.35,
   bufferMs: 75, serveBufferMs: 250, chargeMs: 360, trigger: 'release', tapPower: 0.6,
 });
 
@@ -37,6 +38,7 @@ export function settings(options: Partial<Tuning> = {}): Tuning {
     margin: clamp(t.margin, 0, 0.5),
     aimHoldMs: clamp(t.aimHoldMs, 0, 1500),
     depthPower: clamp(t.depthPower, 0, 0.5),
+    triggerDeadZone: clamp(t.triggerDeadZone, 0, 0.5),
     deadZone: clamp(t.deadZone, 0, 0.6),
     response: clamp(t.response, 0.5, 3),
     bufferMs: clamp(t.bufferMs, 0, 150),
@@ -119,6 +121,7 @@ export class PlayerInput {
     return Number.isFinite(time) && time >= this.resumedAt;
   }
   private pending: (Strike & { expires: number }) | null = null;
+  private releasedTrim: { source: Source; time: number; trim: number } | null = null;
   private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
   private axes: (Target & { move: Stick }) | null = null;
 
@@ -152,6 +155,12 @@ export class PlayerInput {
       this.axes = null;
     }
     if (device.trim !== trim) {
+      if (source === 'gamepad' && observed !== undefined) {
+        if (trim) this.releasedTrim = null;
+        else if (device.trim && this.active?.source === source) {
+          this.releasedTrim = { source, time: observed, trim: device.trim };
+        }
+      }
       device.trim = clamp(trim);
       this.axes = null;
     }
@@ -169,9 +178,11 @@ export class PlayerInput {
         this.active = null;
         this.pending = null;
         this.releasedAim = null;
+        this.releasedTrim = null;
         return;
       }
       if (directions.includes(action)) this.releasedAim = null;
+      if (action === 'topspin' || action === 'backspin') this.releasedTrim = null;
       if (!isShot(action) || !this.allowed(action)) return;
       const stroke = { source, id, shot: action, start: time };
       if (this.tuning.trigger === 'press') this.commit(stroke, time, received);
@@ -182,6 +193,10 @@ export class PlayerInput {
           (!this.releasedAim || this.releasedAim.source !== source ||
             time - this.releasedAim.time > this.tuning.aimHoldMs)) {
         this.releasedAim = { source, time, aim: this.controls().aim };
+      }
+      if (this.active?.source === source && keys.has(id) &&
+          (action === 'topspin' || action === 'backspin')) {
+        this.releasedTrim = { source, time, trim: this.controls().trim };
       }
       keys.delete(id);
       this.axes = null;
@@ -198,6 +213,7 @@ export class PlayerInput {
     if (source) this.devices[source] = channel();
     else this.devices = { keyboard: channel(), gamepad: channel(), touch: channel() };
     if (!source || this.releasedAim?.source === source) this.releasedAim = null;
+    if (!source || this.releasedTrim?.source === source) this.releasedTrim = null;
     if (!source || this.active?.source === source) this.active = null;
     if (!source || this.pending?.source === source) this.pending = null;
   }
@@ -244,6 +260,11 @@ export class PlayerInput {
     const recent = this.releasedAim;
     const aim = recent && recent.source === stroke.source && time >= recent.time &&
       time - recent.time <= this.tuning.aimHoldMs ? recent.aim : live.aim;
+    const prior = this.releasedTrim;
+    const trim = prior && !live.trim && prior.source === stroke.source &&
+      this.tuning.aimHoldMs > 0 && time >= prior.time && time - prior.time <= this.tuning.aimHoldMs
+      ? prior.trim : live.trim;
+    this.releasedTrim = null;
     this.releasedAim = null;
     if (this.pending) {
       if (time < this.pending.time) {
@@ -258,7 +279,7 @@ export class PlayerInput {
     const { bufferMs, serveBufferMs } = this.tuning;
     const queued = serveBufferMs ? clamp(received - time, 0, 600) : 0;
     const ttl = stroke.shot === 'serve' ? serveBufferMs + queued : bufferMs;
-    this.pending = { expires: time + ttl, shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim: live.trim,
+    this.pending = { expires: time + ttl, shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim,
       time, power: this.charge(stroke, time, aim.y) };
   }
 

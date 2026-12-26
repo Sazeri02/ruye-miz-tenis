@@ -83,7 +83,11 @@ export function gamepadReader(input: PlayerInput, layout: Bindings = gamepadLayo
   const eligible = (pad: Pad | null): pad is Pad => !!pad?.connected &&
     (pad.mapping === 'standard' || layout !== gamepadLayout) && (index === undefined || pad.index === index);
   const identity = (pad: Pad) => pad.index + ':' + pad.id;
-  const trigger = (pad: Pad, i: number) => Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+  const trigger = (pad: Pad, i: number) => {
+    const raw = Object.hasOwn(layout, i) ? 0 : pad.buttons[i]?.value ?? 0;
+    const dead = input.tuning.triggerDeadZone;
+    return raw > dead ? (raw - dead) / (1 - dead) : 0;
+  };
   function cancel() {
     if (current !== undefined) input.cancel('gamepad');
     current = undefined;

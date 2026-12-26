@@ -181,3 +181,14 @@ it.each(['press', 'release'] as const)('never lets an illegal edge erase a legal
   expect(p.sample(21).strike?.shot).toBe('serve');
   expect(p.sample(22).strike).toBeNull();
 });
+
+it('applies a spin modifier lifted during preparation only within the enabled grace', () => {
+  for (const [hold, gap, expected] of [[32, 5, -1], [0, 0, 0], [32, 40, 0]]) {
+    const p = new PlayerInput({ aimHoldMs: hold });
+    p.button('keyboard', 'Space', 'serve', true, 0);
+    p.button('keyboard', 'Q', 'backspin', true, 10);
+    p.button('keyboard', 'Q', 'backspin', false, 50);
+    p.button('keyboard', 'Space', 'serve', false, 50 + gap);
+    expect(p.sample(50 + gap).strike?.trim).toBe(expected);
+  }
+});

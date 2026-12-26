@@ -99,4 +99,21 @@ with sync_playwright() as pw:
     assert serves[0]["phase"] == 1
     assert not errors, errors
     print("Moved to", moved, "metres. Menu inputs neutral. One serve entered rally.", serves)
+    if getenv("CONTROLS_PAD"):
+        p.reload()
+        p.wait_for_function("window.calls?.length > 8")
+        p.evaluate("""() => {
+          pad.axes = [0, 0, -1, -1]
+          pad.buttons[5] = {pressed: true, value: 1}
+          pad.buttons[6] = {pressed: true, value: 1}
+        }""")
+        advance()
+        p.evaluate("pad.axes=[0,0,0,0]; pad.buttons=[]")
+        advance()
+        pad_serves = p.evaluate("calls.filter(c => c.args[7])")
+        assert len(pad_serves) == 1 and pad_serves[0]["phase"] == 1
+        shot = pad_serves[0]["args"]
+        assert shot[2:4] == [-0.88, -0.88] and shot[5] == -1
+        print("Simultaneous stick, trigger and service release passed.", shot)
+        assert not errors, errors
     browser.close()

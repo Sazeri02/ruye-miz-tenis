@@ -17,6 +17,7 @@ Hold to prepare, release to commit. A full backswing takes 360 ms. Charge is cap
 Optional second argument accepts a full replacement key or button map, gamepad index, left-handed touch layout, touch visibility and tuning. For example `createModule(ctx, { tuning: { trigger: 'press', tapPower: 0.62, margin: 0 } })` removes the hold requirement and allows full reach. The default margin reduces maximum aim by 12%. Analog dead zone, response exponent, charge duration and both buffers are configurable.
 Forward aim increases effort by up to 25% of the remaining charge range. Short aim reduces it by up to 25% of current charge. Set `tuning.depthPower` to zero for independent depth and power. The normalized aimZ command is always preserved.
 Placement is retained for 32 ms after key, d-pad or aim-stick release to tolerate fingers lifting a few milliseconds apart. Set `tuning.aimHoldMs` to 0 for strict placement or up to 1500 for one-handed sequential aiming. A new direction replaces the prior aim. A completed stroke, cancellation, blur or disconnect clears it.
+During a backswing, spin released just before the shot uses the same grace period. Analog triggers use a 5% dead zone by default. Set `tuning.triggerDeadZone` to adjust it.
 
 ## Verification
 
@@ -119,3 +120,7 @@ At 141755a an accidental Drive during a held service erased charge and yielded n
 At d9811f3, a simulated gamepad prepared (-0.88, -0.88) placement in the full game but released at (0, 0) when the right stick and RB returned to neutral in one reading. Apply the existing one-shot aimHoldMs grace to the aim stick. The identical Chromium path now delivered (-0.88, -0.88) to Wasm at tick 113 and entered rally. Live movement does not latch. Reversal, expiry, strict mode, disconnect, 41 controls tests and both builds passed.
 
 Engine e7eff58 now consumes aimZ directly. With architecture 358745b, the 45 serve pairs retained correct ordering, median separation 0.3915 m with input trim. In a seed-0 CPU return sweep using the same 405 attempts per stroke, default trim yielded 74 Drive, 86 Push, 88 Block, 76 Loop and 75 Smash far-side landings. Disabling trim gave 75, 85, 86, 76 and 74. No automatic contact was added. Next verify simultaneous trigger spin release and analog noise.
+
+### Iteration 22 · Service reliability, cycle 7
+
+At 959a202 a simultaneous LT and RB release cancelled the requested -1 spin at the step boundary. A 3% resting trigger also produced unintended trim. Rescale each analog trigger above a configurable 5% dead zone and remember a released modifier briefly while a stroke is held. On the integrated game, `CONTROLS_PAD=1 CONTROLS_PORT=4299 python tests/controls/entry.py` verified one keyboard serve after the menu and one simulated gamepad serve with both axes -0.88 and spin -1 when three controls released together. 43 controls tests passed including strict mode, expiry, noise and no carry to the next stroke. Both builds passed. Next check analog precision and release under cross-device interference.
