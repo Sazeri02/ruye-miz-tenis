@@ -330,7 +330,9 @@ export class PlayerRig {
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
       1.105 +
         action.elevation +
-        0.29 * action.toss -
+        // Keep the free palm below the ascending ball, then clear the
+        // striking line as the shoulder winds into the serve.
+        0.014 * action.toss -
         0.17 * relax +
         0.08 * clear -
         0.14 * open -

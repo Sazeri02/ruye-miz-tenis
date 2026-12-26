@@ -93,3 +93,9 @@ Integrated tests for this section use core a7753ba, opponent 32eb579 and QA ee58
 40. A near-vertical free forearm could spin around its axis. Peak world rotation was 35.55° per tick, and a vertical stress path hit 157.38°. Transport each segment’s prior rotation to the new direction and relax twist at a bounded rate. 106 checks passed. World forearm peak fell to 15.22° and the stress path to 1.92° without moving either endpoint. Seed 64 travel front 497/498 and rear 498 showed a continuous bent elbow and raised palm. Next, limit guide-palm velocity while preserving clearance.
 
 41. The guide palm could travel 98.26 mm in one 240 Hz step as the forearm opened on a cross-body reach. Limit palm target translation in player space, bypassing the limit on seeks and the service presentation. Added a sampled block path. 107 checks each on both releases. World-space peak fell to 55.99 mm per step, including root motion. The earlier build retained 50.9 mm forearm and 39.2 mm finger proxy clearance. Seed 14 travel views 479–481 showed the arm moving behind the blade. Next, verify the accepted presentation against the next integrated movement revision.
+
+## Service and recovery transitions
+
+These measurements use the native simulation and browser renderer on c6caa7c. Times and distances are simulation outputs. Replay the basic service at /tests/animation/pose.html?wasm and an angled fast service with &serve=54 from iteration 49 onward.
+
+42. During the toss the guide wrist climbed 109 mm above the rising ball at tick 72. Reduced the additive vertical wrist lift while preserving the presentation and lateral clearance. Tested both sides. 109 animation and QA tests passed. At 72 the wrist was 49 mm below the ball. Chromium side view at 74 showed the ball clear of the wrist. Front at 110 showed the guide arm away from the blade. Next, remove the interrupted shoulder turn at the serve hit.
