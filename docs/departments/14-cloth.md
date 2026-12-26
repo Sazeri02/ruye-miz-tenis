@@ -47,3 +47,13 @@ its revision and tick rate, so these are isolated integration checks.
    Front and rear views retained the folds and shoulder gap. Normals
    agreed with Three above 0.99999 dot away from UV seams. Six tests and
    build passed. Next, drive the character team's skinned mesh directly.
+
+4. The character team's jersey contains the sleeves and uses skinning, so
+   root-only motion on 74d9545 missed stroke forces. Added named skinned
+   jersey/shorts discovery and weight-blended acceleration from bone transforms.
+   The vertex buffers stay in bind space and the GPU applies the original skin.
+   Build and seven tests passed. In a separate checkout with characters
+   0d5c320, Chromium rendered the posed 23,792-triangle athlete front and rear
+   with 11.75 mm peak sleeve travel, 0.6 ms median CPU and 1.1 ms p95 for one
+   player over 300 measured frames. The rear hem visibly intersects the
+   waistband. Next, fit the outer layer to clear overlapping apparel.

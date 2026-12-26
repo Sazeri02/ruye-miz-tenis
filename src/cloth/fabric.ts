@@ -142,8 +142,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   }
   reset()
 
-  /** Column-major affine field maps rest positions to local accelerations. */
-  function step(field: Float64Array, passes: number) {
+  function step(accelerations: Float32Array, passes: number) {
     const decay = Math.exp(-spec.damping * STEP)
     for (let j = 0; j < count; j++) {
       const i = j*3
@@ -151,8 +150,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       if (w === 0) continue
       for (let a = 0; a < 3; a++) {
         const k = i + a
-        const acceleration = field[a] * rest[i] + field[3+a] * rest[i+1]
-          + field[6+a] * rest[i+2] + field[9+a]
+        const acceleration = accelerations[k]
         const current = x[k]
         const force = spec.stiffness * (fit[k] - current) - w * Math.max(-48, Math.min(48, acceleration))
         x[k] = current + (current - previous[k]) * decay + STEP * STEP * force
@@ -191,5 +189,5 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       }
     }
   }
-  return { step, publish, reset, count, dispose: () => graph.dispose(), travel: spec.travel }
+  return { step, publish, reset, count, rest, particle, dispose: () => graph.dispose(), travel: spec.travel }
 }
