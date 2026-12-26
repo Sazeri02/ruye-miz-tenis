@@ -1,19 +1,19 @@
 import { Color, MathUtils } from 'three'
 import type { Kit } from './body'
-import {
-  mix,
-  type Point,
-  type Ring,
-  type Surface,
-  type Weight,
-} from './surface'
+import { type Point, type Ring, type Surface, type Weight } from './surface'
 
 // The lowest hairs and the skin beneath them must turn together.
-function neckWeight(y: number, angle: number) {
-  const chin = Math.max(0, Math.cos(angle)) ** 4
-  return y < 1.495
-    ? mix('chest', 'neck', y, 1.448, 1.495)
-    : mix('neck', 'head', y, 1.495, 1.596 - 0.036 * chin)
+function neckWeight(y: number, angle: number): Weight {
+  // Keep the exposed binding on the thorax. Blend up the neck and
+  // attach the chin to the skull sooner than the posterior hairline.
+  const chin = MathUtils.smoothstep(Math.cos(angle), 0.05, 0.77)
+  const head = MathUtils.smoothstep(
+    y,
+    1.518 - 0.017 * chin,
+    1.596 - 0.061 * chin,
+  )
+  const neck = MathUtils.smoothstep(y, 1.475, 1.56)
+  return ['chest', 'head', head, 'neck', neck * (1 - head)]
 }
 
 /** Original anatomical cross sections. Chin to crown, in metres. */
