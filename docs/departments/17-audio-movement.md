@@ -22,3 +22,15 @@ The 24 composite tests and build passed. One WebGL run did not initiate
 a serve. A second isolated Space + D run emitted four shoe cues, one blade,
 two board, one floor and one crowd response without browser errors.
 Next give low-effort shuffles a separate sound from high-load braking.
+
+## 2 · Rubber response
+
+In the repeated sole audition every footfall squeaked and about 32% of its
+energy persisted past 60 ms. Detect negative velocity work and the crossover
+threshold. Use one of two five-variant banks, a soft roll and a loaded one
+with intermittent rubber slip. A 12-step audition now has a chirp only each
+fourth (configured loaded) step. Example soft and loaded tail fractions
+measured 0.19% and 3.52%. The 51 native transitions retained tick agreement.
+All 25 combined tests and production build passed. Chromium Space + D produced
+four foot sounds with no browser errors. Next correct stereo placement at the
+supporting foot rather than the pelvis.

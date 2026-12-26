@@ -36,6 +36,6 @@ export class Gait {
     this.phase += cadence * dt
     if (this.phase < 1) return
     this.phase %= 1
-    return speed
+    return { speed, loaded: (braking && speed > 1.15) || this.crossing }
   }
 }

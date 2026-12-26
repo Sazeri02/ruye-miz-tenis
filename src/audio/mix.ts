@@ -81,7 +81,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   } else install(renderSpace(ctx.sampleRate))
 
   function clip(cue: Cue, hard: boolean, variant: number) {
-    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor') ? '+' : '') + variant
+    const key = cue + (hard && (cue === 'racket' || cue === 'table' || cue === 'floor' || cue === 'shoe') ? '+' : '') + variant
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232

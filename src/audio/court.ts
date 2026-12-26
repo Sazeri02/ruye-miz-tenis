@@ -91,11 +91,12 @@ export class Court {
     this.advance(tick)
     for (let side = 0; side < 2; side++) {
       const p = state.players[side].position
-      const speed = this.feet[side].observe(tick, p, state.phase === 'rally')
-      if (speed === undefined) continue
+      const landing = this.feet[side].observe(tick, p, state.phase === 'rally')
+      if (!landing) continue
+      const { speed, loaded } = landing
       const { level, pan, room } = location(p)
-      play({ cue: 'shoe', tick, room, rate: 0.86 + speed * 0.044, pan, hard: false,
-        gain: level * Math.min(0.176, speed * 0.038) })
+      play({ cue: 'shoe', tick, room, rate: 0.88 + speed * 0.033, pan, hard: loaded,
+        gain: level * Math.min(0.176, speed * (loaded ? 0.043 : 0.03)) })
     }
   }
 }

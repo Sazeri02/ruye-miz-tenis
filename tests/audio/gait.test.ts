@@ -30,3 +30,17 @@ it('avoids contacts from seeks, teleportation, gaps and outside rallies', () => 
     expect(gait.observe(i, { x: i * 0.01, y: 0, z: 2 }, false)).toBeUndefined()
   }
 })
+
+it('reserves high-load footing for a crossover or significant braking', () => {
+  const gait = new Gait()
+  const flags: boolean[] = []
+  let x = 0
+  for (let tick = 0; tick <= 240; tick++) {
+    x += (tick < 120 ? 1 : 3) / 240
+    const landing = gait.observe(tick, { x, y: 0, z: 2 }, true)
+    if (landing) flags.push(landing.loaded)
+  }
+  expect(flags[0]).toBe(false)
+  expect(flags.slice(1).every(Boolean)).toBe(true)
+  expect(flags.length).toBeGreaterThan(3)
+})
