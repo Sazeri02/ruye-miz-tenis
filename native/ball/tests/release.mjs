@@ -1,5 +1,6 @@
 // Compare a real release serve with native trajectory prediction through
 // both table bounces. Never use frames across an intervening paddle hit.
+import { cameraParameters } from '../calibration/camera.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { PerspectiveCamera, Vector3 } from 'three'
@@ -8,13 +9,21 @@ import init from '../../../dist/wasm/studio.mjs'
 const game = await init()
 assert.equal(game._tt_hz(), 240)
 assert.ok(game._tt_engine_features?.() & 16, 'Requires an integrated match build')
-const camera = new PerspectiveCamera(22, 640 / 360, .02, 100)
-camera.position.set(11.708, 7.029, 0)
-camera.lookAt(0, 1.313, 0)
-camera.updateMatrixWorld()
-const projection = [640, 360, camera.fov, ...camera.matrixWorld.elements]
+// The framing audit yields several lens/pose pairs with the same table bounds.
+const poses = JSON.parse(execFileSync(process.execPath, ['tools/reference/broadside.mjs'], { encoding: 'utf8' }))
+const cameras = poses.map(pose => {
+  const c = new PerspectiveCamera(pose.vertical_fov_deg, 640 / 360, .02, 100)
+  c.position.fromArray(pose.position_m)
+  c.lookAt(...pose.target_m)
+  c.updateMatrixWorld()
+  return c
+})
 
-function test(aim, power, spin) {
+function test(aim, power, spin, zoom) {
+  const camera = cameras[1].clone()
+  camera.zoom = zoom
+  camera.updateProjectionMatrix()
+  const projection = cameraParameters(camera, 640, 360)
   game._tt_reset(0)
   const samples = [], bounces = []
   let launch, startTick
@@ -35,12 +44,16 @@ function test(aim, power, spin) {
   }
   assert.equal(bounces.length, 2)
   assert.ok(samples.length > bounces[1]-startTick)
-  function compare(rows, args = []) {
-    const input = [...projection, ...launch, .47, .60, ...rows.flat()].join(' ')
+  function compare(rows, args = [], lens = projection) {
+    const input = [...lens, ...launch, .47, .60, ...rows.flat()].join(' ')
     return JSON.parse(execFileSync('build/ball-evaluate', args, { input, encoding: 'utf8' }))
   }
   const full = compare(samples)
   assert.ok(full.within && full.max_px < 1e-7)
+  const poseErrors = cameras.map(c => compare(samples, [], cameraParameters(c, 640, 360)).max_px)
+  if (zoom === 1) {
+    assert.ok(poseErrors[0] > 1 && poseErrors[1] < 1e-7 && poseErrors[2] > 1)
+  } else assert.ok(poseErrors[1] > 10)
   // Approximate a 25 Hz camera by selecting the closest published tick.
   // Preserve the actual tick times, including the 9/10-tick alternation.
   const sparse = []
@@ -61,8 +74,8 @@ function test(aim, power, spin) {
   assert.equal(fit.tested + fit.out_of_range, 41)
   const jumped = visible.map(([t, ...rest], i) => [t+(i<visible.length/2 ? 0 : .012), ...rest])
   assert.deepEqual(compare(jumped, grid).within_ms, [])
-  return { aim, power, spin, bounces, ticks: full.samples, peakPx: full.max_px,
+  return { aim, power, spin, zoom, poseErrors, bounces, ticks: full.samples, peakPx: full.max_px,
     delayedPx: delayed.max_px, acceptedMs: fit.within_ms }
 }
 
-for (const input of [[0,.55,0], [-1,.35,-.5], [1,.75,.5]]) console.log(test(...input))
+for (const input of [[0,.55,0,1], [-1,.35,-.5,1.25], [1,.75,.5,.8]]) console.log(test(...input))

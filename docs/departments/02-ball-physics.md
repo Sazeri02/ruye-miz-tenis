@@ -416,3 +416,22 @@ only to the second half instead gave no common offset for any serve.
 The native, Wasm and 144-point Three.js projection suites also passed.
 Next, test the analysis under alternative camera poses with the same
 visible table framing.
+
+## Timing 7 · effective camera field and framing ambiguity
+
+Using the nominal field of view with a zoomed perspective camera
+misprojected the ball by up to 26.90 px on a release serve. Added
+`cameraParameters(camera, width, height)` to `calibration/camera.mjs`.
+It exports the effective angle and current world transform and rejects
+mismatched aspect, tiled views and film offsets. The C++ evaluator still
+requires a rigid camera, a centred image and square pixels.
+
+Compared 432 projections across three poses and zooms 0.8, 1 and 1.25.
+Peak error was 1.54e-13 px or less. Integrated serves at these zooms
+matched all 601 native/Wasm projected positions below 1.14e-13 px.
+A separate comparison used the three poses from the reference framing
+audit. They all meet the same approximate table bounds. Treating the
+22° hypothesis as the virtual source, the 15° and 30° poses still missed
+the ball by up to 1.85 and 2.10 px respectively on the neutral serve.
+Do not attribute such residuals to drag before checking the camera.
+Next, compare trajectories through the app's actual display path.
