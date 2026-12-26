@@ -18,8 +18,8 @@ export function createAthlete(
 ) {
   const root = new AthleteRoot()
   root.name = `athlete-${side}`
-  const { bones, skeleton, supportSleeves } = bindRig(root)
-  root.supportSleeves = supportSleeves
+  const { bones, skeleton, supportJoints } = bindRig(root)
+  root.supportJoints = supportJoints
   root.gaze = gaze(bones.head)
   function model(detail: Detail) {
     const layer = (uv = false) =>
@@ -30,8 +30,9 @@ export function createAthlete(
       shoes = layer(),
       hair = layer(),
       eyes = layer()
-    body(skin, jersey, shorts, shoes, kits[side])
+    // Cloth samples the first six skin rings at either detail level.
     head(skin, hair, eyes, kits[side])
+    body(skin, jersey, shorts, shoes, kits[side])
     return { skin, jersey, shorts, shoes, hair, eyes }
   }
   const { skin, jersey, shorts, shoes, hair, eyes } = model(quality)
@@ -86,7 +87,7 @@ export function createAthlete(
   function dispose() {
     if (disposed) return
     disposed = true
-    root.supportSleeves = undefined
+    root.supportJoints = undefined
     root.follow = undefined
     root.gaze = undefined
     root.removeFromParent()

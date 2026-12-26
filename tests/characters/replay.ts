@@ -1,3 +1,4 @@
+import { cases } from './cases'
 import { Matrix4, Vector3, type Object3D } from 'three'
 import type { Athlete, CharacterModule } from '../../src/characters'
 import {
@@ -47,13 +48,16 @@ interface Engine {
   step(input: InputCommand): { state: Snapshot; events: StudioEvent[] }
 }
 
-/** Reproduce the seed-zero QA service in the browser with the real WASM,
+/** Reproduce a QA service in the browser with the real WASM,
  * animation and match paddles. Fail if any required department is absent. */
 export async function replay(
   ctx: StudioContext,
   characters: CharacterModule,
   tick: number,
   cloth = false,
+  scenario = 'opening',
+  stride: 1 | 4 = 4,
+  draw?: (snapshot: Snapshot) => Promise<void>,
 ) {
   const bridge = import.meta.glob<{ loadEngine: () => Promise<Engine> }>(
     '../../src/app/engine.ts',
@@ -64,8 +68,8 @@ export async function replay(
   const rigs = import.meta.glob<{ createModule: CreateModule }>(
     '../../src/animation/index.ts',
   )
-  if (!Number.isInteger(tick) || tick < 0 || tick > 720 || tick % 4)
-    throw new Error('Choose a multiple of four from 0 to 720')
+  if (!Number.isInteger(tick) || tick < 0 || tick > 720 || tick % stride)
+    throw new Error('Invalid stop tick for the selected frame rate')
   const engine = await (await bridge['../../src/app/engine.ts']()).loadEngine()
   const animation = (await rigs['../../src/animation/index.ts']()).createModule(
     ctx,
@@ -77,7 +81,9 @@ export async function replay(
     active.push(fabric.createModule(ctx))
   }
   for (const part of active) part.resize?.(innerWidth, innerHeight, 1)
-  let state = engine.reset(0)
+  const choice = cases.find((c) => c.name === scenario)
+  if (!choice) throw Error('Unknown service replay')
+  let state = engine.reset(choice.seed)
   const handles = characters.athletes.map((_, i) =>
     ctx.scene.getObjectByName('Match paddle ' + i)!,
   )
@@ -90,11 +96,11 @@ export async function replay(
       const command = {
         moveX: 0,
         moveZ: 0,
-        aimX: 0,
-        aimZ: -0.5,
-        power: 0.7,
+        aimX: choice.x,
+        aimZ: choice.z,
+        power: choice.power,
         spin: 0.1,
-        swing: (i - 1) % 80 === 66,
+        swing: (i - 1) % 80 === 66 + choice.delay,
         serve: i === 1,
       }
       for (const part of active) part.input?.(command, state)
@@ -103,9 +109,10 @@ export async function replay(
       for (const event of packet.events)
         for (const part of active) part.event?.(event, state)
     }
-    if (i % 4) continue
-    for (const part of active) part.frame?.(state, 4 / HZ, 0)
+    if (i % stride) continue
+    for (const part of active) part.frame?.(state, stride / HZ, 0)
     ctx.scene.updateMatrixWorld(true)
+    if (draw) await draw(state)
     if (state.phase !== 'rally') continue
     for (const [side, athlete] of characters.athletes.entries()) {
       const { max } = measureGrip(athlete, handles[side])

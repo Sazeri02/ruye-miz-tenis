@@ -354,3 +354,144 @@ The two kit designs are original. The director measured athlete height at about 
    Inspected ticks 212 and 80 with the live cloth solver. The red and
    blue shirts show a continuous V in those views. A tonal seam remains
    near the armpit. Next, check elbow volume during fast recovery.
+
+## Arm geometry in service and recovery
+
+1. In a 720-tick service replay on integrated checkpoint a079f7d, the
+   smallest measured opposing elbow diameter fell to 53.0% of rest in
+   compact. Saved four worst joint rotations in a geometry regression.
+   Extended the shoulder support technique to the elbow, retaining
+   the original grip and wrist pivots. On those same poses, the lowest
+   diameter now exceeds 87.3% across both detail levels. Inspected live
+   cloth in Chromium at ticks 304 and 44 with the new elbow view
+   `?trace=304&cloth&materials&side=1&elbow=left&angle=70`. The outside
+   point is still too sharp. Next, round that transition.
+2. On the outside of a flexed elbow the longitudinal surface direction
+   changed by up to 73.58° at a single ring. Added two contour rows
+   and quarter-turn supports around each elbow. Reduced the cuff to
+   20 radial sections in match to keep the triangle budget. Peak
+   bend on the same stretched skin strips fell below 39°. Inspected
+   ticks 304 and 44 again in Chromium. The point is rounder, but tick
+   304 shows a small dark notch inside the elbow. Next, quantify
+   and reduce self-intersection in the flexor crease.
+3. The notch was a mesh crossing. A finite edge-to-triangle test found
+   160 intersecting non-adjacent triangle pairs across the four recorded
+   poses and both resolutions. Widening the blend to 254 mm removed
+   intersections but left the arm looking overly curved. A sweep of 180,
+   200, 210 and 220 mm yielded 118, 61, 16 and zero crossings respectively.
+   Retained 220 mm. Inspected the final bend at ticks 304 and 440 in
+   Chromium with cloth. The crease reads as a fold again. Next, resolve
+   the angular transition between biceps and elbow and check more poses.
+4. The transition between forearm and biceps still showed straight
+   facets and a uniform elliptical section. Added a row at 1.099 m,
+   modelled asymmetric extensor and flexor volumes and separated the
+   upper-arm muscle profiles. The first relief pass reintroduced 13
+   crossing pairs. Tapered the relief, slightly widened the blend to
+   226 mm, then verified zero on all eight saved cases. On the longer
+   1.04–1.25 m test section the largest outside turn fell from 34.39°
+   to 30.23°. The cuff uses 18 radial sections in match. Inspected live
+   compact ticks 304 and 568 in Chromium. Next, exercise the full
+   service and recovery window beyond the four saved rotations.
+5. New full-replay checks initially found 70 affected arm samples among
+   5,792 in the inner elbow region, including the far free arm at tick
+   508. Extended the tested span from 1.039–1.251 m to 0.985–1.303 m and
+   added a flexion-dependent skin offset along the separation direction.
+   The pivot and all hand vertices keep the grip transform. The four
+   720-tick WASM traces at 60 Hz now report zero crossing samples on
+   both arms of both athletes in match and compact. Checked the tightest
+   folds at ticks 508 and 452 with cloth in Chromium. To reproduce use
+   `?trace=508&scenario=centre&side=1&elbow=left&angle=80&cloth&materials`.
+   A tight bend still looks rounded. Next, check every simulation tick
+   and the cuff boundary.
+6. Four-tick sampling and a static inspection frame could miss short
+   folds. Added one-tick sampling and a moving inspection view driven
+   by the release simulation. The fixture presents every sample in the
+   requested interval before advancing, including on a slow GPU. It is
+   for visual inspection and does not measure simulation speed.
+   Chromium presented all 14 consecutive 240 Hz samples at ticks
+   500–513, tracking the elbow with cloth, and all ten 60 Hz samples at
+   ticks 424–460 of the wide return in the full-body view. The 240 Hz
+   crossing audit found zero failures among 23,072 arm samples across
+   four inputs and both detail levels. This checks the specified
+   elbow region, not arbitrary contact against other body parts.
+   Next, address the discontinuity at the base of the grip thumb.
+
+After a release build, run
+`CHARACTER_HZ=240 QA_RELEASE=1 npx vitest run tests/characters/rally.test.ts`.
+Start the dev server and open
+`/tests/characters/?side=1&angle=80&elbow=left&from=500&trace=513&hz=240&scenario=centre&materials&cloth`.
+Remove `elbow` for a full-body view or use `grip` for the paddle.
+Omit `from` to inspect only the final pose. The default 60 Hz replay
+requires multiples of four for both tick numbers.
+
+## Grip anatomy
+
+1. The palm used two visibly intersecting ellipsoids. The largest
+   pad penetrated a grip facet by 3.27 mm at a sampled vertex. Replaced
+   both pads with one closed loft, shaped against the twelve-sided,
+   tapered handle in paddle space. The minimum sampled plane clearance
+   is now +0.15 mm, with ten palm vertices less than 1 mm from the
+   handle. Inspected the original release paddle at opening tick 44
+   and centre tick 508 in Chromium. The palm is continuous. The three
+   curled fingertips still read as identical tubes. Next, shape them
+   individually and measure handle contact across each finger.
+2. The three curled fingers had identical 18.61 mm spans near their tips
+   and sampled positions up to 3.55 mm inside the grip. Recut each wrap,
+   with distinct lengths, diameters and joint bends. The measured spans
+   now step down from 19.85 to 18.48 and 16.46 mm. Closest sampled facet
+   offsets are +0.45, +0.56 and −0.18 mm respectively. Chromium views at
+   44 and centre 508 show graduated knuckles. The old nail ovals still
+   appear as small round spots. Next, form thin curved nail plates.
+3. Raised oval nail markers broke the outline of the fingers. Added
+   a sampler for the exact triangles of swept surfaces and formed
+   thin nail plates with tapered ends and a lighter free edge. All
+   111 nail vertices measured 0.15–0.55 mm from the right-hand digit
+   mesh. Inspected the three exposed plates in Chromium at 115° and
+   73° on service and return. The thumb still has a rounded marker
+   and a visible root seam. Next, fit the thumb against the paddle.
+4. Sampled grip geometry left the thumb and index pads 4.05 and
+   2.60 mm off the rubber respectively, and part of the thumb nearly
+   2 mm inside the handle. Rebuilt the thumb with eight sections and
+   a conforming nail. Bent the index farther up the blade. Both pads
+   now have measured clearances below 0.66 mm against the two faces
+   and sampled handle penetration under 0.21 mm. Checked front and back
+   in Chromium at centre 508 and opening 44. Next, test between vertices
+   and clean the remaining hard crease at the base of the thumb.
+5. Vertex tests alone missed a 2.40 mm penetration between two index
+   finger sections. Added a six-subdivision barycentric sweep of the
+   hand triangles and eased the base of the index, thumb, palm and
+   outer fingertip around the flare. Worst sampled handle penetration
+   fell to 0.402 mm over 42,560 evaluations, with sampled face gaps
+   below 0.67 mm. Inspected centre 508 at 115° and wide 440 at −34°
+   in Chromium. The thumb still shows a tonal join with the palm.
+   These measurements cover the authored hand and grip model, independent
+   of physics contacts. Next, refine the open hand and wrist silhouette.
+
+## Arm follow-up during integration
+
+7. Candidate animation c6caa7c and cloth 628ccc0 on a079f7d introduced
+   five folded-arm failures at 60 Hz during axial roll. Saved three new
+   poses (ticks 412, 416 and 512), then added bounded tissue clearance
+   for roll during tight bends. On that same combination all 48 selected
+   checks and 5,792 arm samples passed. Inspected 416 and 512 in Chromium.
+   A dark waist patch was also visible on the far player's shirt in the
+   centre trace. Next, verify against integrated physics and isolate
+   the waistband before changing any garment surfaces.
+
+### Cloth compatibility after the shoulder and head revisions
+
+Combined main 956c56e and character e93e9aa with the unchanged cloth sources and tests of PR 61 at 628ccc0 in a separate test checkout. Eight failures in twelve collar/posed cases reproduced. All browser observations below use the character integration fixture, Chromium WebGL and release simulation.
+
+1. Two binding rows lifted the center front independently by 1.5 mm, preventing the cloth fit. Restored a common cut and added a rise regression at both detail levels. Both neckline smoothing tests now pass, including under 6% yoke strain. At tick 212 in compact detail the red front binding now rounds through the center while the stripe remains continuous. Six failures remain, starting with sleeve normals.
+2. The top sleeve transferred entirely to the deltoid and chest, excluding it from garment normal correction. Added three-bone skin weights with a 94% peak half-angle influence and a continuous upper-arm contribution. All four posed normal errors (0.367–0.432 rad previously) now pass the 0.001 rad bound. Minimum sleeve volume proxy is 0.845 match and 0.844 compact. At wide tick 440 the match blue sleeve shades continuously over the raised arm. The remaining two failures concern the neck sampling layout.
+3. The first six skin rings sampled the wrist and missed 504 match and 336 compact rays. Put the anatomical neck first, sample it at garment resolution, then stitch into the existing denser face. All twelve compatibility tests pass (1,280 piping checks across detail swaps, no misses or penetration, over 4 mm minimum clearance). Throat relief measures 4.84 and 4.20 mm. Rear compact tick 212 shows an angular light band at the nape to improve next.
+4. Stitching on angular endpoints left broad, skewed diagonals at the back of the neck. Using angular midpoints shortens the longest cross-ring edge from 23.59 to 18.20 mm match and 34.63 to 24.93 mm compact. Worst transition triangle angle increased from 7.07° to 7.65° and 10.03° to 11.89°. Original 12 cases and all 16 focused cases at updated cloth d7888f8 pass. Rear compact tick 212 still shows a band at the skull base, so inspect the nape profile itself next.
+5. Eased the back of the neck into the skull by pairing changes in section depth with opposite longitudinal offsets, preserving the jawline. The measured worst sagittal bend fell from 0.322 to 0.171 rad on both meshes. A new test limits this to 0.2 rad. At compact tick 212 the sharp rear band is softer, with some remaining turn shading. All 16 targeted cases at d7888f8 pass. Next check all cloth tests and elbow clearance on the merged engine.
+
+### Merged engine replay follow-up
+
+Arm cycle 8. On 956c56e with the earlier arm changes, 30 of 5,792 sampled poses had finite elbow crossings. At wide tick 416 the compact balance elbow ended in a flat corner with 121 crossings. Interpolating only the forearm swing and compensating the wrist frame preserves the rolling hand while removing the elbow frame reversal. Added four more saved poses. Chromium shows a rounded bend at 416 and a continuous flexor surface at opening tick 564. Zero crossings at 60 Hz (5,792 samples) and 240 Hz (23,072 samples). All 59 tests for cloth d7888f8 passed on 735ade3 before this arm pass. Next check for residual tissue displacement during a pure axial roll.
+
+Arm cycle 9. A full roll with a fixed bent forearm still drove a 6.5 mm displacement of the elbow ring. Removed the roll term from the tissue offset and made it depend only on limb separation. Both meshes now stay within 0.1 mm over 25 roll steps, with numerical drift below 5e-16 m. All 5,792 release samples remained clear. Chromium presented all eleven wide ticks 412–422, ending on a rounded elbow with both grips aligned to under 2e-15 m. Next run the fresh release and combined cloth suite.
+
+Cloth cycle 6. A wider audit with the PR 61 neckline probe found 2,431 misses in real rally poses despite the static suite passing. Rays near the chin could extend beyond the six neck rings. Shifted the lower neck attachment to the chest and blended the jaw onto the head earlier than the nape. Added a chest and jaw anchor test in both meshes. Inspected compact centre 544 and wide 404 in Chromium, correcting an early variant that pulled the chin forward. Using the unmodified d7888f8 probe at 60 Hz across opening, centre, wide and deep, both players and widths 1280/390, all 278,016 probes hit, with no negative gaps and 8.58 mm minimum. A separate diagnostic including the four adjacent higher rings returned the same minimum. This checks radial separation at the piping, not all skin intersections under the jaw. Next rerun the release suite on the exact branch head.
