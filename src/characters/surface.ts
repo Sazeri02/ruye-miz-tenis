@@ -9,6 +9,7 @@ import {
   Uint16BufferAttribute,
   Vector3,
 } from 'three'
+import { hairTangents } from '../materials/groom'
 import type { SkinJoint as Joint } from './rig'
 
 export type Point = [number, number, number]
@@ -37,6 +38,7 @@ export class Surface {
   private indices: number[] = []
   private boneIndices: Map<string, number>
   private color = new Color()
+  private flow: Array<{ ids: Uint32Array; stride: number }> = []
 
   constructor(
     private skeleton: Skeleton,
@@ -108,6 +110,37 @@ export class Surface {
         if (a !== b && a !== c && b !== c) this.indices.push(a, b, c)
         if (b !== d && b !== c && d !== c) this.indices.push(b, d, c)
       }
+    return { ids: map, stride }
+  }
+
+  lock(columns: number, rows: number, sample: Sample) {
+    this.flow.push(this.grid(columns, rows, sample, false))
+  }
+
+  /** Project strand derivatives into the local tangent plane. Retain
+   * the library's stable frame for the scalp and any degenerate tangent. */
+  comb(geometry: BufferGeometry) {
+    const tangents = hairTangents(geometry)
+    const { position, normal } = geometry.attributes
+    const n = new Vector3(),
+      p = new Vector3(),
+      t = new Vector3()
+    for (const { ids, stride } of this.flow) {
+      for (let k = 0; k < ids.length; k++) {
+        const i = ids[k]
+        const before = ids[k - stride] ?? i,
+          after = ids[k + stride] ?? i
+        n.fromBufferAttribute(normal, i).normalize()
+        t.fromBufferAttribute(position, after).sub(
+          p.fromBufferAttribute(position, before),
+        )
+        t.addScaledVector(n, -t.dot(n))
+        if (t.lengthSq() < 1e-14) continue
+        t.normalize()
+        tangents.setXYZ(i, t.x, t.y, t.z)
+      }
+    }
+    geometry.setAttribute('tangent', tangents)
   }
 
   /** Close a planar ring. Use a distinct centre UV in each wedge to

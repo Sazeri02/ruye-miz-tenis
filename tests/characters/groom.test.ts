@@ -32,3 +32,33 @@ it('covers the cranial vault below both parted styles across detail levels', () 
     }
   material.dispose()
 })
+
+it('binds orthogonal anisotropy frames on both live geometry buffers', async () => {
+  const { createMaterialLibrary } = await import('../../src/materials')
+  const library = createMaterialLibrary({ quality: 'high' })
+  const athlete = createAthlete(1, 'match', library)
+  const hair = athlete.meshes.hair
+  expect(hair.material).toHaveProperty('anisotropy', 0.66)
+  const n = new Vector3(),
+    t = new Vector3()
+  for (const level of ['match', 'compact', 'match'] as const) {
+    athlete.setDetail(level)
+    const { tangent, normal } = hair.geometry.attributes
+    expect(tangent.count).toBe(normal.count)
+    let max = 0
+    for (let i = 0; i < tangent.count; i++) {
+      n.fromBufferAttribute(normal, i)
+      t.fromBufferAttribute(tangent, i)
+      max = Math.max(
+        max,
+        Math.abs(n.dot(t)),
+        Math.abs(t.length() - 1),
+        Math.abs(1 - tangent.getW(i)),
+      )
+    }
+    console.info('frame error', level, max)
+    expect(max).toBeLessThan(1e-5)
+  }
+  athlete.dispose()
+  library.dispose()
+})

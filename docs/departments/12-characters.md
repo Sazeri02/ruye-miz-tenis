@@ -256,3 +256,12 @@ The two kit designs are original. The director measured athlete height at about 
    samples afterwards, minimum vertical margin 4.05 mm. Inspected 54°,
    117°, 147° and 165° in Chromium. Match dropped to 31,281 triangles,
    compact rose to 17,005. Next, align highlights to the two cuts.
+2. The athlete did not supply hair tangents, disabling anisotropy on
+   high-tier materials. Reused the material library's scalp frame and
+   projected neighbouring strip samples into the tangent plane for
+   individual locks. Verified unit length, orthogonality and handedness
+   after match → compact → match swaps, maximum error 4.19e−8. The 95th
+   percentile of grayscale values over a fixed crown crop (x 185–279,
+   y 90–144 on a 480 × 450 viewport) changed from 71 to 64 at compact
+   54° and stayed at 40 on the 165° rear view. The ear still reads as a
+   raised oval. Next, sculpt its rim, bowl and lobe.

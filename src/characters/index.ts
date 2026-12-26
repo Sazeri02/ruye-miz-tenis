@@ -1,3 +1,4 @@
+import { MeshPhysicalMaterial } from 'three'
 import { AthleteRoot, retarget } from './retarget'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { body, kits } from './body'
@@ -34,7 +35,11 @@ export function createAthlete(
   }
   const { skin, jersey, shorts, shoes, hair, eyes } = model(quality)
   const finish = (kind: Parameters<Finishes['instantiate']>[0]) =>
-    materials?.instantiate(kind, { vertexColors: true, uv: kind === 'textile' })
+    materials?.instantiate(kind, {
+      vertexColors: true,
+      uv: kind === 'textile',
+      hairTangents: kind === 'hair',
+    })
   const meshes = {
     skin: skin.finish('skin', 0.54, finish('skin')),
     jersey: jersey.finish('jersey', 0.77, finish('textile')),
@@ -43,9 +48,11 @@ export function createAthlete(
     hair: hair.finish('hair', 0.69, finish('hair')),
     eyes: eyes.finish('eyes', 0.27, finish('eye')),
   }
-  // This groom has geometric highlights along the locks. Reduce the
-  // secondary, broad highlight across the scalp under overhead lights.
-  meshes.hair.material.roughness = 0.73
+  const groom =
+    meshes.hair.material instanceof MeshPhysicalMaterial &&
+    meshes.hair.material.anisotropy > 0
+  if (groom) hair.comb(meshes.hair.geometry)
+  meshes.hair.material.roughness = groom ? 0.65 : 0.73
   meshes.jersey.userData.cloth = 'jersey'
   meshes.shorts.userData.cloth = 'shorts'
   root.add(...Object.values(meshes))
@@ -59,7 +66,11 @@ export function createAthlete(
     if (disposed || next === quality) return
     if (!alternate) {
       const replacement = model(next)
-      alternate = parts.map((name) => replacement[name].geometry())
+      alternate = parts.map((name) => {
+        const geometry = replacement[name].geometry()
+        if (groom && name === 'hair') replacement.hair.comb(geometry)
+        return geometry
+      })
     }
     quality = next
     for (let i = 0; i < parts.length; i++) {

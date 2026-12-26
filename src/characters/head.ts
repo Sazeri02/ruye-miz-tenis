@@ -395,31 +395,26 @@ function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
     const root = 0.025 + 0.049 * (0.5 + 0.5 * Math.cos(i * 29))
     const sweep = (swept ? 0.51 : -0.26) * (0.82 + 0.16 * jitter)
     const pigment = new Color(k.hair).multiplyScalar(0.68 + 1.04 * bias)
-    hair.grid(
-      compact ? 2 : 4,
-      compact ? 6 : 9,
-      (u, t) => {
-        const v = root + length * t
-        const ridge = Math.sin(t * Math.PI) ** 0.52
-        const width =
-          (0.24 + 0.76 * ridge) * (0.7 + 0.22 * bias) * ((Math.PI * 2) / locks)
-        const a =
-          azimuth +
-          sweep * v +
-          0.032 * Math.sin(i * 45 + 6 * v) +
-          (u - 0.5) * width
-        const p = strand(a, v)
-        const bump =
-          (0.0017 + 0.0018 * bias) * Math.sin(u * Math.PI) * ridge - 0.00072
-        p[0] += bump * Math.sin(a) * (1 - v * v)
-        p[1] += bump * v * v
-        p[2] += bump * Math.cos(a) * (1 - v * v)
-        const shade = pigment
-          .clone()
-          .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
-        return [p, 'head', shade]
-      },
-      false,
-    )
+    hair.lock(compact ? 2 : 4, compact ? 6 : 9, (u, t) => {
+      const v = root + length * t
+      const ridge = Math.sin(t * Math.PI) ** 0.52
+      const width =
+        (0.24 + 0.76 * ridge) * (0.7 + 0.22 * bias) * ((Math.PI * 2) / locks)
+      const a =
+        azimuth +
+        sweep * v +
+        0.032 * Math.sin(i * 45 + 6 * v) +
+        (u - 0.5) * width
+      const p = strand(a, v)
+      const bump =
+        (0.0017 + 0.0018 * bias) * Math.sin(u * Math.PI) * ridge - 0.00072
+      p[0] += bump * Math.sin(a) * (1 - v * v)
+      p[1] += bump * v * v
+      p[2] += bump * Math.cos(a) * (1 - v * v)
+      const shade = pigment
+        .clone()
+        .multiplyScalar(0.76 + 0.38 * Math.sin(u * Math.PI))
+      return [p, 'head', shade]
+    })
   }
 }
