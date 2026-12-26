@@ -956,7 +956,55 @@ void targets() {
     CHECK(assess(match.rules.lastRally(), target).outcome == Outcome::Unavailable);
 }
 
+void practiceTotals() {
+    Fixture f({1, left, left, Mode::ServePractice, 773});
+    PracticeLog log(f.rules);
+    const Target target{{0, 700}, 100};
+    auto record = [&](Outcome expected) {
+        const auto& r = f.rules.lastRally();
+        auto grade = log.record(r, target);
+        CHECK(grade && grade->outcome == expected);
+        for (unsigned frame = 0; frame < 60; ++frame)
+            CHECK(!log.record(r, target));
+    };
+    auto place = [&](Placement p) {
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::TopBounce, left).accepted());
+        CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, p}).call == Call::Drill);
+    };
+    place({20, 640});
+    record(Outcome::OnTarget);
+    CHECK(f.land(true).call == Call::Let);
+    record(Outcome::Retry);
+    CHECK(log.totals().attempts() == 1 && log.totals().streak == 1);
+    CHECK(f.land().call == Call::Drill);
+    record(Outcome::Unmeasured);
+    place({-20, 760});
+    record(Outcome::OnTarget);
+    CHECK(log.totals().bestStreak == 2 && log.totals().lateralSumMm == 0);
+    auto checkpoint = log;
+    const auto saved = f;
+    place({250, 710});
+    record(Outcome::OffTarget);
+    CHECK(log.totals().streak == 0 && log.totals().onTarget == 2);
+    CHECK(log.totals().measured() == 3 && log.totals().unmeasured == 1);
+    CHECK(log.totals().lateralSumMm == 250 && log.totals().depthSumMm == 10);
+    log = checkpoint;
+    f = saved;
+    CHECK(f.send(A::TossBall, left).accepted());
+    CHECK(f.send(A::Out).call == Call::Drill);
+    auto wrong = f.rules.lastRally();
+    ++wrong.seed;
+    CHECK(!log.record(wrong, target));
+    CHECK(!log.record(f.rules.lastRally(), {{1000, 700}, 100}));
+    record(Outcome::Fault);
+    CHECK(log.totals().faults == 1 && log.totals().attempts() == 4);
+    CHECK(log.totals().measured() == 2 && log.totals().retries == 1);
+    CHECK(log.totals().depthSumMm == 0 && log.totals().streak == 0);
+}
+
 int main() {
+    practiceTotals();
     targets();
     measuredPlacements();
     clipIdentity();

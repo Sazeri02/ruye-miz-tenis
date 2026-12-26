@@ -17,6 +17,7 @@ int main() {
         const auto server = static_cast<Player>(side);
         const int sign = side ? -1 : 1;
         Match rules({1, server, Player::A, Mode::ServePractice});
+        PracticeLog log(rules);
         tt::Snapshot state{};
         for (int lane = -5; lane <= 5; ++lane) {
             for (int power = 0; power <= 10; ++power) {
@@ -48,7 +49,9 @@ int main() {
                     if (!consumeContacts(rules, state, events).ok()) return 4;
                 }
                 if (rules.live() || state.score[0] || state.score[1]) return 5;
-                const auto result = assess(rules.lastRally(), target);
+                const auto accepted = log.record(rules.lastRally(), target);
+                if (!accepted || log.record(rules.lastRally(), target)) return 10;
+                const auto result = *accepted;
                 if (!result.measured() || result.trainee != server) return 6;
                 const auto dx = actual.x * sign * 1000;
                 const auto dz = -actual.z * sign * 1000 - target.centre.depthMm;
@@ -62,6 +65,10 @@ int main() {
                 else ++outside[side];
             }
         }
+        const auto& totals = log.totals();
+        if (totals.measured() != 121 || totals.attempts() != 121 ||
+            totals.onTarget != inside[side] || totals.offTarget != outside[side] ||
+            totals.lateralSumMm != 0) return 11;
         std::printf("server %d: %u on target, %u outside\n", side, inside[side], outside[side]);
     }
     return !inside[0] || !outside[0] || inside[0] != inside[1] || outside[0] != outside[1];

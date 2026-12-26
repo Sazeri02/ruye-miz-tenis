@@ -346,3 +346,14 @@ node build/match/test.cjs
    g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/serves.cpp native/{match/src/studio,ball/src/ball,paddle/src/paddle}.cpp -o build/match/serves
    build/match/serves
    ```
+
+4. Repeated presentation polling could count the same attempt every
+   frame. PracticeLog now accepts a contiguous sequence of resolved
+   attempts from one session. Retries and unknown measurements do not
+   change an accuracy streak. Track lateral and depth bias in integer
+   millimetres over measured shots. Save the log with the checkpoint.
+   GCC and Wasm passed 1,326,671 checks, rejected 60 repeat submissions
+   for each of six outcomes and restored an alternative fifth attempt.
+   The physical sweep counted all 242 distinct serves once with zero
+   accumulated lateral bias at either end. Next, verify a target locked at
+   launch against complete engine-generated service traces.
