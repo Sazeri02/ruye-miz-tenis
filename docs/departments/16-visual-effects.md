@@ -27,3 +27,7 @@ Inspected the cycle 1 build d93c7cc in Chromium at 0.45 m, oblique, behind a 1 m
 ## Cycle 3 · Camera-scale shutter
 
 The cycle 2 macro shot showed broad wings extending beyond the lit ball. Changed the rectangular shutter to a triangular exposure and limited its projected span to 1.8% of viewport height, including oblique motion. This replaces the cycle 1 width target for close-ups. At 1 m the new 1.10–1.23 width ratio passed in both viewports (48→58 and 76→90). The 0.45 m insert added 8 and 12 total pixels, respectively. Reduced motion added zero. Reviewed both inserts, the oblique angle and a distant end view in WebGL2. Four tests and build passed. The underside still shows a faint pale edge under asymmetric light. Next make shutter colour respond to scene illumination.
+
+## Cycle 4 · Scene lighting
+
+Under a lateral key light, the previous shader gave identical peak red values of 63 on both sides. The new shutter shades its sampled sphere normal with Three ambient, hemisphere, directional, point and spot lights. The asymmetric light check now reports shadow/highlight values 8/60 and 8/57 against a required separation of 12. The pale lower rim disappeared in the close and oblique WebGL2 shots. The end view still retains the small white core. Four tests and build passed. The approximation omits shadow maps, area lights and environment reflections. Next remove redundant exposure draws for near-axial motion and subpixel sweeps.

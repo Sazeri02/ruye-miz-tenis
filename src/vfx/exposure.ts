@@ -1,5 +1,5 @@
 import { TABLE, type BallState } from '../contracts';
-import { Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
 
@@ -14,7 +14,8 @@ const maxTravel = 0.026;
 export function createExposure() {
   const displacement = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
-    uniforms: { travel: { value: displacement }, radius: { value: radius } },
+    lights: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -38,7 +39,38 @@ export function createExposure() {
       }
     `,
     fragmentShader: /* glsl */ `
+      #include <common>
+      #include <lights_pars_begin>
       uniform mat4 projectionMatrix;
+      // Approximate the ball's matte outer shell at the same shutter sample
+      // used for depth. Three supplies light vectors in camera space.
+      vec3 shellLight(vec3 point, vec3 n) {
+        vec3 irradiance = ambientLightColor;
+        IncidentLight lamp;
+        #if NUM_HEMI_LIGHTS > 0
+          for (int i = 0; i < NUM_HEMI_LIGHTS; i++)
+            irradiance += getHemisphereLightIrradiance(hemisphereLights[i], n);
+        #endif
+        #if NUM_DIR_LIGHTS > 0
+          for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+            getDirectionalLightInfo(directionalLights[i], lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        #if NUM_POINT_LIGHTS > 0
+          for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+            getPointLightInfo(pointLights[i], point, lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        #if NUM_SPOT_LIGHTS > 0
+          for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+            getSpotLightInfo(spotLights[i], point, lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
+      }
       uniform float radius;
       varying vec3 viewRay, centre, movement;
       void main() {
@@ -67,7 +99,8 @@ export function createExposure() {
         float nearWeight = 0.5 - min(abs(start), abs(end)) / span;
         float farWeight = 0.5 - max(abs(start), abs(end)) / span;
         float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
-        gl_FragColor = vec4(0.86, 0.84, 0.79, 0.56 * coverage);
+        vec3 n = normalize(ray * front - centre - movement * t);
+        gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

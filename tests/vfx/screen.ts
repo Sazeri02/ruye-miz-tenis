@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Mesh, MeshBasicMaterial, PerspectiveCamera, SphereGeometry, WebGLRenderer,
+  AmbientLight, BoxGeometry, DirectionalLight, Mesh, MeshBasicMaterial, PerspectiveCamera, SphereGeometry, WebGLRenderer,
 } from 'three';
 import { TABLE } from '../../src/contracts';
 import { fixture } from './fixture';
@@ -16,7 +16,10 @@ export function screen(width = 960, height = 540) {
   ball.position.y = 1;
   const blocker = new Mesh(new BoxGeometry(2, 2, 0.001), new MeshBasicMaterial({ color: 0x404040 }));
   blocker.position.set(0, 1, 0.0185);
-  scene.add(ball, blocker);
+  const fill = new AmbientLight(0xffffff, Math.PI);
+  const key = new DirectionalLight(0xffffff, 0);
+  key.position.set(1, 0, 0);
+  scene.add(ball, blocker, fill, key);
   const gl = renderer.getContext();
   const row = new Uint8Array(width * 4);
   function sample(speed: number, blocked = false) {
@@ -37,16 +40,29 @@ export function screen(width = 960, height = 540) {
     const closeMoving = sample(20);
     const padding = closeMoving.width - closeStill.width;
     camera.position.z = 1;
+    fill.intensity = 0.05;
+    key.intensity = Math.PI;
+    const lit = sample(20);
+    function edgePeak(start: number, end: number) {
+      let peak = 0;
+      for (let i = start; i < end; i++) {
+        if (still.red[i] === 0) peak = Math.max(peak, lit.red[i]);
+      }
+      return peak;
+    }
+    const shadow = edgePeak(0, width >> 1);
+    const highlight = edgePeak(width >> 1, width);
     const dip = (() => { fx.replay(0, 0.5); return sample(0); })();
     const gain = moving.width / still.width;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced && highlight < shadow + 12) throw new Error(JSON.stringify({ shadow, highlight }));
     if (still.width < 5 || still.calls !== 1 || moving.calls !== (reduced ? 1 : 2)
       || (reduced ? gain !== 1 || dip.width !== still.width : gain < 1.10 || gain > 1.23 || padding > height * 0.018 + 2 || padding < 4 || dip.width !== 0)
       || moving.red.some((value, i) => still.red[i] === 255 && value !== 255)
       || blocked.red.some((value, i) => still.red[i] === 0 && value !== 64) || gl.getError() !== gl.NO_ERROR) {
       throw new Error(JSON.stringify({ gain, calls: moving.calls, blocked: [...new Set(blocked.red.filter((_,i)=>still.red[i]===0))], dip: dip.width }));
     }
-    return { reduced, padding, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
+    return { reduced, padding, shadow, highlight, still: still.width, moving: moving.width, calls: moving.calls, blocked: blocked.red[0], dip: dip.width };
   } finally {
     fx.dispose!();
     ball.geometry.dispose();
