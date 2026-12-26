@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
+  AdditiveBlending, DynamicDrawUsage, IcosahedronGeometry, InstancedMesh, MathUtils, Matrix4, MeshPhysicalMaterial, Object3D, Vector3,
   type Scene, type SkinnedMesh,
 } from 'three';
 import { skinFilm } from './film';
@@ -81,6 +81,11 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     }), count);
   beads.name = 'vfx.skinSweat';
   for (let i = 0; i < count; i++) beads.setMatrixAt(i, samples[i]);
+  // Bound every site at full size before the instance count begins changing.
+  beads.computeBoundingSphere();
+  beads.instanceMatrix.setUsage(DynamicDrawUsage);
+  const growing = new Matrix4(), scale = new Vector3();
+  let previousTail = -1;
   const head = skin.skeleton.bones[joint];
   // The high-tier skin already handles the moisture film in its clearcoat.
   // Leave the broad response to that material and add discrete beads only.
@@ -120,7 +125,16 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
     // during the broadcast camera's post-point dolly.
     const t = Math.min(1, (pixelsPerMetre - 650) / 550);
     beads.material.opacity = (hasCoat ? 0.66 : 0.32) * onset * t * t * (3 - 2 * t);
-    beads.count = Math.ceil(count * load);
+    // Grow only the newest drop. Restore the last one before advancing so
+    // that a seek, frame skip or cooling interval produces the same sizes.
+    const filled = count * load;
+    beads.count = Math.ceil(filled);
+    const tail = beads.count - 1;
+    if (previousTail >= 0 && previousTail !== tail) beads.setMatrixAt(previousTail, samples[previousTail]);
+    const radius = Math.max(0.001, MathUtils.smoothstep(filled - tail, 0, 0.8));
+    beads.setMatrixAt(tail, growing.copy(samples[tail]).scale(scale.setScalar(radius)));
+    beads.instanceMatrix.needsUpdate = true;
+    previousTail = tail;
     beads.visible = true;
   }
   function dispose() {

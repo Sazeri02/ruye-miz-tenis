@@ -106,12 +106,29 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   fx.reset();
   expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(false);
   expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(false);
+  for (let n = 1; n <= 7; n++)
+    fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: n * 120 }, state);
+  const drops = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const radius = (id: number) => {
+    drops.getMatrixAt(id, shifted);
+    return new Vector3().setFromMatrixScale(shifted).x;
+  };
+  render(934);
+  expect(drops.count).toBe(6);
+  render(935);
+  expect(drops.count).toBe(7);
+  expect(radius(6)).toBeLessThan(0.00001);
+  render(1100);
+  expect(radius(6)).toBeGreaterThan(0.0001);
+  const growth = radius(6);
+  render(1100);
+  expect(radius(6)).toBe(growth);
   fx.resize!(390, 844, 1);
-  render(254);
+  render(1101);
   const coated = new MeshPhysicalMaterial({ clearcoat: 0.09 });
   skin.material = coated;
   fx.resize!(1280, 720, 1);
-  render(255);
+  render(1102);
   expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
   expect(head.getObjectByName('vfx.skinSweat')).toBeDefined();
   coated.dispose();

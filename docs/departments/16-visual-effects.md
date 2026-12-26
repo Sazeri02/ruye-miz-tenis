@@ -151,3 +151,7 @@ On coated skin with the high lighting preset, turning from −30° to +30° in t
 ## Cycle 9 · Skin detail changes
 
 A compact/full alternation on character 72cdf5e moved the indexed beads an average of 26.73 mm, with one shift of 79.86 mm. Mesh topology was driving the random sequence. Seed the positions in head space, then project onto the actual forward-facing triangles of each rig. All twelve sites matched to within 0.064 mm across two compact switches and returned exactly on full detail. Inspected both renders. The new test deliberately reorders faces and verifies lateral coordinates and surface depth. All 13 VFX tests, TypeScript and both preferences of the high-tier portrait probe passed. Next run the new sites through the integrated release and bracket rapid resizing during match play.
+
+## Cycle 10 · Single-bead onset
+
+Although the first sweat appeared gradually, each later drop arrived at its full radius. Checked adjacent ticks at 701, 819, 935, 1051 and 1335. The largest one-tick change was 15 levels. Only the newest instance now grows in place. Each tested transition peaked at one level, no samples crossed the three-level threshold and a repeated frame exactly reproduced the radius. Inspected the 6→7 bead frame. Thirteen tests, TypeScript and the court-lighting portrait probe passed in both motion modes. In a separate cycle 9 match trial the app maintained the rally through widths 960, 730, 814, 390 and 960 before the point cut at 1280. Next repeat release and browser validation on the new integrating main.
