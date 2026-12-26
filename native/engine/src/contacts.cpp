@@ -28,10 +28,6 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
     // Retain the last compressed contact through a surface reaction.
     // Release it on any genuine gap or change of actor.
     bool compressed = false;
-    // The event packet is a presentation boundary. A blade can
-    // squeeze a ball against the same surface many times in one
-    // tick. Keep the first two pairs and the latest pair, then
-    // report any change of actor, side or surface immediately.
     const int initial = events.count;
     const auto before = end.ball;
     const auto reject = [&] {
@@ -39,16 +35,35 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
         events.count = initial;
         return false;
     };
-    const auto repeatPair = [&](const StudioEvent& next) {
-        const auto same = [](const StudioEvent& a, const StudioEvent& b) {
+    // Keep complete contact history until one more event would take
+    // the space for a point, game and match. In a sustained squeeze
+    // discard only a middle repetition of the same blade or pair.
+    // Keep each umpire sample aligned with its physical event.
+    const auto makeRoom = [&] {
+        if (events.count < capacity-3) return true;
+        const auto same = [&](int i, int j) {
+            const auto& a = events.items[i];
+            const auto& b = events.items[j];
             return a.kind == b.kind && a.side == b.side;
         };
-        const int n = events.count;
-        if (n-initial < 6 || next.kind == Kind::paddle) return false;
-        const auto* p = events.items+n-6;
-        return p[5].kind == Kind::paddle && same(next,p[0]) &&
-               same(p[0],p[2]) && same(p[2],p[4]) &&
-               same(p[1],p[3]) && same(p[3],p[5]);
+        for (int i = initial; i+2 < events.count; ++i) {
+            int drop = 0;
+            if (events.items[i].kind == Kind::paddle &&
+                same(i,i+1) && same(i,i+2)) drop = 1;
+            else if (i+5 < events.count &&
+                     (events.items[i].kind == Kind::paddle) !=
+                     (events.items[i+1].kind == Kind::paddle) &&
+                     same(i,i+2) && same(i,i+4) &&
+                     same(i+1,i+3) && same(i+1,i+5)) drop = 2;
+            if (!drop) continue;
+            events.count -= drop;
+            for (int j=i+drop; j<events.count; ++j) {
+                events.items[j] = events.items[j+drop];
+                if (approach) approach->velocity[j] = approach->velocity[j+drop];
+            }
+            break;
+        }
+        return events.count < capacity;
     };
     // Restitution may converge over many more impacts than there
     // are packet slots. Exhaustion still rejects the candidate tick.
@@ -103,8 +118,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
                 const auto kind = c.kind == ball::Impact::Table ? Kind::table : Kind::net;
                 const StudioEvent event{end.tick, kind, c.centre.z < 0 ? 1 : 0,
                                         c.centre, ball::norm(c.incoming)};
-                if (repeatPair(event)) events.count -= 2;
-                if (events.count == capacity) return reject();
+                if (!makeRoom()) return reject();
                 events.items[events.count++] = event;
             }
             const auto& last = segment.contacts[segment.count-1];
@@ -116,13 +130,7 @@ bool contacts([[maybe_unused]] const Snapshot& start, [[maybe_unused]] Snapshot&
             continue;
         }
         if (!(earliest.time >= 0 && earliest.time <= remaining)) return reject();
-        const auto sameBlade = [&](int slot) {
-            const auto& e = events.items[slot];
-            return e.kind == Kind::paddle && e.side == actor;
-        };
-        if (events.count-initial >= 3 && sameBlade(events.count-3) &&
-            sameBlade(events.count-2) && sameBlade(events.count-1)) --events.count;
-        if (events.count == capacity) return reject();
+        if (!makeRoom()) return reject();
         // Start from the most recent response, even if several impacts
         // share this tick. Only the selected blade needs an umpire sample.
         if (approach)

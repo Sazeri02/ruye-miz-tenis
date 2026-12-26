@@ -786,3 +786,8 @@ Four rejections with no emitted events. Verify main and both compiled targets on
 
 The new paddle replay exposed an absent finite table witness. Supply the playing surface dimensions to observeTable and point support to the net.
 All 115,200 completed with paddle fd6fb2f but only 400 of 3,528 replay packets matched. Check event order before compressing.
+
+## Pressure cycle 11 — Preserve distinct physical events until the packet needs space
+
+Early packet compaction removed legitimate audible blade and table events. Keep all events up to the 13 physical slots and move the incoming velocities with any repeated events.
+All eight original snapshots and 3,524 of 3,528 variations matched. Investigate four mismatches at seed 175.
