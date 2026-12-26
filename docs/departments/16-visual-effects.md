@@ -165,3 +165,7 @@ With the live match-ball mesh, the overhead lighting module, tournament court an
 ## Cycle 2 · Bounce approach and departure
 
 With a 0.5 mm gap and an 8 m/s vertical component, a symmetric shutter extrapolated through the tabletop. Bound the interval at the physical surface only for crossings within the table extents. An approaching ball now affects 22 lower-half samples instead of 68. An ascending ball affects 20 instead of 68. Both retain the upper fringe and no core samples darken. Checked incoming and outgoing shots in Chromium. Horizontal travel stayed at 140 changed samples. Fifteen tests and TypeScript passed. Next inspect nearly axial approaches and camera motion when the projection shrinks.
+
+## Cycle 3 · Axial motion
+
+In the tight contact camera, a 2 m/s lateral component crossed no brightness threshold by itself, yet adding an 8 m/s approach along the lens axis brightened 38 samples by up to 36 levels. Now base the onset on apparent transverse travel including perspective parallax. Reviewed the same court and camera in Chromium. Axial components of 0, +4, +8, −8 and +16 m/s all leave the centred 2 m/s lateral test unchanged. Moving the subject off axis still activates real parallax. Sixteen tests and TypeScript passed. Next check visibility through the physical net at the edge of contact.

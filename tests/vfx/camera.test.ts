@@ -158,3 +158,20 @@ it('limits exposure at the finite tabletop without inventing a bounce', () => {
   expect(velocity.y).toBe(8);
   fx.dispose!();
 });
+
+it('keeps a slow transverse shot clear as its axial component changes', () => {
+  const camera = new PerspectiveCamera(25, 16 / 9, 0.01, 30);
+  camera.position.set(0, 1, 0.48);
+  const { scene, position, velocity, fx, render } = fixture(undefined, camera, { height: 360 } as HTMLCanvasElement);
+  const mesh = scene.getObjectByName('vfx.ballExposure')!;
+  velocity.x = 2;
+  for (const z of [0, 4, 8, -8, 16]) {
+    velocity.z = z;
+    render(1);
+    expect(mesh.visible).toBe(false);
+  }
+  position.x = 0.08;
+  render(1);
+  expect(mesh.visible).toBe(true);
+  fx.dispose!();
+});

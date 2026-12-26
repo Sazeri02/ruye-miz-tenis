@@ -150,7 +150,11 @@ export function createExposure() {
       direction.copy(displacement).transformDirection(camera.matrixWorldInverse);
       const x = direction.x + centre.x * direction.z / depth;
       const y = direction.y + centre.y * direction.z / depth;
-      const span = Math.hypot(x, y) * travel;
+      // Axial velocity changes depth, but must not switch on a fringe when
+      // the apparent lateral travel is unchanged. Include off-axis parallax.
+      const transverse = Math.hypot(x, y);
+      response.value = MathUtils.smoothstep(distance * transverse, 0.003, 0.0045);
+      const span = transverse * travel;
       const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
       response.value *= MathUtils.smoothstep(pixels, 0.9, 1.35);
       screenLimit = Math.min(1, 0.018 * height / pixels);
