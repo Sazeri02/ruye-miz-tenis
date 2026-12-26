@@ -68,6 +68,7 @@ export class BroadcastRig {
   private retreat = 0
   private previousShot?: CameraCue['shot']
   private previousAspect = 0
+  private previousShift = 0
   private previousTangent = 0
 
   private fit(point: Vector3, safe: Insets) {
@@ -96,7 +97,7 @@ export class BroadcastRig {
       ? cue.score : undefined
     this.crop = !!score
     this.left = this.right = 0
-    this.lateral = this.crop && cue.shot === 'wide' && !!cue.subjects && camera.aspect < 1.15
+    this.lateral = this.crop && (cue.shot === 'player' || (cue.shot === 'wide' && !!cue.subjects)) && camera.aspect < 1.15
     const expansion = MathUtils.smoothstep(camera.aspect, 0.60, 1.15)
     const left = MathUtils.clamp(safe.left, 0, 0.4)
     const right = MathUtils.clamp(safe.right, 0, 0.4)
@@ -354,8 +355,13 @@ export class BroadcastRig {
         (this.left + this.right) / (2 * camera.aspect * (1 - left - right)))
     }
     if (this.crop) tangent = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+    let desiredShift = 0
     if (cue.shot === 'player' || ('subjects' in cue && cue.subjects)) {
       if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
+        // A point removes the ball from the active bounds. Keep the net
+        // moving continuously while the lens releases. The new crop still
+        // takes precedence if a moving subject needs immediate protection.
+        desiredShift = this.previousShift * Math.exp(-cue.dt / 0.24)
         const excess = Math.max(0, this.previousTangent - tangent)
         // Limit even the steepest return to 24 vertical degrees/second.
         const released = tangent + excess * Math.exp(-cue.dt / 0.65)
@@ -388,8 +394,9 @@ export class BroadcastRig {
       rise = Math.min(0, crown - Math.min(0.47, cue.titleBottom + 0.022))
     }
     const span = 2 * camera.aspect * tangent
-    const shift = this.lateral ? MathUtils.clamp(0,
+    const shift = this.lateral ? MathUtils.clamp(desiredShift,
       this.right / span + right - 0.5, 0.5 - left - this.left / span) : 0
+    this.previousShift = shift
     if (rise || shift) {
       camera.setViewOffset(camera.aspect, 1, shift * camera.aspect, rise, camera.aspect, 1)
       shifted.add(camera)

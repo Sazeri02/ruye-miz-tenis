@@ -995,3 +995,23 @@ it('compensates a limited tilt when the compact landscape score sits above the n
     last = camera.fov
   }
 })
+
+it.each(['player', 'wide'] as const)('releases the %s pan smoothly on a wide floor decision', shot => {
+  const subjects = state(0).players
+  const cue = { shot, subjects, dt: 1 / HZ, score: { top: 0.04, bottom: 0.14, right: 0.55 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  const rig = new BroadcastRig()
+  let net = 0
+  let fov = 0
+  for (let tick = 0; tick <= 180; tick++) {
+    const t = tick / 180
+    const ball = { x: 1.68 + 1.65 * t, y: 2.01 - 1.98 * t * t, z: -0.31 - 1.77 * t }
+    const camera = rig.frame({ ...cue, ball }, 390 / 844)
+    if (fov) expect(Math.abs(fov - camera.fov) * HZ).toBeLessThan(49)
+    fov = camera.fov
+    net = new Vector3(0, 0.76, 0).project(camera).x
+  }
+  const camera = rig.frame(cue, 390 / 844)
+  const x = new Vector3(0, 0.76, 0).project(camera).x
+  expect(Math.abs(x - net) * 195).toBeLessThan(1)
+})

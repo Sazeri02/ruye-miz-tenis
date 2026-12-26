@@ -28,7 +28,7 @@ try {
       window.advanceFlight = await mountFlight(document.querySelector('#app'))
     })
     let last
-    for (const tick of [513, 684, 750, 925]) {
+    for (const tick of [513, 684, 685, 750, 925]) {
       const frame = await page.evaluate(tick => window.advanceFlight(tick), tick)
       console.log(view, frame.tick, frame.phase, frame.shot, frame.peak, frame.misses, frame.blocked, frame.clearance, frame.ball)
       if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + view + tick + '.png' })
@@ -36,7 +36,7 @@ try {
       if (tick === 925 && view !== 'broadcast') assert(frame.clearance > 12, 'Point title hides the receiver')
       const master = view === 'broadcast' ? 'sideline' : view === 'court' ? 'wide' : 'player'
       assert.equal(frame.shot, tick === 750 && view !== 'player' ? 'reaction' : master)
-      assert.equal(frame.phase, tick < 685 ? 'rally' : tick === 750 ? 'point' : 'ready')
+      assert.equal(frame.phase, tick < 685 ? 'rally' : tick < 925 ? 'point' : 'ready')
       last = frame
     }
     assert(last.peak > 2)

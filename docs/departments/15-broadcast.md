@@ -389,3 +389,7 @@ At 800×450 the abrupt zoom at the floor call hid much of the action's scale. St
 ## Flight 6 · Short landscapes
 
 The high left score in short landscape limits downward tilt. Allow more lens lead as this constraint tightens. At 568×320 with a conservative top score, worst optical speed over the same native return dropped from 72.54 to 24.73°/s. Actual Chromium compact HUD at 513, 684, 750 and 925 showed the white ball just above the barrier before the point, both heads clear of the score in play, then an unobstructed winner face above the bottom point title. Zero misses or board overlaps. 92 broadcast tests passed. Next address player mode’s rapid zoom.
+
+## Flight 7 · Release the pan
+
+The 390×844 shoulder view peaked at 88.16°/s. Let it shift laterally like the court view. Both now release the principal point over 0.24 s when bounds shrink. In the same 240 Hz command trace with a top board, shoulder peak was 42.40°/s. The previous court net jump at tick 685 was 44.93 px, now 0.77 px maximum across the trace. Shoulder peak displacement 0.64 px. Chromium at 684 and 685 shows the two players, ball and table continuous across the call. 94 tests passed. The title arrives very close to the receiver’s hair on that first frame. Check its layout timing next.
