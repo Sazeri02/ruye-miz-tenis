@@ -172,3 +172,20 @@ The two kit designs are original. The director measured athlete height at about 
     QA_RELEASE view and 11 character tests passed, zero grip misses at all
     three widths. Six draws, 31,809 match and 16,393 compact triangles per
     model. Next, check the deep-lean waist and shoulder volume.
+17. The cycle 16 production assembly (cf14115 with engine 2e8ec55,
+    AI fedc20a, animation da1f829, lights d139464, arena 9667abd, cloth
+    865374d, broadcast c7b7544 and characters 72cdf5e) passed release,
+    12 tests including QA view and both entry sizes. Ticks 176 and 448,
+    pause 608 and reset 132. The ready view at 960 × 540 showed a table
+    about 31% of frame width and athlete height about 32% of the frame.
+
+    In the review 7 low return the waist bent abruptly. Redistributed
+    six torso loops and widened the hip-to-spine blend after comparing
+    36 transition intervals. Over 40,896 compact longitudinal samples
+    in Chromium the largest bend below the chest fell from 78.37° to
+    41.84°, with minimum opposing diameter 208 mm. The independent
+    mirrored lean regression improved from 86.65° to 48.04° on match
+    and reached 48.73° on compact. Combined tests with animation da1f829,
+    cloth 865374d and materials 53479a1 passed 101/101. Front and back
+    at 30° and 147° show a softer shirt fold. Next, address the upper
+    shorts panel crossing the jersey on the bent leg.

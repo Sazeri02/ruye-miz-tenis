@@ -347,3 +347,34 @@ it('keeps the wrist and cuff clear of the paddle on the low return', () => {
     player.dispose()
   }
 })
+
+it('distributes deep torso flexion across the waist without collapsing the ribs', () => {
+  for (const level of ['match', 'compact'] as const) {
+    const player = createAthlete(0, level)
+    const { jersey } = player.meshes
+    const stride = level === 'match' ? 25 : 17
+    let peak = 0,
+      narrowest = 1
+    for (const sign of [-1, 1]) {
+      player.bones.spine.position.y = 0.22
+      player.bones.spine.rotation.set(0.74, 0.18 * sign, 0.56 * sign, 'YXZ')
+      player.bones.chest.rotation.set(0.08, -0.14 * sign, 0.06 * sign)
+      player.root.updateMatrixWorld(true)
+      const sample = (row: number, col: number) =>
+        jersey.getVertexPosition(row * stride + col, new Vector3())
+      for (let row = 4; row < 11; row++)
+        for (let col = 0; col < stride - 1; col++) {
+          const p = sample(row, col)
+          const before = p.clone().sub(sample(row - 1, col))
+          const after = sample(row + 1, col).sub(p)
+          peak = Math.max(peak, (before.angleTo(after) * 180) / Math.PI)
+          const other = sample(row, (col + (stride - 1) / 2) % (stride - 1))
+          narrowest = Math.min(narrowest, p.distanceTo(other))
+        }
+    }
+    console.info(level, { peak, narrowest })
+    expect(narrowest).toBeGreaterThan(0.19)
+    expect(peak).toBeLessThan(60)
+    player.dispose()
+  }
+})
