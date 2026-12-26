@@ -16,6 +16,7 @@ interface Session {
   readonly lastResult?: { winner: string; ids: readonly [string, string] } | null
   readonly saveError?: 'invalid' | 'unavailable' | 'conflict' | null
   readonly tour?: object | null
+  checkHost?(signal: AbortSignal): Promise<void>
   retrySave?(): void
   start(name: string): Promise<Match | null>
   resume(): Promise<Match | null>
@@ -36,6 +37,19 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
   let disposed = false
   let launching = false
   let failed = false
+  const lifecycle = new AbortController()
+  let worker: 'cold' | 'checking' | 'available' | 'failed' = session.checkHost ? 'cold' : 'available'
+  async function prepare() {
+    if (disposed || !session.checkHost || worker === 'checking') return
+    worker = 'checking'
+    try {
+      await session.checkHost(lifecycle.signal)
+      worker = 'available'
+    } catch {
+      worker = 'failed'
+    }
+    update()
+  }
   const retryable = () => session.saveError === 'unavailable' && !!session.tour && !!session.retrySave
   const button = document.createElement('button')
   button.type = 'button'
@@ -44,12 +58,15 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     if (disposed) return
     const list = dialog?.querySelector('.tt-actions')
     if (!list || dialog?.dataset.page !== 'match') return
+    // A corrupt or conflicting save needs attention before any worker starts.
+    if (worker === 'cold' && dialog.open && session.phase !== 'blocked') void prepare()
     const title = dialog.querySelector('.tt-kicker')
     if (appearance && title && title.textContent !== appearance.eventTitle) {
       title.textContent = appearance.eventTitle
     }
     const settled = appearance && session.lastResult
-    const caption = failed && session.phase !== 'blocked' ? 'Retry tournament' : {
+    const caption = worker === 'checking' ? 'Checking tournament tables…' :
+      worker === 'failed' ? 'Retry tournament tables' : failed && session.phase !== 'blocked' ? 'Retry tournament' : {
       empty: 'Start tournament', ready: !settled ? 'Resume tournament' :
         settled.winner === settled.ids[0] ? 'Next fixture' : 'Finish event', preparing: 'Preparing fixture…',
       playing: 'Leave tournament', results: 'Next tournament', complete: 'Circuit complete',
@@ -59,7 +76,7 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     }[session.phase]
     if (button.textContent !== caption) button.textContent = caption
     // Keep the action focusable in the UI's cyclic gamepad/keyboard list.
-    const unavailable = launching || session.phase === 'complete' || session.phase === 'preparing' ||
+    const unavailable = worker === 'checking' || launching || session.phase === 'complete' || session.phase === 'preparing' ||
       (session.phase === 'blocked' && !retryable())
     button.setAttribute('aria-disabled', String(unavailable))
     if (!list.contains(button)) list.append(button)
@@ -86,6 +103,7 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     launching = true
     update()
     try {
+      if (worker === 'failed') return await prepare()
       if (session.phase === 'blocked') {
         session.retrySave?.()
         return
@@ -116,6 +134,7 @@ export function installMatchMenu(ctx: StudioContext, actions: Actions,
     resize(w, h, ratio) { hud.resize?.(w, h, ratio) },
     dispose() {
       disposed = true
+      lifecycle.abort()
       root.removeEventListener('tournamentchange', update)
       observer.disconnect()
       session.dispose()

@@ -39,8 +39,14 @@ try {
       save.call(this, name, value)
     }
   }, slot)
+  // Lose the first worker script. Retry starts a new isolated table.
+  await page.route('**/assets/table.worker-*.js', route => route.abort(), { times: 1 })
   await page.goto(server.resolvedUrls.local[0])
   await menu()
+  await button('Retry tournament tables').waitFor()
+  assert.equal(await read(), null)
+  await capture('worker')
+  await button('Retry tournament tables').click()
   await button('Start tournament').click()
   await button('Retry tournament save').waitFor()
   assert.equal(await read(), null)
