@@ -1,5 +1,5 @@
 import type { PerspectiveCamera } from 'three'
-import { standPaths, type ReturnPath } from './reflections'
+import { directLevel, standPaths, type ReturnPath } from './reflections'
 import { CourtView } from './view'
 import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
@@ -33,7 +33,7 @@ export function location(p: Vec3, view?: CourtView) {
     room: 0.22 + 0.037 * clamp(distance - 2, 0, 6),
     // A mild off-axis shelf keeps the nearest transients most present.
     trebleDb: -0.68 * clamp(distance - 2, 0, 6),
-    level: 1 / (1 + 0.103 * Math.max(0, distance - 2)),
+    level: directLevel(distance),
   }
 }
 

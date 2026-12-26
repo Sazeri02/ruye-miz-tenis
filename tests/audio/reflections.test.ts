@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { standPaths } from '../../src/audio/reflections'
+import { location } from '../../src/audio/court'
 import { CourtView } from '../../src/audio/view'
 
 it('uses extra path length from the closest stands around a centre contact', () => {
@@ -38,4 +39,24 @@ it('keeps the reflected energy balance smooth across stand changes', () => {
     }
     expect(worst).toBeLessThan(0.1)
   }
+})
+
+it('preserves the level of an equal-length side return at either end', () => {
+  function levels(distance: number) {
+    return [2, 0, -2].map(z => {
+      const p = { x: Math.sqrt(distance ** 2 - (z - 4) ** 2) - 12.7, y: 1, z }
+      const left = standPaths(p).find(path => path.pan < 0)!
+      expect(343 * left.seconds + Math.hypot(p.x, p.z - 4)).toBeCloseTo(distance, 6)
+      return location(p).level * left.gain
+    })
+  }
+  // The left stand is nearest for these equal-length paths.
+  const near = levels(12.25)
+  expect(near[0]).toBeGreaterThan(0)
+  expect(near[0]).toBeCloseTo(near[1], 7)
+  expect(near[0]).toBeCloseTo(near[2], 7)
+  // At 13 m one of the three contacts falls in the crossover with
+  // the end stand. Permit only the small taper from sharing its power.
+  const crossover = levels(13)
+  expect(20 * Math.log10(Math.max(...crossover) / Math.min(...crossover))).toBeLessThan(0.7)
 })

@@ -49,3 +49,21 @@ step relative to their paths-disabled renders. Peaks held at 0.0317
 and 0.0580. All 58 audio tests passed including the split placement
 assertion. Checking front and rear placement also exposed a level
 mismatch along equal-length rays. Next isolate that gain error.
+
+## 5 · Equal path levels
+
+An inverse distance ratio on the fader conflicted with the direct
+law, which softens attenuation to keep both players audible. Three
+13 m side reflections varied by 7.27 dB across the table. Undo the
+direct distance law for the early send and calibrate it at 4 m. The
+first equal-level assertion still failed by 0.65 dB. One of the three
+rays shared energy with an end stand in the crossover. Keep that
+case bounded at 0.7 dB and separately test three 12.25 m paths
+outside that taper. Those match to seven decimal places.
+
+All 59 audio tests and the build passed. In a production tournament
+quarterfinal the two decoded blade attacks measured −4.96 and
++5.03 dB right over left, followed by one scoring response. The
+largest decoded peak was 0.275. This run used software graphics,
+so it checks cue ordering and direction, not real-time rally tempo.
+Next verify actual engine events and sample timing together.

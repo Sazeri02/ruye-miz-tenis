@@ -13,16 +13,24 @@ export interface ReturnPath {
 const xPlane = 8.4 / 2 + 2.15
 const zPlane = 15.4 / 2 + 2.15
 
+export function directLevel(distance: number) {
+  return 1 / (1 + 0.103 * Math.max(0, distance - 2))
+}
+
 export function standPaths(p: Vec3, view?: CourtView): ReturnPath[] {
   if (Math.abs(p.x) >= xPlane || Math.abs(p.z) >= zPlane) return []
   const { x, z } = view?.mic ?? { x: 0, z: 4 }
   const direct = Math.hypot(x - p.x, z - p.z, 1 - p.y)
+  // A return taps the fader after direct attenuation. Undo it here
+  // so equal-length paths get equal sound pressure. Calibrate to a
+  // centre strike and limit gain close to the front row.
+  const scaleAtSource = 0.20 * 4 * directLevel(4) / directLevel(direct)
   function image(ix: number, iz: number) {
     const dx = ix - x, dz = iz - z
     const distance = Math.hypot(dx, dz, 1 - p.y)
     return {
       seconds: (distance - direct) / 343,
-      gain: 0.20 * direct / distance,
+      gain: scaleAtSource / Math.max(4, distance),
       pan: 0.85 * (dx * z - dz * x) / (4 * distance),
     }
   }
