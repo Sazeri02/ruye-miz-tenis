@@ -1,3 +1,4 @@
+import { combTwist } from './groom';
 import { trackHead, portraitVertex } from './portrait';
 import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
@@ -186,8 +187,21 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
 // growth axis by the same bone matrix as the normal, then project onto each
 // lock in view space. Fade anisotropy near the crown's singular direction.
 export function applyHairFlow(material: MeshStandardMaterial, moisture: { value: number }, groomed = false) {
+  const twist = { value: -214 / 173 };
+  if (groomed) {
+    // Character LODs reuse their bind geometry across rallies.
+    const fits = new WeakMap<object, number>();
+    material.onBeforeRender = (_renderer, _scene, _camera, geometry) => {
+      let fit = fits.get(geometry);
+      if (fit === undefined) {
+        fit = combTwist(geometry);
+        fits.set(geometry, fit);
+      }
+      twist.value = fit;
+    };
+  }
   const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
-  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v1' : 'studio.hair.flow.v6';
+  material.customProgramCacheKey = () => groomed ? 'studio.hair.combed.v2' : 'studio.hair.flow.v6';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -201,7 +215,8 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
       hairBind = position;
     `);
     shader.uniforms.studioMoisture = moisture;
-    shader.fragmentShader = 'uniform float studioMoisture;\n' + varying + shader.fragmentShader
+    shader.uniforms.combTwist = twist;
+    shader.fragmentShader = 'uniform float combTwist; uniform float studioMoisture;\n' + varying + shader.fragmentShader
       .replace('#include <roughnessmap_fragment>', /* glsl */ `
         #include <roughnessmap_fragment>
         // Follow the radial fall of the athlete groom in bind space.
@@ -209,7 +224,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
         vec2 radial = hairBind.xz;
         float radius2 = dot(radial, radial);
         float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
-        float warp = hairBind.y * 214.0 + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
+        float warp = -hairBind.y * (173.0 * combTwist) + 1.38 * sin(angle * 29.0 + hairBind.y * 43.0)
                    + 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
         // Differentiate angle analytically across the atan branch cut.
         vec2 slope = vec2(radial.y, -radial.x) * (173.0 / max(radius2, 1e-9));
