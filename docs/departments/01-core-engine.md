@@ -625,3 +625,22 @@ QA view cases passed. Native and WASM had zero delta over 2,400
 frames, 29 events, two points. Space served at 177, point 698.
 Next, check a strong cut over the table. The newer opponent chooses
 that command for a short touch more often than main.
+
+## Service cycle 14 — low, strong underspin
+
+With opponent 383f695 the light short command prompted a full-power
+cut at roughly 1.05 m from the net with 1.5–2.3 m/s of downward speed.
+That response landed 0/72. Sweeps on copies of those pre-swing states
+showed that a face-angle change alone failed for some very low drops.
+Shorten the forward travel on hard, short, falling underspin attempts.
+Open the face and reach up to 13 mm earlier when the target approaches
+the tabletop. Preserve the command's brush, normal reach and speed limits.
+
+A separate mirrored command fixture rose from 30/90 clean landings
+to 90/90 on native and WASM. With opponent 5e761b6 the unchanged
+tests/ai/grid.cpp passed at 1,378/1,440 short, 1,420/1,440 neutral,
+1,440/1,440 deep. tests/ai/clearance.cpp reported 82/96 positive-trim
+clean replies and 96/96 unopposed doubles. Main opponent retained
+571/576 and 572/576 clean, 45/45 signed spin pairs and exact parity.
+The eight QA tests passed. Space served at 161 and point ended at 684.
+Next, check the actual keyboard short and signed launch paths.

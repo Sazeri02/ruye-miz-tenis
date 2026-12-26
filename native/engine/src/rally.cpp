@@ -175,9 +175,19 @@ void returns(Components& c, Snapshot& s) {
             // and an open face. Blend continuously into the normal drive.
             const double push = low * std::clamp((.45 - shot.power)/.18, 0., 1.)
                                     * std::clamp((.10 - shot.spin)/.28, 0., 1.);
-            const double forward = 1.60 + 2.4*shot.power + .15*depth - 1.20*low + .45*push;
+            // A steep drop inside the end line gives a hard underspin
+            // stroke less room to drive. Shorten the stroke and open
+            // the face without altering the requested brush direction.
+            const double slice = std::clamp((-shot.spin - .55)/.35, 0., 1.)
+                               * std::clamp((1.46 - sign*stroke.target.z)/.23, 0., 1.)
+                               * std::clamp((shot.power - .55)/.32, 0., 1.)
+                               * std::clamp((-stroke.rise - .35)/.5, 0., 1.);
+            const double forward = 1.60 - 1.25*slice + 2.4*shot.power + .15*depth - 1.20*low + .45*push;
             target = stroke.target;
-            target.z += sign*(.026 - dt*forward);
+            // Just above the playing surface take a falling ball earlier on the blade.
+            // The contact window still depends on player timing.
+            const double pickup = slice*std::clamp((.842 - stroke.target.y)/.045, 0., 1.);
+            target.z += sign*(.026 - dt*forward - .013*pickup);
             // A ball still rising off the table needs less help than
             // one dropping below the tape. Use the prediction at commit,
             // never a correction based on the ball after the swing starts.
@@ -200,6 +210,7 @@ void returns(Components& c, Snapshot& s) {
             const double closing = std::clamp(stroke.rise*.022, 0., .035);
             pitch += drive*(std::min(.075, .053*fall) - closing)
                    + push*std::clamp(.048*(fall - 1.26), 0., .055);
+            pitch += slice*std::clamp(.015 + .083*fall - .024*pickup, 0., .215);
             yaw = .11*shot.aimX;
             if (++stroke.age > 33) stroke = {};
         }
