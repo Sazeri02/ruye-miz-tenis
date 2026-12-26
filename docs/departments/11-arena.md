@@ -319,3 +319,9 @@ The initial trial exceeded the 250,000 full geometry ceiling by 390 triangles. C
 At 202 triangles per detailed face, the three rings shaping the eyes and lips continued behind both ears into the hair. Removed their hidden segments while preserving the central face and reconstructed the indices without degenerate triangles.
 
 Inspected the detailed #seats view and the 1280×720 graphite game. The visible brows, mouth and iris relief are retained. New checks require at most 172 triangles and every vertex referenced, in addition to unit normals. Typecheck, 29 tests and all six graphite cuts passed. Full geometry reduced by 7,350 triangles and broadside from 66,652 to 64,762. Next, use that margin for shaped sleeves in the gallery silhouettes.
+
+## Spectator silhouettes 04 · Rotated sleeve joints
+
+The #gallery inspection showed forearms attached to wide rectangular chests with no upper-arm silhouette. Narrowed each jacket and integrated two tapered sleeves into its existing instanced batch. Computed the elbow in the same scaled, rotated garment coordinates as its cuff. The first pass had spikes towards the aisle. Turned the outer point towards the torso and reduced the cuff angle.
+
+Inspected the compact gallery and 640×360 app before and after the rotation. The new clearance test requires all 1,456 elbow centres to meet the corresponding cuff within 0.01 mm. Typecheck, 30 tests and six cuts passed with 65,962 triangles in 42 broadside draws. The post-point spectators’ hair and jaw meet at jagged angles. Next, shape a cap around their heads without another instance batch.

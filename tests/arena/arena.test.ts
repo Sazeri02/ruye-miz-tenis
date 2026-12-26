@@ -470,6 +470,27 @@ describe('tournament venue', () => {
     expect(n.getY(9)).toBeGreaterThan(0.95)
     arena.dispose!()
   })
+  it('seats all compact elbows at their own rotated sleeve centre', () => {
+    const { batch, arena } = mount(640)
+    const jackets = batch('wardrobe-jacket'),
+      arms = batch('fabric-forearm')
+    const joint = new Vector3(),
+      m = new Matrix4(),
+      elbow = new Vector3()
+    const pos = jackets.geometry.attributes.position
+    let maxGap = 0
+    for (let i = 0; i < arms.count; i++) {
+      jackets.getMatrixAt(Math.floor(i / 2), m)
+      joint.set(0, 0, 0)
+      for (let j = 0; j < 3; j++) joint.add(new Vector3().fromBufferAttribute(pos, 18 + 6 * (i % 2) + j))
+      joint.multiplyScalar(1 / 3).applyMatrix4(m)
+      arms.getMatrixAt(i, m)
+      elbow.set(0, -0.5, 0).applyMatrix4(m)
+      maxGap = Math.max(maxGap, joint.distanceTo(elbow))
+    }
+    expect(maxGap).toBeLessThan(0.00001)
+    arena.dispose!()
+  })
   it('preserves occupancy and cuts the triangle count on small screens', () => {
     const desktop = mount(),
       phone = mount(400)

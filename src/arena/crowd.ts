@@ -1,7 +1,7 @@
 import { faceDetails } from './features'
 import type { Venue } from './venue'
 import type { Arm } from './applause'
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
+import { BufferGeometry, Color, Float32BufferAttribute, Euler, Vector3 } from 'three'
 import type { Parts, Point } from './batches'
 import { boundaries } from './court'
 import { forEachSeat } from './stands'
@@ -181,12 +181,14 @@ export function galleryArm() {
   arm.computeVertexNormals()
   return arm
 }
+// Match the forearm joint to the exact centre of the jacket cuff.
+const cuff = (s: number): Point => [s * 0.425, -0.026, 0.197]
 export function galleryJacket() {
   const mesh = profile(
     [
-      [-0.5, 0.42, 0.48, 0.07],
-      [0.32, 0.5, 0.46, 0],
-      [0.476, 0.244, 0.277, 0],
+      [-0.5, 0.369, 0.402, 0.04],
+      [0.32, 0.418, 0.423, 0],
+      [0.476, 0.166, 0.237, 0],
     ],
     6,
   )
@@ -196,6 +198,32 @@ export function galleryJacket() {
     if (i >= 6 && i < 12) pos.setY(i, 0.36 - 0.19 * Math.abs(pos.getX(i)))
     if (i >= 12) pos.setY(i, 0.49 - 0.14 * Math.abs(pos.getX(i)))
   }
+  // Keep both short sleeves in the garment batch. The inside point of
+  // the shoulder triangle sits inside the torso.
+  const xyz = Array.from(pos.array),
+    indices = Array.from(mesh.index!.array)
+  for (const sign of [-1, 1]) {
+    const [x, y, z] = cuff(sign)
+    const first = xyz.length / 3
+    for (const [cx, cy, cz, rx, rz] of [
+      [x, y, z, 0.183, 0.234],
+      [0.302 * sign, 0.302, 0.017, 0.211, 0.279],
+    ] as const) {
+      for (let i = 0; i < 3; i++) {
+        const a = (i * 2 * Math.PI) / 3 + (sign * Math.PI) / 6
+        xyz.push(cx + rx * Math.sin(a), cy - 0.023 * sign * Math.sin(a), cz + rz * Math.cos(a))
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = first + i,
+        b = first + ((i + 1) % 3)
+      indices.push(a, b, a + 3, b, b + 3, a + 3)
+    }
+    indices.push(first, first + 2, first + 1, first + 3, first + 4, first + 5)
+  }
+  mesh.setIndex(indices)
+  mesh.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  mesh.deleteAttribute('normal')
   mesh.computeVertexNormals()
   return mesh
 }
@@ -310,14 +338,10 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       // continuous shoulder profile, bent lower-body mesh and overlapping
       // closed head volumes there. Preserve the deterministic seating map.
       if (!detailed) {
-        p.solid(
-          'jacket',
-          'wardrobe',
-          tee,
-          [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228],
-          [width + 0.094, height + 0.086, 0.31],
-          [lean, yaw * 0.34, 0],
-        )
+        const centre: Point = [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228]
+        const size: Point = [width + 0.094, height + 0.086, 0.31]
+        const rotation: Point = [lean, yaw * 0.34, 0]
+        p.solid('jacket', 'wardrobe', tee, centre, size, rotation)
         p.solid(
           'gallery',
           'face',
@@ -340,7 +364,11 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
           p.span(
             'fabric',
             face,
-            [x + s * width * 0.442, shoulder - 0.273, z + 0.049 + lean * 0.19],
+            new Vector3(...cuff(s))
+              .multiply(new Vector3(...size))
+              .applyEuler(new Euler(...rotation))
+              .add(new Vector3(...centre))
+              .toArray(),
             [
               x + s * (together ? 0.027 : 0.097 + 0.047 * angle),
               together ? shoulder - 0.167 + 0.038 * angle : y + 0.58,
