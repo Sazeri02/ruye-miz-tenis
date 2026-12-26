@@ -663,3 +663,23 @@ eight-match samples produced 471/706, 772/1,105 and 1,060/1,421 clean
 late strokes, with median gaps of 130, 134 and 135 ticks. Recheck the
 exact branch head through the built application, the full seeded
 leagues and the unchanged shared engine suite before integration.
+
+### Integrated stroke cycle 8 — intermediate charge
+
+The fresh keyboard-mapper fixture passed the tap cases but returned
+only 532/576 at a 161 ms hold on 7a6b6f5, short of the fixture's
+540 requirement. The misses comprised 18 neutral and 26 positive
+trim replies. Height estimates around 23–26 cm still got the extra
+pickup power because the ball was close to the net.
+
+Fade that extra drive as the observed height rises. On the release
+WASM, tests/ai/openings.mjs now passes 576/576 at all eight timings
+(4,608 total). A local native ten-charge sweep from 0.516 to 0.894
+rose from 5,647/5,760 clean replies to 5,760/5,760. The regular grid
+returned 1,440/1,439/1,440. Twelve integrated matches gave 2,295/2,959
+clean low contacts and 1,152/1,383 above. The seven regression matches
+finished in 515 points. The mapper fixture leaves the server idle after
+release and does not estimate human win rates.
+
+Next, verify the exact integrated commit with both native and WASM
+leagues, the shared keyboard path, CI and the engine's original gates.
