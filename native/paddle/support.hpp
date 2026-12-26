@@ -10,6 +10,7 @@ class Support {
     Vec3 centre_{}, normal_{};
     int pinned_ = -1, previous_ = -1;
     double previousGap_ = 0;
+    double envelope_=0;
     int shrinking_ = 0;
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
@@ -36,7 +37,8 @@ public:
         pinned_=-1;
     }
     bool sustained(int player, const Contact& hit) const {
-        return pinned_==player && opposed(hit,collapse);
+        return pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
+               opposed(hit,envelope_);
     }
     // After applying a blade impulse, cancel only the component pressing
     // into an opposing support. Avoid repeatedly applying restitution to
@@ -55,6 +57,7 @@ public:
         previousGap_=gap;
         if (!opposed(hit,shrinking_>=2 ? collapse : tolerance)) return false;
         pinned_=player;
+        envelope_=opposed(hit,tolerance) ? tolerance : collapse;
         const auto project = [this](Vec3 v, double d) {
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};
         };

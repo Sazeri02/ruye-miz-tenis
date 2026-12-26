@@ -611,3 +611,12 @@ above the tape. Require the previous surface point still to be within
 the sphere's contact envelope. Zero false constraints or suppressed
 returns on all 128 cases. No failures in the full pinch suite. Browser
 serve 161 led to point 685. Next, check separation from the support.
+
+### Support cycle 5 · Outgoing motion
+
+The held state still suppressed 256 separating responses and 256 new
+strikes outside the original narrow envelope. Retain the activation
+envelope and require a velocity into the support to suppress continued
+pressure. Both counts dropped to zero and the other player's candidate
+was always preserved. Browser serve 177 led to point 701. Next, test
+caller-provided normal vectors of different lengths.
