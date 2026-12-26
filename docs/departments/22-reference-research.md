@@ -55,3 +55,14 @@ or an outward envelope of 76–101 ticks. A 90° projected elbow with 30/40 px
 segments and 2 px radial errors spans 76.60°–103.40°. The missing knee stays
 null. Next, verify timing precision against an independent decoder and check for
 outward rounding drift at clock boundaries.
+
+## 06 · Exact tick boundaries
+
+Decimal timestamps 0.033333333 and 0.066666667 produced an incorrect [7,17]
+tick envelope for 30 fps frame boundaries. Added exact per-row time bases
+and rational PTS arithmetic. The same case now gives [8,16], with nonzero
+stream start covered. All 11 tests pass including a comparison with FFprobe
+of 30 timestamps and the time base. The H.264 stress file also agrees on
+640 × 360, 750/31 fps, 1/12800 s time base and 1.24 s duration. Unknown
+sample aspect is reported as null. Next, run the original source audit
+when accessible and validate court appearance statistics.

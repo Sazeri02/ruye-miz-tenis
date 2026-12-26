@@ -119,3 +119,8 @@ Offsets start at the reviewed range's first PTS. Time between contacts ranges
 from the later lower bound minus the earlier upper bound to the later upper bound
 minus the earlier lower bound. The reported engine tick envelope rounds outwards
 at 240 Hz. Distinguish observed times from simulated tick indices.
+
+Use the CSV row's rational time base and integer PTS for tick calculations.
+Decimal seconds are for display and consistency checks. The optional system
+FFprobe test compares every timestamp and time base with a second tool.
+Unknown sample aspect ratio appears as null and requires verification.
