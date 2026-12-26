@@ -38,7 +38,7 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
 }
 
 TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
-                           const Toss* service) noexcept {
+                           const Toss* service, Flight preBounce) noexcept {
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)))
         return {Status::BadContact};
     if (events.count == 0) return {Status::Ok};
@@ -66,6 +66,22 @@ TickResult consumeContacts(Match& rules, Snapshot& snapshot, Events& events,
             if (candidate.phase() == Phase::Tossing) {
                 if (!service) return {Status::MissingToss};
                 event.toss = *service;
+            } else if (candidate.phase() != Phase::Playable && candidate.live()
+                       && candidate.nextHitter() == event.player) {
+                // The paddle event reports a contact point, not the centre.
+                // Leave a radius of uncertainty around the table boundaries.
+                constexpr double radius = 0.02;
+                const double endZ = event.player == candidate.score().nearEnd
+                    ? raw.position.z : -raw.position.z;
+                const bool above = raw.position.y > 0.76 + radius &&
+                    std::abs(raw.position.x) <= 0.7625 - radius &&
+                    std::abs(endZ) <= 1.37 - radius;
+                if (endZ > 1.37 + radius) event.action = Action::Out;
+                else if (above || preBounce == Flight::TowardsSurface)
+                    event.action = Action::Obstruction;
+                else if (preBounce == Flight::AwayFromSurface)
+                    event.action = Action::Out;
+                else return {Status::NeedsTrajectory};
             }
             break;
         case Kind::table:

@@ -121,3 +121,17 @@ node build/match/test.cjs
    displayed the baseline status and loaded the release Wasm at 240 Hz.
    The app does not yet route inputs to gameplay. Next, verify department
    match state survives rollback and seek during active service and deuce.
+
+6. Before this fix a receiver paddle arriving before a legal first bounce
+   rejected the tick. The optional batch adapter now distinguishes a clear
+   volley above the table, a net-serve obstruction, and a missed shot beyond
+   the end line. Near the perimeter the contact point alone cannot resolve
+   travel direction. On NeedsTrajectory, supply Flight::TowardsSurface or
+   Flight::AwayFromSurface based on incoming motion. Native and Wasm ran
+   1,259,844 checks including all 16 combinations of initial server, ends,
+   net and beyond-end contact, plus both directions outside the sideline.
+   With architecture 5757bbf, engine c7a117e, ball c132d71, paddle 8ab9d6e,
+   biomech 4038959 and AI 3bd7d2a in a separate tree, the scripted fixture
+   scored at tick 280. The combined release passed the architecture browser
+   check at 960×540 and 390×844. This engine revision had no serve path yet.
+   Next, exercise the newer engine's measured service and rollback path.

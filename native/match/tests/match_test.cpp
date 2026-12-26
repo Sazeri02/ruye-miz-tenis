@@ -439,7 +439,56 @@ void calls() {
                 count, points, changes, gamePoints, matchPoints, deuce, towel);
 }
 
+void volleys() {
+    for (auto end : {left, right}) {
+        for (auto initial : {left, right}) {
+            for (bool net : {false, true}) {
+                for (bool beyond : {false, true}) {
+                    Fixture f({3, initial, end});
+                    CHECK(f.serve().accepted());
+                    CHECK(f.send(A::TopBounce, initial).accepted());
+                    if (net) CHECK(f.send(A::Net).accepted());
+                    tt::Snapshot state{};
+                    state.tick = ++f.tick;
+                    tt::Events events{};
+                    const auto receiver = other(initial);
+                    const double sign = receiver == end ? 1 : -1;
+                    const auto z = sign * (beyond ? 1.45 : 0.97);
+                    events.items[events.count++] = {state.tick, tt::Kind::paddle,
+                        int(receiver), {0, 1.0, z}, 4.5};
+                    auto result = consumeContacts(f.rules, state, events);
+                    CHECK(result.ok());
+                    if (beyond) {
+                        CHECK(result.last.reason == Reason::BadServe && result.last.winner == receiver);
+                    } else if (net) {
+                        CHECK(result.last.reason == Reason::NetServe && result.last.call == Call::Let);
+                    } else {
+                        CHECK(result.last.reason == Reason::Obstruction && result.last.winner == initial);
+                    }
+                }
+            }
+        }
+    }
+    Fixture f;
+    CHECK(f.land().accepted());
+    CHECK(f.send(A::Strike, right).accepted());
+    tt::Snapshot state{};
+    state.tick = ++f.tick;
+    tt::Events events{};
+    events.items[events.count++] = {state.tick, tt::Kind::paddle, 0, {1, 1.0, 0.8}, 5};
+    CHECK(consumeContacts(f.rules, state, events).status == Status::NeedsTrajectory);
+    CHECK(f.rules.phase() == Phase::ReturnFlight);
+    auto missed = f.rules;
+    auto copy = events;
+    auto out = consumeContacts(missed, state, copy, nullptr, Flight::AwayFromSurface);
+    CHECK(out.ok() && out.last.winner == left && out.last.reason == Reason::BadReturn);
+    auto obstruction = consumeContacts(f.rules, state, events, nullptr, Flight::TowardsSurface);
+    CHECK(obstruction.ok() && obstruction.last.winner == right);
+    CHECK(obstruction.last.reason == Reason::Obstruction);
+}
+
 int main() {
+    volleys();
     calls();
     contactBatch();
     tossTracking();
