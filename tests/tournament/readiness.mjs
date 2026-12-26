@@ -1,5 +1,5 @@
-// Lose one worker startup message on the release entry. Advance the display
-// clock to observe the timeout, then let the replacement run real WASM.
+// Drop two worker startup messages on the release entry. Trigger a timeout,
+// cancel the retry, then let the replacement run real WASM.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -26,8 +26,8 @@ try {
     const send = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (data, ...rest) {
       if (data?.check && data.wasmUrl) tables.add(this)
-      if (data?.check && data.wasmUrl && !window.dropped) {
-        window.dropped = true
+      if (data?.check && data.wasmUrl && (window.dropped ?? 0) < 2) {
+        window.dropped = (window.dropped ?? 0) + 1
         return
       }
       return send.call(this, data, ...rest)
@@ -45,6 +45,11 @@ try {
   assert.ok(await empty())
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'timeout.png' })
   await button('Retry').click()
+  await page.waitForFunction(() => window.dropped === 2)
+  await button('Cancel').click()
+  assert.equal(await page.evaluate(() => window.tableCount()), 0)
+  assert.ok(await empty())
+  await button('Tournament').click()
   await button('Start circuit').waitFor()
   assert.ok(await empty())
   assert.equal(await page.evaluate(() => window.tableCount()), 1)
@@ -56,7 +61,7 @@ try {
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('rmt.tournament.v1')).events), [[]])
   assert.deepEqual(errors, [])
-  console.log('Lost startup, retry before writing and native launch passed')
+  console.log('Timeout, cancelled retry, preview release and native launch passed')
 } finally {
   await browser?.close()
   await server.close()

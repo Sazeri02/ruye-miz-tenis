@@ -341,8 +341,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
 
   return {
     get phase() {
-      if (saveError || hostError) return 'blocked'
+      // The UI only offers cancellation for preparing. A previous check
+      // failure remains in hostError until the retry actually succeeds.
       if (pending) return 'preparing'
+      if (saveError || hostError) return 'blocked'
       if (active) return 'playing'
       if (matchError) return 'interrupted'
       if (!tour) return 'empty'
