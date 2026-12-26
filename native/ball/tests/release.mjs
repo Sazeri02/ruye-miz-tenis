@@ -1,5 +1,6 @@
 // Compare a real release serve with native trajectory prediction through
 // both table bounces. Never use frames across an intervening paddle hit.
+import { convertReview } from './review.mjs'
 import { cameraParameters } from '../calibration/camera.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -61,6 +62,11 @@ function test(aim, power, spin, zoom) {
     sparse.push(samples[Math.round(frame*240/25)])
   }
   assert.ok(compare(sparse).within)
+  const rounded = compare(sparse.map(([, ...row], i) => [i/25, ...row]))
+  assert.ok(rounded.max_px > .1)
+  const pts = JSON.parse(execFileSync('build/ball-evaluate', [],
+    { input: convertReview(projection, launch, sparse), encoding: 'utf8' }))
+  assert.ok(pts.within && pts.max_px < 1e-7 && pts.samples === sparse.length-1)
   const delayed = compare(sparse.map(([t, ...rest]) => [t+.04, ...rest]))
   assert.equal(delayed.within, false)
   // Omit one occluded frame. A common shift can explain a clock error,
@@ -75,7 +81,7 @@ function test(aim, power, spin, zoom) {
   const jumped = visible.map(([t, ...rest], i) => [t+(i<visible.length/2 ? 0 : .012), ...rest])
   assert.deepEqual(compare(jumped, grid).within_ms, [])
   return { aim, power, spin, zoom, poseErrors, bounces, ticks: full.samples, peakPx: full.max_px,
-    delayedPx: delayed.max_px, acceptedMs: fit.within_ms }
+    nominalPx: rounded.max_px, ptsPx: pts.max_px, delayedPx: delayed.max_px, acceptedMs: fit.within_ms }
 }
 
 for (const input of [[0,.55,0,1], [-1,.35,-.5,1.25], [1,.75,.5,.8]]) console.log(test(...input))

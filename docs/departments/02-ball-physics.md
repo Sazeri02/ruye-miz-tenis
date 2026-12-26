@@ -463,3 +463,36 @@ node native/ball/tests/scene.mjs
 
 Next, compare the error introduced by tick-quantized samples against
 the uncertainty of the 25 fps observation times.
+
+## Timing 9 · actual presentation time
+
+Rounding 25 Hz to the nearest release tick and then labelling those positions
+at exact 40 ms intervals introduced 0.728, 1.008 and 0.519 px peak errors.
+One crossed the fixture's one-pixel threshold without any physics change.
+
+Use the Python 3 standard library adapter for a single reviewed, unedited
+real-time flight. Supply CSV from `tools/reference/analyze.py --frames`
+and the JSON output of `tools/reference/calibrate.py`. Keep all local
+inputs outside the repository.
+
+```sh
+python3 native/ball/calibration/review.py pose.json review.json < frames.csv | build/ball-evaluate
+```
+
+The review JSON fields are `clock` ("real-time"), `launch_frame` (zero-based
+decoded index), three world triples `position_m`, `velocity_m_s` and
+`spin_rad_s`, coefficients `drag` and `lift_slope`, and `observations`
+(ordered arrays of frame index, u, v, radial error bound in px). Omit
+unseen centres, keep the full scan. Use the common offset search if
+launch is between frames. Do not apply this to slow-motion replays.
+
+The adapter differences rational timestamps before floating-point
+conversion. It rejects missing scan rows and cut candidates even in an
+occlusion. A scan cannot certify continuity or playback rate by itself.
+The release test replays synthetic CSV with variable frame intervals,
+a timestamp epoch above 2^53 and one omitted centre per flight. All 61
+visible centres fit with peak error below 1.03e-13 px. Changing the cut
+flag on the omitted frame, removing that scan row, or declaring a replay
+rejected each track. These are synthetic timing checks only.
+
+Next, inspect solver continuity when contact changes between adjacent ticks.
