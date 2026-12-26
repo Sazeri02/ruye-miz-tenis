@@ -108,3 +108,32 @@ it('leaves the projected net tape above the near head on both ends', () => {
     expect(edge.x - centreLine.x).toBeGreaterThan(0.16)
   }
 })
+
+it('protects deep recoveries then eases back without breathing on normal returns', () => {
+  const camera = new PerspectiveCamera()
+  const live = createModule({ camera } as StudioContext)
+  live.resize(768, 432)
+  live.frame(state(0))
+  const normal = camera.fov
+  const deep = state(48)
+  deep.players[0].position = { x: -2.35, y: 0, z: 3.9 }
+  live.frame(deep)
+  const expanded = camera.fov
+  expect(expanded).toBeGreaterThan(normal)
+  const foot = new Vector3(-2.81, 0, 4.12).project(camera)
+  expect(foot.y).toBeGreaterThanOrEqual(-0.88001)
+  expect(foot.x).toBeGreaterThanOrEqual(-0.90001)
+  live.frame(state(52))
+  expect(camera.fov).toBeLessThan(expanded)
+  expect(camera.fov).toBeGreaterThan(expanded - 0.5)
+  live.frame(state(8 * HZ))
+  expect(camera.fov).toBeCloseTo(normal, 3)
+  live.frame(state(0))
+  expect(camera.fov).toBe(normal)
+  for (let i = 1; i < 200; i++) {
+    const rally = state(i)
+    rally.ball.position.x = Math.sin(i / 30)
+    live.frame(rally)
+    expect(camera.fov).toBe(normal)
+  }
+})

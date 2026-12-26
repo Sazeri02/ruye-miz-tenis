@@ -47,3 +47,13 @@ the net in the 768×432 and 270×540 views. The regression check requires a
 gap above 0.035 normalized device units for a 1.82 m crown at 1.86 m depth.
 All 12 tests and type checks passed. Tradeoff: the near edge is smaller.
 Next, handle recovery movement outside the default volume.
+
+## Iteration 3 · Recovery tracking
+
+The 3.9 m retreat lost the near player's feet below the frame and the
+270×540 composition wasted vertical space. Added projected body and lob
+bounds, a tighter portrait dead zone, immediate expansion and a 0.65 s
+release time constant. Chromium WebGL now shows both shoes in the retreat
+at NDC centre y = −0.809 and a portrait FOV of 40.84° (formerly 58.36°).
+The 16:9 ordinary rally stayed at 29.08° over 199 synthetic ball positions.
+13 tests and type checks passed. Next, address the shoulder camera occlusion.

@@ -4,7 +4,7 @@ import type { ReplayShot } from './replay'
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
-  | { shot: 'wide' }
+  | { shot: 'wide'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
   | { shot: ReplayShot; impact: Anchor; ball: Anchor; relativeTime: number }
@@ -30,12 +30,24 @@ function box(x: number, low: number, high: number, z: number) {
 // Feet and far headroom drive the vertical bounds. Allow more height
 // for the lob than for the players near the ends.
 const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
+const body = box(0.46, 0, 2, 0.22)
+const compact = box(1.12, 0, 2.05, 2.55)
 const table = box(0.92, 0.76, 1.55, 1.37)
 
 /** Reuses one unparented camera. No timers, input handlers or simulation writes. */
 export class BroadcastRig {
   private readonly target = new Vector3()
   private readonly scratch = new Vector3()
+
+  private previousAspect = 0
+  private previousTangent = 0
+
+  private fit(point: Vector3, safe: Insets) {
+    const { x, y, z } = point.applyMatrix4(this.camera.matrixWorldInverse)
+    const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
+    const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
+    return Math.max(Math.abs(x) / (-z * this.camera.aspect * width), Math.abs(y) / (-z * height))
+  }
 
   constructor(readonly end: End = 1, readonly camera = new PerspectiveCamera(30, 16 / 9, 0.05, 120)) {}
 
@@ -52,7 +64,7 @@ export class BroadcastRig {
         eye.set(1.05 * side, 6.35, 9.4 * side)
         aim.set(0, 0.77, 0.15 * side)
         fov = 24
-        bounds = court
+        bounds = cue.subjects && camera.aspect < 1 ? compact : court
         break
       case 'player': {
         const x = MathUtils.clamp(cue.player.x, -1.8, 1.8)
@@ -94,13 +106,31 @@ export class BroadcastRig {
     let tangent = Math.tan(MathUtils.degToRad(fov / 2))
     if (bounds) {
       for (const point of bounds) {
-        const { x, y, z } = this.scratch.copy(point).applyMatrix4(camera.matrixWorldInverse)
-        const width = 1 - 2 * MathUtils.clamp(x < 0 ? safe.left : safe.right, 0, 0.4)
-        const height = 1 - 2 * MathUtils.clamp(y < 0 ? safe.bottom : safe.top, 0, 0.4)
-        tangent = Math.max(tangent, Math.abs(x) / (-z * camera.aspect * width), Math.abs(y) / (-z * height))
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(point), safe))
       }
     } else {
       tangent /= Math.min(camera.aspect, 1)
+    }
+    if (cue.shot === 'wide' && cue.subjects) {
+      // Normal play stays in a fixed dead zone. Expand immediately to protect
+      // deep recoveries, then release slowly without chasing ordinary strokes.
+      for (const subject of cue.subjects) {
+        for (const point of body) {
+          tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(subject.position), safe))
+        }
+      }
+      const b = cue.ball
+      if (b && Math.abs(b.z) < 4.5 && Math.abs(b.x) < 3.5 && b.y > 0.72 && b.y < 4.5) {
+        tangent = Math.max(tangent, this.fit(this.scratch.copy(b), safe))
+      }
+      if (this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0) {
+        const excess = Math.max(0, this.previousTangent - tangent)
+        tangent += excess * Math.exp(-cue.dt / 0.65)
+      }
+      this.previousAspect = camera.aspect
+      this.previousTangent = tangent
+    } else {
+      this.previousAspect = 0
     }
     camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent))
     camera.updateProjectionMatrix()

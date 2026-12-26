@@ -49,11 +49,14 @@ export const createModule = ((ctx: StudioContext) => {
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
-  const wide = { shot: 'wide' } as const
+  const wide: Extract<CameraCue, { shot: 'wide' }> = { shot: 'wide' }
 
   function frame(state: Snapshot) {
     const live = state.phase === 'ready' || state.phase === 'rally'
     if (live || state.tick < lastTick) winner = undefined
+    wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
+    wide.ball = state.phase === 'rally' ? state.ball.position : undefined
+    wide.subjects = state.players
     lastTick = state.tick
     const elapsed = (state.tick - pointTick) / HZ
     let cue: CameraCue = wide
