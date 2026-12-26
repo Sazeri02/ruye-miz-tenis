@@ -201,3 +201,13 @@ peers. All 2,100 yielded measurements, with 107.09–116.83 rad/s topspin
 and 5.02–5.11 m/s speed. These are seven openings, not independent feeds.
 54 tests and production build passed. Next, associate a single reading with each
 return and reject stale snapshot data.
+
+## Receive analysis 2 · Attribute one reading per attempt
+
+Associate the first near-side bounce with the resolved return. Ignore the
+local service bounce, incomplete attempts, lets and missing snapshots. A
+second near bounce cannot replace the first. New tests verified retained
+110 rad/s against a later −90 rad/s reading and no carry-over after a let.
+All 56 tests and build passed. The 2,232-attempt integrated keyboard sweep
+produced a final receive reading for every trial with unchanged outcomes.
+Next, present a concise post-block breakdown without projecting spin during play.

@@ -1,4 +1,5 @@
-import { HZ, TABLE, type StudioEvent } from '../contracts'
+import { measureReceive, type ReceiveReading } from './reception'
+import { HZ, TABLE, type Snapshot, type StudioEvent } from '../contracts'
 
 export const shortZoneM = 0.48
 
@@ -7,21 +8,24 @@ export function createReturnObserver() {
   let stage: 'waiting' | 'incoming' | 'received' | 'struck' = 'waiting'
 
   let feedDepthM = 0
+  let reading: ReceiveReading | null = null
   let incomingTick: number | null = null
   let contact: { exchangeMs: number, heightM: number } | null = null
 
   function finish<T>(outcome: T) {
     stage = 'waiting'
-    const result = { ...outcome, feedDepthM, contact }
+    const result = { ...outcome, feedDepthM, contact, reading }
+    reading = null
     incomingTick = null
     contact = null
     return result
   }
 
-  function observe(event: StudioEvent) {
+  function observe(event: StudioEvent, state?: Snapshot) {
     switch (event.kind) {
       case 'let':
       case 'serve':
+        reading = null
         incomingTick = null
         contact = null
         stage = event.kind === 'serve' && event.side === 1 ? 'incoming' : 'waiting'
@@ -44,6 +48,7 @@ export function createReturnObserver() {
           if (stage === 'incoming') {
             stage = 'received'
             feedDepthM = z
+            reading = measureReceive(event, state)
           }
         }
         return

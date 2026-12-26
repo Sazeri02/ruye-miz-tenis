@@ -73,7 +73,7 @@ export function createModule(ctx: StudioContext) {
         phase = event.kind
       } else if (event.kind === 'serve' || event.kind === 'paddle') phase = 'rally'
       if (!practice) return match.observe(event)
-      if (!practice.observe(event)) return
+      if (!practice.observe(event, state)) return
       const block = practice.read()
       if (block.complete) review = progression.record(settings.difficulty, block)
     },

@@ -1,6 +1,7 @@
+import type { ReceiveReading } from './reception'
 import { createPlacementReview } from './placement'
 import { createReturnObserver, shortZoneM } from './return'
-import { TABLE, type StudioEvent } from '../contracts'
+import { TABLE, type Snapshot, type StudioEvent } from '../contracts'
 import { reviewOpportunity, type DesignSettings, type Tactic } from './balance'
 
 export const drills = ['depth', 'touch', 'switch'] as const
@@ -43,6 +44,7 @@ export function insideTarget(target: Target, x: number, z: number) {
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
 export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
   const results: Result[] = []
+  let lastReceive: ReceiveReading | null = null
   let lastOpportunity: {
     exchangeMs: number, heightM: number, targetMarginM: number, recommended: Tactic
   } | null = null
@@ -51,10 +53,11 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   const corners = { left: 0, right: 0, changes: 0, minimumEach: 2 }
   const target = () => practiceTarget(drill, results.length, hand, challenge)
 
-  function observe(event: StudioEvent): Result | undefined {
+  function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
     if (results.length >= blockSize) return
-    const outcome = observer.observe(event)
+    const outcome = observer.observe(event, state)
     if (!outcome) return
+    lastReceive = outcome.reading
     const zone = target()
     lastOpportunity = null
     // Touch has a prescribed soft stroke. For the other drills compare options
@@ -98,6 +101,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, placement: complete ? placement.read() : null,
       target: next, challenge, openingCue,
+      lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },
     }
   }

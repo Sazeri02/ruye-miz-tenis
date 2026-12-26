@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { measureReceive } from '../../src/design'
-import type { Snapshot, StudioEvent, Vec3 } from '../../src/contracts'
+import { createModule, measureReceive } from '../../src/design'
+import type { Snapshot, StudioContext, StudioEvent, Vec3 } from '../../src/contracts'
 
 const event: StudioEvent = {
   kind: 'table', position: { x: 0.15, y: 0.78, z: 0.8 }, side: 1, tick: 78, speed: 6,
@@ -35,4 +35,48 @@ test('no reading from an absent, stale, outgoing, descending or invalid sample',
   expect(measureReceive(event, state(v, { ...w, z: NaN }))).toBeNull()
   expect(measureReceive({ ...event, kind: 'net' }, state(v, w))).toBeNull()
   expect(measureReceive({ ...event, position: { ...event.position, z: -1 } }, state(v, w))).toBeNull()
+})
+
+function practice() {
+  const api = createModule({ root: {} } as StudioContext)
+  api.configure({}, 'depth')
+  let tick = 0
+  function emit(kind: StudioEvent['kind'], side: 0 | 1, z: number, spin?: number) {
+    tick++
+    const snapshot = spin === undefined ? undefined
+      : state({ x: 0, y: 3, z: 4 }, { x: spin, y: 0, z: 0 }, tick)
+    api.event({ kind, side, tick, position: { x: 0, y: 1, z }, speed: 8 }, snapshot)
+  }
+  return { emit, api, reading: () => api.read().practice!.lastReceive }
+}
+
+test('only a first incoming bounce reaches the post-return reading', () => {
+  const { emit, reading } = practice()
+  emit('serve', 0, 1.5)
+  emit('table', 0, 1, 500)
+  emit('table', 0, -1, 500)
+  expect(reading()).toBeNull()
+  emit('paddle', 1, -1.5)
+  emit('table', 1, 0.6, 110)
+  expect(reading()).toBeNull()
+  emit('table', 1, 1.1, -90)
+  expect(reading()?.topRadPerSec).toBe(110)
+  reading()!.topRadPerSec = 0
+  expect(reading()?.topRadPerSec).toBe(110)
+})
+
+test('cancelled serves and missing snapshots cannot contaminate a subsequent feed', () => {
+  const { emit, reading } = practice()
+  emit('serve', 1, -1.5)
+  emit('table', 1, 0.8, 300)
+  emit('let', 1, 0)
+  emit('serve', 1, -1.5)
+  emit('table', 1, 0.8)
+  emit('point', 1, 1.8)
+  expect(reading()).toBeNull()
+  emit('paddle', 1, -1.7)
+  emit('table', 1, 0.8, -80)
+  emit('paddle', 0, 1.5)
+  emit('table', 0, -1)
+  expect(reading()?.topRadPerSec).toBe(-80)
 })
