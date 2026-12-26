@@ -1,0 +1,37 @@
+import { HZ, type StudioModule, type InputCommand, type Snapshot, type StudioEvent } from '../contracts'
+
+interface Engine {
+  reset(seed: number): Snapshot
+  step(command: InputCommand): { state: Snapshot; events: StudioEvent[] }
+}
+
+export function createLoop(engine: Engine, modules: StudioModule[], seed: number) {
+  let state = engine.reset(seed)
+  let fraction = 0
+  let last: number | undefined
+  return {
+    pause() { last = undefined },
+    advance(ms: number) {
+      // Work in absolute microseconds to avoid rounding each frame separately.
+      const now = Math.round(ms * 1000)
+      const elapsed = Math.max(0, now - (last ?? now))
+      last = now
+      fraction += elapsed * HZ
+      const due = Math.floor(fraction / 1e6)
+      fraction %= 1e6
+      const steps = Math.min(due, 16)
+      for (let j = 0; j < steps; j++) {
+        const c: InputCommand = {
+          moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0, spin: 0, swing: false, serve: false
+        }
+        for (const m of modules) m.input?.(c, state)
+        const next = engine.step(c)
+        if (next.state.tick !== state.tick + 1) throw Error('Non-consecutive simulation tick')
+        state = next.state
+        for (const e of next.events) for (const m of modules) m.event?.(e, state)
+      }
+      for (const m of modules) m.frame?.(state, Math.min(elapsed / 1e6, 16 / HZ), fraction / 1e6)
+      return { tick: state.tick, dropped: due - steps }
+    }
+  }
+}
