@@ -224,7 +224,10 @@ export function openTournament(root: HTMLElement, actions: TournamentActions, op
   function release(operation: AbortController) {
     if (pending === operation) {
       pending = null
-      if (worker && !disposed) idleTimer = setTimeout(releaseTables, 30_000)
+      // An external signal may have cancelled the second check after a
+      // successful first check. No reservation survives a failed preflight.
+      if (!verified) releaseTables()
+      else if (worker && !disposed) idleTimer = setTimeout(releaseTables, 30_000)
     }
     if (preparing.get(observer!) === operation) preparing.delete(observer!)
   }

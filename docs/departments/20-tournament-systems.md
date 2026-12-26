@@ -57,6 +57,10 @@ The win test also abandons a real game through Restart match, cancels at the fir
 
 The default session uses one native worker. On a host with spare capacity, pass `{ workerCount: 2 }` as the third argument to openTournament. A second worker that fails initialization leaves the verified primary available. Read session.workerCount to see the resulting budget. Live score errors still reject. The session releases both engines on leave and can reload them on resume. Use `--native --parallel` in the menu probe or `--native --fallback` to deny a second worker.
 
+The one-tick preflight times out at 15 seconds. A complete match has up to 120 seconds. Idle sessions release native workers after 30 seconds and recheck before the next launch. Cancelling a host check releases both reservations immediately. Worker scores must carry the requested fixture ID. The bridge rejects mismatched scores and discards that worker.
+
+Run `node tests/tournament/readiness.mjs` after a release build. The test drops two check messages, accelerates the browser clock, cancels the second attempt, then checks idle release and a genuine subsequent launch. The menu probe with `--parallel` also aborts between primary and secondary preflight.
+
 For manual orchestration, pass `{ secondTable: anotherWorker.run }` to advanceToPlayer. The two resolvers must use independent engines. Only simultaneous matches that exclude the tracked player can run in parallel. Checkpoints stay in draw order. Cancelling after the first checkpoint discards only outstanding decisions.
 
 ## Optional career draw handoff
@@ -141,6 +145,7 @@ Add `--career` to the browser entry probe to exercise real career launch, reset 
 59. The warm-up check and a full simulation both waited up to 120 seconds after a lost message. Limit the one-tick check to 15 seconds and preserve the full decision budget. The timer test failed on the previous deadline and passed after the change, including a 16-second simulated match. Build and 70 tests passed. Chromium production readiness with a dropped message and accelerated clock displayed Retry, left storage empty and launched a verified fresh engine on retry. Next, release workers left idle when a user backs out of the preview.
 60. Back from the integrated preview kept one native worker resident in exhibition. End the idle reservation after 30 seconds and clear its timer before new work. The release probe measured one retained worker before the change and zero after with the virtual clock, then reopened the menu and reached the native fixture. Type check, build and 70 tests passed. Next, check Cancel during a second readiness attempt after the first one timed out.
 61. The merged menu only cancels checks during the preparing phase. A prior host failure masked a pending retry as blocked. Give pending work priority while preserving hostError until the attempt succeeds. Chromium reproduced one active worker after Cancel before the change and zero after. The slot remained empty until a successful retry. Strict build and 71 tests passed. Next, abort optional dual-worker preparation from the host signal and measure whether its primary is retained.
+62. Aborting checkHost via a host signal during the second worker check retained the primary. Release unverified reservations immediately. The two-worker Vite entry changed from one retained worker on abort to zero, then recovered both tables. The production timeout, cancellation, idle cleanup and launch probe, build and 71 tests passed. Next, detect interrupted terminal broadcasts without accepting a fabricated decision.
 
 ## Host sequence
 
