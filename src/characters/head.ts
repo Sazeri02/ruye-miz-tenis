@@ -1,6 +1,6 @@
 import { Color } from 'three'
 import type { Kit } from './body'
-import type { Ring, Surface } from './surface'
+import type { Point, Ring, Surface } from './surface'
 
 /** Original anatomical cross sections. Chin to crown, in metres. */
 export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
@@ -108,26 +108,75 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     'head',
     crease,
   )
-  const high = k.shirt === 0x116094 ? 0.008 : 0.02
-  const shine = new Color(k.hair).multiplyScalar(1.45)
-  hair.grid(hair.detail * 2, 13, (u, v) => {
-    const a = 2 * Math.PI * u,
-      front = Math.cos(a),
+  hairstyle(hair, k, rings)
+}
+
+/** Sample the same skull sections as skin, then add a tapered layer of hair.
+ * An independently fitted ellipsoid can intersect at the occiput or temples. */
+function hairstyle(hair: Surface, k: Kit, rings: Ring[]) {
+  const swept = k.shirt !== 0x116094
+  const shade = new Color(k.hair).multiplyScalar(0.72)
+  const shine = new Color(k.hair).multiplyScalar(1.8)
+  function strand(a: number, v: number): Point {
+    const front = Math.cos(a),
       side = Math.sin(a)
+    const fade = Math.abs(side) ** 8
     const base =
-      front > 0
-        ? 0.14 + 0.38 * front - 0.19 * Math.abs(side) ** 8
-        : -0.05 + 0.67 * front
-    const t = base + (Math.PI / 2 - base) * v
-    const r = Math.cos(t) * (1.067 + 0.018 * Math.cos(19 * a + v * 4))
+      1.657 +
+      (front > 0 ? 0.043 : 0.083) * front -
+      0.022 * fade +
+      0.004 * Math.sin(4 * a) +
+      0.0018 * Math.sin(21 * a)
+    const level = base + (1.766 - base) * v
+    const index = rings.findIndex(([y]) => y >= level - 1e-7)
+    const [y0, w0, d0, , z0 = 0] = rings[index - 1]
+    const [y1, w1, d1, , z1 = 0] = rings[index]
+    const t = (level - y0) / (y1 - y0)
+    const loft = swept ? 0.024 : 0.012
+    const lift =
+      0.006 +
+      v * 0.003 +
+      (swept ? 0.013 : 0.006) * Math.max(front, 0) * Math.sin(v * Math.PI)
+    const margin = (v === 0 ? -0.004 : lift) * (1 - v ** 10)
+    const tilt = (swept ? 0.021 : -0.008) * v * v
     return [
-      [
-        0.077 * side * r + 0.012 * v * v,
-        1.653 + (0.117 + high) * Math.sin(t),
-        0.096 * front * r + 0.008 * v,
-      ],
+      side * (w0 + (w1 - w0) * t + margin) + tilt,
+      level + loft * v ** 2,
+      front * (d0 + (d1 - d0) * t + margin) +
+        z0 +
+        (z1 - z0) * t +
+        0.01 * v ** 2,
+    ]
+  }
+  const count = hair.detail * 3
+  hair.grid(count, 23, (u, v) => {
+    const a = 2 * Math.PI * u
+    return [
+      strand(a, v),
       'head',
-      Math.cos(17 * a + v * 6) > 0.5 ? shine : k.hair,
+      v < 0.1 ? shade : Math.sin(31 * a + v * 7) > 0.7 ? shine : k.hair,
     ]
   })
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2
+    const path: Point[] = []
+    const radii: number[] = []
+    const bias = 0.5 + 0.5 * Math.sin(i * 43)
+    for (let j = 0; j <= 9; j++) {
+      const v = 0.025 + j * 0.102
+      const angle =
+        a + (swept ? 0.51 : -0.22) * v + 0.019 * Math.sin(i * 45 + 7 * v)
+      path.push(strand(angle, v))
+      radii.push(
+        0.00012 + (0.002 + bias * 0.0025) * Math.sin((j / 9) * Math.PI) ** 0.6,
+      )
+    }
+    hair.cord(
+      path,
+      radii,
+      'head',
+      bias > 0.75 ? shine : bias < 0.3 ? shade : k.hair,
+      5,
+    )
+  }
 }

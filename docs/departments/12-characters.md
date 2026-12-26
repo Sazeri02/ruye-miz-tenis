@@ -26,3 +26,10 @@ The two kit designs are original. Source frame measurements are unavailable.
    athlete including the floor. Front, side, rear three-quarter and face views
    exposed scalp intersections on both players, pointed nostrils, broad blurred
    trim, a gaping collar and featureless shoes. Next, rebuild the hairline.
+2. At c810617 the crown pierced the cap. Sampled the same skull sections for
+   scalp and hair, with different sweeps and 72 tapered locks at match detail.
+   Inspected face, profile and near-player rear oblique in Chromium. No exposed
+   patches visible in these views. 23,792 athlete triangles, still six draws,
+   or 16,288 triangles at compact detail. The profile shows detached-looking
+   eyes and nostrils. The animation rig has since appeared on its own branch
+   with a −Z forward convention. Next, retarget and test with that rig.
