@@ -135,7 +135,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       score.betweenGames = state.phase === 'game'
       score.winner = winner
       board.update(score)
-      menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints)
+      menu.update(score, state.phase === 'ready' && !charging && !title && !stats.hasPoints, coarse.matches)
       const canServe = state.phase === 'ready' && state.server === 0
       const retry = feedback.retry(canServe, reset)
       const serve = charging ? 'Release' : retry ? 'Serve again' :

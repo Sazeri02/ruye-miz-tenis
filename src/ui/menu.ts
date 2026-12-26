@@ -595,7 +595,7 @@ export function createMenu(
   window.addEventListener('keydown', key)
   return {
     get controller() { return controller },
-    update(score: Score, firstServe = false) {
+    update(score: Score, firstServe = false, touch = false) {
       for (let i = 0; i < 2; ++i) {
         label(rows[i].games, String(score.games[i]))
         label(rows[i].points, String(score.points[i]))
@@ -614,7 +614,7 @@ export function createMenu(
       poll(transition)
       const discover = firstServe && !!actions.setPaused && !!(season || career?.available)
       if (launcher.hidden === discover) launcher.hidden = !discover
-      if (discover) label(launcher, controller ? 'Menu · Start' : 'Menu · Esc')
+      if (discover) label(launcher, touch ? 'Menu' : controller ? 'Menu · Start' : 'Menu · Esc')
     },
     dispose() {
       window.removeEventListener('keydown', key)

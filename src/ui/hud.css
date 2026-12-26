@@ -444,7 +444,8 @@
 
 /* Keep the entry shortcut discoverable until the first exhibition serve. */
 .tt-launch-label { display: none; }
-@media (min-width: 560px) and (not (any-pointer: coarse)) {
+@media (min-width: 560px) and (not (any-pointer: coarse)),
+       (min-width: 360px) and (any-pointer: coarse) {
   .tt-hud .tt-open:has(.tt-launch-label:not([hidden])) {
     width: auto;
     grid-template-columns: auto auto;
@@ -457,6 +458,16 @@
     font-weight: 700;
     letter-spacing: .015em;
   }
+}
+
+/* Compact touch layouts reserve the score's full width in large text. */
+@media (max-width: 429px) and (any-pointer: coarse) {
+  .tt-hud.tt-large .tt-open:has(.tt-launch-label:not([hidden])) {
+    width: 44px;
+    grid-template-columns: auto;
+    padding-inline: 0;
+  }
+  .tt-large .tt-launch-label { display: none; }
 }
 
 .tt-registration { display: grid; gap: .6em; font-weight: 700; }
