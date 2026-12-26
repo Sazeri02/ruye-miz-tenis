@@ -7,6 +7,8 @@ export interface RenderOptions {
   resolutionScale?: number;
   maxPixels?: number;
   maxDpr?: number;
+  /** Optional supersampling floor. All quality, hardware and memory caps take priority. */
+  minDpr?: number;
   /** Budget for module-owned offscreen attachments. Excludes canvas and scene. */
   targetMiB?: number;
   shadows?: boolean;
@@ -18,6 +20,8 @@ export interface RenderOptions {
   smoothing?: number;
   /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
   temporal?: boolean;
+  /** Converge on paused matches only when spare attachment space is available. */
+  pausedAA?: boolean;
 }
 
 const presets = {
@@ -35,11 +39,24 @@ export function requestedTier(search: string): RenderTier | undefined {
   return tier === 'high' || tier === 'medium' || tier === 'low' ? tier : undefined;
 }
 
+export function requestedMinDpr(search: string) {
+  const value = Number(new URLSearchParams(search).get('renderDpr'));
+  return Number.isFinite(value) && value >= 1 && value <= 2 ? value : undefined;
+}
+
+export function requestedEV(search: string) {
+  const raw = new URLSearchParams(search).get('renderEV')?.trim();
+  if (!raw) return undefined;
+  const value = Number(raw);
+  return Number.isFinite(value) && Math.abs(value) <= 2 ? value : undefined;
+}
+
 export function settings(options: RenderOptions) {
   const tier = options.tier ?? 'medium';
   const defaults = presets[tier];
   return {
-    tier, maxDpr: bounded(options.maxDpr, defaults.dpr, .25, 2),
+    tier, minDpr: bounded(options.minDpr, .25, .25, 2),
+    maxDpr: bounded(options.maxDpr, defaults.dpr, .25, 2),
     maxPixels: Math.floor(bounded(options.maxPixels, defaults.pixels, 1, 3840 * 2160)),
     targetBytes: bounded(options.targetMiB, 128, 8, 512) * 1024 * 1024,
     scale: bounded(options.resolutionScale, 1, .25, 1),
@@ -47,6 +64,7 @@ export function settings(options: RenderOptions) {
     shadows: options.shadows ?? defaults.shadows,
     samples: options.samples ?? defaults.samples,
     temporal: options.temporal ?? false,
+    pausedAA: options.pausedAA ?? tier === 'high',
     smoothing: bounded(options.smoothing, tier === 'high' ? .65 : 0, 0, 1),
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };
@@ -70,7 +88,7 @@ export function viewport(width: number, height: number, dpr: number, limit: numb
   const w = bounded(width, 1, 1, 1e6);
   const h = bounded(height, 1, 1, 1e6);
   let ratio = Math.min(
-    bounded(dpr, 1, .25, profile.maxDpr),
+    Math.max(profile.minDpr, bounded(dpr, 1, .25, 2)), profile.maxDpr,
     Math.sqrt(profile.maxPixels / (w * h)),
     limit / Math.max(w, h),
   );

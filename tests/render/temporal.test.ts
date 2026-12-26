@@ -42,3 +42,29 @@ describe('still frame accumulation', () => {
     expect(sequence.count).toBe(0);
   });
 });
+
+it('holds an unjittered frame in a full target budget and restarts on a cut or mode change', () => {
+  const camera = new PerspectiveCamera(32, 16 / 9, .1, 80);
+  const sequence = new StillSequence();
+  const lens = camera.projectionMatrix.clone();
+  let draws = 0;
+  function capture() {
+    sequence.sample(camera, 'a', 1920, 1080, () => {
+      expect(camera.projectionMatrix.equals(lens)).toBe(true);
+      ++draws;
+    }, false);
+  }
+  capture();
+  capture();
+  expect(draws).toBe(1);
+  camera.position.y++;
+  capture();
+  expect(draws).toBe(2);
+  sequence.sample(camera, 'a', 1920, 1080, () => {
+    expect(camera.projectionMatrix.equals(lens)).toBe(false);
+    ++draws;
+  });
+  expect(sequence.count).toBe(1);
+  capture();
+  expect(draws).toBe(4);
+});
