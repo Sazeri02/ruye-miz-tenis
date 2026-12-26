@@ -13,12 +13,14 @@ try {
     args: ['--enable-unsafe-swiftshader'],
   })
   const portrait = !!process.env.PORTRAIT
-  const viewport = portrait ? { width: Number(process.env.WIDTH || 390), height: 844 } : { width: 740, height: 440 }
+  const viewport = portrait ? { width: Number(process.env.WIDTH || 390), height: 844 }
+    : process.env.SMALL ? { width: 568, height: 320 } : { width: 740, height: 440 }
   const page = await browser.newPage({ viewport })
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   // Present one real root frame before swapping to a manually sampled clip.
-  await page.addInitScript(() => {
+  await page.addInitScript(large => {
+    if (large) localStorage.setItem('ruye.ui.v1', JSON.stringify({ large: true }))
     const pending = new Map()
     let id = 0
     window.requestAnimationFrame = callback => { pending.set(++id, callback); return id }
@@ -28,7 +30,7 @@ try {
       pending.clear()
       for (const callback of callbacks) callback(performance.now())
     }
-  })
+  }, !!process.env.LARGE)
   await page.goto(server.resolvedUrls.local[0])
   await page.waitForSelector('canvas', { state: 'attached' })
   const tick = await page.evaluate(async high => {
@@ -78,8 +80,11 @@ try {
       const { duration } = window.scrub(0, false)
       for (let frame = 0; frame / 30 < duration; ++frame) {
         const at = frame / 30
-        const { shot, fov, hiddenBy, ndc, tick } = window.scrub(at, false)
-        samples.push({ shot, fov, hiddenBy, ndc, at, tick })
+        const { shot, fov, hiddenBy, ndc, tick, board } = window.scrub(at, false)
+        const x = (1 + ndc[0]) / 2
+        const y = (1 - ndc[1]) / 2
+        const covered = x < board[2] && y >= board[0] && y <= board[1]
+        samples.push({ shot, fov, hiddenBy, ndc, at, tick, covered })
       }
       return samples
     })
@@ -88,8 +93,9 @@ try {
       const blocked = frames.filter(frame => frame.hiddenBy.length)
       const fields = frames.map(frame => frame.fov)
       console.log('Sweep', shot, frames.length, Math.max(...fields) - Math.min(...fields),
-        'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
+        'score', frames.filter(f => f.covered).length, 'blocked', blocked.length, JSON.stringify(blocked.map(f => f.tick)))
       assert(frames.every(f => Math.abs(f.ndc[0]) < 0.901 && Math.abs(f.ndc[1]) < 0.881))
+      assert.equal(frames.filter(f => f.covered).length, 0, 'Ball under score in ' + shot)
       if (shot === 'contact' && !portrait) assert(Math.max(...fields) - Math.min(...fields) < 1, 'Contact zoom surge')
       if (process.env.HIGH) assert.equal(blocked.length, 0, 'Player obstructs high replay during ' + shot)
       if (blocked.length && process.env.CAPTURE) {

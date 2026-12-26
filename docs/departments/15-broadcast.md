@@ -465,3 +465,7 @@ The phone approach had two ray intersections at ticks 292 and 298, and the table
 ## Review stability 4 · Desktop insert
 
 The 740×440 high insert still varied 2.68° over 42 samples. A small ball no longer triggers a second blade-sized allowance on desktop and the camera follows one third of the separation. Browser inspection at 528 and the departing ball showed both blade and ball inside the picture. The 30 Hz high scan measured 0.74° variation, no athlete intersection and a fixed approach and follow. SCAN=1 now limits the desktop contact variation to less than one degree. All 109 tests passed. The departure moves into the upper left, so inspect the compact score in review as well as in live play.
+
+## Review stability 5 · Upper-left score
+
+At 568×320 the high return left the blade behind the upper-left score for 12 of 42 contact samples. Give a rising, left-bound exit space to the right of the measured board, without changing a descending ball or desktop lower score. SCAN=1 SMALL=1 HIGH=1, repeated with LARGE=1, recorded zero intersections at both scales. Chromium showed the entire ball next to the score with a separate visible blade at departure. Contact variation was 0.68° on both sizes. 110 tests passed. The large-score follow still changed by 4.77° as the ball climbed. Include the high arc in the pinned framing next.

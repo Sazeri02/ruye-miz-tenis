@@ -290,8 +290,23 @@ export class BroadcastRig {
         // follow the ball away with a two-subject frame on either side.
         const blend = 0.33 * MathUtils.smoothstep(Math.abs(cue.relativeTime) / (cue.halfSpan ?? 0.175), 0.06, 0.8)
         aim.set(x, y, z).lerp(cue.ball, blend)
-        if (cue.score) aim.y -= portrait * 0.105
-        fov = MathUtils.radToDeg(2 * Math.atan(0.285 / eye.distanceTo(aim)))
+        let halfHeight = 0.285
+        if (cue.score) {
+          aim.y -= portrait * 0.105
+          // A rising exit toward a compact upper-left score needs
+          // horizontal space beside it. Lead the exit from the impact
+          // anchor, leaving head-on and descending contacts unchanged.
+          if (cue.score.bottom < 0.5 && camera.aspect > 1) {
+            const corner = MathUtils.smoothstep(cue.score.right, 0.23, 0.44) *
+              MathUtils.smoothstep(camera.aspect, 1, 1.4)
+            const toward = MathUtils.smoothstep(side * (cue.ball.z - z), 0, 0.13)
+            const lead = corner * toward * MathUtils.smoothstep(cue.ball.y - y, 0, 0.27)
+            halfHeight += 0.02 * corner
+            aim.z += side * 0.208 * lead
+            aim.y += 0.026 * lead
+          }
+        }
+        fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / eye.distanceTo(aim)))
         break
       }
       case 'follow': {

@@ -1223,3 +1223,21 @@ it('clears the near shoulder in the high portrait lead-in without changing the l
   expect(tablet.position.y).toBeGreaterThan(4.6)
   expect(rig.frame(cue, 740 / 440).position.y).toBeCloseTo(2.88)
 })
+
+it('leads the full departing ball past compact replay scores at both UI scales', () => {
+  const impact = { x: 0.75, y: 0.92, z: -1.42 }
+  for (const score of [{ top: 0.04, bottom: 0.281, right: 0.379 }, { top: 0.04, bottom: 0.321, right: 0.432 }]) {
+    const rig = new BroadcastRig()
+    for (let step = 0; step <= 40; ++step) {
+      const t = step / 40
+      const ball = { x: 0.74, y: 0.96 + 0.285 * t, z: -1.37 + 0.327 * t }
+      const camera = rig.frame({
+        shot: 'contact', impact, ball, relativeTime: 0.045 * t, halfSpan: 0.045, score,
+      }, 568 / 320)
+      const p = new Vector3().copy(ball).project(camera)
+      const fromBoard = ((1 + p.x) / 2 - score.right) * 568
+      const belowBoard = ((1 - p.y) / 2 - score.bottom) * 320
+      expect(Math.max(fromBoard, belowBoard)).toBeGreaterThan(11)
+    }
+  }
+})
