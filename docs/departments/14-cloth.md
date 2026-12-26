@@ -450,3 +450,165 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     and 1.3 vs 1.2 ms compact, with p95 5.2 vs 5.6 and 3.7 vs 3.7 ms
     respectively. This is browser CPU time without rendering. Next,
     inspect the V-neck profile from front and oblique angles.
+
+### Neckline
+
+38. The front piping turned 38.19° in one match-detail step and 50.67°
+    at compact detail. Fitted the closed, fully chest-weighted studio loft
+    on the private clone. A shared vertical press across the seven rows
+    reduced those to 28.62° and 42.15° while preserving every inter-row
+    width within 0.2 micrometres. Build, typecheck and 45 tests passed.
+    Three WebGL replay views showed the shallower front bend, with a
+    flattened notch and angular side profile still visible. All 9,120
+    outer-band ray samples cleared the neck by at least 8.73 mm and no
+    posed face reversed or collapsed. Next, distribute the remaining
+    bend across the coarse front arc.
+
+39. The front remained flat across a single coarse span. Replaced the
+    local three-point press with a continuous easing of the front drop,
+    fading to zero at the sides. Row 22 front turns fell to 25.63°
+    match and 35.40° compact. Build and 45 tests passed. Front and
+    oblique replay views exposed a smoother V, with short straight
+    spans still visible on the compact piping. Both replay meshes passed
+    805,600 total face checks and 15,200 trim ray samples, minimum radial
+    gap 8.65 mm. Next, measure the high-frequency radial ripples that
+    remain when the knitted panel meets the bound edge.
+
+40. Tight binding inherited the jersey's free-panel radial wrinkles.
+    Fitted the first harmonic ellipse and reduced the higher-frequency
+    residue to 15% at the trim. Front turns reached 24.19° match and
+    34.22° compact, preserving inter-row widths and both UV splits.
+    The side outline looked less scalloped in front and oblique WebGL
+    views. Build, 45 tests and the added residual checks passed. Both
+    replays passed with minimum outer-band clearance 8.64 mm. Next,
+    challenge recognition with asymmetric cuts and custom UVs before
+    relying on this fit with additional costumes.
+
+41. Four negative tests failed when the fitter saw an asymmetric
+    profile, painted kit, custom UVs and morph targets. The fitter
+    now checks all rows before writing and declines these cuts.
+    Build and 49 tests passed. Three byte-identical rendered replay
+    comparisons preserved the previous result. The first adjacent
+    chest span changed length by up to 13.31% match and 18.85% compact,
+    exceeding the 6% target. Next, spread that strain through the yoke.
+
+42. Spread the press over the adjoining chest-weighted yoke, giving
+    less freedom to the stripe. Maximum length change across the three
+    adjacent rows fell from 13.31% to 5.01% match and from 18.85% to
+    3.69% compact. A new regression check enforces 6%. Three replay
+    views showed a gentler transition to the front panel. Build and 49
+    tests passed. Across match and compact replay, no failed face or
+    outer trim ray checks. Next, make collar and edge-midpoint checks
+    reproducible directly from the browser fixture.
+
+43. Added a reproducible skinned neck audit tracking both exposed
+    binding rows and their edge midpoints. The browser fixture accepts
+    `/tests/cloth/?knit&collar&audit&frame=98&angle=17`. Inspect the
+    canvas data-neck and data-audit attributes. The other views used
+    105/164° and 30/76°. Across these runs, 22,656 vertex and midpoint
+    samples had no misses or penetration. Minimum radial gap was
+    8.66 mm. Two tests change the skin detail under a bound jersey.
+    Build and 51 tests passed. Front, rear and side WebGL views show
+    intact piping and some angularity up close. A dark stipple on
+    the raised sleeve disappears without the textile finish. Next,
+    isolate its relationship to UV gradients and the material.
+
+### Posed normals
+
+44. The cuff and cap were intact in close replay but a dark speckle
+    appeared at the raised shoulder. The 164° view at frame 105 had
+    65 pixels below blue channel 70 within x 800–836 and y 349–385 of
+    a 960×540 canvas. Removing the bump map for diagnosis eliminated
+    them. Keeping the bump map and comparing 115 non-seam normals to
+    posed face averages exposed a 51.33° p95 angular error. Corrected
+    normals by inverting the pending skin transform. The same region
+    now has zero such pixels, with p95 below 0.001°. The three angles
+    were checked again with the integrated a079f7d rig. Build and 53
+    tests passed. During concurrent builds the initial compact median
+    rose from 1.5 to 4.5 ms over 480 updates on two athletes. Next,
+    restrict correction to the region with changing weights.
+
+45. Restricted the correction to particles touching triangles with
+    differing skin transforms, keeping the surrounding faces in the
+    normal sum. Three fixed camera comparisons changed just two pixels
+    by one channel level. No dark speckles returned. The browser measured
+    290 matrix inversions per match jersey and 194 compact. In the loaded
+    480-frame paired trial, median CPU cost relative to the preceding
+    uncorrected kit was +2.2 ms match and +1.6 ms compact. Build and 53
+    tests passed. Next, reuse identical skin blends around each ring.
+
+46. Shared the same weighted transforms across repeated loft points.
+    Instrumenting Three matrix inversion during a posed reset showed
+    12 inversions per jersey at each detail, down from 290/194. All
+    three browser images were pixel-identical to the previous cycle.
+    The rear close view retained a clean shoulder highlight. Build and
+    53 tests passed. Next, remove per-face map lookups and per-vertex
+    iterator entries from the frame loop.
+
+47. Each active triangle performed three map lookups per update and
+    the correction loop iterated temporary key/value pairs. Resolved
+    corner references at bind time and stored the correction records
+    in traversal order. All three camera comparisons were pixel-identical.
+    The close rear view still showed the expected knitted highlight.
+    Build and 53 tests passed. Next, check poses published between solver
+    steps on a high refresh display.
+
+48. Between solver steps a 0.06 rad arm turn at 240 Hz left the
+    mesh normals up to 0.179 rad off on match and 0.155 on compact.
+    Reproject normals on intervening arm motion without advancing or
+    uploading positions. Both tests now stay below 0.001 rad. Build
+    and 55 tests passed. Front, side and rear 240 Hz pose samples
+    show continuous knit on the sleeve. The 60 Hz comparisons were
+    pixel-identical to cycle 47. A separate WebAssembly serve probe
+    drove the app loop, animation, two athletes and four garments for
+    211 frames. It logged three paddle events and zero reversed or
+    collapsed faces in 1,620,480 triangle samples. Median cloth time
+    was 3.4 ms with p95 7.4 ms after 20 warmup frames in Chromium.
+    The probe renders selected views without the arena, so these are
+    CPU measurements only. The sleeve cap still has a pronounced join.
+    Next, check recovery when the renderer misses the 30 Hz budget.
+
+### Compatibility with the deltoid and connected head
+
+59. The new support joints in the integrated rig put part of the
+    sleeve cap outside the upper-arm weight group. Four tests failed,
+    the worst by 0.432 radians. Include the deltoid in the normal
+    correction and keep secondary creases on the free sleeve. Both
+    detail tiers now pass the posed and intervening-frame thresholds
+    of 0.001 rad. 51 of 55 cloth tests passed. The browser showed the
+    sleeve trim, but the collar camera pointed at the torso or arm.
+    Four remaining failures in the collar tests. Next, locate the
+    neck within the new connected head.
+
+60. The connected face now follows other body parts. The old probe
+    mistook a limb for the neck and missed 504 and 336 samples during
+    detail changes. Locate the base ring and extract the indexed
+    neck strips for each skin geometry. The camera again frames the
+    collar in all three WebGL views, with zero failures in 22,656
+    probes and minimum gap 6.75 mm. 53 of 55 tests passed. Next,
+    account for the raised inner fold on the two new collar rows.
+
+61. Rows 23 and 24 now rise by 1.5 mm along the V. Recognize the
+    two authored fold profiles, then validate every column against
+    its profile with the same 0.1 mm tolerance. All 55 cloth tests
+    passed. The earlier front corner at frame 98 is rounder, the
+    side and rear piping remain visible, and the smallest gap across
+    the three camera runs is 6.74 mm. Next, verify that changing the
+    storage order of helper weights cannot change sleeve motion.
+
+62. Swapping the helper and arm channels without changing their
+    weights moved folds 3.019 mm match and 2.922 mm compact. Give
+    the arm contribution precedence independent of channel order.
+    Both tests now agree within 0.1 µm. All 57 cloth checks passed.
+    Camera images remained byte-identical to cycle 61, including
+    the shoulder under rotation. Next, verify that profile recognition
+    rejects a displaced whole row and a malformed individual stitch.
+
+63. A single stitch displaced by 0.11 mm failed the profile check
+    as intended. Moving the whole ring the same distance went
+    unnoticed. Verify the rear stack heights before pressing, retaining
+    the same tolerance. Both custom cuts now pass through unchanged.
+    All 59 tests passed. Front, side and rear renders were byte-identical
+    to cycle 62, with no missed rays or penetration. The registered
+    rig and animation on bde767a match 956c56e. Next, verify the
+    synchronized department head against the entire production build.

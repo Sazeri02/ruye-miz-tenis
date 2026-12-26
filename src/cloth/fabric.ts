@@ -4,6 +4,7 @@ import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
 import { sleeves, type Arms } from './sleeve'
+import { posedNormals } from './posed'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
 
@@ -198,10 +199,12 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
   }
   const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
   const triangles = graph.index!.array
+  const correct = posedNormals(wearer, panel, triangles, particle, scale)
   const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
+  let visible = x
   function publish(bend?: Vector3, arms?: Arms) {
     let surface = x
     if (bend && (bend.lengthSq() > 1e-8 || (arms && (arms.left.lengthSq() > 1e-8 || arms.right.lengthSq() > 1e-8)))) {
@@ -242,16 +245,23 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       n[c+1] += ay
       n[c+2] += az
     }
+    visible = surface
+    shade(true)
+  }
+  function shade(writePositions = false) {
+    if (!writePositions && !correct) return
+    correct?.(visible,n)
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v]
       const i = j*3
-      rendered.setXYZ(v, surface[i] / scale.x, surface[i+1] / scale.y, surface[i+2] / scale.z)
+      if (writePositions) rendered.setXYZ(v, visible[i] / scale.x, visible[i+1] / scale.y, visible[i+2] / scale.z)
       // Three's normal matrix removes non-uniform object scale at draw time.
       const nx = n[i]*scale.x, ny = n[i+1]*scale.y, nz = n[i+2]*scale.z
       const inv = 1 / (Math.sqrt(nx*nx + ny*ny + nz*nz) || 1)
       shading.setXYZ(v, nx*inv, ny*inv, nz*inv)
     }
-    rendered.needsUpdate = shading.needsUpdate = true
+    if (writePositions) rendered.needsUpdate = true
+    shading.needsUpdate = true
   }
   let previousStep = STEP
   function reset(bend?: Vector3, arms?: Arms) {
@@ -332,5 +342,5 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     }
     constrainTrim(x)
   }
-  return { step, publish, reset, count, rest, particle, dispose: () => graph.dispose(), travel: spec.travel }
+  return { step, publish, shade, reset, count, rest, particle, dispose: () => graph.dispose(), travel: spec.travel }
 }

@@ -1,4 +1,4 @@
-import { Bone, Group, MathUtils, Skeleton } from 'three'
+import { Bone, Group, MathUtils, Quaternion, Skeleton, Vector3 } from 'three'
 
 export const sides = ['left', 'right'] as const
 type Side = (typeof sides)[number]
@@ -12,6 +12,9 @@ export type SkinJoint =
   | `${Side}Iris`
   | `${Side}Wrist`
   | `${Side}Deltoid`
+  | `${Side}Elbow`
+  | `${Side}ForearmSkin`
+  | `${Side}Elbow${'Upper' | 'Lower'}`
   | `knuckle${number}`
   | `middle${number}`
 
@@ -74,7 +77,7 @@ export function bindRig(root: Group) {
     joint(`${side}LowerLeg`, `${side}UpperLeg`, s * 0.031, -0.409, 0.01)
     joint(`${side}Foot`, `${side}LowerLeg`, s * 0.019, -0.419, -0.01)
   }
-  // Translation-only helpers preserve forearm volume through grip twists.
+  // Independent wrist supports follow the palm base through grip twists.
   const wrists = sides.map((side) => {
     const helper = new Bone()
     helper.name = side + 'Wrist'
@@ -106,22 +109,88 @@ export function bindRig(root: Group) {
     bones.head.add(bone)
     return bone
   })
-  // A half-turn support below each shoulder preserves the cross-section
-  // that would collapse when the sleeve spans chest and raised upper arm.
-  const deltoids = sides.map((side) => {
-    const arm = bones[`${side}UpperArm`]
+  // Divide the relative rotation between shorter skinning spans.
+  // The helper follows the original joint pivot, including IK translations.
+  function support(arm: Bone, name: SkinJoint, fraction = 0.5) {
     const helper = new Bone()
-    helper.name = side + 'Deltoid'
+    helper.name = name
     helper.position.copy(arm.position)
-    bones.chest.add(helper)
-    return { arm, helper }
+    arm.parent!.add(helper)
+    return { arm, helper, fraction }
+  }
+  const shoulders = sides.map((side) =>
+    support(bones[`${side}UpperArm`], `${side}Deltoid`),
+  )
+  const supports = [
+    ...shoulders,
+    ...sides.map((side) => support(bones[`${side}LowerArm`], `${side}Elbow`)),
+    ...sides.map((side) =>
+      support(bones[`${side}LowerArm`], `${side}ElbowUpper`, 0.25),
+    ),
+    ...sides.map((side) =>
+      support(bones[`${side}LowerArm`], `${side}ElbowLower`, 0.75),
+    ),
+  ]
+  const bend = new Vector3(),
+    axis = new Vector3()
+  const swing = new Quaternion()
+  const flexors = sides.map((side, index) => {
+    const joint = bones[`${side}LowerArm`]
+    const points = supports.filter((s) => s.arm === joint)
+    const forearm = support(joint, `${side}ForearmSkin`, 1)
+    supports.push(forearm)
+    return {
+      joint,
+      wrist: wrists[index],
+      hand: bones[`${side}Hand`],
+      points: [...points, forearm],
+    }
   })
-  function supportSleeves() {
-    for (const { arm, helper } of deltoids) {
+  function supportJoints() {
+    for (const { arm, helper, fraction } of shoulders) {
       helper.position.copy(arm.position)
       // Fade the bisector at the antipode where its two paths exchange.
-      const t = 0.5 * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
+      const t =
+        fraction * MathUtils.smoothstep(Math.abs(arm.quaternion.w), 0, 0.15)
       helper.quaternion.identity().slerp(arm.quaternion, t)
+    }
+    // In a tight fold, the centre lines of the two limb segments pass
+    // closer than their combined radii. Offset only the soft tissue
+    // supports along the separating direction. The wrist and hand keep
+    // the unmodified IK transforms. Lengths are in metres.
+    for (const { joint, hand, wrist, points } of flexors) {
+      // The elbow bends about a hinge. Axial roll belongs to the grip,
+      // and interpolating that roll at the crease reverses the half-angle
+      // path whenever the IK frame crosses 180 degrees.
+      axis.copy(hand.position).normalize()
+      bend.copy(axis).applyQuaternion(joint.quaternion)
+      swing.setFromUnitVectors(axis, bend)
+      for (const { helper, fraction } of points) {
+        helper.position.copy(joint.position)
+        helper.quaternion.identity().slerp(swing, fraction)
+      }
+      // The distal ring shares the swing frame with the forearm. Leave
+      // its translation and the original hand transform under IK control.
+      wrist.quaternion.copy(joint.quaternion).invert().multiply(swing)
+      bend.add(axis.copy(joint.position).normalize())
+      // Half the difference between the two outgoing unit directions
+      // is the sine of half the opening angle, independent of axial twist.
+      const sep = 0.5 * bend.length()
+      // Drive clearance by fold alone. Roll of the paddle frame must
+      // not pump the elbow outwards while the forearm axis is still.
+      const load = Math.min(
+        0.07,
+        Math.max(0, 0.082 - 0.132 * sep) +
+          0.02 * (1 - MathUtils.smoothstep(sep, 0.28, 0.43)),
+      )
+      if (load <= 0) continue
+      bend.normalize()
+      for (const { helper, fraction } of points) {
+        helper.position.addScaledVector(
+          bend,
+          load * MathUtils.smoothstep(fraction, 0, 1),
+        )
+      }
     }
   }
   root.updateMatrixWorld(true)
@@ -131,7 +200,7 @@ export function bindRig(root: Group) {
     ...digits,
     ...irises,
     ...lids,
-    ...deltoids.map((pair) => pair.helper),
+    ...supports.map((pair) => pair.helper),
   ])
-  return { bones, skeleton, supportSleeves }
+  return { bones, skeleton, supportJoints }
 }

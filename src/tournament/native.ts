@@ -35,6 +35,13 @@ export function fixtureSeed(id: string) {
   return seed
 }
 
+export function assertTableReset(state: Snapshot) {
+  if (state.tick !== 0 || state.phase !== 'ready' || state.score[0] !== 0 || state.score[1] !== 0 ||
+      state.games[0] !== 0 || state.games[1] !== 0) {
+    throw new Error('Invalid table reset')
+  }
+}
+
 /** Drive native physics and both opponents until the authoritative match event. */
 export function nativeTable(host: NativeTable, options: TableOptions = {}): OtherTable {
   const { maxTicks = 240 * 60 * 60, yieldControl = yieldToBrowser } = options
@@ -49,6 +56,7 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
     active = task
     try {
       let state = host.reset(fixtureSeed(match.id), event.bestOf)
+      assertTableReset(state)
       const games: GameScore[] = []
       const wins: [number, number] = [0, 0]
       let slice = performance.now()
@@ -63,8 +71,10 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
         state = packet.state
         if (state.tick !== expected) throw new Error('Non-consecutive table tick')
         let gameAtTick = false
+        let matchAtTick = false
         for (const call of packet.events) {
           if (call.kind !== 'game' && call.kind !== 'match') continue
+          if (matchAtTick) throw new Error('Repeated match decision')
           if (call.tick !== state.tick) throw new Error('Stale scoring event')
           if (state.phase !== 'game' && state.phase !== 'match') throw new Error('Invalid game phase')
           if (call.kind === 'game') {
@@ -81,9 +91,10 @@ export function nativeTable(host: NativeTable, options: TableOptions = {}): Othe
             if (!gameAtTick || state.phase !== 'match' || call.side !== validateScore(games, event.bestOf)) {
               throw new Error('Inconsistent table winner')
             }
-            return games
+            matchAtTick = true
           }
         }
+        if (matchAtTick) return games
         if (state.phase === 'match') throw new Error('Missing terminal event')
       }
       throw new Error('Native table exceeded tick limit')

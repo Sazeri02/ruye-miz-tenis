@@ -1,6 +1,6 @@
 import { EventClock, type Sound } from './court'
 import { BANK_RATE, blendNet, clipKey, synthesize, type Cue } from './synthesis'
-import { prepareSpace, renderSpace, type Space } from './space'
+import { earlyClaps, onsetWash, prepareSpace, renderSpace, type Space } from './space'
 
 export const MAX_VOICES = 20
 export type Channel = 'court' | 'crowd' | 'ui' | 'master'
@@ -92,13 +92,21 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   let disposed = false
 
   let worker: Worker | undefined
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  function stopWorker() {
+    if (timeout !== undefined) clearTimeout(timeout)
+    timeout = undefined
+    if (worker) {
+      worker.onmessage = worker.onmessageerror = worker.onerror = null
+      worker.terminate()
+      worker = undefined
+    }
+  }
   let cancelFallback: (() => void) | undefined
+  let starter: { source: AudioBufferSourceNode, gain: GainNode, started: number } | undefined
   let ready = false
-  let pending: Sound | undefined
-  let expires = 0
   function install(space: Space) {
-    worker?.terminate()
-    worker = undefined
+    stopWorker()
     if (disposed || ready) return
     cancelFallback = undefined
     const ir = ctx.createBuffer(2, space.ir[0].length, ctx.sampleRate)
@@ -107,19 +115,60 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     reverb.buffer = ir
     bed.buffer = stereo(ctx, ...space.bed)
     space.reactions.forEach((pair, i) => buffers.set('applause' + i, stereo(ctx, ...pair)))
-    bedGain.gain.setValueAtTime(0, ctx.currentTime)
-    bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
-    drift.start()
+    if (starter) {
+      // Match the current rise when full generation wins an early race.
+      // The two crowd textures have independent seeds, so interpolate
+      // their power while the main audience bus continues to follow play.
+      const { source, gain, started } = starter
+      const start = ctx.currentTime + 0.005
+      const fade = 0.32
+      const end = start + fade
+      const level = 0.041 * (1 - Math.exp(-(start - started) / 0.13))
+      gain.gain.setValueAtTime(level, start)
+      bedGain.gain.setValueAtTime(0, start)
+      for (let i = 1; i <= 16; i++) {
+        const u = i / 16
+        const angle = u * Math.PI / 2
+        const at = start + fade * u
+        gain.gain.linearRampToValueAtTime(level * Math.cos(angle), at)
+        bedGain.gain.linearRampToValueAtTime(0.041 * Math.sin(angle), at)
+      }
+      source.stop(end + 0.01)
+    } else {
+      bedGain.gain.setValueAtTime(0, ctx.currentTime)
+      bedGain.gain.linearRampToValueAtTime(0.041, ctx.currentTime + 0.47)
+    }
+    if (!starter) drift.start()
     bed.start()
     ready = true
-    if (pending && ctx.currentTime < expires) play(pending)
-    pending = undefined
   }
 
   function fallback() {
-    worker?.terminate()
-    worker = undefined
-    if (!disposed && !ready && !cancelFallback) cancelFallback = prepareSpace(ctx.sampleRate, install)
+    stopWorker()
+    if (disposed || ready || cancelFallback) return
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    const left = onsetWash(2039)
+    source.buffer = ctx.createBuffer(2, left.length, 8000)
+    source.buffer.getChannelData(0).set(left)
+    source.buffer.getChannelData(1).set(onsetWash(2971))
+    source.loop = true
+    // The shortened loop is most exposed when rendering is slow.
+    // Share the full bed's modulation and start its clock only once.
+    depth.connect(source.playbackRate)
+    drift.start()
+    gain.gain.value = 0
+    gain.gain.setTargetAtTime(0.041, ctx.currentTime, 0.13)
+    source.connect(gain).connect(audience)
+    starter = { source, gain, started: ctx.currentTime }
+    source.onended = () => {
+      if (!disposed) depth.disconnect(source.playbackRate)
+      source.disconnect()
+      gain.disconnect()
+      starter = undefined
+    }
+    source.start()
+    cancelFallback = prepareSpace(ctx.sampleRate, install)
   }
 
   if (background) {
@@ -138,6 +187,9 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
         fallback()
       }
       worker.onmessageerror = fallback
+      // Some embed policies accept a Worker but never deliver any
+      // response or error. Do not leave the venue silent indefinitely.
+      timeout = setTimeout(fallback, 2000)
       worker.postMessage(ctx.sampleRate)
     } catch {
       fallback()
@@ -149,6 +201,17 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
     const cached = buffers.get(key)
     if (cached) return cached
     const seed = 3659 + variant * 4232
+    // The full bank will replace this key on installation. An already
+    // playing source retains its own buffer and will not fire twice.
+    if (cue === 'applause') {
+      const wash = starter?.source.buffer
+      const left = earlyClaps(seed, wash?.getChannelData(0))
+      const response = ctx.createBuffer(2, left.length, 8000)
+      response.getChannelData(0).set(left)
+      response.getChannelData(1).set(earlyClaps(seed + 264, wash?.getChannelData(1)))
+      buffers.set(key, response)
+      return response
+    }
     const sound = stereo(ctx, synthesize(cue, seed, hard))
     buffers.set(key, sound)
     return sound
@@ -200,11 +263,6 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function play(sound: Sound) {
     if (disposed) return
     const { cue, tick, rate, pan, gain } = sound
-    if (cue === 'applause' && !ready) {
-      pending = sound
-      expires = ctx.currentTime + 0.45
-      return
-    }
     if (voices.size >= MAX_VOICES) {
       const [oldest, release] = voices.entries().next().value!
       oldest.stop()
@@ -279,12 +337,10 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   // A fast restart can put the next toss under the previous applause.
   // Fade only existing reactions. New scoring events keep their full level.
   function hush() {
-    pending = undefined
     for (const fader of reactions) fader.gain.setTargetAtTime(0, ctx.currentTime, 0.115)
   }
 
   function stopVoices() {
-    pending = undefined
     for (const [source, release] of voices) {
       source.stop()
       release()
@@ -310,12 +366,16 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
   function dispose() {
     if (disposed) return
     disposed = true
-    worker?.terminate()
+    stopWorker()
     cancelFallback?.()
-    if (ready) {
-      bed.stop()
-      drift.stop()
+    if (ready || starter) drift.stop()
+    if (starter) {
+      starter.source.stop()
+      starter.source.disconnect()
+      starter.gain.disconnect()
+      starter = undefined
     }
+    if (ready) bed.stop()
     stopVoices()
     for (const node of [drift, depth, bed, bedGain, audience, reverb, safety, ...Object.values(channels)]) node.disconnect()
     buffers.clear()

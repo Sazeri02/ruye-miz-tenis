@@ -2,6 +2,7 @@
 // gameplay engine and keyboard controls, add --play to exercise a serve.
 // Use --compact for a 320 by 180 low tier on software renderers.
 // Add --no-worker to test a browser policy that blocks the audio worker.
+// Use --stalled-worker to simulate an accepted but unanswered message.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
@@ -31,11 +32,14 @@ try {
     // The longest one-shots and looping background cannot stand in for
     // an actual service impact, even if they produce a louder peak.
     let roomStarted = Infinity
+    let fullRoom = Infinity
     const start = AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args)
-      if (this.loop) roomStarted = this.context.currentTime
-      else if (this.buffer) {
+      if (this.loop) {
+        roomStarted = Math.min(roomStarted, this.context.currentTime)
+        if (this.buffer.duration > 3) fullRoom = this.context.currentTime
+      } else if (this.buffer) {
         window.cues.push({
           ms: Math.round(1000 * this.buffer.duration),
           tick: Number(document.querySelector('canvas[data-tick]')?.dataset.tick),
@@ -48,6 +52,16 @@ try {
     // on the audio thread keeps coverage independent of WebGL frame time.
     const meterCode = `
       registerProcessor('court-meter', class extends AudioWorkletProcessor {
+        constructor(options) {
+          super()
+          this.attachment = options.processorOptions.attachment
+        }
+        preAttachment = 0
+        empty = 0
+        rewound = 0
+        lastEmpty = 0
+        lastRewind = 0
+        firstFrame = -1
         frames = 0
         peak = 0
         left = 0
@@ -57,8 +71,24 @@ try {
         previous = -1
         lastGap = 0
         process([input]) {
-          if (input.length === 0) return true
+          // Chromium can label the first callback with a frame from
+          // module compilation, before this node existed. Report such a
+          // block separately. Once observation starts, check every gap.
+          if (this.firstFrame < 0 && currentFrame < this.attachment) {
+            this.preAttachment++
+            return true
+          }
+          if (input.length === 0) {
+            this.empty++
+            this.lastEmpty = currentFrame / sampleRate
+            return true
+          }
+          if (this.firstFrame < 0) this.firstFrame = currentFrame
           const [l, r] = input
+          if (this.previous >= 0 && currentFrame < this.previous) {
+            this.rewound++
+            this.lastRewind = this.previous / sampleRate
+          }
           if (this.previous >= 0 && currentFrame > this.previous) {
             this.missed += currentFrame - this.previous
             this.lastGap = currentFrame / sampleRate
@@ -76,7 +106,9 @@ try {
             this.port.postMessage({
               time: this.previous / sampleRate, peak: this.peak,
               left: Math.sqrt(this.left / this.count), right: Math.sqrt(this.right / this.count),
-              frames: this.frames, missed: this.missed, lastGap: this.lastGap
+              empty: this.empty, rewound: this.rewound, lastRewind: this.lastRewind, lastEmpty: this.lastEmpty,
+              attachedAt: this.attachment / sampleRate, firstAt: this.firstFrame / sampleRate,
+              preAttachment: this.preAttachment, frames: this.frames, missed: this.missed, lastGap: this.lastGap
             })
             this.left = this.right = this.count = 0
           }
@@ -93,14 +125,17 @@ try {
       window.meters.push(stats)
       const url = URL.createObjectURL(new Blob([meterCode], { type: 'text/javascript' }))
       ctx.audioWorklet.addModule(url).then(() => {
-        const meter = new AudioWorkletNode(ctx, 'court-meter', { numberOfOutputs: 0 })
+        const meter = new AudioWorkletNode(ctx, 'court-meter', {
+          numberOfOutputs: 0, processorOptions: { attachment: Math.round(ctx.currentTime * ctx.sampleRate) }
+        })
         meter.port.onmessage = ({ data }) => {
           // Chromium can leave the worklet idle after a menu click
           // and before room installation. Report the uncovered span and
           // fail for any gap overlapping continuous venue playback.
           Object.assign(stats, data, {
             roomAge: Math.max(0, data.time - roomStarted),
-            gapInRoom: data.lastGap > roomStarted
+            roomStarted, fullRoom, fullAge: Math.max(0, data.time - fullRoom),
+            gapInRoom: Math.max(data.lastGap, data.lastRewind, data.lastEmpty) > roomStarted
           })
         }
         connect.call(this, meter)
@@ -108,20 +143,23 @@ try {
       return result
     }
   })
-  const noWorker = process.argv.includes('--no-worker')
+  const stalled = process.argv.includes('--stalled-worker')
+  const noWorker = stalled || process.argv.includes('--no-worker')
   if (noWorker) {
-    await page.addInitScript(() => {
+    await page.addInitScript(stalled => {
       window.audioBlocked = 0
       window.Worker = class extends Worker {
         constructor(url, options) {
-          if (String(url).includes('space.worker-')) {
+          const audio = String(url).includes('space.worker-')
+          if (audio) {
             window.audioBlocked++
-            throw new DOMException('Audio worker blocked for test', 'SecurityError')
+            if (!stalled) throw new DOMException('Audio worker blocked for test', 'SecurityError')
           }
           super(url, options)
+          if (audio && stalled) this.postMessage = () => {}
         }
       }
-    })
+    }, stalled)
   }
   await page.goto(server.resolvedUrls.local[0] + (compact ? '?render=low' : ''))
   const tick = () => page.locator('canvas[data-tick]').evaluate(c => Number(c.dataset.tick))
@@ -139,6 +177,11 @@ try {
   if (noWorker) {
     const blocked = await page.evaluate(() => window.audioBlocked)
     assert.equal(blocked, 1, 'Expected exactly one blocked venue worker')
+    assert(bed[0].roomStarted < (stalled ? 4 : 0.5), 'Fallback left the hall silent')
+    await page.waitForFunction(() => window.meters[0]?.fullAge > 0.65)
+    const complete = await page.evaluate(() => window.meters[0])
+    console.log({ complete })
+    assert(complete.left > 0.001 && complete.right > 0.001, 'Lost the room after handoff')
   }
   assert.equal(bed.length, 1)
   assert(bed[0].left > 0.001 && bed[0].right > 0.001)
@@ -170,8 +213,8 @@ try {
     assert(cues[racket].leadMs <= 56 && cues[board].leadMs <= 56, 'Contact scheduled too far ahead')
     assert(point.peak > 0.1 && point.peak < 0.94, 'Missing or clipped service')
   }
-  assert.equal(await page.evaluate(() => window.meters[0].gapInRoom), false,
-    'Audio processing clock skipped samples')
+  const final = await page.evaluate(() => window.meters[0])
+  assert.equal(final.gapInRoom, false, 'Discontinuity during venue playback ' + JSON.stringify(final))
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

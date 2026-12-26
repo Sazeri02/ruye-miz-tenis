@@ -1,4 +1,4 @@
-import { Scene, PerspectiveCamera, WebGLRenderer, Vector3 } from 'three'
+import { Scene, PerspectiveCamera, WebGLRenderer, Raycaster, Vector3 } from 'three'
 import { createModule as createHUD } from '../../src/ui'
 import { createLoop } from '../../src/app/loop'
 import { HZ } from '../../src/contracts'
@@ -27,7 +27,7 @@ export async function mount(root, high = false) {
   const tape = []
   for (let step = 1; step <= 4 * HZ; ++step) {
     const command = { ...idle, serve: step === 1 }
-    if (high && step === 372) Object.assign(command, drive)
+    if (high) strike(command, step, 'high')
     const { state, events } = engine.step(command)
     stepNative(command)
     tape.push(...events)
@@ -67,16 +67,24 @@ export async function mount(root, high = false) {
   if (!camera.view?.enabled) throw Error('Missing live optical offset')
   return shot => {
     const elapsed = { reaction: -1, approach: 0, contact: clip.impactTime,
-      follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
+      departure: clip.impactTime + 0.66, follow: clip.duration - 1e-8, sideline: clip.duration }[shot]
     const state = director.selectFrame(held, { clip, elapsed, heldTick: held.tick })
     for (const layer of layers) layer.frame?.(state, 1 / 60, 0)
     director.frame(state)
     hud.frame(held, shot === 'approach' ? 1.4 : 0, 0)
     if (shot === 'contact' && camera.view?.enabled) throw Error('Live optical offset leaked into replay')
     renderer.render(scene, camera)
+    const direction = new Vector3().copy(state.ball.position).sub(camera.position)
+    const ray = new Raycaster(camera.position, direction.clone().normalize(), 0, direction.length() - 0.02)
+    const hiddenBy = [0, 1].filter(i => {
+      const actor = scene.getObjectByName('athlete-' + i)
+      if (!actor) return false
+      actor.traverse(node => { if (node.isSkinnedMesh) node.computeBoundingSphere() })
+      return ray.intersectObject(actor, true).length > 0
+    })
     const ball = new Vector3().copy(state.ball.position).project(camera)
     return {
-      shot: director.shot, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
+      shot: director.shot, fov: camera.fov, hiddenBy, reads, point: point.tick, last: clip.frame(clip.duration).state.tick, tick: state.tick, impact: clip.impactTick, finalHit: tape.filter(e => e.kind === 'paddle').at(-1).tick, held: held.tick,
       board: [score.top / innerHeight, score.bottom / innerHeight, score.right / innerWidth],
       ndc: ball.toArray(), triangles: renderer.info.render.triangles,
     }
@@ -102,11 +110,41 @@ function court(root) {
   return { camera, renderer, scene, layers, hud, director: createModule(ctx) }
 }
 
-const drive = { swing: true, power: 1, aimZ: -1, spin: -0.75 }
+// Exercise native paddle responses through controls. No pose injection.
+function strike(command, step, mode) {
+  if (mode === 'high' && step === 404) Object.assign(command, { swing: true, power: 1, spin: 0.8 })
+  if (mode === 'wide' && step === 402) Object.assign(command, { swing: true, power: 0.85, aimZ: 1 })
+}
+
+// Find sample times from a separate native run. Physics refinements can change
+// the winning side, contact tick and time to the next ready pose.
+async function trace(mode) {
+  const engine = await loadEngine()
+  engine.reset(0)
+  let height = 0
+  let apex = 0
+  let point = 0
+  for (let step = 1; step <= HZ * 6; ++step) {
+    const command = { moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, power: 0.45, spin: 0, swing: false, serve: step === 1 }
+    strike(command, step, mode)
+    const { state, events } = engine.step(command)
+    if (state.ball.position.y > height && state.phase === 'rally') {
+      height = state.ball.position.y
+      apex = step
+    }
+    if (events.some(e => e.kind === 'point')) point = step
+    if (point && state.phase === 'ready') {
+      if (apex <= 404 || apex >= point - 1) throw Error('Missing post-return apex')
+      return { apex, point, ready: step }
+    }
+  }
+  throw Error('No complete native exchange')
+}
 
 // Feed commands, never positions, into the actual host loop. The C++
 // engine resolves the high return, landing, winner and restart.
-export async function mountFlight(root) {
+export async function mountFlight(root, mode = 'high') {
+  const times = await trace(mode)
   const engine = await loadEngine()
   const { scene, camera, renderer, layers, hud, director } = court(root)
   let misses = 0
@@ -118,9 +156,8 @@ export async function mountFlight(root) {
   const measure = {
     input(command, pose) {
       command.serve = pose.tick === 0
-      command.swing = pose.tick === 371
       command.power = 0.45
-      if (command.swing) Object.assign(command, drive)
+      strike(command, pose.tick + 1, mode)
     },
     event(event) {
       if (event.kind === 'point') calls++
@@ -140,7 +177,7 @@ export async function mountFlight(root) {
   loop.advance(0)
   director.resize(innerWidth, innerHeight)
   board = root.querySelector('.tt-board').getBoundingClientRect()
-  return tick => {
+  function advance(tick) {
     while (state.tick < tick) {
       const previous = state.tick
       loop.advance((previous + 1.1) * 1000 / HZ)
@@ -151,7 +188,9 @@ export async function mountFlight(root) {
     const head = new Vector3(opponent.x, opponent.y + 1.9, opponent.z).project(camera)
     const title = root.querySelector('.tt-flash').getBoundingClientRect()
     const clearance = (1 - head.y) * innerHeight / 2 - Math.max(title.top < innerHeight / 2 ? title.bottom : 0, board.bottom < innerHeight / 2 ? board.bottom : 0)
-    return { clearance, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
+    const netY = (1 - new Vector3(0, 0.76, 0).project(camera).y) * innerHeight / 2
+    return { clearance, netY, tick: state.tick, phase: state.phase, shot: director.shot, peak, misses, blocked, calls,
       ball: new Vector3().copy(state.ball.position).project(camera).toArray() }
   }
+  return { times, advance }
 }

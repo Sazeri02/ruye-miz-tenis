@@ -26,7 +26,7 @@ with sync_playwright() as api:
     pause()
     complete = page.evaluate("""async () => {
       const api = await import('/src/tournament/index.ts')
-      const tour = api.invitation('You', 1800000000000)
+      const tour = api.invitation('Noor Saleh', 1800000000000)
       const slot = api.tourSlot(localStorage)
       if (slot.read().status !== 'empty') throw Error('Expected an empty slot')
       const worker = api.createWorkerTable()
@@ -57,6 +57,7 @@ with sync_playwright() as api:
     assert complete['leader'] in view and complete['champion'] in view
     click('New circuit')
     snap('replace')
+    assert page.locator('.tt-menu .tt-body bdi').inner_text() == 'Noor Saleh'
     assert page.locator(':focus').text_content() == 'Keep results'
     page.keyboard.press('Escape')
     assert page.evaluate("localStorage.getItem('rmt.tournament.v1')") == complete['data']
@@ -64,6 +65,14 @@ with sync_playwright() as api:
     click('Replace circuit')
     page.wait_for_selector('canvas[data-paused=false]')
     assert page.evaluate("JSON.parse(localStorage.getItem('rmt.tournament.v1')).events") == [[]]
+    assert page.locator('.tt-name').first.get_attribute('title') == 'Noor Saleh'
+    snap('replacement')
+    page.reload()
+    pause()
+    click('Tournament')
+    page.get_by_role('button', name='Resume circuit').wait_for()
+    assert page.locator('.tt-fixture bdi').first.text_content() == 'Noor Saleh'
+    snap('reloaded')
     assert not errors, errors
     print('Cancel kept 21 results. Confirm opened one fresh draw.')
     browser.close()

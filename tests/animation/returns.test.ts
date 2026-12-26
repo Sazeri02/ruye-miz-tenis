@@ -121,3 +121,36 @@ it.each([
   frame(424)
   expect(animation.rigs[0].motion.stroke).toBe(shot)
 })
+
+it('preloads the standing forehand without applying that reach again while running', () => {
+  const { animation, state, frame } = fixture()
+  const player = state.players[1]
+  for (let tick = 0; tick <= 102; tick++) {
+    if (tick === 55) for (const side of [0, 1] as const) animation.cue(side, 'forehand', 120, tick)
+    player.position.x = tick / 80
+    player.paddle.x = player.position.x - 0.31
+    frame(tick)
+  }
+  const [standing, running] = animation.rigs
+  expect(standing.hips.position.z).toBeLessThan(-0.04)
+  expect(running.hips.position.z).toBeGreaterThan(0.04)
+  expect(running.gripError).toBeLessThan(1e-5)
+})
+
+it.each([0, 1] as const)('keeps a missed forehand over the feet after the ball passes side %i', (side) => {
+  const { animation, state, frame } = fixture()
+  const sign = side ? -1 : 1
+  const rig = animation.rigs[side]
+  animation.cue(side, 'forehand', 76, 0)
+  for (let t = 0; t <= 110; t++) {
+    state.ball.position.z = sign * (1 + t / 40)
+    if (t === 85) {
+      state.phase = 'point'
+      state.ball.position.z = 0
+    }
+    frame(t)
+    if (t === 42) expect(rig.hips.position.z).toBeLessThan(0)
+    if (t > 72) expect(rig.hips.position.z).toBeGreaterThan(0.04)
+    expect(rig.gripError).toBeLessThan(1e-5)
+  }
+})

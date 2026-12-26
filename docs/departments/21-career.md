@@ -233,3 +233,47 @@ Extended the gameplay test on e3a4d6b, a7753ba, 32eb579 and aca13d9 through all 
 With department 18 now in main, a left-handed club fixture initially opened the tactical review with right-handed advanced settings. Bind the player's hand and requested skill to the shared design session on launch. Preserve disabled guidance and avoid replacing a separate practice drill. The standalone desk and the proposed host installer both use this binding. Design settings control review only, without modifying native contact or claiming to set CPU behavior.
 
 The initial browser assertion failed on the first quarterfinal. After the change, all 24 appearances agreed with the requested difficulty and left hand while guidance stayed off. The 1,411,632 gameplay ticks and season replay matched the previous test. All 49 career tests passed. The optional `HOST_MENU=1 SEEDED=1 node tests/career/live.mjs` also exercises the real keyboard path with a seeded draw. Next, check the integrated release after merging the shared departments.
+
+## Standings and season records · Pass 1
+
+The previous projection could tell a player their next rank, but the career API could not explain a past drop or identify the eight results currently counting. Added rankingHistory to reconstruct each exit, replaced award, movement and post-event rank from completed events only. The previous season supplies missing rows in the recent-match window. No fictional competitor results or new saved fields are needed.
+
+Type checking and both new tests passed, including 64 event forecasts across eight seasons and backup replay at each rollover. With gameplay WASM built from a079f7d and the live registered modules on the calibration court, `node tests/career/appearances.mjs` verified 24 native fixtures, 78 games and 1,361,400 ticks. Eight title wins returned ranks 92, 80, 72, 56, 45, 32, 16 and 1. No quarterfinal or semifinal win added points early. Next, surface those counting events on Calendar.
+
+### Standings pass 2
+
+Calendar previously showed future outcomes only. Rank history now lists each counting event, season, finish, points, rank and movement. It marks the next expiring award. There is no history panel before the first award.
+
+51 career tests and type checking passed. Restored a synthetic second-season backup in Chromium via the player desk. `node tests/career/history.mjs` found eight counting events, rank 2 on 890 points, a one-place drop at River Open and one expiring Lyon title after reload. Inspected the full 3D arena at 1060×760 and the narrow table at 360×640. Both dialogs had zero horizontal overflow. The table still leaves a question unanswered when an award and rank drop coincide. Next, expose the replaced points and deciding match for each event.
+
+### Standings pass 3
+
+The 10-point quarterfinal exit still showed a rank drop without its cause. Each counting row now opens the deciding result, the game card when available, and the calculation from previous total through expired and earned points to the new total. Event buttons work with directional controls and expose their expansion state. Only one event opens at a time.
+
+Type checking and 51 career tests passed. The Chromium keyboard test in the 3D calibration scene used ArrowDown and Enter to open the 1–3 loss to Jun Kato. Inspected the desktop and phone renderings of 960 points minus 80 expiring plus 10 earned for 890. The next row showed 760 plus 200 for 960, with the first expansion closed. Both viewports passed the width check. Closing the last detail and reloading retained the history. Next, distinguish the current season's earned total from rolling points and recover completed seasons.
+
+The full arena rerun of pass 3 on a079f7d passed as well. Both 1060×760 and 360×640 screenshots retained the focused event and readable score calculation.
+
+### Standings pass 4
+
+A season's earned points and the points still counting toward rank diverge at rollover. Added seasonReport, sharing the tally used when archiving the final event. Match and game totals include the current appearance as soon as it is recorded. Only completed events add to the season score.
+
+52 tests passed. A second-season semifinal exit earned 20 season points while 900 counted for rank. The prior 960-point season remained intact. The native browser fixture compared each of its 24 results with the running season report, including all 78 games, then checked that the season closed and the new total was zero. Next, make the archive available from Record.
+
+### Standings pass 5
+
+Record did not show the past seasons already preserved by the career. Added Season records with current and archived matches, games, titles, points, starting and closing rank and all completed event finishes. The arrow controls retain focus when reaching either end of the archive.
+
+Type checking and all 52 career tests passed. Restored a synthetic 24–0 season followed by a single first-round loss. `node tests/career/season.mjs` switched between 960 and 10 season points, confirming the archived game count of 72–24 and all eight titles. Inspected 1060×760 and 360×640, including the shared paused-desk route on ded20ee with UI 4df6234. The last stop was below the phone viewport and had no directional focus target. Next, make each archived match reachable without a pointer, show the score and compare last season.
+
+### Standings pass 6
+
+The archived list had no focus targets for the off-screen entries. Each event now opens its deciding score and any saved game card, with prior-season comparison when available. The heading avoids repeating the selected year. Only one match is expanded at a time.
+
+52 tests and type checking passed. `node tests/career/season.mjs` on the combined host with ded20ee, 4df6234 and 89f4c17 showed the 1–3 quarterfinal loss and the previous title worth 80 points, for a 70-point decline. Inspected the 1060×760 full court and phone layout. Eight keyboard advances then opened the archived 3–1 Tour Finals win within the phone viewport. Next, verify gamepad input while the newer shared host pauses the court under the desk.
+
+### Standings pass 7
+
+The controller acceptance script timed out after 30 seconds on its first press with the paused career desk from ded20ee. A simulation tick cannot be the input polling clock while paused. A shared synthetic standard gamepad driver now presents distinct presses and releases across browser input frames. The season archive accepts the same test through GAMEPAD=1.
+
+On the combined production browser build the revised controller test completed creation, plan cancellation, both drills and match launch. The gamepad archive test traversed the previous season, compared the 70-point decline and opened the eighth historical result. Inspected the 360×640 comparison and 390×844 match launch, including focus on the selected controls. No physical gamepad was tested. Next, verify release integration and address the pre-match view of seeded opponents.

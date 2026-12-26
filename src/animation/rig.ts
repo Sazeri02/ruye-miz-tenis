@@ -57,6 +57,9 @@ export class PlayerRig {
   readonly #nod = new Quaternion()
   #nextService = Infinity
   #released = -Infinity
+  #serviceClear = 0
+  #passed = 0
+  #trailing = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -187,6 +190,9 @@ export class PlayerRig {
     this.feet.reset()
     this.#nextService = Infinity
     this.#released = -Infinity
+    this.#serviceClear = 0
+    this.#passed = 0
+    this.#trailing = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -230,20 +236,72 @@ export class PlayerRig {
     const relax = this.#rest * this.#rest * (3 - 2 * this.#rest)
     this.feet.update(player.position, direction, tick)
     const { drive, depth, load } = this.feet
-    const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
+    // Move the pelvis back over the heels as the paddle draws across
+    // the abdomen. Keep the racket elbow in front of the ribcage.
+    const service = (tick - this.#released - 95) / HZ
+    const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.06 - service) / 0.16))
+    // When a moving forehand closes against the shirt, draw the
+    // racket elbow around the front of the ribs. Taper the adjustment
+    // for a lateral reach and share the service clearance pose.
+    const moving = Math.min(1, load / 0.58)
+    const depthGap = direction * (player.position.z - player.paddle.z)
+    const close = Math.max(0, Math.min(1, (0.36 - depthGap) / 0.25))
+    const narrow = Math.max(0, Math.min(1, (0.4 - Math.abs(player.paddle.x - player.position.x)) / 0.23))
+    const effort = moving * moving * (3 - 2 * moving)
+    const inside =
+      effort * action.forward * close * close * (3 - 2 * close) * narrow * narrow * (3 - 2 * narrow)
+    const room = Math.max(fold * fold * (3 - 2 * fold), inside)
+    // As the blade brushes down through a cut serve, finish the weight
+    // transfer before full extension. Keep the support feet in place.
+    const brush = Math.max(0, Math.min(1, (service + 0.086) / 0.116, (0.17 - service) / 0.14))
+    const through = brush * brush * (3 - 2 * brush)
+    // Preserve the hip hinge during a retreat. In the observed wide
+    // exchanges a planted, low stance precedes the next return.
+    // Hold the forward hinge through the end of the drive so the
+    // retracting blade does not pull the chest back in a single frame.
+    // During a running return, root travel already supplies the reach.
+    // Adding the standing preload can put a short grip behind the ribs.
+    // Once the ball carries past the player, keep the hips over the
+    // stance even when another swing arrives. The grip still follows
+    // the authoritative paddle on the trailing side of the body.
+    const past = direction * (state.ball.position.z - player.position.z)
+    const miss = Math.max(0, Math.min(1, (past + 0.22) / 0.94))
+    if (seek || !action.forward) {
+      this.#passed = 0
+      this.#trailing = 0
+    }
+    if (state.phase === 'rally' && action.forward)
+      this.#passed = Math.max(this.#passed, miss * miss * (3 - 2 * miss))
+    const preload = action.forward * (1 - effort) * (1 - this.#passed)
+    // A ball already past the racket side leaves room to lower the
+    // shoulder and fold the elbow behind an upright, trailing blade.
+    // Carry the side bend through point end until the swing releases.
+    if (state.phase === 'rally' && action.forward) {
+      const side = direction * (state.ball.position.x - player.position.x)
+      const outside = Math.max(0, Math.min(1, (side - 0.21) / 0.42))
+      const trailing = Math.max(0, Math.min(1, (past - 0.45) / 0.74))
+      this.#trailing = Math.max(this.#trailing, outside * trailing * trailing * (3 - 2 * trailing))
+    }
+    const reachFactor = Math.min(1, action.forward / 0.6)
+    const chase = reachFactor * reachFactor * (3 - 2 * reachFactor) * this.#passed * this.#trailing
+    const uncoil = Math.max(0, Math.min(1, (0.44 - action.yaw) / 0.34))
+    const hinge = preload * (0.2 + 0.02 * uncoil * uncoil * (3 - 2 * uncoil))
+    const lean =
+      0.09 * depth - 0.34 - 0.13 * load - hinge - action.compression * 1.4 + 0.245 * relax + 0.3 * chase
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.222 * preload - 0.025 * through,
     )
-    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
+    this.hips.position.y +=
+      this.feet.splitLift - this.feet.splitLoad - 0.072 * preload - 0.042 * through - 0.083 * chase
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
-    const turn = -action.yaw
+    const turn = -action.yaw * (1 - 1.22 * room)
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
-    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive, 'YXZ')
+    this.spine.rotation.set(lean, turn * 0.42, -0.185 * drive - 0.37 * chase, 'YXZ')
     this.chest.rotation.set(-0.07 + 0.045 * relax, turn * 0.2, 0, 'YXZ')
     const q = this.#chestOrientation.copy(this.hips.quaternion).multiply(this.spine.quaternion)
     const chest = this.#chestPosition
@@ -306,10 +364,34 @@ export class PlayerRig {
     // If the wrist drops behind the shoulder, bias the elbow outward.
     // Keep the usual pole on strokes reaching forward over the table.
     const rear = Math.max(0, Math.min(1, (target.z - chest.z) / 0.135))
-    this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
+    this.#pole.set(
+      0.63 + rear * 0.52 - 0.9 * chase,
+      -1,
+      0.48 + action.elevation + rear * 0.48 - 2 * room + 3.2 * chase,
+    )
     this.gripError = this.#apply(this.rightArm, chest, q, face)
-    const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
-    const clear = across * across * (3 - 2 * across)
+    // service_pose moves the grip to the toss line over 70 ticks. Open
+    // toward that line slightly ahead of the blade so the guide wrist
+    // does not reverse abruptly when the blade stops moving sideways.
+    let crossing = -this.gripTarget.x
+    const sinceRelease = tick - this.#released
+    if (action.stroke === 'serve' && sinceRelease >= 0 && sinceRelease <= 70) {
+      const open = Math.max(0, (sinceRelease - 42) / 28)
+      const lane = direction * (player.position.x - this.#releasePoint.x)
+      crossing = Math.max(crossing, lane * open * open * (3 - 2 * open))
+    }
+    const across = Math.max(0, Math.min(1, (crossing - 0.015) / 0.42))
+    let clear = across * across * (3 - 2 * across)
+    // The prescribed service grip retracts abruptly just after contact.
+    // Keep the opening until then, and close the arm over the follow-through.
+    // A blade still crossing the body always gets its full clearance.
+    const follow = (tick - action.impact) / HZ
+    if (seek || action.stroke !== 'serve' || follow < 0 || follow >= 0.14) this.#serviceClear = 0
+    else {
+      this.#serviceClear = Math.max(this.#serviceClear, clear)
+      const u = Math.max(0, (follow - 0.03) / 0.11)
+      clear = Math.max(clear, this.#serviceClear * (1 - u * u * (3 - 2 * u)))
+    }
     // Counterbalance deep reaches with the free arm, keeping the wrist
     // below the head instead of curling it back onto the shoulder.
     const crouch = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
@@ -330,7 +412,9 @@ export class PlayerRig {
       -0.3 - action.yaw * 0.16 - 0.32 * clear - 0.185 * open - 0.25 * counter * (1 - clear),
       1.105 +
         action.elevation +
-        0.29 * action.toss -
+        // Keep the free palm below the ascending ball, then clear the
+        // striking line as the shoulder winds into the serve.
+        0.014 * action.toss -
         0.17 * relax +
         0.08 * clear -
         0.14 * open -
@@ -343,6 +427,9 @@ export class PlayerRig {
     target.x -= 0.085 * wrap
     target.y += 0.085 * wrap
     target.z += 0.44 * wrap + 0.15 * pocket
+    // A fully outstretched tossing arm can put the upper sleeve through
+    // the blade. Fold the elbow behind the toss line during the load.
+    target.z += 0.225 * room
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
     const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
@@ -377,7 +464,10 @@ export class PlayerRig {
           direction * Math.max(1.54, direction * player.position.z - 0.38) - player.position.z,
         )
       wrist.x *= direction
-      wrist.y += Math.min(age * 1.05, 0.09) - 0.044
+      // Lift away from rest and roll off the vertical speed before the
+      // arm opens laterally. A clamped ramp made both ends snap.
+      const lift = Math.max(0, Math.min(1, age / 0.12))
+      wrist.y += 0.09 * lift * lift * (3 - 2 * lift) - 0.044
       wrist.z = wrist.z * direction + 0.068
       target.lerp(wrist, weight)
     }
@@ -388,7 +478,7 @@ export class PlayerRig {
     if (!seek && !weight && offset.lengthSq() > stride * stride)
       target.copy(this.#balanceTarget).add(offset.setLength(stride))
     this.#balanceTarget.copy(target)
-    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket)
+    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket + 1.35 * room)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)
