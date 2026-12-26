@@ -825,3 +825,13 @@ Retain the umpire approach sample and emit the selected blade event exactly once
 Run `bash native/paddle/tests/engine_pressure.sh` for native and WebAssembly coverage. By default the fixture enforces physical and event constraints on the supported replay, runs eight complete engine matches and reports direct engine agreement. Pass `--require-live` to additionally fail on any direct engine mismatch. On main 956c56e the controller completes all eight matches over 606,092 ticks, while the raw engine rejects all eight original inputs. The opt-in wiring in a separate build matched all eight inputs and all 3,528 perturbations on both targets. This wiring remains an engine-owner change.
 
 The grid varies both start and end blade height by up to 1 mm and the vertical speed by up to 0.20 m/s. Acceptance requires completion within one 240 Hz tick, at most 13 physical events, no more than 10 nm residual penetration into the finite playing surface and at most 1 nJ energy gain after subtracting prescribed blade work. The overlap and contraction envelopes are numerical policies. They do not measure rubber deformation.
+
+## Table edges under repeated pressure
+
+The small pressure grid checks the eight stalled inputs and 3,528 variations. Tripling both ranges to ±3 mm and ±0.60 m/s at the original spacing exposed 338 unfinished ticks and 1,169 other packets with fewer than three scoring slots on fd6fb2f. This is a synthetic stress test. It does not establish a failure rate in real matches.
+
+Each step below exercised native and WASM plus a staged support-enabled release of 956c56e in Chromium. All seven keyboard points completed. Each release matched 2,400 parity frames and the separate 8,192 paddle queries. First four iterations compared the numerical traces. From W5 the strict engine check also compared emitted events and the residual ball in both builds.
+
+|Round|Observed|Change|Result|Serve to point ticks|Next check|
+|---|---|---|---|---|---|
+|W1|Uneven contractions made the old ratio check reset|Track uninterrupted reductions and their total drop on the tabletop|1,507 to 331 budget violations, including 191 incomplete ticks|161 to 680|Inspect rounding at the rim|

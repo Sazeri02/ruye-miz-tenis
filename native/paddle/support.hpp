@@ -13,6 +13,8 @@ class Support {
     double previousGap_ = 0;
     double envelope_=0;
     int shrinking_ = 0;
+    double firstGap_ = 0;
+    int reductions_ = 0;
     double halfWidth_=0, halfLength_=0;
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
@@ -98,9 +100,16 @@ public:
         // support normal, three to use the extended envelope.
         if (player!=previous_ || gap>=previousGap_*.75) shrinking_=0;
         else if (shrinking_<3) ++shrinking_;
+        // On shallow approaches the gap can shrink unevenly. Require
+        // an uninterrupted sequence and measure the net contraction.
+        if (player!=previous_ || gap>=previousGap_) {
+            firstGap_=gap;
+            reductions_=0;
+        } else if (reductions_<3) ++reductions_;
         previous_=player;
         previousGap_=gap;
-        const double limit=shrinking_>=3 ? persistent : shrinking_>=2 ? collapse : tolerance;
+        const bool narrowing=halfWidth_>0 && reductions_>=3 && gap<firstGap_*.75;
+        const double limit=(shrinking_>=3 || narrowing) ? persistent : shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
         // Projecting an overlap upward costs potential energy. A support
         // may remove the normal kinetic energy, but cannot supply work.
