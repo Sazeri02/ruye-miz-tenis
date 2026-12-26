@@ -109,3 +109,15 @@ The close view revealed overly dark facial bands. A new test exposed a 96-normal
 In compact blue broadside, faint dark dots tracked the end rails across the playing field. Switched off each batch, then each face, in a disposable diagnostic view. Increasing the near plane and subdividing the long edges did not improve it. Removing either inner rail face eliminated its corresponding band. Applied a half-pixel depth-slope bias to the four apron rails only, retaining their geometry and shadow submission.
 
 Combined game at 640 × 360, in 1,040 blue field samples adjacent to the rails, pixels below blue level 160 fell from 33 to zero. Inspected compact blue and graphite. Open #apron on a fresh page to compare the same areas with and without rails. Both colours yielded zero leaks beyond the two-level tolerance. All ten #cuts matched, typecheck and 17 arena tests passed. One additional draw call per view. Next, automate the browser checks against the shared app and prepare the venue selection documentation.
+
+## Graphite 09 · Browser regression suite
+
+The palette originally required materials in every isolated checkout. The build now uses the shared materials palette if installed, with the same fallback values on standalone branches. A new browser runner opens fresh documents for each camera check, rejects JS and GL errors, and optionally inspects the built game for the two court finishes. It keeps captures in memory.
+
+### Use and verification
+
+The host discovers `createModule(ctx)`. Load `/` for blue or `/?venue=graphite` for the charcoal table and red stairs. A host can also pass `createModule(ctx, { venue: 'graphite' })` at mount. Explicit options take precedence over the query. Invalid input returns blue. No physics or gameplay input changes.
+
+On the integrated host, run `npm ci`, `npm run release`, `npm test -- tests/arena` and `node tests/arena/webgl.mjs --app`. This last check uses playwright-core and Chromium at `CHROME` or /usr/bin/chromium. Omit --app for the arena fixtures only. To inspect the alternate replay fixture, load `/tests/arena/?venue=graphite#side` and reload after changing the fragment.
+
+Fresh local composition of cf14115 plus this arena passed 171 tests with one skip, native build, release and the desktop and phone entry checks. The static engine calibration had zero peak error over 2,400 ticks and no events. Chromium reported blue fractions 0.7886 and 0.0000 on a central 100 × 50 game sample across the two palettes. Each palette had 63/63 stripe samples, 0/1,040 rail leaks and five matching camera cuts. The branch-only build and 17 tests passed too. Inspected the game on cf14115 and the separate combined build with characters. Next, validate the full game after a director merge and improve courtside furnishings.

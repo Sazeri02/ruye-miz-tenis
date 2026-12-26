@@ -1,4 +1,17 @@
-import { courtPalettes, type CourtPalette } from '../materials/court'
+// The shared host can mount arena before materials is installed in a checkout.
+// Resolve the palette at build time. Never trigger an external asset request.
+type CourtPalette = 'blue' | 'graphite'
+type SurfacePalette = { table: number; floor: number; edge: number; line: number }
+const shared = import.meta.glob<{ courtPalettes: Record<CourtPalette, SurfacePalette> }>(
+  '../materials/court.ts',
+  { eager: true },
+)['../materials/court.ts']
+const graphite = shared?.courtPalettes.graphite ?? {
+  table: 0x282e36,
+  floor: 0x416263,
+  edge: 0xe45325,
+  line: 0xf5f4ef,
+}
 
 export interface ArenaOptions {
   venue?: CourtPalette
@@ -19,7 +32,7 @@ const venues = {
     riser: 0x151e30,
   },
   graphite: {
-    ...courtPalettes.graphite,
+    ...graphite,
     accent: 0xf85a2a,
     ribbon: 0xb62d23,
     stair: 0xdb3927,
