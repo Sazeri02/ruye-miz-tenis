@@ -367,3 +367,12 @@ component combinations. The 384 matches reproduced both endpoint datasets.
 Opponent replacement reduced median X range in 24 of 24 earlier-engine
 pairs and 23 of 24 later-engine pairs. Next, identify where the shift
 arose and whether longer rallies explain the smaller medians.
+
+## Movement 03 · Limit overlap from long rallies
+
+Added an opening-only comparison to control for repeated windows per
+rally. Nine focused tests pass. Switching the opponent from 84634f1 to
+03ae929 reduced typical X on openings across all 24 matched cases. The
+median paired reduction was 0.405 m, while eligible openings rose from
+97 to 183. Next, exercise wide movement directly with a keyboard
+retreat and measure the foot and hip response.

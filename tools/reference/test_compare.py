@@ -110,6 +110,17 @@ class ExchangeTest(unittest.TestCase):
         self.assertEqual(out["windows"], 2)
         self.assertEqual(out["shared_offset_matches"], 1)
 
+    def test_one_window_per_rally(self):
+        path = self.trace(
+            [(1, t, i % 2) for i, t in enumerate(range(10, 90, 10))]
+            + [(200, t, i % 2) for i, t in enumerate(range(210, 260, 10))]
+        )
+        out = json.loads(run_cli("compare.py", "--opening", path))
+        self.assertEqual(out["contacts"], 13)
+        self.assertEqual(out["windows"], 2)
+        self.assertEqual(out["alternating_gaps"], 6)
+        self.assertEqual(compare([path])["windows"], 5)
+
     def test_between_hits(self):
         sample = self.trace(
             [(1, 10, 1), (1, 200, 0), (1, 363, 1), (1, 464, 0), (1, 579, 1)]

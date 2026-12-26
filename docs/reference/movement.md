@@ -61,3 +61,29 @@ one configuration can change which rallies lasted long enough to count.
 The largest shift here follows opponent selection. Both players use this
 code in the sampler. Check response to wide placements before tuning global
 locomotion speed or moving the camera closer to compensate.
+
+## Does rally length explain the difference?
+
+Use `--opening` before `--baseline` or the input files to count only the
+first four physical contacts after the serve. Shorter rallies still supply
+eligible opening gaps. An ambiguous opening cannot be replaced by a later
+window. All contact and pair totals continue to cover the whole match.
+
+With engine 82f5164 and the later ball and movement code fixed, we compared
+adjacent opponent revisions 84634f1 and 03ae929. The latter reserves some
+lateral reach for the arm, up to 0.20 m across the body and 0.36 m on the
+grip side. Each study used 24 matches.
+
+| Opponent | Eligible windows | Eligible openings | Typical X, all | Typical X, opening |
+|---|---|---|---|---|
+| 84634f1 | 119 | 97 | 0.564 m | 0.613 m |
+| 03ae929 | 237 | 183 | 0.151 m | 0.136 m |
+| 993d3d4 | 391 | 292 | 0.183 m | 0.190 m |
+| 78c0f8c | 723 | 607 | 0.149 m | 0.145 m |
+
+From 84634f1 to 03ae929 all 24 matched cases showed a reduction in
+typical X on openings. The median paired reduction was 0.405 m. Reserving
+reach coincided with more exchanges surviving through the fourth return.
+The effect persists with one window per service, although the actual ball
+placements and qualifying points differ. A compact stance suits the
+close-table reference. Inspect a forced wide defence separately.
