@@ -30,7 +30,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => 'studio.ball.print.v4';
+    material.customProgramCacheKey = () => 'studio.ball.print.v5';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -51,6 +51,12 @@ export function createBallPrint() {
           #ifdef USE_MAP
             vec4 ink = textureGrad(map, printedUV, dx, dy);
             #ifdef USE_BUMPMAP
+              const int radius = 4;
+            #else
+              const int radius = 2;
+            #endif
+            const float taps = float(2 * radius + 1);
+            {
               // In the macro shot the stamp can cross dozens of pixels within
               // one exposure. Integrate its travel in linear light. Avoid the
               // extra taps for distant balls or away from the printed cap.
@@ -60,7 +66,12 @@ export function createBallPrint() {
               // Fade from baked coverage to a signed contour only when the
               // print is enlarged and moving less than a few pixels.
               if (d.z > 0.90 && footprint < 0.012 && span < 3.0) {
-                float edge = (ink.a - 0.5) * 0.06;
+                #ifdef USE_BUMPMAP
+                  float edge = (ink.a - 0.5) * 0.06;
+                #else
+                  vec2 cap = clamp(d.xy / 0.60 + 0.5, vec2(0.01), vec2(0.99));
+                  float edge = (textureLod(map, cap * vec2(0.25, 0.5), 0.0).a - 0.5) * 0.06;
+                #endif
                 float width = max(footprint, 0.001);
                 float fill = saturate(0.5 - edge / width);
                 vec3 sharp = mix(vec3(0.974), vec3(0.033, 0.042, 0.053), fill);
@@ -73,7 +84,7 @@ export function createBallPrint() {
                 float r2 = dot(d.xz, d.xz);
                 vec2 sweep = vec2((d.z * travel.x - d.x * travel.z) / (2.0 * PI * r2),
                                   travel.y / (PI * sqrt(r2)));
-                vec2 stepUV = sweep / 9.0;
+                vec2 stepUV = sweep / taps;
                 // On a 2:1 equirectangular map measure the blur footprint in
                 // texels. Let hardware integrate between adjacent taps along
                 // the sweep while retaining detail across it.
@@ -84,13 +95,13 @@ export function createBallPrint() {
                 vec2 tapX = length(along) > pitch ? stepUV : dx;
                 vec2 tapY = length(along) > pitch ? across * pitch / aspect : dy;
                 vec4 sum = vec4(0.0);
-                for (int i = -4; i <= 4; i++) {
+                for (int i = -radius; i <= radius; i++) {
                   sum += textureGrad(map, printedUV + stepUV * float(i), tapX, tapY);
                 }
                 float weight = smoothstep(1.0, 3.0, span) * smoothstep(0.74, 0.81, d.z);
-                ink = mix(ink, sum / 9.0, weight);
+                ink = mix(ink, sum / taps, weight);
               }
-            #endif
+            }
             diffuseColor.rgb *= ink.rgb;
           #endif
         `)

@@ -175,6 +175,13 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           // The ball is opaque. Encode signed distance (±0.03 radii) in the
           // otherwise unused linear alpha channel for subtexel edge recovery.
           if (size >= 256) color[i + 3] = byte(255 * (0.5 + distance / 0.06));
+          else if (x < 64 && y < 64) {
+            // The medium globe has fewer than one texel across a stroke.
+            // Pack a magnified cap in alpha for the macro shader instead.
+            const px = ((x + 0.5) / 64 - 0.5) * 0.60;
+            const py = ((y + 0.5) / 64 - 0.5) * 0.60;
+            color[i + 3] = byte(255 * (0.5 + stampDistance(px, py) / 0.06));
+          }
           value = 252 + 5 * grain - 6 * seam - 194 * ink;
           warmth = -7 * ink;
           height = 0.61 * grain + 0.16 * seam;

@@ -125,6 +125,12 @@ try {
   assert.ok(rapid.minimum < 185, 'Rotating stamp disappeared');
   const extreme = await inspect('view=match&spin=' + 12 * Math.PI);
   assert.ok(extreme.ripple < 0.8 && extreme.minimum < 185, 'Repeated edges in fast rotation');
+  const phoneStill = await inspect('view=match&quality=medium&spin=0');
+  const phoneRapid = await inspect('view=match&quality=medium&spin=' + 6 * Math.PI);
+  assert.ok(Math.abs(phoneStill.count - still.count) < 100);
+  assert.ok(phoneStill.transition > 110 && phoneStill.transition < 500);
+  assert.ok(phoneRapid.minimum > 100 && phoneRapid.minimum < 185);
+  assert.ok(phoneRapid.summary.endsWith('1 draws · 2 textures'));
   const left = await inspect('view=match&spin=-0.5');
   const right = await inspect('view=match&spin=0.5');
   assert.ok(left.count > 100 && right.count > 100);
