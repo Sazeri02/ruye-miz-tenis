@@ -804,3 +804,7 @@ Concurrent Vite test runners competed for port 24678. Turn off the unused WebSoc
 ## Integrated serves 3 · Browser bounce check
 
 An Arrow Down tap on the wide app produced a longer bounce that the former either-band check accepted. Add topspin, which placed all 192 deliveries in the calibrated close band across held durations and lateral targets. Require an actual close opening bounce. Chromium at 640×360 and 390×844 recorded a close serve, a legal reply and a playable practice feed after keyboard restart. In each private engine replay the three depth scores were 2, 2 and 6 at points 8, 18 and 28 with zero stale readiness. Selection still uses the session API. Next check the release and the difficulty review after a one-sided loss.
+
+## Difficulty 1 · Split service roles
+
+PR #96 release validation passed on 37cd949 with 885 release QA tests and three skips. The production browser checked desktop, portrait, pause and restart. The old service comparison showed only overall scores. Add --pressure to measure 16 seeds per service choice and score receiving points independently. On 80 WASM matches the stationary player lost every match 0–3. Of 25 with concentrated third-ball losses and a strong separate deficit on receive, 21 withheld a lower-level suggestion. Next test a conservative independent receiving check.

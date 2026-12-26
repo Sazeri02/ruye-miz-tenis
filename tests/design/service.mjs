@@ -117,15 +117,18 @@ try {
   }
   console.table(rows)
   console.table(observed)
-  if (process.argv.includes('--matches')) {
+  const pressure = process.argv.includes('--pressure')
+  if (pressure || process.argv.includes('--matches')) {
     const player = new PlayerInput()
     player.button('keyboard', 'KeyU', keyboardLayout.KeyU, true, 0)
     player.button('keyboard', 'KeyU', keyboardLayout.KeyU, false, 60)
     const block = commandFor(player.sample(60), { phase: 'rally', server: 1 })
     assert.ok(block.swing)
     const matches = []
+    const evidence = {}
+    const seeds = pressure ? 16 : 4
     for (const [depth, trim] of [['ArrowDown', null], [null, null], ['ArrowUp', 'KeyQ'], [null, 'KeyQ'], ['alternate', null]]) {
-      for (const seed of [0, 1, 2, 3]) {
+      for (let seed = 0; seed < seeds; seed++) {
         const alternate = depth === 'alternate'
         const serve = keyboard([alternate ? 'ArrowDown' : depth, trim], 0)
         const longer = keyboard(['ArrowUp', 'KeyQ'], 0)
@@ -178,12 +181,37 @@ try {
             points - served >= 20 && wins - served <= 0.6 * (points - served)) {
           assert.ok(m.serviceAdvice)
         }
+        if (pressure) {
+          // Cross-check against the points actually won while receiving.
+          // Count by service role even if an opening was too short to classify.
+          const key = [depth ?? 'neutral', trim ?? 'flat'].join('/')
+          const row = evidence[key] ??= {
+            matches: 0, swept: 0, receivePoints: 0, receiveWins: 0, lower: 0, higher: 0,
+            isolated: 0, broad: 0, withheld: 0, closeOutside: 0,
+          }
+          const played = points - served
+          const won = wins - serviceWins
+          const lead = played - 2 * won
+          const concentrated = m.followUp.serving.thirdBallLosses >= Math.max(8, 0.8 * served)
+          const broad = played >= 16 && lead > 2.576 * Math.sqrt(played)
+          row.matches++
+          row.receivePoints += played
+          row.receiveWins += won
+          row.swept += +(state.games[0] === 0)
+          row.lower += +(m.suggestedDifficulty === 'club')
+          row.higher += +(m.suggestedDifficulty === 'elite')
+          row.isolated += +(concentrated && !broad)
+          row.broad += +(concentrated && broad)
+          row.withheld += +(concentrated && broad && m.thirdBallAdvice !== null)
+          row.closeOutside += +(concentrated && Math.abs(lead) <= 1.96 * Math.sqrt(played) && !!m.suggestedDifficulty)
+          assert.ok(won >= 0 && won <= played)
+        }
         matches.push({ seed, trim: alternate ? 'mixed' : trim ?? 'flat', depth: depth ?? 'neutral', points, wins, served, serviceWins,
           ...m.followUp.serving, games: state.games.join('–'), cause: m.thirdBallAdvice ? m.thirdBallAdvice.cause ?? 'mixed third' : m.serviceAdvice?.band, unreturnedWins: m.serviceAdvice?.unreturnedWins ?? 0,
           nextLevel: m.suggestedDifficulty })
       }
     }
-    console.table(matches)
+    console.table(pressure ? evidence : matches)
   }
   practice.dispose()
   coach.dispose()
