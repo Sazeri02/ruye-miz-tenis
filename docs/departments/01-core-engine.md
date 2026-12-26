@@ -710,3 +710,15 @@ The timing estimate used gravity alone. Include the flight model’s vertical ac
 
 Stationary tests covered one end and skipped browser sampling. Mirror the full native sweep and exercise both half triggers in Chromium.
 12300/12300 native and WASM, worst neutral 0.000048 rad/s. Each emulated half trigger served once, +11.23 and −48.97 rad/s. Inspect the charged keyboard sample.
+
+## Analog cycle 10 — Queue real tap edges before waiting for a rendered frame
+
+A slow frame stretched Space into a 0.377 power charge and a 0.671 m receiving bounce. Queue both real key edges before waiting on rendering.
+Three Q taps at 0.157 m and three E taps at 0.300 m. All six returned cleanly with the 0.65 m check unchanged. Rebuild and retest the merged game.
+
+Reproduce with npm run release, bash tests/engine/run.sh and node
+tests/engine/trigger.mjs. Run node tests/engine/approach.mjs --full
+for the two 10,000-command cohorts. The browser probe takes one of
+--short-cut, --short-top, --pad-cut or --pad-top as an argument to
+node tests/engine/keyboard.mjs. The pad options emulate only the
+standard controller API. Browser keypresses and the app loop are real.

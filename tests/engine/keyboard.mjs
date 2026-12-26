@@ -70,6 +70,10 @@ try {
     }, pad)
     await page.waitForFunction(t => Number(document.querySelector('canvas').dataset.tick) > t, tick)
     await page.evaluate(() => { window.buttons[5].pressed = false })
+  } else if (trim) {
+    // Queue both real key edges before waiting on the software renderer.
+    // A frame between the two calls can turn a tap into a charged serve.
+    await Promise.all([page.keyboard.down('Space'), page.keyboard.up('Space')])
   } else await page.keyboard.press('Space')
   if (trim) {
     await page.keyboard.up(key)
