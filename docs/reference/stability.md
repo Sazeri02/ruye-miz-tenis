@@ -85,3 +85,39 @@ vertically by the same amount. Test 41 shifts per side from −2 through
 +.3 mm) reject the step. Native and WASM CSVs matched. The optional
 strict check exits 1 until every case completes with valid output.
 This does not test the physical accuracy of any later fix.
+
+## Return placement
+
+```sh
+node --test tools/reference/check-pair.mjs
+node tools/reference/gates.mjs "$COURT" > "$PRIVATE/grid.jsonl"
+```
+
+Test 32 even seeds from 0 through 62 with near service at tick 1,
+stationary feet and no second human stroke. The 135 combinations use
+three X and three Z values (−.88, 0, +.88), three trim values (−1, 0,
++1) and five charge levels (.28 through 1 in increments of .18). The
+keyboard mapping test reproduces each command within 1e−12 using
+simultaneous directional keys and 0–360 ms space holds. The sweep
+isolates the released command, separate from browser input scheduling.
+
+In each row, short/neutral/deep are Z=+.88/0/−.88 and have 1,440
+trials each. A return requires the receiver's shot to bounce on the
+server's half before a further blade touch. The last two columns
+restrict service to X=+.88 with 480 trials each.
+
+| Engine / controller | Short | Neutral | Deep | Short +X | Neutral +X |
+|---|---|---|---|---|---|
+| 956c56e | 1399 | 1430 | 1440 | 439 | 470 |
+| 956c56e / 5e761b6 | 1378 | 1420 | 1440 | 452 | 474 |
+| 956c56e / 3ec2936 | 1440 | 1439 | 1440 | 480 | 479 |
+| 9ee00e6 / 3ec2936 | 1440 | 1439 | 1440 | 480 | 479 |
+
+The lowest charge at short depth landed 288, 254, 288 and 288 of
+288 replies respectively. Under 3ec2936, the single failure on both
+engines was seed 40 at neutral depth, +X, positive trim and full
+charge. Its descending centre crossed y=.780 at about Z=1.376 m,
+6 mm past the baseline. The same opponent on 956c56e passed the
+Chromium keyboard cases with neutral short, topspin short and held
+backspin deep. Recorded strike → landing ticks were 436 → 532,
+442 → 542 and 399 → 516. Keyboard holds depend on browser scheduling.

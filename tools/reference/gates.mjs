@@ -1,5 +1,5 @@
-// Matched command grid. Independent axes can exceed a single stick's range.
-// This is a simulation probe, not a count of reachable controller settings.
+// Command-grid sweep. Check the 135 distinct commands through PlayerInput
+// using check-pair.mjs before relying on these settings in another build.
 import { run } from './service.mjs'
 import { descent } from './analog.mjs'
 import { resolve } from 'node:path'

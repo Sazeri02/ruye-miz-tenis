@@ -776,3 +776,14 @@ rejected 20/82 steps over a contiguous .9 mm span, including both
 zero-shift cases. The optional strict gate correctly returned 1 on
 956c56e. Next, compare the newer controller with matched serve grids,
 late exchange survival and the scripted browser entry.
+
+## Rally diagnosis 08 · Verify the service commands
+
+An independent-axis fixture alone could not establish keyboard
+reachability. Reconstructed all 135 inputs through the actual controls
+module, including simultaneous arrows. No command differed beyond
+1e−12. On 956c56e the newer 3ec2936 pilot landed 4,319/4,320 grid
+returns, including 288/288 at lowest charge and short depth. Three
+Chromium keyboard returns landed. All eight QA matches completed.
+Next, verify the long-return distances against unbroken native flight
+and quantify signed spin on the new joint build.
