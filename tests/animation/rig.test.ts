@@ -206,3 +206,35 @@ it('releases a missed receive without inventing a strike or mutating the ball', 
   expect(m.yaw).toBeCloseTo(0)
   expect(state.ball).toEqual(ball)
 })
+
+it.each([0, 1] as const)(
+  'presents the ball, then releases, clears and strikes for server %i',
+  (side) => {
+    const { animation, state, frame } = fixture()
+    state.server = side
+    state.phase = 'ready'
+    const sign = side === 0 ? 1 : -1
+    const position = { x: -0.16 * sign, y: 1.02, z: 1.62 * sign }
+    state.ball.position = position
+    const rig = animation.rigs[side]
+    frame(0)
+    const palm = rig.leftArm.end.getWorldPosition(new Vector3())
+    expect(palm.y).toBeCloseTo(0.976, 6)
+    expect(palm.x).toBeCloseTo(position.x, 6)
+    expect(palm.z).toBeCloseTo(1.688 * sign, 6)
+    state.phase = 'rally'
+    state.tick = 1
+    animation.event!({ kind: 'serve', tick: 1, side, position, speed: 2.2 }, state)
+    frame(1)
+    expect(rig.motion.stage).toBe('anticipation')
+    expect(rig.leftArm.end.getWorldPosition(new Vector3()).distanceTo(palm)).toBeLessThan(1e-6)
+    frame(68)
+    expect(rig.motion.stage).toBe('backswing')
+    expect(rig.leftArm.end.getWorldPosition(palm).distanceTo(position)).toBeGreaterThan(0.18)
+    state.tick = 96
+    animation.event!({ kind: 'paddle', tick: 96, side, position, speed: 8 }, state)
+    frame(96)
+    expect(rig.motion.stroke).toBe('serve')
+    expect(rig.motion.stage).toBe('contact')
+  },
+)

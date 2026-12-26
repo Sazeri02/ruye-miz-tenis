@@ -1,5 +1,5 @@
 import { Bone, Group, Quaternion, Skeleton, Vector3 } from 'three'
-import { HZ, type Side, type Snapshot } from '../contracts'
+import { HZ, type Side, type Snapshot, type StudioEvent } from '../contracts'
 import { Footwork } from './feet'
 import { Limb } from './limb'
 import { Motion } from './strokes'
@@ -46,6 +46,12 @@ export class PlayerRig {
   readonly side: Side
   readonly gripTarget = new Vector3()
   gripError = 0
+  #released = -Infinity
+  readonly #releasePoint = new Vector3()
+  readonly #wrist = new Vector3()
+  readonly #openPalm = new Quaternion()
+    .setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
+    .multiply(new Quaternion().setFromAxisAngle(xAxis, Math.PI / 2 - 1.1))
   readonly #chestPosition = new Vector3()
   readonly #chestOrientation = new Quaternion()
   readonly #face = new Quaternion()
@@ -120,6 +126,17 @@ export class PlayerRig {
     return residual
   }
 
+  reset() {
+    this.motion.reset()
+    this.feet.reset()
+    this.#released = -Infinity
+  }
+
+  release(event: StudioEvent) {
+    this.#released = event.tick
+    this.#releasePoint.copy(event.position)
+  }
+
   update(state: Snapshot, tick: number) {
     const player = state.players[this.side]
     const direction = this.side ? -1 : 1
@@ -184,8 +201,27 @@ export class PlayerRig {
       1.105 + action.elevation + 0.29 * action.toss,
       -0.41 - 0.1 * action.toss,
     )
+    // The engine emits serve on toss release. The free hand starts beneath
+    // the ball, rises briefly from the release point, then clears the line.
+    const holding = state.server === this.side && state.phase === 'ready'
+    const age = holding ? 0 : (tick - this.#released) / HZ
+    const remaining = 1 - Math.max(0, Math.min(1, age / 0.235))
+    const weight = remaining * remaining * (3 - 2 * remaining)
+    if (weight > 0) {
+      const wrist = this.#wrist.subVectors(
+        holding ? state.ball.position : this.#releasePoint,
+        player.position,
+      )
+      wrist.x *= direction
+      wrist.y += Math.min(age * 1.05, 0.09) - 0.044
+      wrist.z = wrist.z * direction + 0.068
+      target.lerp(wrist, weight)
+    }
     this.#pole.set(-0.86, -1, 0.62)
-    this.#apply(this.leftArm, chest, q, this.#rotation.setFromAxisAngle(xAxis, -1.15 * action.toss))
+    const hand = this.#rotation
+      .setFromAxisAngle(xAxis, -0.4 * action.toss)
+      .slerp(this.#openPalm, weight)
+    this.#apply(this.leftArm, chest, q, hand)
 
     for (let sign = -1; sign <= 1; sign += 2) {
       target.copy((sign < 0 ? this.feet.left : this.feet.right).local)

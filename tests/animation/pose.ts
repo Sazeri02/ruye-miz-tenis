@@ -12,11 +12,21 @@ import {
   Group,
   WebGLRenderer,
 } from 'three'
-import type { CreateModule } from '../../src/contracts'
+import type { CreateModule, InputCommand, Snapshot, StudioEvent } from '../../src/contracts'
 import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
 
+// Optional replay of a real release from the architecture WASM entry.
+interface Engine {
+  reset(seed: number): Snapshot
+  step(command: InputCommand): { state: Snapshot; events: StudioEvent[] }
+}
+const useWasm = new URLSearchParams(location.search).has('wasm')
+const bridge = Object.values(
+  import.meta.glob<{ loadEngine: () => Promise<Engine> }>('../../src/app/engine.ts'),
+)[0]
+const engine = useWasm && bridge ? await (await bridge()).loadEngine() : undefined
 const characters = Object.values(
   import.meta.glob<{ createModule: CreateModule }>('../../src/characters/index.ts', { eager: true }),
 )[0]
@@ -95,44 +105,74 @@ const travel = document.querySelector<HTMLSelectElement>('#travel')!
 const tick = document.querySelector<HTMLInputElement>('#tick')!
 const output = document.querySelector('output')!
 for (const key of Object.keys(strokes)) stroke.add(new Option(key, key))
+if (useWasm) {
+  stroke.value = 'serve'
+  travel.disabled = stroke.disabled = true
+  if (!engine) throw Error('This checkout has no architecture engine adapter')
+}
 function draw() {
   const f = Number(tick.value)
   const action = stroke.value as Stroke
-  rig.motion.reset()
-  ball.visible = travel.value === 'receive'
-  if (!ball.visible) animation.cue(0, action, 240, 0)
-  state.ball.velocity.z = 0
-  state.ball.position = { x: 0, y: 1, z: 0 }
-  rig.feet.reset()
-  const p = state.players[0]
-  p.position.x = 0
-  p.position.z = 2
-  if (travel.value === 'shuffle') {
-    // Replay from the same start for deterministic scrubbing and reverse seeks.
-    for (let i = 0; i <= f; i++) {
-      p.position.x = 0.68 * Math.sin((Math.PI * i) / 240)
-      p.position.z = 2 + 0.18 * Math.sin((Math.PI * i) / 120)
-      rig.feet.update(p.position, 1, i)
+  for (const player of animation.rigs) player.reset()
+  if (engine) {
+    Object.assign(state, engine.reset(0))
+    const command = {
+      moveX: 0,
+      moveZ: 0,
+      aimX: 0,
+      aimZ: 0,
+      power: 0.55,
+      spin: 0,
+      swing: false,
+      serve: false,
     }
-  }
-  if (ball.visible) {
-    swing(p, action, 240)
-    const { x, y, z } = p.paddle
-    for (let i = 0; i <= f; i++) {
-      swing(p, action, i)
-      state.ball.position = { x, y, z: z - 0.04 - (Math.abs(i - 240) * 9) / 240 }
-      state.ball.velocity.z = i < 240 ? 9 : -9
-      state.tick = i
-      if (i === 240)
-        animation.event!(
-          { kind: 'paddle', tick: i, side: 0, position: state.ball.position, speed: 9 },
-          state,
-        )
+    for (let i = 1; i <= f; i++) {
+      command.serve = i === 30
+      animation.input!(command, state)
+      const packet = engine.step(command)
+      Object.assign(state, packet.state)
+      for (const e of packet.events) animation.event!(e, state)
       frame(i)
     }
+    ball.visible = true
     ball.position.copy(state.ball.position)
+  } else {
+    ball.visible = travel.value === 'receive'
+    if (!ball.visible) animation.cue(0, action, 240, 0)
+    state.ball.velocity.z = 0
+    state.ball.position = { x: 0, y: 1, z: 0 }
+    rig.feet.reset()
+    const p = state.players[0]
+    p.position.x = 0
+    p.position.z = 2
+    if (travel.value === 'shuffle') {
+      // Replay from the same start for deterministic scrubbing and reverse seeks.
+      for (let i = 0; i <= f; i++) {
+        p.position.x = 0.68 * Math.sin((Math.PI * i) / 240)
+        p.position.z = 2 + 0.18 * Math.sin((Math.PI * i) / 120)
+        rig.feet.update(p.position, 1, i)
+      }
+    }
+    if (ball.visible) {
+      swing(p, action, 240)
+      const { x, y, z } = p.paddle
+      for (let i = 0; i <= f; i++) {
+        swing(p, action, i)
+        state.ball.position = { x, y, z: z - 0.04 - (Math.abs(i - 240) * 9) / 240 }
+        state.ball.velocity.z = i < 240 ? 9 : -9
+        state.tick = i
+        if (i === 240)
+          animation.event!(
+            { kind: 'paddle', tick: i, side: 0, position: state.ball.position, speed: 9 },
+            state,
+          )
+        frame(i)
+      }
+      ball.position.copy(state.ball.position)
+    }
+    swing(p, action, f)
   }
-  swing(p, action, f)
+  const p = state.players[0]
   blade.position.copy(state.players[0].paddle)
   blade.quaternion.copy(state.players[0].rotation)
   frame(f)

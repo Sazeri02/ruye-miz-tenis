@@ -1,10 +1,15 @@
 import { bindAthlete } from './athlete'
 import { HZ, type Side, type StudioContext, type StudioModule } from '../contracts'
 import { PlayerRig } from './rig'
-import { classify, strokes, type Stroke } from './strokes'
+import { classify, type Stroke } from './strokes'
 
 export { PlayerRig } from './rig'
 export { strokes, type Stroke, type Stage } from './strokes'
+
+// Matches the prescribed pose schedule in native/engine/src/rally.cpp.
+// These are cue estimates only. A paddle event takes priority.
+const tossToStrike = 95
+const commandToStrike = 18
 
 export interface AnimationModule extends StudioModule {
   readonly rigs: readonly [PlayerRig, PlayerRig]
@@ -20,7 +25,7 @@ export function createModule(ctx: StudioContext): AnimationModule {
   })
   let lastTick = -1
   function advance(tick: number) {
-    if (tick < lastTick) for (const rig of rigs) rig.motion.reset()
+    if (tick < lastTick) for (const rig of rigs) rig.reset()
     lastTick = tick
   }
   return {
@@ -33,18 +38,26 @@ export function createModule(ctx: StudioContext): AnimationModule {
       advance(state.tick)
       if (!command.serve && !command.swing) return
       const stroke = classify(state.players[0], 0, command)
-      rigs[0].motion.cue(stroke, state.tick + HZ * strokes[stroke][0], state.tick)
+      rigs[0].motion.cue(
+        stroke,
+        state.tick + (command.serve ? tossToStrike : commandToStrike),
+        state.tick,
+      )
     },
     event(event, state) {
       advance(state.tick)
       if (event.kind !== 'paddle' && event.kind !== 'serve') return
-      const action = rigs[event.side].motion
+      const rig = rigs[event.side]
+      const action = rig.motion
+      if (event.kind === 'serve') {
+        rig.release(event)
+        action.cue('serve', event.tick + tossToStrike, event.tick)
+        return
+      }
       const stroke =
-        event.kind === 'serve'
-          ? 'serve'
-          : Math.abs(action.impact - event.tick) < HZ * 0.24
-            ? action.stroke
-            : classify(state.players[event.side], event.side)
+        Math.abs(action.impact - event.tick) < HZ * 0.24
+          ? action.stroke
+          : classify(state.players[event.side], event.side)
       action.cue(stroke, event.tick, event.tick)
     },
     frame(state, _dt, alpha) {
