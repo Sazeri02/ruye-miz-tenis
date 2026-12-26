@@ -91,6 +91,16 @@ export function isShot(action: Action): action is Shot {
 type Stroke = { source: Source; id: string; shot: Shot; start: number };
 type Target = { aim: Stick; trim: number };
 export type Strike = Target & { shot: Shot; power: number; time: number; source: Source };
+/** Last stroke evaluated at a simulation poll. No device IDs or raw events. */
+export interface InputTiming {
+  source: Source;
+  shot: Shot;
+  outcome: 'delivered' | 'expired';
+  dispatchMs: number;
+  pollMs: number;
+  budgetMs: number;
+}
+
 export interface InputMetrics {
   delivered: number;
   expired: number;
@@ -118,6 +128,11 @@ export class PlayerInput {
   /** Event-to-poll timings, excluding engine and display latency. */
   metrics(): Readonly<InputMetrics> { return { ...this.counters }; }
 
+  private lastTiming: InputTiming | null = null;
+  timing(): Readonly<InputTiming> | null {
+    return this.lastTiming && { ...this.lastTiming };
+  }
+
   private active: Stroke | null = null;
   // A polled gamepad can report a press older than a keyboard/touch edge
   // already processed this frame. Keep the decision time even after sampling.
@@ -133,6 +148,7 @@ export class PlayerInput {
   accepts(time: number) {
     return Number.isFinite(time) && time >= this.resumedAt;
   }
+  private receivedAt = 0;
   private pending: (Strike & { expires: number }) | null = null;
   private releasedTrim: { source: Source; time: number; trim: number } | null = null;
   private releasedAim: { source: Source; time: number; aim: Stick } | null = null;
@@ -342,6 +358,7 @@ export class PlayerInput {
     const { bufferMs, serveBufferMs } = this.tuning;
     const queued = serveBufferMs ? clamp(received - time, 0, 600) : 0;
     const ttl = stroke.shot === 'serve' ? serveBufferMs + queued : bufferMs;
+    this.receivedAt = received;
     this.pending = { expires: time + ttl, shot: stroke.shot, source: stroke.source, aim: { ...aim }, trim,
       time, power: this.charge(stroke, time, aim.y) };
   }
@@ -350,6 +367,12 @@ export class PlayerInput {
     let strike = null;
     if (this.pending && time >= this.pending.time) {
       const age = time - this.pending.time;
+      const dispatchMs = clamp(this.receivedAt - this.pending.time, 0, age);
+      this.lastTiming = {
+        source: this.pending.source, shot: this.pending.shot,
+        outcome: time <= this.pending.expires ? 'delivered' : 'expired',
+        dispatchMs, pollMs: age - dispatchMs, budgetMs: this.pending.expires - this.pending.time,
+      };
       if (time <= this.pending.expires) {
         strike = this.pending;
         this.counters.delivered++;
