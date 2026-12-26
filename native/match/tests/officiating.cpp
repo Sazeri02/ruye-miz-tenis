@@ -1,6 +1,6 @@
 // Compile with the live engine, opponent, ball, paddle and match modules.
 #include "engine/replay.hpp"
-#include "match/review.hpp"
+#include "match/service_review.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -12,12 +12,15 @@ using namespace tt;
                  seed, state.tick, __LINE__, #x); std::abort(); } } while (0)
 
 int main() {
+    unsigned reviews = 0, frames = 0;
     unsigned serves = 0, landings = 0, total = 0;
     int minRise = INT32_MAX, maxRise = 0;
     for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot state{};
         engine::Components world;
         engine::initialize(state, world, seed);
+        engine::Replay<> history;
+        history.reset(state, world);
         double release = 0, peak = 0;
         while (state.phase != Phase::match && state.tick < 300000) {
             InputCommand input{};
@@ -27,6 +30,7 @@ int main() {
             const auto before = state;
             Events events{};
             REQUIRE(engine::tick(state, world, input, events));
+            REQUIRE(history.record(input, state, world));
             if (world.rules.phase() == match::Phase::Tossing) {
                 if (world.rules.currentRally().begin == state.tick)
                     release = peak = state.ball.position.y;
@@ -49,11 +53,26 @@ int main() {
             }
             if (last.end != state.tick) continue;
             REQUIRE(match::completed(last));
+            auto read = [&](match::Tick tick, Snapshot& frame, Events& events) {
+                ++frames;
+                return history.read(static_cast<unsigned>(tick), 1, frame, events);
+            };
+            if (last.begin >= history.oldest() && last.serviceStrike) {
+                const auto evidence = match::serviceEvidence(last, history.oldest(), state.tick,
+                                                              match::View::FollowA, read);
+                REQUIRE(evidence && evidence->sampledPeak > evidence->release);
+                REQUIRE(evidence->sampledPeak < evidence->contact && evidence->lastIncomingY < 0);
+                REQUIRE(evidence->minEndClearanceMm > 0 && evidence->minHeightClearanceMm > 0);
+                REQUIRE(std::abs(evidence->sampledRiseMm - last.strokeToss.riseMm) < 1);
+                REQUIRE(evidence->ruling.primary == match::Reason::None);
+                ++reviews;
+            }
             landings += last.receiverBounce && last.call == match::Call::Point;
             total += last.call == match::Call::Point;
         }
         REQUIRE(state.phase == Phase::match);
     }
+    std::printf("reviews=%u frames=%u\n", reviews, frames);
     std::printf("points=%u serves=%u landed=%u rise=%d..%d mm\n",
                 total, serves, landings, minRise, maxRise);
 }

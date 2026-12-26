@@ -1,3 +1,4 @@
+#include "match/service_review.hpp"
 #include "match/report.hpp"
 #include "match/practice.hpp"
 #include "match/review.hpp"
@@ -1197,7 +1198,36 @@ void serviceReviews() {
     }
 }
 
+void serviceEvidenceChecks() {
+    Fixture f({3, left, right});
+    f.point(left);
+    const auto& r = f.rules.lastRally();
+    auto frames = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
+        state.tick = static_cast<unsigned>(tick);
+        state.phase = tt::Phase::rally;
+        state.server = 0;
+        state.ball.position = {0, tick == r.begin ? .94 : 1.9, -1.45};
+        state.ball.velocity.y = tick == r.begin ? -1 : 8;
+        events.items[events.count++] = {state.tick, tick == r.begin ? tt::Kind::serve
+            : tt::Kind::paddle, 0, {}, 0};
+        return true;
+    };
+    const auto evidence = serviceEvidence(r, 0, r.end, View::FixedCourt, frames);
+    CHECK(evidence && evidence->lastIncomingY == -1 && evidence->sampledRiseMm == 0);
+    CHECK(evidence->minEndClearanceMm > 59);
+    CHECK(serviceEvidence(r, 0, r.end, View::FollowA, frames)->minEndClearanceMm < 0);
+    CHECK(!serviceEvidence(r, r.begin + 1, r.end, View::FixedCourt, frames));
+    CHECK(!serviceEvidence(r, 0, r.begin, View::FixedCourt, frames));
+    auto stale = [&](Tick tick, tt::Snapshot& state, tt::Events& events) {
+        frames(tick, state, events);
+        events.items[0].side = 1;
+        return true;
+    };
+    CHECK(!serviceEvidence(r, 0, r.end, View::FixedCourt, stale));
+}
+
 int main() {
+    serviceEvidenceChecks();
     serviceReviews();
     reportRuns();
     reportExchanges();

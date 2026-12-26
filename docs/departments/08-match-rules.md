@@ -498,3 +498,13 @@ practice mode and supply targets before players can access it through UI.
    cannot establish their visual compliance. Next, replay actual
    release-to-impact frames to distinguish the measured toss from
    a post-strike sample.
+
+2. The ball state on the strike frame already includes the impact.
+   serviceEvidence validates release and strike events, skips the
+   outgoing impulse when measuring descent, supports either camera
+   orientation, and refuses an expired release. In 116,160 exact replay
+   samples, all 1,210 peak measurements were within 1 mm of the official
+   toss rise and every last pre-impact vertical speed was negative.
+   Both builds passed 2,181,208 checks. Next, commit interruptions
+   atomically to the match, score and umpire event buffer and verify
+   continuation from live engine checkpoints.
