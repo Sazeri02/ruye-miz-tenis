@@ -51,3 +51,7 @@ The pre-change close-up had zero changed pixels after twelve high-speed paddle e
 Inspected the character branch 426303d in a Chromium close-up, a turned head and a 4 m view. At 600×400 and 0.55 m, twelve simulated fixture hits changed 128 pixels above three red levels and added one draw. The bead mesh is culled at 4 m. The close view also revealed overly regular placement at triangle centroids. Six tests and frontend build passed. Next vary placement across the actual skin triangles and check spacing.
 
 Rebuilt the isolated Emscripten release with these changes. Entry test passed at both viewport sizes with ticks 176 and 448.
+
+## Cycle 8 · Break up the brow pattern
+
+The frontal close-up revealed two rows of beads tied to the rig tessellation. Switched to per-side deterministic area sampling within triangles and enforced 3 mm separation. The synthetic skin fixture checks that sites lie on the surface, span more than six distinct 0.1 mm height bins and respect minimum spacing. Chromium frontal and rotated views showed an irregular distribution, with 150 changed pixels at the same close camera. Six tests and build passed. Next remove the abrupt bead visibility threshold during camera travel.

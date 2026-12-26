@@ -19,6 +19,11 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   const normal = new Vector3(), up = new Vector3(0, 0, 1);
   const pose = new Object3D();
   const samples: Matrix4[] = [];
+  let seed = side + 1;
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
   function read(vertex: number, target: Vector3) {
     if (joints.getX(vertex) !== joint || weights.getX(vertex) < 0.999) return false;
     target.fromBufferAttribute(position, vertex).applyMatrix4(bind);
@@ -26,12 +31,19 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   }
   for (let i = 0; i < index.count; i += 3) {
     if (!read(index.getX(i), a) || !read(index.getX(i + 1), b) || !read(index.getX(i + 2), c)) continue;
-    pose.position.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+    // Uniform area sampling in barycentric coordinates avoids following the
+    // head mesh's latitude rings. Every point stays within its skin triangle.
+    const u = Math.sqrt(random());
+    const v = random();
+    pose.position.copy(a).multiplyScalar(1 - u)
+      .addScaledVector(b, u * (1 - v)).addScaledVector(c, u * v);
     const { x, y, z } = pose.position;
     if (y < 0.099 || y > 0.112 || z < 0.056 || Math.abs(x) > 0.044) continue;
     normal.crossVectors(b.sub(a), c.sub(a)).normalize();
     if (normal.z < 0.5) continue;
-    const radius = 0.00048 + ((i + 13 * side) % 19) * 0.000033;
+    if (samples.some(({ elements: m }) =>
+      (x - m[12]) ** 2 + (y - m[13]) ** 2 + (z - m[14]) ** 2 < 0.003 ** 2)) continue;
+    const radius = 0.00046 + random() * 0.00062;
     pose.scale.set(radius, radius * 1.15, radius * 0.65);
     pose.quaternion.setFromUnitVectors(up, normal);
     pose.updateMatrix();
@@ -39,10 +51,8 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
   }
   if (!samples.length) return;
   // A stable shuffled order avoids a band forming across the brow as load grows.
-  let seed = side + 1;
   for (let i = samples.length - 1; i > 0; i--) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const j = seed % (i + 1);
+    const j = Math.floor(random() * (i + 1));
     [samples[i], samples[j]] = [samples[j], samples[i]];
   }
   const count = Math.min(12, samples.length);

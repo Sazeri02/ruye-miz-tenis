@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  Bone, Float32BufferAttribute, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
+  Bone, Float32BufferAttribute, InstancedMesh, Matrix4, Vector3, Group, PerspectiveCamera, PlaneGeometry, Scene, Skeleton,
   SkinnedMesh, Uint16BufferAttribute,
 } from 'three';
 import { fixture } from './fixture';
@@ -25,7 +25,17 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   actor.add(skin);
   skin.bind(new Skeleton([head]));
   const { fx, state, render, position } = fixture(scene, camera, { height: 600 } as HTMLCanvasElement);
-  const detail = head.getObjectByName('vfx.skinSweat')!;
+  const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
+  const sites: Vector3[] = [];
+  for (let i = 0; i < detail.count; i++) {
+    const matrix = new Matrix4();
+    detail.getMatrixAt(i, matrix);
+    const point = new Vector3().setFromMatrixPosition(matrix);
+    expect(point.z).toBeCloseTo(0.08, 6);
+    for (const other of sites) expect(point.distanceTo(other)).toBeGreaterThanOrEqual(0.003);
+    sites.push(point);
+  }
+  expect(new Set(sites.map(p => p.y.toFixed(4))).size).toBeGreaterThan(6);
   expect(detail.visible).toBe(false);
   for (let tick = 1; tick <= 8; tick++)
     fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick }, state);
