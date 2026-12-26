@@ -1,0 +1,152 @@
+import { TABLE, type BallState } from '../contracts';
+import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
+
+export type Motion = Pick<BallState, 'position' | 'velocity'>;
+
+const radius = TABLE.ballRadius;
+const shutterSeconds = 1 / 800;
+const maxTravel = 0.026;
+
+// A conservative ellipsoid bounds the entire shutter interval. In view space,
+// intersect the projected segment with a radius-r disc perpendicular to the
+// eye ray. Its clipped length is the fraction of time this ray saw the ball.
+// The opaque, separately lit ball remains sharp and owns its silhouette.
+export function createExposure() {
+  const displacement = new Vector3();
+  const centre = new Vector3();
+  const direction = new Vector3();
+  const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
+    lights: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), travel: { value: displacement }, radius: { value: radius } },
+    transparent: true, depthWrite: false, depthTest: true,
+    vertexShader: /* glsl */ `
+      uniform vec3 travel;
+      uniform float radius;
+      varying vec3 viewRay, centre, movement;
+      void main() {
+        centre = modelViewMatrix[3].xyz;
+        movement = mat3(viewMatrix) * travel;
+        // Limit the projected shutter to 1.8% of frame height even in a
+        // telephoto insert. Derivative of perspective division at the centre
+        // accounts for off-axis travel towards or away from the lens.
+        float depth = max(0.001, -centre.z);
+        vec2 transverse = movement.xy + centre.xy * (movement.z / depth);
+        float projected = length(transverse) * projectionMatrix[1][1] * 0.5 / depth;
+        movement *= min(1., 0.018 / max(0.00001, projected));
+        vec3 axis = normalize(movement);
+        vec3 offset = position * (radius * 1.16);
+        offset += axis * dot(position, axis) * length(movement) * 0.65;
+        viewRay = centre + offset;
+        gl_Position = projectionMatrix * vec4(viewRay, 1.);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <common>
+      #include <lights_pars_begin>
+      uniform mat4 projectionMatrix;
+      // Approximate the ball's matte outer shell at the same shutter sample
+      // used for depth. Three supplies light vectors in camera space.
+      vec3 shellLight(vec3 point, vec3 n) {
+        vec3 irradiance = ambientLightColor;
+        IncidentLight lamp;
+        #if NUM_HEMI_LIGHTS > 0
+          for (int i = 0; i < NUM_HEMI_LIGHTS; i++)
+            irradiance += getHemisphereLightIrradiance(hemisphereLights[i], n);
+        #endif
+        #if NUM_DIR_LIGHTS > 0
+          for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+            getDirectionalLightInfo(directionalLights[i], lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        #if NUM_POINT_LIGHTS > 0
+          for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+            getPointLightInfo(pointLights[i], point, lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        #if NUM_SPOT_LIGHTS > 0
+          for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+            getSpotLightInfo(spotLights[i], point, lamp);
+            irradiance += lamp.color * max(0., dot(n, lamp.direction));
+          }
+        #endif
+        return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
+      }
+      uniform float radius;
+      varying vec3 viewRay, centre, movement;
+      void main() {
+        vec3 ray = normalize(viewRay);
+        vec3 delta = centre - ray * dot(centre, ray);
+        vec3 sweep = movement - ray * dot(movement, ray);
+        float span = length(sweep);
+        if (span < 0.001 || dot(delta, delta) < radius * radius) discard;
+        float closest = -dot(delta, sweep / span);
+        float height2 = dot(delta, delta) - closest * closest;
+        float halfChord = sqrt(max(radius * radius - height2, 0.));
+        float start = max(-0.5 * span, closest - halfChord);
+        float end = min(0.5 * span, closest + halfChord);
+        float interval = end - start;
+        if (interval <= 0.) discard;
+        // Resolve the ball's front surface at the midpoint of visible exposure.
+        // The bounding ellipsoid itself can protrude through nearby geometry.
+        float t = (start + end) * 0.5 / span;
+        vec3 offset = delta + sweep * t;
+        float front = dot(centre + movement * t, ray)
+                    - sqrt(max(0., radius * radius - dot(offset, offset)));
+        vec4 clip = projectionMatrix * vec4(ray * front, 1.);
+        gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
+        // Integrate a triangular shutter. The centre of the exposure carries
+        // more weight and the translucent edge fades gently to zero.
+        float nearWeight = 0.5 - min(abs(start), abs(end)) / span;
+        float farWeight = 0.5 - max(abs(start), abs(end)) / span;
+        float coverage = 2. * (nearWeight * nearWeight - farWeight * farWeight);
+        vec3 n = normalize(ray * front - centre - movement * t);
+        gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
+  mesh.name = 'vfx.ballExposure';
+  mesh.visible = false;
+  // The vertex shader expands geometry in view space, including on camera cuts.
+  mesh.geometry.computeBoundingSphere();
+  mesh.geometry.boundingSphere!.radius = 0.042;
+
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0) {
+    mesh.visible = false;
+    if (!ball || !(playbackRate > 0)) return;
+    const { position: p, velocity: v } = ball;
+    mesh.position.set(p.x, p.y, p.z);
+    displacement.set(v.x, v.y, v.z).multiplyScalar(shutterSeconds * Math.min(1, playbackRate));
+    const distance = displacement.length();
+    if (distance < 0.003 || !Number.isFinite(distance + mesh.position.lengthSq())) return;
+    let travel = Math.min(distance, maxTravel);
+    // Avoid submitting an invisible mesh for balls moving towards the lens
+    // or covering less than a pixel during the exposure. No frame history,
+    // so a cut or abrupt camera change cannot leave a trail.
+    if (camera && height > 0) {
+      centre.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -centre.z;
+      if (depth <= 0) return;
+      // Preserve a readable exposure in the master shot where the ball
+      // covers about 1% of frame height. Ease from 1/800 to 1/320 s only
+      // for fast play. Slow shots, replays and inserts retain a tight shutter.
+      const diameter = radius * camera.projectionMatrix.elements[5] / depth;
+      const wide = 1 - MathUtils.smoothstep(diameter, 0.011, 0.035);
+      const fast = MathUtils.smoothstep(distance / shutterSeconds, 3, 5);
+      travel = Math.min(maxTravel, distance * (1 + 1.5 * wide * fast));
+      direction.copy(displacement).transformDirection(camera.matrixWorldInverse);
+      const x = direction.x + centre.x * direction.z / depth;
+      const y = direction.y + centre.y * direction.z / depth;
+      const span = Math.hypot(x, y) * travel;
+      const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
+      if (pixels < 0.9) return;
+    }
+    displacement.multiplyScalar(travel / distance);
+    mesh.visible = true;
+  }
+
+  return { mesh, update, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
+}
