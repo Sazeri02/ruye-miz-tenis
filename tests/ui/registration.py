@@ -82,6 +82,16 @@ with sync_playwright() as api:
     assert field.get_attribute('aria-invalid') == 'true'
     assert 'in the draw' in page.locator('.tt-registration [role=alert]').text_content()
     snap('taken')
+    for index, (value, issue) in enumerate([
+            ('\u200b', 'Enter a player name'),
+            (initial[1].replace(' ', '\u00a0'), 'in the draw'),
+            (initial[1] + '\u2060', 'in the draw')]):
+        field.fill(value)
+        page.keyboard.press('Enter')
+        assert field.get_attribute('aria-invalid') == 'true'
+        assert issue in page.locator('.tt-registration [role=alert]').text_content()
+        snap('invalid' + str(index))
+    print('Rejected an invisible name and two visually identical opponents')
     if importing:
         copy = page.get_by_role('button', name='Use career name', exact=True)
         assert copy.get_attribute('title') == 'Noor Saleh'
