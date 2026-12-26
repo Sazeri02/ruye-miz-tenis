@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type Vector3,
   type Sphere,
   DynamicDrawUsage,
   Frustum,
@@ -21,6 +22,18 @@ export function allowMotion(mesh: InstancedMesh, index: number, clearance = 0.24
     motion.set(mesh, margins)
   }
   margins[index] = Math.max(margins[index]!, clearance)
+}
+
+// The sphere remains rigid under rotation. Only its centre can move
+// outside the bind sphere, by at most the chord of the maximum sweep.
+// Include the whole arc because a first render can start mid-replay.
+export function allowPivot(mesh: InstancedMesh, index: number, pivot: Vector3, arc: number) {
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+  const centre = mesh.geometry.boundingSphere!.center.clone()
+  const pose = new Matrix4()
+  mesh.getMatrixAt(index, pose)
+  const distance = centre.applyMatrix4(pose).distanceTo(pivot)
+  allowMotion(mesh, index, 0.0001 + 2 * distance * Math.sin(Math.min(Math.PI, arc) * 0.5))
 }
 
 function bank(source: InstancedMesh) {

@@ -355,3 +355,9 @@ The first broadside update went from 8,334 individual sphere checks to 5,404 inc
 The same 24 cm safety radius covered chairs, glazing and concrete as well as articulated spectators. The pose writers now register their own moving indices. Fixed instances retain a 0.1 mm float precision margin. Officials keep their previous larger signal allowance. Added six new compact camera comparisons with an active applause shot and separate desktop and compact broadside budgets.
 
 Inspected compact entry and the 640×360 gallery cut fixture. Unchanged graphite unculled work, with broadside falling from 65,612 to 60,275 triangles and end view from 52,254 to 47,318. The compact broadside used 39,470 triangles in 40 calls. Typecheck, 33 tests and twelve full-to-visible comparisons passed within the existing one-level tolerance. Next, derive safe group motion bounds from the actual elbow and neck rotations.
+
+## Arena visibility 03 · Pose bounds
+
+The moving parts all carried the same safety radius, despite very different distances from each elbow and neck. Bound the displacement of each sphere centre by the chord of the complete permitted sweep. Include the clamped tracking box and idle amplitudes at both extremes because a first frame can occur mid-replay.
+
+Inspected the compact app and twelve camera comparisons, including applause and the umpire’s fist. No channel exceeded the one-level tolerance. The graphite broadside dropped from 60,275 to 59,815 triangles, end from 47,318 to 46,422 and compact broadside from 39,470 to 39,406. Typecheck and 33 tests passed. Next, measure matrix uploads of inactive instances interleaved with moving audience members.

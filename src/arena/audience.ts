@@ -1,4 +1,4 @@
-import { allowMotion } from './visibility'
+import { allowPivot } from './visibility'
 import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot } from '../contracts'
 
@@ -10,11 +10,18 @@ export function bindAudience(root: Group, locks: Map<number, number>, scalps: nu
   const hair = root.getObjectByName('fabric-hair') as InstancedMesh
   const extras = root.getObjectByName('fabric-oval') as InstancedMesh
   const layers = [heads, hair, extras]
+  const pivot = new Vector3()
   for (let i = 0; i < heads.count; i++) {
-    allowMotion(heads, i)
-    allowMotion(hair, scalps[i]!)
+    pivot.fromArray(heads.instanceMatrix.array, i * 16 + 12)
+    pivot.y -= 0.087
+    // Bound the tracking term by the diagonal of the clamped ball box.
+    // Add idle yaw and pitch, accounting for both extreme orientations.
+    const arc = 2 * ((Math.SQRT2 * 2 * 0.74) / Math.hypot(pivot.x, pivot.z) + 0.049 + 0.042)
+    allowPivot(heads, i, pivot, arc)
+    allowPivot(hair, scalps[i]!, pivot, arc)
+    const lock = locks.get(i)
+    if (lock !== undefined) allowPivot(extras, lock, pivot, arc)
   }
-  for (const i of locks.values()) allowMotion(extras, i)
   const rest = layers.map((mesh) => {
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     return mesh.instanceMatrix.array.slice()
