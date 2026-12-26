@@ -234,3 +234,12 @@ The two kit designs are original. The director measured athlete height at about 
    the centre of each iris at full closure and recedes when open. All 17
    tests pass. Chromium showed closure at step 18 and partially covered
    pupils at step 8. Next, address the geometric lip seam and nostrils.
+5. The side profile showed a flat, outlined lip and tiny reflective nose
+   patches. Fit the lip and nostril contours to interpolated skin sections,
+   rolled the vermilion and darkened the recessed apertures. Inspected
+   19° and 70° profiles and the new `?face&macro` view in Chromium on
+   integrated main 0b0176b. Removed a bright edge on the nostril rims.
+   Eight paired face/lip intersections per model and detail showed peak
+   sampled separation below 1.64 mm. 31,857 triangles in match and
+   16,237 in compact, six material draws. Next, improve the hairline,
+   ear silhouette and shading in broadcast profile views.

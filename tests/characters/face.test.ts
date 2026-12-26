@@ -156,3 +156,40 @@ it('covers each cornea with actual skin and suppresses the break blink in rallie
   expect(blinkAt(69, 1, 'point', 0)).toBe(1)
   athlete.dispose()
 })
+
+it('bounds lip relief against the facial surface in each detail preset', () => {
+  for (const side of [0, 1] as const)
+    for (const level of ['match', 'compact'] as const) {
+      const model = createAthlete(side, level)
+      const g = model.meshes.skin.geometry
+      const ids = g.index!.array,
+        p = g.attributes.position
+      const ray = new Ray(new Vector3(), new Vector3(0, 0, -1))
+      const a = new Vector3(),
+        b = new Vector3(),
+        c = new Vector3(),
+        hit = new Vector3()
+      let peak = 0,
+        checks = 0
+      for (const x of [-0.016, -0.008, 0.00025, 0.008, 0.016]) {
+        for (const y of [1.5705, 1.5735]) {
+          ray.origin.set(x, y, 0.2)
+          const layers: number[] = []
+          for (let i = 0; i < ids.length; i += 3) {
+            a.fromBufferAttribute(p, ids[i])
+            b.fromBufferAttribute(p, ids[i + 1])
+            c.fromBufferAttribute(p, ids[i + 2])
+            if (ray.intersectTriangle(a, b, c, true, hit) && hit.z > 0.075)
+              layers.push(hit.z)
+          }
+          if (layers.length < 2) continue
+          peak = Math.max(peak, Math.max(...layers) - Math.min(...layers))
+          checks++
+        }
+      }
+      console.info(side, level, { peak, checks })
+      expect.soft(checks).toBeGreaterThanOrEqual(8)
+      expect.soft(peak).toBeLessThan(0.0028)
+      model.dispose()
+    }
+})

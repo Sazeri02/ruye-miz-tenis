@@ -55,6 +55,7 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     }
   }
   const broad = wide ? 1.09 : 1
+  const outline: Point[][] = face.map(() => [])
   skin.grid(compact ? 52 : 84, face.length - 1, (u, v) => {
     const [y, w, d, , z = 0] = face[Math.round(v * (face.length - 1))]
     const phi = (u - 0.5) * Math.PI * 2
@@ -75,8 +76,8 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       depth += 0.007 * spot(0.042, 1.618, 0.027, 0.023)
       depth -= 0.008 * spot(0.032, 1.644, 0.022, 0.01)
       depth += 0.005 * spot(0.031, 1.663, 0.023, 0.009)
-      depth += 0.014 * spot(0, 1.623, 0.012 * broad, 0.026)
-      depth += 0.012 * spot(0, 1.609, 0.011 * broad, 0.01)
+      depth += 0.013 * spot(0, 1.623, 0.0135 * broad, 0.026)
+      depth += 0.012 * spot(0, 1.609, 0.012 * broad, 0.01)
       depth += 0.01 * spot(0.012 * broad, 1.604, 0.007, 0.007)
       depth += 0.002 * spot(0.004, 1.587, 0.003, 0.01)
       depth += 0.004 * spot(0, 1.573, 0.021, 0.012)
@@ -98,8 +99,28 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
             new Color(1 + 0.2 * warmth, 1 - 0.21 * warmth, 1 - 0.16 * warmth),
           )
     }
+    if (x >= 0 && Math.cos(a) > 0)
+      outline[Math.round(v * (face.length - 1))].push([x, y, depth])
     return [[x, y, depth], 'head', color]
   })
+  // Fit small features to the sampled skin, even when detail changes.
+  // Interpolate in the nasal and labial regions of the symmetric front.
+  const section = (row: Point[], x: number) => {
+    const i = row.findIndex((p) => p[0] >= x)
+    if (i === 0) return row[0][2]
+    if (i < 0) return row[row.length - 1][2]
+    const a = row[i - 1],
+      b = row[i]
+    return a[2] + ((b[2] - a[2]) * (x - a[0])) / (b[0] - a[0])
+  }
+  const depthAt = (x: number, y: number) => {
+    const i = face.findIndex((p) => p[0] >= y)
+    const a = face[i - 1][0],
+      b = face[i][0]
+    const z0 = section(outline[i - 1], Math.abs(x)),
+      z1 = section(outline[i], Math.abs(x))
+    return z0 + ((z1 - z0) * (y - a)) / (b - a)
+  }
   for (const s of [-1, 1]) {
     skin.oval([s * 0.074, 1.623, 0], [0.014, 0.032, 0.019], 'head', k.tone)
     skin.oval([s * 0.084, 1.625, 0.005], [0.0045, 0.018, 0.009], 'head', ear)
@@ -116,13 +137,24 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
       'head',
       k.tone,
     )
-    skin.oval(
-      [s * 0.009 * broad, 1.6, 0.106],
-      [0.0037, 0.0015, 0.0025],
-      'head',
-      crease,
-      8,
-    )
+    // Inset nostril with a raised alar rim, shaded from the aperture out.
+    skin.grid(10, 4, (u, v) => {
+      const a = u * 2 * Math.PI
+      const x = s * 0.0095 * broad + 0.0046 * v * Math.sin(a)
+      const y =
+        1.6015 + 0.0018 * v * Math.cos(a) - 0.16 * (x - s * 0.0095 * broad) * s
+      const z =
+        depthAt(x, y) + (v === 1 ? -0.00016 : v === 0.75 ? 0.00053 : 0.00042)
+      return [
+        [x, y, z],
+        'head',
+        v <= 0.5
+          ? tone.clone().multiplyScalar(0.06)
+          : v === 0.75
+            ? crease
+            : socket,
+      ]
+    })
     // The iris and the sclera follow the same curved socket. Flat iris
     // discs disappear behind the nasal edge at three-quarter angles.
     const arc = (t: number) => Math.max(0, 1 - t * t) ** 0.74
@@ -269,15 +301,22 @@ export function head(skin: Surface, hair: Surface, eyes: Surface, k: Kit) {
     (u, v) => {
       const t = u * 2 - 1,
         f = 1 - t * t
-      const line = 1.571 + 0.00035 * Math.cos(7 * t) + 0.001 * f
+      const line = 1.5718 + 0.00055 * Math.cos(5 * t) - 0.00043 * t * t
       const h =
-        v < 0.5 ? 0.005 : 0.004 + 0.0016 * gauss(Math.abs(t) - 0.31, 0.22)
-      const depth =
-        0.101 - 0.008 * t * t + f * (0.0016 * Math.sin(Math.PI * 2 * v) ** 2)
+        v < 0.5 ? 0.0059 : 0.0036 + 0.0025 * gauss(Math.abs(t) - 0.31, 0.22)
+      const x = t * (wide ? 0.024 : 0.022)
+      const y = line + (2 * v - 1) * h * f
+      const roll = Math.sin(2 * Math.PI * v) ** 2
+      const edge = Math.abs(v - 0.5) * 2
+      const relief =
+        0.00072 + (v < 0.5 ? 0.0015 : 0.0011) * roll - 0.001 * edge ** 4
+      const z = depthAt(x, y) + relief * f - 0.00032 * t * t
+      const shade =
+        v === 0.5 ? crease : v < 0.5 ? lips : lips.clone().multiplyScalar(0.8)
       return [
-        [t * (wide ? 0.025 : 0.022), line + (v * 2 - 1) * h * f, depth],
+        [x, y, z],
         'head',
-        v === 0.5 ? crease : v < 0.5 ? lips : lips.clone().multiplyScalar(0.77),
+        shade.clone().lerp(tone, 0.08 + 0.39 * edge ** 2 + 0.18 * t * t),
       ]
     },
     false,
