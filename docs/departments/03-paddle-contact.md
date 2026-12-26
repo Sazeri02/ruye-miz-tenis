@@ -806,3 +806,4 @@ Each round used a separate build of integrated main 956c56e with the support cal
 |P2|Near-equilibrium contacts consumed 16 passes|Permit 0.20 mm only after three repeated contractions|360 to 10 unresolved trials|177 to 701|Inspect remaining gap ratios|
 |P3|Some gaps shrank more slowly at shallow approach|Accept reductions greater than one quarter with the same actor and support normal|10 to 2 unresolved trials|161 to 681|Trace support motion|
 |P4|A rolling contact moved away from its original support point|Track the finite playing surface and release on positive-time impacts|2 to 0 unresolved trials, peak 15 events|161 to 683|Account for height change|
+|P5|428 of 512 low-speed overlaps gained potential energy|Require sufficient normal energy to project and measure distance to the finite table|No energy gains or suppressed later contacts, zero excess penetration on the grid|161 to 683|Reserve scoring events|

@@ -92,6 +92,14 @@ public:
         previousGap_=gap;
         const double limit=shrinking_>=3 ? persistent : shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
+        // Projecting an overlap upward costs potential energy. A support
+        // may remove the normal kinetic energy, but cannot supply work.
+        // Leave infeasible corrections to the ordinary surface solver.
+        constexpr double gravity=9.80665;
+        if (!(.5*vn*vn >= -gravity*normal_.y*gap)) {
+            pinned_=-1;
+            return false;
+        }
         pinned_=player;
         envelope_=opposed(hit,tolerance) ? tolerance : opposed(hit,collapse) ? collapse : limit;
         const auto project = [this](Vec3 v, double d) {
