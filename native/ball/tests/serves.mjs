@@ -15,6 +15,9 @@ function serve(x, z, power, spin) {
   // Copy the prior ball (9) and receiver pose (7) before the shared
   // Wasm packet is overwritten. The bridge orders side zero first.
   const previous = new Float64Array(16)
+  // Preserve the receiver root and blade centre through contact. Use
+  // tick tags so an older swing cannot alias a newer ring entry.
+  if (paired) shot.path = new Float64Array(7*32)
   let quiet = 0
   const limit = paired ? 1440 : 600
   for (let t=1; t<=limit; ++t) {
@@ -23,6 +26,11 @@ function serve(x, z, power, spin) {
     const p = game.HEAPF64
     assert.equal(p[index+2], t, `Clock stalled at ${t} for ${[x,z,power,spin]}`)
     if (paired) {
+      if (!shot.returned) {
+        const offset = 7*(t%32)
+        shot.path[offset] = t
+        shot.path.set(p.subarray(index+28,index+34),offset+1)
+      }
       const speed = Math.hypot(p[index+12],p[index+13],p[index+14])
       assert.ok(Number.isFinite(speed))
       quiet = p[index+3]===1 && speed<.05 ? quiet+1 : 0

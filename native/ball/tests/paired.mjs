@@ -29,6 +29,7 @@ export function audit(grid) {
   reflect(grid.filter(s=>s.impact))
   const outcomes = pairs.filter(([a,b])=>
     (a.first==='floor' && b.first==='target') || (b.first==='floor' && a.first==='target'))
+  approach(outcomes.flat())
   swapMotion(outcomes.filter(pair=>pair.every(s=>s.impact)))
   swapAim(outcomes.filter(pair=>pair.every(s=>s.lead>0 && s.reply)))
   const decisive = pairs.filter(([a,b])=>a.first==='floor' && b.first==='target')
@@ -173,5 +174,37 @@ function swapMotion(pairs) {
     const counts = accept=>[0,1,2,3].map(k=>comparable.filter(row=>accept(row[k])).length)
     console.log({motion:baseline,total:group.length,comparable:comparable.length,
       nominal:counts(mask=>mask&1),allFive:counts(mask=>mask===31)})
+  }
+}
+
+// Resolve the blade path relative to the receiver root. The root itself
+// moves each tick. Separate its translation from the stroke contribution.
+function approach(shots) {
+  for (const baseline of ['floor','target']) {
+    const group = shots.filter(s=>s.first===baseline && s.lead>0 && s.lead<31)
+    if (!group.length) continue
+    const traces = group.map(s=>{
+      const pose = t=>{
+        const index = 7*(t%32)
+        assert.equal(s.path[index],t)
+        return [0,1,2].map(j=>s.path[index+4+j]-s.path[index+1+j])
+      }
+      const start = s.returned-s.lead-1
+      const origin = pose(start)
+      let prior = origin, speed = 0, length = 0, peak = 0, final
+      for (let t=start+1; t<=s.returned; ++t) {
+        const current = pose(t)
+        final = current.map((v,j)=>240*(v-prior[j]))
+        speed = Math.hypot(...final)
+        length += speed/240
+        peak = Math.max(speed,peak)
+        prior = current
+      }
+      return {length,peak,speed,dx:Math.abs(prior[0]-origin[0]),up:final[1],forward:final[2]}
+    })
+    const dist = key=>quantiles(traces.map(r=>r[key]))
+    console.log({path:baseline,samples:traces.length,distance:dist('length'),
+      lateralTravel:dist('dx'),peakSpeed:dist('peak'),impactSpeed:dist('speed'),
+      impactUp:dist('up'),impactForward:dist('forward')})
   }
 }
