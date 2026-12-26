@@ -257,3 +257,12 @@ export function meterLight(u: number, v: number, glare: number) {
   stack.present();
   return stack.stats();
 }
+
+// Exercise the real paused-frame path, including a forced map refresh.
+export function shadowProbe(step: number) {
+  canvas.dataset.paused = String(step !== 11);
+  stack.frame?.(pose, 0, 0);
+  if (step === 9) renderer.shadowMap.needsUpdate = true;
+  stack.present();
+  return { ...stack.stats(), automatic: renderer.shadowMap.autoUpdate, clear: renderer.autoClear };
+}

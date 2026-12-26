@@ -280,7 +280,7 @@ export class Optics {
     // paused. Compare resource IDs so a replaced venue texture can be freed.
     const mode = renderer.shadowMap.enabled ? renderer.shadowMap.type : -1;
     const env = scene.environment;
-    if (mode !== this.shadowMode || this.layers !== camera.layers.mask ||
+    if ((mode !== -1 && renderer.shadowMap.needsUpdate) || mode !== this.shadowMode || this.layers !== camera.layers.mask ||
         this.environment !== env?.id || this.environmentVersion !== env?.version ||
         this.environmentIntensity !== scene.environmentIntensity) {
       this.sequence.reset();
@@ -306,7 +306,15 @@ export class Optics {
     this.sequence.sample(camera, stillId, width, height, () => {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
-      renderer.render(scene, camera);
+      // The still ID guarantees a fixed scene. Projection jitter changes
+      // the camera view only, so reuse the first sample's light-space maps.
+      const automatic = renderer.shadowMap.autoUpdate;
+      if (this.sequence.count > 0) renderer.shadowMap.autoUpdate = false;
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        renderer.shadowMap.autoUpdate = automatic;
+      }
       // The resolved depth and inverse projection belong to this subpixel
       // sample. The final display has neither the same lens nor matching depth.
       this.contacts(this.blend, camera, occlusion);
