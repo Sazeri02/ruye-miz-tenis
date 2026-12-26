@@ -57,19 +57,34 @@ struct PracticeTotals {
 class PracticeLog {
     Config config_;
     Tick lastId_ = 0;
+    std::optional<Target> target_;
     PracticeTotals totals_{};
 public:
     explicit PracticeLog(const Match& rules) : config_(rules.config()) {}
     const PracticeTotals& totals() const { return totals_; }
 
-    // Accept the hit target selected before the stroke. Re-polling the
-    // last replay from a later presentation frame must not change totals.
-    std::optional<Assessment> record(const Replay& r, Target target) {
-        if (r.id != lastId_ + 1 || r.seed != config_.seed || r.mode != config_.mode ||
+    // Latch before the feed or toss. A UI selector can change for the next
+    // attempt without moving the goal while the ball is already in flight.
+    bool arm(const Match& rules, Target target) {
+        const auto& c = rules.config();
+        if (target_ || !target.centre.valid() || rules.phase() != Phase::Ready ||
+            !c.supported() || c.mode == Mode::Singles || c.mode != config_.mode ||
+            c.seed != config_.seed || c.firstServer != config_.firstServer ||
+            c.nearEnd != config_.nearEnd || rules.lastRally().id != lastId_)
+            return false;
+        target_ = target;
+        return true;
+    }
+    const std::optional<Target>& target() const { return target_; }
+
+    // Re-polling the last replay must not change totals.
+    std::optional<Assessment> record(const Replay& r) {
+        if (!target_ || r.id != lastId_ + 1 || r.seed != config_.seed || r.mode != config_.mode ||
             r.before.server != config_.firstServer || r.before.nearEnd != config_.nearEnd)
             return std::nullopt;
-        auto grade = assess(r, target);
+        auto grade = assess(r, *target_);
         if (grade.outcome == Outcome::Unavailable) return std::nullopt;
+        target_.reset();
         lastId_ = r.id;
         if (grade.measured()) {
             totals_.lateralSumMm += grade.lateralMm;

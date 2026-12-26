@@ -357,3 +357,26 @@ node build/match/test.cjs
    The physical sweep counted all 242 distinct serves once with zero
    accumulated lateral bias at either end. Next, verify a target locked at
    launch against complete engine-generated service traces.
+
+5. Setting a target only after impact permitted retroactive changes.
+   Use PracticeLog::arm(rules, target) before launch. The first valid
+   choice stays locked until record(rules.lastRally()) accepts a matching
+   decision. Invalid attempts cannot displace a pending target.
+   The integrated practice_live.cpp fixture observed the actual physical
+   events from four matches with engine e7eff58 and AI 84634f1. All 132
+   serves retained their targets despite attempted retargeting at contact.
+   Both native and Wasm measured 132 placements, 126 on target. This is a
+   scripted calibration result, not an estimate of human success rates.
+   The independent practice sessions left all competition scores alone.
+   The release with the visual peers listed above passed all 156 tests,
+   keyboard scoring and engine replay. QA probed 13 headers. Both standalone
+   suites passed 1,326,684 checks. Next, inspect noisy duplicate contacts
+   in actual drill traces and verify target stability under checkpoint seeks.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/practice_live.cpp native/*/src/*.cpp -o build/match/practice-live
+   build/match/practice-live
+   ```
+
+The practice API is native and opt-in. The app shell needs to select a
+practice mode and supply targets before players can access it through UI.

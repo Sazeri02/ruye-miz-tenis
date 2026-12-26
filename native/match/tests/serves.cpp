@@ -21,6 +21,7 @@ int main() {
         tt::Snapshot state{};
         for (int lane = -5; lane <= 5; ++lane) {
             for (int power = 0; power <= 10; ++power) {
+                if (!log.arm(rules, target)) return 12;
                 state.ball = {{sign * lane * .043, .95, sign * 1.52}, {0, -3.5, 0}, {}};
                 tt::PlayerState grip{};
                 grip.paddle = state.ball.position;
@@ -49,8 +50,8 @@ int main() {
                     if (!consumeContacts(rules, state, events).ok()) return 4;
                 }
                 if (rules.live() || state.score[0] || state.score[1]) return 5;
-                const auto accepted = log.record(rules.lastRally(), target);
-                if (!accepted || log.record(rules.lastRally(), target)) return 10;
+                const auto accepted = log.record(rules.lastRally());
+                if (!accepted || log.record(rules.lastRally())) return 10;
                 const auto result = *accepted;
                 if (!result.measured() || result.trainee != server) return 6;
                 const auto dx = actual.x * sign * 1000;

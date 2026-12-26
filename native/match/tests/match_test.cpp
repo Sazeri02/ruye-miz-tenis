@@ -962,21 +962,26 @@ void practiceTotals() {
     const Target target{{0, 700}, 100};
     auto record = [&](Outcome expected) {
         const auto& r = f.rules.lastRally();
-        auto grade = log.record(r, target);
+        auto grade = log.record(r);
         CHECK(grade && grade->outcome == expected);
         for (unsigned frame = 0; frame < 60; ++frame)
-            CHECK(!log.record(r, target));
+            CHECK(!log.record(r));
     };
     auto place = [&](Placement p) {
+        CHECK(log.arm(f.rules, target));
+        CHECK(!log.arm(f.rules, {{100, 100}, 300}));
         CHECK(f.serve().accepted());
+        CHECK(!log.arm(f.rules, {p, 100}));
         CHECK(f.send(A::TopBounce, left).accepted());
         CHECK(f.rules.apply({++f.tick, A::TopBounce, right, {}, 0, p}).call == Call::Drill);
     };
     place({20, 640});
     record(Outcome::OnTarget);
+    CHECK(log.arm(f.rules, target));
     CHECK(f.land(true).call == Call::Let);
     record(Outcome::Retry);
     CHECK(log.totals().attempts() == 1 && log.totals().streak == 1);
+    CHECK(log.arm(f.rules, target));
     CHECK(f.land().call == Call::Drill);
     record(Outcome::Unmeasured);
     place({-20, 760});
@@ -991,12 +996,14 @@ void practiceTotals() {
     CHECK(log.totals().lateralSumMm == 250 && log.totals().depthSumMm == 10);
     log = checkpoint;
     f = saved;
+    CHECK(!log.arm(f.rules, {{1000, 700}, 100}));
+    CHECK(log.arm(f.rules, target));
     CHECK(f.send(A::TossBall, left).accepted());
     CHECK(f.send(A::Out).call == Call::Drill);
     auto wrong = f.rules.lastRally();
     ++wrong.seed;
-    CHECK(!log.record(wrong, target));
-    CHECK(!log.record(f.rules.lastRally(), {{1000, 700}, 100}));
+    CHECK(!log.record(wrong));
+    CHECK(log.target() && log.target()->centre.depthMm == 700);
     record(Outcome::Fault);
     CHECK(log.totals().faults == 1 && log.totals().attempts() == 4);
     CHECK(log.totals().measured() == 2 && log.totals().retries == 1);
