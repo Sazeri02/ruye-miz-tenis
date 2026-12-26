@@ -40,7 +40,7 @@ try {
         assert.equal(result.sampled, 1040)
         assert.equal(result.leaked, 0)
       } else {
-        assert.equal(result.length, 5)
+        assert.equal(result.length, 6)
         for (const frame of result) {
           assert.equal(frame.changed, 0)
           assert.ok(frame.triangles > 0 && frame.triangles < frame.total)

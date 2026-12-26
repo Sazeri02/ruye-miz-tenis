@@ -169,3 +169,9 @@ Inspected both point angles, a game break at 6–11 and the 640×360 browser ent
 The previous arm stopped short of horizontal with straight fingers. ITTF 2026 article 3.4.1.2.1 describes a closed hand, upright forearm and level upper arm. Added a thumb to each hand, curled fingers at the knuckles once clear of the desk and derived lift from each bind pose. Verified both poses visually in Chromium. The new peak position assertions pass to six decimal places and the joint and microphone checks still pass over 241 ticks per side.
 
 Typecheck, 22 tests and five visibility comparisons passed. The graphite broadside now submits 65,974 triangles in 42 draws. On the combined game entry the table spanned about 403 of 1,280 pixels at rows 381–483 of 720, close to the supplied framing. Next, examine aisle and seat repetition in the live wide view and reduce hidden geometry before adding venue detail.
+
+## Courtside 09 · Visibility during replay cuts
+
+A new fist-level close-up after a wide cut produced 19,813 channel differences over one value between packed and full rendering. The 240 mm spectator motion allowance excluded the umpire's raised fingers after mounting at rest. Recorded the moving limb indices during setup and enlarged only their motion envelopes to 1.1 m. The rest of the audience keeps its previous bounds.
+
+The six-cut graphite comparison, including the new close-up and a return to the broadside, now reports zero changed channels over one value. Inspected the raised hand in Chromium and both athletes at 640×360. Typecheck and 22 tests passed. A colour mask of the previous production build on main 0b0176b measured the blue field excluding its white rim at 297/960 px, rows 284–362 of 540. Both match the approximate supplied framing within one percentage point. Next, work on the architecture and shadow budget in that wide view.

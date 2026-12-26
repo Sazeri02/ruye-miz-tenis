@@ -74,11 +74,16 @@ switch (location.hash) {
     break
   }
   case '#game':
+  case '#fist':
   case '#point0':
   case '#point1': {
-    const side = location.hash === '#point0' ? 0 : 1
+    const side = location.hash === '#point0' || location.hash === '#fist' ? 0 : 1
     camera.position.set(-1.55, 1.26, 0)
     camera.lookAt(-3.7, 1.18, 0)
+    if (location.hash === '#fist') {
+      camera.position.set(-2.92, 1.674, 0.48)
+      camera.lookAt(-3.73, 1.674, 0.48)
+    }
     const state = {
       tick: 240,
       phase: location.hash === '#game' ? 'game' : 'point',

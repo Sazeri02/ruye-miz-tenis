@@ -51,6 +51,10 @@ export interface SignalArm {
 export function bindSignal(root: Group, arms: SignalArm[]) {
   const limbs = root.getObjectByName('fabric-limb') as InstancedMesh
   const hands = root.getObjectByName('fabric-oval') as InstancedMesh
+  // The point gesture travels farther than the spectator applause arc.
+  // Only these instances need space for an overhead reach in tight cuts.
+  limbs.userData.signalIndices = arms.flatMap((a) => [a.upper, a.lower])
+  hands.userData.signalIndices = arms.flatMap((a) => a.fingers)
   const rest = (mesh: InstancedMesh, index: number) => {
     const matrix = new Matrix4()
     mesh.getMatrixAt(index, matrix)
