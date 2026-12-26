@@ -289,7 +289,8 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   } else {
     m.lift = 0;
   }
-  const bool stopping = (vx - v.x) * v.x + (vz - v.z) * v.z < -1e-7;
+  const double opposition = (v.x - vx) * v.x + (v.z - vz) * v.z;
+  const bool stopping = opposition > 1e-7;
   const bool drivingStroke = m.strokeTicks <= strokeDuration && m.strokeTicks > 22;
   const double support = m.splitTicks > landing ? .38 : drivingStroke ? .7 : 1.;
   // Reserve the minimum velocity change needed to stay inside both
@@ -299,7 +300,13 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   const double bz = s * constrain(v.z * s, p.z * s, court.front, depth) - v.z;
   const double dx = vx - (v.x + bx);
   const double dz = vz - (v.z + bz);
-  const double budget = (stopping ? braking : drive * support * (.72 + .28 * m.balance)) * Dt;
+  // Spend only the part of this tick that removes incoming speed
+  // at the braking rate. The rest is a push against the new heading,
+  // limited by available support and balance even within a reversal.
+  const double brakeTime = stopping
+      ? std::min(Dt, opposition / (braking * norm(vx - v.x, vz - v.z))) : 0.;
+  const double driveRate = drive * support * (.72 + .28 * m.balance);
+  const double budget = braking * brakeTime + driveRate * (Dt - brakeTime);
   // Solve |b + k*d|^2 = budget^2 for k in [0,1]. Both endpoints
   // satisfy the court bounds, so every interpolated velocity does too.
   const double d2 = square(dx) + square(dz);

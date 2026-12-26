@@ -430,3 +430,17 @@ zero intervals of six ticks or less. The pursuit test still had 22 gait
 changes and 11 acceleration spikes. Browser movement, 640 restores, 7,200
 live samples and seeks and 2,400 parity frames passed. Next, measure how
 much braking and push-off time is spent on the tick that reverses direction.
+
+### 5 · Share one tick between braking and the next push
+
+For 71 of 131 reversal timings, the last braking impulse also accelerated
+the athlete in the new direction at the higher braking rate. The worst
+tick required 1.410 times its available duration, or 2.021 times during
+an active swing. Project incoming velocity along the change in drive.
+Spend only its cancellation time at braking strength, then use the
+remaining duration at the balance-limited drive rate. Both sets of 131
+reversals now fit in one tick. Pursuit spikes increased from 11 to 19,
+still below the limit of 24. Peak tracking error held at 23.162 mm.
+Native and WASM tests, browser D/W/A/S, 7,200 release and replay samples,
+640 restores and 2,400 parity frames passed. Next, reduce small-target
+acceleration transients while preserving tracking accuracy.

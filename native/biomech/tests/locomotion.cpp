@@ -108,6 +108,33 @@ void aroundTable() {
   }
 }
 
+void reversalBudget() {
+  for (const bool stroke : {false, true}) {
+    int crossed = 0;
+    double peak = 0;
+    for (int first = 30; first <= 160; ++first) {
+      Motion m{};
+      auto p = athlete();
+      p.position.x = -1;
+      for (int i = 1; i < first + 100; ++i) {
+        const auto previous = m;
+        InputCommand input{i <= first ? 1. : -1.};
+        input.swing = stroke && !m.strokeTicks && i > first && m.velocity.x < .22;
+        step(m, p, 0, input);
+        if (previous.velocity.x <= 0 || m.velocity.x >= 0) continue;
+        assert(!stroke || m.strokeTicks > 21);
+        const double drive = 10.8 * (.72 + .28 * previous.balance) * (stroke ? .7 : 1.);
+        const double time = previous.velocity.x / 14. - m.velocity.x / drive;
+        peak = std::max(peak, time / Dt);
+        ++crossed;
+        break;
+      }
+    }
+    assert(crossed == 131 && peak < 1.000001);
+    std::printf("reversal stroke %d, peak tick fraction %.6f\n", int(stroke), peak);
+  }
+}
+
 void supportAtStop() {
   int count = 0, shortest = Hz;
   for (const double next : {0., -1.}) {
@@ -734,6 +761,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  reversalBudget();
   supportAtStop();
   reversal();
   pursuit();
