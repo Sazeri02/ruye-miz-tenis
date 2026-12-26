@@ -155,7 +155,7 @@ export function body(
       if (y < 1.04) return mix(wrist, lower, y, 0.885, 1.04)
       // Keep the bend wide enough to separate the flexor surfaces,
       // but complete it below the sleeve and above the wrist blend.
-      const t = 4 * MathUtils.smoothstep(y, 1.027, 1.247)
+      const t = 4 * MathUtils.smoothstep(y, 1.024, 1.25)
       const i = Math.min(Math.floor(t), 3)
       return [bend[i], bend[i + 1], t - i]
     }
@@ -170,6 +170,7 @@ export function body(
         [0.986, 0.039, 0.043, 0.29, 0.006],
         [1.04, 0.047, 0.051, 0.283, 0],
         [1.08, 0.044, 0.048, 0.275, -0.006],
+        [1.099, 0.0415, 0.046, 0.2725, -0.009],
         [1.116, 0.039, 0.044, 0.27, -0.012],
         [1.127, 0.037, 0.042, 0.268, -0.013],
         [1.137, 0.036, 0.041, 0.267, -0.012],
@@ -181,6 +182,31 @@ export function body(
       ]),
       arm,
       k.tone,
+      (p, a) => {
+        const y = p[1],
+          outer = s * Math.sin(a),
+          front = Math.cos(a)
+        const band = (centre: number, width: number) =>
+          Math.exp(-(((y - centre) / width) ** 2))
+        // Follow the lateral extensor mass and medial flexors. Separate
+        // the biceps and triceps profiles above the elbow.
+        const extensors =
+          band(1.053, 0.048) * Math.max(0, outer - 0.28 * front) ** 3
+        const flexors =
+          band(1.016, 0.058) * Math.max(0, 0.68 * front - 0.7 * outer) ** 4
+        const biceps = band(1.225, 0.041) * Math.max(0, front) ** 4
+        const triceps =
+          band(1.213, 0.035) * Math.max(0, -front + 0.17 * outer) ** 3
+        const relief =
+          (0.004 * extensors + 0.003 * flexors) *
+            MathUtils.smoothstep(y, 0.935, 0.986) *
+            (1 - MathUtils.smoothstep(y, 1.05, 1.095)) +
+          (0.002 * biceps + 0.003 * triceps) *
+            MathUtils.smoothstep(y, 1.16, 1.205)
+        p[0] += relief * Math.sin(a)
+        p[2] += relief * front
+        return undefined
+      },
     )
     if (side === 'right') {
       // A turned tubular cuff. Follow the same wrist/forearm weights and
@@ -207,7 +233,7 @@ export function body(
           if (i === 4 || i === 5) return k.trim
           return i === 3 || i === 6 ? k.ink : ivory
         },
-        Math.min(shoes.detail, 20),
+        Math.min(shoes.detail, 18),
       )
     }
     jersey.loft(

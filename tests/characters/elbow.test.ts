@@ -57,7 +57,10 @@ it('preserves at least four fifths of the folded elbow diameter through service 
   }
 })
 
-it('rounds the stretched outside of both elbows at the extremes of the replay', () => {
+it.each([
+  [1.08, 1.204, 0.135],
+  [1.04, 1.251, 0.225],
+])('rounds the stretched outer arm starting at %s m', (startY, endY, span) => {
   for (const detail of ['match', 'compact'] as const) {
     const models = [createAthlete(0, detail), createAthlete(1, detail)]
     const count = detail === 'match' ? 24 : 16
@@ -70,7 +73,7 @@ it('rounds the stretched outside of both elbows at the extremes of the replay', 
       player.root.updateMatrixWorld(true)
       const start = Array.from({ length: p.count }, (_, i) => i).find(
         (i) =>
-          Math.abs(p.getY(i) - 1.08) < 0.00001 &&
+          Math.abs(p.getY(i) - startY) < 0.00001 &&
           p.getX(i) * (arm === 'left' ? 1 : -1) > 0.14,
       )!
       const radii: number[] = []
@@ -78,12 +81,12 @@ it('rounds the stretched outside of both elbows at the extremes of the replay', 
       for (let j = 0; j < count; j++) {
         const points: Vector3[] = []
         let distance = 0
-        for (let i = start + j; p.getY(i) < 1.204; i += count) {
+        for (let i = start + j; p.getY(i) < endY; i += count) {
           const point = mesh.getVertexPosition(i, new Vector3())
           if (points.length) distance += point.distanceTo(points.at(-1)!)
           points.push(point)
         }
-        if (distance < 0.135) continue
+        if (distance < span) continue
         stretched++
         for (let k = 1; k < points.length - 1; k++) {
           const prev = points[k].clone().sub(points[k - 1])
@@ -105,7 +108,7 @@ it('rounds the stretched outside of both elbows at the extremes of the replay', 
       maximum = Math.max(maximum, ...radii)
     }
     for (const player of models) player.dispose()
-    expect.soft(maximum).toBeLessThan(45)
+    expect.soft(maximum).toBeLessThan(32)
   }
 })
 

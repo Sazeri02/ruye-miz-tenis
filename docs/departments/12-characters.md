@@ -382,3 +382,13 @@ The two kit designs are original. The director measured athlete height at about 
    Retained 220 mm. Inspected the final bend at ticks 304 and 440 in
    Chromium with cloth. The crease reads as a fold again. Next, resolve
    the angular transition between biceps and elbow and check more poses.
+4. The transition between forearm and biceps still showed straight
+   facets and a uniform elliptical section. Added a row at 1.099 m,
+   modelled asymmetric extensor and flexor volumes and separated the
+   upper-arm muscle profiles. The first relief pass reintroduced 13
+   crossing pairs. Tapered the relief, slightly widened the blend to
+   226 mm, then verified zero on all eight saved cases. On the longer
+   1.04–1.25 m test section the largest outside turn fell from 34.39°
+   to 30.23°. The cuff uses 18 radial sections in match. Inspected live
+   compact ticks 304 and 568 in Chromium. Next, exercise the full
+   service and recovery window beyond the four saved rotations.
