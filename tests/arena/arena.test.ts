@@ -171,6 +171,18 @@ describe('tournament venue', () => {
     arena.dispose!()
   })
 
+  it('fits the tablet between the hands and keeps the microphone outside the playing area', () => {
+    const { bounds, arena } = mount()
+    const panel = bounds('console-frame'),
+      mic = bounds('desk-mic')
+    expect(panel.min.y).toBeGreaterThanOrEqual(1.082)
+    expect(panel.min.z).toBeGreaterThan(-0.081)
+    expect(panel.max.z).toBeLessThan(0.081)
+    expect(mic.max.x).toBeLessThan(-3.5)
+    expect(mic.max.y).toBeLessThan(1.5)
+    expect(mic.min.y).toBeGreaterThan(1.36)
+    arena.dispose!()
+  })
   it('aligns all seven inlays with the authoritative collision plane', () => {
     const { batch, bounds } = mount()
     const lines = bounds('table-lines')

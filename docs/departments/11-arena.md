@@ -139,3 +139,9 @@ Inspected #desk and the turning view in Chromium. The detailed mesh brings the c
 The desk showed points only. Extended its display with two small game counters, an inset bezel and a pair of recessed server indicators. All 44 light segments use a single batch. Updates touch only changed digits, handle seek, and extinguish the serve indicator at match end.
 
 Inspected #desknear, #deskfar and the local broadside game. The median x of the yellow service indicator moved from 554 to 760.5 px in 1280 × 720 desk frames when service switched. Both showed 10–8 points and 2–1 games. The compact score format supports 0–99 points and 0–9 games, blanking larger values. All five #cuts matched. Typecheck and 19 tests passed including replay restoration and repeat-frame upload checks. Next, dress the bare top with equipment without hiding the hands.
+
+## Courtside 04 · Equipment
+
+The desk remained a blank rectangle beneath the official. Fitted an angled console between the hands with a two-colour key panel, switch housing and a two-stage microphone. The tablet is decorative, with gameplay state on the separate front display. The first rear camera occluded the tablet, so moved the #console inspection camera over the official's shoulder. The host camera is untouched.
+
+Inspected #console, #desk and the combined game view. Tablet bounds fit within ±81 mm of the centre, and the capsule clears the court. Typecheck and 20 tests passed. Broadside moved to 43 calls and 65,616 visible triangles, full 248,934. All five #cuts matched. Next, add a point acknowledgement and consolidate the extra equipment batches.

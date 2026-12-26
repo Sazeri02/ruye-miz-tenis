@@ -73,6 +73,10 @@ switch (location.hash) {
     )
     break
   }
+  case '#console':
+    camera.position.set(-3.816, 1.94, 0.08)
+    camera.lookAt(-3.69, 1.126, 0.01)
+    break
   case '#desknear':
   case '#deskfar':
   case '#desk':

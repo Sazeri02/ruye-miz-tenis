@@ -94,7 +94,58 @@ function official(p: Parts, head: Joint[]) {
   p.box('alloy', steel, [0, 0.449, 0.342], [0.041, 0.032, 0.284])
 }
 
+// Panel pitched towards the official, between the two hand contact patches.
+// Local z increases from the seat towards the playing surface.
+function consoleTop(p: Parts) {
+  const pitch = 0.24
+  const along = Math.cos(pitch),
+    rise = Math.sin(pitch)
+  const panel = (x: number, z: number, y: number): [number, number, number] => [
+    x,
+    1.121 + z * rise + y * along,
+    0.485 + z * along - y * rise,
+  ]
+  p.box('lacquer', black, [0, 1.1, 0.542], [0.124, 0.043, 0.076])
+  p.box('alloy', steel, panel(0, 0, 0), [0.146, 0.018, 0.228], [-pitch, 0, 0], 'console-frame')
+  p.box('lacquer', black, panel(0, 0, 0.01), [0.139, 0.004, 0.22], [-pitch, 0, 0])
+  p.box('display', 0x12283b, panel(0, 0.013, 0.013), [0.123, 0.003, 0.162], [-pitch, 0, 0])
+  for (const s of [-1, 1]) {
+    p.box(
+      'display',
+      s < 0 ? 0x6eb1bd : 0xbf915c,
+      panel(s * 0.03, 0.074, 0.015),
+      [0.049, 0.002, 0.012],
+      [-pitch, 0, 0],
+    )
+    for (let i = 0; i < 3; i++)
+      p.box(
+        'display',
+        0x415269,
+        panel(s * 0.03, 0.047 - i * 0.025, 0.015),
+        [0.047, 0.002, 0.003],
+        [-pitch, 0, 0],
+      )
+    p.box(
+      'lacquer',
+      s < 0 ? 0x22758f : 0xb4703e,
+      panel(s * 0.031, -0.088, 0.016),
+      [0.046, 0.008, 0.024],
+      [-pitch, 0, 0],
+    )
+  }
+  p.box('lacquer', black, [0.309, 1.095, 0.508], [0.082, 0.026, 0.108])
+  p.box('display', 0x689b8a, [0.309, 1.109, 0.472], [0.016, 0.003, 0.004])
+  p.solid('round', 'alloy', steel, [0.309, 1.12, 0.522], [0.026, 0.032, 0.026])
+  const bend: [number, number, number] = [0.274, 1.315, 0.476]
+  const tip: [number, number, number] = [0.165, 1.425, 0.385]
+  p.span('lacquer', black, [0.309, 1.128, 0.522], bend, 0.009, 0.009, 'wire')
+  p.span('lacquer', black, bend, tip, 0.009, 0.009, 'wire')
+  p.solid('oval', 'lacquer', black, bend, [0.013, 0.013, 0.013])
+  p.solid('oval', 'fabric', 0x141821, tip, [0.036, 0.075, 0.037], [-0.62, 0, 0.665], 'desk-mic')
+}
+
 function desk(p: Parts, head: Joint[]) {
+  consoleTop(p)
   official(p, head)
   p.box('lacquer', black, [0, 1.06, 0.493], [0.921, 0.044, 0.355])
   p.box('lacquer', 0x192d42, [0, 0.519, 0.616], [0.898, 1.038, 0.072], undefined, 'umpire-desk')
