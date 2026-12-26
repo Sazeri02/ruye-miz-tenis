@@ -132,6 +132,8 @@ try {
     }
     duplicate.dispose()
     const match = await launching
+    if (Reflect.set(match, 'id', 'other') || Reflect.set(match.ids, 0, match.ids[1]) ||
+        Reflect.set(match.names, 1, match.names[0])) throw Error('Mutable fixture identity')
     return { ids: match.ids, active: tournamentModule(root).activeMatchId, id: match.id }
   })
   assert.deepEqual(opening.ids, ['local', 'guest-1'])

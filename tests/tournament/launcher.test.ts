@@ -420,3 +420,16 @@ test('a partial host resume failure restores pause and releases the original fix
   broken = false
   await expect(menu.resume()).resolves.toMatchObject({ ids: ['local', 'guest-1'] })
 })
+
+test('a menu cannot reverse competitor identity or change the bound fixture ID', async () => {
+  const { root, actions, observer, calls } = setup()
+  const menu = localSession(root, actions, { storage: memory() })
+  const match = await menu.start('Rin', spec.startsAt)
+  expect(Reflect.set(match!, 'id', 'another-match')).toBe(false)
+  expect(Reflect.set(match!.ids, 0, 'guest-1')).toBe(false)
+  expect(Reflect.set(match!.names, 1, 'Rin')).toBe(false)
+  expect(menu.active!.ids).toEqual(['local', 'guest-1'])
+  expect(menu.active!.id).toBe(observer.activeMatchId)
+  menu.leave()
+  expect(calls.at(-1)).toBe('pause')
+})

@@ -55,13 +55,14 @@ export async function beginAppearance(
   if (step.kind !== 'play') throw new Error('No player fixture ready')
   const { match, nearIndex, opponent } = step.appearance
   const player = match.players[nearIndex]!
-  const request: PlayerMatch = {
+  const request: PlayerMatch = Object.freeze({
     engineSeed: fixtureSeed(match.id),
     id: match.id, round: match.round, table: match.table!, startsAt: match.start!,
     eventTitle: tour.current.event.name + ' · ' + match.round,
-    names: [player.name, opponent.name], ids: [player.id, opponent.id],
+    names: Object.freeze([player.name, opponent.name] as const),
+    ids: Object.freeze([player.id, opponent.id] as const),
     bestOf: tour.current.event.bestOf,
-  }
+  })
   const signal = module.bind(tour.current, match.id, nearIndex, onRecorded, order)
   preparing.add(signal)
   try {
