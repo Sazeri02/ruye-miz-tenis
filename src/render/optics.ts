@@ -1,8 +1,9 @@
 import {
   HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
-  type Camera, type Scene, type WebGLRenderer,
+  type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
+import { StillSequence, type StillId } from './temporal';
 
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
@@ -40,6 +41,16 @@ const diffuse = /* glsl */ `
     gl_FragColor = vec4(c, 1.);
   }`;
 
+const average = /* glsl */ `
+  uniform sampler2D source;
+  uniform sampler2D history;
+  uniform float weight;
+  varying vec2 vUv;
+  void main() {
+    vec4 current = texture2D(source, vUv);
+    gl_FragColor = mix(texture2D(history, vUv), current, weight);
+  }`;
+
 const finish = /* glsl */ `
   uniform sampler2D source;
   uniform sampler2D halo;
@@ -56,6 +67,7 @@ const finish = /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
+      history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -76,24 +88,55 @@ export class Optics {
   private readonly quad = new Mesh(new PlaneGeometry(2, 2), this.down);
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-  constructor(readonly samples: number) {
+  private readonly sequence = new StillSequence();
+  private readonly blend = pass(average);
+  private history?: WebGLRenderTarget;
+  private next?: WebGLRenderTarget;
+
+  get accumulated() { return this.sequence.count; }
+
+  constructor(readonly samples: number, readonly temporal: boolean) {
     this.image = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, resolveDepthBuffer: false });
     this.quad.frustumCulled = false;
   }
 
-  render(renderer: WebGLRenderer, scene: Scene, camera: Camera, glare: number) {
+  private capture(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, stillId?: StillId) {
+    const { width, height } = this.image;
+    if (!this.temporal || stillId === undefined) {
+      this.sequence.reset();
+      renderer.setRenderTarget(this.image);
+      renderer.render(scene, camera);
+      return this.image;
+    }
+    this.history ??= this.a.clone();
+    this.next ??= this.a.clone();
+    this.history.setSize(width, height);
+    this.next.setSize(width, height);
+    this.sequence.sample(camera, stillId, width, height, () => {
+      renderer.setRenderTarget(this.image);
+      renderer.render(scene, camera);
+      const count = this.sequence.count;
+      // On a cut sample the new image twice, never stale or uninitialized history.
+      this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
+      this.blend.uniforms.weight!.value = 1 / (count + 1);
+      this.draw(renderer, this.blend, this.image, this.next!);
+      [this.history, this.next] = [this.next, this.history];
+    });
+    return this.history;
+  }
+
+  render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, glare: number, stillId?: StillId) {
     const { width, height } = renderer.domElement;
     this.image.setSize(width, height);
     try {
-      renderer.setRenderTarget(this.image);
-      renderer.render(scene, camera);
+      const source = this.capture(renderer, scene, camera, stillId);
       if (glare > 0) {
         const w = Math.ceil(width / 4), h = Math.ceil(height / 4);
         this.a.setSize(w, h);
         this.b.setSize(w, h);
         this.down.uniforms.exposure!.value = renderer.toneMappingExposure;
         this.down.uniforms.stepUV!.value.set(1 / width, 1 / height);
-        this.draw(renderer, this.down, this.image, this.a);
+        this.draw(renderer, this.down, source, this.a);
         this.blur.uniforms.stepUV!.value.set(1 / w, 0);
         this.draw(renderer, this.blur, this.a, this.b);
         this.blur.uniforms.stepUV!.value.set(0, 1 / h);
@@ -101,7 +144,7 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
-      this.draw(renderer, this.display, this.image, null);
+      this.draw(renderer, this.display, source, null);
     } finally {
       renderer.setRenderTarget(null);
     }
@@ -115,7 +158,9 @@ export class Optics {
   }
 
   dispose() {
-    for (const resource of [this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
+    this.history?.dispose();
+    this.next?.dispose();
+    for (const resource of [this.blend, this.image, this.a, this.b, this.down, this.blur, this.display, this.quad.geometry])
       resource.dispose();
   }
 }

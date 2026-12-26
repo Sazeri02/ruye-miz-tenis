@@ -13,6 +13,8 @@ export interface RenderOptions {
   samples?: 0 | 2 | 4;
   /** Highlight scattering fraction. Zero disables glare. */
   glare?: number;
+  /** Reserve memory for multi-frame AA. Only active when present receives a still ID. */
+  temporal?: boolean;
 }
 
 const presets = {
@@ -36,6 +38,7 @@ export function settings(options: RenderOptions) {
     exposure: 2 ** bounded(options.exposureEV, 0, -6, 6),
     shadows: options.shadows ?? defaults.shadows,
     samples: options.samples ?? defaults.samples,
+    temporal: options.temporal ?? false,
     glare: bounded(options.glare, defaults.glare, 0, .25),
   };
 }
@@ -49,8 +52,8 @@ export function commonSamples(requested: number, colors: ArrayLike<number>, dept
 /** RGBA16F + depth24 (padded to 32), including resolve attachments.
  * Round quarter-resolution buffers up by budgeting one extra row/column per tile.
  */
-export function targetBytes(width: number, height: number, samples: number, glare: boolean) {
-  return width * height * 12 * (1 + samples) +
+export function targetBytes(width: number, height: number, samples: number, glare: boolean, temporal = false) {
+  return width * height * (12 * (1 + samples) + (temporal ? 16 : 0)) +
     (glare ? Math.ceil(width / 4) * Math.ceil(height / 4) * 16 : 0);
 }
 
@@ -66,7 +69,7 @@ export function viewport(width: number, height: number, dpr: number, limit: numb
     // Include partial tiles on either edge before estimating the isotropic scale.
     const slack = profile.glare > 0 ? 3 * (w + h) * ratio + 9 : 0;
     ratio = Math.min(ratio, Math.sqrt(Math.max(1, profile.targetBytes - slack) /
-      (w * h * targetBytes(4, 4, hdrSamples, profile.glare > 0) / 16)));
+      (w * h * targetBytes(4, 4, hdrSamples, profile.glare > 0, profile.temporal) / 16)));
   }
   ratio *= profile.scale;
   return {

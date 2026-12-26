@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, Color, PCFSoftShadowMap, SRGBColorSpace, Vector2 } from 'three';
 import type { StudioContext, StudioModule } from '../contracts';
+import type { StillId } from './temporal';
 import { Optics } from './optics';
 import { commonSamples, settings, targetBytes, viewport, type RenderOptions } from './settings';
 
@@ -10,10 +11,10 @@ export interface RenderModule extends StudioModule {
   resize(width: number, height: number, pixelRatio: number): void;
   configure(options: RenderOptions): void;
   /** Called exactly once after all simulation and camera updates, in the app's animation loop. */
-  present(): void;
+  present(stillId?: StillId): void;
   stats(): {
     width: number; height: number; hdr: boolean; samples: number;
-    targetBytes: number; calls: number; triangles: number;
+    accumulated: number; targetBytes: number; calls: number; triangles: number;
   };
   dispose(): void;
 }
@@ -79,15 +80,15 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       renderer.shadowMap.enabled = profile.shadows;
     const samples = commonSamples(profile.samples, colorSamples, depthSamples);
     const preserveCanvasAA = profile.samples > 0 && samples === 0 && canvasSamples > 0;
-    const needsHDR = hasHDR && !preserveCanvasAA && (profile.glare > 0 || samples > 0);
-    if (!needsHDR || optics?.samples !== samples) {
+    const needsHDR = hasHDR && !preserveCanvasAA && (profile.glare > 0 || samples > 0 || profile.temporal);
+    if (!needsHDR || optics?.samples !== samples || optics.temporal !== profile.temporal) {
       optics?.dispose();
-      optics = needsHDR ? new Optics(samples) : undefined;
+      optics = needsHDR ? new Optics(samples, profile.temporal) : undefined;
     }
     if (size) resize(...size);
   }
 
-  function present() {
+  function present(stillId?: StillId) {
     if (disposed || gl.isContextLost()) return;
     const info = renderer.info;
     const reset = info.autoReset;
@@ -95,7 +96,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     const beforeCalls = info.render.calls, beforeTriangles = info.render.triangles;
     info.autoReset = false;
     try {
-      if (optics) optics.render(renderer, scene, camera, profile.glare);
+      if (optics) optics.render(renderer, scene, camera, profile.glare, stillId);
       else renderer.render(scene, camera);
       calls = info.render.calls - beforeCalls;
       triangles = info.render.triangles - beforeTriangles;
@@ -108,7 +109,8 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     return {
       width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? canvasSamples, calls, triangles,
-      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0) : 0,
+      accumulated: optics?.accumulated ?? 0,
+      targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, profile.temporal) : 0,
     };
   }
 

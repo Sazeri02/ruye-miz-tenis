@@ -14,7 +14,8 @@ camera.lookAt(0, .67, 0);
 const renderer = new WebGLRenderer({ canvas, antialias: true });
 const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.get('tier')) ?? 'high';
 const ctx = { root, canvas, camera, renderer, scene };
-const stack = createModule(ctx, { tier });
+const still = query.has('still');
+const stack = createModule(ctx, { tier, temporal: still });
 
 // Only load siblings on demand, even when they are present in the integrated tree.
 const siblings = import.meta.glob<{ createModule: CreateModule }>('../../src/{arena,lighting}/index.ts');
@@ -42,7 +43,9 @@ function draw() {
   stack.resize(innerWidth, innerHeight, devicePixelRatio);
   camera.fov = Math.max(30, framingFov(camera, corners, .055));
   camera.updateProjectionMatrix();
-  stack.present();
+  if (still) {
+    for (let i = 0; i < 8; ++i) stack.present('calibration');
+  } else stack.present();
   const p = ball.position.clone().project(camera);
   const extent = Math.max(...corners.flatMap(point => {
     const q = point.clone().project(camera);
