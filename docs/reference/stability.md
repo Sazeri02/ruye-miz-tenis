@@ -1,0 +1,64 @@
+# Compare controller builds on the same engine
+
+Use two complete builds with the same gameplay code and a known
+controller difference. The QA assembly script can apply a candidate
+diff to an explicit base in a new local folder. Build both releases
+before sampling. Keep outputs outside version control.
+
+```sh
+node tools/reference/pair.mjs "$COURT" "$PILOT" > "$PRIVATE/matches.jsonl"
+python -B tools/reference/stability.py "$PRIVATE/matches.jsonl"
+```
+
+The first release supplies the authoritative game, including side 1.
+A different WASM instance chooses input for side 0. No pose or contact
+is injected. Run all four main/candidate combinations. To compare
+multiple files pass them together to the Python command. Check the
+reported omissions. Only the intersection of completed matches is
+compared. Missing keys are relative to the union of supplied files.
+The intended default coverage is levels 0–2 × seeds 1–8. A failed
+run must be investigated before interpreting any partial totals.
+
+Each eligible stroke after the serve requires the previous shot to
+bounce correctly. Discard lets and exclude points with repeated actors
+or coincident paddle ticks. Report pre-bounce and late terminal touches
+separately. A terminal net failure means a net interaction followed by
+no bounce on the intended side. A floor event by itself cannot tell
+long from wide. Point totals vary with match length and are descriptive.
+
+## Independent native check
+
+For the same controller on both ends, compile the matching native tree.
+Use GCC on Linux. Supply optional seed and pilot level after the binary
+name for a single match. Every nonzero return invalidates that output.
+
+```sh
+sources=(native/{engine,ball,paddle,biomech,match,ai}/src/*.cpp)
+g++ -O2 -std=c++17 -I native tools/reference/series.cpp "${sources[@]}" -o "$PRIVATE/series"
+"$PRIVATE/series" > "$PRIVATE/native.jsonl"
+node tools/reference/check-pair.mjs "$PRIVATE/native.jsonl" "$PRIVATE/matches.jsonl"
+```
+
+To locate a rejected tick, optionally link the observer. The two wrapped
+symbol names depend on the C++ ABI. A changed signature requires review.
+Each observer calls the production function once, returns its actual
+status and prints the failed state to standard error.
+
+```sh
+flags=()
+for name in $(awk '/^#define (CONTACT|RALLY)/{gsub(/"/, "", $3); print $3}' tools/reference/rejected.cpp)
+do
+  flags+=("-Wl,--wrap=$name")
+done
+g++ -O2 -std=c++17 -I native tools/reference/{series,rejected}.cpp "${sources[@]}" "${flags[@]}" -o "$PRIVATE/watch"
+"$PRIVATE/watch" 19 0 > "$PRIVATE/one.jsonl"
+```
+
+With native/ai from 5e761b6 on 956c56e, seed 19 level 0 rejected tick
+47,613 at 4–4 in game three. Native and WASM both stopped advancing at
+47,612. An isolated ball step reported no surface contact. In the full
+solver the side-0 blade and end edge alternated eight times, filling
+all 16 slots. Replaying the failure produced identical diagnostics.
+A successful level 1 seed 4 match was byte-identical with and without
+the observer. Treat this as a contact regression case even if a later
+controller chooses a different stroke and avoids that situation.

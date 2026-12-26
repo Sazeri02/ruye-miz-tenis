@@ -756,3 +756,13 @@ to 1920eb8 increased fourth-shot net failures from 80/416 to 296/571.
 A separate expanded run of 5e761b6 rejected the tick after 47612 on
 seed 19, level 0. Next, reproduce this in WASM and localize the failing
 stage without changing the game code.
+
+## Rally diagnosis 06 · Observe rejected contacts
+
+The isolated ball advanced with zero collisions. Added a diagnostic
+GNU linker observer to inspect the unmodified integrated contact path.
+At 47613 the blade and end edge alternated eight times, exhausting
+the 16-event budget. Repeated diagnostics matched byte for byte. A
+control match at level 1 seed 4 was identical with and without observers.
+WASM repeated tick 47612. Next, minimize this into a direct test
+independent of the controller selected by future builds.
