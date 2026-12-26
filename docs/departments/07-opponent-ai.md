@@ -287,3 +287,17 @@ respectively. Club retained 405 and prioritized the earlier contact.
 These are modeled root and reach metrics. The physical CPU sweep again
 returned 256/256 human serves. In Chromium the service at 97 was met at
 403 and landed at 480. Next train the receiving stance on repeated patterns.
+
+### Cycle 15 · Anticipating patterns
+
+A simple average followed the most recent ball into the wrong lane on all
+80 alternating returns per level. Added exponentially weighted switching
+and repetition evidence, mirrored on a change of ends. A middle ball
+reduces confidence. The estimated lane affects the initial stance only.
+Movement and reaction limits are unchanged. In a deliberately predictable
+sequence after ten warmups, each skill now leaned correctly on all 80
+alternating and 80 repeated feeds. Alternating-lane mean forecast error
+fell from 602/647/709 mm to 36/9/5 mm at club/advanced/elite. All 13 native
+fixtures passed with cycle 12 peers. Chromium Space served at 93, CPU hit
+at 399, return landed at 476 and point ended at 590. Next compare actual
+service landing locations with the intended lanes and depths.

@@ -32,10 +32,11 @@ public:
     InputCommand step(const Snapshot& state);
     Stroke stroke() const { return shot; }
     float rallyLoad() const { return load; }
-    float placementBias() const { return learnedX; }
+    float placementBias() const;
 
 private:
     void clearPoint();
+    void observePlacement(float x);
     float noise();
     void serve(float rivalX, bool pressure);
     void plan(const detail::Intercept&, float gap, float rivalX, bool pressure);
@@ -47,6 +48,7 @@ private:
     std::uint32_t rng{}, lastTick{};
     int side{}, readyTicks{}, serveAt{}, lastZone{}, samples{}, recovery{};
     float load{}, learnedX{}, error{}, jitter{}, choice{}, targetError{}, targetX{}, targetZ{};
+    float lastSide{}, repetition{}, spread{};
     Stroke shot{};
     Phase phase = Phase::match;
     bool active{}, committed{}, sampled{}, served{};

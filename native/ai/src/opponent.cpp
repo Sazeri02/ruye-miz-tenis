@@ -23,7 +23,7 @@ void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
     rng ^= rng >> 16;
     if (!rng) rng = 0x91e10da5u;
     active = false;
-    learnedX = 0;
+    learnedX = lastSide = repetition = spread = 0;
     lastZone = 0;
     phase = Phase::match;
     clearPoint();
@@ -32,9 +32,28 @@ void Opponent::reset(std::uint32_t seed, Skill skill, int player) {
 void Opponent::changeEnds() {
     side = 1 - side;
     learnedX = -learnedX;
+    lastSide = -lastSide;
     if (lastZone) lastZone = lastZone % 2 ? lastZone + 1 : lastZone - 1;
     active = false;
     clearPoint();
+}
+
+void Opponent::observePlacement(float x) {
+    const float rate = ability.learning;
+    const float lane = std::abs(x) < .18f ? 0.f : std::copysign(1.f, x);
+    learnedX += rate * (x - learnedX);
+    spread += rate * (std::abs(x) - spread);
+    // A repeated lane contributes +1, a switch -1, and a body ball
+    // weakens the sequence. Retain only the exponentially weighted tendency.
+    repetition += rate * (lastSide * lane - repetition);
+    lastSide = lane;
+}
+
+float Opponent::placementBias() const {
+    // Prefer the overall centroid until a repeat or switch pattern persists.
+    const float evidence = std::clamp((std::abs(repetition) - .38f)*2.f, 0.f, 1.f);
+    const float prediction = std::copysign(spread, repetition * lastSide);
+    return learnedX + (prediction - learnedX) * evidence * std::abs(lastSide);
 }
 
 void Opponent::clearPoint() {
@@ -142,7 +161,7 @@ InputCommand Opponent::step(const Snapshot& state) {
     }
     float rivalX = float(state.players[1-side].position.x);
     if (!std::isfinite(rivalX)) rivalX = 0.f;
-    float desiredX = .42f * learnedX;
+    float desiredX = .42f * placementBias();
     float desiredZ = sign * 1.96f;
     const bool pressure = std::max(state.score[0], state.score[1]) >= 9 &&
                           std::abs(state.score[0] - state.score[1]) <= 2;
@@ -212,7 +231,7 @@ InputCommand Opponent::step(const Snapshot& state) {
             desiredZ = sign * std::clamp(hit.ball.z + .39f, 1.52f, 2.27f);
             if (!sampled && hit.eta <= .16f) {
                 sampled = true;
-                learnedX += ability.learning * (axis(hit.ball.x + error) - learnedX);
+                observePlacement(axis(hit.ball.x + error));
             }
             float gap = std::abs(desiredX - x);
             // Nearest fixed tick instead of always rounding the stroke late.
