@@ -385,3 +385,7 @@ After `e8ba1c34`, stopping at the second CPU paddle lost the point event in that
 ### 5 · Measure the longest clean timing window and sampling offsets
 
 After `15b72f97`, counting clean input ticks could hide gaps. The report now gives the longest contiguous clean interval and distinct offsets covered by ideal periodic input sampling. Main reached 8/8 at 30 Hz, 4/4 at 60 and 2/2 at 120. The failing combination with 3ec29360 reached only 6/8 at 30 Hz across 413–418. These are arithmetic projections at 240 simulation ticks per second, not browser latency measurements. Next reject malformed sweeps and test split windows.
+
+### 6 · Reject incomplete sweeps and protect noncontiguous clean windows
+
+After `d6e59d8e`, a missing interior trial could look like a physics miss. Require consecutive trial ticks, strictly increasing interval inputs, resolved contact outcomes and consistency between hits and classifications. Three Vitest cases passed, including deliberately broken sequences, repeated sampling phases, a net between clean windows and a valid all-miss sweep. `node tests/qa/timing.mjs --sweep --keyboard` repeated the 364 neutral and 1,655 mapped trials unchanged. Next use the same release probe on candidate opponent revisions and retain the original tick-395 assertion.
