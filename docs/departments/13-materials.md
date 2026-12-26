@@ -268,3 +268,9 @@ Inspected the winner's iris under both lighting setups and the second athlete. T
 The earlier painted iris inherited the sclera's smooth normal with no distinct corneal cap. At high quality, estimate a shallow 0.68 mm cap from the iris coordinates and apply its screen-space gradient only to the tear-film reflection. The diffuse pigment and geometry remain in place. Pupil mean green in the central 13% by area of a 28×21 radius ellipse at (653,366) changed from 0.75 to 2.04 on the blue court, and from 1.37 to 1.23 on graphite. The difference is subtle and depends on the lamp direction. The separate glint stayed present.
 
 Both venues, winner and second athlete, type checking, 45 tests and the 800×450 game entry at ticks 112 → 256 passed. Next account for the lower refractive index contrast below the film.
+
+## Eyes 5 · reflection budget
+
+The underlayer used a full air-to-cornea index even though the outer film already reflected light. Set its relative index to 1.376 / 1.333 and place the film intensity on the physical material. The combined normal-incidence reflectance estimate fell from about 4.5% to about 2.06%. The new unit check bounds this estimate below 2.1%. In the same pupil region, mean green changed from 2.04 to 1.07 with blue lighting. The artist's glint peak stayed 236. Graphite retained a distinct response (1.58 mean). The UV globe retains its previous index.
+
+Checked the winner in both venues and the second athlete. Type checking, 46 tests and 800×450 entry at ticks 112 → 256 passed. The compact tiers still execute angular filtering intended for large close-ups. Next move their lid response to vertex shading.

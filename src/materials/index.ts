@@ -158,6 +158,12 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
       material.bumpScale = recipe.bump;
       applyProjectedSkin(material);
     } else if (!uv && kind === 'eye' && vertexColors) {
+      if (material instanceof MeshPhysicalMaterial) {
+        // Light has already crossed the air/film interface at the outer
+        // lobe. Model the much smaller index change underneath the film.
+        material.ior = 1.376 / 1.333;
+        material.clearcoat = 1;
+      }
       applyPaintedEye(material);
     } else if (!uv && kind === 'hair' && material instanceof MeshPhysicalMaterial) {
       // The built-in anisotropic tangent frame needs UV derivatives.

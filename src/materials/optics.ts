@@ -240,7 +240,7 @@ export function applyHairFlow(material: MeshStandardMaterial, moisture: { value:
 export function applyPaintedEye(material: MeshStandardMaterial) {
   const varying = 'varying float lidSlope; varying vec3 irisPoint;\n';
   const { left, right } = trackIrises(material);
-  material.customProgramCacheKey = () => 'studio.eye.painted.v4';
+  material.customProgramCacheKey = () => 'studio.eye.painted.v5';
   material.onBeforeCompile = shader => {
     shader.uniforms.leftIris = { value: left };
     shader.uniforms.rightIris = { value: right };
@@ -298,7 +298,6 @@ export function applyPaintedEye(material: MeshStandardMaterial) {
       #include <lights_physical_fragment>
       #ifdef USE_CLEARCOAT
         material.clearcoatF0 = vec3(0.02037);
-        material.clearcoat = 1.0;
       #endif
     `);
   };

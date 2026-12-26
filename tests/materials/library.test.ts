@@ -478,3 +478,15 @@ it.each(['high', 'medium', 'low'] as const)('keeps painted %s socket shading sep
   painted.dispose();
   lib.dispose();
 });
+
+it('accounts for the outer eye film only once in the high painted finish', () => {
+  const lib = createMaterialLibrary({ quality: 'high' });
+  const painted = lib.instantiate('eye', { uv: false, vertexColors: true }) as MeshPhysicalMaterial;
+  expect(painted.clearcoat).toBe(1);
+  const f0 = (ior: number) => ((ior - 1) / (ior + 1)) ** 2;
+  const film = f0(1.333);
+  expect(film + (1 - film) * f0(painted.ior)).toBeLessThan(0.021);
+  expect((lib.get('eye') as MeshPhysicalMaterial).ior).toBeCloseTo(1.376);
+  painted.dispose();
+  lib.dispose();
+});
