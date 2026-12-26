@@ -154,3 +154,25 @@ The separate two-head grip probe on `d6701af` completed again under the original
 **Service follow-up for the AI and engine owners.** The #43 sampler on the AI/engine pair measured 7 clean returns from 72 short-direction serves. I tested an independent 1,050-command grid against the current integrated WASM. Five lateral aims (−0.90 to +0.90), seven depths (−0.90 to +0.90), six powers (0.10 to 0.85) and five spins (−1 to +1), uniformly spaced, with a single serve command on tick 41 and cycling even seeds 0–62. Replayed the post-bounce packet without the receiver using the native ball integrator. Zero unopposed double bounces on the receiving half. For the +0.90 depth group, 42 return contacts were at or below net height plus one ball radius. Their first impacts were 37 own-half and 5 net. Launch elevations ranged from 1.78° to 5.26°. A diagnostic fixed-speed sweep at 0.125° intervals, preserving azimuth, position and spin, found first clean landings from 8.5° to 19.5°, median 13.44°. This variation rules out treating a single elevation as universal. No runtime coefficients changed. With an additional 360 directional probes, all 1,404 directly comparable first surfaces and tick deltas agreed between native replay and WASM. Six samples lacked an uninterrupted first-surface comparison.
 
 On this peer composite npm ci, native Clang CMake, release, parity (2,400 ticks, 24 events, three points and zero delta), release replay (4,806 samples), the six reference service checks and the four release view checks passed. The default suite had 614 passes and seven skips. The keyboard check served at 161, struck at 256 and 457 and scored at 685. The broadcast branch moved after capture. Retest its newer head separately.
+
+## Main a079f7d and career entry
+
+The main tree ce9662bb matches all 25 audited heads exactly. Fresh native build,
+WASM release, 2,400-frame parity (24 events, peak error zero), 4,005 replay
+samples, four release views and 637 tests passed (seven conditional skips).
+Root Space reached one point at tick 703. I observed the native service again
+using the 360-control grid and 1,050-control sweep. All 330 negative-maximum
+spin requests exited with positive projected topspin, minimum +46.94 rad/s.
+No unopposed double bounce. Of 42 low short-placement receives, 37 bounced
+on the receiving half and five reached the net first. Native replay matched
+1,404 of 1,404 eligible first surfaces and ticks. This needs joint engine,
+QA and opponent review. No coefficients or launch positions changed here.
+
+### 21 · The desk ran an exhibition during training
+
+On Chromium at 760×478, the old desk advanced tick 368 → 956 during setup.
+Pause on desk mount and request a fresh match only on active fixture notification.
+With the same training sequence the tick stayed at zero on both reads. The
+prototype advanced to 51 on the paused court. Added the real browser path
+in tests/integration/career.mjs. The pause menu still read Singles and generic
+player names. Next bind the HUD to the actual fixture on launch.

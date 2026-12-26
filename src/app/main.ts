@@ -1,3 +1,4 @@
+import { attachCareer } from './careerHost'
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { CreateModule, StudioContext, StudioModule } from '../contracts'
 import { installMatchMenu, restartSeed, type TournamentAPI } from './tournamentHost'
@@ -79,6 +80,7 @@ async function boot() {
           name === 'perf' ? { target: canvas.clientWidth < 768 ? 'mobile' : 'desktop' } : undefined
         const module = install(ctx, extra)
         modules.push(module)
+        if (name === 'career') modules.push(attachCareer(root, module, actions))
         if (name === 'perf') monitor = module
         if (name === 'render') presenter = module
       }

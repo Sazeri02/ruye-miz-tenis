@@ -1,0 +1,49 @@
+// Run against a release build. A fresh browser profile creates the career via the desk.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 4291 } })
+let browser
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader']
+  })
+  const page = await browser.newPage({ viewport: { width: 760, height: 478 } })
+  const errors = []
+  page.setDefaultTimeout(90000)
+  page.on('pageerror', e => errors.push(e.message))
+  const button = name => page.getByRole('button', { name, exact: true })
+  const capture = async label => {
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + label + '.png' })
+  }
+  const read = () => page.locator('canvas[data-tick]').evaluate(el => ({
+    tick: Number(el.dataset.tick), paused: el.dataset.paused === 'true'
+  }))
+  await page.goto(server.resolvedUrls.local[0] + '?career')
+  await page.getByLabel('Player name').fill('Ari Nouri')
+  await button('Start career').click()
+  assert.deepEqual(await read(), { tick: 0, paused: true })
+  await button('Plan sessions').click()
+  await button('Next drill for session 2').click()
+  await button('Use plan').click()
+  await button('Play match').waitFor()
+  assert.deepEqual(await read(), { tick: 0, paused: true })
+  await capture('before')
+  await button('Play match').click()
+  await page.waitForFunction(() => Number(document.querySelector('canvas').dataset.presented) > 0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Match paused' }).waitFor()
+  const fixture = await read()
+  assert.ok(fixture.tick > 0 && fixture.paused)
+  await capture('pause')
+  await button('Resume').click()
+  await page.waitForFunction(tick => Number(document.querySelector('canvas').dataset.presented) > tick, fixture.tick)
+  await capture('court')
+  console.log({ fixture, resumed: await read() })
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}
