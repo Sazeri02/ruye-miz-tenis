@@ -336,3 +336,10 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     the lookup. All 35 tests and the build passed. The three
     textured Chromium views were byte-identical to 858eba1. Next,
     share the section scan across garments during a single discovery.
+
+27. The jersey and shorts still repeated the full skin scan. Shared
+    cross sections by skin identity and scale for one discovery only.
+    Attribute reads fell again to 15,392 match and 10,996 compact.
+    The late-mount test verified a fresh scan on the next discovery.
+    Build and 35 tests passed, with exact image matches at 17°, 76°
+    and 164°. Next, measure allocation cost in the topology builder.

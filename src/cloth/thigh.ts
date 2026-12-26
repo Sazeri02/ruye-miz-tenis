@@ -37,8 +37,15 @@ function sections(skin: SkinnedMesh, joints: number[], scale: Vector3) {
   }))
 }
 
+// Held only during a scene discovery, so a later change of costume,
+// skeleton or scale cannot inherit obsolete collision sections.
+export type SectionCache = Map<SkinnedMesh, {
+  scale: Vector3
+  profiles: ReturnType<typeof sections>
+}>
+
 export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uint32Array,
-  fit: Float32Array, normals: Float32Array, clearance: Float32Array) {
+  fit: Float32Array, normals: Float32Array, clearance: Float32Array, cache?: SectionCache) {
   if (!(mesh instanceof SkinnedMesh)) return
   const skin = mesh.parent?.children.find(m => m instanceof SkinnedMesh && m.name === 'skin'
     && m.skeleton === mesh.skeleton && m.bindMatrix.equals(mesh.bindMatrix))
@@ -46,12 +53,17 @@ export function fitLimbs(mesh: Mesh, arm: boolean, scale: Vector3, particle: Uin
   const { skinIndex, skinWeight } = mesh.geometry.attributes
   const center = new Vector3(), radius = new Vector3(), normal = new Vector3()
   const seen = new Uint8Array(clearance.length)
-  const groups = arm ? ['leftUpperArm', 'rightUpperArm'] : ['leftUpperLeg', 'rightUpperLeg']
-  const joints = groups.map(name => mesh.skeleton.bones.findIndex(b => b.name === name))
-    .filter(id => id >= 0)
-  if (!joints.length) return
-  for (const { id, rows } of sections(skin, joints, scale)) {
-    if (rows.length < 2) continue
+  let shared = cache?.get(skin)
+  if (!shared?.scale.equals(scale)) {
+    const joints = ['leftUpperArm', 'rightUpperArm', 'leftUpperLeg', 'rightUpperLeg']
+      .map(name => mesh.skeleton.bones.findIndex(b => b.name === name))
+      .filter(id => id >= 0)
+    if (!joints.length) return
+    shared = { scale: scale.clone(), profiles: sections(skin, joints, scale) }
+    cache?.set(skin, shared)
+  }
+  for (const { id, rows } of shared.profiles) {
+    if (rows.length < 2 || mesh.skeleton.bones[id].name.endsWith('Arm') !== arm) continue
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v], i = j*3
       if (seen[j]) continue

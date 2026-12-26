@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, SkinnedMesh, Vector3, type Mesh } from 'three'
 
-import { fitLimbs } from './thigh'
+import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
 
@@ -75,7 +75,7 @@ const smooth = (v: number) => {
  * Damped Verlet motion on the rendered triangle network. A signed-distance
  * limit along each fit normal approximates the body under the sewn garment.
  */
-export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry, wearer?: Mesh) {
+export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vector3, inner?: BufferGeometry, wearer?: Mesh, cache?: SectionCache) {
   const { rest, normals, particle, graph, boundary, edges } = topology(geometry, scale)
   const spec = fabrics[kind]
   const count = rest.length / 3
@@ -150,7 +150,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   const clearance = new Float32Array(count).fill(spec.clearance)
-  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance)
+  if (wearer) fitLimbs(wearer, kind !== 'shorts', scale, particle, fit, normals, clearance, cache)
   if (inner) fitHem(inner, scale, fit, normals, clearance)
   // Preserve the tailored rest lengths, including sculpted folds.
   for (let e = 0; e < edges.length; e += 5) {

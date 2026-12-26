@@ -310,6 +310,8 @@ it('fits a dominant second influence without rescanning for each limb', () => {
   const skin = part('skin', 0.05)
   const sleeve = part('sleeve', 0.052)
   sleeve.userData.cloth = 'sleeve'
+  const second = part('sleeve', 0.051)
+  second.userData.cloth = 'sleeve'
   const ids = skin.geometry.getAttribute('skinIndex')
   const get = ids.getComponent.bind(ids)
   let reads = 0
@@ -320,6 +322,12 @@ it('fits a dominant second influence without rescanning for each limb', () => {
   const studio = createModule({ scene } as StudioContext)
   studio.frame!({ tick: 0 } as Snapshot, 0, 0)
   expect(reads).toBe(ids.count)
-  expect(sleeve.geometry.getAttribute('position').getZ(0)).toBeGreaterThan(0.053)
+  for (const item of [sleeve, second]) {
+    expect(item.geometry.getAttribute('position').getZ(0)).toBeGreaterThan(0.053)
+  }
+  const late = part('sleeve', 0.051)
+  late.userData.cloth = 'sleeve'
+  for (let i = 1; i <= 35; i++) studio.frame!({ tick: i*4 } as Snapshot, 1/60, 0)
+  expect(reads).toBe(ids.count*2)
   studio.dispose!()
 })
