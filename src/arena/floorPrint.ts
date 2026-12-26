@@ -74,15 +74,25 @@ export function applyInk(surface: MeshStandardMaterial, width: number, length: n
     shader.uniforms.floorPrint = { value: ink }
     shader.fragmentShader =
       'uniform sampler2D floorPrint;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
       #include <map_fragment>
+      float vinylGrain = diffuseColor.a;
+      diffuseColor.a = opacity;
       vec2 coords = vec2((vMapUv.y-0.5)*${(length / sx).toFixed(8)},(${(0.5 + sideMark.x / width).toFixed(8)}-vMapUv.x)*${(width / sy).toFixed(8)});
       float pigment=texture2D(floorPrint,coords+0.5).r;
       if(max(abs(coords.x),abs(coords.y))<0.5) diffuseColor.rgb*=pigment;
     `,
-      )
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+        #include <roughnessmap_fragment>
+        roughnessFactor += (vinylGrain-0.6)*0.166;
+      `,
+        )
   }
   return ink
 }

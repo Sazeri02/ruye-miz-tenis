@@ -32,6 +32,7 @@ export function sportsFloor() {
       desk: 0.52 * fall(worldX + COURT.width / 2 - 0.616, 0.036, 0.072),
       toe: 0.63 * fall(worldX + COURT.width / 2 - 0.479, 0.193, 0.046),
       towel: 0.68 * fall(worldX - COURT.width / 2 + 0.315, 0.215, 0.07),
+      footwork: Math.exp(-sq(x / 1.35)),
       foot: 0.59 * Math.exp(-sq((x - 0.522) / 0.065)),
       base: 0.44 * Math.exp(-sq(Math.max(x - 0.524, 0) / 0.094)),
       table: 0.326 * Math.exp(-sq(x / 0.91)),
@@ -44,6 +45,7 @@ export function sportsFloor() {
   for (let row = 0; row < height; row++) {
     const worldZ = (0.5 - (row + 0.5) / height) * h
     const z = Math.abs(worldZ)
+    const polish = 0.416 * Math.exp(-sq((z - 2.25) / 0.55))
     const foot = Math.exp(-sq((z - 0.745) / 0.065))
     const bar = Math.exp(-sq((z - 0.745) / 0.123))
     const table = Math.exp(-sq(z / 1.33))
@@ -63,7 +65,11 @@ export function sportsFloor() {
         pixels[i + 1] =
         pixels[i + 2] =
           Math.round(255 * Math.min(1, dye * c.strip * contact * border))
-      pixels[i + 3] = 255
+      // This is a fully opaque mesh. The fourth channel holds local
+      // roughness, with less texture in the two worn footwork zones.
+      const grain = (seed & 65535) / 65535 - 0.5
+      const wear = polish * c.footwork
+      pixels[i + 3] = Math.round(255 * (0.6 - wear + (0.28 - 0.3 * wear) * grain))
     }
   }
   const map = new DataTexture(pixels, width, height)

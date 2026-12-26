@@ -241,3 +241,9 @@ At 640×360 the mark sits near x252–385 under the table, clear of the HUD. Ver
 The R stem blurred through the low-density floor map. Added a local 256 × 96 single-channel ink mask generated from the same strokes. Its base level costs 24 KiB plus mipmaps, sampled in the existing material. A clear border avoids a repeated edge and the material disposes the mask.
 
 At y642, x600–610 on the 1280×720 graphite game, the R edge included three samples strictly between 74 and 95 grey. It now has two. Inspected that view and the compact entry. No geometry change, all six cuts matched and 25 tests passed with typecheck. Next, introduce a modest change in vinyl roughness in the two footwork lanes.
+
+## Floor 05 · Worn vinyl response
+
+The #footwork camera showed a uniform specular response from the player line to the perimeter. Added two gradual wear envelopes centred 2.25 m from the net. Reused the opaque map's fourth channel for roughness instead of allocating a further texture and restored surface opacity before lighting.
+
+Inspected the stationary #footwork view and game entry. In that stationary fixture, 120,624 pixels changed by at most two grey levels, keeping the highlight understated. Verified roughness between 0.55 and 0.67, both worn regions, 26 tests, typecheck and six matching cuts. The low sixteen bits used for grain can repeat every 128 rows. Next, remove the periodicity and measure startup cost.

@@ -461,6 +461,31 @@ describe('tournament venue', () => {
     expect(release).toHaveBeenCalledTimes(1)
   })
 
+  it('wears the two footwork zones symmetrically and keeps a matte response', () => {
+    const { arena, batch } = mount()
+    const mat = batch('floor').material as MeshStandardMaterial
+    const map = mat.map as DataTexture
+    const { width, height, data } = map.image
+    const at = (x: number, z: number) =>
+      data[
+        3 + 4 * (Math.floor((x / 8.55 + 0.5) * width) + width * Math.floor((z / 15.55 + 0.5) * height))
+      ]
+    expect(mat.transparent).toBe(false)
+    for (const side of [-1, 1]) {
+      expect(at(0, side * 2.25)).toBeLessThan(at(0, side * 4) - 40)
+      expect(at(2.5, side * 2.25)).toBeGreaterThan(110)
+    }
+    let lo = 255,
+      hi = 0
+    for (let i = 3; i < data.length; i += 4) {
+      lo = Math.min(lo, data[i])
+      hi = Math.max(hi, data[i])
+    }
+    expect(mat.roughness + (lo / 255 - 0.6) * 0.166).toBeGreaterThan(0.55)
+    expect(mat.roughness + (hi / 255 - 0.6) * 0.166).toBeLessThan(0.67)
+    arena.dispose!()
+  })
+
   it('grounds the feet and releases the procedural map on teardown', () => {
     const { arena, batch } = mount()
     const mat = batch('floor').material as MeshStandardMaterial
