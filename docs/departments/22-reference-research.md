@@ -713,3 +713,13 @@ the new built-in opponent alone, 148/1,406 with the new near pilot
 alone and 23/1,872 with both. The equal-build runs reproduced all
 9,087 and 6,831 native hit ticks and actors respectively. Next, remove
 repeated blades and distinguish net from long and short return errors.
+
+## Rally diagnosis 02 · Localize shorter rallies
+
+Raw six-hit totals included repeated impulses. Excluded complete
+ambiguous points and classified the flight after each paddle event.
+On main, 1,010/1,132 fourth events led to a fifth. With both controllers
+changed, 250/943 did. Of the 693 stops there, 354 included a net event
+without a receiving-side bounce and 203 ended on the floor without a
+net or table event. Three negative and classification tests passed.
+Next, separate physical events from actual bounce-qualified returns.

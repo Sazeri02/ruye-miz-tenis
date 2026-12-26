@@ -1,0 +1,90 @@
+"""Describe actual point outcomes from paired release builds."""
+
+import argparse
+import json
+from collections import Counter
+from itertools import pairwise
+from pathlib import Path
+
+
+def strokes(rally):
+    actor, start = rally["server"], rally["start"]
+    events = rally["events"]
+    if not (actor in (0, 1) and 0 < start <= rally["decision"]):
+        raise ValueError("Invalid serve")
+    hits = []
+    for i, event in enumerate(events):
+        if (
+            event["kind"] not in range(4)
+            or event["side"] not in (0, 1)
+            or not start <= event["tick"] <= rally["decision"]
+            or (i and event["tick"] < events[i - 1]["tick"])
+        ):
+            raise ValueError("Invalid event sequence")
+        if event["kind"] == 0:
+            hits.append(i)
+    if hits and events[hits[0]]["side"] != actor:
+        raise ValueError("Wrong server")
+    if any(
+        events[a]["side"] == events[b]["side"] or events[a]["tick"] == events[b]["tick"]
+        for a, b in pairwise(hits)
+    ):
+        return None
+    results = []
+    for a, b in zip(hits, hits[1:] + [len(events)]):
+        flight = events[a + 1 : b]
+        if b < len(events):
+            results.append("continued")
+            continue
+        tables = [e["side"] for e in flight if e["kind"] == 1]
+        if 1 - events[a]["side"] in tables:
+            results.append("unreturned")
+        elif any(e["kind"] == 2 for e in flight):
+            results.append("net_without_landing")
+        elif tables:
+            results.append("own_half")
+        elif any(e["kind"] == 3 for e in flight):
+            results.append("floor")
+        else:
+            results.append("terminal_blade")
+    return results
+
+
+def report(path):
+    outcomes = [Counter() for _ in range(6)]
+    seen = set()
+    points = excluded = raw = 0
+    with path.open() as stream:
+        for row in stream:
+            match = json.loads(row)
+            key = (match["seed"], match["level"])
+            if key in seen:
+                raise ValueError("Duplicate match")
+            seen.add(key)
+            for rally in match["result"]:
+                if rally["winner"] is None:
+                    continue
+                points += 1
+                raw += sum(e["kind"] == 0 for e in rally["events"]) >= 6
+                seq = strokes(rally)
+                if seq is None:
+                    excluded += 1
+                    continue
+                for n, outcome in enumerate(seq[:6]):
+                    outcomes[n][outcome] += 1
+    if not points:
+        raise ValueError("No scored points")
+    return {
+        "matches": len(seen),
+        "points": points,
+        "raw_six": raw,
+        "excluded": excluded,
+        "reached": [sum(c.values()) for c in outcomes],
+        "outcomes": outcomes,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", type=Path)
+    print(json.dumps(report(parser.parse_args().path), indent=2))
