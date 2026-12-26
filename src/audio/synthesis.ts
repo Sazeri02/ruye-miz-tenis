@@ -185,7 +185,7 @@ export function* renderCue(cue: Cue, seed: number, hard = false): Generator<void
       break;
     }
     case 'net':
-      mode(out, 178 + random() * 18, 0.024, 0.29);
+      mode(out, 178 + random() * 18, 0.0145, 0.29);
       mode(out, 566, 0.008, 0.22);
       for (let i = 0; i < 6; i++) {
         burst(out, random, i * (0.006 + random() * 0.002), 0.003, 0.52 / (1 + i), 0.16);
