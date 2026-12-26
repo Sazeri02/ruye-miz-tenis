@@ -92,19 +92,23 @@ export function seedField(field: readonly Entrant[]): readonly Seed[] {
   return Object.freeze(players.sort(byRank).map((p, i) => Object.freeze({ ...p, seed: i + 1 })))
 }
 
+export function gameWinner(game: GameScore): 0 | 1 {
+  if (!Array.isArray(game) || game.length !== 2) throw new TypeError('Invalid game')
+  const [left, right] = game
+  const high = Math.max(left, right)
+  const low = Math.min(left, right)
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right) || low < 0 ||
+    high !== Math.max(11, low + 2)) throw new RangeError('Invalid game score')
+  return left > right ? 0 : 1
+}
+
 export function validateScore(games: readonly GameScore[], bestOf: number): 0 | 1 {
   if (!Array.isArray(games) || games.length > bestOf) throw new RangeError('Invalid match')
   const wins: [number, number] = [0, 0]
   const target = (bestOf + 1) / 2
   for (const game of games) {
     if (wins.includes(target)) throw new RangeError('Match already decided')
-    if (!Array.isArray(game) || game.length !== 2) throw new TypeError('Invalid game')
-    const [left, right] = game
-    const high = Math.max(left, right)
-    const low = Math.min(left, right)
-    if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right) || low < 0 ||
-        high !== Math.max(11, low + 2)) throw new RangeError('Invalid game score')
-    wins[left > right ? 0 : 1]++
+    wins[gameWinner(game)]++
   }
   if (!wins.includes(target)) throw new RangeError('Match unfinished')
   return wins[0] === target ? 0 : 1
