@@ -91,7 +91,10 @@ void service_pose(const Components& c, Snapshot& s) {
     // and trade forward drive for downward travel. The paddle solver
     // remains responsible for all spin and impulse transfer.
     const double cut = std::max(0., -c.service.spin);
-    const double speed = 3.55 + .55*c.service.power + .38*depth - .4*cut;
+    // A hard backspin drive carries further. Taper the top third of
+    // the power range while keeping speed monotone for every spin.
+    const double trim = .47*cut*std::max(0., c.service.power - .67);
+    const double speed = 3.55 + .55*c.service.power + .38*depth - .4*cut - trim;
     const double brush = c.service.spin - 2*cut;
     const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);

@@ -486,3 +486,18 @@ The release landed 729 placement and 144 moving-start trials. Parity on
 2,400 frames was exact. All three QA grip widths passed and Chromium
 Space served at 161, with point at 687. Next, examine low returns that
 hit the mesh or sail long without changing the ball solver.
+
+## Service cycle 6 — full charge cuts
+
+The previous 180 signed trials ended at power 0.76. An expanded
+7 × 5 × 6 × 5 sweep across the full command range found 13 deep,
+hard cuts missing the receiver's side. With main 0b0176b, opponent
+32eb579 and ball 5022c20, taper the power gain only on the top third
+of cut strokes. Forward speed still increases with power.
+
+The new sweep landed 1,050/1,050. Native and WASM also passed 700
+mirrored signed attempts including both axes at full range. The controls
+test retained 45/45 reversals and all 729 moving placement trials landed.
+Release grip passed all widths and Space reached a point at 687. None
+of those 1,050 serves would double bounce on the receiving half. Next,
+inspect the low reply before introducing a shorter touch.

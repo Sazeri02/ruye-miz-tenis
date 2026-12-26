@@ -11,8 +11,8 @@ int main() {
     int serves = 0;
     for (int side : {0, 1}) {
         const double sign = side ? -1 : 1;
-        for (double aim : {-.88, 0., .88}) for (double depth : {-.88, 0., .88})
-        for (double power : {.12, .28, .45, .6, .76}) for (double spin : {-1., 1.}) {
+        for (double aim : {-1., -.88, 0., .88, 1.}) for (double depth : {-1., -.88, 0., .88, 1.})
+        for (double power : {.12, .28, .45, .6, .76, .9, 1.}) for (double spin : {-1., 1.}) {
             Snapshot state;
             engine::Components world;
             engine::initialize(state, world, side);
