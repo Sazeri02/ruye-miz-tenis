@@ -155,8 +155,8 @@ export function preserveTextilePaint(material: MeshStandardMaterial) {
 // growth axis by the same bone matrix as the normal, then project onto each
 // lock in view space. Fade anisotropy near the crown's singular direction.
 export function applyHairFlow(material: MeshStandardMaterial) {
-  const varying = 'varying vec3 hairAxis;\n';
-  material.customProgramCacheKey = () => 'studio.hair.flow.v1';
+  const varying = 'varying vec3 hairAxis; varying vec3 hairBind;\n';
+  material.customProgramCacheKey = () => 'studio.hair.flow.v2';
   material.onBeforeCompile = shader => {
     shader.vertexShader = varying + shader.vertexShader.replace('#include <skinnormal_vertex>', /* glsl */ `
       #include <skinnormal_vertex>
@@ -165,8 +165,24 @@ export function applyHairFlow(material: MeshStandardMaterial) {
         growth = mat3(skinMatrix) * growth;
       #endif
       hairAxis = normalMatrix * growth;
+      hairBind = position;
     `);
     shader.fragmentShader = varying + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `
+        #include <roughnessmap_fragment>
+        // Follow the radial fall of the athlete groom in bind space.
+        // Integer angular frequencies meet across the back of the head.
+        vec2 radial = hairBind.xz;
+        float radius2 = dot(radial, radial);
+        float angle = radius2 > 1e-9 ? atan(radial.x, radial.y) : 0.0;
+        float phase = angle * 173.0 + hairBind.y * 214.0;
+        phase += 1.38 * sin(angle * 29.0 + hairBind.y * 43.0);
+        phase += 0.56 * sin(angle * 53.0 - hairBind.y * 113.0);
+        float fade = 1.0 - smoothstep(0.85, 3.1, fwidth(phase));
+        float fiber = sin(phase) * fade;
+        roughnessFactor *= 1.0 - 0.11 * fiber;
+        diffuseColor.rgb *= 1.0 + 0.145 * fiber;
+      `)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
         #include <normal_fragment_begin>
         #ifdef USE_ANISOTROPY

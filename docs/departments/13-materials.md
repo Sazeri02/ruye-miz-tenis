@@ -214,3 +214,9 @@ The two follow views reported 75.0% and 68.2% lit pixels with no clipped whites.
 A `reaction&detail` view re-renders a 960×540 subfrustum of a 3840×2160 production reaction camera. It exposed a flat reflection across the top of the UV-free athlete hair. Project a skinned local growth direction onto the smooth normal and attenuate anisotropy at the poles. Authored tangents and plain unpainted materials keep their existing paths. The second athlete's crown (x407–549, y13–65) fell from mean red 65.08 to 60.52. Peak red in the first athlete's fringe (x383–605, y118–203) fell from 66 to 60.
 
 Type checking, 40 material tests and both detail views passed. The 800×450 browser entry advanced ticks 112 → 256 without shader errors. Local horizontal detail on the first fringe dropped from 2.12 to 1.76 levels, measured as the mean absolute red deviation from the two adjacent pixels' average. Next recover fine strand structure at close range.
+
+## Reactions 2 · fine bundles
+
+The first two-axis projection put a visible woven grid over the crown. Replaced it with a single radial flow in the bind pose, deformed by low-frequency angular variation. A footprint filter fades unresolved fibres. In the same blue fringe the horizontal detail measure recovered from 1.76 to 2.13, with mean red 22.70 → 22.71 and no extra maps. Re-rendered both subfrusta and the full reaction. The new strands were visible in close-up and unobtrusive at 960×540. Some ran across the swept locks on the red athlete. Next address that mismatch.
+
+Type checking and 40 material tests passed. The 800×450 entry advanced 112 → 256 with no console errors.
