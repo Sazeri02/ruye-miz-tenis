@@ -96,6 +96,29 @@ void highSpeedTiming() {
     assert(worst < 1e-14);
 }
 
+void plasticBall() {
+    // Inaba et al. (2017), published plastic-ball simulation examples.
+    // Input/output speeds in km/h. Positive spin is topspin for +Z travel.
+    struct Shot { double speed, down, rps, forward, up; };
+    constexpr Shot cases[] = {{21,8,-60,16.3,7.7}, {77,28,60,61.2,23.5},
+                              {42,24,100,43.4,20.7}, {42,24,170,51.9,20.7}};
+    double sum = 0;
+    for (const auto& shot : cases) {
+        State b{{0,tableY+radius,0.6},{0,-shot.down/3.6,shot.speed/3.6},
+                {shot.rps*6.283185307179586,0,0}};
+        const auto r = advance(b);
+        assert(r.count == 1 && !r.exhausted);
+        const auto v = r.contacts[0].outgoing*3.6;
+        const auto dy = v.y-shot.up;
+        const auto dz = v.z-shot.forward;
+        assert(std::abs(dy)<0.5 && std::abs(dz)<0.5);
+        sum += dy*dy+dz*dz;
+    }
+    const double rms = std::sqrt(sum/8);
+    std::printf("Plastic rebound component RMS %.6f km/h\n",rms);
+    assert(rms < 0.21);
+}
+
 void transaction() {
     tt::Snapshot s{};
     s.ball = {{0,0.7801,0.0201},{0,-5,-5},{}};
@@ -159,6 +182,7 @@ int main() {
     drop();
     contacts();
     slip();
+    plasticBall();
     transaction();
     highSpeedTiming();
     settle();

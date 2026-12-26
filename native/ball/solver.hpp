@@ -17,11 +17,13 @@ inline constexpr double fixedStep = tt::Dt;
 struct Surface {
     double restitution;
     double friction;
+    double compressionLoss{}; // restitution drop per (m/s)^2 above drop speed
+    double slipSlope{};       // change in friction per m/s of signed slip
 };
 
 struct Model {
     Air air{};
-    Surface table{0.9066413476588233, 0.18};
+    Surface table{0.9066413476588233, 0.2526, 0.00235, 0.00396};
     Surface mesh{0.12, 0.38};
     Surface tape{0.36, 0.24};
 };
@@ -126,13 +128,22 @@ inline Hit sweep(State start, State end, double dt, const Air& air,
 inline void resolve(State& b, Vector n, Surface surface) {
     const double vn = dot(b.velocity,n);
     const Vector arm = n * (-radius);
-    const Vector slip = b.velocity - n*vn + cross(b.spin,arm);
+    const Vector travel = b.velocity - n*vn;
+    const Vector slip = travel + cross(b.spin,arm);
+    // Preserve the 30 cm drop calibration. Bound empirical corrections
+    // outside the normal speeds and slip rates of the reference shots.
+    const double excess = std::clamp(-vn-2.38,0.0,7.0);
+    const double restitution = std::max(0.0,surface.restitution-surface.compressionLoss*excess*excess);
+    // Positive when sliding along travel, negative when overspin drives
+    // the bottom of the ball backwards. Fade the axis near vertical drops.
+    const double directed = dot(travel,slip)/std::max(1.0,norm(travel));
+    const double friction = std::max(0.0,surface.friction+surface.slipSlope*std::clamp(directed,-14.,14.));
     // Delta velocity from unit tangential impulse/mass is 1 + mR^2/I.
     // I = (2/3) mR^2 for a thin shell. Stop at rolling contact or the
     // Coulomb sliding limit, whichever comes first.
-    const double normal = -(1 + surface.restitution) * vn;
+    const double normal = -(1 + restitution) * vn;
     const double speed = norm(slip);
-    const Vector tangent = speed > 0 ? slip * -std::min(0.4, surface.friction*normal/speed)
+    const Vector tangent = speed > 0 ? slip * -std::min(0.4, friction*normal/speed)
                                     : Vector{};
     b.velocity = b.velocity + n*normal + tangent;
     b.spin = b.spin + cross(arm,tangent) * (1.5/(radius*radius));

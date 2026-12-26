@@ -33,7 +33,7 @@ e² = expm1(2k × 0.23) / −expm1(−2k × 0.30). Heights measure bottom cleara
 
 Air density, drag, friction, spin decay, net and tape response are model
 assumptions. Lift uses a smooth saturation with transverse spin. It omits
-the high-speed lift dip reported by [Sakai et al.](https://doi.org/10.1088/1361-6404/aa51ea).
+the high-speed lift dip reported by [Miyazaki et al.](https://doi.org/10.1088/1361-6404/aa51ea).
 Spin decay of 0.082/s gives a 4% loss in 0.5 s, consistent with the historical
 [3–5% range](https://www.ittfeducation.com/wp-content/uploads/resources/199208031%20-%20Schiltz%20-%20Reflections.pdf#page=4).
 No footage calibration is claimed.
@@ -99,3 +99,25 @@ and Wasm saw one far-side table impact at tick 60 in 75 calls to
 `advance_tick`. This fixture exercises the callback explicitly. The app
 still needs engine orchestration. Next, measure sensitivity of high-speed
 bounces and calibrate the response across impact speeds.
+
+## Cycle 5 · service, smash and drive calibration
+
+The constant-coefficient model missed the eight post-bounce velocity
+components of the four [Inaba et al. (2017) plastic-ball simulation cases](https://pmc.ncbi.nlm.nih.gov/articles/PMC5304273/)
+by 2.523 km/h RMS. The contact model now uses their plastic-ball friction
+slope converted from km/h, projecting slip onto travel and bounding it
+at ±14 m/s. Above 2.38 m/s normal speed the table loses an additional
+0.00235 of restitution per squared m/s of excess, capped at 7 m/s excess.
+This bounded curve fits the cited drive and smash values while preserving
+the low-speed drop target. It is an engineering fit, not an independent
+validation. The largest residual is 0.447 km/h in vertical serve velocity.
+
+GCC, Node Wasm and headless Chromium Wasm all measured 0.199140 km/h RMS,
+0.22998093 m sampled drop apex, and a 75-tick endpoint of
+(0.121959118, 0.905039325, −1.555282558) m. The native callback fixture
+and an isolated Wasm run through engine::step with engine c7a117e gave
+one far-side contact at tick 60. Native build and npm run release passed.
+Chromium loaded the baseline app, confirmed the 240 Hz export and ran a
+separately compiled physics fixture. The baseline does not yet expose a
+playable rally. Next, quantify collision-prediction errors around edge
+contacts and evaluate calibration uncertainty when tracking data exists.

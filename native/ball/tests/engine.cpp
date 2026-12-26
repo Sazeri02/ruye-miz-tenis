@@ -22,6 +22,6 @@ int main() {
             contactTick = tick;
         }
     }
-    assert(contactTick && std::abs(s.ball.position.z + 1.582776815) < 1e-8);
+    assert(contactTick && std::abs(s.ball.position.z + 1.555282558) < 1e-8);
     std::printf("Engine integration: one table contact at tick %u\n",contactTick);
 }
