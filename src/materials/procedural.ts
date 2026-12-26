@@ -39,14 +39,14 @@ function field(u: number, v: number, width: number, height: number, seed: number
 // Sample the same wrapped lattice on regular UV grids. Store the shared
 // right/top border so four neighbours are contiguous without modulo per pixel.
 // Retain full precision to keep rounding to texture bytes seed-stable.
-function gridField(period: number, seed: number) {
+function gridField(period: number, seed: number, rows = period) {
   const stride = period + 1;
-  const lattice = new Float64Array(stride * stride);
-  for (let j = 0; j <= period; j++) for (let i = 0; i <= period; i++) {
-    lattice[j * stride + i] = noise(i % period, j % period, seed);
+  const lattice = new Float64Array(stride * (rows + 1));
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= period; i++) {
+    lattice[j * stride + i] = noise(i % period, j % rows, seed);
   }
   return (u: number, v: number) => {
-    const x = u * period, y = v * period;
+    const x = u * period, y = v * rows;
     const i = Math.floor(x), j = Math.floor(y);
     const k = j * stride + i, tx = ease(x - i);
     return mix(mix(lattice[k], lattice[k + 1], tx),
@@ -70,14 +70,13 @@ function texture(name: string, pixels: Uint8Array, width: number, height: number
 
 // SphereGeometry, looking out along local +Z. Work in projected disk space
 // to keep the iris circular on the curved eyeball and avoid a second iris behind.
-function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number) {
-  const longitude = tau * (u - 0.25), latitude = Math.PI * (v - 0.5);
-  const x = Math.sin(longitude) * Math.cos(latitude), y = Math.sin(latitude);
+function paintEye(out: Uint8Array, i: number, u: number, v: number, seed: number,
+                  x: number, y: number, bloodAt: ReturnType<typeof gridField>) {
   const isIris = u < 0.5 && x * x + y * y < 0.49 ** 2;
   const blush = ramp(0.5, 0.92, Math.abs(x));
   let veins = 0;
   if (blush > 0) {
-    const blood = field(u, v, 20, 10, seed + 9);
+    const blood = bloodAt(u, v);
     veins = blush * Math.pow(1 - Math.abs(2 * blood - 1), 8);
   }
   let red = 228, green = 218 - 18 * blush - 20 * veins, blue = 206 - 15 * blush - 17 * veins;
@@ -153,23 +152,36 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
   const color = new Uint8Array(width * size * 4);
   const slopes = kind === 'skin' && size >= 128;
   const channels = slopes ? 4 : 2;
+  // Each column shares a longitude and each row a latitude. The field
+  // coordinates and noise still use full precision before byte conversion.
+  const eye = kind === 'eye' ? {
+    sine: Float64Array.from({ length: width }, (_, x) => Math.sin(tau * ((x + 0.5) / width - 0.25))),
+    bloodAt: gridField(20, seed + 9, 10),
+  } : null;
   const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
   const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
   const relief = kind === 'eye' ? null : new Uint8Array(width * size * channels);
   for (let y = 0; y < size; y++) {
     if (y && y % 4 === 0) yield;
     const v = (y + 0.5) / size;
-    if (kind === 'ball' && relief) {
+    if (!relief) {
+      if (!eye) throw new Error('Missing eye geometry');
+      const angle = Math.PI * (v - 0.5);
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (let x = 0; x < width; x++) {
+        const i = 4 * (y * width + x);
+        color[i + 3] = 255;
+        paintEye(color, i, (x + 0.5) / width, v, seed, eye.sine[x] * cos, sin, eye.bloodAt);
+      }
+      continue;
+    }
+    if (kind === 'ball') {
       paintBallRow(color, relief, width, y, v, seed);
       continue;
     }
     for (let x = 0; x < width; x++) {
       const u = (x + 0.5) / width, i = (y * width + x) * 4;
       color[i + 3] = 255;
-      if (!relief) {
-        paintEye(color, i, u, v, seed);
-        continue;
-      }
       const grain = noise(x, y, seed) - 0.5;
       const patch = patchAt!(u, v) - 0.5;
       let value = 248, warmth = 0, height = grain, rough = 0.9 + grain * 0.14;
