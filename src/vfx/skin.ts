@@ -120,8 +120,8 @@ function sampleSkin(skin: SkinnedMesh, side: number) {
 
 export function athleteDetail(scene: Scene, side: number) {
   const skin = scene.getObjectByName('athlete-' + side)?.getObjectByName('skin') as SkinnedMesh | undefined;
-  let geometry = skin?.geometry;
-  let binding = skin?.isSkinnedMesh ? sampleSkin(skin, side) : undefined;
+  let geometry: SkinnedMesh['geometry'] | undefined;
+  let binding: ReturnType<typeof sampleSkin>;
   let time = -Infinity, load = 0, pending = 0;
   // Accumulate effort immediately, then reveal it gradually on the surface.
   // Both envelopes are analytic in simulation time, including dropped frames.
@@ -131,7 +131,7 @@ export function athleteDetail(scene: Scene, side: number) {
   }
   return {
     strike(now: number, speed: number) {
-      if (!binding || now <= time || !Number.isFinite(now + speed)) return;
+      if (!skin?.isSkinnedMesh || now <= time || !Number.isFinite(now + speed)) return;
       const visible = level(now);
       const previous = load * Math.exp(-(now - time) / 90);
       load = Math.min(1, previous + Math.max(0, Math.min(1, speed / 15)) * 0.09);
@@ -139,6 +139,13 @@ export function athleteDetail(scene: Scene, side: number) {
       time = now;
     },
     update(frame: EffectsFrame) {
+      // Resize and media preferences are only known on the first frame.
+      // Avoid scanning a whole rig for a layer that will never be visible.
+      if (frame.lowPower || frame.reducedMotion) {
+        binding?.dispose();
+        geometry = binding = undefined;
+        return;
+      }
       // The character module swaps compact and full skin buffers in place.
       // Keep exertion, but never reuse sample sites from a different surface.
       if (skin?.isSkinnedMesh && geometry !== skin.geometry) {

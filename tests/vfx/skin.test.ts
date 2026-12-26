@@ -25,6 +25,11 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   actor.add(skin);
   skin.bind(new Skeleton([head]));
   const { fx, state, render, position } = fixture(scene, camera, { height: 600 } as HTMLCanvasElement);
+  fx.resize!(390, 844, 1);
+  render(0);
+  expect(head.children).toHaveLength(0);
+  fx.resize!(1280, 720, 1);
+  render(0);
   const detail = head.getObjectByName('vfx.skinSweat') as InstancedMesh;
   const sites: Vector3[] = [];
   for (let i = 0; i < detail.count; i++) {
@@ -84,9 +89,16 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   fx.event!({ kind: 'paddle', position, side: 0, speed: 15, tick: 251 }, state);
   render(251);
   expect(replacement.count).toBe(before);
+  fx.resize!(390, 844, 1);
+  render(252);
+  expect(head.children).toHaveLength(0);
+  fx.resize!(1280, 720, 1);
+  render(253);
+  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(true);
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
   fx.reset();
-  expect(replacement.visible).toBe(false);
-  expect(film.visible).toBe(false);
+  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(false);
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(false);
   compact.dispose();
   fx.dispose!();
   expect(head.children).toHaveLength(0);
