@@ -337,3 +337,22 @@ QA passed eight checks. The 2,400 packets matched, 26 events and three
 points. Desktop/mobile reached 160/432, Space served at 161 and point at
 652. Branch npm test passed 155 and skipped one peer test. Next, remove
 the observed 0.999 m snap back to ready after the between-point hold.
+
+## Cycle 18 — between-point grip recovery
+
+Run node tests/engine/recovery.mjs after release. In 107 transitions
+at 017e181 the paddle snapped over 20 mm 83 times in a single tick,
+moving up to 998.85 mm relative to the athlete. The point pause froze
+the striking grip, then the ready pose replaced it in one step.
+
+Ease back to the ready grip over the first 600 ms of the existing break.
+Use the fraction of the remaining distance to avoid extra checkpoint
+fields. No timing changes to scoring or the next serve. On cycle 15 peers
+the same 107 transitions had zero jumps at ready, a maximum 10.404 mm
+per tick during the pause, and peak rotation 0.112° per tick (previously
+9.972°). All 340 sampled replay packets matched. Timings and landing
+counts from cycle 17 persisted. Parity, eight integrated QA tests, both
+stress runs at 348,136 ticks and WebGL at ticks 160/432 passed. A keyboard
+serve ran from 181 through point 670. Branch tests passed 155 with one
+peer test skipped. Next, reject inconsistent terminal checkpoints that
+can leave a restored active game permanently stopped.

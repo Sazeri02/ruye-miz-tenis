@@ -29,13 +29,40 @@ bool dispatch(Components& c, Snapshot& s, Events& out, Action action,
     return true;
 }
 
-void stance(Snapshot& s) {
+void settle_grip(Snapshot& s, double blend) {
     for (int side = 0; side < 2; ++side) {
         auto& p = s.players[side];
         const double sign = side ? -1 : 1;
-        p.paddle = {p.position.x + sign*.31, 1, p.position.z - sign*.35};
-        p.rotation = side ? Quat{} : Quat{0, 1, 0, 0};
+        const Vec3 goal{p.position.x + sign*.31, 1, p.position.z - sign*.35};
+        const auto q = side ? Quat{} : Quat{0, 1, 0, 0};
+        if (blend == 1) {
+            p.paddle = goal;
+            p.rotation = q;
+        } else {
+            p.paddle.x += (goal.x - p.paddle.x)*blend;
+            p.paddle.y += (goal.y - p.paddle.y)*blend;
+            p.paddle.z += (goal.z - p.paddle.z)*blend;
+            p.rotation = blend_rotation(p.rotation, q, blend);
+        }
     }
+}
+
+// Move relative to the athlete during the first 600 ms of the break.
+// The ratio of remaining smoothstep distances makes this reproducible
+// from any checkpoint, including one taken halfway through recovery.
+void recovery(Snapshot& s, int pauseTicks) {
+    constexpr int duration = Hz * 3 / 5;
+    const int elapsed = (s.phase == Phase::game ? 2*Hz : Hz) - pauseTicks;
+    if (elapsed < 0 || elapsed >= duration) return;
+    auto remaining = [](int ticks) {
+        const double t = static_cast<double>(ticks) / duration;
+        return (1-t)*(1-t)*(1+2*t);
+    };
+    settle_grip(s, 1 - remaining(elapsed+1)/remaining(elapsed));
+}
+
+void stance(Snapshot& s) {
+    settle_grip(s, 1);
     const auto root = s.players[s.server].position;
     const double sign = s.server ? -1 : 1;
     s.ball = {{root.x - sign*.16, 1.02, sign*std::max(1.54, sign*root.z - .38)}, {}, {}};
@@ -202,6 +229,7 @@ bool judge(const Snapshot& start, Components& c, Snapshot& s, Events& out,
 bool rally(const Snapshot& start, Snapshot& s, Components& c, Events& out) noexcept {
     if (s.phase == Phase::match) return true;
     if (c.pauseTicks > 0) {
+        recovery(s, c.pauseTicks);
         if (--c.pauseTicks == 0) {
             if (s.phase == Phase::game && !dispatch(c, s, out, Action::NextGame)) return false;
             s.phase = Phase::ready;
