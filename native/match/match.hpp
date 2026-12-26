@@ -86,13 +86,45 @@ enum class Reason : std::uint8_t {
 };
 enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock, Timeout, Resume, RetryFeed };
 
+// A review reports every observed defect but retains one ordered ruling.
+// A doubtful observation can only prompt a warning in the absence of a
+// definite fault. Repeated doubtful serves are adjudicated by Match.
+struct TossReview {
+    Reason primary = Reason::None;
+    std::uint16_t issues = 0;
+    constexpr bool includes(Reason r) const {
+        return r >= Reason::BadPalm && r <= Reason::Doubtful && (issues & (1u << unsigned(r)));
+    }
+};
+
+constexpr TossReview reviewToss(const Toss& t) {
+    TossReview review;
+    auto flag = [&](bool failed, Reason r) {
+        if (!failed) return;
+        if (review.primary == Reason::None) review.primary = r;
+        review.issues |= 1u << unsigned(r);
+    };
+    flag(!t.openStationaryPalm, Reason::BadPalm);
+    flag(t.riseMm < 160, Reason::TossLow);
+    flag(!t.nearVertical, Reason::TossDirection);
+    flag(!t.spinFree, Reason::TossSpin);
+    flag(!t.behindEnd || !t.aboveSurface, Reason::TossPosition);
+    flag(!t.visible, Reason::Hidden);
+    flag(!t.freeArmClear, Reason::FreeArm);
+    flag(!t.falling, Reason::NotFalling);
+    flag(t.doubtful, Reason::Doubtful);
+    return review;
+}
+
 struct Score {
     Pair points{}, games{};
     Player server = Player::A;
     Player nearEnd = Player::A;
     std::uint32_t game = 1;
     bool expedite = false;
+    // The one-service rotation continues through advantage scores.
     bool deuce() const { return points.a >= 10 && points.b >= 10; }
+    bool levelAtDeuce() const { return deuce() && points.a == points.b; }
 };
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
@@ -173,17 +205,6 @@ private:
     Tick tick_ = 0, activeTicks_ = 0;
     Replay current_{}, last_{};
 
-    static Reason inspect(const Toss& t) {
-        if (!t.openStationaryPalm) return Reason::BadPalm;
-        if (t.riseMm < 160) return Reason::TossLow;
-        if (!t.nearVertical) return Reason::TossDirection;
-        if (!t.spinFree) return Reason::TossSpin;
-        if (!t.behindEnd || !t.aboveSurface) return Reason::TossPosition;
-        if (!t.visible) return Reason::Hidden;
-        if (!t.freeArmClear) return Reason::FreeArm;
-        if (!t.falling) return Reason::NotFalling;
-        return t.doubtful ? Reason::Doubtful : Reason::None;
-    }
     Decision finish(Tick tick, Reason reason, Player winner = Player::None) {
         Decision result{Call::Let, reason, winner};
         phase_ = Phase::Ready;
@@ -255,7 +276,7 @@ private:
             ++current_.strokes;
             current_.strokeToss = e.toss;
             current_.serviceStrike = current_.lastStrike = e.tick;
-            const auto reason = inspect(e.toss);
+            const auto reason = reviewToss(e.toss).primary;
             if (reason == Reason::Doubtful && !warnings_.get(e.player))
                 return finish(e.tick, reason);
             if (reason != Reason::None) return finish(e.tick, reason, other(e.player));
