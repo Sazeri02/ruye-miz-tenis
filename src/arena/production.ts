@@ -1,4 +1,4 @@
-import type { Joint } from './official'
+import type { Joint, SignalArm } from './official'
 import { Color, type InstancedMesh } from 'three'
 import type { Snapshot } from '../contracts'
 import type { Parts } from './batches'
@@ -47,7 +47,7 @@ function cameraPlatform(p: Parts) {
   p.span('alloy', steel, [0.124, deck + 1.026, -2.496], [0.37, deck + 0.984, -2.889], 0.024)
 }
 
-function official(p: Parts, head: Joint[]) {
+function official(p: Parts, head: Joint[], arms: SignalArm[]) {
   const skin = 0x996447,
     suit = 0x222e43
   p.box('lacquer', black, [0, 0.88, 0.19], [0.46, 0.079, 0.386])
@@ -78,17 +78,36 @@ function official(p: Parts, head: Joint[]) {
     p.span('fabric', 0x959fa7, [s * 0.052, 1.459, 0.274], [s * 0.029, 1.392, 0.342], 0.043, 0.018)
     p.span('fabric', 0x32415a, [s * 0.081, 1.438, 0.293], [s * 0.02, 1.264, 0.339], 0.036, 0.018)
     p.solid('leg', 'fabric', black, [s * 0.111, 0.455, 0.12], [1, 1, 1])
-    p.span('fabric', suit, [s * 0.177, 1.42, 0.202], [s * 0.229, 1.135, 0.266], 0.121, 0.139, 'limb')
-    p.span('fabric', suit, [s * 0.229, 1.135, 0.266], [s * 0.13, 1.108, 0.477], 0.096, 0.091, 'limb')
-    p.solid('oval', 'fabric', skin, [s * 0.12, 1.11, 0.5], [0.083, 0.066, 0.109])
+    const upper = p.span(
+      'fabric',
+      suit,
+      [s * 0.177, 1.42, 0.202],
+      [s * 0.229, 1.135, 0.266],
+      0.121,
+      0.139,
+      'limb',
+    )
+    const lower = p.span(
+      'fabric',
+      suit,
+      [s * 0.229, 1.135, 0.266],
+      [s * 0.13, 1.108, 0.477],
+      0.096,
+      0.091,
+      'limb',
+    )
+    const fingers = [p.solid('oval', 'fabric', skin, [s * 0.12, 1.11, 0.5], [0.083, 0.066, 0.109])]
     for (let finger = 0; finger < 4; finger++)
-      p.solid(
-        'oval',
-        'fabric',
-        skin,
-        [s * (0.093 + finger * 0.015), 1.092, 0.549 - 0.003 * finger],
-        [0.021, 0.022, 0.066],
+      fingers.push(
+        p.solid(
+          'oval',
+          'fabric',
+          skin,
+          [s * (0.093 + finger * 0.015), 1.092, 0.549 - 0.003 * finger],
+          [0.021, 0.022, 0.066],
+        ),
       )
+    arms.push({ upper, lower, fingers })
   }
   p.box('alloy', steel, [0, 0.449, 0.521], [0.463, 0.036, 0.214])
   p.box('alloy', steel, [0, 0.449, 0.342], [0.041, 0.032, 0.284])
@@ -133,20 +152,23 @@ function consoleTop(p: Parts) {
       [-pitch, 0, 0],
     )
   }
-  p.box('lacquer', black, [0.309, 1.095, 0.508], [0.082, 0.026, 0.108])
-  p.box('display', 0x689b8a, [0.309, 1.109, 0.472], [0.016, 0.003, 0.004])
-  p.solid('round', 'alloy', steel, [0.309, 1.12, 0.522], [0.026, 0.032, 0.026])
-  const bend: [number, number, number] = [0.274, 1.315, 0.476]
+  p.box('lacquer', black, [0.363, 1.095, 0.608], [0.082, 0.026, 0.108])
+  p.box('display', 0x689b8a, [0.363, 1.109, 0.572], [0.016, 0.003, 0.004])
+  p.solid('round', 'alloy', steel, [0.363, 1.12, 0.629], [0.026, 0.032, 0.026])
+  const bend: [number, number, number] = [0.335, 1.37, 0.621]
+  const sweep: [number, number, number] = [0.205, 1.413, 0.615]
   const tip: [number, number, number] = [0.165, 1.425, 0.385]
-  p.span('lacquer', black, [0.309, 1.128, 0.522], bend, 0.009, 0.009, 'wire')
-  p.span('lacquer', black, bend, tip, 0.009, 0.009, 'wire')
+  p.span('lacquer', black, [0.363, 1.128, 0.629], bend, 0.009, 0.009, 'wire')
+  p.span('lacquer', black, bend, sweep, 0.009, 0.009, 'wire')
+  p.span('lacquer', black, sweep, tip, 0.009, 0.009, 'wire')
+  p.solid('oval', 'lacquer', black, sweep, [0.013, 0.013, 0.013])
   p.solid('oval', 'lacquer', black, bend, [0.013, 0.013, 0.013])
   p.solid('oval', 'fabric', 0x141821, tip, [0.036, 0.075, 0.037], [-0.62, 0, 0.665], 'desk-mic')
 }
 
-function desk(p: Parts, head: Joint[]) {
+function desk(p: Parts, head: Joint[], arms: SignalArm[]) {
   consoleTop(p)
-  official(p, head)
+  official(p, head, arms)
   p.box('lacquer', black, [0, 1.06, 0.493], [0.921, 0.044, 0.355])
   p.box('lacquer', 0x192d42, [0, 0.519, 0.616], [0.898, 1.038, 0.072], undefined, 'umpire-desk')
   p.box('lacquer', cyan, [0, 0.148, 0.656], [0.893, 0.019, 0.013])
@@ -220,13 +242,14 @@ function towelBoxes(p: Parts) {
 }
 
 export function makeProduction(p: Parts) {
-  const head: Joint[] = []
+  const head: Joint[] = [],
+    arms: SignalArm[] = []
   boundaries(p, (_, side) => {
     if (side % 2 === 0) cameraPlatform(p)
-    else if (side === 1) desk(p, head)
+    else if (side === 1) desk(p, head, arms)
     else towelBoxes(p)
   })
-  return head
+  return { head, arms }
 }
 
 // Each bit is one physical segment, clockwise from the top, then the middle.

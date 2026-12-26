@@ -145,3 +145,9 @@ Inspected #desknear, #deskfar and the local broadside game. The median x of the 
 The desk remained a blank rectangle beneath the official. Fitted an angled console between the hands with a two-colour key panel, switch housing and a two-stage microphone. The tablet is decorative, with gameplay state on the separate front display. The first rear camera occluded the tablet, so moved the #console inspection camera over the official's shoulder. The host camera is untouched.
 
 Inspected #console, #desk and the combined game view. Tablet bounds fit within ±81 mm of the centre, and the capsule clears the court. Typecheck and 20 tests passed. Broadside moved to 43 calls and 65,616 visible triangles, full 248,934. All five #cuts matched. Next, add a point acknowledgement and consolidate the extra equipment batches.
+
+## Courtside 05 · Point signal
+
+The official stayed motionless on point calls. The match publisher identifies the winner in the point event. Added a timed shoulder and elbow signal with the corresponding hand, restoring the original pose before the next rally. A sampled right-wrist sweep came within about 9 mm of the original microphone stalk. Moved the base outward and routed the arm of the microphone ahead of the signal arc.
+
+Inspected #point0 and #point1 and the combined game. Sampled both arms at 241 ticks, testing 25 points per stem segment and the microphone capsule centre. The smallest tested centreline clearance exceeded 140 mm, and joint separation and length error stayed below 0.001 mm. This is a sampled test, not a full collision proof. Both signals returned exactly to rest. Typecheck and 21 tests passed. All five #cuts matched at 65,646 visible of 248,964 triangles for graphite broadside. Next, consolidate equipment batches and synchronize the tablet with the front indicators.

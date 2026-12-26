@@ -73,6 +73,22 @@ switch (location.hash) {
     )
     break
   }
+  case '#point0':
+  case '#point1': {
+    const side = location.hash === '#point0' ? 0 : 1
+    camera.position.set(-1.55, 1.26, 0)
+    camera.lookAt(-3.7, 1.18, 0)
+    const state = {
+      tick: 240,
+      phase: 'point',
+      score: [6, 4],
+      games: [1, 0],
+      server: 0,
+    } as import('../../src/contracts').Snapshot
+    arena.event?.({ tick: 120, side, kind: 'point' } as import('../../src/contracts').StudioEvent, state)
+    arena.frame?.(state, 1 / 60, 0)
+    break
+  }
   case '#console':
     camera.position.set(-3.816, 1.94, 0.08)
     camera.lookAt(-3.69, 1.126, 0.01)

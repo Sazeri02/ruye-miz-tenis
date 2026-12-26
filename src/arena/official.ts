@@ -1,5 +1,5 @@
-import { type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
-import { HZ, type Snapshot } from '../contracts'
+import { Quaternion, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
+import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 import { COURT } from './court'
 
 // Record the official's indices as the production equipment is modelled.
@@ -39,5 +39,89 @@ export function bindHead(root: Group, pieces: Joint[]) {
     for (const { mesh, rest, index } of joints)
       mesh.setMatrixAt(index, pose.multiplyMatrices(turn, rest))
     for (const attribute of buffers) attribute.needsUpdate = true
+  }
+}
+
+export interface SignalArm {
+  upper: number
+  lower: number
+  fingers: number[]
+}
+
+export function bindSignal(root: Group, arms: SignalArm[]) {
+  const limbs = root.getObjectByName('fabric-limb') as InstancedMesh
+  const hands = root.getObjectByName('fabric-oval') as InstancedMesh
+  const rest = (mesh: InstancedMesh, index: number) => {
+    const matrix = new Matrix4()
+    mesh.getMatrixAt(index, matrix)
+    return matrix
+  }
+  const bind = arms.map(({ upper, lower, fingers }, side) => {
+    const a = rest(limbs, upper),
+      b = rest(limbs, lower)
+    const shoulder = new Vector3(0, -0.5, 0).applyMatrix4(a)
+    const elbow = new Vector3(0, 0.5, 0).applyMatrix4(a)
+    const forearm = new Vector3(0, 0.5, 0).applyMatrix4(b).sub(elbow).normalize()
+    const finish = new Vector3(0.055, 0.219, side === 0 ? 0.058 : -0.058).normalize()
+    return {
+      a,
+      b,
+      upper,
+      lower,
+      shoulder,
+      elbow,
+      forearm,
+      finish,
+      digits: fingers.map((index) => ({ index, matrix: rest(hands, index) })),
+    }
+  })
+  const turn = new Matrix4(),
+    pose = new Matrix4(),
+    pivot = new Vector3(),
+    end = new Vector3()
+  const target = new Vector3(),
+    rotation = new Quaternion()
+  let start = -Infinity,
+    winner = -1,
+    previous = -1,
+    weight = 0
+  const ease = (v: number) => {
+    const t = Math.min(1, Math.max(0, v))
+    return t * t * (3 - 2 * t)
+  }
+  function move(side: number, w: number) {
+    const arm = bind[side]!
+    turn.makeRotationX((side === 0 ? -1 : 1) * w * 0.96)
+    pivot.copy(arm.shoulder).applyMatrix4(turn)
+    turn.setPosition(pivot.subVectors(arm.shoulder, pivot))
+    limbs.setMatrixAt(arm.upper, w ? pose.multiplyMatrices(turn, arm.a) : arm.a)
+    end.copy(arm.elbow).applyMatrix4(turn)
+    // Move the elbow clear of the tabletop before raising the wrist.
+    target.lerpVectors(arm.forearm, arm.finish, w * w).normalize()
+    turn.makeRotationFromQuaternion(rotation.setFromUnitVectors(arm.forearm, target))
+    pivot.copy(arm.elbow).applyMatrix4(turn)
+    turn.setPosition(pivot.subVectors(end, pivot))
+    limbs.setMatrixAt(arm.lower, w ? pose.multiplyMatrices(turn, arm.b) : arm.b)
+    for (const { index, matrix } of arm.digits)
+      hands.setMatrixAt(index, w ? pose.multiplyMatrices(turn, matrix) : matrix)
+    limbs.instanceMatrix.needsUpdate = hands.instanceMatrix.needsUpdate = true
+  }
+  return {
+    event(e: StudioEvent) {
+      if (e.kind === 'point' && (e.side === 0 || e.side === 1)) {
+        start = e.tick
+        winner = e.side
+      } else if (e.kind === 'let' || e.kind === 'serve') start = -Infinity
+    },
+    frame({ tick, phase }: Snapshot) {
+      if (!Number.isFinite(tick)) return
+      if (tick < start || phase === 'rally' || phase === 'ready') start = -Infinity
+      const t = (tick - start) / HZ
+      const next = t < 1 ? ease((t - 0.055) / 0.29) * (1 - ease((t - 0.68) / 0.29)) : 0
+      if (previous !== winner && weight > 0) move(previous, 0)
+      if (next !== weight || (next > 0 && winner !== previous)) move(winner, next)
+      previous = winner
+      weight = next
+    },
   }
 }

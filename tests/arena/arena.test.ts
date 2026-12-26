@@ -1,5 +1,5 @@
 import { broadside } from './broadcast'
-import { PerspectiveCamera, LOD } from 'three'
+import { PerspectiveCamera, LOD, Line3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Color, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { type MeshStandardMaterial, type DataTexture } from 'three'
@@ -181,6 +181,63 @@ describe('tournament venue', () => {
     expect(mic.max.x).toBeLessThan(-3.5)
     expect(mic.max.y).toBeLessThan(1.5)
     expect(mic.min.y).toBeGreaterThan(1.36)
+    arena.dispose!()
+  })
+  it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {
+    const { arena, batch, bounds } = mount(640)
+    const limbs = batch('fabric-limb')
+    const capsule = bounds('desk-mic').getCenter(new Vector3())
+    const stalk = batch('lacquer-wire')
+    const samples = [capsule]
+    expect(stalk.count).toBe(3)
+    for (let i = 0; i < 3; i++) {
+      const m = new Matrix4()
+      stalk.getMatrixAt(i, m)
+      for (let j = 0; j <= 24; j++) samples.push(new Vector3(0, j / 24 - 0.5, 0).applyMatrix4(m))
+    }
+    const closest = new Vector3()
+    const rest = limbs.instanceMatrix.array.slice()
+    const state = { tick: 0, score: [4, 3], phase: 'point' } as Snapshot
+    function point(index: number, y: number) {
+      const m = new Matrix4()
+      limbs.getMatrixAt(index, m)
+      return new Vector3(0, y, 0).applyMatrix4(m)
+    }
+    for (const side of [0, 1] as const) {
+      const upper = 1 + side * 2,
+        lower = upper + 1
+      const shoulder = point(upper, -0.5)
+      const initialLength = point(lower, 0.5).distanceTo(point(lower, -0.5))
+      arena.event!({ tick: 0, kind: 'point', side } as StudioEvent, state)
+      let clearance = Infinity,
+        maxError = 0
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        const elbow = point(upper, 0.5),
+          wrist = point(lower, 0.5)
+        const near = (a: Vector3, b: Vector3) => {
+          const segment = new Line3(a, b)
+          let gap = Infinity
+          for (const sample of samples)
+            gap = Math.min(gap, segment.closestPointToPoint(sample, true, closest).distanceTo(sample))
+          return gap
+        }
+        clearance = Math.min(clearance, near(shoulder, elbow), near(elbow, wrist))
+        maxError = Math.max(
+          maxError,
+          shoulder.distanceTo(point(upper, -0.5)),
+          elbow.distanceTo(point(lower, -0.5)),
+          Math.abs(initialLength - elbow.distanceTo(wrist)),
+        )
+        if (tick === 120) {
+          expect(wrist.y).toBeGreaterThan(1.5)
+          expect((side === 0 ? 1 : -1) * wrist.z).toBeGreaterThan(0.4)
+        }
+      }
+      expect(maxError).toBeLessThan(1e-6)
+      expect(clearance).toBeGreaterThan(0.14)
+      expect(limbs.instanceMatrix.array).toEqual(rest)
+    }
     arena.dispose!()
   })
   it('aligns all seven inlays with the authoritative collision plane', () => {
