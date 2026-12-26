@@ -219,3 +219,7 @@ Re-presenting tick 3000 twelve times incremented the matrix version twelve times
 ## Cycle 6 · Real reaction camera
 
 In the native game the first point cut to the winner at tick 608 and resumed the court by tick 920. Reproduced the camera with a fully exerted athlete under high-quality lighting. At 720p on clearcoated skin, the bead pass issued one draw without changing a pixel. Wait until a typical 1.4 mm droplet reaches one pixel and broaden the smallest highlights. The 540p and 720p views now need zero extra draws. The inspected 1080p view changed three green samples by more than one level, peak ten and no dimming. No radii were enlarged. Twenty tests and TypeScript passed. Next measure the remaining hidden setup cost for coated skin at 540p.
+
+## Cycle 7 · Coated skin preparation
+
+Even with zero extra draws, both smaller reaction shots still allocated a bead mesh. Move coat detection ahead of binding, including in-place finish changes. A 12-run probe under high-quality lighting now reports no attachment at 540p or 720p. The previous first-update medians of 4.2 and 0.9 ms fell below timer resolution. All four captures matched byte for byte. Twenty tests and TypeScript passed. Repeated resets still rescan the high-resolution rig at 900p and 1080p, with measured medians of 3.6 and 3.8 ms in this run. Next determine whether stable head-local coordinates can be reused safely.

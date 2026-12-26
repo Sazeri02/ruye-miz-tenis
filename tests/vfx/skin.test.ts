@@ -157,6 +157,19 @@ it('attaches sweat detail to weighted skin after exertion and releases it safely
   camera.position.z = 0.5;
   render(1105);
   expect((glints.material as MeshPhysicalMaterial).roughness).toBe(0.26);
+  // Changing material quality in place must not leave a duplicate film
+  // or allocate a second layer for a subpixel clearcoated face.
+  camera.position.z = 600 * camera.projectionMatrix.elements[5] / (2 * 530);
+  coated.clearcoat = 0;
+  render(1106);
+  expect(head.getObjectByName('vfx.skinFilm')?.visible).toBe(true);
+  coated.clearcoat = 0.09;
+  render(1107);
+  expect(head.children).toHaveLength(0);
+  camera.position.z = 0.5;
+  render(1108);
+  expect(head.getObjectByName('vfx.skinFilm')).toBeUndefined();
+  expect(head.getObjectByName('vfx.skinSweat')?.visible).toBe(true);
   // Cooling frees the overlay. Residual effort still counts on the next
   // strike, which by itself would not cross the activation threshold.
   render(33600);

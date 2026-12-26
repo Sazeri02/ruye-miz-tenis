@@ -7,11 +7,16 @@ import type { EffectsFrame } from './layer';
 
 const moistureOnset = 0.16;
 const coolingSeconds = 90;
+const resolvedCoat = 730;
+
+function hasClearcoat(skin: SkinnedMesh) {
+  return skin.material instanceof MeshPhysicalMaterial && skin.material.clearcoat > 0;
+}
 
 // In the character rig's head bind space, select only forward-facing forehead
 // triangles. Use surface points on actual triangles so the drops cannot hover
 // above a faceted model. Unknown rigs and missing skin resolve to no effect.
-function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
+function sampleSkin(skin: SkinnedMesh, side: number, joint: number, hasCoat: boolean) {
   const index = skin.geometry.index;
   const position = skin.geometry.getAttribute('position');
   const weights = skin.geometry.getAttribute('skinWeight');
@@ -91,8 +96,6 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
   const head = skin.skeleton.bones[joint];
   // The high-tier skin already handles the moisture film in its clearcoat.
   // Leave the broad response to that material and add discrete beads only.
-  const hasCoat = !Array.isArray(skin.material) &&
-    skin.material instanceof MeshPhysicalMaterial && skin.material.clearcoat > 0;
   const film = hasCoat ? undefined : skinFilm(skin, bind, masks);
   head.add(beads);
   if (film) head.add(film);
@@ -114,12 +117,12 @@ function sampleSkin(skin: SkinnedMesh, side: number, joint: number) {
     // With clearcoat the material already provides a broad reflection.
     // Resolve the separate beads only once a typical diameter (~1.4 mm)
     // spans a pixel. Broaden highlights until the glints are well sampled.
-    const start = hasCoat ? 730 : 650;
+    const start = hasCoat ? resolvedCoat : 650;
     if (pixelsPerMetre <= start) return;
     // Fade before culling to prevent a simultaneous sparkle across the brow
     // during the broadcast camera's post-point dolly.
     const t = Math.min(1, (pixelsPerMetre - start) / (hasCoat ? 320 : 550));
-    if (hasCoat) beads.material.roughness = 0.26 + 0.12 * (1 - MathUtils.smoothstep(pixelsPerMetre, 730, 1100));
+    if (hasCoat) beads.material.roughness = 0.26 + 0.12 * (1 - MathUtils.smoothstep(pixelsPerMetre, resolvedCoat, 1100));
     beads.material.opacity = (hasCoat ? 0.66 : 0.32) * onset * t * t * (3 - 2 * t);
     // Grow only the newest drop. Restore the last one before advancing so
     // that a seek, frame skip or cooling interval produces the same sizes.
@@ -161,6 +164,7 @@ export function athleteDetail(scene: Scene, side: number) {
   const joint = skin?.skeleton?.bones.findIndex(b => b.name === 'head') ?? -1;
   const head = skin?.skeleton?.bones[joint];
   let geometry: SkinnedMesh['geometry'] | undefined;
+  let coated = false;
   let binding: ReturnType<typeof sampleSkin>;
   let time = -Infinity, expires = -Infinity, load = 0, pending = 0;
   // Accumulate effort immediately, then reveal it gradually on the surface.
@@ -190,7 +194,8 @@ export function athleteDetail(scene: Scene, side: number) {
       // Even the maximum effort of one stroke is below the visible
       // threshold. Wait for a qualifying rally before scanning either rig.
       if (!skin?.isSkinnedMesh || !head || frame.lowPower || frame.reducedMotion || frame.time >= expires) return unbind();
-      if (geometry !== skin.geometry) unbind();
+      const hasCoat = hasClearcoat(skin);
+      if (geometry && (geometry !== skin.geometry || coated !== hasCoat)) unbind();
       const { camera, height } = frame;
       if (!camera || !height || !skin.visible) return binding?.hide();
       head.getWorldPosition(centre);
@@ -204,13 +209,16 @@ export function athleteDetail(scene: Scene, side: number) {
       const pixelsPerMetre = height * camera.projectionMatrix.elements[5] * 0.5 / -centre.z;
       // Prepare a little before the 360 px/m film fade on a dolly. In the
       // master shot the skin can stay unbound for the entire rally.
-      if (pixelsPerMetre < 280) return binding?.hide();
+      // Clearcoated skin needs no film, so defer the scan until individual
+      // droplets could actually contribute to this frame.
+      if (pixelsPerMetre <= (hasCoat ? resolvedCoat : 280)) return binding?.hide();
       bounds.center.setFromMatrixPosition(head.matrixWorld);
       frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       if (!frustum.intersectsSphere(bounds)) return binding?.hide();
       if (geometry !== skin.geometry) {
         geometry = skin.geometry;
-        binding = sampleSkin(skin, side, joint);
+        coated = hasCoat;
+        binding = sampleSkin(skin, side, joint, coated);
       }
       binding?.update(pixelsPerMetre, level(frame.time));
     },
