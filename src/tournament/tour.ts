@@ -4,6 +4,9 @@ import { validateEvent } from './draw'
 
 /** Original three-stop calendar. Each edition opens one week after the previous one. */
 export function calendar(startsAt: number, fixedBestOf?: EventSpec['bestOf']): readonly EventSpec[] {
+  // Validate before adding the weekly offset. Otherwise JSON null/boolean
+  // values become timestamps but retain a different string in the match ID.
+  if (!Number.isSafeInteger(startsAt)) throw new RangeError('Invalid start time')
   return circuit.map((stop, index) => validateEvent({
     ...stop, bestOf: fixedBestOf === undefined ? stop.bestOf : fixedBestOf,
     startsAt: startsAt + index * 7 * 86_400_000,

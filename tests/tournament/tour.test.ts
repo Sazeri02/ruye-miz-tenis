@@ -238,3 +238,12 @@ test('a competing write during readback invalidates the writer even if old bytes
   expect(slot.write(first)).toBe('saved')
   expect(raw).toBe(first.save())
 })
+
+test.each([null, true, false])('refuse a coerced circuit timestamp %j before computing fixture IDs', startsAt => {
+  const original = new Tour('p1', field(8), spec.startsAt, 5)
+  const raw = JSON.stringify({ ...JSON.parse(original.save()), startsAt })
+  const slot = tourSlot({ getItem: () => raw, setItem() { throw Error('Do not overwrite') } })
+  expect(slot.read().status).toBe('invalid')
+  expect(slot.write(original)).toBe('conflict')
+  expect(() => Tour.load(raw)).toThrow('start time')
+})

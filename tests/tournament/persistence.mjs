@@ -30,6 +30,7 @@ try {
       return read.call(this, name)
     }
     window.attempts = 0
+    window.seedStorage = write.bind(localStorage)
     Storage.prototype.setItem = function (name, value) {
       if (name === key && ++window.attempts === 1) {
         if (competing) {
@@ -91,6 +92,21 @@ try {
   await page.locator('.tt-name', { hasText: 'Dara Veil' }).waitFor()
   assert.equal(await saved(), checkpoint)
   assert.equal(await page.evaluate(() => window.attempts), 0)
+  if (process.argv.includes('--invalid-time')) {
+    // This can happen when an invalid JS date serializes as null. Do not
+    // normalize it to 1970 or use an event ID that changes on the next save.
+    const invalid = JSON.stringify({ ...JSON.parse(checkpoint), startsAt: null })
+    await page.evaluate(([key, invalid]) => window.seedStorage(key, invalid), [key, invalid])
+    await page.reload()
+    await menu()
+    await page.getByRole('dialog', { name: /Opal Quay Open|Circuit unavailable/ }).waitFor()
+    assert.equal(await button('Resume circuit').count(), 0)
+    assert.match(await page.getByRole('alert').innerText(), /cannot be opened/)
+    assert.equal(await saved(), invalid)
+    assert.equal(await page.evaluate(() => window.attempts), 0)
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'invalid-time.png' })
+    console.log('Invalid date preserved without launch')
+  }
   assert.deepEqual(errors, [])
   console.log(competing ? 'Competing edition' : committed ? 'Post-write error' : unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'verified save and reload passed')
 } finally {
