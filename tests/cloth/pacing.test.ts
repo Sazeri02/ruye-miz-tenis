@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { createAthlete, readyPose } from '../../src/characters'
 import { bindGarment, type Quality } from '../../src/cloth'
+import { projectionData } from '../../src/cloth/projection'
 
 function sample(stride: number, quality: Quality) {
   const actor = createAthlete(0, 'compact')
@@ -29,4 +30,20 @@ it.each(['full','distant'] as const)('follows a plant at the 16-tick app limit w
   }
   const rms = Math.sqrt(3*sum/(slow.length * slow[0].length))
   expect(rms).toBeLessThan(0.0016)
+})
+
+it('preserves free endpoints, gains and projection order on small and wide cuts', () => {
+  for (const n of [65535, 65541]) {
+    const last = n - 3
+    const input = new Float32Array([
+      0, 3, 1, 0, 0,
+      6, last, 0.5, 0, 0.75,
+      0, 12, 1, 0, 0,
+      last, 9, 0.25, 0.25, 0.5,
+    ])
+    const { endpoints, properties } = projectionData(input, n)
+    expect(endpoints.BYTES_PER_ELEMENT).toBe(n === 65535 ? 2 : 4)
+    expect(Array.from(endpoints)).toEqual([6,last,last,9])
+    expect(Array.from(properties)).toEqual([0.5,0,0.75,0.25,0.25,0.5])
+  }
 })

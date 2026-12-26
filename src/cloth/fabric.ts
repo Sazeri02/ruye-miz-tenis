@@ -4,6 +4,7 @@ import { fitLimbs, type SectionCache } from './thigh'
 import { trimConstraint } from './trim'
 import { fitHem } from './waist'
 import { sleeves, type Arms } from './sleeve'
+import { projectionData } from './projection'
 import { posedNormals } from './posed'
 
 export type Garment = 'jersey' | 'sleeve' | 'shorts'
@@ -198,15 +199,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
   const constrainTrim = trimConstraint(cut, edges, boundary, fit, normals, clearance, weight, spec.travel)
-  // Trim discovery needs the whole cut. Afterwards only constraints
-  // with at least one free endpoint can have an effect. Compact in
-  // place and keep the original order of every active projection.
-  let end = 0
-  for (let e = 0; e < edges.length; e += 5) {
-    if (edges[e+3] + edges[e+4] === 0) continue
-    if (end !== e) edges.copyWithin(end,e,e+5)
-    end += 5
-  }
+  const { endpoints, properties } = projectionData(edges, rest.length)
   const triangles = graph.index!.array
   const correct = posedNormals(wearer, panel, triangles, particle, scale)
   const n = new Float32Array(x.length)
@@ -300,13 +293,13 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       }
     }
     for (let pass = 0; pass < passes; pass++) {
-      for (let e = 0; e < end; e += 5) {
-        const a = edges[e], b = edges[e+1]
-        const wa = edges[e+3], wb = edges[e+4]
+      for (let e = 0, k = 0; e < endpoints.length; e += 2, k += 3) {
+        const a = endpoints[e], b = endpoints[e+1]
+        const wa = properties[k+1], wb = properties[k+2]
         const dx = x[b] - x[a], dy = x[b+1] - x[a+1], dz = x[b+2] - x[a+2]
         const length = Math.sqrt(dx*dx + dy*dy + dz*dz)
         if (length < 1e-8) continue
-        const strain = 1 - edges[e+2] / length
+        const strain = 1 - properties[k] / length
         x[a] = x[a] + dx*wa*strain
         x[a+1] = x[a+1] + dy*wa*strain
         x[a+2] = x[a+2] + dz*wa*strain

@@ -593,6 +593,19 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     to cycle 49, including the raised shoulder. Build and 57 tests
     passed. Next, check the cost of converting floating edge offsets.
 
+51. The projection loop retained storage for the entire cut and
+    represented particle offsets as floats. A trial integer view
+    had mixed CPU results. Instead, store only active endpoints and
+    their three float properties after fitting. Projection buffers
+    for one jersey and shorts now use 63,360 vs 117,600 bytes match
+    and 42,240 vs 78,400 compact. The full cut is still allocated
+    temporarily during fitting. The wide-cut test verifies indices
+    above 65,535, ordering and gains. Across 360 paired runs the
+    median was unchanged at 1.9 ms match and fell 2.0 to 1.8 ms
+    compact. Positions agreed exactly. The three WebGL comparisons
+    were pixel-identical with intact sleeve trim. Build and 58 tests
+    passed. Next, reduce the per-step visits to pinned particles.
+
 ### Compatibility with the deltoid and connected head
 
 59. The new support joints in the integrated rig put part of the
