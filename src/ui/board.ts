@@ -83,6 +83,8 @@ export function createBoard(names: Pair<string>, shortNames: Pair<string> = name
   let cue = ''
   function prompt(value: string) {
     if (cue === value) return
+    if (value === 'Serve again') label(live, 'Serve again. The last input arrived late.')
+    else if (cue === 'Serve again' && previous) label(live, spokenScore(previous, names))
     cue = value
     label(serve, value)
   }

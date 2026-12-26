@@ -22,15 +22,9 @@ function button(text: string, action: () => void, className = '') {
 
 export function createMenu(
   hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
-  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed,
+  shortNames: Pair<string>, season?: Circuit, eventTitle?: () => string | undefined, career?: CareerFeed, tap = false,
 ) {
   const prefs = preferences(hud)
-  // Read the same startup options as the input module, including direct links.
-  const controls = import.meta.glob<{
-    controlOptions(search: string): { tuning?: { trigger?: string } }
-  }>('../controls/index.ts', { eager: true })['../controls/index.ts']
-  const tap = controls?.controlOptions?.(hud.ownerDocument.defaultView?.location.search ?? '')
-    .tuning?.trigger === 'press'
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
   mount.setAttribute('aria-haspopup', 'dialog')
@@ -600,7 +594,6 @@ export function createMenu(
   dialog.onpointerdown = () => dialog.classList.remove('tt-pad')
   window.addEventListener('keydown', key)
   return {
-    tap,
     get controller() { return controller },
     update(score: Score, firstServe = false) {
       for (let i = 0; i < 2; ++i) {
