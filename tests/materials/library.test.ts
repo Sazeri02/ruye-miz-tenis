@@ -106,7 +106,7 @@ it('applies local shader edits without modifying other surfaces or global shader
   const lib = createMaterialLibrary({ quality: 'high' });
   function shaderFor(surface: 'skin' | 'sweat' | 'table') {
     const material = lib.get(surface);
-    const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+    const shader = { fragmentShader: ShaderLib.physical.fragmentShader, uniforms: {} };
     material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0], {} as StudioContext['renderer']);
     return shader.fragmentShader;
   }
@@ -237,7 +237,7 @@ it('tints cloth sheen after texture and vertex paint are applied', async () => {
   const { ShaderLib } = await import('three');
   const lib = createMaterialLibrary({ quality: 'high' });
   const shirt = lib.instantiate('textile', { vertexColors: true });
-  const shader = { fragmentShader: ShaderLib.physical.fragmentShader };
+  const shader = { fragmentShader: ShaderLib.physical.fragmentShader, uniforms: {} };
   shirt.onBeforeCompile(shader as Parameters<typeof shirt.onBeforeCompile>[0], {} as StudioContext['renderer']);
   const source = shader.fragmentShader;
   expect(source.indexOf('vec3 fiberTint')).toBeGreaterThan(source.indexOf('#include <color_fragment>'));
@@ -347,6 +347,7 @@ it('projects relief in bind space only on UV-free high skin', async () => {
   expect(skin.bumpMap).toBe(lib.get('skin').bumpMap);
   expect(skin.customProgramCacheKey()).not.toBe(lib.get('skin').customProgramCacheKey());
   const shader = {
+    uniforms: {},
     fragmentShader: ShaderLib.physical.fragmentShader,
     vertexShader: ShaderLib.physical.vertexShader,
   };

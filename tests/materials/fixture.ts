@@ -112,6 +112,7 @@ if (params.get('view') === 'skin') {
     skin.add(drop);
   }
 }
+if (params.has('moisture')) module.setMoisture(Number(params.get('moisture')));
 renderer.render(scene, camera);
 document.querySelector('output')!.textContent =
   module.quality + ' · ' + renderer.info.render.calls + ' draws · ' + renderer.info.memory.textures + ' textures';

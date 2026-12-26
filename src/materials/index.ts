@@ -1,5 +1,6 @@
+import { createMoistureResponse } from './moisture';
 import { applyBeadOptics, applySkinDiffusion, applyFiberSheen, applyProjectedSkin } from './optics';
-import type { StudioContext, StudioModule } from '../contracts';
+import type { Snapshot, StudioContext, StudioModule } from '../contracts';
 import { Color, MeshPhysicalMaterial, MeshStandardMaterial, type ColorRepresentation, type DataTexture, type Scene } from 'three';
 import { bakeSurface, type Surface } from './procedural';
 
@@ -44,10 +45,10 @@ const recipes: Record<Surface, Recipe> = {
 
 export const surfaces = Object.freeze(Object.keys(recipes) as Surface[]);
 
-function configurePhysical(kind: Surface, material: MeshPhysicalMaterial) {
+function configurePhysical(kind: Surface, material: MeshPhysicalMaterial, moisture: { value: number }) {
   switch (kind) {
     case 'skin':
-      applySkinDiffusion(material);
+      applySkinDiffusion(material, moisture);
       material.ior = 1.4;
       material.clearcoat = 0.09;
       material.clearcoatRoughness = 0.31;
@@ -82,6 +83,14 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
   const jobs = new Map<Surface, Bake>();
   const textures = new Map<Surface, { map: DataTexture; relief: DataTexture | null }>();
   let disposed = false;
+  const moisture = { value: 0 };
+
+  /** Configure the shared high-tier film without recompiling any shaders. */
+  function setMoisture(amount: number) {
+    if (disposed) throw new Error('Material library disposed');
+    if (!Number.isFinite(amount)) throw new RangeError('Moisture must be finite');
+    moisture.value = Math.max(0, Math.min(1, amount));
+  }
 
   function textured(kind: Surface) {
     return kind !== 'sweat' && (quality !== 'low' || kind === 'eye');
@@ -134,7 +143,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     material.vertexColors = vertexColors;
     material.color.copy(color);
     material.roughness = recipe.roughness;
-    if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material);
+    if (material instanceof MeshPhysicalMaterial) configurePhysical(kind, material, moisture);
 
     if (kind === 'sweat') {
       // Use small, separate droplet meshes. Avoid a full-scene refraction pass.
@@ -193,7 +202,7 @@ export function createMaterialLibrary({ quality = 'medium', seed = 13 }: Materia
     jobs.clear();
   }
 
-  return { get, instantiate, prepare, dispose, quality };
+  return { get, instantiate, prepare, dispose, setMoisture, quality };
 }
 
 export type MaterialLibrary = ReturnType<typeof createMaterialLibrary>;
@@ -215,8 +224,13 @@ export function createModule(ctx: StudioContext, options: MaterialOptions = {}):
   const touch = ctx.canvas?.ownerDocument?.defaultView?.matchMedia?.('(pointer: coarse)').matches;
   const initialTier = maxSize <= 2048 ? 'low' : touch || maxSize < 4096 ? 'medium' : 'high';
   const library = createMaterialLibrary({ ...options, quality: options.quality ?? initialTier });
+  const activity = createMoistureResponse();
   const module = {
     ...library,
+    event: activity.contact,
+    frame(state: Snapshot) {
+      if (library.quality === 'high') library.setMoisture(activity.sample(state.tick));
+    },
     dispose() {
       if (byScene.get(ctx.scene) === module) byScene.delete(ctx.scene);
       library.dispose();

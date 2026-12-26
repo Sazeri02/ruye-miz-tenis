@@ -100,3 +100,9 @@ Twenty-six material tests, release and eight WebGL checks passed. A disposable 0
 ## Athlete shading 2 · motion stability
 
 A one-pixel lateral translation of a planar skin sample changed the green component of the same surface point by up to 17 levels under side light. Replaced screen-quad height differences with wrapped slopes stored in the high skin texture's BA channels. The same three texture fetches now return the slope field. This costs 32,768 additional high-tier bytes (2,031,616 total). Both key lights produced at most one level of change. Mean absolute differences were below 0.003 while adjacent-pixel texture contrast remained above 0.99. The ten browser checks now include both translation cases. Twenty-seven tests and the build passed. Checked actual f4901b0 portrait renders under both keys. Next, inspect skin shading at distance in the newly integrated app.
+
+## Athlete shading 3 · rally-dependent skin
+
+The previous skin response was static through long exchanges. The high tier now adjusts the existing clearcoat via a shared shader uniform, driven by paddle-event count and elapsed simulation ticks. Both players share the response. A backward seek clears it. This is an art-directed visual effect and does not affect gameplay or simulate stamina. For independent previews use `library.setMoisture(0.6)` or `?view=portrait&moisture=0.6`. In the studio host the next frame restores the event-driven value.
+
+On cf14115, 159 tests passed and one was skipped. Build, ten material browser checks and entry at ticks 176/420 passed with pause and restart. That main revision lacks the athlete module. A separate portrait check with characters f4901b0 showed the cheek region's peak green increasing from 209 to 253 under a side key at full film. At that stress setting, 315 of 6,174 cheek pixels exceeded 220. The broad streak looked excessively glossy. Break it up and reduce the peak next.

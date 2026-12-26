@@ -2,7 +2,7 @@ import { ShaderChunk, type MeshStandardMaterial } from 'three';
 
 // The customizations are local to the material. Never mutate Three's shared shader chunks.
 // Keeping the standard GGX path preserves light attenuation, shadow maps and IBL.
-export function applySkinDiffusion(material: MeshStandardMaterial) {
+export function applySkinDiffusion(material: MeshStandardMaterial, moisture: { value: number }) {
   const lambert = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
   const chunk = ShaderChunk.lights_physical_pars_fragment;
   if (!chunk.includes(lambert)) return;
@@ -16,9 +16,18 @@ export function applySkinDiffusion(material: MeshStandardMaterial) {
     vec3 scatteredLight = directLight.color * mix(vec3(dotNL), diffuseWrap, 0.53);
     reflectedLight.directDiffuse += scatteredLight * BRDF_Lambert(material.diffuseColor);
   `);
-  material.customProgramCacheKey = () => 'studio.skin.diffusion.v1';
+  material.customProgramCacheKey = () => 'studio.skin.diffusion.v2';
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', modified);
+    shader.uniforms.studioMoisture = moisture;
+    shader.fragmentShader = 'uniform float studioMoisture;\n' + shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', modified)
+      .replace('#include <lights_physical_fragment>', /* glsl */ `
+        #include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+          material.clearcoat = mix(material.clearcoat, 0.50, studioMoisture);
+          material.clearcoatRoughness = mix(material.clearcoatRoughness, 0.17, studioMoisture);
+        #endif
+      `);
   };
 }
 
@@ -65,7 +74,7 @@ export function applyProjectedSkin(material: MeshStandardMaterial) {
     varying vec3 skinBindPosition;
     varying vec3 skinPlaneWeight;
   `;
-  material.customProgramCacheKey = () => 'studio.skin.projected.v2';
+  material.customProgramCacheKey = () => 'studio.skin.projected.v3';
   material.onBeforeCompile = (shader, renderer) => {
     diffuse.call(material, shader, renderer);
     if (!material.bumpMap) return;
