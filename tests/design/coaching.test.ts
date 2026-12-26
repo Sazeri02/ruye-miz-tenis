@@ -63,3 +63,33 @@ test.each(['practice', 'between-points'] as const)('%s defers the final review u
   emit('serve', 1, -1)
   expect(api.coaching()).toBeNull()
 })
+
+test('a point lost on pre-bounce contact gives a timing cue without changing the target', () => {
+  const { api, emit, frame } = coach('between-points')
+  const before = api.read().practice!.target
+  frame('rally')
+  emit('paddle', 1, -1.5)
+  const hit = { tick: 95, kind: 'paddle', side: 0, position: { x: 0, y: 0.89, z: 1.32 }, speed: 4 } as const
+  api.event(hit)
+  expect(api.coaching()).toBeNull()
+  api.event({ ...hit, kind: 'point', side: 1 })
+  expect(api.coaching()?.text).toMatch(/bounce/)
+  expect(api.read().practice).toMatchObject({ earlyContacts: 1, target: before, results: [] })
+  api.event({ ...hit, kind: 'serve', tick: 300 })
+  expect(api.coaching()).toBeNull()
+  expect(api.read().practice?.earlyCue).toBeNull()
+})
+
+test.each([
+  ['win', 0, 95, 1.3],
+  ['delayed loss', 1, 96, 1.3],
+  ['past the end', 1, 95, 1.5],
+  ['far side', 1, 95, -0.4],
+] as const)('avoid attributing an ambiguous %s to timing', (_, side, tick, z) => {
+  const { api, emit } = coach('practice')
+  emit('paddle', 1, -1.5)
+  const hit = { tick: 95, kind: 'paddle', side: 0, position: { x: 0, y: 0.89, z }, speed: 4 } as const
+  api.event(hit)
+  api.event({ ...hit, kind: 'point', side, tick })
+  expect(api.read().practice).toMatchObject({ earlyContacts: 0, earlyCue: null, results: [] })
+})

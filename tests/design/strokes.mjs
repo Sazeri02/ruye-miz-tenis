@@ -44,12 +44,12 @@ try {
         first ??= tracker.observe(event, state)
         if (event.kind === 'paddle' && event.side === 1 && cpu === Infinity) cpu = tick
       }
-      if (state.phase === 'point') break
+      if (first || state.phase === 'point') break
     }
-    const { results, lastOpportunity } = observer.read().practice
+    const { results, lastOpportunity, earlyContacts } = observer.read().practice
     const landing = first?.kind === 'landed' ? first : null
     assert.equal(Boolean(landing), results[0] === 'outside' || results[0] === 'target')
-    return { landing, serveX: serve.aimX, outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
+    return { landing, earlyContacts, serveX: serve.aimX, outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
   }
 
   const rows = []
@@ -131,14 +131,17 @@ try {
     const openings = []
     for (const serveAim of ['aimLeft', null, 'aimRight']) {
       for (const serveHold of [0, 120, 240, 360]) {
-        const row = { serveX: 0, serveHold, attempts: 0, pending: 0, landed: 0, left: 0, right: 0 }
+        const row = { serveX: 0, serveHold, attempts: 0, early: 0, pending: 0, landed: 0, left: 0, right: 0 }
         for (const shot of ['block', 'drive', 'loop', 'push', 'smash']) {
           for (const aim of [null, 'aimLeft', 'aimRight']) {
             for (let offset = 65; offset <= 155; offset += 3) {
               const t = trial(shot, 120, offset, aim, false, serveHold, null, serveAim)
               row.serveX = t.serveX
               row.attempts++
-              if (t.outcome === 'pending') row.pending++
+              if (t.earlyContacts) {
+                assert.equal(t.outcome, 'pending')
+                row.early++
+              } else if (t.outcome === 'pending') row.pending++
               if (!t.landing) continue
               row.landed++
               const { x, z } = t.landing

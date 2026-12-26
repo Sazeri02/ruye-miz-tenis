@@ -44,6 +44,8 @@ export function insideTarget(target: Target, x: number, z: number) {
 /** One attempt per playable near-side feed. Never synthesize a bounce or a score. */
 export function createPractice(drill: Drill, hand: DesignSettings['handedness'], challenge: Challenge = 'build') {
   const results: Result[] = []
+  let earlyContacts = 0
+  let earlyCue: string | null = null
   let lastReceive: ReceiveReading | null = null
   let lastOpportunity: {
     exchangeMs: number, heightM: number, targetMarginM: number, recommended: Tactic
@@ -57,6 +59,11 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
   function observe(event: StudioEvent, state?: Snapshot): Result | undefined {
     if (results.length >= blockSize) return
     const outcome = observer.observe(event, state)
+    if (event.kind === 'serve' || event.kind === 'paddle' || event.kind === 'let') earlyCue = null
+    if (observer.earlyLoss()) {
+      earlyContacts++
+      earlyCue = 'Wait for the bounce on your side before meeting the ball.'
+    }
     if (!outcome) return
     lastReceive = outcome.reading
     const zone = target()
@@ -101,7 +108,7 @@ export function createPractice(drill: Drill, hand: DesignSettings['handedness'],
       complete, passed: complete && hits >= plan.goal && !needsSwitch,
       corners: drill === 'switch' ? { ...corners } : null,
       needsSwitch, placement: complete ? placement.read() : null,
-      target: next, challenge, openingCue,
+      target: next, challenge, openingCue, earlyContacts, earlyCue,
       receiveSplits: complete ? received.read() : null,
       lastReceive: lastReceive && { ...lastReceive },
       lastOpportunity: lastOpportunity && { ...lastOpportunity },

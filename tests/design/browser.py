@@ -31,8 +31,12 @@ def restart_from_menu(page):
     page.keyboard.press("Escape")
     page.wait_for_function("document.querySelector('canvas').dataset.paused === 'true'")
     assert page.evaluate("sessionUnderTest.read().match.played") == 1
-    page.get_by_role("button", name="Restart match", exact=True).click()
-    page.get_by_role("button", name="Restart match", exact=True).click()
+    # Wrap to the final option from Resume and again from Keep playing.
+    for expected in ["Resume", "Keep playing"]:
+        assert page.evaluate("document.activeElement.textContent") == expected
+        page.keyboard.press("ArrowUp")
+        assert page.evaluate("document.activeElement.textContent") == "Restart match"
+        page.keyboard.press("Enter")
     page.wait_for_function("Number(document.querySelector('canvas').dataset.tick) < 300")
     assert page.evaluate("sessionUnderTest.read().match.played") == 0
 

@@ -265,3 +265,18 @@ comparisons and a median gain over 10 cm before relying on the direction cue.
 After repeated short or deep misses, try one depth adjustment at the same
 stroke effort. This tests a direction without promising a target hit. The
 landing rates include all timings. Matched distances omit failed returns.
+
+### Contact before the bounce
+
+A pre-bounce contact gives no placement attempt. When the near blade meets
+the incoming ball clearly over the table, immediately followed by a lost
+point on the same tick, `practice.earlyContacts` increments. The between-point
+prompt reminds the player to wait for the bounce. No timing inference follows
+a win, delay or contact within one ball radius of the edges. Use the outcome
+from the engine for scoring. The advisor does not judge obstruction.
+
+In the 5,580 keyboard trials, 33 of the 36 unscored feeds met these criteria.
+All other unscored contacts had Z from 1.351 to 1.355 m, within the end-line
+uncertainty region. `--openings` labels those three as pending. The benchmark
+stops on the first resolved attempt to avoid assigning a later contact review
+to an earlier landing.

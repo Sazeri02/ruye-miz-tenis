@@ -282,3 +282,16 @@ tested. 63 standalone and 218 integration tests passed plus both builds.
 Among 5,580 keyboard trials, 36 ended without a scored attempt. One trace
 showed a near blade contact at tick 383 before the first bounce, then an
 immediate point loss. Next, distinguish these interruptions from a timeout.
+
+## Placement update 3 · Identify losses before the bounce
+
+Of 36 unscored points on the long neutral serve, 33 ended with a near blade
+over the table before the bounce and an immediate official point for the
+opponent. Added a between-point cue without charging a placement attempt.
+Three blade positions inside the end-line uncertainty region (1.351 to
+1.355 m from net) received no cue. Resolved attempts now stop the keyboard
+benchmark before a later stroke can replace the first review. Verified with
+9,792 WASM trials, 68 design and 223 integrated tests and both builds.
+Software WebGL timed out clicking Restart after the point was measured.
+Changed the menu check to keyboard navigation with explicit focus checks.
+Next, verify that path and measure advice on complete native matches.

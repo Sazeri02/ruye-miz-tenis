@@ -9,6 +9,8 @@ export function createReturnObserver() {
 
   let feedDepthM = 0
   let bounceTick = -1
+  let earlyCandidate: number | null = null
+  let earlyLoss = false
   let reading: ReceiveReading | null = null
   let incomingTick: number | null = null
   let contact: { exchangeMs: number, heightM: number } | null = null
@@ -23,6 +25,10 @@ export function createReturnObserver() {
   }
 
   function observe(event: StudioEvent, state?: Snapshot) {
+    // Only attribute a pre-bounce loss when the official point immediately
+    // confirms a near contact over the table. The drill still needs a bounce.
+    earlyLoss = earlyCandidate === event.tick && event.kind === 'point' && event.side === 1
+    earlyCandidate = null
     switch (event.kind) {
       case 'let':
       case 'serve':
@@ -60,6 +66,12 @@ export function createReturnObserver() {
           incomingTick = event.tick
           stage = 'incoming'
         }
+        if (event.side === 0 && stage === 'incoming' && incomingTick !== null && event.tick > incomingTick) {
+          const { x, y, z } = event.position
+          if (Number.isFinite(y) && y > TABLE.height + TABLE.ballRadius &&
+              Math.abs(x) <= TABLE.width / 2 - TABLE.ballRadius &&
+              z > 0 && z <= TABLE.length / 2 - TABLE.ballRadius) earlyCandidate = event.tick
+        }
         if (event.side === 0 && stage === 'received') {
           stage = 'struck'
           // A post-tick snapshot can already include the blade response.
@@ -81,5 +93,5 @@ export function createReturnObserver() {
       // A net clip can still land legally. Resolve on bounce or end of rally.
     }
   }
-  return { observe, stage: () => stage }
+  return { observe, stage: () => stage, earlyLoss: () => earlyLoss }
 }
