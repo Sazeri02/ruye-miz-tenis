@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { CylinderGeometry, Mesh, Vector3 } from 'three'
+import { bindGarment } from '../../src/cloth'
+import { rally } from './fixture'
+
+const positions = (mesh: Mesh) => mesh.geometry.getAttribute('position')
+function displacement(mesh: Mesh, rest: ArrayLike<number>, i: number) {
+  return new Vector3().fromBufferAttribute(positions(mesh), i)
+    .sub(new Vector3().fromArray(rest, i*3)).multiply(mesh.scale)
+}
+
+describe('apparel', () => {
+  it('responds to root acceleration with lag and keeps the collar pinned', () => {
+    const { shirt, root, frame } = rally()
+    const rest = positions(shirt).array.slice()
+    frame(1/60)
+    root.position.x += 0.004
+    frame(1/60)
+    expect(displacement(shirt, rest, 12*25).x).toBeLessThan(-0.001)
+    expect(displacement(shirt, rest, 0).length()).toBe(0)
+    for (let i = 0; i < 90; i++) frame(1/60)
+    expect(positions(shirt).array).toEqual(rest)
+  })
+
+  it('transfers a rotation about the shoulder to the sleeve without a root translation', () => {
+    const { arm, sleeve, frame } = rally()
+    const rest = positions(sleeve).array.slice()
+    frame(1/60)
+    arm.rotation.x = 0.1
+    frame(1/60)
+    expect(displacement(sleeve, rest, 6*17).z).toBeGreaterThan(0.001)
+  })
+
+  it.each([360, 1280])('bounds travel and inward excursions during a rally at width %i', width => {
+    const { module, shirt, drive } = rally()
+    module.resize!(width, 720, 1)
+    const rest = positions(shirt).array.slice()
+    const normals = shirt.geometry.getAttribute('normal').array.slice()
+    let peak = 0, inward = 0, seam = 0
+    for (let f = 1; f <= 360; f++) {
+      drive(f/60, 1/60)
+      for (let i = 0; i < positions(shirt).count; i++) {
+        const delta = displacement(shirt, rest, i)
+        const normal = new Vector3().fromArray(normals, 3*i).divide(shirt.scale).normalize()
+        peak = Math.max(peak, delta.length())
+        inward = Math.max(inward, -delta.dot(normal))
+        if (i % 25 === 0) seam = Math.max(seam, delta.distanceTo(displacement(shirt, rest, i+24)))
+      }
+    }
+    expect(peak).toBeGreaterThan(0.005)
+    expect(peak).toBeLessThan(0.03301)
+    expect(inward).toBeLessThan(0.009)
+    expect(seam).toBeLessThan(0.000001)
+  })
+
+  it('restores shared geometry and keeps the render mesh finite across interruptions', () => {
+    const source = new CylinderGeometry(0.1, 0.08, 0.3, 20, 8, true).toNonIndexed()
+    const mesh = new Mesh(source)
+    const binding = bindGarment(mesh, 'shorts')
+    expect(binding.particles).toBe(20*9)
+    expect(mesh.geometry).not.toBe(source)
+    const fit = positions(mesh).array.slice()
+    expect(fit).not.toEqual(source.getAttribute('position').array)
+    for (const dt of [1/30, 0, 1/144, 0.08, 1/20, -1, NaN, Infinity, 2]) {
+      mesh.rotation.y += 0.31
+      binding.update(dt)
+      expect(positions(mesh).array.every(Number.isFinite)).toBe(true)
+    }
+    mesh.position.x = 3
+    binding.update(1/60)
+    expect(positions(mesh).array).toEqual(fit)
+    binding.dispose()
+    binding.dispose()
+    expect(mesh.geometry).toBe(source)
+  })
+})
