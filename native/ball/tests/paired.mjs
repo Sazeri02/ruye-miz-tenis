@@ -1,6 +1,7 @@
 // Serve once with no follow-up input. Opposite aim commands share all
 // other inputs and the seed, but need not generate mirrored trajectories.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { crossings } from './boundary.mjs'
 
 function quantiles(values) {
@@ -25,6 +26,7 @@ export function audit(grid) {
   assert.equal(commands.size,grid.length)
   const pairs = grid.filter(s=>s.x>0).map(s=>[s,commands.get(key(s,-s.x))])
   assert.ok(pairs.every(([,mirror])=>mirror!==undefined))
+  reflect(grid.filter(s=>s.impact))
   const decisive = pairs.filter(([a,b])=>a.first==='floor' && b.first==='target')
   const measured = decisive.filter(pair=>pair.every(s=>s.launchState && s.launchState[5]>0))
   console.log({decisive:decisive.length,measured:measured.length})
@@ -69,4 +71,40 @@ function compare(pairs) {
     deltaBladeUp:delta(s=>s.surfaceVy),deltaBladeForward:delta(s=>s.surfaceVz),
     deltaUp:delta(s=>s.launchState[4]),deltaForward:delta(s=>s.launchState[5]),
     deltaSpinX:delta(s=>s.launchState[6]),deltaEndMm:delta(s=>1000*s.margin.end)})
+}
+
+// Reflect the physics inputs across x=0 independently of the AI. Polar
+// vectors reverse X. Axial vectors (spin and quaternion vector parts)
+// reverse Y and Z. The blade and handle are symmetric in local X.
+function reflect(shots) {
+  const polar = ([x,y,z])=>[-x,y,z]
+  const axial = ([x,y,z])=>[x,-y,-z]
+  const ball = b=>[...polar(b),...polar(b.slice(3)),...axial(b.slice(6))]
+  const pose = p=>[...polar(p),...axial(p.slice(3)),p[6]]
+  const input = shots.map(({impact:r})=>[r[0],...polar(r.slice(1)),...ball(r.slice(4)),
+    ...pose(r.slice(13)),...pose(r.slice(20)),...ball(r.slice(27))].join(' ')).join('\n')
+  const rows = execFileSync('build/ball-strike',[],{input,encoding:'utf8',maxBuffer:4*1024*1024})
+    .trim().split('\n')
+  assert.equal(rows.length,shots.length)
+  const worst = {packet:0,time:0,launch:0,centre:0}
+  let contacts = 0, floors = 0
+  for (const [i,s] of shots.entries()) {
+    const r = rows[i].split(' ').map(Number)
+    assert.ok(r.length===25 && r.every(Number.isFinite))
+    worst.packet = Math.max(worst.packet,...r.slice(0,5))
+    worst.time = Math.max(worst.time,Math.abs(r[5]-s.lag))
+    worst.launch = Math.max(worst.launch,...ball(s.launchState).map((v,k)=>Math.abs(r[11+k]-v)))
+    if (s.next) {
+      assert.equal(['none','net','own','target'][r[20]],s.first)
+      worst.centre = Math.max(worst.centre,
+        Math.hypot(...polar(s.next.centre).map((v,k)=>r[22+k]-v)))
+      worst.time = Math.max(worst.time,Math.abs(r[21]-s.flightMs/1000))
+      ++contacts
+    } else if (s.first==='floor') {
+      assert.equal(r[20],0)
+      ++floors
+    }
+  }
+  console.log({reflected:shots.length,contacts,floors,worst})
+  assert.ok(worst.time<1e-9 && worst.packet<1e-7 && worst.launch<1e-7 && worst.centre<1e-7)
 }
