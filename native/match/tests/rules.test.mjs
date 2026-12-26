@@ -12,7 +12,7 @@ const flags = [
   '-Inative', 'native/match/src/studio.cpp'
 ]
 
-function runSuite(cxx, wasm = false, name = 'match_test', peers = []) {
+function runSuite(cxx, wasm = false, name = 'match_test', peers = [], args = []) {
   const parent = join(root, 'build')
   mkdirSync(parent, { recursive: true })
   const dir = mkdtempSync(join(parent, 'match-test-'))
@@ -20,7 +20,7 @@ function runSuite(cxx, wasm = false, name = 'match_test', peers = []) {
   const options = { cwd: root, encoding: 'utf8', timeout: 60000 }
   try {
     execFileSync(cxx, [...flags, 'native/match/tests/' + name + '.cpp', ...peers, '-O1', '-o', file], options)
-    return wasm ? execFileSync(process.execPath, [file], options) : execFileSync(file, [], options)
+    return wasm ? execFileSync(process.execPath, [file, ...args], options) : execFileSync(file, args, options)
   } finally {
     for (const path of [file, join(dir, 'rules.wasm')]) {
       if (existsSync(path)) unlinkSync(path)
@@ -125,3 +125,19 @@ verifyRelease(
     expect(trace).toMatch(/prior awards within pre-roll: \d+ before, 0 after/)
     console.info(trace.slice(trace.lastIndexOf('cut ')).split('\n').slice(1).join('\n').trim())
   }, 150000)
+
+verifyRelease(
+  'the keyboard service matrix preserves native receive markers and point awards', () => {
+    requireModules([...live, 'src/app/engine.ts', 'src/controls/commands.ts',
+      'src/controls/input.ts', 'src/controls/devices.ts',
+      'dist/wasm/studio.mjs', 'dist/wasm/studio.wasm'])
+    const trace = runSuite(compiler, false, 'returns', liveSources(), ['--trace'])
+    const result = execFileSync(process.execPath, ['native/match/tests/returns.mjs'], {
+      cwd: root, input: trace, encoding: 'utf8', timeout: 90000
+    })
+    const summary = JSON.parse(result)
+    expect(summary.cases).toBe(1728)
+    expect(summary.points + summary.lets).toBe(summary.cases)
+    expect(summary.strikes).toBeGreaterThan(0)
+    console.info('Serve returns', summary)
+  }, 160000)
