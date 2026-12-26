@@ -1,5 +1,5 @@
 import {
-  Color, DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, Scene, WebGLRenderer,
+  Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, WebGLRenderer,
 } from 'three'
 import type { Side, Snapshot, StudioContext, StudioModule } from '../../src/contracts'
 import { HZ } from '../../src/contracts'
@@ -12,7 +12,7 @@ interface Peer extends StudioModule {
   cue?(side: Side, stroke: 'forehand', impactTick: number, nowTick: number): void
 }
 const peers = import.meta.glob<{ createModule(ctx: StudioContext): Peer }>(
-  ['../../src/characters/index.ts', '../../src/animation/index.ts'], { eager: true },
+  ['../../src/characters/index.ts', '../../src/animation/index.ts', '../../src/materials/index.ts'], { eager: true },
 )
 const canvas = document.querySelector('canvas')!
 const output = document.querySelector('output')!
@@ -41,12 +41,18 @@ const state: Snapshot = {
   ball: { position: {x:0,y:1,z:0}, velocity: {x:0,y:0,z:0}, spin: {x:0,y:0,z:0} },
 }
 const characters = !args.has('fixture') && peers['../../src/characters/index.ts']
+const close = args.has('knit')
+const materials = characters && close ? peers['../../src/materials/index.ts']?.createModule(ctx) : undefined
 const animation = characters ? peers['../../src/animation/index.ts']?.createModule(ctx) : undefined
 const athletes = characters ? characters.createModule(ctx) : undefined
 const standIn = athletes ? undefined : rally(scene, true)
 const cloth = standIn?.module ?? createModule(ctx)
 const shirt = standIn?.shirt ?? scene.getObjectByName('athlete-0')?.getObjectByName('jersey')
 if (!(shirt instanceof Mesh)) throw new Error('Missing jersey')
+if (close) {
+  const map = shirt.material instanceof MeshStandardMaterial ? shirt.material.map : null
+  canvas.dataset.knit = map?.name || 'untextured'
+}
 const shorts = scene.getObjectByName('athlete-0')?.getObjectByName('shorts')
 const audits = args.has('audit') && athletes
   ? [shirt, shorts].filter((m): m is Mesh => m instanceof Mesh).map(mesh => ({
@@ -72,6 +78,7 @@ function advance() {
     const travel = 0.14 * Math.sin(7*t)
     state.players[0].position.x = travel
     state.players[0].paddle.x = 0.35 + travel
+    materials?.frame?.(state, dt, 0)
     animation?.frame?.(state, dt, 0)
     athletes?.frame?.(state, dt, 0)
     cloth.frame!(state, dt, 0)
@@ -86,14 +93,15 @@ function advance() {
 }
 function draw() {
   const z = athletes ? 1.93 : 0
-  const y = athletes ? 1.05 : 1.25
+  const y = athletes ? (close ? 1.10 : 1.05) : 1.25
   const x = standIn?.root.position.x ?? state.players[0].position.x
-  const radius = (athletes ? 1.95 : 1.46) / Math.min(1, camera.aspect*1.25)
+  const radius = (athletes ? (close ? 1.13 : 1.95) : 1.46) / Math.min(1, camera.aspect*1.25)
   camera.position.set(x + radius*Math.sin(angle), y+0.1, z - radius*Math.cos(angle))
   camera.lookAt(x, y, z)
   renderer.render(scene, camera)
   const source = athletes ? (animation ? 'Athlete + animation' : 'Athlete') : 'Test garment'
   output.textContent = source + ' · frame ' + (step-1) + ' · peak ' + (1000*peak).toFixed(2) + ' mm'
+  if (close) output.textContent += ' · ' + canvas.dataset.knit
   if (audits.length) {
     const reports = audits.map(({ name, audit }) => ({ name, ...audit.report() }))
     canvas.dataset.audit = JSON.stringify(reports)

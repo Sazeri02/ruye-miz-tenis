@@ -313,3 +313,14 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     no posed face reversals. All 34 tests and build passed. Next,
     reproduce the textured inspection with an optional materials
     module through the checked-in test page.
+
+25. Added optional live studio materials and a tight camera to the
+    Vite inspection page. With characters, animation and materials
+    installed, open `/tests/cloth/?knit&audit&angle=17&frame=98`.
+    For a sleeve profile use angle 76 at frame 30, and for the back
+    use angle 164 at frame 105. The page reports the bound texture
+    in `canvas.dataset.knit`. At 960 × 540 all three views reported
+    `textile/albedo`, with continuous cuff trim, 26.81 mm peak jersey
+    motion and no reversals or collapses. The standalone checkout
+    reported an untextured test garment. Build and 34 tests passed.
+    Next, check oblique court views during dynamic resolution changes.
