@@ -12,7 +12,10 @@ namespace tt::match {
 // This checks replay metadata only. The match remains the scoring authority.
 inline bool completed(const Replay& r) {
     if (!r.id || r.begin > r.end) return false;
-    if (r.call == Call::Point || r.call == Call::Drill) {
+    if (r.call == Call::RetryFeed) {
+        if (r.mode != Mode::RallyPractice || r.reason != Reason::BadFeed || valid(r.winner))
+            return false;
+    } else if (r.call == Call::Point || r.call == Call::Drill) {
         if (!valid(r.winner)) return false;
     } else if ((r.call != Call::Let && r.call != Call::Warning) || r.winner != Player::None) {
         return false;
@@ -38,10 +41,12 @@ struct Clip {
     std::uint32_t seed;
     Player winner;
     Reason reason;
+    Mode mode;
 
     bool belongsTo(const Replay& r) const {
         return completed(r) && decision == r.end && contains(decision) &&
-               attempt == r.id && seed == r.seed && winner == r.winner && reason == r.reason;
+               attempt == r.id && seed == r.seed && winner == r.winner &&
+               reason == r.reason && mode == r.mode;
     }
 
     constexpr bool contains(Tick tick) const { return first <= tick && tick <= last; }
@@ -57,7 +62,7 @@ inline std::optional<Clip> clip(const Replay& rally, Tick oldest, Tick newest,
     const auto start = rally.begin - std::min(lead, rally.begin);
     const auto end = rally.end + std::min(tail, newest - rally.end);
     return Clip{std::max(start, oldest), end, rally.end, rally.begin < oldest,
-                rally.id, rally.seed, rally.winner, rally.reason};
+                rally.id, rally.seed, rally.winner, rally.reason, rally.mode};
 }
 
 // Give editors context around a point without re-announcing a neighbouring

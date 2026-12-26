@@ -71,9 +71,9 @@ enum class Reason : std::uint8_t {
     None, BadPalm, TossLow, TossDirection, TossSpin, TossPosition, Hidden,
     FreeArm, NotFalling, Doubtful, MissedToss, BadServe, NetServe, Unready,
     Interruption, WrongServer, BadReturn, NoReturn, Obstruction, DoubleHit,
-    NetTouch, HandTouch, Moved, Blade, ThroughNet, ServeLanded, Expedite, ReturnLimit
+    NetTouch, HandTouch, Moved, Blade, ThroughNet, ServeLanded, Expedite, ReturnLimit, BadFeed
 };
-enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock, Timeout, Resume };
+enum class Call : std::uint8_t { Rejected, Continue, Let, Warning, Point, Drill, GameStarted, Clock, Timeout, Resume, RetryFeed };
 
 struct Score {
     Pair points{}, games{};
@@ -85,6 +85,7 @@ struct Score {
 };
 struct Replay {
     Tick id = 0, begin = 0, end = 0;
+    Mode mode = Mode::Singles;
     std::uint32_t seed = 0, strokes = 0, returns = 0, nets = 0;
     std::uint32_t receiverReturns = 0;
     // The initial attempt may legitimately start at tick 0. Absent contacts are
@@ -106,7 +107,8 @@ struct Decision {
     bool expediteStarted = false;
     bool accepted() const { return call != Call::Rejected; }
     bool rallyEnded() const {
-        return call == Call::Let || call == Call::Warning || call == Call::Point || call == Call::Drill;
+        return call == Call::Let || call == Call::Warning || call == Call::Point ||
+               call == Call::Drill || call == Call::RetryFeed;
     }
 };
 
@@ -174,7 +176,9 @@ private:
         Decision result{Call::Let, reason, winner};
         phase_ = Phase::Ready;
         hitter_ = Player::None;
-        if (valid(winner)) {
+        if (reason == Reason::BadFeed) {
+            result.call = Call::RetryFeed;
+        } else if (valid(winner)) {
             if (config_.mode == Mode::Singles) {
                 result.call = Call::Point;
                 scorePoint(result);
@@ -223,6 +227,7 @@ private:
         const bool drill = config_.mode == Mode::RallyPractice;
         if (e.action != (drill ? Action::Feed : Action::TossBall) || !valid(e.player)) return {};
         current_.id = last_.id + 1;
+        current_.mode = config_.mode;
         current_.seed = config_.seed;
         current_.begin = e.tick;
         current_.before = score_;
@@ -255,6 +260,11 @@ private:
         hitter_ = other(e.player);
         return {Call::Continue};
     }
+    Decision miss(Tick tick, Reason reason) {
+        if (config_.mode == Mode::RallyPractice && !current_.strokes)
+            return finish(tick, Reason::BadFeed);
+        return finish(tick, reason, hitter_);
+    }
     Decision bounce(const Event& e) {
         if (!valid(e.player)) return {};
         current_.lastBounce = e.tick;
@@ -274,7 +284,7 @@ private:
             phase_ = Phase::Playable;
             break;
         case Phase::ReturnFlight:
-            if (e.player != hitter_) return finish(e.tick, Reason::BadReturn, hitter_);
+            if (e.player != hitter_) return miss(e.tick, Reason::BadReturn);
             // Feed isn't a player's return. Only a legal landing completes one.
             if (current_.strokes != 0) ++current_.returns;
             if (hitter_ == score_.server && ++current_.receiverReturns == 13 && score_.expedite)
@@ -366,10 +376,10 @@ private:
         case Action::Out:
             if (phase_ == Phase::Tossing) return finish(e.tick, Reason::MissedToss, other(score_.server));
             if (phase_ == Phase::Playable) return finish(e.tick, Reason::NoReturn, other(hitter_));
-            return finish(e.tick, phase_ == Phase::ReturnFlight ? Reason::BadReturn : Reason::BadServe, hitter_);
+            return miss(e.tick, phase_ == Phase::ReturnFlight ? Reason::BadReturn : Reason::BadServe);
         case Action::ThroughNet:
             if (phase_ == Phase::Playable || phase_ == Phase::Tossing) return {};
-            return finish(e.tick, Reason::ThroughNet, hitter_);
+            return miss(e.tick, Reason::ThroughNet);
         case Action::Obstruction:
             if (e.player != hitter_ || phase_ == Phase::Tossing || phase_ == Phase::Playable) return {};
             if (phase_ != Phase::ReturnFlight && current_.nets) return finish(e.tick, Reason::NetServe);

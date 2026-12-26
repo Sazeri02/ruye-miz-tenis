@@ -169,6 +169,18 @@ void practice() {
     CHECK(rallies.send(A::Strike, right).accepted());
     CHECK(rallies.send(A::Out).call == Call::Drill);
     CHECK(rallies.rules.score().points.total() == 0);
+    CHECK(rallies.rules.lastRally().winner == left);
+    for (auto miss : {A::ThroughNet, A::TopBounce, A::Out}) {
+        CHECK(rallies.send(A::Feed, left).accepted());
+        auto retry = rallies.send(miss, left);
+        CHECK(retry.rallyEnded() && retry.call == Call::RetryFeed);
+        CHECK(retry.reason == Reason::BadFeed && retry.winner == Player::None);
+        CHECK(completed(rallies.rules.lastRally()));
+        tt::Snapshot snapshot{};
+        tt::Events events{};
+        CHECK(publish(rallies.rules, retry, snapshot, events));
+        CHECK(snapshot.phase == tt::Phase::ready && events.count == 0);
+    }
 }
 
 void integration() {

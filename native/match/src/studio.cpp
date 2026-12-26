@@ -18,7 +18,8 @@ bool publish(const Match& rules, const Decision& result, Snapshot& state, Events
     if (result.gameWon) state.phase = tt::Phase::game;
     if (result.matchWon) state.phase = tt::Phase::match;
 
-    if (!result.rallyEnded() || result.call == Call::Drill) return true;
+    if (!result.rallyEnded() || result.call == Call::Drill || result.call == Call::RetryFeed)
+        return true;
     const int needed = 1 + result.gameWon + result.matchWon;
     if (events.count < 0 || events.count > static_cast<int>(std::size(events.items)) - needed)
         return false;

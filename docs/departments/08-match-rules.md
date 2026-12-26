@@ -302,3 +302,20 @@ node build/match/test.cjs
    combined tests passed all 156 cases. Next, verify scoreboard outcomes
    on practice sessions and the replay distinction between a failed feed
    and a missed return.
+
+## Practice adjudication
+
+1. The first 700 real ball trajectories gave 152 valid feeds and 548
+   missed feeds. Every miss was recorded as a trainee win. Distinguish
+   a failed feed before the first legal bounce from a missed return
+   afterward. RetryFeed with reason BadFeed resets without a score or
+   umpire point. Store mode on replay records and cuts. Native and Wasm
+   now give zero false wins over the same 700 attempts, preserving 152
+   valid feeds. The standalone suite passed 1,326,205 checks on each
+   target. Reproduce with the following command. Next, retain measured
+   serve and return landings for target assessment.
+
+   ```sh
+   g++ -std=c++17 -O2 -ffp-contract=off -Inative native/match/tests/feeds.cpp native/match/src/studio.cpp native/ball/src/ball.cpp -o build/match/feeds
+   build/match/feeds
+   ```
