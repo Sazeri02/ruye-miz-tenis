@@ -511,3 +511,9 @@ Inspected #face and the compact match. The new mouth uses 140 connected triangle
 The official looked forward through two flat unframed white polygons. Added arched upper and lower lids, a scleral surface and a tapered brow above each socket, with iris, pupil and catchlight relief.
 
 Inspected #face and #profile. The socket contours remain legible in profile but the independent pupil and iris discs intersect at the scleral ridge and the upper lid stays raised. The eye work adds 400 triangles, to 249,087 for blue with threads. Typecheck, 46 tests and compact game presentation passed. Next, eliminate the intersecting relief and fit the upper lid.
+
+## Official portrait 03 · Corneal relief
+
+The three independent discs surfaced through each other. Replaced the iris and pupil with a shared four-ring convex cap and lowered the upper lid. The first build had reversed winding around the pupil, visible as a pinhole in the frontal browser view. Reversed the ring traversal and added a regression for the outward normals of both 49-vertex caps.
+
+Inspected #face and the compact game. Both irises now show a dark rim, warm middle, dark centre and upper highlight. The blue venue uses 249,215 triangles. Typecheck and 47 tests passed. The eyes never close. Next, make a blink seekable without uploading the entire head.

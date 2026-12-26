@@ -142,6 +142,27 @@ describe('tournament venue', () => {
     }
     arena.dispose!()
   })
+  it('keeps both umpire irises facing outward from the socket', () => {
+    const { batch, arena } = mount()
+    const g = batch('face-head').geometry
+    const p = g.attributes.position,
+      c = g.attributes.color,
+      n = g.attributes.normal
+    let count = 0
+    for (let i = 0; i < p.count; i++) {
+      if (
+        c.getX(i) > 0.22 ||
+        Math.abs(p.getY(i) + 0.029) > 0.018 ||
+        Math.abs(Math.abs(p.getX(i)) - 0.198) > 0.033 ||
+        p.getZ(i) < 0.42
+      )
+        continue
+      expect(n.getZ(i)).toBeGreaterThan(0.45)
+      count++
+    }
+    expect(count).toBeGreaterThanOrEqual(98)
+    arena.dispose!()
+  })
   it('follows a rally around a stable official neck pivot even in the compact venue', () => {
     for (const width of [640, 1280]) {
       const { arena, batch } = mount(width)

@@ -122,16 +122,16 @@ export function portrait() {
     const cx = side * 0.198
     const start = positions.length / 3
     const lid = [
-      [-0.049, -0.004, 0.73, 0.67, 0.69],
-      [-0.032, 0.009, 1.11, 1.11, 1.13],
+      [-0.046, -0.006, 0.73, 0.67, 0.69],
+      [-0.033, 0.002, 0.93, 0.9, 0.88],
       [-0.021, 0.008, 0.38, 0.32, 0.34],
       [-0.018, 0.009, 1.47, 2.76, 4.29],
       [0.004, 0.013, 1.82, 3.72, 5.88],
-      [0.022, 0.007, 1.25, 2.51, 3.55],
-      [0.024, 0.011, 0.145, 0.099, 0.092],
+      [0.017, 0.008, 1.25, 2.51, 3.55],
+      [0.02, 0.014, 0.145, 0.099, 0.092],
       [0.032, 0.013, 0.37, 0.29, 0.29],
-      [0.045, 0.009, 0.96, 0.85, 0.87],
-      [0.056, 0.001, 0.62, 0.51, 0.47],
+      [0.041, 0.004, 0.96, 0.85, 0.87],
+      [0.052, -0.002, 0.72, 0.51, 0.47],
     ] as const
     for (const [dy, lift, r, g, b] of lid) {
       for (let i = 0; i <= 10; i++) {
@@ -146,16 +146,39 @@ export function portrait() {
         if (i && at > start + 10) triangles.push(at - 12, at - 11, at - 1, at - 11, at, at - 1)
       }
     }
-    oval(cx, -0.027, 0.435, 0.032, 0.021, side * 0.035, -side * 0.45, [0.117, 0.093, 0.091])
-    oval(cx, -0.027, 0.44, 0.016, 0.012, 0, -side * 0.45, [0.026, 0.028, 0.032])
-    oval(cx - 0.008, -0.02, 0.447, 0.0051, 0.0037, 0, -side * 0.45, [3.2, 6.4, 9.4])
+    // One convex cap with shared concentric edges. Each iris sits just
+    // ahead of the sclera throughout the visible aperture.
+    const iris = positions.length / 3
+    for (const [radius, lift, tone] of [
+      [1, 0.437, 0.042],
+      [0.78, 0.44, 0.212],
+      [0.49, 0.442, 0.085],
+      [0.4, 0.4425, 0.019],
+    ] as const) {
+      for (let j = 0; j < 12; j++) {
+        const angle = (Math.PI * j) / 6
+        const dx = 0.032 * radius * Math.cos(angle)
+        vertex(
+          cx + dx,
+          -0.029 + 0.017 * radius * Math.sin(angle) + side * 0.032 * dx,
+          lift - side * dx * 0.45,
+          tone,
+          tone * 0.74,
+          tone * 0.63,
+        )
+      }
+    }
+    stitch(iris, 12, 4)
+    const centre = vertex(cx, -0.029, 0.444, 0.014, 0.013, 0.012)
+    for (let i = 0; i < 12; i++) triangles.push(centre, iris + 36 + i, iris + 36 + ((i + 1) % 12))
+    oval(cx - 0.009, -0.022, 0.451 + 0.009 * side * 0.45, 0.0041, 0.0032, 0, -side * 0.45, [4, 8, 12])
     const brow = positions.length / 3
     for (let i = 0; i <= 10; i++) {
       const u = i / 5 - 1,
         dx = u * 0.113
-      const y = 0.05 + 0.018 * (1 - u * u) + 0.005 * side * u
+      const y = 0.044 + 0.015 * (1 - u * u) + 0.005 * side * u
       const z = 0.451 - side * dx * 0.448 - 0.008 * u * u
-      const d = 0.012 * (1 - 0.58 * u * u - 0.28 * u * side)
+      const d = 0.009 * (1 - 0.58 * u * u - 0.28 * u * side)
       const a = vertex(cx + dx, y - d, z, 0.071, 0.064, 0.078)
       vertex(cx + dx, y + d, z, 0.19, 0.17, 0.21)
       if (a > brow) triangles.push(a - 2, a, a - 1, a - 1, a, a + 1)
