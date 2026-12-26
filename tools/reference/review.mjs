@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 import { release, trace } from './pilot.mjs'
+import { coverage, due } from './coverage.mjs'
 import { projected } from './projected.mjs'
 import { verifyEvents } from './service.mjs'
 
@@ -77,16 +78,14 @@ try {
   await page.waitForSelector('canvas[data-presenter]',{state:'attached'})
   await page.clock.fastForward(20)
   const captures = []
-  const stops = [0,13,30,41,52,60,74]
-  for (let i=-24; i<=81; ++i) {
-    await page.clock.fastForward(40)
+  for (let i=-49; i<=162; ++i) {
+    await page.clock.fastForward(20)
     if (errors.length) throw Error(errors.join('\n'))
-    if (stops.includes(i)) {
-      const tick = await page.evaluate(() => window.framing?.at(-1)?.tick)
-      assert.ok(Number.isInteger(tick))
-      const name = 'sample-' + i + '.png'
-      await page.screenshot({path:join(folder,name),timeout:60000})
-      captures.push({i,tick,name})
+    const tick = await page.evaluate(() => window.framing?.at(-1)?.tick)
+    if (tick === undefined) continue
+    for (const item of due(captures,tick,origin,fit)) {
+      await page.screenshot({path:join(folder,item.name),timeout:60000})
+      captures.push({...item,tick})
     }
   }
   const result = await page.evaluate(() => ({
@@ -96,8 +95,12 @@ try {
   const actual = result.events.filter(e => e.tick >= Math.floor(fit.origin_ticks[0]) && e.tick <= end)
   assert.equal(actual.length, events.length)
   const agreement = verifyEvents(events.map(e=>({...e,kind:codes[e.kind]})),actual)
-  writeFileSync(join(folder,'review.json'),JSON.stringify({...result,fit,origin,agreement,captures}))
-  console.log({agreement,frames:result.frames.length,captures})
+  const brackets = coverage(result.frames,fit)
+  assert.equal(captures.length,7)
+  for (const row of brackets)
+    assert.equal(captures.find(c=>c.target === row.hit)?.tick,row.after)
+  writeFileSync(join(folder,'review.json'),JSON.stringify({...result,fit,origin,agreement,captures,brackets}))
+  console.log({agreement,frames:result.frames.length,brackets})
 } finally {
   await browser?.close()
   await server.close()

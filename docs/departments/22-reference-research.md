@@ -662,3 +662,12 @@ captures, then the point close-up. Ten events matched with zero position
 error. Table width was 31.50%, but median body extents exceeded 30%.
 Eight of 51 draw intervals exceeded ten ticks. Next, account for skipped
 draws when comparing visible poses with apparent stroke windows.
+
+## Alignment test 04 · Bracket each draw
+
+Nearest nominal reference frames sometimes showed a future or earlier
+game tick. Changed the capture schedule to the first actual submitted
+frame at or after each contact, retaining the previous tick. Four
+coverage tests passed. The four Chromium captures were left, right,
+left, right with waits of 1, 3, 4 and 6 ticks. Next, test hip and foot
+motion to distinguish a step in from the observed retreat.

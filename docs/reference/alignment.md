@@ -71,3 +71,12 @@ viewport in that window. This checks geometry including hidden vertices,
 not unobscured pixels. Do not apply a global zoom correction on that
 basis. Requested 40 ms steps sometimes yielded gaps up to 29 simulated
 ticks between submissions. Inspect the actual tick field per capture.
+
+The fixture now requests 20 ms steps, records the immediately preceding
+submission and captures the first presentation at or after each paddle
+event. Repeating seed 6 gave waits of 1, 3, 4 and 6 ticks (4–25 ms
+of simulated time). The first submitted frames showed the players
+alternating left, right, left, right. At the fourth capture the ball
+was already clear of the paddle. Waits are specific to a controlled
+browser replay with software WebGL and GPU pacing. These are neither
+hardware latency estimates nor the measured instant of a visible swing.
