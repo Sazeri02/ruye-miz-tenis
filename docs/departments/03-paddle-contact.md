@@ -1,0 +1,36 @@
+# Paddle contact
+
+## Engine handoff
+
+Include `paddle/paddle.hpp`. Call `tt::paddle::sweep(ball, before, after, dt, equipment)`
+for each candidate paddle, using the current ball and the two player poses
+that delimit the same interval. Only use a result if `hit` is true. Compare
+`time` in seconds with table, net and opponent times. To resolve the earliest
+paddle event, append `tt::paddle::apply(ball, contact, side, tick)` once to
+the engine's event list and integrate the remaining fraction of the tick.
+Flight, player motion, and score transitions remain the engine's responsibility.
+
+The collider is an extruded ellipse centered on PlayerState.paddle. Local
++Z is front, +Y points up the blade. Rotation is shortest arc in world space.
+Input poses prescribe the blade motion. The ball is a thin shell, and its
+contact velocity includes spin. Friction is capped by the normal impulse.
+Blocks, loops, chops and sidespin come from the relative motion at contact.
+Profiles are provisional game inputs. No exact impact coefficients, spin or
+timing were inferred from video. The handle is outside this model.
+
+## Evidence
+
+Run `bash native/paddle/tests/run.sh` from the repository. With em++ available,
+the same fixture also runs in Node using WebAssembly. The integration fixture
+consumes the shared Snapshot and checks a near-side return and its StudioEvent.
+Baseline 103eb86 has only a clock export. The game loop is not wired yet.
+
+### Cycle 1 · Continuous contact
+
+A 55 m/s shot travels about 229 mm per 240 Hz tick and can clear the
+52 mm centerline collision interval between samples. Implemented a swept
+sphere against a moving extruded ellipse with spin and surface velocity.
+Both native and Emscripten 4.0.10 pass 40 checks including a 64 mm approach
+within 0.2 ns of analytic time, plus five m/s upward brush resulting in
++150 rad/s X spin under the default test profile. Native CMake smoke and
+npm run release passed. Next, measure narrow-phase cost and grazing stability.

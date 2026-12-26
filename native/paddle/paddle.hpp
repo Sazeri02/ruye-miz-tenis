@@ -1,0 +1,39 @@
+#pragma once
+#include "contracts/studio.hpp"
+
+namespace tt::paddle {
+
+// Provisional gameplay profiles. Grip is the fraction of slip removed when
+// Coulomb friction permits. These are tunable inputs, not measurements.
+struct Rubber {
+    double restitution, friction, grip;
+};
+inline constexpr Rubber inverted{0.81, 1.15, 1.0};
+inline constexpr Rubber shortPips{0.84, 0.66, 0.78};
+inline constexpr Rubber antiSpin{0.68, 0.18, 0.38};
+
+struct Equipment {
+    double halfWidth = 0.075, halfHeight = 0.079, halfDepth = 0.006;
+    Rubber front = inverted, back = inverted, rim{0.53,0.30,0.60};
+};
+
+enum class Surface { Front, Back, Edge };
+struct Contact {
+    bool hit{};
+    double time{}; // seconds from beginning of interval
+    Surface surface{};
+    Vec3 point{}, normal{}, surfaceVelocity{};
+    Vec3 impulse{}; // N s applied to ball
+    BallState outgoing{}; // at contact, not integrated to end of tick
+};
+
+// First closing contact. Ball center travels at constant velocity; paddle
+// follows the shortest rotation arc with a linearly interpolated center.
+// Compare with other collision times before applying the response.
+Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
+              double seconds = Dt, const Equipment& equipment = {});
+
+// Call exactly once if this is the selected event. Does not advance flight.
+StudioEvent apply(BallState& ball, const Contact& hit, int side, std::uint32_t tick);
+
+} // namespace tt::paddle

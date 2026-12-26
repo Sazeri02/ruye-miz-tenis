@@ -1,0 +1,211 @@
+#include "paddle/paddle.hpp"
+#include <algorithm>
+#include <cmath>
+
+namespace tt::paddle {
+namespace {
+using Vec = Vec3;
+Vec operator+(Vec a, Vec b) { return {a.x+b.x,a.y+b.y,a.z+b.z}; }
+Vec operator-(Vec a, Vec b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
+Vec operator*(Vec a, double s) { return {a.x*s,a.y*s,a.z*s}; }
+inline double dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+inline Vec cross(Vec a, Vec b) {
+    return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
+}
+inline double norm(Vec a) { return std::sqrt(dot(a,a)); }
+
+
+constexpr double radius = 0.020;
+constexpr double mass = 0.0027;
+struct Blade : Equipment {
+    Vec center, velocity, omega, normal, up;
+};
+inline Vec rotate(Vec v, Vec omega, double t) {
+    const double w = norm(omega);
+    if (w == 0 || t == 0) return v;
+    const Vec axis = omega*(1/w);
+    const double c = std::cos(w*t), s = std::sin(w*t);
+    return v*c + cross(axis,v)*s + axis*(dot(axis,v)*(1-c));
+}
+
+struct Basis {
+    Vec x,y,z;
+    Vec local(Vec v) const { return {dot(v,x),dot(v,y),dot(v,z)}; }
+    Vec world(Vec v) const { return x*v.x+y*v.y+z*v.z; }
+};
+
+// Closest point on an extruded ellipse. Radial scaling biases rim normals.
+// For outside points the Lagrange multiplier is nonnegative and unique.
+inline Vec closest(Vec q, const Blade& b) {
+    const double a = b.halfWidth, h = b.halfHeight;
+    const double x = q.x/a, y = q.y/h;
+    q.z = std::clamp(q.z,-b.halfDepth,b.halfDepth);
+    if (x*x + y*y <= 1) return q;
+    const double u = a*a, v = h*h;
+    double lo = 0, hi = std::hypot(a*q.x,h*q.y);
+    for (int i=0; i<36; ++i) {
+        const double l = (lo+hi)*0.5;
+        const double px = a*q.x/(l+u), py = h*q.y/(l+v);
+        if (px*px + py*py > 1) lo = l;
+        else hi = l;
+    }
+    return {q.x*u/(hi+u),q.y*v/(hi+v),q.z};
+}
+
+struct Sample {
+    double t, gap, rate;
+    Vec closestPoint, normal;
+};
+
+struct Sweep {
+    const BallState& ball;
+    const Blade& blade;
+    Basis axes;
+    Vec offset, speed;
+    double accelerationBound;
+
+    Sample sample(double t) const {
+        const Vec d = offset + speed*t;
+        const Vec q = axes.local(rotate(d,blade.omega,-t));
+        const Vec p = closest(q,blade);
+        const Vec delta = q-p;
+        const double length = norm(delta);
+        // A center already inside the blade is invalid input for first impact.
+        // Use the nearer face for deterministic recovery of a deep overlap.
+        const Vec localNormal = length > 1e-14 ? delta*(1/length)
+                                               : Vec{0,0,q.z<0 ? -1.0 : 1.0};
+        const Vec n = rotate(axes.world(localNormal),blade.omega,t);
+        const Vec point = length > 1e-14 ? p : q+localNormal*(blade.halfDepth-std::abs(q.z));
+        return {t,length-radius,dot(n,speed-cross(blade.omega,d)),point,n};
+    }
+
+    // In blade coordinates a supporting plane at the midpoint bounds the
+    // whole convex blade. Taylor's inequality bounds the moving ball's
+    // distance from that plane for the entire interval, including rotation.
+    bool search(double start, double end, int depth, Sample& hit) const {
+        const double half = (end-start)*0.5;
+        const Sample mid = sample(start+half);
+        const double error = 0.5*accelerationBound*half*half;
+        if (mid.gap >= std::abs(mid.rate)*half + error - 1e-13) {
+            // A tangential path can coincide with a flat face for a whole
+            // tick. Avoid descending the tree on such non-closing spans.
+            if (mid.rate < -1e-8 && mid.gap < -mid.rate*half + error + 1e-12) {
+                const auto endpoint = sample(end);
+                if (std::abs(endpoint.gap) <= 1e-12 && endpoint.rate < -1e-8) {
+                    hit = endpoint;
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (depth == 0 || half < 1e-11) {
+            if (mid.gap <= 1e-9 && mid.rate < -1e-8) {
+                hit = mid;
+                return true;
+            }
+            return false;
+        }
+        return search(start,mid.t,depth-1,hit) || search(mid.t,end,depth-1,hit);
+    }
+};
+
+inline Contact resolve(const Sweep& path, Sample hit) {
+    const Blade& blade = path.blade;
+    const BallState& ball = path.ball;
+    const Vec arm = rotate(path.axes.world(hit.closestPoint),blade.omega,hit.t);
+    const Vec point = blade.center + blade.velocity*hit.t + arm;
+    const Vec surfaceV = blade.velocity + cross(blade.omega,arm);
+    const Vec n = hit.normal, r = n*(-radius);
+    const Vec rel = ball.velocity + cross(ball.spin,r) - surfaceV;
+    const double vn = dot(rel,n);
+    const Vec slip = rel - n*vn;
+    const double slipSpeed = norm(slip);
+    const double z = hit.closestPoint.z;
+    const Surface side = std::abs(z)<blade.halfDepth-1e-12 ? Surface::Edge :
+                         (z<0 ? Surface::Back : Surface::Front);
+    const Rubber material = side==Surface::Edge ? blade.rim :
+                            (side==Surface::Front ? blade.front : blade.back);
+    // A prescribed rigid surface has infinite effective mass. For the ball's
+    // thin shell, I = 2mr²/3, so a tangential impulse sees inverse mass 2.5/m.
+    const double jn = -(1+std::clamp(material.restitution,0.0,1.0))*mass*vn;
+    const double jt = std::min(std::max(0.0,material.friction)*jn,
+        std::clamp(material.grip,0.0,1.0)*mass*slipSpeed/2.5);
+    const Vec impulse = n*jn - slip*(slipSpeed>0 ? jt/slipSpeed : 0);
+    BallState out = ball;
+    out.position = point-r;
+    out.velocity = out.velocity + impulse*(1/mass);
+    out.spin = out.spin + cross(r,impulse)*(1.5/(mass*radius*radius));
+    return {true,hit.t,side,point,n,surfaceV,impulse,out};
+}
+
+
+// Returns the first closing contact on a constant-velocity flight segment.
+// Split curved trajectories at simulation substeps. No mutation or allocation.
+Contact solve(const BallState& ball, const Blade& blade, double seconds) {
+    if (!(seconds>0 && std::isfinite(seconds) && blade.halfWidth>0 &&
+          blade.halfHeight>0 && blade.halfDepth>0)) return {};
+    const Vec offset = ball.position-blade.center;
+    const Vec speed = ball.velocity-blade.velocity;
+    const double v2 = dot(speed,speed);
+    const double closestTime = v2>0 ? std::clamp(-dot(offset,speed)/v2,0.0,seconds) : 0;
+    const double bound = std::hypot(std::max(blade.halfWidth,blade.halfHeight),
+                                    blade.halfDepth)+radius;
+    if (!(norm(offset+speed*closestTime)<=bound && std::isfinite(norm(blade.omega)))) return {};
+    const Vec right = cross(blade.up,blade.normal);
+    if (!(norm(right)>1e-10 && norm(blade.normal)>1e-10)) return {};
+    const Vec x = right*(1/norm(right)), z = blade.normal*(1/norm(blade.normal));
+    const double omega = norm(blade.omega);
+    const double distance = std::max(norm(offset),norm(offset+speed*seconds));
+    const Sweep path{ball,blade,{x,cross(z,x),z},offset,speed,
+                             omega*(2*norm(speed)+omega*distance)};
+    auto sample = path.sample(0);
+    if (sample.gap<=1e-12) {
+        if (sample.rate < -1e-8) return resolve(path,sample);
+        return {};
+    }
+    if (path.search(0,seconds,32,sample))
+        return resolve(path,sample);
+    return {};
+}
+
+bool normalize(Quat& q) {
+    const double length = std::sqrt(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w);
+    if (!(length>1e-10 && std::isfinite(length))) return false;
+    q = {q.x/length,q.y/length,q.z/length,q.w/length};
+    return true;
+}
+
+Vec transform(Quat q, Vec v) {
+    const Vec axis{q.x,q.y,q.z};
+    return v+cross(axis,cross(axis,v)+v*q.w)*2;
+}
+
+Vec angularVelocity(Quat a, Quat b, double dt) {
+    // World delta quaternion = end * conjugate(start). q and -q describe
+    // the same pose, so always take the shortest arc.
+    const Vec u{a.x,a.y,a.z}, v{b.x,b.y,b.z};
+    const double cosine = a.w*b.w+dot(u,v);
+    const Vec axis = v*a.w-u*b.w+cross(u,v);
+    const double sine = norm(axis);
+    if (sine<1e-14) return {};
+    const double angle = 2*std::atan2(sine,std::abs(cosine));
+    return axis*((cosine<0 ? -angle : angle)/(sine*dt));
+}
+
+} // namespace
+
+Contact sweep(const BallState& ball, const PlayerState& from, const PlayerState& to,
+              double seconds, const Equipment& equipment) {
+    Quat a = from.rotation, b = to.rotation;
+    if (!(seconds>0) || !normalize(a) || !normalize(b)) return {};
+    const Blade blade{equipment,from.paddle,(to.paddle-from.paddle)*(1/seconds),
+                      angularVelocity(a,b,seconds),transform(a,{0,0,1}),transform(a,{0,1,0})};
+    return solve(ball,blade,seconds);
+}
+
+StudioEvent apply(BallState& ball, const Contact& contact, int side, std::uint32_t tick) {
+    ball = contact.outgoing;
+    return {tick,Kind::paddle,side,contact.point,norm(ball.velocity)};
+}
+
+} // namespace tt::paddle
