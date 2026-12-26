@@ -163,6 +163,14 @@ switch (location.hash) {
       0,
     )
     break
+  case '#board':
+    camera.position.set(-2.1, 0.71, -2.55)
+    camera.lookAt(-4.2, 0.42, -2.8)
+    break
+  case '#rail':
+    camera.position.set(-3.51, 0.82, -3.45)
+    camera.lookAt(-4.2, 0.59, -3.17)
+    break
   case '#platform':
     camera.position.set(-1.36, 1.97, -6.59)
     camera.lookAt(0, 1.73, -10)

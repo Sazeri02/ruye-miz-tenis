@@ -42,7 +42,10 @@ export function makeCourt(p: Parts, venue: Venue) {
       undefined,
       'led-ribbon',
     )
-    if (!graphite) p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
+    // A dim recessed lens on the graphite rail limits subpixel dropout
+    // of the 15 mm emitter, especially on a compact broadcast camera.
+    if (graphite) p.box('display', 0x76261f, [0, 0.781, -0.0821], [span, 0.03, 0.008])
+    else p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
     const count = side % 2 ? 8 : 4
     const pitch = span / count
     for (let i = 0; i < count; i++) {

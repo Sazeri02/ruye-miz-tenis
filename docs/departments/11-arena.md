@@ -451,3 +451,9 @@ Inspected #gallery and the compact graphite game. Both modes retained the previo
 At an oblique angle, equality tests against an interpolated cut number changed within single triangles. Rounded the interpolated style back to its integral value, filtered neckline trim along its own slope and softened the compression creases.
 
 Inspected #gallery and the graphite game again. Across four 41×24 patches starting at (819,249), (285,235), (1133,477) and (352,543), interior pixels differing from the 3×3 luma median by over 9 fell from 108 to 8. Typecheck, 43 tests and twelve cut comparisons passed. Next, improve the continuity of the backboard LEDs in the main camera.
+
+## Court boards 01 · Small-screen ribbon
+
+In the 640×360 graphite game the thin red perimeter changed apparent brightness along the same span. Added a 30 mm backing lens behind the 15 mm emitter. Both use the existing shared display material. Added #board and #rail cameras for inspection.
+
+Inspected the compact game and both fixture views. In a 579-column sample excluding the desk, peak red-minus-blue per column exceeded 80 in 60.3% of columns before and 100% after. Minimum increased from 73 to 95, standard deviation fell from 23.59 to 14.75. Typecheck and 43 tests passed. The close view showed overlapping strokes and broken corners in MIZ. Next, model the word outlines.
