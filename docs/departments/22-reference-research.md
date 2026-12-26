@@ -839,3 +839,13 @@ The last accepted event was a side-0 bounce at tick 47612. Player
 give player 1 the point, but nothing was committed. The successful
 seed 4 control match remained identical. Next, count actual packet
 occupancy in completed native and QA runs.
+
+## Scoring pressure 04 · Measure full-match packet occupancy
+
+Single-tick edge fixtures cannot estimate frequency. Added a best-of-five
+score reconstruction including serves, lets, deuce and all decision
+slots. Three tests passed. Across 512 completed QA matches and 144
+completed pilot matches from the earlier sweeps the inferred maximum
+was nine occupied slots, six physical. These successful runs cannot
+exclude failed contact loops. Next, compare inferred counts to packets
+read directly at the release WASM boundary.
