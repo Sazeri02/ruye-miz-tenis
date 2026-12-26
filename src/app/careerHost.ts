@@ -23,7 +23,7 @@ type Install = (ctx: StudioContext, options?: object) => StudioModule
 
 /** The desk owns the pause before launch. A fixture gets a fresh, named HUD. */
 export function attachCareer(ctx: StudioContext, career: Career, actions: Actions, install: Install,
-  fixtureSeed?: (id: string) => number, api?: CareerAPI): StudioModule {
+  fixtureSeed?: (id: string) => number, api?: CareerAPI, layoutChanged?: () => void): StudioModule {
   const { root } = ctx
   actions.setPaused(true)
   let hud: StudioModule | undefined
@@ -37,12 +37,15 @@ export function attachCareer(ctx: StudioContext, career: Career, actions: Action
     })
     hud?.dispose?.()
     hud = next
+    layoutChanged?.()
   }
   // New desks supply the seed and can return to training without reloading.
   // Never start the same match from both the callback and the legacy event.
   function release() {
-    hud?.dispose?.()
+    if (!hud) return
+    hud.dispose?.()
     hud = undefined
+    layoutChanged?.()
   }
   const detach = api?.attachCareerHost?.(root, {
     ...actions, present,

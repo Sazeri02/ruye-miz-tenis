@@ -255,3 +255,7 @@ On the integration candidate based on a079f7d (23 heads, tree 159bb9f67885b159ca
 ## Cycle 27 · Stop repeated paused submissions
 
 The release preview submitted 32 fences during 32 consecutive animation callbacks after pausing at tick 48. Keep running the menu and controls, but stop re-submitting a settled court until restart, resize, recovery or resume. Allow the high profile to finish its eight still samples. The candidate release with this change submitted zero additional fences over 32 callbacks at the same tick and resumed. Visually inspected the pause dialog and restored wide camera in Chromium at 640×360. Used `node tests/integration/paused.mjs` and `npm test -- tests/integration` (22 passed). Next verify measured score clearance when a fresh career HUD is installed without a viewport change.
+
+## Cycle 28 · Career score clearance
+
+On actual main 956c56e a new career board had no broadcast ResizeObserver. The camera first connected before the desk launched a game and a second fixture can arrive without rotating the device. Invalidate display layout on both HUD installation and retirement, allowing the normal pre-draw resize hook to reconnect the camera. `npm run release`, `npm test -- tests/integration` (22 passed) and `SEEDED=1 npm run test:career` verified both boards were observed. Inspected the wide court, pause, winner, cleared desk and subsequent board. The fixture paused at tick 15, resumed at 71, completed 0–3, and reloaded with the correct result. Next measure paused CPU work and keep gamepad navigation live.

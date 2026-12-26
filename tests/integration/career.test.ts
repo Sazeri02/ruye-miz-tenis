@@ -79,13 +79,15 @@ it('prefers the registered host, replaces the old overlay and delivers each fram
 
 it('retires the score and input hooks when the desk reopens after a result', () => {
   const { actions, install, ctx } = setup()
+  const changed = vi.fn()
   const career = { active: fixture as typeof fixture | null }
   let session!: Parameters<NonNullable<CareerAPI['attachCareerHost']>>[1]
   const host = attachCareer(ctx, career, actions, install, undefined, {
     attachCareerHost(_, value) { session = value; return vi.fn() }
-  })
+  }, changed)
   session.present(fixture)
   session.setPaused(true)
+  expect(changed).toHaveBeenCalledOnce()
   const hud = install.mock.results[0].value
   expect(hud.dispose).not.toHaveBeenCalled()
   career.active = null
@@ -94,5 +96,6 @@ it('retires the score and input hooks when the desk reopens after a result', () 
   expect(hud.frame).not.toHaveBeenCalled()
   host.dispose?.()
   expect(hud.dispose).toHaveBeenCalledOnce()
+  expect(changed).toHaveBeenCalledTimes(2)
   expect(actions.setPaused).toHaveBeenLastCalledWith(true)
 })

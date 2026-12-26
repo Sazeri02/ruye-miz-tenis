@@ -24,6 +24,12 @@ try {
   }))
   await observeFixture(page)
   await page.addInitScript(() => {
+    const observe = ResizeObserver.prototype.observe
+    window.boards = new WeakSet()
+    ResizeObserver.prototype.observe = function (target, ...options) {
+      if (target.classList.contains('tt-board')) window.boards.add(target)
+      return observe.call(this, target, ...options)
+    }
     window.drawCount = 0
     for (const name of ['drawArrays', 'drawElements', 'drawElementsInstanced', 'drawArraysInstanced']) {
       const api = WebGL2RenderingContext.prototype
@@ -94,6 +100,9 @@ try {
     assert.equal(seeds.length, 2)
     assert.ok(seeds[1] !== initial && seeds[1] > 0)
   } else assert.deepEqual(seeds, [0, initial])
+  const measured = () => page.locator('.tt-board').evaluate(score => window.boards.has(score))
+  console.log({ scoreObserved: await measured() })
+  assert.ok(await measured(), 'broadcast should observe the newly installed scoreboard')
   await capture('pause')
   await button('Resume').click()
   await page.waitForFunction(tick => Number(document.querySelector('canvas').dataset.presented) > tick, fixture.tick)
@@ -131,6 +140,7 @@ try {
     assert.equal(await page.locator('.tt-hud').count(), 1)
     assert.deepEqual(await page.locator('.tt-name').allTextContents(), next)
     assert.notEqual(await page.evaluate(() => window.resets.at(-1).seed), seeds[1])
+    await page.waitForFunction(() => window.boards.has(document.querySelector('.tt-board')))
     await capture('second')
     console.log({ next })
   }

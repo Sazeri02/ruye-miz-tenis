@@ -73,7 +73,9 @@ async function boot() {
         if (name === 'ui') {
           if (career && root.querySelector('dialog.tt-career[open]')) {
             modules.push(attachCareer(ctx, career, actions, install,
-              tournament?.fixtureSeed, factories['../career/index.ts']))
+              // Reconnect the broadcast's score measurement on each new
+              // appearance, even if the viewport dimensions never changed.
+              tournament?.fixtureSeed, factories['../career/index.ts'], () => screen.invalidate()))
             continue
           }
           // A single controller owns the slot. Leave it dormant in the career desk.
