@@ -1,4 +1,5 @@
 #include "ball/calibration/pass.hpp"
+#include "ball/calibration/timing.hpp"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -6,6 +7,45 @@
 namespace {
 using namespace tt::ball;
 using namespace tt::ball::calibration;
+
+// Reviewed local frame brackets in a 25 fps sequence, supplied by the studio.
+// These bound visible stroke phases. Ball/paddle contact may be occluded.
+constexpr std::array<Window,4> windows{{
+    {12./25,14./25}, {29./25,31./25}, {39./25,42./25}, {51./25,54./25}
+}};
+
+void timing() {
+    const auto fit = align(windows,{.68,.42,.48});
+    assert(fit.result==Match::possible);
+    assert(std::abs(fit.first.earliest-.48)<1e-12 && std::abs(fit.first.latest-.56)<1e-12);
+    assert(align(windows,{.60,.32,.36}).result==Match::incompatible);
+    assert(align(windows,{.60,0,.36}).result==Match::invalid);
+    auto bad = windows;
+    bad[3].latest = std::nan("");
+    assert(align(bad,{.68,.42,.48}).result==Match::invalid);
+
+    // Independent integer-frame oracle. Each duration is admissible in
+    // isolation. Some triples disagree on the shared middle strokes.
+    int possible = 0, total = 0;
+    for (int a=15;a<=19;++a) for (int b=8;b<=13;++b) for (int c=9;c<=15;++c) {
+        int earliest = 15, latest = 11;
+        for (int origin=12;origin<=14;++origin) {
+            const int x = origin+a, y = x+b, z = y+c;
+            if (x<29 || x>31 || y<39 || y>42 || z<51 || z>54) continue;
+            earliest = std::min(earliest,origin);
+            latest = std::max(latest,origin);
+        }
+        auto r = align(windows,{a/25.,b/25.,c/25.});
+        assert((r.result==Match::possible)==(latest>=earliest));
+        if (r.result==Match::possible) {
+            assert(std::abs(r.first.earliest-earliest/25.)<1e-12);
+            assert(std::abs(r.first.latest-latest/25.)<1e-12);
+            ++possible;
+        }
+        ++total;
+    }
+    std::printf("Consistent integer-frame sequences %d of %d\n",possible,total);
+}
 
 void planeCrossing() {
     Model vacuum{};
@@ -41,6 +81,7 @@ void exclusions() {
 }
 
 int main() {
+    timing();
     planeCrossing();
     exclusions();
 }

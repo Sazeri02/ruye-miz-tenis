@@ -277,3 +277,18 @@ build/calibration
 em++ -std=c++17 -O2 -UNDEBUG -ffp-contract=off -Inative native/ball/tests/calibration.cpp -o build/calibration.cjs
 node build/calibration.cjs
 ```
+
+## Timing 2 · shared stroke windows
+
+The anonymous 25 fps window has local frame brackets 12–14, 29–31,
+39–42 and 51–54 for successive visible strokes. Independent intervals
+allow 0.60, 0.32 and 0.36 s in sequence. But the first duration forces
+the second stroke to frame 29 and the second duration requires frame 31.
+
+Added `calibration::align` to intersect the four constraints on a single
+start time. Of 210 triples with integer frame spacings that independently
+fit each pair of observations, only 108 admit a common start. GCC and
+Wasm matched the earliest and latest starts from brute-force enumeration.
+The midpoint spacings 0.68, 0.42, 0.48 s allow first-stroke times in
+[0.48, 0.56] s. Next, construct simulated three-leg sequences that also
+share their physical contact positions.
