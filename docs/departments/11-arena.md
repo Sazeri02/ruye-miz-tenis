@@ -397,3 +397,9 @@ Inspected #hands, #knuckles and 640×360 entry. The fingers now wrap inside the 
 The first curled pose kept a single rigid thumb hidden behind the palm. Split the thumb into two linked sections. The base flexes as the fingers close, then an opposing turn across the index and middle fingers is mirrored on the other hand. Reframed the tabletop view to include every fingertip.
 
 Inspected #hands, #knuckles and the compact game. Extended the joint-centre sweep to both thumbs. Typecheck, 36 tests and six comparisons passed. The applause frame sent 19,136 bytes over seven matrix updates. The resting thumb is close to the console and the heel of the hand looks embedded in the panel. Next, sweep all hand vertices over both scoring gestures and correct the contact clearance.
+
+## Point gesture 04 · Surface clearance
+
+Sweeping all vertices of both hands for 241 ticks per side detected a 1.66 mm desk penetration. The thumb also overlapped the tablet’s lateral footprint by 4.82 mm. Shifted the palms, fingertips and thumbs 7 mm outwards and raised the palm centres 2 mm.
+
+Inspected #hands and the compact game. The full sweep now reports 0.34 mm minimum desk clearance and 2.18 mm lateral clearance to the tablet, without changing the underlying arm lengths. Typecheck, 37 tests and twelve full-to-visible comparisons passed. The joints and fingertips still share an unbroken material. Next, add filtered nail and crease detail at hand scale.

@@ -268,6 +268,35 @@ describe('tournament venue', () => {
     expect(gap).toBeLessThan(0.00001)
     arena.dispose!()
   })
+  it('keeps both hands clear of the tablet and prevents desk penetration', () => {
+    const { arena, batch, bounds } = mount()
+    const hands = batch('fabric-digit')
+    const pad = bounds('console-frame').max.z
+    const state = { phase: 'point', score: [0, 1] } as Snapshot
+    const m = new Matrix4(),
+      v = new Vector3(),
+      pos = hands.geometry.attributes.position
+    let deskGap = Infinity,
+      tabletGap = Infinity
+    for (const side of [0, 1] as const) {
+      arena.event!({ kind: 'point', side, tick: 0 } as StudioEvent, state)
+      for (let tick = 0; tick <= 240; tick++) {
+        arena.frame!({ ...state, tick }, 1 / 240, 0)
+        for (let i = 0; i < hands.count; i++) {
+          hands.getMatrixAt(i, m)
+          for (let j = 0; j < pos.count; j++) {
+            v.fromBufferAttribute(pos, j).applyMatrix4(m)
+            deskGap = Math.min(deskGap, v.y - 1.082)
+            tabletGap = Math.min(tabletGap, Math.abs(v.z) - pad)
+          }
+        }
+      }
+    }
+    expect(deskGap).toBeGreaterThanOrEqual(0)
+    expect(deskGap).toBeLessThan(0.001)
+    expect(tabletGap).toBeGreaterThan(0.001)
+    arena.dispose!()
+  })
   it('signals the correct side, keeps elbow joints closed and clears the microphone', () => {
     const { arena, batch, bounds } = mount(640)
     const limbs = batch('fabric-limb')
