@@ -204,3 +204,12 @@ equal. The shared reference team's synthetic crossing produced one hit at
 1.0524055 ms and no duplicate event on either target. In the integrated
 Chromium keyboard test the serve at 86 led to three contacts and a point
 at 584. Next, isolate the remaining angular velocity discrepancies.
+
+### Replay cycle 2 · Angular speed
+
+The inverse tangent used by the quaternion step differed across targets.
+Folded nonnegative arguments into the first octant, reduced the ratio
+to at most tan(π/8) in magnitude, then evaluated the alternating series
+through degree 45. Only 59 records still differed. The rotated rim suite
+retained zero misses. In the Chromium keyboard test the serve at 77 led
+to three contacts and a point at 575. Next, unify per-sample rotations.

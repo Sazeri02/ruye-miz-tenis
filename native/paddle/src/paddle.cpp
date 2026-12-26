@@ -339,7 +339,7 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
     const Vec axis = v*a.w-u*b.w+cross(u,v);
     const double sine = norm(axis);
     if (sine<1e-14) return {};
-    const double angle = 2*std::atan2(sine,std::abs(cosine));
+    const double angle = 2*detail::arcTangent(sine,std::abs(cosine));
     return axis*((cosine<0 ? -angle : angle)/(sine*dt));
 }
 
