@@ -68,17 +68,33 @@ void stance(Snapshot& s) {
     s.ball = {{root.x - sign*.16, 1.02, sign*std::max(1.54, sign*root.z - .38)}, {}, {}};
 }
 
+constexpr double tossSpeed = 2.2;
+constexpr int strikeTick = 95;
+
+// A vertical toss has the same free-flight speed at the planned
+// contact tick for every stationary release. Measure that once with
+// the production drag model. Never feed this probe back to the ball.
+double descending_speed() {
+    static const double speed = [] {
+        BallState toss{{0, 1.02, 1.54}, {0, tossSpeed, 0}, {}};
+        for (int i = 0; i < 2*strikeTick; ++i)
+            toss = ball::flight(toss, Dt*.5);
+        return toss.velocity.y;
+    }();
+    return speed;
+}
+
 bool release(Components& c, Snapshot& s, Events& out) {
     c.releaseTick = s.tick;
     c.release = s.ball.position;
     c.ready = s.players[s.server];
     c.service = c.command[s.server];
-    s.ball.velocity = {0, 2.2, 0};
+    s.ball.velocity = {0, tossSpeed, 0};
     if (!dispatch(c, s, out, Action::TossBall, c.rules.score().server)) return false;
     // Scripted release assumes an open, visible palm and cleared free arm.
     // Rise, descent and court boundaries are measured by the rules tracker.
     c.toss.emplace(c.rules.score(), s.tick, match::courtBall(c.rules, s.ball, view), match::Release{true, true, true, true});
-    out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, 2.2};
+    out.items[out.count++] = {s.tick, Kind::serve, s.server, s.ball.position, tossSpeed};
     return true;
 }
 
@@ -105,15 +121,15 @@ void service_pose(const Components& c, Snapshot& s) {
     const double offset = c.release.x - std::clamp(c.release.x, -.16, .16);
     // Compensate for the longer path of a cross-court short cut.
     const double cross = std::max(0., -offset*c.service.aimX);
-    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + .2*cut*cross;
+    const double soft = 2.2 + 1.2*faceCut*(1-faceCut) - .30*top + .2*faceCut*cross;
     const double speed = drive + touch*(soft - drive);
     const double face = -.14 + .08*faceCut;
     const double pitch0 = face + touch*(.06 - .19*faceCut - .01*top - face);
     // Relative velocity along the up-axis vanishes at this brush speed.
-    const double vertical = 2.18 - 9.81 * 95*Dt;
+    const double vertical = descending_speed();
     const double natural = vertical + speed*(2*pitch0*std::sqrt(1-pitch0*pitch0))/(1-2*pitch0*pitch0);
     const double brush = natural + cut*(-3-natural) + top*(1-natural);
-    const double t = std::clamp((static_cast<double>(age) - 95)*Dt, -.06, .032);
+    const double t = std::clamp((static_cast<double>(age) - strikeTick)*Dt, -.06, .032);
     const double u = std::min(1., age / 70.0);
     auto& player = s.players[s.server];
     const auto& a = c.ready.paddle;

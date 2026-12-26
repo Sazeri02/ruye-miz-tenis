@@ -675,3 +675,8 @@ Partial trigger inputs had the wrong spin sign in 312/900 deliveries. Project ve
 
 The simple projection sent 122/945 out. Blend an intermediate face angle through neutral and adjust for toss drag.
 900/900 signed and 945/945 landed, max neutral 0.179 rad/s. Replace the descent estimate.
+
+## Analog cycle 3 — Sample the drag model at the planned contact tick
+
+A fixed drag offset ignored the flight model. Use the measured descent of the free toss at the planned strike tick.
+0.125 rad/s max neutral on 945 pressure samples, 939/945 after movement. Inspect the six net clips.
