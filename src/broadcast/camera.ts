@@ -66,6 +66,7 @@ export class BroadcastRig {
   private extraTilt = 0
   private focusZ = 0
   private retreat = 0
+  private depthLead = 0
   private previousShot?: CameraCue['shot']
   private previousAspect = 0
   private previousRise = 0
@@ -122,6 +123,13 @@ export class BroadcastRig {
     if (cue.shot !== this.previousShot) this.previousAspect = 0
     this.previousShot = cue.shot
     if (cue.shot !== 'player') this.following = false
+    // Lead a deep return toward the camera before it runs under the
+    // near player. Ease the retreat back after the point without a cut.
+    if (cue.shot === 'player' || cue.shot === 'wide') {
+      const lead = this.lateral && cue.ball ? portrait * MathUtils.smoothstep(side * cue.ball.z, 1.82, 4.48) : 0
+      this.depthLead = this.previousAspect === camera.aspect && cue.dt !== undefined && cue.dt >= 0
+        ? Math.max(lead, this.depthLead * Math.exp(-cue.dt / 0.72)) : lead
+    }
     if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
     switch (cue.shot) {
       case 'sideline': {
@@ -221,7 +229,7 @@ export class BroadcastRig {
         const depth = Math.max(1.8, side * this.shoulder.z, side * cue.player.z - 0.3)
         const narrow = 1 - MathUtils.smoothstep(camera.aspect, 0.5, 1.4)
         eye.set(x * 0.92 - (0.29 + 0.21 * narrow) * side, 3.76 + 0.85 * narrow,
-          (depth + 1.73 + 0.65 * narrow) * side)
+          (depth + 1.73 + 0.65 * narrow + 1.15 * this.depthLead) * side)
         aim.set(x * (0.31 + 0.23 * narrow), 0.97, (0.44 + 0.48 * narrow) * side)
         fov = 36
         bounds = table
@@ -379,6 +387,13 @@ export class BroadcastRig {
       }
     }
     if (cue.shot === 'player' || cue.shot === 'wide' || cue.shot === 'sideline') {
+      if (this.depthLead > 0 && cue.shot !== 'sideline') {
+        // Start from the athlete-only frame before fitting the descending
+        // ball. The exact point fit below may always widen this further.
+        const base = Math.max(tangent, (this.up + this.down) / (2 * (1 - top - bottom)))
+        const open = MathUtils.degToRad(cue.shot === 'player' ? 81 : 59) / 2
+        tangent = Math.max(tangent, Math.tan(MathUtils.lerp(Math.atan(base), open, this.depthLead)))
+      }
       const b = cue.ball
       // Stay on a live return down to the floor. A wide miss can remain
       // in play for dozens of ticks after dropping below the table.

@@ -441,3 +441,7 @@ After the simulation update, the previous command peaked below 1.26 m. A new com
 ## Phone review 9 · Current integrated point transition
 
 On the coordinated 956c56e build the high return landed behind the near player. A 240 Hz trace with a representative top board showed vertical net jumps of 79.54 px court and 33.97 px shoulder. Reserve a result strip as the ball comes deep and decay the vertical shift with the pan. The same trace gives 0.54 and 0.52 px. Browser with the actual UI measured 0.57 px court and 0.56 px player at the call, with both heads clear of the title. No missed live or score-covered centre samples. 103 tests passed. The player lens still peaks at 106.92°/s during descent. Address late widening next.
+
+## Phone review 10 · Deep lob tracking
+
+Begin opening from the body fit as the return travels behind the near player, with a 1.15 m maximum retreat on the portrait shoulder mount. Preserve exact coverage when the real descent exceeds that lead. In the same native 240 Hz trace peak lens speed fell from 106.92 to 41.73°/s in player and from 68.73 to 34.84°/s in court. Chromium showed the floor ball below both complete athletes at tick 875, the winner clear at 941, and a readable restart at 1116. Vertical shift at 876 was 0.49 px court and 0.59 px shoulder. 105 tests passed. Next check the compact landscape HUD and replay aperture through the new high arc.

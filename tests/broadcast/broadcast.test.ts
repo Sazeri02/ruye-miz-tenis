@@ -1143,3 +1143,21 @@ it.each(['wide', 'player'] as const)('settles the %s vertical crop after a retur
   expect(Math.abs(new Vector3(0, 0.76, 0).project(after).y - net) * 422).toBeLessThan(2)
   expect((1 - new Vector3(0, 1.9, -1.9).project(after).y) / 2).toBeGreaterThan(0.23)
 })
+
+it.each(['wide', 'player'] as const)('leads a high return toward the %s camera before the late descent', shot => {
+  const rig = new BroadcastRig()
+  const subjects = state(0).players
+  const cue = { shot, subjects, dt: 1 / HZ, score: { top: 0.04, bottom: 0.137, right: 0.57 },
+    player: subjects[0].position, opponent: subjects[1].position }
+  let lens = 0
+  for (let i = 0; i <= 204; ++i) {
+    const t = i / 204
+    const ball = { x: 0.34 - t, y: 2.746 - 2.714 * t * t, z: 1.73 + 3.3 * t - 0.55 * t * t }
+    const camera = rig.frame({ ...cue, ball }, 390 / 844)
+    if (lens) expect(Math.abs(camera.fov - lens) * HZ).toBeLessThan(52)
+    const p = new Vector3().copy(ball).project(camera)
+    expect(Math.abs(p.y)).toBeLessThan(0.881)
+    lens = camera.fov
+  }
+  expect(lens).toBeLessThan(shot === 'player' ? 82 : 60)
+})
