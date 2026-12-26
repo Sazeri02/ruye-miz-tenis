@@ -57,6 +57,7 @@ const finish = /* glsl */ `
   uniform sampler2D halo;
   uniform float amount;
   uniform float smoothing;
+  uniform float resample;
   uniform vec2 stepUV;
   varying vec2 vUv;
   void main() {
@@ -73,7 +74,19 @@ const finish = /* glsl */ `
       vec3 delta = abs(nw - se) + abs(ne - sw);
       float edge = max(delta.r, max(delta.g, delta.b)) / (.06 + max(mean.r, max(mean.g, mean.b)));
       float weight = smoothing * mix(1., .17, smoothstep(.3, .9, edge));
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, mean, weight);
+      vec3 filtered = mix(gl_FragColor.rgb, mean, weight);
+      if (resample > 0.) {
+        // Browser enlargement adds another low-pass filter. Restore contrast
+        // on narrow bright features, without dark undershoot or hue shifts.
+        vec3 c = gl_FragColor.rgb;
+        float peak = max(c.r, max(c.g, c.b));
+        float detail = max(0., 1. - max(mean.r, max(mean.g, mean.b)) / max(peak, .01));
+        float rise = smoothstep(.10, .30, peak) * smoothstep(.08, .30, detail);
+        vec3 compensated = c * (1. + min(detail * 1.3, .52));
+        vec3 scaled = mix(mix(c, mean, weight * .55), compensated, rise);
+        filtered = mix(filtered, scaled, resample);
+      }
+      gl_FragColor.rgb = filtered;
     }
     gl_FragColor.rgb += amount * texture2D(halo, vUv).rgb;
     #include <tonemapping_fragment>
@@ -84,7 +97,7 @@ const finish = /* glsl */ `
 function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
-      smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
+      resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -230,6 +243,7 @@ export class Optics {
       }
       this.display.uniforms.halo!.value = glare > 0 ? this.a.texture : null;
       this.display.uniforms.amount!.value = glare;
+      this.display.uniforms.resample!.value = Math.min(1, smoothing / .65, Math.max(0, (1 - renderer.getPixelRatio()) * 5));
       this.display.uniforms.stepUV!.value.set(.5 / width, .5 / height);
       this.display.uniforms.smoothing!.value = this.accumulated ? 0 : smoothing;
       this.draw(renderer, this.display, source, null);

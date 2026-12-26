@@ -46,6 +46,7 @@ try {
     ['high', 640, 360, 'shot=end&still&relight'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
+    ['high', 640, 360, 'shot=broadside&adaptive'],
     ['high', 640, 360, 'shot=broadside&render=high&fault=no-hdr'],
     ['high', 640, 360, 'shot=broadside&fault=incomplete-target'],
   ]) {
@@ -79,7 +80,11 @@ try {
       const { width, top, bottom, ballDiameterPx } = report.court;
       assert.ok(width >= .31 && width <= .32);
       assert.ok(Math.abs(top - .53) < .005 && Math.abs(bottom - .67) < .005);
-      assert.ok(ballDiameterPx > 2.5 && ballDiameterPx < 3);
+      if (params.includes('adaptive')) {
+        assert.equal(report.width, 512);
+        assert.equal(report.height, 288);
+        assert.ok(ballDiameterPx > 2 && ballDiameterPx < 2.4);
+      } else assert.ok(ballDiameterPx > 2.5 && ballDiameterPx < 3);
     }
     if (recover) {
       const after = JSON.parse(await canvas.getAttribute('data-recovered'));

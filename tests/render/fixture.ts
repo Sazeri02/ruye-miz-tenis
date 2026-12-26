@@ -59,7 +59,7 @@ const pose: Snapshot = {
 // Match host ordering. Venue calibration follows creation of the render module.
 if (query.has('rig')) renderer.toneMappingExposure = .9;
 const calibration = [renderer.toneMapping, renderer.toneMappingExposure, renderer.shadowMap.type];
-stack.configure({ resolutionScale: 1 });
+stack.configure({ resolutionScale: query.has('adaptive') ? .8 : 1 });
 function draw() {
   stack.resize(innerWidth, innerHeight, devicePixelRatio);
   for (const module of modules) {
