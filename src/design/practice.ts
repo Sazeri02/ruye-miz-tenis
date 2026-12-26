@@ -1,3 +1,4 @@
+import { closeZoneM } from './service'
 import { createReceiveSummary, type ReceiveReading } from './reception'
 import { createPlacementReview } from './placement'
 import { createReturnObserver, shortZoneM } from './return'
@@ -29,7 +30,7 @@ export function practiceGoal(drill: Drill) { return plans[drill].goal }
 export function practiceTarget(drill: Drill, attempt: number, hand: DesignSettings['handedness'], challenge: Challenge = 'build'): Target {
   switch (drill) {
     case 'depth': return { minX: -0.52, maxX: 0.52, minZ: -end, maxZ: -0.81 }
-    case 'touch': return { minX: -side, maxX: side, minZ: challenge === 'confirm' ? -shortZoneM : -0.68, maxZ: 0 }
+    case 'touch': return { minX: -side, maxX: side, minZ: challenge === 'confirm' ? -shortZoneM : -closeZoneM, maxZ: 0 }
     case 'switch': {
       const right = (attempt % 2 === 0) === (hand === 'right')
       return { minX: right ? 0.19 : -side, maxX: right ? side : -0.19, minZ: -end, maxZ: -0.72 }

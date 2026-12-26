@@ -255,3 +255,33 @@ test('an exceptionally long game is reviewed alone and clears pooled history', (
     expect(read().difficultySample).toEqual({ matches: 1, played: n, wins: n / 2 })
   }
 })
+
+test.each([0, 1] as const)('trace service bounces and the legal first reply from server %d', server => {
+  const { send, read } = match()
+  const other = server === 0 ? 1 : 0
+  const sign = server === 0 ? 1 : -1
+  function feed(depth: number) {
+    send('serve', server)
+    send('paddle', server)
+    send('table', server, sign)
+    send('table', other, -sign * depth)
+  }
+  feed(0.4)
+  send('let', server)
+  feed(0.68)
+  send('paddle', other)
+  send('net', other)
+  send('table', other, -sign * 0.1)
+  send('point', server)
+  feed(0.681)
+  send('paddle', other)
+  send('table', server, sign)
+  send('paddle', server)
+  send('table', other, -sign)
+  send('point', 0)
+  const { serving, receiving } = read().servicePatterns
+  expect(server === 0 ? serving : receiving).toEqual({
+    close: { played: 1, returned: 0, won: +!server },
+    beyond: { played: 1, returned: 1, won: 1 },
+  })
+})

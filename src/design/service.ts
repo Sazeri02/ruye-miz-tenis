@@ -1,0 +1,63 @@
+import type { Side, StudioEvent } from '../contracts'
+
+// This marks the opening touch exercise. It does not predict a second bounce.
+export const closeZoneM = 0.68
+type Band = 'close' | 'beyond'
+export interface Service {
+  server: Side
+  band: Band
+  returned: boolean
+}
+
+export function createServiceTracker() {
+  let server: Side | null = null
+  let firstBounce = false
+  let struck = false
+  let sample: Service | undefined
+
+  function observe(event: StudioEvent): Service | undefined {
+    if (event.kind === 'point') {
+      server = null
+      const measured = sample
+      sample = undefined
+      return measured
+    }
+    if (event.kind === 'serve' || event.kind === 'let') {
+      server = event.kind === 'serve' ? event.side : null
+      firstBounce = false
+      struck = false
+      sample = undefined
+      return
+    }
+    if (server === null) return
+    if (event.kind === 'paddle' && event.side !== server && sample) struck = true
+    if (event.kind !== 'table') return
+    const z = event.position.z * (server === 0 ? 1 : -1)
+    if (!Number.isFinite(z) || z === 0) return
+    if (!firstBounce) {
+      if (z > 0) firstBounce = true
+      else server = null
+    } else if (!sample) {
+      if (z < 0) sample = { server, band: -z <= closeZoneM ? 'close' : 'beyond', returned: false }
+      else server = null
+    } else if (struck && z > 0) {
+      sample.returned = true
+    }
+  }
+  return { observe }
+}
+
+export function servicePatterns(points: readonly { won: boolean, service?: Service }[]) {
+  function bands() {
+    return { close: { played: 0, returned: 0, won: 0 }, beyond: { played: 0, returned: 0, won: 0 } }
+  }
+  const serving = bands(), receiving = bands()
+  for (const { service, won } of points) {
+    if (!service) continue
+    const row = (service.server === 0 ? serving : receiving)[service.band]
+    row.played++
+    if (service.returned) row.returned++
+    if (won) row.won++
+  }
+  return { serving, receiving }
+}

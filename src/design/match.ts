@@ -1,3 +1,4 @@
+import { createServiceTracker, servicePatterns, type Service } from './service'
 import { createReturnObserver, shortZoneM } from './return'
 import type { Side, StudioEvent } from '../contracts'
 import { difficulties, type Difficulty } from './balance'
@@ -5,6 +6,7 @@ import type { Drill } from './practice'
 
 interface Point {
   server?: Side
+  service?: Service
   won: boolean
   returns: number
   missed: boolean
@@ -46,6 +48,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
   const points: Point[] = []
   let current = newPoint()
   const observer = createReturnObserver()
+  const services = createServiceTracker()
   let lastPointTick = -1
   let played = 0
   let winsTotal = 0
@@ -63,6 +66,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
         item.played === played && pointLog.every((value, i) => value === item.pointLog[i]))
       return
     }
+    const service = services.observe(event)
     const outcome = observer.observe(event)
     if (outcome && outcome.feedDepthM <= shortZoneM) {
       current.shortFeeds++
@@ -77,6 +81,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
         break
       case 'point':
         lastPointTick = event.tick
+        if (service) current.service = service
         current.won = event.side === 0
         // Tick and winner fit exactly in a JS integer for a uint32 tick.
         if (played < maxPooledPoints) pointLog.push(2 * event.tick + event.side)
@@ -131,7 +136,7 @@ export function createMatchReview(previous: readonly PriorMatch[] = []) {
     }
     return {
       played: points.length, wins, serving: split(0), receiving: split(1),
-      returns, misses, shortFeeds, practice, complete,
+      returns, misses, shortFeeds, practice, complete, servicePatterns: servicePatterns(points),
       fullMatch: { played, wins: winsTotal },
       difficultySample,
       suggestedDifficulty: supported ? candidate : null,

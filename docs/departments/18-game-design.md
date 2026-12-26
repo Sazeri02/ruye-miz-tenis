@@ -375,3 +375,17 @@ that line 750 of 1,312 came back. Added standard gamepad reports through
 gamepadReader. Commands matched the keyboard for all 108 combinations
 of placement, trim and charge. This verifies simulated hardware reports
 only. Next, capture measured service patterns and legal replies in matches.
+
+## Service review 3 · Track actual replies in the match adapter
+
+Added separate near and far service bands. A reply requires a receiver
+paddle and a bounce back on the server's half. A let clears the sample.
+Passed 78 tests, build and 1,728 WASM comparisons of measured bounce,
+reply and point. The integrated browser originally timed out waiting
+90 seconds at 1280×720 under software rendering. At 640×360 the new
+post-point menu placed a review button after Restart, breaking a fixed
+position assumption. Search by keyboard focus instead. Chromium passed
+at 640×360 and 390×844, short aim plus Space, pause, confirmed restart
+and WASM replays. Both short serves won without a legal reply. The idle
+replay missed, and the commanded stroke landed outside its target.
+Next, check whether a repeated opening can distort a difficulty suggestion.

@@ -64,6 +64,9 @@ try {
           const won = event.side === 0
           assert.deepEqual(coach.read().match.serving, { played: 1, won: +won })
           if (bounce === null) return { kind: 'noFeed' }
+          const band = bounce <= 0.68 ? 'close' : 'beyond'
+          const report = coach.read().match.servicePatterns.serving
+          assert.deepEqual(report[band], { played: 1, returned: +returned, won: +won })
           return { kind: 'played', bounce, returned, contact, won }
         }
       }
