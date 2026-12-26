@@ -44,3 +44,13 @@ native run measured 300 ns per call, 1.58e-16 s maximum error and no misses.
 The WebAssembly fixture also missed none with the same maximum time error.
 These are individual local measurements, not browser timing guarantees.
 All 40 original checks and release build passed. Next, measure rim transitions.
+
+### Cycle 3 · Corner response
+
+At 10 m/s normal incidence, tracing both corners in 0.5 degree increments
+exposed a 2.8 m/s speed jump and two incorrect edge labels. Added continuous
+rubber/rim interpolation by squared normal projection, with faceWeight on the
+contact for downstream use. Across 364 cases the maximum adjacent jump was
+0.02443 m/s with no misses or incorrect edge labels in native and Wasm tests.
+Earlier suites, CMake smoke and release passed. Next, check rotating re-entry
+after a ball starts exactly touching but moving away.

@@ -120,11 +120,21 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     const double vn = dot(rel,n);
     const Vec slip = rel - n*vn;
     const double slipSpeed = norm(slip);
-    const double z = hit.closestPoint.z;
-    const Surface side = std::abs(z)<blade.halfDepth-1e-12 ? Surface::Edge :
-                         (z<0 ? Surface::Back : Surface::Front);
-    const Rubber material = side==Surface::Edge ? blade.rim :
-                            (side==Surface::Front ? blade.front : blade.back);
+    // Weight by the squared projection of the contact normal on the
+    // blade axis. This blends face and rim response continuously as the
+    // ball rolls around the sharp geometric corner.
+    const Vec axis = rotate(path.axes.z,blade.omega,hit.t);
+    const double projection = std::clamp(dot(n,axis),-1.0,1.0);
+    const double weight = projection*projection;
+    const Surface side = weight<0.5 ? Surface::Edge :
+                         (projection<0 ? Surface::Back : Surface::Front);
+    const Rubber rubber = projection<0 ? blade.back : blade.front;
+    const auto blend = [weight](double rim, double face) {
+        return rim*(1-weight)+face*weight;
+    };
+    const Rubber material{blend(blade.rim.restitution,rubber.restitution),
+                          blend(blade.rim.friction,rubber.friction),
+                          blend(blade.rim.grip,rubber.grip)};
     // A prescribed rigid surface has infinite effective mass. For the ball's
     // thin shell, I = 2mr²/3, so a tangential impulse sees inverse mass 2.5/m.
     const double jn = -(1+std::clamp(material.restitution,0.0,1.0))*mass*vn;
@@ -135,7 +145,7 @@ inline Contact resolve(const Sweep& path, Sample hit) {
     out.position = point-r;
     out.velocity = out.velocity + impulse*(1/mass);
     out.spin = out.spin + cross(r,impulse)*(1.5/(mass*radius*radius));
-    return {true,hit.t,side,point,n,surfaceV,impulse,out};
+    return {true,hit.t,side,point,n,surfaceV,impulse,out,weight};
 }
 
 

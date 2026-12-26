@@ -24,7 +24,8 @@ struct Contact {
     Surface surface{};
     Vec3 point{}, normal{}, surfaceVelocity{};
     Vec3 impulse{}; // N s applied to ball
-    BallState outgoing{}; // at contact, not integrated to end of tick
+    BallState outgoing{}; // at contact, before integrating the rest of the tick
+    double faceWeight{}; // 0 for pure rim, 1 for pure rubber
 };
 
 // First closing contact. Ball center travels at constant velocity; paddle
