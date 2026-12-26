@@ -444,3 +444,19 @@ still below the limit of 24. Peak tracking error held at 23.162 mm.
 Native and WASM tests, browser D/W/A/S, 7,200 release and replay samples,
 640 restores and 2,400 parity frames passed. Next, reduce small-target
 acceleration transients while preserving tracking accuracy.
+
+### 6 · Damp the last millimetres of the approach
+
+With the new push-off limit, the pursuit probe still had 19 acceleration
+changes above 5 m/s² in a tick. Extend the braking horizon by at most one
+tick within the last 5 mm, and confirm low speed over adjacent samples
+before switching to ready. The ten-second probe now measured zero spikes,
+16 gait changes, and 23.164 mm peak error (0.002 mm more than cycle 5).
+Static precision and immediate keyboard-release checks passed.
+
+Re-tested on 0b0176b with engine a7753ba4 and AI 32eb5798 staged together.
+The actual browser accepted D/W/A/S and entered and exited the side lane.
+Native and WASM movement fixtures, 640 restores, 7,200 release samples,
+7,200 replay seeks and parity over 2,400 frames, 24 events and three points
+passed. Next, observe planted feet and grip alignment on the skinned
+athletes during high-speed depth reversals in the live WASM court.

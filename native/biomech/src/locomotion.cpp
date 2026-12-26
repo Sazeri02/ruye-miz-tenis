@@ -216,7 +216,10 @@ InputCommand track(const Motion& m, const PlayerState& player, int side, Vec3 ta
   const double dz = t.z - p.z;
   const double distance = norm(dx, dz);
   constexpr double a = .90 * braking;
-  const double gain = 2 * a / (std::sqrt(square(a * Dt) + 2 * a * distance) + a * Dt);
+  // Extend the braking horizon by up to one tick in the final 5 mm.
+  // This softens direction changes as a moving target passes the root.
+  const double horizon = Dt * (1 + square(std::max(0., 1 - distance / .005)));
+  const double gain = 2 * a / (std::sqrt(square(a * horizon) + 2 * a * distance) + a * horizon);
   // Use the component of velocity across that ray to redirect the push
   // when a target changes mid-stride. Taper feedback close to the target.
   const double cross = (m.velocity.x * dz - m.velocity.z * dx) / (square(distance) + .0025);
@@ -327,7 +330,7 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
            && norm(vx - v.x, vz - v.z) > .045)
     m.gait = Gait::brake;
   else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
-  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 || norm(vx, vz) > .03
+  else m.gait = speed > .03 || norm(m.velocity.x, m.velocity.z) > .03 || norm(vx, vz) > .03
                     ? Gait::shuffle : Gait::ready;
 
   // The foot opposite the direction of acceleration supplies the push.

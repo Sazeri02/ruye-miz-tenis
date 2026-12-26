@@ -200,7 +200,7 @@ void pursuit() {
     changes += m.gait != old.gait;
     spikes += std::abs(m.acceleration.x - old.acceleration.x) > 5.;
   }
-  assert(changes < 32 && spikes < 24 && peak < .025);
+  assert(changes < 24 && spikes == 0 && peak < .025);
   std::printf("pursuit changes %d, acceleration spikes %d, peak error %.3f mm\n",
               changes, spikes, peak * 1000);
 }
