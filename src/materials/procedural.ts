@@ -163,6 +163,7 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
     bloodAt: gridField(20, seed + 9, 10),
   } : null;
   const patchAt = kind === 'eye' || kind === 'ball' ? null : gridField(5, seed + 1);
+  const yarnAt = kind === 'textile' ? gridField(3, seed + 11, 17) : null;
   const poreAt = kind === 'skin' ? gridField(33, seed + 2) : null;
   const relief = kind === 'eye' ? null : new Uint8Array(existingRelief ? 0 : width * size * channels);
   for (let y = 0; y < size; y++) {
@@ -230,8 +231,11 @@ export function* bakeSurface(kind: Surface, size: number, seed: number, repeat: 
           const loop = Math.sqrt(rib) * (0.35 + 0.65 * crown);
           const interlock = (1 - rib) * (1 - crown);
           height = 0.56 * loop - 0.23 * interlock - 0.16 + 0.14 * grain;
-          value = 230 + 54 * height + 11 * patch;
-          rough = 0.96 - 0.16 * loop + 0.035 * grain;
+          // Closely spaced loops merge at a reaction-camera distance. A
+          // slower variation in yarn dye survives a few levels of filtering.
+          const yarn = yarnAt!(u, v) - 0.5;
+          value = 230 + 54 * height + 18 * patch + 18 * yarn;
+          rough = 0.96 - 0.16 * loop + 0.035 * grain - 0.04 * yarn;
           break;
         }
         case 'rubber':

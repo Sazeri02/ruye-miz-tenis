@@ -190,3 +190,9 @@ At 960×540 a long bright stripe ran along the dry right forearm. Lowered the dr
 An oblique, lower-frequency sample of the existing relief limits coverage of the projected skin film. The first variation alone left peak green at 177. Limiting the upper coverage factor to 0.82 reduced the peak to 168. Pixels above 160 fell from 37 to 20 in the same 49 × 32 forearm area and from 261 to 99 on the other arm's larger crop. The dry contact view stayed byte-identical. Compared wet and dry contact views and the red player's reaction. The uniform controls this extra lookup and the dry case skips it.
 
 The first variant passed 397 tests with two skips and both entry views. The revised build and both entry sizes passed at ticks 160/432 including pause and restart. Added `node tests/materials/studio.mjs 'contact&moisture=1'` to check the actual studio scene in Chromium after a release build. It reported 67.7% lit pixels and no clipped whites. Next, check knit details in both players' reactions.
+
+## Integrated finishes 3 · knitted team shirts
+
+The visible loop detail in a macro view disappeared under the mip filter in reaction framing. Added lower-frequency, lengthwise yarn variation coupled to roughness. Tested the actual athletes under the studio light banks. In a 44 × 28 region of the red sleeve at (570,344), mean absolute red deviation from the two vertical neighbours' average grew from 1.18 to 2.53 levels while mean red moved from 181.49 to 182.12. On the blue reaction panel at (370,359), the same blue-channel measure changed 1.19 → 1.67 and mean blue moved less than one level. Both shirt colours remained within the six-level tier limit in the folded-panel tests.
+
+The production build, 397 tests with two skips, entry ticks 176/448 with pause and restart, and 22 WebGL checks passed. Rechecked both athlete reactions and the contact framing. Next, compare the host paddle with the library rubber on the same geometry.
