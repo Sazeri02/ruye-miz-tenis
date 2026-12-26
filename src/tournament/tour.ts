@@ -95,15 +95,27 @@ function extendsHistory(before: string, after: string): boolean {
 export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
   let previous: string | null | undefined
   let canonical: string | undefined
+  // A storage adapter may accept a write and fail on the confirming read.
+  // Only that exact attempt can be acknowledged without writing again.
+  let unconfirmed: string | undefined
 
   function commit(tour: Tour, replace: boolean): 'saved' | 'conflict' | 'unavailable' {
     try {
-      if (storage.getItem(key) !== previous || previous === undefined) return 'conflict'
+      if (previous === undefined) return 'conflict'
+      const current = storage.getItem(key)
       const data = tour.save()
+      if (current !== previous) {
+        if (unconfirmed !== data || current !== data) return 'conflict'
+        previous = canonical = data
+        unconfirmed = undefined
+        return 'saved'
+      }
       if (!replace && canonical && data !== canonical && !extendsHistory(canonical, data)) return 'conflict'
       if (previous !== data) {
         storage.setItem(key, data)
+        unconfirmed = data
         const observed = storage.getItem(key)
+        unconfirmed = undefined
         if (observed !== data) return observed === previous ? 'unavailable' : 'conflict'
       }
       previous = canonical = data
@@ -113,7 +125,7 @@ export function tourSlot(storage: TourStorage, key = 'rmt.tournament.v1') {
 
   return {
     read(): TourSlot {
-      previous = canonical = undefined
+      previous = canonical = unconfirmed = undefined
       let raw: string | null
       try { raw = storage.getItem(key) } catch { return { status: 'unavailable' } }
       if (raw === null) {

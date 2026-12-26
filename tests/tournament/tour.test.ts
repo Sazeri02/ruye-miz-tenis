@@ -162,3 +162,33 @@ test('a storage implementation that silently drops a write must keep retry avail
   expect(slot.write(tour)).toBe('saved')
   expect(raw).toBe(tour.save())
 })
+
+test('an unreadable write acknowledgement retries the same bytes without a duplicate write', () => {
+  const tour = new Tour('p1', field(8), spec.startsAt, 5)
+  let raw: string | null = null
+  let writes = 0
+  let readFails = false
+  const slot = tourSlot({
+    getItem() {
+      if (readFails) throw Error('Temporary read failure')
+      return raw
+    },
+    setItem(_key, value) {
+      writes++
+      raw = value
+      readFails = true
+    },
+  })
+  expect(slot.read().status).toBe('empty')
+  expect(slot.write(tour)).toBe('unavailable')
+  expect(slot.write(tour)).toBe('unavailable')
+  readFails = false
+  expect(slot.write(tour)).toBe('saved')
+  expect(writes).toBe(1)
+  tour.current.record(result(tour.current.next[0], 5))
+  expect(slot.write(tour)).toBe('unavailable')
+  readFails = false
+  raw = new Tour('p2', field(8), spec.startsAt, 5).save()
+  expect(slot.write(tour)).toBe('conflict')
+  expect(writes).toBe(2)
+})

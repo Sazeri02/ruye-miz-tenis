@@ -15,14 +15,27 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(90_000)
   const key = 'rmt.tournament.v1'
-  await page.addInitScript(key => {
+  const unconfirmed = process.argv.includes('--unconfirmed')
+  await page.addInitScript(({ key, unconfirmed }) => {
     const write = Storage.prototype.setItem
+    const read = Storage.prototype.getItem
+    let miss = false
+    Storage.prototype.getItem = function (name) {
+      if (name === key && miss) {
+        miss = false
+        throw new DOMException('Temporary failure', 'InvalidStateError')
+      }
+      return read.call(this, name)
+    }
     window.attempts = 0
     Storage.prototype.setItem = function (name, value) {
-      if (name === key && ++window.attempts === 1) return
+      if (name === key && ++window.attempts === 1) {
+        if (!unconfirmed) return
+        miss = true
+      }
       write.call(this, name, value)
     }
-  }, key)
+  }, { key, unconfirmed })
   const button = name => page.getByRole('button', { name, exact: true })
   const saved = () => page.evaluate(key => localStorage.getItem(key), key)
   const menu = async () => {
@@ -35,14 +48,17 @@ try {
   await button('Start circuit').click()
   await page.waitForFunction(() => window.attempts > 0)
   assert.equal(await button('Retry save').count(), 1)
-  assert.equal(await saved(), null)
+  const previous = await saved()
+  if (unconfirmed) assert.deepEqual(JSON.parse(previous).events, [[]])
+  else assert.equal(previous, null)
   assert.equal(await page.locator('canvas').getAttribute('data-paused'), 'true')
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'unsaved.png' })
   await button('Retry save').click()
   await button('Resume circuit').waitFor()
   const checkpoint = await saved()
   assert.deepEqual(JSON.parse(checkpoint).events, [[]])
-  assert.equal(await page.evaluate(() => window.attempts), 2)
+  if (unconfirmed) assert.equal(previous, checkpoint)
+  assert.equal(await page.evaluate(() => window.attempts), unconfirmed ? 1 : 2)
   await page.reload()
   await menu()
   await button('Resume circuit').click()
@@ -50,7 +66,7 @@ try {
   assert.equal(await saved(), checkpoint)
   assert.equal(await page.evaluate(() => window.attempts), 0)
   assert.deepEqual(errors, [])
-  console.log('Silent write loss, guarded retry and native reload passed')
+  console.log(unconfirmed ? 'Lost acknowledgement' : 'Silent write loss', 'guarded retry and native reload passed')
 } finally {
   await browser?.close()
   await server.close()
