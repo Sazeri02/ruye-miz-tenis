@@ -463,3 +463,13 @@ rings in bind space. Incompatible templates retain fit-normal limits.
     outer-band ray samples cleared the neck by at least 8.73 mm and no
     posed face reversed or collapsed. Next, distribute the remaining
     bend across the coarse front arc.
+
+39. The front remained flat across a single coarse span. Replaced the
+    local three-point press with a continuous easing of the front drop,
+    fading to zero at the sides. Row 22 front turns fell to 25.63°
+    match and 35.40° compact. Build and 45 tests passed. Front and
+    oblique replay views exposed a smoother V, with short straight
+    spans still visible on the compact piping. Both replay meshes passed
+    805,600 total face checks and 15,200 trim ray samples, minimum radial
+    gap 8.65 mm. Next, measure the high-frequency radial ripples that
+    remain when the knitted panel meets the bound edge.

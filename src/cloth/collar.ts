@@ -34,13 +34,14 @@ export function fitCollar(mesh: Mesh, geometry: BufferGeometry) {
       if (!anchored) return
     }
   }
-  // Distribute the front bend over the next two stitches. Apply the
-  // identical shift to every layer to preserve piping thickness and
-  // keep the two halves of the longitudinal UV seam coincident.
-  const rise = p.getY(start+1) - p.getY(start)
-  const press = Math.min(0.0021, Math.max(0, rise * 0.22))
-  for (let v = start; v <= end; v += stride) {
-    for (const c of [0,n]) p.setY(v+c,p.getY(v+c)+press)
-    for (const c of [1,n-1]) p.setY(v+c,p.getY(v+c)-press*0.5)
+  // Round the shoulder of the V as well as the lowest stitch. Each
+  // vertical column moves together so the cut width of every layer
+  // survives the press. Fade out at the sides of the neck.
+  const high = p.getY(start+n/2)
+  const press = Math.min(0.0021, Math.max(0, (p.getY(start+1)-p.getY(start))*0.22))
+  for (let c = 0; c <= n; c++) {
+    const h = Math.min(1, Math.max(0, (high-p.getY(start+c))/drop))
+    const dy = drop*h - (drop-press) * h**0.56
+    for (let v = start+c; v <= end+c; v += stride) p.setY(v,p.getY(v)+dy)
   }
 }
