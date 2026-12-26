@@ -1,7 +1,7 @@
 import { clipShutter } from './shutter';
 import { createCameraMotion } from './camera';
 import { TABLE, type BallState } from '../contracts';
-import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
+import { type PerspectiveCamera, FloatType, HalfFloatType, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector2, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
 
@@ -16,13 +16,14 @@ const maxTravel = 0.026;
 export function createExposure() {
   const motion = createCameraMotion();
   const displacement = new Vector3();
+  const linearTarget = { value: false };
   const response = { value: 1 };
   const interval = new Vector2(-0.5, 0.5);
   const centre = new Vector3();
   const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), response, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), linearTarget, response, shutter: { value: interval }, travel: { value: displacement }, radius: { value: radius } },
     transparent: true, depthWrite: false, depthTest: true,
     vertexShader: /* glsl */ `
       uniform vec3 travel;
@@ -79,6 +80,7 @@ export function createExposure() {
         return vec3(0.86, 0.84, 0.79) * irradiance * RECIPROCAL_PI;
       }
       uniform float radius, response;
+      uniform bool linearTarget;
       uniform vec2 shutter;
       varying vec3 viewRay, centre, movement;
       // Return coverage and its weighted midpoint for one eye ray.
@@ -110,7 +112,8 @@ export function createExposure() {
         // Analytic edges can be narrower than a pixel at broadcast distance.
         // Filter the footprint inside the same tiny mesh, with a single light
         // evaluation and no extra scene pass. Close inserts keep a sharp edge.
-        float filterWidth = smoothstep(0.0035, 0.0065, max(length(dx), length(dy)));
+        float footprint = max(length(dx), length(dy));
+        float filterWidth = smoothstep(0.0035, 0.0065, footprint);
         if (filterWidth > 0.) {
           vec3 u = 0.375 * dx + 0.125 * dy;
           vec3 v = 0.375 * dy - 0.125 * dx;
@@ -128,13 +131,24 @@ export function createExposure() {
         vec4 clip = projectionMatrix * vec4(ray * front, 1.);
         gl_FragDepth = 0.5 + 0.5 * clip.z / clip.w;
         vec3 n = normalize(ray * front - centre - movement * t);
-        gl_FragColor = vec4(shellLight(ray * front, n), 0.56 * coverage * response);
+        // Direct canvas blending happens after output encoding. An HDR pass
+        // blends before the display curve, which lifts faint edges on a dark
+        // court. Compress these small coverage weights in linear light.
+        float alpha = 0.56 * coverage * response;
+        // Keep subpixel motion on the distant three-pixel ball legible.
+        if (linearTarget) alpha *= mix(sqrt(alpha), 1., smoothstep(0.007, 0.016, footprint));
+        gl_FragColor = vec4(shellLight(ray * front, n), alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   }));
   mesh.name = 'vfx.ballExposure';
+  // Read the bound target at draw time, including mid-match tier fallbacks.
+  mesh.onBeforeRender = renderer => {
+    const type = renderer.getRenderTarget()?.texture.type;
+    linearTarget.value = type === HalfFloatType || type === FloatType;
+  };
   mesh.visible = false;
   // The vertex shader expands geometry in view space, including on camera cuts.
   mesh.geometry.computeBoundingSphere();

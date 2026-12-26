@@ -57,7 +57,30 @@ export function courtSweep() {
     }
     const min = Math.min(...totals), max = Math.max(...totals)
     if (!min || max > min * 3 || lost) throw Error(JSON.stringify({ totals, lost }))
-    return { min, max, lost }
+    // A close replay cut after the wide sweep. Hold lighting fixed to
+    // isolate presentation, then exercise a fallback in the same scene.
+    Object.assign(position, { x: .12, y: 1.04, z: .65 })
+    Object.assign(velocity, { x: 0, y: -1.3, z: 9.6 })
+    rig.frame({ shot: 'contact', impact: position, ball: position, relativeTime: 0 }, 16 / 9)
+    step(69)
+    for (const m of [library, court, ball, lights]) m.frame?.(state, 1 / 60, 0)
+    const peaks: { hdr: boolean, peak: number, core: number }[] = []
+    const enabled = shell.visible
+    for (const tier of ['low', 'high', 'low'] as const) {
+      render.configure({ tier, shadows: false })
+      const before = read(false), after = read(enabled)
+      let peak = 0, core = 0
+      for (let j = 0; j < after.length; j += 4) {
+        const delta = after[j] - before[j]
+        peak = Math.max(peak, delta)
+        if (Math.hypot(j / 4 % 48 - 23.5, Math.floor(j / 192) - 23.5) < 9)
+          core = Math.max(core, Math.abs(delta))
+      }
+      peaks.push({ hdr: render.stats().hdr, peak, core })
+    }
+    if (peaks.some(p => p.core > 1 || p.peak < 2 || p.peak > 1.5 * peaks[0].peak)
+        || Math.abs(peaks[2].peak - peaks[0].peak) > 1) throw Error(JSON.stringify(peaks))
+    return { min, max, lost, peaks }
   } finally {
     for (const m of [fx, lights, ball, court, library, render]) m.dispose?.()
     renderer.dispose()
