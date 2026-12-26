@@ -16,6 +16,7 @@ import type { CreateModule, InputCommand, Snapshot, StudioEvent } from '../../sr
 import { strokes, type Stroke } from '../../src/animation'
 import { swing } from './trajectory'
 import { fixture } from './fixture'
+import { attempt } from './sweep'
 
 // Optional replay of a real release from the architecture WASM entry.
 interface Engine {
@@ -194,14 +195,7 @@ function draw() {
         command.power = 0.7
         command.spin = 0.1
       }
-      if (sweep) {
-        command.serve = i === 1
-        command.swing = (i - 1) % 80 === 66 + (seed % 13)
-        command.aimX = ((seed % 5) - 2) * 0.42
-        command.aimZ = (((seed * 37) % 11) - 5) * 0.2
-        command.power = 0.15 + (seed % 7) * 0.14
-        command.spin = (((seed * 17) % 9) - 4) * 0.25
-      }
+      if (sweep) Object.assign(command, attempt(seed, i))
       animation.input!(command, state)
       const packet = engine.step(command)
       Object.assign(state, packet.state)
