@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { rejectContactOnce } from './reject-contact.mjs';
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 5197 } });
 let browser;
@@ -75,7 +76,9 @@ try {
   assert.ok(metrics.shoe.mean > 0 && metrics.support.mean > 0);
   assert.ok(Math.abs(metrics.openFloor.mean) < .25 && Math.abs(metrics.blue.mean) < .25);
   assert.ok(metrics.ball.peak > 190 && Math.abs(metrics.ball.peak - metrics.ball.oldPeak) < 2);
-  await page.goto(origin + '?render=high&renderAO=.55');
+  const fault = Boolean(process.env.DEPTH_FAULT);
+  if (fault) await page.addInitScript(rejectContactOnce);
+  await page.goto(origin + '?render=high&renderAO=.55' + (fault ? '&fault=no-depth' : ''));
   await page.waitForSelector('canvas[data-presented]');
   const info = await page.evaluate(async () => {
     const url = performance.getEntriesByType('resource').find(r => r.name.includes('/src/render/index.ts')).name;
@@ -90,9 +93,31 @@ try {
     };
   });
   console.log(info);
-  assert.equal(info.occlusion, .55);
+  assert.equal(info.occlusion, fault ? 0 : .55);
+  assert.equal(info.fallback, fault ? 'no-depth' : null);
+  assert.ok(info.hdr);
   assert.ok(info.triangles > 1000);
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'app.png' });
+  if (fault) {
+    const canvas = page.locator('canvas[data-tick]');
+    await canvas.evaluate(c => new Promise((resolve, reject) => {
+      const ext = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+      if (!ext) return reject(Error('Missing WebGL loss extension'));
+      c.addEventListener('webglcontextlost', () => requestAnimationFrame(() => ext.restoreContext()), { once: true });
+      c.addEventListener('webglcontextrestored', () => resolve(), { once: true });
+      ext.loseContext();
+    }));
+    await page.waitForSelector('canvas[data-presented]');
+    const restored = await canvas.evaluate(async c => {
+      const url = performance.getEntriesByType('resource').find(r => r.name.includes('/src/render/index.ts')).name;
+      return (await import(url)).readRenderStats(c);
+    });
+    console.log({ restored });
+    assert.equal(restored.occlusion, .55);
+    assert.equal(restored.fallback, null);
+    assert.ok(restored.triangles > 1000);
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'restored.png' });
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();

@@ -142,7 +142,11 @@ function pass(fragmentShader: string, final = false) {
 }
 
 /** Catch only an explicit completeness failure. Shader and scene errors must surface. */
-export class IncompleteTarget extends Error {}
+export class IncompleteTarget extends Error {
+  constructor(readonly contactDepth: boolean) {
+    super('Incomplete offscreen framebuffer');
+  }
+}
 
 // All intermediate textures are scene-linear. Only the display pass applies the transfer function.
 export class Optics {
@@ -210,7 +214,22 @@ export class Optics {
     // This synchronous check runs only on allocation and reallocation.
     const gl = renderer.getContext();
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
-      throw new IncompleteTarget('Incomplete offscreen framebuffer');
+      throw new IncompleteTarget(Boolean(target.depthTexture));
+    if (target.depthTexture && target.samples > 0) {
+      // Three binds the multisample draw attachment by default. Also check
+      // the already allocated single-sample resolve destination before the
+      // first blit. No raw GL binds or private renderer state are needed.
+      const samples = target.samples;
+      try {
+        target.samples = 0;
+        renderer.setRenderTarget(target);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+          throw new IncompleteTarget(true);
+      } finally {
+        target.samples = samples;
+        renderer.setRenderTarget(target);
+      }
+    }
     this.validated.set(target, { width: target.width, height: target.height });
   }
 

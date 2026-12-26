@@ -7,7 +7,7 @@ import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, reques
 export { framingFov, measureCourt } from './framing';
 export type { RenderOptions, RenderTier } from './settings';
 
-export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'incomplete-target' | null;
+export type RenderFallback = 'no-hdr' | 'canvas-aa' | 'no-depth' | 'incomplete-target' | null;
 
 export interface RenderModule extends StudioModule {
   resize(width: number, height: number, pixelRatio: number): void;
@@ -52,6 +52,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
   let optics: Optics | undefined;
   let disposed = false;
   let fallback: RenderFallback = null;
+  let depthRejected = false;
   let calls = 0, triangles = 0;
   let exposure = original.exposure;
   let pausedTick: number | undefined;
@@ -110,7 +111,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
       fallback = !requested ? null : !hasHDR ? 'no-hdr' : preserveCanvasAA ? 'canvas-aa' : null;
     }
     const needsHDR = !fallback && requested;
-    const depth = profile.occlusion > 0;
+    const depth = profile.occlusion > 0 && !depthRejected;
     if (!needsHDR || optics?.samples !== samples || optics.depth !== depth) {
       optics?.dispose();
       optics = needsHDR ? new Optics(samples, depth) : undefined;
@@ -145,12 +146,21 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
     renderer.toneMappingExposure = exposure;
     info.autoReset = false;
     try {
-      if (optics) {
+      while (optics && !device.gl.isContextLost()) {
         try {
           optics.render(renderer, scene, camera, profile, captureId(stillId));
+          break;
         } catch (error) {
           if (!(error instanceof IncompleteTarget)) throw error;
+          const { depth, samples } = optics;
           optics.dispose();
+          if (error.contactDepth && depth) {
+            // Optional depth sampling failed. Retain HDR and AA, and do
+            // not probe this format again until context restoration.
+            depthRejected = true;
+            optics = new Optics(samples, false);
+            continue;
+          }
           optics = undefined;
           fallback = 'incomplete-target';
         }
@@ -166,7 +176,9 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function stats() {
     return {
-      tier: profile.tier, exposure, occlusion: optics?.depth ? profile.occlusion : 0, fallback, width: canvas.width, height: canvas.height, hdr: Boolean(optics),
+      tier: profile.tier, exposure, occlusion: optics?.depth ? profile.occlusion : 0,
+      fallback: optics && depthRejected && profile.occlusion > 0 ? 'no-depth' as const : fallback,
+      width: canvas.width, height: canvas.height, hdr: Boolean(optics),
       samples: optics?.samples ?? device.canvasSamples, calls, triangles,
       accumulated: optics?.accumulated ?? 0,
       targetBytes: optics ? targetBytes(canvas.width, canvas.height, optics.samples, profile.glare > 0, optics.accumulated > 0) : 0,
@@ -187,6 +199,7 @@ export function createModule(ctx: StudioContext, options: RenderOptions = {}): R
 
   function restore() {
     fallback = null;
+    depthRejected = false;
     device = capabilities();
     renderer.setClearColor(savedClear, savedAlpha);
     configure({});
