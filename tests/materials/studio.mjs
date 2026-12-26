@@ -16,7 +16,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 
-  const portraits = new Map();
+  const captures = new Map();
   async function inspect(query) {
     await page.goto(server.resolvedUrls.local[0] + 'tests/materials/studio.html?shot=' + query);
     await page.locator('canvas[data-ready]').waitFor({ timeout: 60000 });
@@ -52,7 +52,13 @@ try {
           for (let x = 531; x < 591; x++) sum += pixels[4 * ((height - y - 1) * width + x) + 1];
           return sum / 60;
         };
-        shell = [strip(120), strip(415)];
+        // The fixed macro lens covers the same part of the shell
+        // regardless of renderer tier. Measure the native ink footprint.
+        let dark = 0;
+        for (let y = 207; y < 320; y++) for (let x = 390; x < 521; x++) {
+          if (pixels[4 * ((height - y - 1) * width + x) + 1] < 140) dark++;
+        }
+        shell = [strip(120), strip(415), dark];
       }
       return {
         lit: lit / (width * height), clipped: bright / (width * height), skin,
@@ -62,7 +68,7 @@ try {
       };
     });
     console.log(query, data);
-    portraits.set(query, data);
+    captures.set(query, data);
     const requested = new URLSearchParams('shot=' + query).get('materialTier');
     if (requested) assert.equal(data.tier, requested);
     if (query.startsWith('winner')) assert.ok(data.reactionTick > 12, 'Missing native winner reaction');
@@ -80,15 +86,23 @@ try {
   for (const view of views.length ? views : [
     'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
     'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
-    'impact', 'impact&macro', 'impact&macro&materialTier=low',
+    'impact', 'impact&macro', 'impact&macro&materialTier=medium', 'impact&macro&materialTier=low',
     'winner', 'winner&detail', 'winner&detail&moisture=1',
     'winner&detail&materialTier=medium', 'winner&detail&moisture=1&materialTier=medium',
     'winner&detail&eyes', 'winner&detail&eyes&materialTier=medium', 'winner&detail&eyes&materialTier=low',
     'reaction&detail', 'reaction&detail&moisture=1', 'reaction&side=1&detail&moisture=1',
   ]) await inspect(view);
+  const highInk = captures.get('impact&macro')?.shell?.[2];
+  if (highInk !== undefined) {
+    assert.ok(highInk > 250 && highInk < 4500, 'Inspect native stamp orientation at +20 ticks');
+    for (const tier of ['medium', 'low']) {
+      const ink = captures.get('impact&macro&materialTier=' + tier)?.shell?.[2];
+      if (ink !== undefined) assert.ok(Math.abs(ink / highInk - 1) < 0.2, 'Check the printed area at ' + tier);
+    }
+  }
   for (const tier of ['', '&materialTier=medium']) {
-    const dry = portraits.get('winner&detail' + tier);
-    const wet = portraits.get('winner&detail&moisture=1' + tier);
+    const dry = captures.get('winner&detail' + tier);
+    const wet = captures.get('winner&detail&moisture=1' + tier);
     if (dry !== undefined && wet !== undefined) {
       assert.equal(wet.reactionTick, dry.reactionTick, 'Compare the same frame of the native reaction');
       assert.ok(dry.crown > wet.crown + 1, 'Check activity on the character hair shader');

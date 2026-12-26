@@ -32,7 +32,7 @@ export function createBallPrint() {
   // Rotate the lookup direction only. The UV seam travels with the ink and
   // the underlying sphere still casts the exact same shadow at every angle.
   function bind(material: MeshStandardMaterial) {
-    material.customProgramCacheKey = () => material.map ? 'studio.ball.print.v7' : 'studio.ball.compact.v2';
+    material.customProgramCacheKey = () => material.map ? 'studio.ball.print.v8' : 'studio.ball.compact.v2';
     material.onBeforeCompile = shader => {
       shader.uniforms.studioSweep = { value: sweep };
       shader.uniforms.studioInverse = { value: inverse };
@@ -98,23 +98,28 @@ export function createBallPrint() {
                 vec2 across = normalize(vec2(-along.y, along.x));
                 vec2 tapX = length(along) > pitch ? stepUV : dx;
                 vec2 tapY = length(along) > pitch ? across * pitch / aspect : dy;
+                float resolution = max(length(travel) / taps, footprint);
+                float resolved = 1.0 - smoothstep(0.009, 0.019, resolution);
                 vec4 sum = vec4(0.0);
                 for (int i = -radius; i <= radius; i++) {
-                  vec2 location = printedUV + stepUV * float(i);
-                  vec4 sampleInk = textureGrad(map, location, tapX, tapY);
-                  #ifdef USE_BUMPMAP
-                    // A slow or moderate sweep on the macro lens remains
-                    // narrower than a stamp stroke per tap. Resolve the
-                    // contour at each exposure sample before integration.
-                    float spacing = length(travel) / taps;
-                    float resolution = max(spacing, footprint);
-                    float edge = (sampleInk.a - 0.5) * 0.06;
+                  vec2 sampleUV = printedUV + stepUV * float(i);
+                  vec4 sampleInk = textureGrad(map, sampleUV, tapX, tapY);
+                  // At moderate speeds the sweep per tap can still fit
+                  // inside one stroke. Resolve the contour only there.
+                  if (resolved > 0.0 && d.z > 0.88) {
+                    #ifdef USE_BUMPMAP
+                      float edge = (sampleInk.a - 0.5) * 0.06;
+                    #else
+                      // Medium stores the magnified cap in spare alpha.
+                      vec2 sampleXY = d.xy + travel.xy * (float(i) / taps);
+                      vec2 cap = clamp(sampleXY / 0.60 + 0.5, vec2(0.01), vec2(0.99));
+                      float edge = (textureLod(map, cap * vec2(0.25, 0.5), 0.0).a - 0.5) * 0.06;
+                    #endif
                     float fill = saturate(0.5 - edge / max(resolution, 0.001));
                     vec3 sharp = mix(vec3(0.974), vec3(0.033, 0.042, 0.053), fill);
-                    float weight = (1.0 - smoothstep(0.016, 0.029, edge)) *
-                                   (1.0 - smoothstep(0.009, 0.019, resolution));
+                    float weight = (1.0 - smoothstep(0.016, 0.029, edge)) * resolved;
                     sampleInk.rgb = mix(sampleInk.rgb, sharp, weight);
-                  #endif
+                  }
                   sum += sampleInk;
                 }
                 float weight = smoothstep(1.0, 3.0, span) * smoothstep(0.74, 0.81, d.z);

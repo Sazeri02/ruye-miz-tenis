@@ -362,3 +362,7 @@ Five samples left vertical replicas under a 754 rad/s horizontal spin. Bound the
 ## Ball 5 · across-stroke detail
 
 On 956c56e with the seven combed portrait changes, the contact replay still isolated the ball and the +20 tick inspection showed the same spin orientation. The high-tier size mark blurred horizontally even though the exposure sweep ran almost vertically. Reconstruct the contour from each tap's existing alpha when the tap only travels a fraction of a stroke. At x390–520, y207–319 the 99.5th percentile horizontal green difference rose 46 → 86 while the vertical difference was 25. The count under green 140 changed from 1,918 to 1,554 versus 1,525 for the analytic compact mark. Type checking, 61 tests, game ticks 112 to 256, native contact and adjacent +19 and +20 macros passed. Next recover the same edge on medium.
+
+## Ball 6 · compact cap reconstruction
+
+Medium still spread the ink to 2,093 pixels under green 140, compared with 1,554 on high. Resolve the existing packed cap distance only at moderate shutter travel, then integrate the moving edge. The same measured area was 1,566 medium and 1,525 low. The 99.5th percentile horizontal difference on medium rose from 30 to 64. Confirmed the actual event at tick 108 and all three measured caps with a new browser assertion. Type checking, 61 tests and the game at ticks 112 to 256 passed. Inspected the medium contact and the separated ball across all tiers. Next run the full release on the synchronized branch and check motion on the broadcast replay.
