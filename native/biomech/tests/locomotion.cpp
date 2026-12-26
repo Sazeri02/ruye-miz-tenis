@@ -1,6 +1,7 @@
 #include "biomech/locomotion.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -189,6 +190,41 @@ void splitFlight() {
   }
 }
 
+void forecastTiming() {
+  Motion m{};
+  PlayerState p = athlete();
+  constexpr Vec3 stance{1.75, 0, 2};
+  std::array<Vec3, Hz + 1> targets{};
+  targets.fill({1.8, 1.05, 1.5});
+  const auto wide = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(wide.first == 108 && wide.last == Hz);
+  assert(forecast(m, p, 0, stance, targets.data(), wide.first).first == -1);
+  assert(forecast(m, p, 0, stance, nullptr, 1).first == -1);
+  targets.fill({.1, 1.05, 1.5});
+  const auto near = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(near.first == 0 && near.last == 99);
+  assert(p.position.x == 0 && m.velocity.x == 0);
+  for (int i = 0; i < 80; ++i) step(m, p, 0, {1});
+  assert(forecast(m, p, 0, stance, targets.data(), targets.size()).last == 19);
+  // A trajectory with a one-tick gap must yield two distinct opportunities.
+  targets[8].y = 3;
+  assert(forecast(m, p, 0, stance, targets.data(), targets.size()).last == 7);
+  // Validate moving-target prediction from halfway through a split step
+  // against a complete independent tick run on the same inputs.
+  m = {};
+  p = athlete();
+  for (int i = 0; i < 18; ++i) step(m, p, 0, {}, i == 0);
+  for (int i = 0; i <= Hz; ++i) targets[i] = {1.45, 1.1, .4 + .01 * i};
+  const auto crossing = forecast(m, p, 0, stance, targets.data(), targets.size());
+  assert(crossing.first > 0 && crossing.last < Hz);
+  for (int i = 0; i <= Hz; ++i) {
+    if (i > 0) step(m, p, 0, track(m, p, 0, stance));
+    assert(reach(m, p, 0, targets[i]).reachable == (i >= crossing.first && i <= crossing.last));
+  }
+  std::printf("reach ticks wide %d..%d, near %d..%d, moving %d..%d\n",
+              wide.first, wide.last, near.first, near.last, crossing.first, crossing.last);
+}
+
 void reachGrid() {
   const Motion m{};
   const auto p = athlete(1.61);
@@ -248,6 +284,7 @@ int main() {
   analogStability();
   weightTransfer();
   splitFlight();
+  forecastTiming();
   reachGrid();
   cuesAndReach();
 }

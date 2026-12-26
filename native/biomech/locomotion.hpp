@@ -43,4 +43,14 @@ struct Reach {
 
 Reach reach(const Motion&, const PlayerState&, int side, Vec3 requested) noexcept;
 
+struct ReachWindow {
+  int first{-1}, last{-1}; // inclusive offsets in ticks, both -1 on a miss
+};
+
+// Evaluate a caller's predicted paddle centres, one per tick starting now.
+// Reports only the first continuous opportunity. Approach a fixed stance on
+// copied state, retaining active strokes and split steps. No new input cues.
+ReachWindow forecast(Motion, PlayerState, int side, Vec3 stance,
+                     const Vec3* centres, int count) noexcept;
+
 } // namespace tt::biomech

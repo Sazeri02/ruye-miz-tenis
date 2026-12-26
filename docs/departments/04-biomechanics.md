@@ -116,3 +116,24 @@ zero changes, peaks at 0.602 m/s² and brakes at 14 m/s² on the release tick
 for all three speeds. Turn overshoot fell to 2.497 mm. The original sprint,
 native/WASM suites, combined replay and Chromium keyboard test pass. Next,
 validate prediction of the reachable time window during a moving approach.
+
+### 8 · First reachable interval
+
+Current reach alone misclassifies a wide target that becomes reachable on
+tick 108 and a close one that leaves reach after 99 ticks. Call
+`forecast(motion, player, side, stance, centres, count)` with candidate
+paddle centres at successive 240 Hz ticks including now. It rolls a copy of
+the current state toward a fixed stance. It returns the first continuous
+inclusive interval, or −1 at both ends on a miss. This is geometric reach.
+Input reactions and ball prediction remain the caller's responsibility.
+Native, Node and Chromium agree on [108,240] and [0,99] in a one-second
+probe. A moving trajectory beginning mid-split matched the independent
+step-by-step trace on all 241 ticks, reachable on [100,174].
+
+The newer scratch overlay (architecture cd4afab, core cb1ad35, ball 77eb7a8,
+paddle e0a4351, controls ea9db28, AI 8eb5591 and match de30e69) passed the
+native engine suite, 1,201-packet replay and the Chromium D test at 640 × 360.
+A neutral 0.55-power serve resulted in paddle events at 96, 306 and 438, then
+a point at 501. The third contact was passive with no swing requested. The
+native explicit swing test also returned the opponent shot. Next, make
+release packet movement and rollback assertions reproducible in this module.

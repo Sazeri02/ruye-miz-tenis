@@ -220,4 +220,20 @@ Reach reach(const Motion& m, const PlayerState& player, int side, Vec3 requested
   return {{center.x + dx * k, center.y + dy * k, center.z + dz * k},
           effort, !obstructed && effort <= 1 + 1e-12, obstructed};
 }
+
+ReachWindow forecast(Motion motion, PlayerState player, int side, Vec3 stance,
+                     const Vec3* centres, int count) noexcept {
+  ReachWindow result{};
+  if (!centres || count <= 0) return result;
+  for (int i = 0; i < count; ++i) {
+    if (i > 0) step(motion, player, side, track(motion, player, side, stance));
+    if (reach(motion, player, side, centres[i]).reachable) {
+      if (result.first < 0) result.first = i;
+      result.last = i;
+    } else if (result.first >= 0) {
+      break;
+    }
+  }
+  return result;
+}
 } // namespace tt::biomech
