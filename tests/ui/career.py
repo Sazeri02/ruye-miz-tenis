@@ -1,0 +1,40 @@
+"""Use the real career desk on a disposable browser context."""
+import os
+import sys
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as api:
+    browser = api.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+    page = browser.new_page(viewport=dict(width=740, height=450))
+    page.set_default_timeout(120000)
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(sys.argv[1].rstrip('/') + '/?career=1')
+    def snap(name):
+        if os.getenv('CAPTURE'):
+            page.screenshot(path=os.environ['CAPTURE'] + name + '.png')
+    def click(label):
+        page.get_by_role('button', name=label, exact=True).click()
+    page.get_by_placeholder('Alex').fill('Morgan')
+    click('Start career')
+    for i in range(2):
+        page.locator('.tt-career button.drill').first.click()
+    snap('training')
+    names = page.locator('.tt-career .rivals h2').all_text_contents()
+    print('Expected competitors', names)
+    click('Play match')
+    page.wait_for_selector('canvas[data-tick]')
+    page.wait_for_selector('.tt-board')
+    print('HUD', page.locator('.tt-name').all_text_contents(), page.locator('.tt-event').text_content())
+    assert names == page.locator('.tt-name').all_text_contents()
+    assert page.locator('.tt-format').text_content() == 'Best of 5'
+    assert page.locator('.tt-event bdi').text_content() == 'Quarterfinal'
+    snap('playing')
+    page.keyboard.press('Escape')
+    page.get_by_role('heading', name='Match paused').wait_for()
+    snap('pause')
+    print('Menu', page.locator('.tt-menu').inner_text())
+    assert 'RIVER OPEN' in page.locator('.tt-kicker').inner_text().upper()
+    assert names == page.locator('.tt-menu .tt-summary tbody th').all_text_contents()
+    assert not errors, errors
+    browser.close()

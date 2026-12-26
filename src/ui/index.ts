@@ -1,4 +1,5 @@
-import { circuit } from './circuit'
+import { careerFeed } from './career'
+import { circuit, type Appearance } from './circuit'
 import { MatchStatistics } from './statistics'
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
@@ -58,7 +59,13 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const hostAdapter = import.meta.glob('../app/tournamentHost.ts')
   const enabled = options.competition ?? !Object.keys(hostAdapter).length
   const careerDesk = !!ctx.root.querySelector('dialog.tt-career')
-  const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, match => {
+  const score: Score = {
+    points: [0, 0], games: [0, 0], server: 0,
+    bestOf: options.bestOf, target: options.target,
+  }
+  let title = options.eventTitle?.trim()
+  function apply(match: Appearance | null) {
+    title = match?.eventTitle ?? options.eventTitle?.trim()
     if (!match) {
       names.splice(0, 2, ...original)
       labels.splice(0, 2, ...(options.shortNames ?? original))
@@ -84,18 +91,16 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
     label(eventTitle, match.round)
     label(format, 'Best of ' + match.bestOf)
     format.hidden = false
-  })
-  const menu = createMenu(hud, names, actions, stats, labels, season, options.eventTitle?.trim())
+  }
+  const season = !enabled || careerDesk ? undefined : circuit(ctx.root, actions, apply)
+  const career = careerFeed(ctx.root, apply)
+  const menu = createMenu(hud, names, actions, stats, labels, season, () => title)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
   let remaining = 0
   let winner: Side | undefined
   let previousTick = -1
-  const score: Score = {
-    points: [0, 0], games: [0, 0], server: 0,
-    bestOf: options.bestOf, target: options.target,
-  }
 
   return {
     input(command, state) {
@@ -144,6 +149,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       }
     },
     dispose() {
+      career?.dispose()
       season?.dispose()
       menu.dispose()
       hud.remove()
