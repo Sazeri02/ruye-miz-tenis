@@ -31,11 +31,31 @@ function makeNet(p: Parts) {
   p.box('fabric', black, [0, H + 0.0015, 0], [2 * sleeve, 0.003, 0.0018])
   for (let i = 1; i < strands; i++) {
     const x = half * ((2 * i) / strands - 1)
-    p.span('fabric', black, [x, H + 0.002, 0.00032], [x, top - tape, 0.00032], 0.00088, 0.00088, 'wire')
+    p.span(
+      'fabric',
+      black,
+      [x, H + 0.002, 0.00032],
+      [x, top - tape, 0.00032],
+      0.00088,
+      0.00088,
+      'wire',
+      false,
+      'net-threads',
+    )
   }
   for (let i = 1; i < rows; i++) {
     const y = H + 0.002 + ((TABLE.netHeight - tape - 0.002) * i) / rows
-    p.span('fabric', black, [-half, y, -0.00032], [half, y, -0.00032], 0.00088, 0.00088, 'wire')
+    p.span(
+      'fabric',
+      black,
+      [-half, y, -0.00032],
+      [half, y, -0.00032],
+      0.00088,
+      0.00088,
+      'wire',
+      false,
+      'net-threads',
+    )
   }
   for (const s of [-1, 1]) {
     const x = s * (outer - radius)

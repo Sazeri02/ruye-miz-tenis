@@ -11,3 +11,7 @@ The app at this revision does not load modules yet. Measurements are from the fi
 ## 02 · Close the sightlines
 
 The empty horizon at c9f76ee is now enclosed by seven stepped rows on each side, 880 seat shells, rails, glazing, a rear gallery and roof trusses. A first stand inspection revealed that the glass blocked part of a stair. Recomputed exclusions using both panel edges. Chromium #stand and game views now show a clear aisle and continuous tiers. Five tests including seat/glass clearance and the build passed. Game and wide views measured 20 calls and 47,902 triangles. Empty seats still make the venue look like a rehearsal. Next, populate them with varied spectators.
+
+## 03 · Fill the stands
+
+At c4b2cc4 all 880 seats were empty. Added seeded spectators with varied clothing, hair, pose and orientation. Stand inspection caught incomplete lower bodies in the rear and flat faces. Added bent leg and head profiles, then reduced 378,186 desktop triangles to 218,796 by simplifying distant figures. Chromium game/side measured 30 calls, compact at 640 CSS px used 25 calls and 126,526 triangles. All 728 occupants are retained. Build and six tests passed. The figures are static, designed for court cameras. Close-ups reveal low polygon detail. The empty production lanes are especially visible at the two ends. Next, fill these with camera platforms and add officiating furniture.

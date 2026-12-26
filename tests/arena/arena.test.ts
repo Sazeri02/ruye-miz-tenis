@@ -3,9 +3,9 @@ import { Box3, InstancedMesh, Matrix4, Material, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/arena'
 import { TABLE, type StudioContext } from '../../src/contracts'
 
-function mount() {
+function mount(clientWidth = 1280) {
   const scene = new Scene()
-  const arena = createModule({ scene } as StudioContext)
+  const arena = createModule({ scene, canvas: { clientWidth } } as StudioContext)
   const root = scene.getObjectByName('Arena')!
   function batch(name: string) {
     return root.getObjectByName(name) as InstancedMesh
@@ -49,7 +49,7 @@ describe('tournament venue', () => {
     const posts = bounds('net-posts')
     expect(posts.max.x).toBeCloseTo(TABLE.width / 2 + 0.1525, 6)
     expect(posts.min.x).toBeCloseTo(-posts.max.x, 6)
-    expect(batch('fabric-wire').count).toBe(205)
+    expect(batch('net-threads').count).toBe(205)
   })
 
   it('leaves international floor clearance inside dark boards', () => {
@@ -82,6 +82,26 @@ describe('tournament venue', () => {
         expect(Math.abs((end ? x : z) - (end ? 8.4 : 15.4) * 0.32) - width / 2).toBeGreaterThan(0.51)
       }
     }
+  })
+
+  it('preserves occupancy and cuts the triangle count on small screens', () => {
+    const desktop = mount(),
+      phone = mount(400)
+    const total = desktop.batch('crowd-heads').count + desktop.batch('gallery-heads').count
+    expect(total).toBeGreaterThan(700)
+    expect(total).toBeLessThan(880)
+    expect(phone.batch('gallery-heads').count).toBe(total)
+    function cost({ root }: ReturnType<typeof mount>) {
+      return root.children.reduce((sum, child) => {
+        const mesh = child as InstancedMesh
+        return (
+          sum +
+          (mesh.count * (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count)) / 3
+        )
+      }, 0)
+    }
+    expect(cost(desktop)).toBeLessThan(250000)
+    expect(cost(phone)).toBeLessThan(cost(desktop) * 0.71)
   })
 
   it('releases shared resources once, preserving the host scene', () => {

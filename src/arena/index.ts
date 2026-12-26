@@ -1,3 +1,4 @@
+import { makeCrowd } from './crowd'
 import { makeStands } from './stands'
 import { InstancedMesh, type BufferGeometry, type Material } from 'three'
 import type { CreateModule } from '../contracts'
@@ -5,11 +6,12 @@ import { Parts } from './batches'
 import { makeCourt } from './court'
 import { makeTable } from './table'
 
-export const createModule: CreateModule = ({ scene }) => {
+export const createModule: CreateModule = ({ scene, canvas }) => {
   const parts = new Parts()
   makeTable(parts)
   makeCourt(parts)
   makeStands(parts)
+  makeCrowd(parts, Boolean(canvas?.clientWidth && canvas.clientWidth < 900))
   const root = parts.build()
   scene.add(root)
   return {

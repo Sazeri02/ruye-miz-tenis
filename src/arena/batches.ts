@@ -1,3 +1,4 @@
+import { head, hair, shirt, trouserLeg, profile } from './crowd'
 import {
   BoxGeometry,
   BufferGeometry,
@@ -9,24 +10,55 @@ import {
   Matrix4,
   MeshStandardMaterial,
   Quaternion,
-  SphereGeometry,
+  IcosahedronGeometry,
   Vector3,
 } from 'three'
 
 export type Point = [number, number, number]
-export type Finish = 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
-type Shape = 'block' | 'round' | 'wire' | 'head'
+export type Finish = 'face' | 'lacquer' | 'alloy' | 'glass' | 'diode' | 'vinyl' | 'fabric'
+
+type Shape =
+  'jacket' | 'lap' | 'oval' | 'leg' | 'limb' | 'shirt' | 'hair' | 'block' | 'round' | 'wire' | 'head'
 
 function makeGeometry(shape: Shape): BufferGeometry {
   switch (shape) {
+    case 'oval':
+      return new IcosahedronGeometry(0.5)
+    case 'leg':
+      return trouserLeg()
+    case 'jacket':
+      return profile(
+        [
+          [-0.5, 0.42, 0.5, 0.07],
+          [0.27, 0.5, 0.45, 0],
+          [0.49, 0.15, 0.21, 0],
+        ],
+        6,
+      )
+    case 'lap':
+      return profile(
+        [
+          [0.01, 0.21, 0.14, 0.345],
+          [0.398, 0.24, 0.097, 0.32],
+          [0.438, 0.24, 0.297, 0.14],
+          [0.534, 0.204, 0.292, 0.128],
+        ],
+        4,
+      )
     case 'block':
       return new BoxGeometry()
+    case 'limb':
+      return new CylinderGeometry(0.42, 0.5, 1, 5)
     case 'wire':
       return new CylinderGeometry(0.5, 0.5, 1, 5, 1, true)
     case 'round':
       return new CylinderGeometry(0.5, 0.5, 1, 16)
     case 'head':
-      return new SphereGeometry(0.5, 8, 5)
+      return head()
+    case 'shirt':
+      return shirt()
+    case 'hair':
+      return hair()
   }
 }
 
@@ -37,6 +69,7 @@ function makeSurface(finish: Finish) {
     glass: { roughness: 0.14, transparent: true, opacity: 0.23, depthWrite: false },
     diode: { roughness: 0.54, emissive: 0x254056, emissiveIntensity: 0.65 },
     vinyl: { roughness: 0.82 },
+    face: { vertexColors: true, roughness: 0.91 },
     fabric: { roughness: 0.95 },
   }
   const material = new MeshStandardMaterial(properties[finish])
@@ -115,6 +148,7 @@ export class Parts {
     depth = width,
     shape: Shape = 'block',
     shadow = false,
+    name = '',
   ) {
     const a = new Vector3(...start),
       b = new Vector3(...end)
@@ -128,7 +162,7 @@ export class Parts {
       a.lerp(b, 0.5).toArray(),
       [width, length, depth],
       orientation,
-      '',
+      name,
       shadow,
     )
   }
