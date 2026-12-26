@@ -835,3 +835,4 @@ Each step below exercised native and WASM plus a staged support-enabled release 
 |Round|Observed|Change|Result|Serve to point ticks|Next check|
 |---|---|---|---|---|---|
 |W1|Uneven contractions made the old ratio check reset|Track uninterrupted reductions and their total drop on the tabletop|1,507 to 331 budget violations, including 191 incomplete ticks|161 to 680|Inspect rounding at the rim|
+|W2|All 191 remaining stalls occurred near a moving rim contact on seed 175|Follow the nearest point and its radial normal along the finite rectangle|No incomplete ticks, 123 packets above 13 physical events|161 to 680|Check loss of normal speed|

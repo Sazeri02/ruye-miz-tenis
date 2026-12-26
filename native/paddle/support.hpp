@@ -1,6 +1,7 @@
 #pragma once
 #include "paddle/paddle.hpp"
 #include <cmath>
+#include <algorithm>
 
 namespace tt::paddle {
 
@@ -16,6 +17,18 @@ class Support {
     double firstGap_ = 0;
     int reductions_ = 0;
     double halfWidth_=0, halfLength_=0;
+    double rimWidth_=0, rimLength_=0;
+    void followRim(Vec3 p) {
+        if (!(rimWidth_>0 && rimLength_>0)) return;
+        constexpr double radius=.020;
+        const Vec3 q{std::clamp(p.x,-rimWidth_,rimWidth_),
+                     centre_.y-radius*normal_.y,std::clamp(p.z,-rimLength_,rimLength_)};
+        const Vec3 d{p.x-q.x,p.y-q.y,p.z-q.z};
+        const double length=std::sqrt(dot(d,d));
+        if (!(length>0 && d.y>0 && dot(d,normal_)>.99*length)) return;
+        normal_={d.x/length,d.y/length,d.z/length};
+        centre_={q.x+radius*normal_.x,q.y+radius*normal_.y,q.z+radius*normal_.z};
+    }
     static double dot(Vec3 a, Vec3 b) {
         return a.x*b.x+a.y*b.y+a.z*b.z;
     }
@@ -59,7 +72,7 @@ public:
         }
         normal={normal.x/length,normal.y/length,normal.z/length};
         if (dot(normal_,normal)<.99) *this={};
-        halfWidth_=halfLength_=0;
+        halfWidth_=halfLength_=rimWidth_=rimLength_=0;
         centre_=centre;
         normal_=normal;
         pinned_=-1;
@@ -75,6 +88,10 @@ public:
             std::isfinite(halfWidth) && std::isfinite(halfLength)) {
             halfWidth_=halfWidth;
             halfLength_=halfLength;
+        } else if (normal_.y>0 && halfWidth>0 && halfLength>0 &&
+                   std::isfinite(halfWidth) && std::isfinite(halfLength)) {
+            rimWidth_=halfWidth;
+            rimLength_=halfLength;
         }
         return true;
     }
@@ -89,6 +106,7 @@ public:
         // A newly accepted hit terminates the previous constraint, even
         // if this contact is too far from the support to form another.
         pinned_=-1;
+        followRim(ball.position);
         const double vn = dot(normal_,ball.velocity);
         const double gap = dot(normal_,ball.position)-dot(normal_,centre_);
         if (player<0 || player>1 || !hit.hit || !(dot(normal_,hit.normal)<0 && vn<0)) {
