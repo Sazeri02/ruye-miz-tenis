@@ -1,5 +1,5 @@
 import { TABLE, type BallState } from '../contracts';
-import { Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
+import { type PerspectiveCamera, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
 
 export type Motion = Pick<BallState, 'position' | 'velocity'>;
 
@@ -13,6 +13,8 @@ const maxTravel = 0.026;
 // The opaque, separately lit ball remains sharp and owns its silhouette.
 export function createExposure() {
   const displacement = new Vector3();
+  const centre = new Vector3();
+  const direction = new Vector3();
   const mesh = new Mesh(new SphereGeometry(1, 20, 12), new ShaderMaterial({
     lights: true,
     uniforms: { ...UniformsUtils.clone(UniformsLib.lights), travel: { value: displacement }, radius: { value: radius } },
@@ -112,7 +114,7 @@ export function createExposure() {
   mesh.geometry.computeBoundingSphere();
   mesh.geometry.boundingSphere!.radius = 0.042;
 
-  function update(ball: Motion | undefined, playbackRate = 1) {
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0) {
     mesh.visible = false;
     if (!ball || !(playbackRate > 0)) return;
     const { position: p, velocity: v } = ball;
@@ -121,6 +123,21 @@ export function createExposure() {
     const distance = displacement.length();
     if (distance < 0.003 || !Number.isFinite(distance + mesh.position.lengthSq())) return;
     if (distance > maxTravel) displacement.multiplyScalar(maxTravel / distance);
+    // Avoid submitting an invisible mesh for balls moving towards the lens
+    // or covering less than a pixel during the exposure. No frame history,
+    // so a cut or abrupt camera change cannot leave a trail.
+    if (camera && height > 0) {
+      camera.updateWorldMatrix(true, false);
+      centre.copy(mesh.position).applyMatrix4(camera.matrixWorldInverse);
+      const depth = -centre.z;
+      if (depth <= 0) return;
+      direction.copy(displacement).transformDirection(camera.matrixWorldInverse);
+      const x = direction.x + centre.x * direction.z / depth;
+      const y = direction.y + centre.y * direction.z / depth;
+      const span = Math.hypot(x, y) * Math.min(distance, maxTravel);
+      const pixels = span * camera.projectionMatrix.elements[5] * height * 0.5 / depth;
+      if (pixels < 0.9) return;
+    }
     mesh.visible = true;
   }
 

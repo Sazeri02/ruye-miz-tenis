@@ -31,3 +31,9 @@ The cycle 2 macro shot showed broad wings extending beyond the lit ball. Changed
 ## Cycle 4 · Scene lighting
 
 Under a lateral key light, the previous shader gave identical peak red values of 63 on both sides. The new shutter shades its sampled sphere normal with Three ambient, hemisphere, directional, point and spot lights. The asymmetric light check now reports shadow/highlight values 8/60 and 8/57 against a required separation of 12. The pale lower rim disappeared in the close and oblique WebGL2 shots. The end view still retains the small white core. Four tests and build passed. The approximation omits shadow maps, area lights and environment reflections. Next remove redundant exposure draws for near-axial motion and subpixel sweeps.
+
+## Cycle 5 · Subpixel and axial culling
+
+At 20 m/s down the camera axis and 3 m/s across the view at 9 m, both shots spent an extra draw on coverage smaller than one pixel. Project the velocity using the current camera and drawing-buffer height, then skip sweeps under 0.9 px. Each fixture now uses one draw for the ball alone, down from two at both sizes. Reviewed head-on, wide and oblique views in Chromium. The head-on ball retains its sharp boundary. The lit oblique insert still receives the effect. CPU tests and build passed.
+
+Current verification target is the public module in the Vite fixture. The next integration check is first-party live play once the app starts loading department modules. Further work can validate athlete detail on moving anchors and replay cuts with the broadcast consumer.

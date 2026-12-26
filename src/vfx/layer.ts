@@ -1,4 +1,4 @@
-import { Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { type PerspectiveCamera, Group, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import { createExposure, type Motion } from './exposure';
 import { createEmitter, type Emission } from './particles';
 
@@ -8,6 +8,9 @@ export interface EffectsFrame {
   /** Monotonic simulation seconds. A backwards seek clears transient effects. */
   time: number;
   ball?: Motion;
+  camera?: PerspectiveCamera;
+  /** Drawing buffer height, after resolution scaling. */
+  height?: number;
   /** Zero for a held replay, 0.25 for quarter speed. */
   playbackRate?: number;
   /** Disable all motion cues, including crowd animation and dip transitions. */
@@ -72,7 +75,7 @@ export function createEffects(onCrowd?: (intensity: number) => void) {
     if (!Number.isFinite(time) || reducedMotion) return reset();
     if (time < lastTime) reset();
     lastTime = time;
-    exposure.update(ball, playbackRate);
+    exposure.update(ball, playbackRate, frame.camera, frame.height);
     if (lowPower) {
       sweat.reset();
       shoe.reset();

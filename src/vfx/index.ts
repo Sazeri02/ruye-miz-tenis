@@ -60,6 +60,8 @@ export function createModule(ctx: StudioContext): VisualEffects {
     frame(state) {
       observe(state.tick);
       frame.time = state.tick * DT;
+      frame.camera = ctx.camera;
+      frame.height = ctx.canvas?.height;
       frame.reducedMotion = motion?.matches;
       // The shutter must not project the post-contact vector into a paddle or table.
       frame.ball = state.phase === 'rally' && state.tick > lastContact ? state.ball : undefined;
