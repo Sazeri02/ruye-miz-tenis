@@ -138,7 +138,11 @@ public:
         // Keep the larger tolerance for slowly closing returns with
         // at least four losses. Faster hits still resolve separately.
         const bool slow=halfWidth_>0 && slowing_>=4 && -vn<1.8;
-        const double limit=slow ? .00035 : (shrinking_>=3 || narrowing) ? persistent :
+        // The rim is curved. A point moving back over the top
+        // can enter contact twice more if its gap is corrected late.
+        // Use the same extended envelope after three strongly converging edge hits.
+        const bool rolling=rimWidth_>0 && shrinking_>=2 && gap<firstGap_*.4;
+        const double limit=(slow || rolling) ? .00035 : (shrinking_>=3 || narrowing) ? persistent :
                            shrinking_>=2 ? collapse : tolerance;
         if (!opposed(hit,limit)) return false;
         // Projecting an overlap upward costs potential energy. A support
