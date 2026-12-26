@@ -50,7 +50,7 @@ it('rolls seasons forward, retains records and replaces expired points', () => {
   expect(rankingPoints(c)).toBe(960)
   expect(c.achievements).toEqual(['first-win', 'first-title', 'clean-sweep', 'top-ten', 'number-one'])
   c = result(ready(c), [0, 3])
-  expect(rankingPoints(c)).toBe(880)
+  expect(rankingPoints(c)).toBe(890)
   expect(c.rank).toBeGreaterThan(c.bestRank)
   expect(c.results).toHaveLength(24)
 })

@@ -13,8 +13,8 @@ export function advance(save: CareerSave, input: Practice | MatchResult): Career
     return { state: prepare(save.state, input), actions: [...save.actions, input] }
   }
   const state = recordResult(save.state, input)
-  const { id, games } = state.results[state.results.length - 1]!
-  return { state, actions: [...save.actions, { id, games }] }
+  const { id, games, rival } = state.results[state.results.length - 1]!
+  return { state, actions: [...save.actions, { id, games, ...(rival !== undefined && { rival }) }] }
 }
 
 // Accidental corruption detection only. Local career data is never authoritative online.

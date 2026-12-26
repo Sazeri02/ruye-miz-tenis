@@ -25,7 +25,7 @@ export const calendar = [
   { city: 'Taipei', name: 'Island Masters', points: 140 },
   { city: 'Singapore', name: 'Tour Finals', points: 200 }
 ] as const
-const opponents = [
+export const opponents = [
   'Ines Valo', 'Roman Dane', 'Hana Kiri', 'Omar Rafi',
   'Noa Ellison', 'Jun Kato', 'Lina Chen', 'Alex Koval',
   'Marc Ives', 'Sol Marin', 'Nora Kehl', 'Dani Silva'
@@ -36,6 +36,7 @@ export type Games = readonly [number, number] // Games won, player first
 export interface MatchResult {
   readonly id: string
   readonly games: Games
+  readonly rival?: string
 }
 export interface Result extends MatchResult {
   readonly opponent: string
@@ -106,7 +107,7 @@ export function matchAttributes(c: Career): Attributes {
 export function nextMatch(c: Career) {
   if (c.sessions > 0) return null
   const event = calendar[c.week - 1]!
-  const opponent = opponents[((c.season - 1) * 5 + (c.week - 1) * 3 + c.round) % opponents.length]!
+  const opponent: string = opponents[((c.season - 1) * 5 + (c.week - 1) * 3 + c.round) % opponents.length]!
   return {
     id: 'career-' + [c.season, c.week, c.round + 1].join('-'),
     event, round: rounds[c.round]!, bestOf: 5 as const,
@@ -130,9 +131,12 @@ export function recordResult(c: Career, result: MatchResult): Career {
   const won = home === target
   const title = won && c.round === rounds.length - 1
   const complete = !won || title
-  const points = title ? match.event.points : won ? 0 : Math.round(match.event.points * [0, 0.25, 0.6][c.round]!)
+  const points = title ? match.event.points : won ? 0 : Math.floor(match.event.points / (8 >> c.round))
+  const rival = result.rival
+  if (rival !== undefined) check(opponents.some(name => name === rival), 'Unknown rival')
   const entry: Result = {
-    id: match.id, games: [home, away], opponent: match.opponent, round: match.round,
+    id: match.id, games: [home, away], opponent: rival ?? match.opponent, round: match.round,
+    ...(rival !== undefined && { rival }),
     season: c.season, week: c.week, won, points
   }
   const endSeason = complete && c.week === calendar.length
