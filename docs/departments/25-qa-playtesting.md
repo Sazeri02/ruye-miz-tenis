@@ -1,0 +1,237 @@
+# QA and playtesting
+
+## Reproduction
+
+Run from the repository root with the project Node version. Browser dependencies are isolated from the production build.
+
+```sh
+npm ci
+npm test -- tests/qa
+npm run build
+npm ci --prefix tests/qa
+./tests/qa/node_modules/.bin/playwright install chromium
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+In a second terminal run the controls first, then the actual application.
+
+```sh
+node tests/qa/play.cjs http://127.0.0.1:5173/ --calibrate
+node tests/qa/play.cjs http://127.0.0.1:5173/
+```
+
+For installed Chromium omit the browser download and export `QA_CHROMIUM=/usr/bin/chromium`. Use `QA_SOFTWARE=1` only for trusted local content on a headless machine. Software rasterization says nothing about physical GPU performance. Browser samples stay in memory. The runner accepts loopback URLs, sends Space and ArrowRight, and samples four frames. A visual pass alone does not establish that input reached the simulation.
+
+## Acceptance matrix
+
+| Area | Release criterion | Verification |
+| --- | --- | --- |
+| Delivery | Clean install, tests, build and release, no failed application resources or WebGL errors | CI and local browser |
+| Visibility | Live WebGL2 surface covers ≥40% of viewport without clipping at 1280×720 and 844×390. Central 70% on each axis has luma p95−p05 ≥15 | Browser |
+| Motion | At least two frame pairs with ≥0.02% of central pixels changing by ≥12 in an RGB channel across ≥2 screen tiles | Browser in active play |
+| Replay | Repeated seed and inputs produce identical ordered snapshots and events at 240 Hz | Replay and rally tests on assembled builds |
+| Physics | Finite positions, normalized rotations, bounded contact speed, correct bounce and no tunnelling | Service fixture, wider contact stress pending |
+| Competition | Legal serve and let outcomes, two-serve alternation, deuce, two-point margin, match end | Rules publication fixture |
+| Control | Keyboard and controller inputs register once per trigger, release on blur and disconnect | Browser input trace, hardware pending |
+| Broadcast | Table, players and ball readable during rally, continuous tracking and no visible limb discontinuity | Projection and human review pending |
+| Presentation | No HUD overlap, clipping or unreadable scores after resize, replay or match transition | Human review pending |
+
+These are QA tolerances. No footage measurements have been used.
+
+## Cycle 1 · Detecting false visual passes
+
+Base `103eb869d8fc86d2c5a7467fe76f40621295b475`. Four Vitest tests and the frontend build passed.
+Playwright with software Chromium measured a luma range of 84 on the Three.js calibration scene at both sizes, and rejected both deliberately blank and frozen scenes.
+The actual root displayed the version string and failed the live canvas requirement after 15 seconds. This is expected on the initial toolchain seed. Next, exercise native replay and the rules interface against production candidates.
+
+### Prospective integration findings
+
+Applied each PR diff to a separate working copy of the base, without changing any remote branch.
+
+* PR 1 at `e747aab` fails `g++ -std=c++17 tests/engine/clock.cpp` at clock.hpp line 14. Defaulted equality requires C++20. C++20 test passed. This is a consumer incompatibility even though the seed CMake target does not yet include that header.
+* PR 2 at `e22478a` produces TS5097 at design/index.ts line 1 under `npm run build`. The project compiler disallows explicit .ts endings in imports.
+* PR 3 at `9296229` declares synthetic timing evidence only. Real calibration remains unverified.
+
+## Cycle 2 · Reproducible candidate checks
+
+The seed native build passed even with the incompatible clock header. Introduced an independent include check for each header, followed by the project CMake target. Replaying the three heads above reproduced the C++17 failure with exit 1 despite a successful link. The candidate assembler also rejected an intentionally overlapping pair before writing the destination.
+
+Use fetched branch refs or commit IDs. The assembler writes a fresh sibling directory and prints a JSON manifest of every resolved SHA and path. It rejects overlap instead of choosing a winner. Inspect changes and run the checks from the new directory. Never use the candidate as a push source.
+
+```sh
+git fetch origin
+python3 tests/qa/candidate.py ../candidate origin/studio/25-qa-playtesting origin/studio/01-core-engine > ../candidate.json
+cd ../candidate
+npm ci && npm test && npm run build
+bash tests/qa/compile.sh
+```
+
+On base `103eb86`, the following candidate passed 90 Vitest tests across 19 files, the frontend build, all 13 header probes and the native executable. Engine clock also passed under C++17 and engine native replay, history and clock tests passed. The TS5097 and equality failures no longer reproduced.
+
+| Department | Head in candidate |
+| --- | --- |
+| 01-core-engine | `49411e3c1910b3025e2991cf6b4d8d5bb93be6ed` |
+| 02-ball-physics | `072f9def36dfb621168eddf2a954c4a25f35c87c` |
+| 03-paddle-contact | `afe243d6760bb0a7607d15a8f2819cd01e9ca81c` |
+| 04-player-biomechanics | `3c35b68f4f08687a7d3d4be9cbfa47be800c2754` |
+| 05-skeletal-animation | `967b92824bf1c820431d32abcee2199e8cbe9a25` |
+| 06-controls | `e0f591b9c5db96d0d8debe6968f552e93873bcce` |
+| 07-opponent-ai | `b785ecc8d1f972018f14315a2653115253fa8c47` |
+| 08-match-rules | `89c4db9bfd2d7238f1966bb35fa69bcbccd3ecee` |
+| 09-rendering | `c18b1ba7f377150a05de7d5302826e2a43cb3d7c` |
+| 10-lighting | `96645a5cbe6ed768ec37cca7bfcc761873d88e71` |
+| 11-arena-modeling | `c9f76eef1c67e86f950d5fc0872f9a4b057ced0e` |
+| 13-materials | `1483e6f8d6ba13fc07058dc18b4b9243a716141a` |
+| 14-cloth-simulation | `3612d7e5d400dc58426074b2e9f1634c077974c3` |
+| 15-broadcast-cinematography | `b0f0b693776d69d801dd036af4af6e60884bacc5` |
+| 16-visual-effects | `d93c7cca50c63d0d108a36bff596a7384f7ac192` |
+| 18-game-design | `915365f2988af72bedba19508ae41275a8a0e3b8` |
+| 19-ui-ux | `f78dddc8657c3f6119b36d51d68b9de71d11adda` |
+| 20-tournament-systems | `13753c6b9535ec606754caf88e72755bd8c2bbb0` |
+| 21-career-mode | `0a55ee2fd99efcd335e9c9967aa1fcddafd1a3f8` |
+| 22-reference-research | `22e904dce4d7c60859de75c25f16b98bb6170d8f` |
+| 23-architecture-integration | `b4e87b444d927758266d239725998172e6991000` |
+| 24-performance | `89d310a1f1a954692cce2aabfb2187a4c3732df7` |
+| 25-qa-playtesting | `43bdec2bd1bf09173db5387867142d9ca6636444` |
+
+Next, compare the integration entry with gameplay signals and verify that advances in tick numbers produce physical movement.
+
+## Cycle 3 · Repeatability versus playability
+
+Both candidate builds passed the architecture entry test, including a WASM fetch, WebGL2 and advancing ticks after resize. This was insufficient evidence of playable simulation. A new differential test feeds identical commands through the production native bridge and the actual release module. It compares every field, including event order, across 1,440 ticks plus reset, two seeds and two runs. Within a backend repeated resets must match exactly. Across backends allow 1e-8 absolute or relative error on continuous values and no error on discrete values.
+
+Run after `npm run release` on Linux with engine, architecture and dependencies assembled. Validation helpers also run alone.
+
+```sh
+python3 -B tests/qa/test_replay.py
+python3 tests/qa/replay.py
+python3 tests/qa/replay.py --require-play
+```
+
+* Two validator tests passed, including 12 malformed packet mutations, event mismatch and a 1 mm trajectory divergence.
+* Candidate from cycle 2 passed 5,764 packet pairs. Both player and ball displacement stayed at zero. The stricter play gate failed on locomotion. Chromium showed only the table, court and HUD. No central motion was detected over three intervals.
+* The next candidate passed 134 Vitest tests, native build, release and Chromium entry at 960×540 and 390×844. Both athletes were now visible. All 5,764 packet pairs matched. Near-player peak X movement reached 1.107 m. At seed 0 the ball moved 1.124 m with the server, yet the phase remained ready and there were no events for either seed. The play gate correctly failed on the missing rally. At the browser root Space and ArrowRight produced zero changed pixels in three sampled intervals. Treat this as a gameplay gap at that revision.
+
+Second candidate heads in department order 01–25 on base `103eb86`:
+
+```
+17e00004 11fd92fe eb23042c 9ba2b8a6 0921539a b78e5c24 e57ca7b4 f63d457e 0d7a8edd e9fe0b9c
+c4b2cc43 0d5c320d 6efb3971 06f76531 716b31a9 ae4a5c35 6fd068e8 00257587 c835080e c437ceb1
+10e0c635 ca0c3204 d04cb659 a697c8fa 77e057e6
+```
+
+Next, test the physical contact and scoring modules directly to isolate the source of the missing events.
+
+## Cycle 4 · From paddle to decision
+
+The inert app did not establish which subsystems worked independently. Added an integration fixture that passes a real swept rubber impact to the flight solver for the remainder of the contact tick, then sends measured bounces to match rules. A separate controlled sequence covers fault and let handling, service rotation, deuce, terminal decisions, packet order and rejection after match completion.
+
+Run `bash tests/qa/rally.sh --wasm` from an assembled tree with ball, paddle and match. Omit the flag for native only. The six mirrored serve paths and 48 lets plus 48 scored points passed in native and Emscripten 4.0.10. Printed bounce coordinates matched to five decimals. With PRs 14, 7 and 11 at `c132d710`, `8ab9d6e2` and `fe59ce44`, the 3.75 m/s near-side stroke landed at Z +1.07246 and −0.71417 m. On the earlier combination `b97b1dea`, `8ab9d6e2`, `8d99c2d5` the same shot landed at +1.07246 and −0.84389 m. Both paths obeyed the service sequence. These are simulation outputs, not observations from real play.
+
+The full candidate with engine `c7a117ee` passed both Chromium entry sizes but still produced no rallies in the strict replay. Visual inspection at 844×390 showed both athletes, the court, shadow and upper-left scoreboard. Combined tests passed 174/175. The sole failure reproduced with only animation `931d7ebd` and characters `426303df` layered on `103eb86`, and persisted with characters `1d1e3e7e`. The grip assertion measured 0.085 m error. After animation `34bf711` avoided the second pose writer, both revised athlete tests passed with characters `1d1e3e7e`. The revised tests separate the stand-in from the actual mesh, so the original 1 µm assertion on the mesh still needs independent verification.
+
+Next, trace keyboard and controller signals at the real WASM boundary and verify input handling independently of court motion.
+
+## Cycle 5 · Browser input delivery
+
+Motion cannot identify lost actions or stuck input. The Playwright workflow now observes eight command fields at the production WASM boundary through an in-memory wrapper around the original release loader. It forwards the original arguments and return pointer. WebGL and WASM stay real. A standard gamepad is emulated. Hardware timing remains unverified.
+
+```sh
+node tests/qa/inputs.cjs http://127.0.0.1:4173/
+node tests/qa/inputs.cjs http://127.0.0.1:4173/ --serve
+```
+
+Use the first command on an interactive opening court. The second additionally requires the near player to serve first. Run against a built preview after installing browser dependencies. The log includes the dispatch and first-poll ages of the Space release. Delayed input is a failure even when drawing and replay pass.
+
+On this 25-department candidate from base `103eb86` (ordered 01–25):
+
+```
+7359e6456 c132d7108 8ac737515 1d54c7600 34bf71180 9ca32746c 42520154f fe59ce445 9d1d33979 bb6bd0845
+fd7989688 0645b0514 5406ce05d a4d3e2b19 88845170e 4b1bfa2ec 46a7ecf0f 81fe26be4 b8c4ac75e c13d7cedd
+c4468287d 792d1ec58 f2385f672 92cec9125 0b1bfd5d6
+```
+
+* 214 Vitest tests, 16 header probes, native executable, release and both Chromium entry viewports passed. Visual inspection at 800×450 showed both players, paddles, court and scoreboard. No conclusion about image quality on other GPUs.
+* Replay now passes the strict gate. All 5,764 packet pairs matched. Each seed emitted two serves, two paddle contacts, four table bounces, two floor contacts and two points. No multi-hit rally demonstrated here.
+* KeyD reached +1. Gamepad move −1 and aim +0.74475 arrived together. ArrowLeft aim reached −0.88. Blur, resume, keyboard release and disconnect yielded neutral movement and aim. The near player moved in both directions.
+* **Open input defect.** At 512×288 in software Chromium, two service tests failed. The instrumented run measured 147.7 ms before event dispatch and 148.1 ms from keyup timestamp to first observed poll, exceeding the 75 ms buffer. Zero service pulses reached the engine. This is evidence under slow rendering only. Retest after input and rendering changes, alongside a timely-release positive control.
+
+Next, check the next candidate against the same input trace, exercise a complete visible rally and independently measure grip and court framing.
+
+## Cycle 6 · Live hand and camera verification
+
+Scripted arm poses passed despite an unreachable paddle target during a live return. Added `QA_RELEASE=1 npm test -- tests/qa/view.test.ts` for assembled release trees with the production loader, paddles, characters, animation and broadcast modules. After `npm run release`, this pushes 720 input frames through WASM, forwards the commands and events to the scene and samples every fourth simulation tick. It measures the hand joint against a point 130 mm below the blade centre in paddle space. It tracks projected table corners, head, feet, hand and ball centre. Projection checks cannot detect occlusion or finger contact. The optional test is skipped in isolated builds and fails if explicitly requested without every dependency.
+
+First combined candidate, department order 01–25 on `103eb86`:
+
+```
+cb1ad35d9 77eb7a868 e0a435142 08eaa656e c2619b3ee ea9db28d6 8eb5591ed de30e6967 00dead033 365626bc7
+8eeb580f7 5da6e9e55 13c407e1b 4b53ee938 88845170e 44c56e93b 46a7ecf0f d95cbe992 b8c4ac75e 51eaaaeae
+581d5082a a715a9dc7 cd4afabaf 3dfb8e852 4a9b202d2
+```
+
+246 default tests, native, release, replay and browser entry passed, including pause at tick 608 and restart sampled at 144. With the real grip and input hooks the near hand missed the 20 mm limit on 3 of 142 rally frames per viewport. Maximum error reached 256.7 mm at tick 564. The extended 250 ms service buffer still expired on software Chromium at observed release ages of 390.9 and 599.9 ms.
+
+Second candidate on the same base:
+
+```
+5343ce649 97777b032 4f35e7e81 1c9f4f9e5 a5204f807 4b18032ee cc9e0594f de30e6967 3ddc47be0 9e8694af9
+c62c30d45 5da6e9e55 14b7c3801 e66f55854 88845170e c54233fb5 e3dbd9030 d8cf0391f 5a2ee3a64 51eaaaeae
+9efba9b56 a715a9dc7 09a1d751c f73809ac6 4a9b202d2
+```
+
+264 default tests, native, release, entry and 5,764 replay packet pairs passed. **The grip gate still fails.** At seed 0, tick 260, near player hand Y=0.789 m versus target Y=0.720 m. Peak 3D separation 102.1 mm. Five of 130 sampled rally frames exceeded 20 mm. The far hand passed. Minimum projected ball diameters were 4.61, 2.50 and 3.48 CSS px at 1280×720, 844×390 and 390×844 respectively.
+
+Supplied reference observations describe a broadside view with the table occupying approximately 31–32% of width and Y=53–67% of frame height. The 16:9 down-table view measured 18.15% and Y=37.2–63.4%. These are different viewpoints, so this comparison is descriptive. Alternating contacts occurred 875 and 500 ms apart in the simulated sequence. The second interval lies inside a supplied 400–700 ms example of rapid play, sampled at 40 ms resolution. Neither example establishes a universal limit. No direct footage decoding by QA.
+
+Next, check controller-initiated play from the real browser and remeasure the grip against the next pose revision.
+
+## Cycle 7 · Score an entire point through the browser
+
+A movement trace and offline packet checks could both pass with a stale scoreboard. Added `node tests/qa/point.cjs http://127.0.0.1:4173/` to drive a standard emulated controller through an actual match on a released build. The test checks the opening score and server, holds the right bumper through a charge sample, releases once, then checks service landing order, tick continuity, event actor, point tick, rendered score and updated accessibility status. It requires the production UI and near-player opening service. No keyboard stroke is injected.
+
+The second cycle 6 candidate delivered a single serve at tick 225 and score 0–1 at tick 724. On the next 25-head candidate below the same workflow passed with one service pulse at 209, racket at 304, bounces at 332 and 456, opponent racket at 514, near racket at 650 and point for side 1 at 708. The near player never pressed a swing button. The extra near contact occurred with the stationary ready paddle. Observing contact alone cannot establish a successful swing.
+
+Candidate heads in department order 01–25 on `103eb86`:
+
+```
+01166a042 239aa0cfb 8a59597b3 1201df692 f85db3451 0dfea3a7b b71a4e400 5fd4213d4 e5fe4a779 0b6c74527
+c3febc795 a7ac58c13 e66897916 eecfbfc6d b44e5512a c54233fb5 7791b04ee 4235b971a 21611aa47 416bc3fd3
+21a7168ea a715a9dc7 09a1d751c 723333f60 752b66e4a
+```
+
+Default suite passed 306 tests with the one opt-in view check skipped. Native, release, six mirrored serve paths and strict replay passed. Running the view check separately confirmed the near grip issue at tick 260. The revised 16:9 camera now projects the table over 31.50% width and Y 52.92–66.96%, consistent with the supplied broadside example. The smallest projected ball diameter during sampled over-table frames increased from 4.61 to 5.54 CSS pixels at 1280×720. Next, test history rollover during live scoring.
+
+## Cycle 8 · Replay rollover during live points
+
+The initial differential replay covered six seconds, shorter than the new eight-second instant replay. It could not detect stale reads or corruption of the current match when old frames were overwritten. Run `node tests/qa/history.mjs` after a release containing engine instant replay. The test instantiates two real WASM engines, issues identical input to both and seeks throughout just one of them. Every live packet is compared to the untouched instance.
+
+On the cycle 7 candidate, two runs each exercised 11,594 live ticks across two seeds, including 14 points and 118 events. The 1,920-tick history passed 8,762 exact seek comparisons and rejected 8,260 future or expired targets. No live differences appeared after scrubbing. Browser entry also passed pause and restart. At 960×540 the broadside view displayed both players head to shoes, the centred official, a blue table, charcoal floor, blue rail lighting and the lower-left score. This was an inspection of the game itself. Next, verify live player and scoreboard separation during lateral movement and check lower-frame-rate service.
+
+## Cycle 9 · Scoreboard separation after movement and resize
+
+A subject inside the camera frustum can still disappear behind a DOM score overlay. Added a browser check that observes the original broadcast module on the Vite development root, projects 11 landmarks through its live camera, then compares them to the actual score element. Run `npm run wasm` and start `npm run dev`, then `node tests/qa/framing.cjs http://127.0.0.1:5173/`. It requires characters, camera, controls, engine, paddles, UI and a ready court. The scripted path alternates D+S and A+W for at least 96 simulation ticks and checks the endpoints. This measures joint and object centres only. It does not guarantee clearance of the entire shoe mesh or every intermediate frame.
+
+Candidate heads, department order 01–25, base `103eb86`:
+
+```
+6c8228fbf f211bfe08 ee2326315 eafbaf2d8 1affb77b3 a4facaef4 89c5e1cf2 5b2ebc51b ad3113a6e 75f517d68
+13155e1a1 b70cae814 d5c29413d 90dab2baa 3a3ec4b23 784cb79f1 8a184b994 f3fcff863 0f3a47983 723fb9c8c
+656fafc10 f4153aa73 09a1d751c 9711f79b0 0f5034cae
+```
+
+The 66 projected centres across six samples remained on screen and outside the scoreboard. Minimum distance was 26.59 CSS px at 960×540, 9.79 at 640×360 and 174.86 at 390×844. The 640×360 near shoe needs a silhouette check. Default tests passed 337 with one opt-in test skipped. Native, release, pause/restart, strict replay and history comparisons passed. Explicit view test still detected 102.1 mm of near-hand displacement. The new rally's post-serve alternating contacts were 454 and 458 ms apart. Next, measure the visible shoe silhouette and verify the live HUD on the next integrated baseline.
+
+## Cycle 10 · Deformed shoe geometry
+
+Joint clearance overestimated the actual gap. Extended the same browser entry check to skin and project both players' shoe vertices with the current skeleton and geometry at each sampled instant. The gate now rejects any sampled vertex inside the scoreboard and reports the nearest distance. This is a conservative geometric probe. It does not model depth occlusion, pixels between vertices or motion between samples.
+
+On base `103eb86`, department heads 01–25 were:
+
+```
+879b1473b f211bfe08 ee2326315 eafbaf2d8 04511f677 29147e007 89c5e1cf2 c8f9f24ce ad3113a6e 75f517d68
+8ff796e2d 16f066b2f d5c29413d 67f8731e2 fa3865e87 80ab180bf 8a184b994 f3fcff863 7c222e58f 915514c46
+e8f04a3c6 f4153aa73 48e0af828 5e974cc01 0f5034cae
+```
+
+With the new probe applied to this build, zero of 18,032 projected shoe vertices overlapped the score in six samples. At 640×360 tick 244, the ankle centre cleared by 9.78 px while the closest shoe vertex cleared by only 2.02 px. The minimum shoe gaps at 960×540 and 390×844 were 15.56 and 242.23 px. The combined candidate passed 348 default tests with the opt-in release test skipped, 18 C++17 header checks, native executable, release, both entry sizes, pause/restart, strict replay and history rollover. The explicit view check still measured the same 102.1 mm hand error at tick 260. Next, retest that defect on the integrated main line and sample motion between pose endpoints.
