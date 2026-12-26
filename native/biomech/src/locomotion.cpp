@@ -303,11 +303,15 @@ void step(Motion& m, PlayerState& player, int side, const InputCommand& input,
   player.position = bound({p.x + m.velocity.x * Dt, 0, p.z + m.velocity.z * Dt}, s);
 
   const double lateralSpeed = std::abs(m.velocity.x);
+  // Hold the braking gait through a sustained slowdown. Crossing zero
+  // under a live, feasible drive is a reversal, not a settled stance.
   if (m.splitTicks) m.gait = Gait::split;
-  else if (stopping && speed > .12 && norm(vx - v.x, vz - v.z) > .045)
+  else if (stopping && speed > (m.gait == Gait::brake ? .03 : .25)
+           && norm(vx - v.x, vz - v.z) > .045)
     m.gait = Gait::brake;
   else if (lateralSpeed > (m.gait == Gait::crossover ? 2.15 : 2.75)) m.gait = Gait::crossover;
-  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 ? Gait::shuffle : Gait::ready;
+  else m.gait = norm(m.velocity.x, m.velocity.z) > .03 || norm(vx, vz) > .03
+                    ? Gait::shuffle : Gait::ready;
 
   // The foot opposite the direction of acceleration supplies the push.
   const double bias = supportBias(m, s) + strokeBias(m);

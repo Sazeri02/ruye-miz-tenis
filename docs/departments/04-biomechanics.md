@@ -406,3 +406,15 @@ from 23.6 to 23.162 mm. Existing analog jitter and immediate release tests
 passed. The combined build again matched 7,200 release samples and seeks,
 640 restores and 2,400 parity frames. Browser movement passed. Next, check
 for false ready stances when controls reverse through zero velocity.
+
+### 3 · Keep the gait active through direction changes
+
+Over 131 reversals after 30 through 160 outward ticks the controller
+reported ready for 132 ticks despite sustained inward input. There were
+231 gait intervals shorter than four ticks after reversal. Apply hysteresis
+to braking and require both resolved speed and feasible command to settle
+before declaring ready. The probe saw zero false ready ticks or short
+intervals, with all releases settling correctly. Moving-target gait
+changes fell from 68 to 22. Native, WASM, browser, 640 restores, 7,200
+release samples and seeks and 2,400 parity frames passed again. Next,
+inspect short primary-foot intervals during release and reversal.

@@ -108,6 +108,31 @@ void aroundTable() {
   }
 }
 
+void reversal() {
+  int changes = 0;
+  for (int first = 30; first <= 160; ++first) {
+    Motion m{};
+    auto p = athlete();
+    p.position.x = -1;
+    int lastChange = 0;
+    for (int i = 1; i < first + 100; ++i) {
+      const auto previous = m.gait;
+      step(m, p, 0, {i <= first ? 1. : -1.});
+      if (i <= first) continue;
+      assert(m.gait != Gait::ready);
+      if (m.gait != previous) {
+        ++changes;
+        assert(i - lastChange >= 4);
+        lastChange = i;
+      }
+    }
+    assert(m.velocity.x < 0);
+    for (int i = 0; i < Hz; ++i) step(m, p, 0, {});
+    assert(m.gait == Gait::ready);
+  }
+  std::printf("rapid reversals 131, gait changes %d\n", changes);
+}
+
 void pursuit() {
   Motion m{};
   auto p = athlete(.65);
@@ -124,7 +149,7 @@ void pursuit() {
     changes += m.gait != old.gait;
     spikes += std::abs(m.acceleration.x - old.acceleration.x) > 5.;
   }
-  assert(changes < 85 && spikes < 24 && peak < .025);
+  assert(changes < 32 && spikes < 24 && peak < .025);
   std::printf("pursuit changes %d, acceleration spikes %d, peak error %.3f mm\n",
               changes, spikes, peak * 1000);
 }
@@ -685,6 +710,7 @@ int main() {
   targets();
   retarget();
   aroundTable();
+  reversal();
   pursuit();
   laneEntry();
   cornerPrecision();
