@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { expect, test } from 'vitest'
+import { gripLimit, recordMiss, type Windows } from './grip'
 import { HZ, TABLE, type CreateModule, type Snapshot, type StudioContext, type StudioEvent } from '../../src/contracts'
 
 // The baseline may not contain these departments. Requesting QA_RELEASE
@@ -13,19 +14,29 @@ const bridge = import.meta.glob<{
   decode: (data: Float64Array) => { state: Snapshot; events: StudioEvent[] }
 }>('../../src/app/engine.ts')
 
-function trace() {
+// The opening rally alone can end before an attempted return on a ball
+// already leaving the court. Keep reproducing late swings as depth, AI
+// and shot trajectories evolve.
+const scenarios = [
+  { name: 'opening', seed: 0, aimX: 0, aimZ: -.5, power: .7, offset: 0 },
+  { name: 'late centre swing', seed: 0, aimX: 0, aimZ: 0, power: .4, offset: 0 },
+  { name: 'late wide swing', seed: 2, aimX: .55, aimZ: 0, power: .4, offset: 0 },
+  { name: 'deep return', seed: 2, aimX: -.55, aimZ: .5, power: .85, offset: 10 },
+]
+
+function trace({ seed, aimX, aimZ, power, offset }: typeof scenarios[number]) {
   const inputs = Array.from({ length: 720 }, (_, i) =>
-    [0, 0, 0, -.5, .7, .1, Number(i % 80 === 66), Number(i === 0)])
+    [0, 0, aimX, aimZ, power, .1, Number(i % 80 === 66 + offset), Number(i === 0)])
   const data = execFileSync(process.execPath, ['tests/qa/packets.mjs'], {
-    input: JSON.stringify([{ seed: 0, inputs }]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+    input: JSON.stringify([{ seed, inputs }]), encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
   })
   return { rows: (JSON.parse(data) as number[][][])[0], inputs }
 }
 
 const verify = test.skipIf(process.env.QA_RELEASE !== '1')
-verify('real release keeps both players, grip targets and table in frame during a service', async () => {
+verify.each(scenarios)('real release projects players, grips and table · $name', async scenario => {
   const { decode } = await bridge['../../src/app/engine.ts']()
-  const { rows, inputs } = trace()
+  const { rows, inputs } = trace(scenario)
   const packets = rows.map(row => decode(new Float64Array(row)))
   expect(packets.length).toBe(721)
   const strikes = packets.flatMap(p => p.events.filter(e => e.kind === 'paddle'))
@@ -33,19 +44,22 @@ verify('real release keeps both players, grip targets and table in frame during 
     [(hit.tick - strikes[i].tick) * 1000 / HZ])
   console.log({ alternatingMs })
   const failures: string[] = []
-  for (const [width, height] of [[1280, 720], [844, 390], [390, 844]]) {
+  const views = [[1280, 720, 4], [1280, 720, 1]]
+  if (scenario.name === 'opening') views.push([844, 390, 4], [390, 844, 4])
+  for (const [width, height, stride] of views) {
     const scene = new Scene()
     const camera = new PerspectiveCamera(34, width / height, .04, 120)
     const context = { scene, camera } as StudioContext
-    const parts = await Promise.all(['characters', 'animation', 'broadcast'].map(name =>
+    const parts = await Promise.all(['animation', 'characters', 'broadcast'].map(name =>
       modules['../../src/' + name + '/index.ts']()))
     const active = parts.map(part => part.createModule(context))
     const point = new Vector3()
     const { paddles } = await paddleModule['../../src/app/paddles.ts']()
     active.push(paddles(context))
     let samples = 0, maxGripError = 0, maxScreen = 0, minBallPixels = Infinity
-    const misses = [0, 0]
+    const misses: Windows[] = [[], []]
     let worst = ''
+    let maxSourceError = 0, maxTransferError = 0
     let projectedBallFrames = 0
     let minTableWidth = Infinity, maxTableWidth = 0
     let minTableY = 1, maxTableY = 0
@@ -63,8 +77,8 @@ verify('real release keeps both players, grip targets and table in frame during 
           for (const m of active) m.input?.(command, packets[state.tick - 1].state)
         }
         for (const event of events) for (const m of active) m.event?.(event, state)
-        if (state.tick % 4 !== 0) continue
-        for (const m of active) m.frame?.(state, 4 / HZ, 0)
+        if (state.tick % stride !== 0) continue
+        for (const m of active) m.frame?.(state, stride / HZ, 0)
         scene.updateMatrixWorld(true)
         camera.updateMatrixWorld()
         if (state.phase !== 'rally') continue
@@ -74,11 +88,14 @@ verify('real release keeps both players, grip targets and table in frame during 
           const paddle = scene.getObjectByName('Match paddle ' + side)!
           const desired = paddle.localToWorld(point.set(0, -.13, 0))
           const hand = root.getObjectByName('rightHand')!.getWorldPosition(new Vector3())
+          const control = scene.getObjectByName('studio.animation.' + side)!
+            .getObjectByName('RightHand')!.getWorldPosition(new Vector3())
+          maxSourceError = Math.max(maxSourceError, control.distanceTo(desired))
+          maxTransferError = Math.max(maxTransferError, control.distanceTo(hand))
           const error = desired.distanceTo(hand)
-          if (!Number.isFinite(error)) throw Error('invalid grip coordinates')
-          if (error > .02) misses[side]++
+          recordMiss(misses[side], state.tick, stride, error)
           if (error > maxGripError) {
-            worst = JSON.stringify({ tick: state.tick, side, hand, desired, root: player.position })
+            worst = JSON.stringify({ tick: state.tick, side, hand, desired, root: player.position, ball: state.ball.position })
             maxGripError = error
           }
           for (const joint of ['head', 'leftFoot', 'rightFoot', 'rightHand']) {
@@ -105,13 +122,18 @@ verify('real release keeps both players, grip targets and table in frame during 
           projectedBallFrames++
         }
       }
+      console.log(JSON.stringify({ name: scenario.name, hz: HZ / stride, misses }))
       console.log({ width, height, samples, projectedBallFrames, minBallPixels, maxScreen,
-        maxGripError, misses, worst, minTableWidth, maxTableWidth, minTableY, maxTableY })
+        maxGripError, maxSourceError, maxTransferError, worst, minTableWidth, maxTableWidth, minTableY, maxTableY })
       expect(samples).toBeGreaterThan(10)
       expect(projectedBallFrames).toBeGreaterThan(0)
       expect(minBallPixels).toBeGreaterThan(1)
       expect(maxScreen).toBeLessThan(1)
-      if (!(maxGripError < .02)) failures.push(width + 'px grip error ' + maxGripError + ' m ' + worst)
+      expect(maxTransferError, 'source to character palm drift').toBeLessThan(gripLimit)
+      expect(Number.isFinite(maxSourceError)).toBe(true)
+      if (maxGripError >= gripLimit || maxSourceError >= gripLimit) {
+        failures.push(width + 'px at ' + HZ / stride + ' Hz grip error ' + maxGripError + ' m ' + worst)
+      }
     } finally {
       for (const m of active.reverse()) m.dispose?.()
     }
