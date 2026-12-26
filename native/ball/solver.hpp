@@ -212,13 +212,32 @@ inline double faceExit(const State& start, const State& end, double dt,
     return lo>1e-13 ? lo : dt;
 }
 
-inline void support(State& b, const Rectangle& rect, double friction) {
+inline void support(State& b, Vector origin, const Rectangle& rect, double friction) {
     const auto point = rect.nearest(b.position);
     const auto d = b.position-point;
     const double distance = norm(d);
     if (distance > radius+1e-14 || distance == 0) return; // detached, e.g. rolling off a rim
     const Vector n = d*(1/distance);
-    if (dot(b.velocity,n) < 0) resolve(b,n,{0,friction});
+    const double vn = dot(b.velocity,n);
+    if (vn<0) {
+        // A normal reaction on a stationary, smooth rim does no work.
+        // The endpoint projection raises potential energy and removes
+        // normal kinetic energy. Balance that difference in the turning
+        // tangent alone, preserving travel along the rim and treating
+        // friction separately. Bound the correction by the normal impulse.
+        const Vector previous = origin-rect.nearest(origin);
+        const Vector turn = n*dot(previous,n)-previous;
+        const double length = norm(turn);
+        if (length>1e-14 && dot(previous,n)>0) {
+            const Vector tangent = turn*(1/length);
+            const double speed = dot(b.velocity,tangent);
+            const double work = vn*vn - 2*gravity*(radius-distance)*n.y;
+            const double target = std::sqrt(std::max(0.,speed*speed+work));
+            if (speed>0)
+                b.velocity = b.velocity + tangent*std::clamp(target-speed,vn,-vn);
+        }
+        resolve(b,n,{0,friction});
+    }
     b.position = point + n*radius;
 }
 
@@ -240,9 +259,10 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             ((rolling && detail::changingSlip(b,detail::table,m.table.friction,m.air,step)) ||
              (onNet && detail::changingSlip(b,detail::net,netFriction,m.air,step))))
             step = slipStep;
+        const Vector origin = b.position;
         auto constrain = [&](State& at) {
-            if (rolling) detail::support(at,detail::table,m.table.friction);
-            if (onNet) detail::support(at,detail::net,netFriction);
+            if (rolling) detail::support(at,origin,detail::table,m.table.friction);
+            if (onNet) detail::support(at,origin,detail::net,netFriction);
         };
         State end = flight(b,step,m.air);
         if (rolling || onNet) {

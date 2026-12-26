@@ -553,3 +553,22 @@ The integrated release passed the three serve tracks, 2,400 ticks of
 parity and the Chromium serve-to-point check (tick 586).
 
 Next, measure spurious energy loss while sliding off a curved rim.
+
+## Contact 4 · curved support energy
+
+At a frictionless edge the previous projection raised the ball onto the
+rim without accounting for the potential energy of that displacement.
+At 0.2 m/s this added 0.0009815 J/kg. Balance the potential change and
+removed normal kinetic energy along the turning tangent, before applying
+friction. Keep the along-rim component intact and bound the correction
+by the normal impulse.
+
+The regression runs 48 trajectories across sidelines, end lines and
+the top of the net in both directions with no drag or friction. The
+largest specific energy drift on GCC and Wasm was 6.43e-15 J/kg or
+less. No repeated contact pulses occurred. Three integrated serve
+tracks and 2,400 native/Wasm ticks still matched. The keyboard serve
+completed a point at tick 636.
+
+Next, independently check the departing horizontal speed at the rim
+against the zero-normal-force condition.

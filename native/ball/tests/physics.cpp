@@ -364,6 +364,31 @@ void recapture() {
     }
 }
 
+void curvedSupport() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = m.tape.friction = 0;
+    double worst = 0;
+    for (double u : {.01,.05,.1,.2,.3,.4,.44,.45}) for (double sign : {-1.,1.}) {
+        for (State b : {
+            State{{sign*halfWidth,tableY+radius,.45},{sign*u,0,.35},{}},
+            State{{0,tableY+radius,sign*halfLength},{.35,0,sign*u},{}},
+            State{{0,netY+radius,0},{.35,0,sign*u},{}}
+        }) {
+            const double energy = mechanicalEnergy(b);
+            for (int tick=0; tick<60; ++tick) {
+                const auto r = advance(b,m);
+                assert(!r.exhausted && !r.count);
+                worst = std::max(worst,std::abs(mechanicalEnergy(b)-energy)/mass);
+                if (b.velocity.y<-.6) break;
+            }
+            assert(b.velocity.y<-.6);
+        }
+    }
+    std::printf("Curved support peak specific energy drift %.4g J/kg\n",worst);
+    assert(worst<1e-10);
+}
+
 void settle() {
     State rest{{0,tableY+radius,0.5},{},{}};
     State dropped{{0,tableY+radius+0.30,0.5},{},{}};
@@ -417,6 +442,7 @@ int main() {
     rimRelease();
     changingSlip();
     recapture();
+    curvedSupport();
     settle();
     const auto a = rally(), b = rally();
     assert(norm(a.position-b.position) == 0 && norm(a.velocity-b.velocity) == 0);
