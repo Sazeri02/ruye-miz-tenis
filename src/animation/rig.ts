@@ -247,6 +247,10 @@ export class PlayerRig {
     const inside =
       effort * action.forward * close * close * (3 - 2 * close) * narrow * narrow * (3 - 2 * narrow)
     const room = Math.max(fold * fold * (3 - 2 * fold), inside)
+    // As the blade brushes down through a cut serve, finish the weight
+    // transfer before full extension. Keep the support feet in place.
+    const brush = Math.max(0, Math.min(1, (service + 0.086) / 0.116, (0.17 - service) / 0.14))
+    const through = brush * brush * (3 - 2 * brush)
     // Preserve the hip hinge during a retreat. In the observed wide
     // exchanges a planted, low stance precedes the next return.
     // Hold the forward hinge through the end of the drive so the
@@ -260,9 +264,9 @@ export class PlayerRig {
     this.hips.position.set(
       action.shift + 0.035 * drive,
       0.815 - 0.059 * load + 0.042 * relax - action.compression + 0.004 * Math.sin(t * 4.8),
-      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.107 * preload,
+      0.055 + 0.025 * depth + 0.12 * room + 0.04 * inside - 0.107 * preload - 0.025 * through,
     )
-    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.032 * preload
+    this.hips.position.y += this.feet.splitLift - this.feet.splitLoad - 0.032 * preload - 0.042 * through
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
     const turn = -action.yaw * (1 - 1.22 * room)
