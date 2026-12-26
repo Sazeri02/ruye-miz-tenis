@@ -175,6 +175,14 @@ inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
         && dot(d,acceleration(b.velocity,b.spin,air))<=0;
 }
 
+// On a rim the outward normal rotates. Shorten integration there to
+// resolve when inward acceleration stops supplying the centripetal
+// acceleration. A flat face does not need this refinement.
+inline bool onRim(Vector p, const Rectangle& rect) {
+    const auto d = p-rect.nearest(p);
+    return d.x!=0 || (rect.lo.y!=rect.hi.y ? d.y!=0 : d.z!=0);
+}
+
 // Near rolling, drag and spin decay can reverse local slip during a
 // support step. Applying all friction at its end then uses the wrong
 // tangent. Refine only if the estimated slip change is appreciable.
@@ -254,6 +262,9 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
         const bool rolling = detail::supported(b,detail::table,m.air);
         const bool onNet = detail::supported(b,detail::net,m.air);
         const double netFriction = b.position.y > netY ? m.tape.friction : m.mesh.friction;
+        if ((rolling && detail::onRim(b.position,detail::table)) ||
+            (onNet && detail::onRim(b.position,detail::net)))
+            step = std::min(step,fixedStep/32);
         constexpr double slipStep = fixedStep/64;
         if (step>slipStep &&
             ((rolling && detail::changingSlip(b,detail::table,m.table.friction,m.air,step)) ||

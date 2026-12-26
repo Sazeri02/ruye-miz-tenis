@@ -572,3 +572,23 @@ completed a point at tick 636.
 
 Next, independently check the departing horizontal speed at the rim
 against the zero-normal-force condition.
+
+## Contact 5 · departure speed
+
+A correct energy balance alone still left a 0.0001411 m/s peak error
+in the departing horizontal component across the 48 edge and cord
+shots. At loss of support the normal force reaches zero. In a frictionless
+cross section, equating gravity's normal component with centripetal
+acceleration and using energy conservation gives
+`cos(theta) = (2 + u^2/(gR))/3`. Above the critical starting speed
+`sqrt(gR)`, departure is immediate.
+
+Refine only curved support intervals to at most 1/32 tick. Against this
+independent solution the peak speed error fell to 2.851e-7 m/s on GCC
+and Wasm. Peak energy drift stayed below 1.45e-11 J/kg. The integrated
+release kept zero parity error, passed three serve tracks and reached a
+point at tick 656 via Chromium keyboard input.
+
+Next, resolve a stress-test failure for simultaneous net and table
+pressure before submission. Sliding friction from one support can press
+the ball into the other, generating spurious contact pulses.

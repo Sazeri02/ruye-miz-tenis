@@ -369,12 +369,14 @@ void curvedSupport() {
     m.air.density = 0;
     m.table.friction = m.table.slipSlope = m.tape.friction = 0;
     double worst = 0;
+    double peakSpeedError = 0;
     for (double u : {.01,.05,.1,.2,.3,.4,.44,.45}) for (double sign : {-1.,1.}) {
         for (State b : {
             State{{sign*halfWidth,tableY+radius,.45},{sign*u,0,.35},{}},
             State{{0,tableY+radius,sign*halfLength},{.35,0,sign*u},{}},
             State{{0,netY+radius,0},{.35,0,sign*u},{}}
         }) {
+            const bool lateral = b.position.x!=0;
             const double energy = mechanicalEnergy(b);
             for (int tick=0; tick<60; ++tick) {
                 const auto r = advance(b,m);
@@ -383,10 +385,19 @@ void curvedSupport() {
                 if (b.velocity.y<-.6) break;
             }
             assert(b.velocity.y<-.6);
+            // At release v^2/R = g cos(theta). Energy conservation gives
+            // v^2 = u^2 + 2gR(1-cos(theta)) in the cross-section.
+            const double gR = gravity*radius;
+            const double cosine = (2+u*u/gR)/3;
+            const double horizontal = cosine>=1 ? u : cosine*std::sqrt(gR*cosine);
+            const double actual = sign*(lateral ? b.velocity.x : b.velocity.z);
+            peakSpeedError = std::max(peakSpeedError,std::abs(actual-horizontal));
         }
     }
     std::printf("Curved support peak specific energy drift %.4g J/kg\n",worst);
     assert(worst<1e-10);
+    std::printf("Rim release peak horizontal error %.4g m/s\n",peakSpeedError);
+    assert(peakSpeedError<5e-7);
 }
 
 void settle() {
