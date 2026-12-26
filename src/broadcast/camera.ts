@@ -4,7 +4,7 @@ import type { ReplayShot } from './replay'
 export type Anchor = Readonly<{ x: number; y: number; z: number }>
 export type End = 1 | -1
 export type CameraCue =
-  | { shot: 'wide'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
+  | { shot: 'wide' | 'sideline'; subjects?: readonly { position: Anchor }[]; ball?: Anchor; dt?: number }
   | { shot: 'player'; player: Anchor; dt?: number }
   | { shot: 'reaction'; player: Anchor; elapsed: number }
   | { shot: ReplayShot; impact: Anchor; ball: Anchor; relativeTime: number }
@@ -33,6 +33,7 @@ const court = [...box(1.8, 0, 2.05, 2.65), ...box(1.15, 0.76, 2.55, 1.37)]
 const contactZone = box(0.14, -0.14, 0.14, 0.14)
 const body = box(0.46, 0, 2, 0.22)
 const strikeZone = box(0.56, 0.86, 1.9, 0.2)
+const sideline = box(1.04, 0, 2.26, 3.07)
 const compact = box(1.08, 0, 2.02, 2.27)
 const table = box(0.92, 0.76, 1.55, 1.37)
 
@@ -65,6 +66,14 @@ export class BroadcastRig {
     let bounds: readonly Vector3[] | undefined
     if (cue.shot !== 'player') this.following = false
     switch (cue.shot) {
+      case 'sideline':
+        // The projected near edge covers 31.5% of 16:9. Keep the camera on
+        // the same side of the action axis as the replay cameras.
+        eye.set(12 * side, 7.2, 0)
+        aim.set(0, 1.31, 0)
+        fov = 21.435
+        bounds = sideline
+        break
       case 'wide':
         // With live poses we can stay closer and see the toss above the
         // near shoulder. Keep a long safety master for untracked coverage.
@@ -157,7 +166,7 @@ export class BroadcastRig {
         tangent = Math.max(tangent, this.fit(this.scratch.copy(point).add(cue.player), safe))
       }
     }
-    if (cue.shot === 'wide' && cue.subjects) {
+    if ('subjects' in cue && cue.subjects) {
       // Normal play stays in a fixed dead zone. Expand immediately to protect
       // deep recoveries, then release slowly without chasing ordinary strokes.
       for (const subject of cue.subjects) {

@@ -5,7 +5,7 @@ import { ReplayBuffer, planReplay } from './replay'
 export * from './camera'
 export * from './replay'
 
-export type View = 'broadcast' | 'player'
+export type View = 'broadcast' | 'player' | 'court'
 
 /** The app owns playback. Feed the sampled poses to the scene in the same frame as the camera. */
 export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) {
@@ -42,18 +42,21 @@ export function createReplay(history: ReplayBuffer<Snapshot>, hit: StudioEvent) 
  */
 export const createModule = ((ctx: StudioContext) => {
   const rig = new BroadcastRig(1, ctx.camera)
-  let view: View = 'broadcast'
+  const search = ctx.canvas?.ownerDocument?.defaultView?.location.search
+  const requested = new URLSearchParams(search).get('camera')
+  let view: View = requested === 'player' || requested === 'court' ? requested : 'broadcast'
   let safe: Insets | undefined
   let aspect = ctx.camera.aspect
   let winner: Side | undefined
   let pointTick = 0
   let lastTick = -1
   let shot: CameraCue['shot'] = 'wide'
-  const wide: Extract<CameraCue, { shot: 'wide' }> = { shot: 'wide' }
+  const wide: Extract<CameraCue, { shot: 'wide' | 'sideline' }> = { shot: 'wide' }
 
   function frame(state: Snapshot) {
     const live = state.phase === 'ready' || state.phase === 'rally'
     if (live || state.tick < lastTick) winner = undefined
+    wide.shot = view === 'broadcast' && aspect >= 1.35 ? 'sideline' : 'wide'
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
     wide.subjects = state.players

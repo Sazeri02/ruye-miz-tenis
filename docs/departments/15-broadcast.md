@@ -6,10 +6,12 @@ Use `createModule(ctx)` from `src/broadcast` in the regular studio loop. Pass th
 unparented perspective camera with default zoom and vertical up. Send resize
 before the first frame and scoring events before the corresponding frame.
 No additional scene, renderer, DOM, controls, clock or simulation is created.
-The returned object also supports `setView('player' | 'broadcast')`, `shot`
+The returned object also supports `setView('player' | 'court' | 'broadcast')`, `shot`
 and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
-The default locked view leaves 8% above, 6% below and 5% on both sides of
-the protected court. The lower view follows player 0. The winner shot is
+Default broadcast coverage uses the sideline at aspect ≥1.35 and a
+down-table mount on narrower displays. At launch, `?camera=court`
+forces the down-table mount and `?camera=player` follows player 0.
+Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 132 ticks after a score and cancelled on restart.
 
 To play a replay, record snapshots with `new ReplayBuffer<Snapshot>(960,
@@ -113,3 +115,22 @@ Inspected the rendered views. Native playback speed, paddle visibility
 and a complete match are not established. The branch in isolation passed
 18 tests and its production build. Next, expose the optional player
 camera at the browser entry and inspect it on the integrated court.
+
+## Iteration 8 · Sideline framing
+
+The participating camera was useful for inputs but incompatible with the
+primary broadcast composition. Studio-supplied observations of a 640×360
+wide shot put the near table edge at roughly 31–32% of frame width and
+the table at 53–67% of frame height. The target athlete height was 25–30%.
+These are approximate visual observations from the director. Local source
+decoding remained unavailable. The lens and mount below are a possible
+reconstruction, not estimates of physical camera equipment.
+
+A 12 m sideline offset, 7.2 m eye height, 1.31 m aim and 21.435° vertical
+FOV produce 31.5% width, 52.9–67.0% height placement and 28.4% height for
+a 1.65 m upright proxy. In Chromium on the composite app, both athletes
+remained in frame and the net stayed centred at setup and across the
+keyboard serve, contact and crossing. The actual near edge occupied
+approximately 302 of 960 pixels. No umpire or paddle model was visible in
+this composite. 23 tests and the branch build passed. Next, check
+scoreboard clearance when the left athlete retreats toward camera.

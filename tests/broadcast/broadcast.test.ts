@@ -116,6 +116,7 @@ it('protects deep recoveries then eases back without breathing on normal returns
   const camera = new PerspectiveCamera()
   const live = createModule({ camera } as StudioContext)
   live.resize(768, 432)
+  live.setView("court")
   live.frame(state(0))
   const normal = camera.fov
   const deep = state(48)
@@ -209,6 +210,7 @@ it('frames the serving lane without an angle change on release', () => {
   const camera = new PerspectiveCamera()
   const module = createModule({ camera } as StudioContext)
   module.resize(960, 540)
+  module.setView("court")
   const ready = state(0, 'ready')
   ready.players[0].position.z = 1.92
   ready.players[1].position.z = -1.92
@@ -227,4 +229,34 @@ it('frames the serving lane without an angle change on release', () => {
     expect(camera.matrixWorld.equals(eye)).toBe(true)
     expect(camera.projectionMatrix.equals(lens)).toBe(true)
   }
+})
+
+describe('integrated TV composition', () => {
+  it('matches the measured sideline composition at widescreen aspect', () => {
+    const camera = new PerspectiveCamera()
+    const live = createModule({ camera } as StudioContext)
+    live.resize(640, 360)
+    live.frame(state(1, 'ready'))
+    expect(live.shot).toBe('sideline')
+    const top = new Vector3(-0.7625, 0.76, 1.37).project(camera)
+    const bottom = new Vector3(0.7625, 0.76, 1.37).project(camera)
+    expect(-bottom.x).toBeCloseTo(0.315, 3)
+    expect((1 - top.y) / 2).toBeCloseTo(0.53)
+    expect((1 - bottom.y) / 2).toBeCloseTo(0.67)
+    const head = new Vector3(0, 1.65, 1.92).project(camera)
+    const foot = new Vector3(0, 0, 1.92).project(camera)
+    const height = (head.y - foot.y) / 2
+    expect(height).toBeGreaterThan(0.25)
+    expect(height).toBeLessThan(0.30)
+    live.resize(390, 844)
+    live.frame(state(2))
+    expect(live.shot).toBe('wide')
+  })
+  it.each(['broadcast', 'player', 'court', 'unknown'])('chooses %s from the host canvas location', camera => {
+    const canvas = { ownerDocument: { defaultView: { location: { search: '?camera=' + camera } } } }
+    const module = createModule({ camera: new PerspectiveCamera(), canvas } as StudioContext)
+    module.resize(1280, 720)
+    module.frame(state(0))
+    expect(module.shot).toBe(camera === 'player' ? 'player' : camera === 'court' ? 'wide' : 'sideline')
+  })
 })
