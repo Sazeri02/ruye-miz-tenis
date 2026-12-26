@@ -21,6 +21,9 @@ with sync_playwright() as api:
     snap('entry')
     print('Initial', cue.text_content())
     assert cue.text_content() == 'Serve · Space'
+    board = page.get_by_role('region',name='Scoreboard')
+    initial = board.aria_snapshot()
+    print('Before',initial)
     before = page.locator('.tt-points').all_text_contents()
     cdp = page.context.new_cdp_session(page)
     page.evaluate("""() => {
@@ -36,12 +39,19 @@ with sync_playwright() as api:
     snap('late')
     print('Late',cue.text_content(), page.evaluate('window.samples'))
     assert page.locator('.tt-points').all_text_contents() == before
-    if not os.getenv('BEFORE'):
+    print('After',board.aria_snapshot())
+    if os.getenv('BEFORE'):
+        browser.close()
+        sys.exit()
+    else:
         assert cue.text_content() == 'Serve again'
-        assert 'Serve again' in page.locator('.tt-sr').text_content()
+        assert 'Serve again' in board.aria_snapshot()
+        assert initial in board.aria_snapshot()
+        assert board.get_by_role('status').count() == 2
     page.keyboard.press('Space')
     page.wait_for_function("document.querySelector('.tt-cue').textContent === ''", timeout=30000)
     snap('served')
     print('After fresh key',cue.text_content(), page.evaluate('window.samples'))
+    assert 'Serve again' not in board.aria_snapshot()
     assert not errors, errors
     browser.close()
