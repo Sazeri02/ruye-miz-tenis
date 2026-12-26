@@ -30,10 +30,6 @@ function* reflection(rate: number, seed: number): Generator<void, Float32Array> 
     clarity *= damping
     amplitude *= pole
   }
-  for (const t of [0.014, 0.022, 0.035, 0.051]) {
-    const i = Math.round((t + random() * 0.002) * rate)
-    data[i] += 0.29 * Math.exp(-28 * t)
-  }
   return data
 }
 

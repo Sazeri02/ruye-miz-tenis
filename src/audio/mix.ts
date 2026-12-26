@@ -296,6 +296,21 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       send.gain.value = (sound.room ?? 0.3) * Math.SQRT1_2
       fader.connect(send).connect(reverb)
     }
+    // The nearest seating rows return a quieter copy. Keeping delay
+    // downstream of the source makes arrival independent of pitch.
+    const paths: AudioNode[] = []
+    if (send && sound.returns?.length) {
+      for (const path of sound.returns) {
+        const delay = ctx.createDelay(0.1)
+        const level = ctx.createGain()
+        const angle = ctx.createStereoPanner()
+        delay.delayTime.value = path.seconds
+        level.gain.value = path.gain
+        angle.pan.value = path.pan
+        fader.connect(delay).connect(level).connect(angle).connect(channel)
+        paths.push(delay, level, angle)
+      }
+    }
     const release = () => {
       source.onended = null
       source.disconnect()
@@ -304,6 +319,7 @@ export function createMix(ctx: BaseAudioContext, destination: AudioNode = ctx.de
       stereoPan.disconnect()
       colour?.disconnect()
       send?.disconnect()
+      for (const node of paths) node.disconnect()
       voices.delete(source)
     }
     source.onended = release

@@ -1,4 +1,5 @@
 import type { PerspectiveCamera } from 'three'
+import { standPaths, type ReturnPath } from './reflections'
 import { CourtView } from './view'
 import { HZ, TABLE, type PlayerState, type Snapshot, type StudioEvent, type Vec3 } from '../contracts'
 import { Gait } from './gait'
@@ -16,6 +17,7 @@ export interface Sound {
   hardness?: number
   edge?: number
   brush?: number
+  returns?: ReturnPath[]
   feet?: [number, number]
 }
 
@@ -100,7 +102,7 @@ export function contact(event: StudioEvent, incoming?: Vec3, view?: CourtView): 
   // Gradually load the brighter shell response as compression increases.
   const x = clamp((speed - 2) / 16, 0, 1)
   const hardness = x * x * (3 - 2 * x)
-  const base = { tick, pan, room, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
+  const base = { returns: standPaths(position, view), tick, pan, room, trebleDb, hardness, hard: speed > 9, rate: 0.89 + force * 0.19 }
   const gain = level * (0.115 + 0.69 * force)
   switch (kind) {
     case 'paddle': return { ...base, cue: 'racket', gain }
