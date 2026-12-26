@@ -135,6 +135,32 @@ if (process.argv.some(arg=>arg==='--boundary' || arg==='--boundary-parity')) {
   process.exit(0)
 }
 
+if (paired || process.argv.includes('--decisions')) {
+  const recorded = execFileSync('build/ball-decision',[], {
+    input:grid.map(s=>[holdout ? 2 : 0,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
+    encoding:'utf8'
+  }).trim().split('\n')
+  assert.equal(recorded.length,grid.length)
+  for (const [i,row] of recorded.entries()) {
+    const [receive,hit,y,decision,latency,spin,power,aimX,aimZ] = row.split(' ').map(Number)
+    const s = grid[i]
+    assert.equal(receive,s.receive||0)
+    assert.equal(hit,s.returned||0)
+    assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
+    if (hit && receive && decision) {
+      assert.ok(decision<=hit)
+      assert.ok(Math.abs(spin)<=1 && power>=0 && power<=1)
+      assert.ok(Number.isFinite(aimX) && Number.isFinite(aimZ))
+      s.shotX = aimX
+      s.shotZ = aimZ
+      s.shotSpin = spin
+      s.shotPower = power
+      s.lead = hit-decision
+      s.available = decision-1-latency-receive+1
+    }
+  }
+}
+
 if (paired) {
   const {audit} = await import('./paired.mjs')
   audit(grid)
@@ -197,26 +223,6 @@ console.log(JSON.stringify([
 
 // Optional native replay. Reject a mismatched build or command stream.
 if (process.argv.includes('--decisions')) {
-  const recorded = execFileSync('build/ball-decision',[], {
-    input:grid.map(s=>[holdout ? 2 : 0,s.x,s.z,s.power,s.spin].join(' ')).join('\n'),
-    encoding:'utf8'
-  }).trim().split('\n')
-  assert.equal(recorded.length,grid.length)
-  for (const [i,row] of recorded.entries()) {
-    const [receive,hit,y,decision,latency,spin,power] = row.split(' ').map(Number)
-    const s = grid[i]
-    assert.equal(receive,s.receive||0)
-    assert.equal(hit,s.returned||0)
-    assert.ok(Math.abs(y-(s.hitY||0))<1e-8)
-    if (hit && receive && decision) {
-      assert.ok(decision<=hit)
-      assert.ok(Math.abs(spin)<=1 && power>=0 && power<=1)
-      s.shotSpin = spin
-      s.shotPower = power
-      s.lead = hit-decision
-      s.available = decision-1-latency-receive+1
-    }
-  }
   // Compare the same command across carry classes. The incoming ball
   // determines the class. Do not infer a short ball from a command.
   for (const carry of ['double','long']) {

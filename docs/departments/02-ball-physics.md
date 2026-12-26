@@ -1323,3 +1323,9 @@ A floor event cannot separate wide and long shots. The paired probe now shares t
 ## Return 3 · Reflected impact control
 
 Changing the aim is not equivalent to reflecting the actual blade. For each isolated strike, mirror the incoming ball, both poses and the expected packet through X=0, including axial spin and quaternion signs. Re-sweep and propagate the fractional first tick before predicting the next contact. Across 2,074 mirrored strikes, all nine launch components matched the expected reflection exactly, event time differences were ≤1.12e-16 s and maximum contact centre discrepancy was 2.48e-13 m. All 41 floor-first cases still lacked an earlier table or net hit. No directional bias was detected in these paddle/flight computations. Next compare controller inputs before the divergent blade velocities.
+
+## Return 4 · Native command attribution
+
+Rebuild `build/ball-decision` with the current native game objects. Paired replay checks receive/hit ticks and impact height against Wasm before reporting native command inputs. In all 39 discordant long pairs, power, spin and swing lead were identical between directions. Median residual |aimX₊+aimX₋| was 0.15639 / 0.11606. Example seed 2, X=±.9, Z=.55, power .05, spin −.125 led to receiver aim −1 / +.883943 on tick 317, contact 334, end margin −184 / +263 mm.
+
+In a separate staged build of 956c56e with engine 9ee00e6 and AI 7a6b6f5, the same grids yielded zero positive-floor / negative-target pairs, four target/floor and one floor/floor. All resolved by tick 631. These peer revisions are neither included here nor proof of causation. Next isolate the lateral aim term from actual paddle approach using a controlled replay.

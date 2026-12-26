@@ -61,6 +61,17 @@ function compare(pairs) {
   const resolved = pairs.filter(pair=>pair.every(s=>s.margin))
   const long = resolved.filter(([a])=>a.margin.end<0 && a.margin.side>=0)
   if (!long.length) return
+  const recorded = long.filter(pair=>pair.every(s=>s.lead!==undefined))
+  const difference = f=>quantiles(recorded.map(([a,b])=>f(a)-f(b)))
+  console.log(JSON.stringify({controllers:recorded.length,
+    deltaPower:difference(s=>s.shotPower),deltaSpin:difference(s=>s.shotSpin),
+    deltaAimZ:difference(s=>s.shotZ),deltaLeadTicks:difference(s=>s.lead),
+    reflectedAimXError:quantiles(recorded.map(([a,b])=>Math.abs(a.shotX+b.shotX))),
+    sameSwing:recorded.filter(([a,b])=>a.shotPower===b.shotPower && a.shotSpin===b.shotSpin).length,
+    sameLead:recorded.filter(([a,b])=>a.lead===b.lead).length,
+    example:recorded[0]?.map(s=>({serve:[s.x,s.z,s.power,s.spin],
+      swing:[s.shotX,s.shotZ,s.shotPower,s.shotSpin],tick:s.returned-s.lead,
+      hit:s.returned,margin:s.margin.end}))}))
   const delta = f=>quantiles(long.map(([a,b])=>f(a)-f(b)))
   const span = f=>[Math.min(...long.map(([a])=>f(a))),Math.max(...long.map(([a])=>f(a)))]
   console.log({resolved:resolved.length,long:long.length,

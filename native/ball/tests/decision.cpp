@@ -41,7 +41,7 @@ int main() {
         // Engine advances the tick number before the AI reads the previous
         // snapshot. At swing tick d the latest visible position is d-L-1.
         const int latency = tt::ai::profile(tt::ai::Skill::advanced).latencyTicks;
-        std::printf("%d %d %.17g %d %d %.17g %.17g\n",receive,impact,height,
-                    decision,latency,stroke.spin,stroke.power);
+        std::printf("%d %d %.17g %d %d %.17g %.17g %.17g %.17g\n",receive,impact,height,
+                    decision,latency,stroke.spin,stroke.power,stroke.aimX,stroke.aimZ);
     }
 }
