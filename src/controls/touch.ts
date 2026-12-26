@@ -26,6 +26,8 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
   auxiliary.className = 'tt-touch-aux';
   const spin = doc.createElement('div');
   spin.className = 'tt-touch-spin';
+  spin.setAttribute('role', 'group');
+  spin.setAttribute('aria-label', 'Spin adjustment');
   auxiliary.append(movePad);
   panel.append(auxiliary, spin, shots);
   host.append(panel);
@@ -60,6 +62,16 @@ export function mountTouch(input: PlayerInput, host: HTMLElement, leftHanded = f
     button.type = 'button';
     button.textContent = label;
     button.setAttribute('aria-label', value === 0 ? 'Base spin' : label + 'spin');
+    button.dataset.spin = String(value);
+    const icon = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 16');
+    icon.setAttribute('aria-hidden', 'true');
+    const glyph = doc.createElementNS(icon.namespaceURI, 'path');
+    glyph.setAttribute('d', value === 0
+      ? 'M6 6H18M6 10H18'
+      : 'M6 12A7 7 0 1 1 18 12M18 8V12H22');
+    icon.append(glyph);
+    button.prepend(icon);
     button.onclick = () => { trim = value; sync(); };
     spinButtons.push(button);
     spin.append(button);

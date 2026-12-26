@@ -59,7 +59,10 @@ with sync_playwright() as pw:
     assert json.loads(out.get_attribute("data-last"))["serve"]
     assert page.evaluate("document.documentElement.scrollWidth") <= 320
     page.locator("select").select_option("rally")
+    spin = page.get_by_role("group", name="Spin adjustment")
+    expect(spin.locator("[aria-pressed=true]")).to_have_accessible_name("Base spin")
     page.get_by_role("button", name="Topspin").tap()
+    expect(spin.locator("[aria-pressed=true]")).to_have_accessible_name("Topspin")
     client = page.context.new_cdp_session(page)
     def touch(event, points):
         client.send("Input.dispatchTouchEvent", {"type": "touch" + event, "touchPoints": points})

@@ -49,3 +49,28 @@
   .tt-touch-move { width: clamp(76px, 28vh, 118px); }
   .tt-touch-place { height: clamp(44px, 16vh, 76px); }
 }
+.tt-touch-spin button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  font-size: 11px;
+  letter-spacing: .02em;
+}
+.tt-touch-spin svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 24px;
+  height: 16px;
+}
+.tt-touch-spin [data-spin="-1"] svg { transform: scaleX(-1); }
+.tt-touch-spin button[aria-pressed=true] {
+  color: #101f31;
+  background: #ccf35e;
+  border-color: #edffaf;
+  box-shadow: inset 0 -3px #82aa32;
+}
+.tt-touch button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
