@@ -31,7 +31,7 @@ try {
   const long = process.argv.includes('--long')
   // This edition produced a full five games including deuce on the
   // integrated release. Only the reset seed is selected, never a score.
-  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1) + (long ? 74 : 0)))
+  await page.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1) + (long ? 463 : 0)))
   await page.goto(server.resolvedUrls.local[0])
   await menu()
   await button('Start circuit').click()
