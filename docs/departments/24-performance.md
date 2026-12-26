@@ -370,3 +370,14 @@ delivering six local serves. Keyboard release-to-event ages 4.1, 11.9, 1.2 ms.
 Synthetic pad ages 157.3, 165.2, 117.4 ms. Last heap delta +8,388 bytes but
 measured p95 submission intervals ranged 139.6–525.1 ms on SwiftShader.
 Next prevent duplicate inputs from concealing misses in aggregate counts.
+
+## Cycle 19 | Endurance 3
+
+Naive delivered counts could mask a duplicate combined with a drop. The runner
+now requires exactly one serve per release, reports failures by device and
+summarizes per-metric ranges and endpoint deltas. Injected duplicate + missed
+input is identified as two invalid rounds. Main cf14115 plus perf 881bf30,
+engine 9d2f01a and native AI 82d7f39 passed release, 181 tests (1 skipped)
+and all four 45-interval input/restart rounds in Chromium. Maximum keyboard
+age was 8 ms vs 50.2 ms for the synthetic pad. Static counts were stable.
+Next validate retention after warm-up on a longer run.

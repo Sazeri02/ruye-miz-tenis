@@ -1,3 +1,4 @@
+import { summarize } from './summarize.mjs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { createTestPad } from './pad.mjs';
@@ -83,7 +84,12 @@ try {
     history.push(row);
     console.log(JSON.stringify(row));
   }
-  console.log('Delivered', history.reduce((n, row) => n + row.delivered, 0), 'of', rounds);
+  const report = summarize(history);
+  console.log(JSON.stringify(report));
+  for (const [device, result] of Object.entries(report.inputs)) {
+    assert.equal(result.misses, 0, device + ' missed a release');
+    assert.equal(result.duplicates, 0, device + ' produced a duplicate');
+  }
   assert.deepEqual(errors, []);
   await pad.evaluate(p => p.dispose());
   await pad.dispose();
