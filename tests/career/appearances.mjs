@@ -61,7 +61,9 @@ try {
     const driver = { input(c, s) { Object.assign(c, cpu.command(s)) } }
     career.start({ name: 'Sia', style: 'balanced', hand: 'left' })
     const seeds = new Set()
+    const standings = []
     for (let week = 1; week <= api.calendar.length; week++) {
+      const forecasts = api.rankingForecast(career.state)
       if (career.state.week !== week) throw Error('Wrong week after settlement')
       career.trainPlan(['precision', 'rest'])
       for (let round = 0; round < 3; round++) {
@@ -95,12 +97,20 @@ try {
           throw Error('Wrong result')
         }
         outcomes.push({ week, round, near: binding.nearIndex, opponent: record.opponent, games: record.games, ticks, requested: match.skill })
+        const table = api.rankingHistory(career.state)
+        if (table.length !== week - Number(!record.points)) throw Error('Unexpected number of ranking awards')
+        if (record.points) {
+          const expected = forecasts[round + Number(record.won)]
+          if (table[0].rank !== expected.rank || table[0].total !== expected.total ||
+              table[0].result.opponent !== match.names[1]) throw Error('Incorrect leaderboard after native match')
+          standings.push(table[0].rank)
+        }
         if (!record.won) break
       }
     }
     const replay = api.importCareer(career.backup())
     if (JSON.stringify(replay.state) !== JSON.stringify(career.state)) throw Error('Season replay diverged')
-    return { outcomes, other, rank: career.state.rank, season: replay.state.season, stops: api.calendar.length }
+    return { outcomes, other, standings, rank: career.state.rank, season: replay.state.season, stops: api.calendar.length }
   })
   assert.equal(result.season, 2)
   assert.equal(result.outcomes.filter(m => m.round === 0).length, result.stops)

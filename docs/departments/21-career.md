@@ -233,3 +233,9 @@ Extended the gameplay test on e3a4d6b, a7753ba, 32eb579 and aca13d9 through all 
 With department 18 now in main, a left-handed club fixture initially opened the tactical review with right-handed advanced settings. Bind the player's hand and requested skill to the shared design session on launch. Preserve disabled guidance and avoid replacing a separate practice drill. The standalone desk and the proposed host installer both use this binding. Design settings control review only, without modifying native contact or claiming to set CPU behavior.
 
 The initial browser assertion failed on the first quarterfinal. After the change, all 24 appearances agreed with the requested difficulty and left hand while guidance stayed off. The 1,411,632 gameplay ticks and season replay matched the previous test. All 49 career tests passed. The optional `HOST_MENU=1 SEEDED=1 node tests/career/live.mjs` also exercises the real keyboard path with a seeded draw. Next, check the integrated release after merging the shared departments.
+
+## Standings and season records · Pass 1
+
+The previous projection could tell a player their next rank, but the career API could not explain a past drop or identify the eight results currently counting. Added rankingHistory to reconstruct each exit, replaced award, movement and post-event rank from completed events only. The previous season supplies missing rows in the recent-match window. No fictional competitor results or new saved fields are needed.
+
+Type checking and both new tests passed, including 64 event forecasts across eight seasons and backup replay at each rollover. With gameplay WASM built from a079f7d and the live registered modules on the calibration court, `node tests/career/appearances.mjs` verified 24 native fixtures, 78 games and 1,361,400 ticks. Eight title wins returned ranks 92, 80, 72, 56, 45, 32, 16 and 1. No quarterfinal or semifinal win added points early. Next, surface those counting events on Calendar.
