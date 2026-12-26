@@ -508,3 +508,16 @@ clear, with median post-hit height 0.979 m and elevation 2.32° against
 a median first clean sample of 1.75°. On the original peer set the short
 grid rose to 1,438/1,440, neutral and deep held at 1,427 and 1,420.
 Next, test the low fourth-ball counters separately by pace and height.
+
+### 8. Low counter push or block
+
+A frozen-input comparison tested 42 power and brush combinations from
+copies of match states. On slow, low balls a more open push helps. Faster
+ones need a softer block. Use the predicted speed and height to vary both
+controls. In 20 advanced mirror matches the mean contacts per point rose
+from 3.81 to 4.02 and the server won 48.8% of 1,524 points. In the longer
+288-match test the three levels won 36/52/73 of 96 with median rally gaps
+of 108/109/110 ticks. The keyboard cases landed at 499, 476 and 578.
+Only 11 of 51 sixth-shot trials admitted a clean landing at any of 130
+sampled timing and stroke settings. Next, vary the preceding contacts
+while preserving short serve recognition and normal swing constraints.
