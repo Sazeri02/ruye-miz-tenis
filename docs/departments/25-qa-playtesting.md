@@ -359,3 +359,7 @@ The reader at `bdf921e` retained every command until a native match finished. St
 ### 5 · Search for unseen rejections
 
 The eight regression seeds at `79310f2` cannot detect new failing matches. Add `bash tests/qa/pressure.sh --scan 173 176` to cover every pilot skill over an inclusive seed interval. It runs natively and replays each rejected case through the release, preserving a failing exit status. In the known-bad candidate it found the three stalls 175:0, 176:0 and 173:1 out of twelve matches. Every one repeated its last tick through ten retries. On 956c56e the same scan completed 1,139,027 ticks without rejection. Next run the broader interval 1–192 on revised opponent heads and compare against the clean baseline.
+
+### 6 · Reject invalid numbers and truncated records
+
+A deliberate infinity at pilot field 24 slipped through `b6f0d0b`. Its relative tolerance was also infinite and the JSON peak became null. Check every transported double for finiteness and reject nonfinite WASM observations. Split the reader into a tested module. The altered full match now fails at tick 1. Tests cover the 775 interior byte splits in a two-row sample, truncated fields, three invalid counts and nine nonfinite cases. Release QA passed 15/15 and the eight real matches retained zero peak difference. Next keep the regression seeds and search each revised opponent candidate for new rejections.

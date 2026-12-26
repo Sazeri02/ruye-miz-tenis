@@ -2,6 +2,7 @@
 // come from the public opponent, and no scene or physics state is injected.
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
+import { consume } from './pressure-reader.mjs'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
@@ -21,27 +22,6 @@ function field(j) {
 }
 const [program, ...cases] = process.argv.slice(2)
 assert.ok(program && cases.length, 'Use bash tests/qa/pressure.sh [seed:skill ...]')
-
-// Pipe reads can split a double, a command or an event. Keep at most
-// one incomplete packet and never buffer an entire match.
-async function consume(stream, visit) {
-  let pending = Buffer.alloc(0)
-  for await (const part of stream) {
-    const bytes = pending.length ? Buffer.concat([pending, part]) : part
-    const data = new Float64Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.length / 8))
-    let i = 0
-    while (data.length - i >= 45) {
-      const count = data[i + 44]
-      assert.ok(Number.isInteger(count) && count >= 0 && count <= 16, 'invalid event count')
-      const width = 45 + 7 * count
-      if (data.length - i < width) break
-      visit(data, i, count)
-      i += width
-    }
-    pending = bytes.subarray(i * 8)
-  }
-  assert.equal(pending.length, 0, 'truncated pilot packet')
-}
 
 async function play(seed, skill) {
   const run = spawn(program, [String(seed), String(skill)], { stdio: ['ignore', 'pipe', 'inherit'] })
@@ -77,7 +57,8 @@ async function play(seed, skill) {
       const actual = game.HEAPF64[p + (j < 36 ? 2 + j : 39 + j - 36)]
       const expected = data[i + (j < 36 ? 8 + j : 45 + j - 36)]
       const diff = Math.abs(actual - expected)
-      if (!(diff <= (physical ? 1e-8 * Math.max(1, Math.abs(expected)) : 0))) {
+      const tolerance = physical ? 1e-8 * Math.max(1, Math.abs(expected)) : 0
+      if (!Number.isFinite(actual) || diff > tolerance) {
         assert.fail('seed ' + seed + ' at tick ' + report.tick + ' field ' + field(j) +
           ' native=' + expected + ' wasm=' + actual)
       }
