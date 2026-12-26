@@ -157,3 +157,31 @@ c4468287d 792d1ec58 f2385f672 92cec9125 0b1bfd5d6
 * **Open input defect.** At 512×288 in software Chromium, two service tests failed. The instrumented run measured 147.7 ms before event dispatch and 148.1 ms from keyup timestamp to first observed poll, exceeding the 75 ms buffer. Zero service pulses reached the engine. This is evidence under slow rendering only. Retest after input and rendering changes, alongside a timely-release positive control.
 
 Next, check the next candidate against the same input trace, exercise a complete visible rally and independently measure grip and court framing.
+
+## Cycle 6 · Live hand and camera verification
+
+Scripted arm poses passed despite an unreachable paddle target during a live return. Added `QA_RELEASE=1 npm test -- tests/qa/view.test.ts` for assembled release trees with the production loader, paddles, characters, animation and broadcast modules. After `npm run release`, this pushes 720 input frames through WASM, forwards the commands and events to the scene and samples every fourth simulation tick. It measures the hand joint against a point 130 mm below the blade centre in paddle space. It tracks projected table corners, head, feet, hand and ball centre. Projection checks cannot detect occlusion or finger contact. The optional test is skipped in isolated builds and fails if explicitly requested without every dependency.
+
+First combined candidate, department order 01–25 on `103eb86`:
+
+```
+cb1ad35d9 77eb7a868 e0a435142 08eaa656e c2619b3ee ea9db28d6 8eb5591ed de30e6967 00dead033 365626bc7
+8eeb580f7 5da6e9e55 13c407e1b 4b53ee938 88845170e 44c56e93b 46a7ecf0f d95cbe992 b8c4ac75e 51eaaaeae
+581d5082a a715a9dc7 cd4afabaf 3dfb8e852 4a9b202d2
+```
+
+246 default tests, native, release, replay and browser entry passed, including pause at tick 608 and restart sampled at 144. With the real grip and input hooks the near hand missed the 20 mm limit on 3 of 142 rally frames per viewport. Maximum error reached 256.7 mm at tick 564. The extended 250 ms service buffer still expired on software Chromium at observed release ages of 390.9 and 599.9 ms.
+
+Second candidate on the same base:
+
+```
+5343ce649 97777b032 4f35e7e81 1c9f4f9e5 a5204f807 4b18032ee cc9e0594f de30e6967 3ddc47be0 9e8694af9
+c62c30d45 5da6e9e55 14b7c3801 e66f55854 88845170e c54233fb5 e3dbd9030 d8cf0391f 5a2ee3a64 51eaaaeae
+9efba9b56 a715a9dc7 09a1d751c f73809ac6 4a9b202d2
+```
+
+264 default tests, native, release, entry and 5,764 replay packet pairs passed. **The grip gate still fails.** At seed 0, tick 260, near player hand Y=0.789 m versus target Y=0.720 m. Peak 3D separation 102.1 mm. Five of 130 sampled rally frames exceeded 20 mm. The far hand passed. Minimum projected ball diameters were 4.61, 2.50 and 3.48 CSS px at 1280×720, 844×390 and 390×844 respectively.
+
+Supplied reference observations describe a broadside view with the table occupying approximately 31–32% of width and Y=53–67% of frame height. The 16:9 down-table view measured 18.15% and Y=37.2–63.4%. These are different viewpoints, so this comparison is descriptive. Alternating contacts occurred 875 and 500 ms apart in the simulated sequence. The second interval lies inside a supplied 400–700 ms example of rapid play, sampled at 40 ms resolution. Neither example establishes a universal limit. No direct footage decoding by QA.
+
+Next, check controller-initiated play from the real browser and remeasure the grip against the next pose revision.
