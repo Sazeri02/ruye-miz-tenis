@@ -38,3 +38,12 @@ its revision and tick rate, so these are isolated integration checks.
    and an open shoulder gap on the fixture. Peak travel was 27.58 mm.
    Median update time for 1,900 particles was 2.7 ms during a parallel build.
    Next, reduce the cost of the dense mesh and measure separately.
+
+3. On an isolated rerun 06f7653 took 1.7 ms median and 4.1 ms p95 to
+   update one dense test rig. Cached edge mass factors, skipped pinned
+   particles and replaced per-frame geometry normal reconstruction with
+   direct accumulation on the welded topology. Same 480-frame Chromium
+   run measured 0.9 ms median and 2.5 ms p95 with 27.58 mm peak travel.
+   Front and rear views retained the folds and shoulder gap. Normals
+   agreed with Three above 0.99999 dot away from UV seams. Six tests and
+   build passed. Next, drive the character team's skinned mesh directly.

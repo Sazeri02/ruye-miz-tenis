@@ -46,7 +46,7 @@ function topology(geometry: BufferGeometry, scale: Vector3) {
     const id = Math.min(a,b) * rest.length + Math.max(a,b)
     if (a === b || seen.has(id)) continue
     seen.add(id)
-    links.push(a, b, 0)
+    links.push(a, b, 0, 0, 0)
   }
   return { rest, normals, particle, graph, edges: Float32Array.from(links) }
 }
@@ -92,23 +92,44 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let a = i; a < i+3; a++) fit[a] = rest[a] + offset * normals[a]
   }
   // Preserve the tailored rest lengths, including sculpted folds.
-  for (let e = 0; e < edges.length; e += 3) {
+  for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
+    const wa = weight[a/3], wb = weight[b/3]
+    const gain = 0.78 / (wa + wb || 1)
+    edges[e+3] = wa * gain
+    edges[e+4] = wb * gain
     edges[e+2] = Math.hypot(fit[a] - fit[b], fit[a+1] - fit[b+1], fit[a+2] - fit[b+2])
   }
-  graph.setAttribute('position', new BufferAttribute(x, 3))
+  const triangles = graph.index!.array
+  const n = new Float32Array(x.length)
   const rendered = geometry.getAttribute('position')
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
   const shading = geometry.getAttribute('normal')
   function publish() {
-    graph.computeVertexNormals()
-    const n = graph.getAttribute('normal')
+    // Accumulate area-weighted face normals directly on the welded graph,
+    // before copying to UV splits. All temporary buffers are reused.
+    n.fill(0)
+    for (let t = 0; t < triangles.length; t += 3) {
+      const a = 3*triangles[t], b = 3*triangles[t+1], c = 3*triangles[t+2]
+      const ux = x[b]-x[a], uy = x[b+1]-x[a+1], uz = x[b+2]-x[a+2]
+      const vx = x[c]-x[a], vy = x[c+1]-x[a+1], vz = x[c+2]-x[a+2]
+      const ax = uy*vz - uz*vy, ay = uz*vx - ux*vz, az = ux*vy - uy*vx
+      n[a] += ax
+      n[a+1] += ay
+      n[a+2] += az
+      n[b] += ax
+      n[b+1] += ay
+      n[b+2] += az
+      n[c] += ax
+      n[c+1] += ay
+      n[c+2] += az
+    }
     for (let v = 0; v < particle.length; v++) {
       const j = particle[v]
       const i = j*3
       rendered.setXYZ(v, x[i] / scale.x, x[i+1] / scale.y, x[i+2] / scale.z)
       // Three's normal matrix removes non-uniform object scale at draw time.
-      const nx = n.getX(j)*scale.x, ny = n.getY(j)*scale.y, nz = n.getZ(j)*scale.z
+      const nx = n[i]*scale.x, ny = n[i+1]*scale.y, nz = n[i+2]*scale.z
       const inv = 1 / (Math.sqrt(nx*nx + ny*ny + nz*nz) || 1)
       shading.setXYZ(v, nx*inv, ny*inv, nz*inv)
     }
@@ -127,6 +148,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
     for (let j = 0; j < count; j++) {
       const i = j*3
       const w = weight[j]
+      if (w === 0) continue
       for (let a = 0; a < 3; a++) {
         const k = i + a
         const acceleration = field[a] * rest[i] + field[3+a] * rest[i+1]
@@ -138,14 +160,14 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       }
     }
     for (let pass = 0; pass < passes; pass++) {
-      for (let e = 0; e < edges.length; e += 3) {
+      for (let e = 0; e < edges.length; e += 5) {
         const a = edges[e], b = edges[e+1]
-        const wa = weight[a/3], wb = weight[b/3]
+        const wa = edges[e+3], wb = edges[e+4]
         if (wa + wb === 0) continue
         const dx = x[b] - x[a], dy = x[b+1] - x[a+1], dz = x[b+2] - x[a+2]
         const length = Math.sqrt(dx*dx + dy*dy + dz*dz)
         if (length < 1e-8) continue
-        const strain = 0.78 * (1 - edges[e+2] / length) / (wa + wb)
+        const strain = 1 - edges[e+2] / length
         x[a] = x[a] + dx*wa*strain
         x[a+1] = x[a+1] + dy*wa*strain
         x[a+2] = x[a+2] + dz*wa*strain
@@ -155,6 +177,7 @@ export function createFabric(geometry: BufferGeometry, kind: Garment, scale: Vec
       }
       for (let j = 0; j < count; j++) {
         const i = j*3
+        if (weight[j] === 0) continue
         const dx = x[i] - fit[i], dy = x[i+1] - fit[i+1], dz = x[i+2] - fit[i+2]
         const travel = spec.travel * weight[j]
         const length = Math.sqrt(dx*dx + dy*dy + dz*dz)

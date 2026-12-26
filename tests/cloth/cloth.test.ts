@@ -74,3 +74,24 @@ describe('apparel', () => {
     expect(mesh.geometry).toBe(source)
   })
 })
+
+it('preserves area-weighted normals across the contoured shirt and both sleeves', () => {
+  const { shirt, sleeve, drive } = rally(undefined, true)
+  for (let f = 0; f < 20; f++) drive(f/60, 1/60)
+  for (const mesh of [shirt, sleeve]) {
+    const normals = mesh.geometry.getAttribute('normal')
+    const ref = mesh.geometry.clone()
+    ref.computeVertexNormals()
+    const expected = ref.getAttribute('normal')
+    let minAgreement = 1
+    for (let i = 0; i < normals.count; i++) {
+      // CylinderGeometry splits the meridian. Three averages only one side
+      // there, while the cloth model averages across the physical seam.
+      const stride = mesh === shirt ? 45 : 25
+      if (i % stride === 0 || i % stride === stride-1) continue
+      const n = new Vector3().fromBufferAttribute(normals, i)
+      minAgreement = Math.min(minAgreement, n.dot(new Vector3().fromBufferAttribute(expected, i)))
+    }
+    expect(minAgreement).toBeGreaterThan(0.99999)
+  }
+})
