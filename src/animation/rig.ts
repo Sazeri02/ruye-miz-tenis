@@ -92,7 +92,11 @@ export class PlayerRig {
     // A late low return can leave the handle well below the knee.
     // Allow a deeper hinge and squat only as the handle drops.
     const low = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
-    const bend = Math.max(0, Math.min(0.34 + 0.43 * low, shoulder.angleTo(reach) - allowable))
+    // Cross-body reaches require the racket shoulder to rotate ahead
+    // of the hip. Do not drag both planted feet toward the backhand.
+    const wide = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.5))
+    const allowance = Math.max(0.43 * low, 0.38 * wide * wide * (3 - 2 * wide))
+    const bend = Math.max(0, Math.min(0.34 + allowance, shoulder.angleTo(reach) - allowable))
     const tilt = this.#tilt.setFromUnitVectors(shoulder.normalize(), reach.normalize())
     tilt.slerp(identity, 1 - bend / Math.max(1e-8, tilt.angleTo(identity)))
     chest.sub(hips).applyQuaternion(tilt).add(hips)
@@ -251,6 +255,15 @@ export class PlayerRig {
     const drop = Math.min(Math.max(0, this.hips.position.y - 0.54), 0.146 * sink)
     this.hips.position.y -= drop
     chest.y -= drop
+    const lateral = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.18) / 0.4))
+    const transfer = 0.093 * lateral * lateral * (3 - 2 * lateral)
+    this.hips.position.x -= transfer
+    chest.x -= transfer
+    if (transfer > 0) {
+      const initial = this.hips.position.y
+      this.#constrainLegs()
+      chest.y += this.hips.position.y - initial
+    }
     this.#extend(chest, q)
     target.subVectors(state.ball.position, player.position)
     target.x *= direction

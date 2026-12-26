@@ -27,6 +27,8 @@ const useWasm = query.has('wasm')
 const depth = query.has('depth')
 const reversal = query.has('move') || depth
 const series = query.has('series')
+const sweep = query.has('sweep')
+const seed = Number(query.get('sweep') ?? 0)
 const serviceTrace = query.has('qa')
 const pole = query.has('pole')
 const bridge = Object.values(
@@ -153,7 +155,7 @@ function draw() {
       frame(i)
     }
   } else if (engine) {
-    Object.assign(state, engine.reset(0))
+    Object.assign(state, engine.reset(seed))
     const command = {
       moveX: 0,
       moveZ: 0,
@@ -167,7 +169,7 @@ function draw() {
     let ready = 0,
       points = 0,
       last = 0
-    if (serviceTrace) frame(0)
+    if (serviceTrace || sweep) frame(0)
     for (let i = 1; i <= f; i++) {
       command.serve = !reversal && i === 30
       if (depth) command.moveZ = i < 280 ? 0.13 : i < 450 ? 1 : i < 700 ? -1 : 0
@@ -191,6 +193,14 @@ function draw() {
         command.aimZ = -0.5
         command.power = 0.7
         command.spin = 0.1
+      }
+      if (sweep) {
+        command.serve = i === 1
+        command.swing = (i - 1) % 80 === 66 + (seed % 13)
+        command.aimX = ((seed % 5) - 2) * 0.42
+        command.aimZ = (((seed * 37) % 11) - 5) * 0.2
+        command.power = 0.15 + (seed % 7) * 0.14
+        command.spin = (((seed * 17) % 9) - 4) * 0.25
       }
       animation.input!(command, state)
       const packet = engine.step(command)
