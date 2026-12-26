@@ -1167,3 +1167,21 @@ fixtures passed native and Wasm. A separate 0.02 m/s inward rim probe
 then showed a restitution defect. At 2 m/s around the rim the solver
 discarded all rebound even though the free separation acceleration
 was +192.15 m/s². Next, isolate curved-surface release from settling.
+
+## Boundary 4 · Curved release
+
+For a 0.02 m/s approach at normal (0.6, 0.8, 0), the previous
+settling rule erased the entire outgoing normal velocity even at
+10 m/s around the edge. Evaluate free normal acceleration for a
+candidate tangent state, including squared velocity around the
+curvature divided by radius. Travel parallel to a straight rim adds
+no such term. Apply this to the table, net and tape.
+
+72 vacuum cases across both signs, two axial speeds, six transverse
+speeds and three surfaces passed GCC and Wasm to 8.1e-15 m/s.
+All 4,096 seam seeds retained event agreement. The two rebuilt
+releases agreed with native for 2,400 ticks each and both command
+grids passed the boundary probe. A related flat-face trial at
+5 m/s and 0.1 mm inside an edge still lost 17.94 mm/s compared
+with an escaping ballistic bounce. Next, bound travel before the
+earliest return to the face.

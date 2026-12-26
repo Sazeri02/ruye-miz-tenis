@@ -172,6 +172,21 @@ inline void resolve(State& b, Vector n, Surface surface) {
 // Impacts that would rebound less than ~46 micrometres transition to
 // sustained support. Do not report resting reaction forces as new bounces.
 inline constexpr double settleSpeed = 0.03;
+// Normal acceleration of the free signed gap just after removing a
+// small rebound. Only motion around the rim turns the normal. Motion
+// parallel to a straight edge contributes no centripetal term.
+inline double gapAcceleration(const State& b, Vector n, const Rectangle& rect, const Air& air) {
+    const auto t = b.velocity-n*dot(b.velocity,n);
+    const auto p = b.position;
+    const auto curved = [](double x, double v, double lo, double hi) {
+        return x<lo || x>hi || (x==lo && v<0) || (x==hi && v>0) ? v*v : 0.;
+    };
+    const double turn = curved(p.x,t.x,rect.lo.x,rect.hi.x)
+                      + curved(p.y,t.y,rect.lo.y,rect.hi.y)
+                      + curved(p.z,t.z,rect.lo.z,rect.hi.z);
+    return dot(acceleration(t,b.spin,air),n)+turn/radius;
+}
+
 inline bool supported(const State& b, const Rectangle& rect, const Air& air) {
     const auto d = b.position - rect.nearest(b.position);
     if (std::abs(dot(d,d)-radius*radius) > 2*radius*2e-9) return false;
@@ -372,7 +387,8 @@ inline Result advance(State& b, const Model& m = {}, double dt = fixedStep) {
             b.position.z = std::copysign(radius,b.position.z);
             b.velocity.y = b.velocity.z = 0;
         } else if (separatingSpeed < detail::settleSpeed &&
-            dot(acceleration(b.velocity,b.spin,m.air),hit.normal) < 0) {
+            detail::gapAcceleration(b,hit.normal,hit.kind==Impact::Table ?
+                                    detail::table : detail::net,m.air) < 0) {
             b.velocity = b.velocity - hit.normal*separatingSpeed;
             // Sustained contacts have no rebound. A separation bias here
             // lets a short split end inside the gap and duplicate the tap.

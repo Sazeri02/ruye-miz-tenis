@@ -312,6 +312,37 @@ void rimRelease() {
     assert(worst<1e-9 && split<1e-9);
 }
 
+void grazingRelease() {
+    Model m{};
+    m.air.density = 0;
+    m.table.friction = m.table.slipSlope = 0;
+    m.tape.friction = m.tape.slipSlope = 0;
+    int count = 0;
+    double peak = 0;
+    for (double sign : {-1.,1.}) for (int surface=0; surface<3; ++surface) {
+        const bool side = surface==0, tape = surface==2;
+        const Vector axis = side ? Vector{sign,0,0} : Vector{0,0,sign};
+        const Vector up{0,1,0};
+        const Vector base = tape ? Vector{0,netY,0} :
+            side ? Vector{sign*halfWidth,tableY,.5} : Vector{0,tableY,sign*halfLength};
+        const auto n = axis*.6+up*.8;
+        const auto t = axis*.8-up*.6;
+        for (double along : {0.,5.}) for (double speed : {.1,.3,.4,.5,2.,10.}) {
+            State b{base+n*radius,t*speed-n*.02+cross(axis,up)*along,{}};
+            const auto r = advance(b,m);
+            assert(!r.exhausted && r.count==1);
+            const auto& c = r.contacts[0];
+            assert(c.kind==(tape ? Impact::Tape : Impact::Table));
+            const bool free = speed*speed/radius>.8*gravity;
+            const double expected = free ? .02*(tape ? m.tape : m.table).restitution : 0;
+            peak = std::max(peak,std::abs(dot(c.outgoing,n)-expected));
+            ++count;
+        }
+    }
+    std::printf("Grazing rim release %d cases, peak restitution error %.4g m/s\n",count,peak);
+    assert(peak<1e-10);
+}
+
 void changingSlip() {
     // Near rolling, the travel component of slip reverses within one tick.
     const State start{{0,.78,.45},{5.485264843,0,13.81534050},
@@ -500,6 +531,7 @@ int main() {
     sustainedPressure();
     splitPressure();
     rimRelease();
+    grazingRelease();
     changingSlip();
     recapture();
     curvedSupport();
