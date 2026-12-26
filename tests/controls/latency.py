@@ -24,6 +24,25 @@ export default async function() {
       return tasks
     }
   }
+  if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
+    const frames = [], callbacks = []
+    const save = entries => {
+      for (const frame of entries) {
+        frames.push([frame.startTime, frame.startTime + frame.duration])
+        for (const script of frame.scripts ?? []) {
+          if (script.invoker.includes('requestAnimationFrame')) {
+            callbacks.push([script.startTime, script.startTime + script.duration])
+          }
+        }
+      }
+    }
+    const monitor = new PerformanceObserver(list => save(list.getEntries()))
+    monitor.observe({type:'long-animation-frame', buffered:true})
+    window.readFrames = () => {
+      save(monitor.takeRecords())
+      return {frames, callbacks}
+    }
+  }
   let tick = 0, phase = 0, pending
   const labels = {Space:'Serve', KeyJ:'Drive', KeyK:'Loop', KeyL:'Push', KeyU:'Block', KeyI:'Smash'}
   let start
@@ -66,6 +85,20 @@ export default async function() {
   return engine
 }
 """
+def overlap(intervals, edges):
+    # Only count the part of each task intersecting a release wait.
+    # Multiple script entries in a frame can share a boundary or overlap.
+    busy = 0
+    for edge in edges:
+        time, stop = edge["physical"], edge["receipt"]
+        for start, end in sorted(intervals):
+            busy += max(0, min(end, stop) - max(time, start))
+            time = max(time, end)
+            if time >= stop:
+                break
+    return busy
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--enable-unsafe-swiftshader"])
     p = browser.new_page(viewport={"width":640, "height":360}, has_touch=True)
@@ -147,23 +180,35 @@ with sync_playwright() as pw:
             print(device, "rally", len(rally), "delivered", sum(r["delivered"] for r in rally),
                   "over 75ms at ABI", stale, "median dispatch and poll ms",
                   round(median(dispatch), 1), round(median(poll), 1), flush=True)
-            tasks = p.evaluate("window.readTasks?.()")
-            if tasks is not None:
-                waits = 0
-                busy = 0
-                for edge in rally:
-                    time = edge["physical"]
-                    stop = edge["receipt"]
-                    waits += stop - time
-                    # Clip to this queue interval and avoid double counting.
-                    for start, end in sorted(tasks):
-                        busy += max(0, min(end, stop) - max(time, start))
-                        time = max(time, end)
-                        if time >= stop:
-                            break
-                print(device, "dispatch ms overlapping long tasks", round(busy, 1),
+            spans = p.evaluate("({tasks: window.readTasks?.(), ...window.readFrames?.()})")
+            for name, intervals in spans.items():
+                if intervals is None:
+                    continue
+                waits = sum(dispatch)
+                busy = overlap(intervals, rally)
+                print(device, "dispatch ms overlapping", name, round(busy, 1),
                       "of", round(waits, 1), "total ms", flush=True)
                 assert 0 <= busy <= waits + 1e-6
         assert not p.evaluate("unrelated"), "unmatched service or swing"
         assert not errors, errors
+    # Same browser and touch path without the scene or the native loop.
+    # A comparison only, never a substitute for the game check above.
+    fixture = os.getenv("CONTROLS_FIXTURE_PORT")
+    if fixture:
+        p.goto(f"http://127.0.0.1:{int(fixture)}/tests/controls/fixture.html")
+        drive = p.get_by_role("button", name="Drive").bounding_box()
+        p.evaluate("""() => {
+          window.dispatches = []
+          addEventListener('pointerup', e => {
+            if (e.isTrusted) dispatches.push(performance.now() - e.timeStamp)
+          }, true)
+        }""")
+        for i in range(10):
+            p.touchscreen.tap(drive["x"] + drive["width"]/2, drive["y"] + drive["height"]/2)
+            p.wait_for_function("n => dispatches.length === n", arg=i + 1)
+        p.wait_for_function("() => new Promise(resolve => requestAnimationFrame(() => resolve(true)))")
+        delays = p.evaluate("dispatches")
+        count = p.locator("output").inner_text()
+        print("fixture touch", count, "median dispatch ms", round(median(delays), 1))
+        assert len(delays) == 10 and not errors, errors
     browser.close()
