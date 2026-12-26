@@ -243,3 +243,18 @@ An integrated retest with engine e7eff58, AI b671ec5 and main cf14115 found
 85/420 landings under **both** settings. The opening-specific advantage did
 not persist. Compare the compact block with the player's current return in
 practice. Avoid prescribing a spin change based on this benchmark.
+
+## Testing depth control
+
+After an integrated release, run `node tests/design/strokes.mjs --depth`.
+Pair all five strokes at offsets 82–112 ticks by three, four holds and three
+lateral aims. Change only the depth input. For engine e7eff58 and AI b671ec5
+the short, neutral and deep controls landed 211, 200 and 192 of 660 attempts.
+They hit the depth target 145, 153 and 153 times. Among 133 sets with three
+legal landings, 129 deep returns went farther than the short return. The median
+paired gain was 32.51 cm. Require at least 50 complete sets, 80% positive
+comparisons and a median gain over 10 cm before relying on the direction cue.
+
+After repeated short or deep misses, try one depth adjustment at the same
+stroke effort. This tests a direction without promising a target hit. The
+landing rates include all timings. Matched distances omit failed returns.

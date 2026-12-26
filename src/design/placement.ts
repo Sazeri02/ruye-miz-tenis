@@ -1,8 +1,8 @@
 import type { Target } from './practice'
 
 const corrections = {
-  short: 'Carry the ball further through the target.',
-  deep: 'Soften the contact to take pace off the ball.',
+  short: 'Try a deeper aim with the same swing.',
+  deep: 'Try a shorter aim with the same swing.',
   left: 'Move the aim a little to the right.',
   right: 'Move the aim a little to the left.',
 }

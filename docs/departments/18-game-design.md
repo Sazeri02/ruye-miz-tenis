@@ -261,3 +261,13 @@ replays at 1280×720 and 390×844. Wide software rendering sometimes exceeded
 1.4 seconds per frame. This does not verify hardware frame rates.
 All 63 design tests and 218 tests in the full integration passed. Vite flagged
 the 717 kB bundle. Next, compare paired depth-control outcomes across strokes.
+
+## Placement update 1 · Isolate aim from power
+
+Generic advice to carry or soften the return left players guessing which input
+to change. Added a controlled WASM comparison and a cue to test depth aim while
+holding the swing steady. Among 660 matched inputs, 133 landed at all three
+depths. Deep beat short for distance in 129 sets with a 32.51 cm median gain.
+Short landed more often overall (211 vs 192). No guarantee of a legal return.
+63 design and 218 integration tests passed plus build and 4,212 keyboard
+trials. Next, correct the switch serve hint after retesting opening angles.

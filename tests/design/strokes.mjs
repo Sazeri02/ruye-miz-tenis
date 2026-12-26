@@ -8,10 +8,12 @@ try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { createModule } = await server.ssrLoadModule('/src/design/index.ts')
   const { PlayerInput, commandFor } = await server.ssrLoadModule('/src/controls/index.ts')
+  const { createReturnObserver } = await server.ssrLoadModule('/src/design/return.ts')
+  const { practiceTarget, insideTarget } = await server.ssrLoadModule('/src/design/index.ts')
   const game = await init()
   const observer = createModule({ root: {} })
 
-  function trial(shot, holdMs, offset, aim, trim, serveHold = 0) {
+  function trial(shot, holdMs, offset, aim, trim, serveHold = 0, depth = null) {
     const keyboard = new PlayerInput()
     const idle = commandFor(keyboard.sample(0), { phase: 'ready', server: 0 })
     function release(action, held) {
@@ -21,12 +23,15 @@ try {
       return commandFor(keyboard.sample(held), { phase, server: 0 })
     }
     const serve = release('serve', serveHold)
+    if (depth) keyboard.button('keyboard', depth, depth, true, 0)
     if (aim) keyboard.button('keyboard', aim, aim, true, 0)
     if (trim) keyboard.button('keyboard', 'KeyQ', 'backspin', true, 0)
     const strike = release(shot, holdMs)
     assert.ok(serve.serve && strike.swing)
     game._tt_reset(0)
     observer.configure({}, 'depth')
+    const tracker = createReturnObserver()
+    let first
     let cpu = Infinity
     for (let tick = 1; tick <= 800; tick++) {
       const c = tick === 1 ? serve : tick === cpu + offset ? strike : idle
@@ -34,12 +39,15 @@ try {
       const { state, events } = decode(game.HEAPF64, ptr)
       for (const event of events) {
         observer.event(event, state)
+        first ??= tracker.observe(event, state)
         if (event.kind === 'paddle' && event.side === 1 && cpu === Infinity) cpu = tick
       }
       if (state.phase === 'point') break
     }
     const { results, lastOpportunity } = observer.read().practice
-    return { outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
+    const landing = first?.kind === 'landed' ? first : null
+    assert.equal(Boolean(landing), results[0] === 'outside' || results[0] === 'target')
+    return { landing, outcome: results[0] ?? 'pending', review: lastOpportunity?.recommended }
   }
 
   const rows = []
@@ -78,6 +86,43 @@ try {
       varied.push(row)
     }
     console.table(varied)
+  }
+  if (process.argv.includes('--depth')) {
+    const touch = practiceTarget('touch', 0, 'right')
+    const precision = practiceTarget('touch', 0, 'right', 'confirm')
+    const totals = ['short', null, 'deep'].map(aim => ({
+      aim: aim ?? 'neutral', attempts: 0, landed: 0, depthHits: 0, touchHits: 0, precisionHits: 0,
+    }))
+    const paired = []
+    for (const shot of ['block', 'drive', 'loop', 'push', 'smash']) {
+      for (const held of [0, 120, 240, 360]) {
+        for (const aim of [null, 'aimLeft', 'aimRight']) {
+          for (let offset = 82; offset <= 112; offset += 3) {
+            const positions = ['short', null, 'deep'].map((depth, i) => {
+              const { landing, outcome } = trial(shot, held, offset, aim, false, 0, depth)
+              const row = totals[i]
+              row.attempts++
+              if (!landing) return null
+              row.landed++
+              if (outcome === 'target') row.depthHits++
+              if (insideTarget(touch, landing.x, landing.z)) row.touchHits++
+              if (insideTarget(precision, landing.x, landing.z)) row.precisionHits++
+              return landing.z
+            })
+            // Include a comparison only when all three returns landed legally.
+            if (!positions.includes(null)) paired.push(100 * (positions[0] - positions[2]))
+          }
+        }
+      }
+    }
+    paired.sort((a, b) => a - b)
+    const n = paired.length
+    const medianCm = (paired[Math.floor((n - 1) / 2)] + paired[Math.floor(n / 2)]) / 2
+    const farther = paired.filter(cm => cm > 0).length
+    console.table(totals)
+    console.info({ matched: n, farther, medianCm })
+    assert.ok(n >= 50, 'Recheck the timing window before comparing depth')
+    assert.ok(farther >= 0.8 * n && medianCm > 10, 'Recheck depth cues before release')
   }
   observer.dispose()
 } finally {

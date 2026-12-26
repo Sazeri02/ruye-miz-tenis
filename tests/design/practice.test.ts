@@ -218,7 +218,10 @@ test.each([
   returnBall(-0.02, -0.74)
   returnBall(-1.36, 0)
   expect(api.read().review?.placement).toMatchObject({ direction, count, medianCm: cm })
-  expect(api.read().review?.cue).toContain(cm + ' cm')
+  const cue = api.read().review?.cue
+  expect(cue).toContain(cm + ' cm')
+  if (direction === 'short') expect(cue).toContain('deeper aim')
+  if (direction === 'deep') expect(cue).toContain('shorter aim')
 })
 
 test('inconsistent misses do not lead to a directional claim', () => {
