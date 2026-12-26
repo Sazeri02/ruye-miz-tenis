@@ -235,3 +235,24 @@ The merged desktop/mobile entry passed including pause and reset. With
 engine e7eff58 and opponent 84634f1 added in an isolated build, all
 2,400 frames matched across targets and Space produced a serve at 101,
 three strikes and a point at 598. Next, resolve quaternion sign ties.
+
+### Replay cycle 5 · Half-turn ambiguity
+
+Two equivalent quaternion signs selected opposite paths at exactly 180°.
+Of 180 intentionally extreme pose pairs, 179 gave different results.
+Canonicalized the first nonzero component of the relative rotation axis
+only at this tie. All 180 now agree, and the 8,192 full-field replays
+remain identical. The ball-adapter, contact and merged QA suites passed
+on both platforms. The merged branch's standalone runtime still uses
+a calibration scene without the engine. Both desktop and mobile WebGL
+entry tests passed there. The frontend suite passed 154 tests and skipped one.
+
+In the same engine/opponent composition as cycle 4, 2,400 native and
+Wasm frames agreed with 23 events, three points and zero measured
+difference. Chromium keyboard serve 109 led to contacts at 204, 410 and
+525 and point 606. For a seed-0 serve with power 0.55, a separate Wasm
+sweep over swing ticks 385–405 and five power and five spin inputs saw
+525 near-player contacts and 228 first subsequent events that were far-half
+bounces among table, net and point events. This is a scripted stress case,
+not a player success estimate. Next, exercise replay of curved flight
+and impact ordering after a table bounce.

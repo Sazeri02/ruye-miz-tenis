@@ -340,7 +340,11 @@ Vec angularVelocity(Quat a, Quat b, double dt) {
     const double sine = norm(axis);
     if (sine<1e-14) return {};
     const double angle = 2*detail::arcTangent(sine,std::abs(cosine));
-    return axis*((cosine<0 ? -angle : angle)/(sine*dt));
+    // At exactly half a turn the shortest arc is ambiguous. Use the
+    // first nonzero component to keep q and -q physically equivalent.
+    const double first = axis.x!=0 ? axis.x : (axis.y!=0 ? axis.y : axis.z);
+    const bool reverse = cosine<0 || (cosine==0 && first<0);
+    return axis*((reverse ? -angle : angle)/(sine*dt));
 }
 
 Contact query(const BallState& ball, const PlayerState& from, const PlayerState& to,
