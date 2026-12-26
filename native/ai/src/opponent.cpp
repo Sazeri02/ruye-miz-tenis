@@ -3,8 +3,12 @@
 namespace tt::ai {
 namespace {
 float axis(float x) { return std::clamp(x, -1.f, 1.f); }
-float decelerate(float x) {
-    return std::copysign(std::max(0.f, std::abs(x) - .025f), x);
+float approach(float delta, float speed) {
+    // Reserve braking distance for a diagonal stop and leave room for
+    // delayed input slew. Linear approach near zero prevents foot chatter.
+    float distance = std::max(0.f, std::abs(delta) - .012f);
+    float velocity = std::min(13.f * distance, std::sqrt(15.f * distance));
+    return std::copysign(velocity / speed, delta);
 }
 }
 
@@ -36,9 +40,9 @@ float Opponent::noise() {
 
 void Opponent::move(float dx, float dz) {
     // Approach the stance with a dead zone, bounded diagonal speed and input slew.
-    dx = decelerate(dx) * 5.f;
-    dz = decelerate(dz) * 6.f;
-    const float scale = ability.agility / std::max(1.f, std::sqrt(dx*dx + dz*dz));
+    dx = approach(dx, 4.2f);
+    dz = approach(dz, (side ? -dz : dz) > 0 ? 2.65f : 3.15f);
+    const float scale = ability.agility / std::max(ability.agility, std::sqrt(dx*dx + dz*dz));
     const double limit = .045 * ability.agility;
     output.moveX += std::clamp(dx * scale - output.moveX, -limit, limit);
     output.moveZ += std::clamp(dz * scale - output.moveZ, -limit, limit);

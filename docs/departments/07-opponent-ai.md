@@ -51,3 +51,16 @@ errors were 24.60 / 17.43 / 12.86 ms. The release and adapter smoke passed.
 This test estimates an apparent kick after visible bounces only. Fast balls
 often require commitment before the delayed observation of a bounce.
 Next test reach, recovery and short balls against moving roots.
+
+### Cycle 3 · Braking against an acceleration-limited root
+
+Linked the optional `tests/ai/footwork.cpp` against biomechanics 9ba2b8a in
+a separate test directory. From 108 side, skill and offset combinations the
+initial controller overshot laterally by up to 378 mm. Only 96/108 settled to
+50 mm and 0.15 m/s within a second. Replaced the proportional drive with
+a braking-distance speed target and a linear final approach. Now all 108
+settle, measured lateral overshoot rounds to 0 mm and mean final error is
+15 mm. Release, adapter and trajectory regressions passed. Compile with
+`native/biomech/src/locomotion.cpp` alongside the AI sources after integration.
+Next exercise repeated point tactics, especially predictable serves and
+return locations.
