@@ -45,3 +45,21 @@ it.each([1, 4, 8])('keeps turning through an on-time serve at %i ticks per frame
   expect(before - motion.yaw).toBeGreaterThan(0.019 * stride)
   expect(pelvis - motion.pelvis).toBeGreaterThan(0.005 * stride)
 })
+
+it.each([0, 1] as const)('lets the guide arm fold after the service grip retracts, side %i', (side) => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[side]
+  const wrist = new Vector3()
+  const previous = new Vector3()
+  const paddle = state.players[side].paddle
+  animation.cue(side, 'serve', 125, 30)
+  const sign = side ? -1 : 1
+  for (let tick = 95; tick <= 180; tick++) {
+    paddle.x = sign * Math.min(0.31, -0.16 + Math.max(0, tick - 133) * 0.0118)
+    frame(tick)
+    rig.leftArm.end.getWorldPosition(wrist)
+    if (tick > 125) expect(wrist.distanceTo(previous) * 240).toBeLessThan(2.25)
+    previous.copy(wrist)
+  }
+  expect(sign * wrist.x).toBeGreaterThan(-0.28)
+})

@@ -57,6 +57,7 @@ export class PlayerRig {
   readonly #nod = new Quaternion()
   #nextService = Infinity
   #released = -Infinity
+  #serviceClear = 0
   readonly #releasePoint = new Vector3()
   readonly #balanceTarget = new Vector3()
   readonly #balanceHand = new Quaternion()
@@ -187,6 +188,7 @@ export class PlayerRig {
     this.feet.reset()
     this.#nextService = Infinity
     this.#released = -Infinity
+    this.#serviceClear = 0
     this.#rest = 0
     this.#restUntil = Infinity
     this.#lastPose = -Infinity
@@ -309,7 +311,17 @@ export class PlayerRig {
     this.#pole.set(0.63 + rear * 0.52, -1, 0.48 + action.elevation + rear * 0.48)
     this.gripError = this.#apply(this.rightArm, chest, q, face)
     const across = Math.max(0, Math.min(1, (-this.gripTarget.x - 0.015) / 0.42))
-    const clear = across * across * (3 - 2 * across)
+    let clear = across * across * (3 - 2 * across)
+    // The prescribed service grip retracts abruptly just after contact.
+    // Keep the opening until then, and close the arm over the follow-through.
+    // A blade still crossing the body always gets its full clearance.
+    const follow = (tick - action.impact) / HZ
+    if (seek || action.stroke !== 'serve' || follow < 0 || follow >= 0.14) this.#serviceClear = 0
+    else {
+      this.#serviceClear = Math.max(this.#serviceClear, clear)
+      const u = Math.max(0, (follow - 0.03) / 0.11)
+      clear = Math.max(clear, this.#serviceClear * (1 - u * u * (3 - 2 * u)))
+    }
     // Counterbalance deep reaches with the free arm, keeping the wrist
     // below the head instead of curling it back onto the shoulder.
     const crouch = Math.max(0, Math.min(1, (0.65 - this.gripTarget.y) / 0.4))
