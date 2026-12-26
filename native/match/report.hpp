@@ -42,6 +42,7 @@ struct Statistics {
     Tick run = 0;
     std::optional<Exchange> longest;
     Tick strokes = 0, returns = 0;
+    std::uint32_t mostStrokes = 0;
     Opportunities gamePoints{}, matchPoints{};
     Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
     Counts serviceFaults{}, serviceLets{}, warnings{};
@@ -63,6 +64,9 @@ struct Statistics {
         matchPoints.award(stakes.matchPoint, r.winner);
         // Count approved strikes on scored points, including a missed
         // return. Rank by successful returns, keeping the first tie.
+        // A point ending in a missed shot can have more strikes than
+        // another with the same count of successful returns.
+        if (r.strokes > mostStrokes) mostStrokes = r.strokes;
         strokes += r.strokes;
         returns += r.returns;
         if (r.receiverBounce && (!longest || longest->returns < r.returns))

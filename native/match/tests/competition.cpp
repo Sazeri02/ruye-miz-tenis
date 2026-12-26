@@ -95,7 +95,10 @@ int main() {
         }
         std::printf("contacts=%u strokes=%u returns=%u longest=%u\n", counted,
                     unsigned(stats.strokes), unsigned(stats.returns), longest.returns);
-        std::printf("card %u %u %u %u", seed, state.tick,
+        std::printf("card %u %u %u %u %u %u %u %u %u %u %u", seed, state.tick,
+                    stats.mostStrokes, unsigned(stats.points.a), unsigned(stats.points.b),
+                    unsigned(stats.servicePoints.a), unsigned(stats.servicePoints.b),
+                    unsigned(stats.serviceWon.a), unsigned(stats.serviceWon.b),
                     unsigned(stats.bestRun.a), unsigned(stats.bestRun.b));
         for (unsigned g = 1; g <= report.games().total(); ++g) {
             const auto& line = *report.game(g);

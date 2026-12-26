@@ -1,7 +1,7 @@
 // Feed the native competition.cpp output on stdin. This test uses the
 // actual release Wasm and the same decoder and career capture as the app.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'vite'
 import init from '../../../dist/wasm/studio.mjs'
 
@@ -14,11 +14,15 @@ const server = await createServer({
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
   const { captureScorecard } = await server.ssrLoadModule('/src/career/scorecard.ts')
+  const ui = existsSync('src/ui/statistics.ts')
+    ? await server.ssrLoadModule('/src/ui/statistics.ts') : null
   const wasm = await init()
   let games = 0, points = 0
+  const contactDifferences = []
   for (const [seed, row] of expected.entries()) {
-    const [id, tick, a, b, ...scores] = row.slice(5).split(' ').map(Number)
+    const [id, tick, shots, pa, pb, sa, sb, wa, wb, a, b, ...scores] = row.slice(5).split(' ').map(Number)
     assert.equal(id, seed)
+    const stats = ui && new ui.MatchStatistics()
     const capture = captureScorecard()
     const best = [0, 0]
     let streak = 0, last, result
@@ -31,6 +35,7 @@ try {
       frame = decode(wasm.HEAPF64, offset)
       assert.equal(frame.state.tick, previous + 1)
       for (const event of frame.events) {
+        stats?.observe(event, frame.state.score)
         if (event.kind === 'point') {
           ++points
           streak = last === event.side ? streak + 1 : 1
@@ -48,8 +53,18 @@ try {
     assert.equal(frame.state.phase, 'match')
     assert.deepEqual(result.card.flat(), scores)
     assert.deepEqual(best, [a, b])
+    if (stats) {
+      const summary = stats.read()
+      assert.deepEqual(summary.games.flat(), scores)
+      assert.deepEqual(summary.players.map(p => p.won), [pa, pb])
+      assert.deepEqual(summary.players.map(p => p.services), [sa, sb])
+      assert.deepEqual(summary.players.map(p => p.serviceWins), [wa, wb])
+      // UI versions which count every paddle contact can overstate a
+      // shot count. Keep this diagnostic separate from score parity.
+      if (summary.longest !== shots) contactDifferences.push({ seed, shots, ui: summary.longest })
+    }
   }
-  console.log({ matches: expected.length, games, points })
+  console.log({ matches: expected.length, games, points, ui: !!ui, contactDifferences })
 } finally {
   await server.close()
 }

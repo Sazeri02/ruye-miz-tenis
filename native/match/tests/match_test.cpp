@@ -1136,7 +1136,16 @@ void reportExchanges() {
     CHECK(s.longest && s.longest->attempt == 4);
     CHECK(s.longest->returns == 5 && s.longest->strokes == 7);
     CHECK(s.longest->winner == left && s.longest->begin < s.longest->end);
-    CHECK(s.strokes == 20 && s.returns == 11);
+    CHECK(s.strokes == 20 && s.returns == 11 && s.mostStrokes == 7);
+    Fixture tie;
+    Report<> shots(tie.rules);
+    tie.point(left);
+    CHECK(shots.record(tie.rules) && shots.totals().mostStrokes == 1);
+    CHECK(tie.land().accepted());
+    CHECK(tie.send(A::Strike, right).accepted());
+    CHECK(tie.send(A::Out).call == Call::Point);
+    CHECK(shots.record(tie.rules) && shots.totals().mostStrokes == 2);
+    CHECK(shots.totals().longest->attempt == 1);
 }
 
 void reportRuns() {

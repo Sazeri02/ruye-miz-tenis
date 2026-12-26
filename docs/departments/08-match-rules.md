@@ -459,3 +459,13 @@ practice mode and supply targets before players can access it through UI.
    Native and Wasm passed 2,171,967 checks and all 58 release game lines
    still matched. Next, compare the native report with the UI statistics
    consumer on the same point stream.
+
+7. A longest rally by successful returns can differ from one by
+   accepted strokes. Added mostStrokes separately and tested a tied
+   exchange with an extra final miss. Each target passed 2,171,981
+   checks. UI 7c77a6b agreed on all game lines, point totals, services
+   and service wins. Its raw paddle count exceeded the accepted shot
+   maximum by one for seeds 3, 5, 7, 8, 10 and 14. The release fixture
+   lists these differences when UI statistics are present. Changes to
+   the HUD belong to department 19. Next, check if the existing event
+   stream can reproduce the official shot count without an ABI change.
