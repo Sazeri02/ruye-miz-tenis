@@ -33,11 +33,13 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   const mark = element('span', 'tt-mark', 'RMT')
   mark.setAttribute('aria-label', 'Ruye Miz Tenis')
   const eventTitle = element('bdi', '', options.eventTitle?.trim() || 'Singles')
-  if (options.round && options.eventTitle) {
+  // Some hosts send the tournament's combined event and round as a single title.
+  const round = options.round ?? options.eventTitle?.match(/ · ([^·]+)$/u)?.[1]?.trim()
+  if (round && options.eventTitle) {
     eventBug.classList.add('tt-circuit')
     eventBug.title = options.eventTitle
     eventBug.setAttribute('aria-label', options.eventTitle)
-    label(eventTitle, options.round)
+    label(eventTitle, round)
   }
   eventBug.append(mark, eventTitle)
   const format = element('span', 'tt-format', options.bestOf ? 'Best of ' + options.bestOf : '')
@@ -83,7 +85,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
     label(format, 'Best of ' + match.bestOf)
     format.hidden = false
   })
-  const menu = createMenu(hud, names, actions, stats, labels, season)
+  const menu = createMenu(hud, names, actions, stats, labels, season, options.eventTitle?.trim())
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false

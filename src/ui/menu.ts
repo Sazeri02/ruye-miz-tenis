@@ -19,7 +19,10 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics, shortNames: Pair<string>, season?: Circuit) {
+export function createMenu(
+  hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics,
+  shortNames: Pair<string>, season?: Circuit, initialTitle?: string,
+) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -239,7 +242,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     rows.forEach((row, i) => label(row.identity, names[i]))
     page = 'match'
     if (result !== undefined) {
-      label(kicker, season?.title || 'Match complete  /  Singles')
+      label(kicker, season?.title || initialTitle || 'Match complete  /  Singles')
       const buttons: HTMLButtonElement[] = []
       addReview(buttons, true)
       addCircuit(buttons)
@@ -251,7 +254,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
-    label(kicker, season?.title || 'Ruye Miz Tenis  /  Singles')
+    label(kicker, season?.title || initialTitle || 'Ruye Miz Tenis  /  Singles')
     const buttons = [
       button(paused ? 'Resume' : 'Return to court', close, 'tt-primary'),
       button('How to play', () => guide(0)),

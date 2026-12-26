@@ -26,5 +26,11 @@ with sync_playwright() as api:
     print('Legacy launch', page.locator('.tt-name').all_text_contents())
     if os.getenv('CAPTURE'):
         page.screenshot(path=os.environ['CAPTURE'] + 'active.png')
+    page.keyboard.press('Escape')
+    page.get_by_role('button', name='Leave tournament', exact=True).wait_for()
+    assert 'OPAL QUAY OPEN' in page.locator('.tt-kicker').inner_text().upper()
+    assert page.locator('.tt-summary tbody th').all_text_contents() == page.locator('.tt-name').all_text_contents()
+    if os.getenv('CAPTURE'):
+        page.screenshot(path=os.environ['CAPTURE'] + 'pause.png')
     assert not errors, errors
     browser.close()
