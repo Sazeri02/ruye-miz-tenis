@@ -135,6 +135,10 @@ struct CounterGoal {
     // Optional symmetric perturbation in radians to test around a solution.
     double tolerance{};
     bool screen=false; // optional approximate rejection of unpromising angles
+    // Optional upper limits for the caller's available movement. Zero
+    // forbids that adjustment. Larger values do not expand the search.
+    double maxElevation=.24; // radians
+    double maxBrush=2; // m/s
 };
 
 namespace detail {
@@ -169,6 +173,9 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
         const PlayerState& to, int actor, CounterGoal goal={}, const Equipment& gear={},
         const ball::Model& model={}) {
     if (!detail::usable(start) || !detail::usable(from) || !detail::usable(to))
+        return std::nullopt;
+    if (!(goal.maxElevation>=0 && goal.maxBrush>=0 &&
+          std::isfinite(goal.maxElevation) && std::isfinite(goal.maxBrush)))
         return std::nullopt;
     const double inset=goal.inset;
     if (!std::isfinite(goal.signedTop) || !(goal.tolerance>=0 && goal.tolerance<=.24))
@@ -212,9 +219,10 @@ inline std::optional<Counter> counter(const BallState& start, const PlayerState&
     // First preserve the original centre trajectory. Try a faster or
     // slower brush only if the requested transfer cannot be made by pitch.
     // Anchor at the predicted contact and re-sweep both displaced endpoints.
-    for (int j=0;j<=(goal.signedTop==0 ? 0 : 4);++j)
+    for (int j=0;j<=(goal.signedTop==0 ? 0 : 4) && .5*j<=goal.maxBrush;++j)
     for (int i=0;i<=24;++i) {
         const double angle=(i%2 ? 1 : -1)*((i+1)/2)*.02;
+        if (std::abs(angle)>goal.maxElevation) break;
         if (!elevation(ref.normal,angle)) return std::nullopt;
         const double brush=(goal.signedTop<0 ? -1. : 1.)*.5*j;
         const CounterMotion motion{ref.normal,angle,brush,ref.time};

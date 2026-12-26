@@ -716,3 +716,8 @@ Next, fit vertical preparation within available stroke speed.
 
 43 of 2,000 additional forecasts exceeded the speed cap with a fixed brush ramp. Fit an alternate smooth duration while keeping both impact poses and the 8.5 m/s cap. Staged 2,000-seed grid improved from 1,981 to 2,000 landings and 39 to zero sign errors. Two sign errors remained on the original 360. Browser serve 161 led to point 686.
 Next, bound planned adjustments to the caller's available motion.
+
+### Placement cycle 15 · Bound planned adjustments to the caller's available motion
+
+The planner offered a full correction even when the caller had less motion available. Accept explicit upper limits for face elevation and added brush speed. 312 of 360 feasible at 0.08 rad and 0.5 m/s, 95 with both locked and 360 at full range. Browser serve 145 led to point 671.
+Next, replay analog service inputs through the native and WASM receiver.

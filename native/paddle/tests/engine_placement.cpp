@@ -31,12 +31,28 @@ PlayerState turn(PlayerState p) {
 int noHit=0,boundary=0,openedLow=0;
 double mirrorPeak=0;
 double distance=0, peak=0;
-int brushed=0;
+int brushed=0, limited=0, limitedLow=0, unaltered=0;
 double angularPeak=0,linearPeak=0,sudden=0;
 int placed=0,placedLow=0,mismatch=0,mismatchLow=0;
 void preview(const Snapshot& before, const Snapshot& after, bool isLow, double spin) {
     const paddle::CounterGoal goal{.05, spin==0 ? 0. : spin>0 ? 10. : -10., .01, true};
     const auto choice=paddle::counter(before.ball,before.players[1],after.players[1],1,goal);
+    auto budget=goal;
+    budget.maxBrush=.5;
+    budget.maxElevation=.08;
+    const auto small=paddle::counter(before.ball,before.players[1],after.players[1],1,budget);
+    if (small) {
+        ++limited;
+        limitedLow+=isLow;
+        check(std::abs(small->motion.radians)<=budget.maxElevation &&
+              std::abs(small->motion.brushDelta)<=budget.maxBrush);
+    }
+    budget.maxBrush=budget.maxElevation=0;
+    const auto locked=paddle::counter(before.ball,before.players[1],after.players[1],1,budget);
+    if (locked) {
+        ++unaltered;
+        check(locked->motion.radians==0 && locked->motion.brushDelta==0);
+    }
     auto full=goal;
     full.screen=false;
     const auto reference=paddle::counter(before.ball,before.players[1],after.players[1],1,full);
@@ -237,6 +253,12 @@ void forecast() {
         for (int j=0;j<10;++j) fast[j].paddle.y=path[10].paddle.y+(10-j)*Dt*7.98;
         const auto fitted=paddle::planCounter(start,fast,actor,{.05,30,.01},8.5);
         check(fitted && fitted->motion.brushDelta>0 && fitted->motion.brushTicks!=8);
+        paddle::CounterGoal locked{.05,30,.01};
+        locked.maxBrush=0;
+        check(!paddle::planCounter(start,fast,actor,locked,8.5));
+        locked.maxBrush=1;
+        locked.maxElevation=NAN;
+        check(!paddle::planCounter(start,fast,actor,locked,8.5));
         auto fixed=*fitted;
         fixed.motion.brushTicks=8;
         double tooFast=0;
@@ -325,6 +347,8 @@ int main() {
                 placed,placedLow,mismatch,mismatchLow);
     std::printf("brush changed %d\n",brushed);
     std::printf("sudden %.3f eased %.3f rad/s, vertical change %.3f m/s\n",sudden,angularPeak,linearPeak);
+    std::printf("restricted %d low %d locked %d\n",limited,limitedLow,unaltered);
+    check(unaltered<=limited && limited<=placed);
     check(placed>0 && !mismatch);
     check(total>0 && peak<1e-8);
 }
