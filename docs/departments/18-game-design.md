@@ -619,3 +619,14 @@ All 109 tests passed. In early seeds 65/266 depth, 54/295 touch and 61/254
 switch milestones were reached. A single exceptional score can leave the
 next milestone out of reach. Next, measure adaptation after several weak
 blocks while retaining personal best and mastery.
+
+## Practice milestones 3 · Recovery after a personal best
+
+One 6/10 depth result followed by two 1/10 blocks prevented a smaller
+milestone. Set the goal one above the median of the last three build
+scores, using the better score while fewer than three exist. Keep this
+small history local to the arena. A valid profile restore clears it and
+a failed restore changes nothing. Confirmation scores never affect a
+wider target. All 111 tests passed. Later-seed milestone reach rose to
+119/291 depth, 97/298 touch and 102/299 switch. Full pass counts held.
+Next, check whether incidental straight blocks earn switch milestones.
