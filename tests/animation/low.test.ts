@@ -101,3 +101,29 @@ it('relaxes the free fingers along the forearm in the deep pose', () => {
     expect(forearm.angleTo(fingers)).toBeLessThan(Math.PI / 5)
   }
 })
+
+it('rotates the shoulder around a planted stance on a wide cross-body chop', () => {
+  const { animation, state, frame } = fixture()
+  const rig = animation.rigs[0]
+  const p = state.players[0]
+  p.position.z = 1.92
+  p.paddle = { x: -0.7116526542945931, y: 0.8645671369470596, z: 1.2402176905835507 }
+  p.rotation = { x: 0, y: 0.9983186604310242, z: 0.035010352426586996, w: 0.04619661738884667 }
+  animation.cue(0, 'chop', 409, 391)
+  for (let t = 406; t <= 440; t++) {
+    frame(t)
+    expect(rig.gripError).toBeLessThan(0.02)
+    const head = rig.head.getWorldPosition(new Vector3())
+    const wrist = rig.leftArm.end.getWorldPosition(new Vector3())
+    const fingers = new Vector3(0, -0.15 * Math.cos(1.1), -0.15 * Math.sin(1.1))
+    fingers.applyQuaternion(rig.leftArm.end.getWorldQuaternion(new Quaternion()))
+    const f = Math.max(0, Math.min(1, fingers.dot(head.clone().sub(wrist)) / fingers.lengthSq()))
+    expect(wrist.addScaledVector(fingers, f).distanceTo(head)).toBeGreaterThan(0.16)
+    for (const [leg, foot] of [
+      [rig.leftLeg, rig.feet.left],
+      [rig.rightLeg, rig.feet.right],
+    ] as const) {
+      expect(leg.end.getWorldPosition(new Vector3()).distanceTo(foot.anchor)).toBeLessThan(1e-6)
+    }
+  }
+})

@@ -1,0 +1,52 @@
+// Run after npm run release. Set CAPTURE to a local prefix to retain inspection images.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 5187 } });
+let browser;
+try {
+  await server.listen();
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+
+  async function inspect(query) {
+    await page.goto(server.resolvedUrls.local[0] + 'tests/materials/studio.html?shot=' + query);
+    await page.locator('canvas[data-ready]').waitFor({ timeout: 60000 });
+    assert.deepEqual(errors, []);
+    const data = await page.locator('canvas').evaluate(canvas => {
+      const gl = canvas.getContext('webgl2');
+      const { width, height } = canvas;
+      const pixels = new Uint8Array(width * height * 4);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let lit = 0, bright = 0, skin = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+        if (Math.max(red, green, blue) > 30) lit++;
+        if (Math.min(red, green, blue) > 250) bright++;
+        if (red > 90 && red > green * 1.15 && green > blue && green > 40) skin++;
+      }
+      return { lit: lit / (width * height), clipped: bright / (width * height), skin, tier: canvas.dataset.ready };
+    });
+    console.log(query, data);
+    assert.ok(data.lit > 0.1 && data.clipped < 0.05, 'Studio exposure outside inspection range');
+    assert.ok(data.skin > 250, 'No warm skin visible in the frame');
+    if (process.env.CAPTURE) {
+      await page.locator('canvas').screenshot({ path: process.env.CAPTURE + query.replace(/\W/g, '-') + '.png' });
+    }
+  }
+  const views = process.argv.slice(2);
+  for (const view of views.length ? views : [
+    'reaction', 'reaction&side=1', 'contact', 'contact&moisture=1', 'sideline',
+    'contact&equipment', 'follow&paint', 'follow&paint&venue=graphite',
+  ]) await inspect(view);
+} finally {
+  await browser?.close();
+  await server.close();
+}

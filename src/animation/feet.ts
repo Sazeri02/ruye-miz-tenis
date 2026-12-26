@@ -2,11 +2,18 @@ import { Vector3 } from 'three'
 import { HZ, type Vec3 } from '../contracts'
 
 export const ankleHeight = 0.083
+const toeOut = 0.14
 class Foot {
   readonly anchor = new Vector3()
   readonly goal = new Vector3()
   readonly from = new Vector3()
   readonly local = new Vector3()
+  yaw = 0
+  pitch = 0
+  #landing = 0
+  #takeoff = 0
+  #stride = 0
+  #lift = 0
   start = -Infinity
   duration = 0
   swing = false
@@ -14,13 +21,26 @@ class Foot {
   align(root: Vec3, dir: number) {
     this.anchor.set(root.x + dir * this.sign * 0.32, ankleHeight, root.z + dir * this.sign * 0.065)
     this.swing = false
+    this.yaw = -this.sign * toeOut
+    this.pitch = 0
   }
 
-  sample(root: Vec3, dir: number, t: number) {
+  sample(root: Vec3, dir: number, t: number, vx: number, vz: number, dt: number) {
     if (this.swing) {
       const f = Math.min(1, (t - this.start) / this.duration)
-      this.anchor.lerpVectors(this.from, this.goal, f * f * (3 - 2 * f))
-      this.anchor.y += 0.048 * 16 * f * f * (1 - f) * (1 - f)
+      // Re-estimate the plant from current travel while the foot is
+      // airborne. Ease out changes to the landing as the heel descends.
+      const lead = (1.26 - f) * this.duration
+      const gain = (1 - f * f) * (1 - Math.pow(0.64, dt * HZ))
+      this.goal.x += gain * (root.x + dir * this.sign * 0.32 + vx * lead - this.goal.x)
+      this.goal.z += gain * (root.z + dir * this.sign * 0.065 + vz * lead - this.goal.z)
+      const weight = f * f * (3 - 2 * f)
+      this.anchor.lerpVectors(this.from, this.goal, weight)
+      this.yaw = this.#takeoff * (1 - weight) + this.#landing * weight
+      // Heel rises first, toe lifts before plant. Bound by the same
+      // clearance envelope as the ankle so neither end clips the court.
+      this.pitch = this.#stride * (f - 0.5) * 0.44 * 16 * f * f * (1 - f) * (1 - f)
+      this.anchor.y += this.#lift * 16 * f * f * (1 - f) * (1 - f)
       this.swing = f < 1
     }
     this.local.set((this.anchor.x - root.x) * dir, this.anchor.y, (this.anchor.z - root.z) * dir)
@@ -28,13 +48,23 @@ class Foot {
   }
 
   nearLanding(t: number) {
-    return t - this.start >= 0.49 * this.duration
+    return t - this.start >= 0.56 * this.duration
   }
 
-  step(root: Vec3, dir: number, t: number, vx: number, vz: number) {
-    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, Math.hypot(vx, vz))))
+  step(root: Vec3, dir: number, t: number, vx: number, vz: number, speed: number) {
+    this.duration = Math.max(0.083, Math.min(0.145, 0.24 / Math.max(0.01, speed)))
     this.duration = Math.round(this.duration * HZ) / HZ
     this.from.copy(this.anchor)
+    this.#takeoff = this.yaw
+    this.#landing =
+      -this.sign * (toeOut + Math.min(0.34, Math.max(-0.09, 0.095 * vx * dir * this.sign)))
+    // Keep adjustment steps low. In reverse the toe leaves first and
+    // receives the weight before the heel, opposite to a forward lunge.
+    const travel = Math.hypot(vx, vz)
+    const amplitude = Math.min(1, travel / 1.85)
+    const retreat = Math.max(0, (dir * vz) / Math.max(0.01, travel))
+    this.#lift = 0.018 + 0.03 * amplitude * amplitude * (3 - 2 * amplitude)
+    this.#stride = amplitude * (1 - 2 * retreat)
     this.start = t
     this.swing = true
     const lead = 1.26 * this.duration
@@ -62,8 +92,43 @@ export class Footwork {
   depth = 0
   load = 0
   #next = 1
+  #split = -Infinity
+  #plantedUntil = -Infinity
+  #cancelled = -Infinity
+  #cancelLoad = 0
+  splitLift = 0
+  splitLoad = 0
+
+  // The v1 packet contains the root on the court, not the native lift.
+  // Mirror locomotion.cpp's split window after an opponent paddle event.
+  split(tick: number) {
+    if (
+      tick < this.#plantedUntil ||
+      tick - this.#split <= 36 ||
+      this.left.swing ||
+      this.right.swing ||
+      Math.hypot(this.#vx, this.#vz) >= 1.2
+    )
+      return
+    this.#split = tick
+  }
+
+  plant(tick: number, duration: number) {
+    this.#plantedUntil = tick + duration
+    this.#cancelSplit(tick)
+  }
+
+  #cancelSplit(tick: number) {
+    if (tick < this.#split || tick > this.#split + 10) return
+    // An early return command can interrupt the compression before
+    // takeoff. Decay from the last load instead of snapping upright.
+    this.#cancelLoad = this.splitLoad
+    this.#cancelled = tick
+    this.#split = -Infinity
+  }
   reset() {
-    this.#time = -Infinity
+    this.#time = this.#split = this.#plantedUntil = this.#cancelled = -Infinity
+    this.splitLift = this.splitLoad = 0
   }
 
   update(root: Vec3, dir: number, tick: number) {
@@ -122,19 +187,38 @@ export class Footwork {
     }
     this.#time = t
     this.#previous.copy(root)
-    const l = left.sample(root, dir, t)
-    const r = right.sample(root, dir, t)
+    const l = left.sample(root, dir, t, this.#vx, this.#vz, dt)
+    const r = right.sample(root, dir, t, this.#vx, this.#vz, dt)
     const speed = Math.hypot(this.#vx, this.#vz)
+    const age = tick - this.#split
+    const flight = Math.max(0, Math.min(16, age - 10)) / HZ
+    this.splitLift = 0.5 * 9.81 * flight * (16 / HZ - flight)
+    const compress = Math.max(0, Math.min(1, age / 10, (36 - age) / 10))
+    const recovery = Math.max(0, Math.min(1, 1 - (tick - this.#cancelled) / 16))
+    this.splitLoad = Math.max(
+      0.023 * compress * (2 - compress),
+      this.#cancelLoad * recovery * recovery * (3 - 2 * recovery),
+    )
+    if (age > 10 && age < 26) return
     const threshold = speed > 0.15 ? 0.048 : 0.078
     const release = Math.max(0.145, 0.2 - speed * 0.013)
     let foot: Foot | undefined
     if (!left.swing && !right.swing && Math.max(l, r) > threshold) {
       if (Math.abs(l - r) < 0.005 && Math.abs(this.#vx) > 0.1) this.#next = Math.sign(this.#vx) * dir
       foot = (this.#next === 1 && r > threshold) || l <= threshold ? right : left
-    } else if (!left.swing && l > release && (right.nearLanding(t) || l > 0.195)) foot = left
-    else if (!right.swing && r > release && (left.nearLanding(t) || r > 0.195)) foot = right
+    } else if (!left.swing && l > release && right.nearLanding(t)) foot = left
+    else if (!right.swing && r > release && left.nearLanding(t)) foot = right
+    // Once lateral momentum has settled, take one low realignment
+    // step per turned shoe. Do not swivel a planted foot in place.
+    if (!foot && speed < 0.08 && !left.swing && !right.swing) {
+      const lTurn = Math.abs(left.yaw - toeOut)
+      const rTurn = Math.abs(right.yaw + toeOut)
+      if (Math.max(lTurn, rTurn) > 0.055) foot = lTurn > rTurn ? left : right
+    }
     if (foot) {
-      foot.step(root, dir, t, this.#vx, this.#vz)
+      this.#cancelSplit(tick)
+      const instantaneous = dt > 0 ? Math.hypot(dx, dz) / dt : 0
+      foot.step(root, dir, t, this.#vx, this.#vz, Math.max(speed, instantaneous))
       this.#next = -foot.sign
     }
   }

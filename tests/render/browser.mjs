@@ -2,6 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { createRequire } from 'node:module';
 import { createServer } from 'vite';
+import { rejectContactOnce } from './reject-contact.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const server = await createServer({ server: { host: '127.0.0.1', port: 5198 } });
@@ -23,6 +24,12 @@ try {
   await page.addInitScript(() => {
     const mode = new URLSearchParams(location.search).get('fault');
     const api = WebGL2RenderingContext.prototype;
+    const link = api.linkProgram;
+    api.linkProgram = function(program) {
+      link.call(this, program);
+      if (this.getUniformLocation(program, 'surfaceDepth') !== null)
+        this.canvas.dataset.sampler = 'active';
+    };
     if (mode === 'no-hdr') {
       const extension = api.getExtension;
       api.getExtension = function(name) {
@@ -37,13 +44,18 @@ try {
       };
     }
   });
+  await page.addInitScript(rejectContactOnce);
   const comparisons = [];
   for (const [tier, width, height, params] of [
     ['medium', 960, 540, ''], ['medium', 960, 540, 'renderDpr=1.5'], ['low', 390, 844, 'shot=end'],
     ['high', 640, 360, 'shot=end&still&recover'],
+    ['high', 640, 360, 'shot=end&still&recover&renderAO=.55&fault=no-depth'],
+    ['high', 640, 360, 'shot=end&renderAO=.55&fault=incomplete-target'],
     ['medium', 640, 360, 'rig&renderEV=1'], ['high', 640, 360, 'rig&renderEV=1'],
     ['high', 640, 360, 'shot=end&switch'], ['high', 640, 360, 'shot=end&pause'],
     ['high', 640, 360, 'shot=end&still&relight'],
+    ['high', 640, 360, 'still&renderAO=.55&adjustAO'],
+    ['high', 640, 360, 'renderAO=.55'], ['medium', 640, 360, 'renderAO=.55'],
     ['high', 640, 360, 'signed'], ['high', 640, 360, 'signed&still'],
     ['high', 640, 360, 'compare&raw'], ['high', 640, 360, 'compare'],
     ['high', 640, 360, 'compare&still'], ['high', 640, 360, 'still&reuse'], ['high', 640, 360, 'limited'], ['high', 640, 360, 'shot=broadside'],
@@ -65,6 +77,11 @@ try {
     }
     if (params.includes('render=high')) assert.equal(report.tier, 'high');
     assert.deepEqual(report.active, report.calibration);
+    if (params.includes('renderAO') && !params.includes('fault=')) assert.equal(report.occlusion, report.hdr ? .55 : 0);
+    if (!recover) assert.equal(await canvas.getAttribute('data-sampler'), report.occlusion ? 'active' : null);
+    if (params.includes('adjustAO') && report.hdr) {
+      assert.deepEqual(JSON.parse(await canvas.getAttribute('data-adjust')), [8, 1, 2, 1, 1]);
+    }
     if (params.includes('rig')) {
       assert.equal(report.active[1], .9);
       assert.equal(report.exposure, 1.8);
@@ -72,8 +89,13 @@ try {
     assert.ok(report.extent <= .89001);
     assert.ok(report.targetBytes <= 128 * 1024 * 1024);
     const fault = new URLSearchParams(params).get('fault');
-    if (fault) {
-      if (comparisons.length === 3 || fault === 'no-hdr') assert.equal(report.fallback, fault);
+    if (fault === 'no-depth') {
+      assert.equal(report.fallback, fault);
+      assert.equal(report.hdr, true);
+      assert.equal(report.occlusion, 0);
+      assert.ok(report.calls > 4);
+    } else if (fault) {
+      assert.equal(report.fallback, fault);
       assert.equal(report.hdr, false);
       assert.equal(report.targetBytes, 0);
     }
@@ -90,6 +112,11 @@ try {
     if (recover) {
       const after = JSON.parse(await canvas.getAttribute('data-recovered'));
       assert.equal(after.error, 0);
+      if (fault === 'no-depth') {
+        assert.equal(after.fallback, null);
+        assert.equal(after.occlusion, .55);
+        assert.equal(after.samples, report.samples);
+      }
       assert.equal(report.accumulated, report.hdr ? 8 : 0);
       assert.equal(after.accumulated, after.hdr ? 1 : 0);
       assert.ok(after.triangles > 1000, 'Restored draw must contain court geometry');

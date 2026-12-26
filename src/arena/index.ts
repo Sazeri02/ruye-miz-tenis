@@ -1,3 +1,4 @@
+import { bindHead, bindSignal } from './official'
 import { venueFor, type ArenaOptions } from './venue'
 export type { ArenaOptions } from './venue'
 import { ArenaLOD } from './visibility'
@@ -26,8 +27,10 @@ export function createModule(
     Boolean(canvas?.clientWidth && canvas.clientWidth < 900),
     venue,
   )
-  makeProduction(parts)
+  const { head, arms: signals } = makeProduction(parts)
   const root = parts.build()
+  const signal = bindSignal(root, signals)
+  const watch = bindHead(root, head)
   const applause = bindApplause(root, arms)
   const animate = bindAudience(root, locks)
   const updateScore = bindScore(root.getObjectByName('score-digits') as InstancedMesh)
@@ -35,12 +38,15 @@ export function createModule(
   arena.userData.venue = venue.name
   scene.add(arena)
   return {
-    event: applause?.event,
+    event(e) {
+      signal.event(e)
+      applause?.event(e)
+    },
     frame(state) {
-      const { score } = state
       animate?.(state)
+      watch(state, signal.frame(state))
       applause?.frame(state)
-      updateScore(score[0], score[1])
+      updateScore(state)
     },
     dispose() {
       arena.removeFromParent()

@@ -22,15 +22,21 @@ export function initialScore(width: number, height: number, font: number, lower:
 /** Read overlay geometry only after layout changes. Never move or style the UI. */
 export function observeScore({ root, canvas }: StudioContext) {
   let rect: ScoreRect | undefined
+  let titleBottom = 0
   let observer: ResizeObserver | undefined
   function connect() {
     observer?.disconnect()
     rect = undefined
+    titleBottom = 0
+    const title = root?.querySelector?.('.tt-flash')
     const board = root?.querySelector?.('.tt-board')
     if (!board || typeof ResizeObserver === 'undefined') return
     const measure = () => {
       const viewport = canvas.getBoundingClientRect()
       const panel = board.getBoundingClientRect()
+      const label = title?.getBoundingClientRect()
+      titleBottom = label?.height && viewport.height && label.top - viewport.top < viewport.height / 2
+        ? (label.bottom - viewport.top) / viewport.height : 0
       if (!(viewport.width && viewport.height && panel.width && panel.height)) {
         const style = board.ownerDocument.defaultView?.getComputedStyle(board)
         rect = style ? initialScore(viewport.width, viewport.height,
@@ -45,10 +51,16 @@ export function observeScore({ root, canvas }: StudioContext) {
     }
     observer = new ResizeObserver(measure)
     observer.observe(board)
+    if (title) observer.observe(title)
     observer.observe(canvas)
     measure()
   }
-  return { connect, get rect() { return rect }, dispose() { observer?.disconnect() } }
+  return {
+    connect,
+    get rect() { return rect },
+    get titleBottom() { return titleBottom },
+    dispose() { observer?.disconnect() },
+  }
 }
 
 /** Allow the normal shot to hold when the score is entirely clear of play. */

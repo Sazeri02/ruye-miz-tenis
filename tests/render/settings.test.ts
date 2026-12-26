@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonSamples, requestedEV, requestedMinDpr, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
+import { commonSamples, requestedEV, requestedMinDpr, requestedOcclusion, requestedTier, settings, targetBytes, viewport } from '../../src/render/settings';
 
 describe('broadcast render profile', () => {
   it('applies exposure compensation in stops and clamps invalid values', () => {
@@ -124,4 +124,13 @@ it('uses spare memory for pause AA only on high, without reserving it during pla
   const v = viewport(1920, 1080, 1, 8192, p, 4);
   expect(v.bufferWidth).toBe(1920);
   expect(targetBytes(v.bufferWidth, v.bufferHeight, 4, true, true)).toBeGreaterThan(p.targetBytes);
+});
+
+it('keeps depth sampling opt-in, high-only and bounded', () => {
+  expect(settings({ tier: 'high' }).occlusion).toBe(0);
+  expect(settings({ tier: 'medium', occlusion: .6 }).occlusion).toBe(0);
+  expect(settings({ tier: 'high', occlusion: 2 }).occlusion).toBe(1);
+  expect(requestedOcclusion('?render=high&renderAO=.45')).toBe(.45);
+  for (const value of ['', '-.1', '1.1', 'Infinity', 'wrong'])
+    expect(requestedOcclusion('?renderAO=' + value)).toBeUndefined();
 });

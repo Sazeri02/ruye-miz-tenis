@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
-import { Bone, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
+import { Bone, Box3, BoxGeometry, Color, Group, MeshStandardMaterial, DataUtils, HemisphereLight, LightProbe, Vector3, InstancedMesh, Matrix4, Mesh, Scene, SpotLight, Texture } from 'three'
 import { TABLE, type Snapshot, type StudioContext } from '../../src/contracts'
 import { venuePalette } from '../../src/lighting/palette'
+import { bladeContacts } from '../../src/lighting/blades'
 import { soleContacts } from '../../src/lighting/soles'
 import { createModule } from '../../src/lighting'
 
@@ -59,9 +60,16 @@ it('uses a matched diffuse fill only when the mobile tier has no venue probe', (
   const lit = fixture(640)
   lit.scene.environment = new Texture()
   const rigs = [createModule(mobile.ctx), createModule(lit.ctx)]
-  const intensity = (scene: Scene) =>
-    (scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity
-  expect(intensity(mobile.scene)).toBeGreaterThan(intensity(lit.scene))
+  const overhead = (scene: Scene) => {
+    const sky = scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight
+    const probe = scene.getObjectByName('Gallery return') as LightProbe
+    return sky.color.b * sky.intensity + probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z
+  }
+  expect(overhead(mobile.scene)).toBeCloseTo(2.645, 2)
+  expect(overhead(lit.scene)).toBeCloseTo(1.13, 2)
+  const original = overhead(mobile.scene)
+  for (const width of [1440, 390, 960, 640]) rigs[0].resize!(width, 480, 1)
+  expect(overhead(mobile.scene)).toBe(original)
   expect(mobile.renderer.toneMappingExposure).toBe(lit.renderer.toneMappingExposure)
   rigs.forEach(rig => rig.dispose!())
 })
@@ -74,7 +82,7 @@ it('keeps the soft table footprint in the same contact draw for all tiers', () =
     const { position } = contacts.geometry.attributes
     expect(position.getX(12)).toBeLessThan(-TABLE.width / 2)
     expect(position.getZ(13)).toBeGreaterThan(TABLE.length / 2)
-    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 78 : 54)
+    expect(contacts.geometry.drawRange.count).toBe(width < 720 ? 114 : 90)
     rig.dispose!()
   }
 })
@@ -182,7 +190,9 @@ it('skips HDR on unsupported GPUs while keeping the mapped key', () => {
   const rig = createModule(ctx)
   expect(scene.environment).toBeNull()
   expect(renderer.shadowMap.enabled).toBe(true)
-  expect((scene.getObjectByProperty('type', 'HemisphereLight') as HemisphereLight).intensity).toBe(2.64)
+  const probe = scene.getObjectByName('Gallery return') as LightProbe
+  expect(probe.sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3()).z).toBeCloseTo(1.52, 2)
+  expect(probe.sh.getIrradianceAt(new Vector3(0, -1, 0), new Vector3()).z).toBeLessThan(0.01)
   rig.dispose!()
 })
 
@@ -203,7 +213,7 @@ it('projects the posed sole, rotates its long axis, fades on lift and unbinds re
   scene.updateMatrixWorld()
   contacts.sample(scene)
   const sole = contacts.soles[3]
-  expect(sole.x).toBeCloseTo(-0.93)
+  expect(sole.x).toBeCloseTo(-0.942)
   expect(sole.y).toBeCloseTo(-2)
   expect(sole.z).toBeCloseTo(1)
   expect(sole.w).toBeCloseTo(0)
@@ -466,10 +476,154 @@ it('balances warm board return independently of overhead paint exposure', () => 
   expect(mapped.g).toBeGreaterThan(mapped.b)
   expect(sky.color.getHex()).toBe(0xe0eeff)
   rig.resize!(390, 844, 1)
-  const mobile = extra(0.63)
+  const mobile = extra(1.04)
   expect(mobile.r).toBeCloseTo(mapped.r)
   expect(mobile.g).toBeCloseTo(mapped.g)
   expect(mobile.b).toBeCloseTo(mapped.b)
   expect(sky.color.getHex()).toBe(0xeff6ff)
   rig.dispose!()
+})
+
+it('connects both ends of each lighting bridge to its roof chord without free cable ends', () => {
+  const { ctx, scene } = fixture(960)
+  const rig = createModule(ctx)
+  const truss = scene.getObjectByName('Lighting truss') as InstancedMesh
+  truss.geometry.computeBoundingBox()
+  const matrix = new Matrix4()
+  const bounds = Array.from({ length: truss.count }, (_, i) => {
+    truss.getMatrixAt(i, matrix)
+    return truss.geometry.boundingBox!.clone().applyMatrix4(matrix)
+  })
+  const crosses = (box: Box3, x: number, y: number, z: number) =>
+    box.min.x <= x && x <= box.max.x && box.min.y <= y && y <= box.max.y &&
+    box.min.z <= z && z <= box.max.z
+  for (const z of [-5, 0, 5]) for (const x of [-1.65, 1.65]) {
+    const bridge = bounds.find(box => crosses(box, x, 7.56, z))!
+    const clamp = bounds.find(box => crosses(box, x, 9.55, z))!
+    expect(bridge).toBeDefined()
+    expect(clamp).toBeDefined()
+    const chain = bounds.filter(box => box.min.y > 7.5 && box.min.x > x - 0.2 &&
+      box.max.x < x + 0.2 && box.min.z > z - 0.2 && box.max.z < z + 0.2)
+    const reached = new Set([bridge])
+    for (const link of reached) {
+      for (const other of chain) if (link.intersectsBox(other)) reached.add(other)
+    }
+    expect(reached.has(clamp)).toBe(true)
+    const cables = chain.filter(box => box.min.y < 8 && box.max.y > 9)
+    expect(cables).toHaveLength(2)
+    for (const cable of cables) {
+      expect(chain.filter(other => other !== cable && cable.intersectsBox(other))).toHaveLength(2)
+    }
+  }
+  rig.dispose!()
+})
+
+it('keeps the gallery return directional and nonnegative without raising the tabletop', () => {
+  const { scene, ctx } = fixture()
+  const rig = createModule(ctx)
+  const probe = scene.getObjectByName('Gallery return') as LightProbe
+  const irradiance = (x: number, y: number, z: number) =>
+    probe.sh.getIrradianceAt(new Vector3(x, y, z).normalize(), new Vector3())
+  for (let i = -100; i <= 100; i++) {
+    const x = i / 100
+    const value = irradiance(x, Math.sqrt(1 - x * x), 0)
+    expect(Math.min(value.x, value.y, value.z)).toBeGreaterThanOrEqual(0)
+  }
+  expect(irradiance(0, 1, 0).x).toBeLessThan(0.015)
+  expect(irradiance(1, 0, 0).x).toBeGreaterThan(irradiance(-1, 0, 0).x)
+  expect(irradiance(0, 0, 1).x).toBeCloseTo(irradiance(0, 0, -1).x)
+  rig.dispose!()
+})
+
+it('moves the sole footprint toward the grounded end during a heel or toe pivot', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const foot = new Bone()
+  foot.name = 'leftFoot'
+  actor.add(foot)
+  scene.add(actor)
+  const contacts = soleContacts()
+  for (const pitch of [-0.48, 0, 0.48]) {
+    foot.rotation.x = pitch
+    const center = new Vector3(0, -0.092, 0.058).applyQuaternion(foot.quaternion)
+    foot.position.y = -center.y + Math.abs(Math.sin(pitch)) * 0.105
+    scene.updateMatrixWorld()
+    contacts.sample(scene)
+    const sole = contacts.soles[0]
+    expect(sole.w).toBeCloseTo(1)
+    if (pitch === 0) {
+      expect(contacts.pivot[0]).toBeCloseTo(0)
+      expect(sole.y).toBeCloseTo(center.z)
+    } else {
+      expect(contacts.pivot[0]).toBeGreaterThan(0.55)
+      expect((sole.y - center.z) * Math.sign(pitch)).toBeGreaterThan(0.04)
+    }
+  }
+})
+
+it('projects the blade independently of the player roots and attenuates mapped contacts', () => {
+  const p = {
+    position: { x: 0, y: 0, z: 2 },
+    paddle: { x: 0, y: TABLE.height + 0.09, z: 1 },
+    rotation: { x: -1, y: 0, z: 0, w: 1 },
+  }
+  const blade = bladeContacts()
+  const [p0, p1] = blade.patches
+  blade.sample(p, 0, false)
+  const flat = p0.w
+  expect(flat).toBeGreaterThan(0.2)
+  expect(blade.axes[0].x * p0.z).toBeCloseTo(1)
+  blade.sample(p, 1, true)
+  expect(p1.w).toBeLessThan(flat)
+  p.rotation.x = 0
+  blade.sample(p, 0, false)
+  expect(p0.w).toBeLessThan(flat / 2)
+  expect(blade.axes[0].y * p0.z).toBeGreaterThan(2)
+  p.paddle.z = 1.9
+  blade.sample(p, 0, false)
+  expect(p0.w).toBe(0)
+  p.paddle.z = 1.1
+  p.paddle.y = 0.72
+  blade.sample(p, 1, false)
+  expect(p1.w).toBe(0)
+})
+
+it('samples both hands after posing and drops buried, out-of-bounds or hidden contacts', () => {
+  const scene = new Scene()
+  const actor = new Group()
+  actor.name = 'athlete-0'
+  const open = new Bone()
+  const grip = new Bone()
+  open.name = 'leftHand'
+  grip.name = 'rightHand'
+  open.position.set(0.1, TABLE.height + 0.09, 1.2)
+  open.rotation.x = -Math.PI / 2
+  grip.position.set(0.22, TABLE.height + 0.06, 1.32)
+  actor.add(open, grip)
+  scene.add(actor)
+  const contacts = soleContacts()
+  function sample(mapped = false) {
+    scene.updateMatrixWorld()
+    contacts.sample(scene, mapped)
+  }
+  sample()
+  const [left, right] = contacts.palms
+  expect(left.y).toBeCloseTo(1.268)
+  expect(right.x).toBeCloseTo(0.212)
+  expect(left.w).toBeGreaterThan(0.12)
+  const strength = right.w
+  sample(true)
+  expect(right.w).toBeGreaterThan(0)
+  expect(right.w).toBeLessThan(strength)
+  open.position.y = 0.64
+  grip.position.z = 1.68
+  sample()
+  expect(left.w + right.w).toBe(0)
+  grip.position.z = 1.3
+  sample()
+  expect(right.w).toBeGreaterThan(0)
+  actor.visible = false
+  sample()
+  expect(right.w).toBe(0)
 })

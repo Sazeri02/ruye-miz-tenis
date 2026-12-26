@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PerspectiveCamera } from 'three';
+import { stillSectors } from '../../src/render/contacts';
 import { offsets, StillSequence } from '../../src/render/temporal';
 
 describe('still frame accumulation', () => {
@@ -67,4 +68,17 @@ it('holds an unjittered frame in a full target budget and restarts on a cut or m
   expect(sequence.count).toBe(1);
   capture();
   expect(draws).toBe(4);
+});
+
+it('spreads 96 locked contact rays over eight unique sectors and all radial strata', () => {
+  const angles = new Set<number>();
+  const bins = new Set<number>();
+  expect(stillSectors.length).toBe(offsets.length);
+  for (const [x, y, start, step] of stillSectors) {
+    expect(Math.hypot(x!, y!)).toBeCloseTo(1);
+    angles.add(Math.round(Math.atan2(y!, x!) * 16 / Math.PI));
+    for (let i = 0; i < 3; ++i) bins.add(Math.floor((start! + i * step! - .04) * 24 / .86));
+  }
+  expect(angles.size).toBe(8);
+  expect(bins).toEqual(new Set(Array.from({ length: 24 }, (_, i) => i)));
 });

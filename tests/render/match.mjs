@@ -18,7 +18,7 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + '?render=high');
+  await page.goto(server.resolvedUrls.local[0] + '?render=high&renderAO=.55');
   await page.waitForSelector('canvas[data-tick]');
   // Access the same module instance as the running application, including
   // any Vite query suffix. Do not expose renderer objects from production.
@@ -56,6 +56,7 @@ try {
   };
   assert.equal(live.targetBytes, bytes(live));
   if (live.hdr) {
+    assert.equal(settled.occlusion, .55);
     assert.equal(settled.targetBytes - bytes(settled), 16 * settled.width * settled.height);
     assert.ok(settled.targetBytes <= 128 * 1024 * 1024);
   }

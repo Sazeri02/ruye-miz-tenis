@@ -121,3 +121,99 @@ The host discovers `createModule(ctx)`. Load `/` for blue or `/?venue=graphite` 
 On the integrated host, run `npm ci`, `npm run release`, `npm test -- tests/arena` and `node tests/arena/webgl.mjs --app`. This last check uses playwright-core and Chromium at `CHROME` or /usr/bin/chromium. Omit --app for the arena fixtures only. To inspect the alternate replay fixture, load `/tests/arena/?venue=graphite#side` and reload after changing the fragment.
 
 Fresh local composition of cf14115 plus this arena passed 171 tests with one skip, native build, release and the desktop and phone entry checks. The static engine calibration had zero peak error over 2,400 ticks and no events. Chromium reported blue fractions 0.7886 and 0.0000 on a central 100 × 50 game sample across the two palettes. Each palette had 63/63 stripe samples, 0/1,040 rail leaks and five matching camera cuts. The branch-only build and 17 tests passed too. Inspected the game on cf14115 and the separate combined build with characters. Next, validate the full game after a director merge and improve courtside furnishings.
+
+## Courtside 01 · Umpire focus
+
+Close inspection of the mounted scoring desk showed that the older official's separate eye pieces conflicted with the new gallery relief. Removed those parts, kept the ears and hair attached to the head, and pivoted the group at the neck to follow ball position or face the server. The pose is recomputed from the bind transforms and the simulation clock, including on compact screens.
+
+Fresh #desknear and #deskfar captures at the same tick showed the official looking to opposite ends with no duplicate eye geometry. The desk view submitted 40,708 triangles, down from 40,812. Inspected the local combined game and sampled five #cuts with zero differences over one level. Both audience tiers passed the deterministic pivot test. Typecheck and 18 tests passed. Next, develop a dedicated facial profile for the official in close coverage.
+
+## Courtside 02 · Portrait
+
+The shared spectator face left the official with a flat nose and indistinct eyes in the desk shot. Modelled an original separate head with cheek and bridge sections, shaped orbital sockets, irises, lips and a swept crown on one indexed mesh. Kept the original head dimensions and neck pivot, with no new draw call.
+
+Inspected #desk and the turning view in Chromium. The detailed mesh brings the close view to 41,898 triangles at 37 calls. Graphite broadside used 65,048 triangles of 248,366. All five cuts matched. Typecheck and 18 tests passed including unit normals on the portrait. The empty desk front and a missing service indicator stand out in close coverage. Next, connect game counts and server state to the physical score display.
+
+## Courtside 03 · Games and service
+
+The desk showed points only. Extended its display with two small game counters, an inset bezel and a pair of recessed server indicators. All 44 light segments use a single batch. Updates touch only changed digits, handle seek, and extinguish the serve indicator at match end.
+
+Inspected #desknear, #deskfar and the local broadside game. The median x of the yellow service indicator moved from 554 to 760.5 px in 1280 × 720 desk frames when service switched. Both showed 10–8 points and 2–1 games. The compact score format supports 0–99 points and 0–9 games, blanking larger values. All five #cuts matched. Typecheck and 19 tests passed including replay restoration and repeat-frame upload checks. Next, dress the bare top with equipment without hiding the hands.
+
+## Courtside 04 · Equipment
+
+The desk remained a blank rectangle beneath the official. Fitted an angled console between the hands with a two-colour key panel, switch housing and a two-stage microphone. The tablet is decorative, with gameplay state on the separate front display. The first rear camera occluded the tablet, so moved the #console inspection camera over the official's shoulder. The host camera is untouched.
+
+Inspected #console, #desk and the combined game view. Tablet bounds fit within ±81 mm of the centre, and the capsule clears the court. Typecheck and 20 tests passed. Broadside moved to 43 calls and 65,616 visible triangles, full 248,934. All five #cuts matched. Next, add a point acknowledgement and consolidate the extra equipment batches.
+
+## Courtside 05 · Point signal
+
+The official stayed motionless on point calls. The match publisher identifies the winner in the point event. Added a timed shoulder and elbow signal with the corresponding hand, restoring the original pose before the next rally. A sampled right-wrist sweep came within about 9 mm of the original microphone stalk. Moved the base outward and routed the arm of the microphone ahead of the signal arc.
+
+Inspected #point0 and #point1 and the combined game. Sampled both arms at 241 ticks, testing 25 points per stem segment and the microphone capsule centre. The smallest tested centreline clearance exceeded 140 mm, and joint separation and length error stayed below 0.001 mm. This is a sampled test, not a full collision proof. Both signals returned exactly to rest. Typecheck and 21 tests passed. All five #cuts matched at 65,646 visible of 248,964 triangles for graphite broadside. Next, consolidate equipment batches and synchronize the tablet with the front indicators.
+
+## Courtside 06 · Tablet readout
+
+The tablet still held decorative bars while the public display changed. Added four mirrored-layout point digits and service lamps facing the operator. Digits use the same masks and the same instanced draw as the front. Moved the microphone bend caps into the existing fabric batch, freeing a call.
+
+Inspected #console and confirmed correct orientation at 10–8 from the opposite side. All 28 tablet segments and both lamps match the public display in tests, including server switches, match end and rewind. Typecheck and 21 tests passed. The broadside fell from 43 to 42 calls, with 65,934 visible triangles of 249,252, and all five #cuts matched. The limit on digits is unchanged. Next, exercise the latest integrated host, check end-to-end event delivery and audit the compact rendering budget.
+
+## Courtside 07 · Winner alignment and game breaks
+
+The umpire faced straight ahead throughout a point signal. The desk also held a serving side through the game interval. The same eased gesture now turns the head toward the winning side, and game and match breaks both blank the lamps on both displays.
+
+Inspected both point angles, a game break at 6–11 and the 640×360 browser entry. At peak, each head matrix matched the corresponding server pose, and after release both matched each other. All 22 tests and five culling cuts passed. On the prior pass a keyboard serve in the combined browser game moved HUD and desk to 0–1, raised the correct arm and reset for service. The close view still shows extended fingers during the signal. Next, check the officiating convention and refine hand shape.
+
+## Courtside 08 · Point signal geometry
+
+The previous arm stopped short of horizontal with straight fingers. ITTF 2026 article 3.4.1.2.1 describes a closed hand, upright forearm and level upper arm. Added a thumb to each hand, curled fingers at the knuckles once clear of the desk and derived lift from each bind pose. Verified both poses visually in Chromium. The new peak position assertions pass to six decimal places and the joint and microphone checks still pass over 241 ticks per side.
+
+Typecheck, 22 tests and five visibility comparisons passed. The graphite broadside now submits 65,974 triangles in 42 draws. On the combined game entry the table spanned about 403 of 1,280 pixels at rows 381–483 of 720, close to the supplied framing. Next, examine aisle and seat repetition in the live wide view and reduce hidden geometry before adding venue detail.
+
+## Courtside 09 · Visibility during replay cuts
+
+A new fist-level close-up after a wide cut produced 19,813 channel differences over one value between packed and full rendering. The 240 mm spectator motion allowance excluded the umpire's raised fingers after mounting at rest. Recorded the moving limb indices during setup and enlarged only their motion envelopes to 1.1 m. The rest of the audience keeps its previous bounds.
+
+The six-cut graphite comparison, including the new close-up and a return to the broadside, now reports zero changed channels over one value. Inspected the raised hand in Chromium and both athletes at 640×360. Typecheck and 22 tests passed. A colour mask of the previous production build on main 0b0176b measured the blue field excluding its white rim at 297/960 px, rows 284–362 of 540. Both match the approximate supplied framing within one percentage point. Next, work on the architecture and shadow budget in that wide view.
+
+## Stands 01 · Free the table's shadow budget
+
+The first shadow probe counted four arena casters on blue and five on graphite, all boxes under one key light. Batched the deck, cross-members, legs and hardware as a single powder-coated frame. The apron retains its own depth bias and caster. No additional light or renderer override. The two transoms now use silver lacquer.
+
+The new #shadow probe recorded two arena shadow submissions in both venues. Ordinary broadcast submissions went from 41 and 42 to 39 with unchanged triangle counts. Compared actual side views before and after, with zero changes below row 540 of 720 in either venue. Inspected the compact game and checked all six graphite camera cuts against the full draw. Typecheck and 22 tests passed. Next, replace box seating and spend fewer triangles underneath each seat.
+
+## Stands 02 · Moulded seats
+
+At #seats the empty chairs had disconnected box backs and square fronts. Replaced all 880 sets of three boxes with a continuous bucket profile and an open-ended tapered post embedded in the chair and riser. Added a vertex tint gradient into the crease. Updated the aisle test to measure the actual width of the new shells.
+
+The graphite full draw dropped from 249,292 to 242,252 triangles, saving 7,040. The visible broadside dropped from 65,974 to 65,198 with no extra draw calls. Inspected the slanted back and raised lip at #seats and the 640×360 game. All six cuts matched, typecheck and 22 tests passed. Next, make the stair approaches read as navigable architecture in the broadcast view.
+
+## Stands 03 · Accessible routes through the model
+
+The old #aisle view showed stairs leading into a solid wall. The unrelated dark panels on that wall were only 1.71 m tall. Raised the overhead band and aligned eight paired doors with the eight stair flights. Added jambs, push bars, tinted vision panels and sign housings above the heads. The glass clearance test now distinguishes the panels beyond the top landing from the front guards.
+
+Inspected #aisle and the compact entry. The steps now lead directly to a pair of doors with room above them. Verified each opening is centred on its lane, with a modelled height of 2.088 m. Typecheck, 23 tests and six cut comparisons passed. Graphite costs 243,020 triangles full or 65,594 broadside in 40 draws. Next, distinguish the eight banks with legible physical navigation signs.
+
+## Stands 04 · Section identification
+
+The new exits lacked direction cues and identical stairways were difficult to tell apart. Modelled custom raised stroke numbers on the first posts and chevrons on the rear housings. The physical signs share the venue colour and stay out of the play area.
+
+In Chromium the #aisle view shows a clear 4 and an overhead chevron. At 640×360 the two front numbers 3 and 4 remain separate from the table and do not overlap the score panel. All eight signs align with their door pairs. Typecheck, 23 tests and six cuts passed. Graphite costs 244,028 triangles full and 65,834 in 41 broadside colour calls. Next, address the diamond-shaped eyes on spectators at the front of those sections.
+
+## Stands 05 · Facial relief
+
+The front-row #seats crop showed diamond wedges in place of eyes. Built an arched lid surface with an octagonal iris, finer brows and paired nose details into the existing indexed face geometry. Applied this only to the 245 close spectators. The distant and compact paths retain the simpler facial treatment.
+
+Inspected the close view and actual 1280×720 game. Irises are now distinct at three-quarter angles. They still read as dark dots at close range and the clothing remains uniformly smooth. Typecheck and 23 tests passed with six matching cuts. The full graphite draw gained 3,430 triangles and is still 1,834 below the initial full cost. The visible broadside is 66,716 triangles in 41 calls. Next, break up the flat clothing with integrated collar and sleeve detail.
+
+## Stands 06 · Crowd clothing
+
+The jacket fronts remained featureless after the faces changed. Added four deterministic garment finishes with plackets, shoulder panels and bands. Pattern selection uses each instance's fixed seat position, preserving the same garment through visibility compaction. The shader is restricted to audience torsos.
+
+Inspected the front row, aisle and compact game in Chromium. The full view has clothing variation with unchanged geometry and six matching camera cuts. Typecheck and 23 tests passed. The separate uniform for the umpire adds one colour draw, bringing the broadside back to 42. The yoke curves too far down the sides and the adjacent jackets in the front probe repeat. Next, correct the contour and vary the phase of the clothing pattern.
+
+## Stands 07 · Clothing variation
+
+The collar shading curved away from the neck and repeated jacket patterns clustered along the seat pitch. Reoriented the neckline, narrowed plackets, added a shoulder seam and mixed the position components before selecting from four cuts. The material still works with the same visibility buffers.
+
+A CPU approximation over 540 seat pairs separated by 550 ± 18 mm horizontally and under 110 mm vertically counted 217 identical neighbouring styles before and 145 after. Approximate cut counts now range from 176 to 192 of 728. This is a distribution diagnostic, not a GPU precision guarantee. Inspected the front-row and 640×360 views. Typecheck, 23 tests and six camera cut checks passed without increasing geometry or draw count. Next, verify both venues through the latest production host and measure the default camera envelope.

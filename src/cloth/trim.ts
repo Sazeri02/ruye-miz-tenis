@@ -3,7 +3,7 @@
  * travel together even when one contact point brushes the skin. Collect
  * short connected runs, ignoring densely sampled regions of ordinary cloth.
  */
-export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary: Uint8Array, fit: Float32Array,
+export function trimConstraint(cut: Float64Array, edges: Float32Array, boundary: Uint8Array, fit: Float32Array,
   normals: Float32Array, clearance: Float32Array, weight: Float32Array, travel: number) {
   const parent = Uint32Array.from(weight, (_, i) => i)
   function root(i: number) {
@@ -15,7 +15,7 @@ export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary
   }
   for (let e = 0; e < edges.length; e += 5) {
     const a = edges[e], b = edges[e+1]
-    const distance = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    const distance = cut[e/5]
     // Bottom hems vary slightly in width around a curved cut. Keep
     // them continuous even where the outer and inner rows fan apart.
     const outer = boundary[a/3] !== boundary[b/3]
@@ -24,11 +24,14 @@ export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary
   const sets = new Map<number, number[]>()
   for (let j = 0; j < parent.length; j++) {
     const key = root(j)
+    // Only allocate groups for non-trivial welds. A root can be
+    // visited after its children, so insert it on first discovery.
+    if (key === j) continue
     let set = sets.get(key)
-    if (!set) sets.set(key, set = [])
+    if (!set) sets.set(key, set = [3*key])
     set.push(3*j)
   }
-  const runs = [...sets.values()].filter(s => s.length >= 2 && s.length <= 8 &&
+  const runs = [...sets.values()].filter(s => s.length <= 8 &&
     s.some(i => weight[i/3] > 0))
   // A hem may turn back inside the cuff. Look for a directly connected
   // open edge and keep that return sewn to the closest trim cross-section.
@@ -40,7 +43,7 @@ export function trimConstraint(rest: Float32Array, edges: Float32Array, boundary
     if (!owner.has(a)) [a,b] = [b,a]
     const run = owner.get(a)
     if (!run || !boundary[b/3] || owner.has(b)) continue
-    const distance = Math.hypot(rest[a]-rest[b], rest[a+1]-rest[b+1], rest[a+2]-rest[b+2])
+    const distance = cut[e/5]
     if (distance < (closest.get(b)?.distance ?? 0.023)) closest.set(b, { run, distance })
   }
   for (const [i, { run }] of closest) run.push(i)

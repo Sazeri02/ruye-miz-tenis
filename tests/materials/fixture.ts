@@ -85,6 +85,11 @@ if (view === 'match') {
   equipment(scene, camera, module, view, Number(params.get('spin') || 0));
 } else if (view === 'translation') {
   disposeView = translationTest(scene, camera, renderer, module);
+} else if (view === 'eye') {
+  const globe = new Mesh(sphere, module.get('eye'));
+  scene.add(globe);
+  camera.position.z = 6.15;
+  globe.rotation.y = params.get('key') === 'side' ? -0.44 : 0;
 } else if (view === 'portrait') {
   const shape = new SphereGeometry(0.092, 96, 64);
   shape.deleteAttribute('uv');
