@@ -284,6 +284,15 @@ export class BroadcastRig {
         aim.set(0, 0.91, cue.finish
           ? Math.sign(cue.finish.z) * MathUtils.clamp((Math.abs(cue.finish.z) - 1.8) * 0.43, 0, 1.1)
           : MathUtils.clamp(cue.ball.z, -2, 2) * 0.075)
+        if (portrait && finish) {
+          // The portrait follow has to fit the landing as well as the
+          // two ends. Look down the return and leave space on its side.
+          const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
+          eye.x = MathUtils.lerp(eye.x, 0.65 * side, portrait)
+          eye.y = MathUtils.lerp(eye.y, 3.85, portrait)
+          eye.z = MathUtils.lerp(eye.z, 6.95 * behind, portrait)
+          aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
+        }
         fov = 27
         bounds = table
         break

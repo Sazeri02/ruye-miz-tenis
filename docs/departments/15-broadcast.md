@@ -413,3 +413,7 @@ PORTRAIT=1 HIGH=1 node tests/broadcast/replay.mjs now checks replay at 390×844 
 ## Phone review 2 · Opening sightline
 
 A view over the near back concealed the service at tick 99. Orbit to the other end along an arc as aspect narrows to portrait. At the same 390×844 native opening the white ball is just ahead of the blade. The browser fixture now casts a ray through the actual skinned meshes. Neither player blocked the opening ball centre. This checks player geometry only, not blade occlusion. A resize sweep in 0.01 aspect increments keeps the position change below 0.35 m. 98 tests passed. Next remove the large ceiling area and excessive lens width in follow.
+
+## Phone review 3 · Follow
+
+The 116.8° phone lens compressed the far player to a 64 px vertical marker and showed two overhead banks. Blend toward a longer down-table mount as aspect narrows, aiming partway into the landing side. The same 390×844 browser follow now shows the white ball at right clear of the receiver, no overhead banks and 165 and 111 px player markers with a 73.3° lens. The ordinary follow improved from 100 and 94 to 158 and 237 px. Both native replays passed camera rewind and held-score checks. 99 tests passed. The portrait contact still places part of a face under the score and the lens changes rapidly through impact. Inspect those next.

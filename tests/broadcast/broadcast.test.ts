@@ -1079,3 +1079,22 @@ it('looks into the opening service on a phone and keeps the approach continuous 
     previous.copy(camera.position)
   }
 })
+
+it('keeps the landing in shot without an extreme portrait follow lens', () => {
+  for (const x of [-3.33, 3.33]) for (const z of [-2.08, 2.08]) {
+    const finish = { x, y: 0.032, z }
+    const players = state(0).players
+    const camera = new BroadcastRig().frame({
+      shot: 'follow', impact: event.position, relativeTime: 1.19, ball: finish, finish,
+      athletes: players, score: { top: 0.04, bottom: 0.14, right: 0.57 },
+    }, 390 / 844)
+    expect(camera.fov).toBeLessThan(84)
+    const p = new Vector3().copy(finish).project(camera)
+    expect(Math.abs(p.x)).toBeLessThan(0.9)
+    for (const { position } of players) {
+      const crown = new Vector3(position.x, 1.9, position.z).project(camera)
+      const foot = new Vector3().copy(position).project(camera)
+      expect((crown.y - foot.y) * 422).toBeGreaterThan(96)
+    }
+  }
+})
