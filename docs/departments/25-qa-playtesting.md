@@ -377,3 +377,7 @@ After `7eb63e3f`, one hit still said little about difficulty. Added `node tests/
 ### 3 · Exercise every mapped rally key through the production controller
 
 After `6a935e2a`, the neutral command did not represent an actual charged shot. `node tests/qa/timing.mjs --keyboard` holds Space 75 ms then the chosen key 25 ms in simulation time via the real key map, PlayerInput and commandFor. All 1,655 main trials ran against release WASM with the expected edge. J, K, L, U and I produced 36, 16, 35, 50 and 55 clean ticks respectively. Two L contacts ended before a surface. Next inspect their scoring packets. This measures mapping and playability, not browser event delivery.
+
+### 4 · Preserve the point ruling on a collected long return
+
+After `e8ba1c34`, stopping at the second CPU paddle lost the point event in that same packet. Continue through adjudication and separate collected shots from first-surface landings. On main, L at 390 and 391 produced contacts at 407 and 408. The CPU collected them beyond the end at z −1.469 and −1.470 m on ticks 508 and 510, both awarded to side 1. All 1,655 trials completed with the same clean counts. Next measure whether a short clean interval is sensitive to the input sampling phase.

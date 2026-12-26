@@ -30,7 +30,13 @@ function probe(seed, edge, input) {
       const kind = data[at + 1], side = data[at + 2]
       if (kind === 0) {
         if (side === 1) {
-          if (trial.hit) return trial
+          if (trial.hit) {
+            if (trial.result) return trial
+            // A paddle behind the end line can collect an already long ball.
+            // Preserve the umpire decision in this packet before classifying.
+            trial.collection = { tick: t, z: data[at + 5] }
+            continue
+          }
           trial.reply = t
         } else if (!trial.serve) trial.serve = t
         else {
@@ -44,15 +50,22 @@ function probe(seed, edge, input) {
       if (trial.hit && !trial.result && kind >= 1 && kind <= 3) {
         trial.result = kind === 1 ? (side === 1 ? 'clean' : 'own') : kind === 2 ? 'net' : 'floor'
       }
-      if (kind === 5 || kind === 6) return trial
+      if (kind === 5 || kind === 6) {
+        if (trial.collection) {
+          trial.awarded = side
+          trial.result = 'collected'
+        } else if (trial.hit && !trial.result) trial.result = 'decision'
+        return trial
+      }
     }
+    if (trial.collection) assert.fail('No ruling on collection ' + message)
   }
   assert.fail('Unresolved return ' + message)
 }
 
 const trial = probe(0, 395)
 console.log(JSON.stringify(trial))
-if (process.argv.includes("--sweep")) {
+if (process.argv.includes('--sweep')) {
   const rows = []
   for (let edge = trial.reply + 1; edge <= 650; ++edge) rows.push(probe(0, edge))
   console.log(JSON.stringify(summary(rows)))
@@ -61,10 +74,12 @@ if (process.argv.includes('--keyboard')) {
   const { keyboard } = await import('./strokes.mjs')
   const keys = await keyboard()
   for (const key of ['KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI']) {
-    const baseline = probe(0, 1000, keys(key, 1000))
+    const baseline = probe(0, Infinity, keys(key, Infinity))
+    assert.ok(baseline.reply && baseline.bounce, 'no playable opening for ' + key)
     const rows = []
     for (let edge = baseline.reply + 7; edge <= 650; ++edge) rows.push(probe(0, edge, keys(key, edge)))
-    console.log(JSON.stringify({ key, reply: baseline.reply, bounce: baseline.bounce, ...summary(rows) }))
+    const collected = rows.filter(t => t.collection)
+    console.log(JSON.stringify({ key, collected, reply: baseline.reply, bounce: baseline.bounce, ...summary(rows) }))
   }
 }
 assert.ok(trial.hit && trial.hit <= 650, 'No human contact from tick 395 by tick 650')
