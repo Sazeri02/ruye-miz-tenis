@@ -46,7 +46,8 @@ struct Statistics {
     Opportunities gamePoints{}, matchPoints{};
     Counts points{}, servicePoints{}, serviceWon{}, receiveWon{};
     Counts serviceFaults{}, serviceLets{}, warnings{};
-    Tick lets = 0;
+    Tick lets = 0, deuceTies = 0;
+    Counts extendedPoints{}, extendedGames{};
 
     void include(const Replay& r, Pressure stakes) {
         const Player server = r.before.server;
@@ -60,6 +61,11 @@ struct Statistics {
             return;
         }
         if (r.call != Call::Point) return;
+        if (r.after.levelAtDeuce()) ++deuceTies;
+        if (r.before.deuce()) {
+            extendedPoints.add(r.winner);
+            if (r.gameWon) extendedGames.add(r.winner);
+        }
         gamePoints.award(stakes.gamePoint, r.winner);
         matchPoints.award(stakes.matchPoint, r.winner);
         // Count approved strikes on scored points, including a missed

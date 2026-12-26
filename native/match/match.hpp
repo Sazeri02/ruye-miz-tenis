@@ -122,7 +122,9 @@ struct Score {
     Player nearEnd = Player::A;
     std::uint32_t game = 1;
     bool expedite = false;
+    // The one-service rotation continues through advantage scores.
     bool deuce() const { return points.a >= 10 && points.b >= 10; }
+    bool levelAtDeuce() const { return deuce() && points.a == points.b; }
 };
 struct Replay {
     Tick id = 0, begin = 0, end = 0;

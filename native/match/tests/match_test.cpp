@@ -1267,7 +1267,40 @@ void interruptedService() {
     CHECK(!interruptPlay(f.rules, state, batch).ok() && batch.count == 1);
 }
 
+void deuceReviews() {
+    Fixture f({1});
+    Report<> report(f.rules);
+    auto point = [&](Player p) {
+        f.point(p);
+        CHECK(report.record(f.rules));
+    };
+    for (unsigned i = 0; i < 10; ++i) {
+        point(left);
+        point(right);
+    }
+    CHECK(report.totals().deuceTies == 1 && f.rules.score().levelAtDeuce());
+    for (int i = 0; i < 100; ++i) {
+        point(right);
+        CHECK(!f.rules.score().levelAtDeuce() && f.rules.score().deuce());
+        CHECK(pressure(f.rules.score(), 1).matchPoint == right);
+        const auto server = f.server();
+        CHECK(f.serve().accepted());
+        CHECK(f.send(A::Interrupt).call == Call::Let && report.record(f.rules));
+        CHECK(f.server() == server);
+        point(left);
+    }
+    point(right);
+    point(right);
+    const auto& stats = report.totals();
+    CHECK(f.rules.phase() == Phase::Complete && stats.deuceTies == 101);
+    CHECK(stats.extendedPoints.a == 100 && stats.extendedPoints.b == 102);
+    CHECK(stats.extendedGames.total() == 1 && stats.extendedGames.b == 1);
+    CHECK(stats.matchPoints.saved.a == 100 && stats.matchPoints.converted.b == 1);
+    CHECK(stats.lets == 100 && pressure(f.rules.score(), 1).gamePoint == Player::None);
+}
+
 int main() {
+    deuceReviews();
     interruptedService();
     serviceEvidenceChecks();
     serviceReviews();

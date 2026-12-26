@@ -27,6 +27,7 @@ struct Pressure {
 inline Pressure pressure(const Score& s, unsigned bestOf) {
     const auto a = s.points.a, b = s.points.b;
     if ((a < 10 && b < 10) || a == b) return {};
+    if ((a >= 11 && a - 2 >= b) || (b >= 11 && b - 2 >= a)) return {};
     const auto leader = a > b ? Player::A : Player::B;
     return {leader, s.games.get(leader) == bestOf / 2 ? leader : Player::None};
 }
@@ -48,8 +49,7 @@ inline Cue cue(const Match& rules, const Decision& d) {
     if (d.call == Call::GameStarted || changed || (d.expediteStarted && !result.raiseHand))
         result.signalServer = s.server;
     result.towelBreak = scorePoint && (d.changedEnds || s.points.total() % 6 == 0);
-    const auto a = s.points.a, b = s.points.b;
-    result.levelAtDeuce = a == b && a >= 10;
+    result.levelAtDeuce = s.levelAtDeuce();
     const auto next = pressure(s, rules.config().bestOf);
     result.gamePoint = next.gamePoint;
     result.matchPoint = next.matchPoint;

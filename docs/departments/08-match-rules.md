@@ -535,3 +535,15 @@ practice mode and supply targets before players can access it through UI.
    this script produced no net serves. Both targets passed 2,181,227
    checks. Next, trace all points at or beyond deuce and test replay
    restoration on a non-scoring intervention at match point.
+
+5. A 10–10 tie and the following advantage share the service rule but
+   need different announcements. levelAtDeuce isolates the tie, pressure
+   now returns no pending opportunity after a two-point win, and the
+   report tracks tied scores, extended points and games won after deuce.
+   The complete-match sample produced 27 tied scores, 54 extended
+   points, 44 server changes and 10 two-point finishes. Seeking across
+   each decision three times yielded 162 exact score and event checks.
+   A separate 112–110 fixture retained the server on 100 interrupted
+   match points and recorded 100 saves and one conversion. Both suites
+   passed 2,183,587 checks. Next, reject stale same-tick intervention
+   data and verify the restored transition at an actual match point.

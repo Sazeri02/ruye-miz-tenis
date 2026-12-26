@@ -155,12 +155,15 @@ int main() {
     netServices();
     interrupted();
     unsigned reviews = 0, frames = 0;
+    unsigned deuceTies = 0, extended = 0, finished = 0, rotations = 0;
+    unsigned reportedTies = 0, reportedPoints = 0, reportedGames = 0;
     unsigned serves = 0, landings = 0, total = 0;
     int minRise = INT32_MAX, maxRise = 0;
     for (unsigned seed = 0; seed < 16; ++seed) {
         Snapshot state{};
         engine::Components world;
         engine::initialize(state, world, seed);
+        match::Report<> report(world.rules);
         engine::Replay<> history;
         history.reset(state, world);
         double release = 0, peak = 0;
@@ -194,7 +197,33 @@ int main() {
                 maxRise = std::max(maxRise, facts.riseMm);
             }
             if (last.end != state.tick) continue;
-            REQUIRE(match::completed(last));
+            REQUIRE(match::completed(last) && report.record(world.rules));
+            if (last.call == match::Call::Point) {
+                deuceTies += state.score[0] == state.score[1] && state.score[0] >= 10;
+                if (before.score[0] >= 10 && before.score[1] >= 10) {
+                    ++extended;
+                    const int margin = std::abs(state.score[0] - state.score[1]);
+                    REQUIRE(last.gameWon == (margin == 2));
+                    if (last.gameWon) {
+                        ++finished;
+                        REQUIRE(match::pressure(last.after, 5).gamePoint == match::Player::None);
+                    } else {
+                        ++rotations;
+                        REQUIRE(state.server == 1 - before.server);
+                    }
+                    Snapshot saved{};
+                    Events calls{};
+                    for (auto t : {last.end, last.end-1, last.end}) {
+                        REQUIRE(history.read(static_cast<unsigned>(t), 1, saved, calls));
+                        const auto& expected = t == last.end ? state : before;
+                        REQUIRE(saved.score[0] == expected.score[0] && saved.score[1] == expected.score[1]);
+                        REQUIRE(saved.server == expected.server && saved.phase == expected.phase);
+                        unsigned awards = 0;
+                        for (int i = 0; i < calls.count; ++i) awards += calls.items[i].kind == Kind::point;
+                        REQUIRE(awards == unsigned(t == last.end));
+                    }
+                }
+            }
             auto read = [&](match::Tick tick, Snapshot& frame, Events& events) {
                 ++frames;
                 return history.read(static_cast<unsigned>(tick), 1, frame, events);
@@ -213,7 +242,14 @@ int main() {
             total += last.call == match::Call::Point;
         }
         REQUIRE(state.phase == Phase::match);
+        reportedTies += unsigned(report.totals().deuceTies);
+        reportedPoints += unsigned(report.totals().extendedPoints.total());
+        reportedGames += unsigned(report.totals().extendedGames.total());
     }
+    if (deuceTies != reportedTies || extended != reportedPoints || finished != reportedGames ||
+        !finished || extended != rotations + finished) std::abort();
+    std::printf("deuce_ties=%u extended_points=%u rotations=%u extended_games=%u\n",
+                deuceTies, extended, rotations, finished);
     std::printf("reviews=%u frames=%u\n", reviews, frames);
     std::printf("points=%u serves=%u landed=%u rise=%d..%d mm\n",
                 total, serves, landings, minRise, maxRise);
