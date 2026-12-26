@@ -1,3 +1,4 @@
+import { MatchStatistics } from './statistics'
 import { createMenu, type MatchActions } from './menu'
 import type { Side, StudioContext, StudioModule } from '../contracts'
 import { createBoard, element, label } from './board'
@@ -31,7 +32,8 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
   board.board.hidden = true
   hud.append(element('style', '', css), eventBug, board.board, flash)
   ctx.root.append(hud)
-  const menu = createMenu(hud, names, options.actions ?? {})
+  const stats = new MatchStatistics()
+  const menu = createMenu(hud, names, options.actions ?? {}, stats)
 
   const coarse = matchMedia('(any-pointer: coarse)')
   let charging = false
@@ -48,7 +50,8 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
       // Run after controls. The UI must never consume or rewrite a serve.
       charging = state.phase === 'ready' && command.power > 0 && !command.serve
     },
-    event(event) {
+    event(event, state) {
+      stats.observe(event, state.score)
       if (event.kind === 'match') winner = event.side
       if (event.kind !== 'let' && event.kind !== 'point' && event.kind !== 'game') return
       flash.classList.toggle('tt-point', event.kind === 'point')
@@ -60,6 +63,7 @@ export function createModule(ctx: StudioContext, options: UIOptions = {}): Studi
     frame(state, dt) {
       if (state.tick < previousTick) remaining = 0
       previousTick = state.tick
+      stats.clock(state.tick)
       if (state.phase !== 'match') winner = undefined
       else if (winner === undefined && state.games[0] !== state.games[1]) {
         winner = state.games[0] > state.games[1] ? 0 : 1

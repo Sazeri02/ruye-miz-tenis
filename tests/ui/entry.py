@@ -57,6 +57,14 @@ with sync_playwright() as api:
     page.wait_for_function('document.querySelector(".tt-cue").textContent === ""')
     page.wait_for_function('Array.from(document.querySelectorAll(".tt-points")).some(el => Number(el.textContent) > 0)')
     print('score', page.locator('.tt-points').all_text_contents(), 'tick', tick())
+    page.keyboard.press('Escape')
+    page.get_by_role('button', name='Match stats').tap()
+    stats = page.locator('.tt-breakdown tbody tr').first
+    assert stats.locator('td').first.text_content() == page.locator('.tt-points').first.text_content()
+    if os.getenv('CAPTURE'):
+        page.screenshot(path=os.environ['CAPTURE'] + 'stats.png')
+    page.keyboard.press('Escape')
+    assert page.locator(':focus').text_content() == 'Match stats'
     assert not errors, errors
     print('Move pad clearance', round(gap,1), 'paused tick', start, 'restart tick 0')
     browser.close()

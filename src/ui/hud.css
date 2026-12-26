@@ -305,3 +305,6 @@
   .tt-heading { padding-block: .32em; }
 }
 .tt-gesture { grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); }
+.tt-menu .tt-legend { font-size: .83em; margin-top: .65em; color: #c6d5e3; }
+.tt-menu .tt-longest { margin-top: .6em; color: var(--signal); font-weight: 700; }
+.tt-breakdown thead th:not(:first-child) { width: 3.5em; }

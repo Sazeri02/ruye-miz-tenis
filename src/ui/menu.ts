@@ -1,3 +1,4 @@
+import type { MatchStatistics } from './statistics'
 import { preferences } from './preferences'
 import { navigation } from './navigation'
 import { element, label } from './board'
@@ -16,7 +17,7 @@ function button(text: string, action: () => void, className = '') {
   return node
 }
 
-export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions) {
+export function createMenu(hud: HTMLElement, names: Pair<string>, actions: MatchActions, stats: MatchStatistics) {
   const prefs = preferences(hud)
   const dialog = element('dialog', 'tt-menu')
   const mount = button('', toggle, 'tt-open')
@@ -51,7 +52,8 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
   let result: Score['winner']
   let paused = false
   let previous: HTMLElement | null = null
-  let page: 'match' | 'restart' | 'guide' | 'settings' = 'match'
+  let page: 'match' | 'restart' | 'guide' | 'settings' | 'stats' = 'match'
+  let statsIndex = 0
 
   function screen(name: string, content: HTMLElement, buttons: HTMLButtonElement[], focus = 0) {
     label(title, name)
@@ -64,6 +66,42 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
     buttons[focus].focus()
   }
 
+  function addReview(buttons: HTMLButtonElement[]) {
+    if (!stats.hasPoints) return
+    statsIndex = buttons.length
+    buttons.push(button('Match stats', review))
+  }
+
+  function review() {
+    page = 'stats'
+    const report = stats.read()
+    label(kicker, 'Match report')
+    const content = element('div', 'tt-report')
+    const table = element('table', 'tt-summary tt-breakdown')
+    table.setAttribute('aria-label', 'Observed points and paddle contacts')
+    const row = table.createTHead().insertRow()
+    for (const name of ['Player', 'Won', 'Serve', 'km/h']) {
+      const th = element('th', '', name)
+      th.scope = 'col'
+      row.append(th)
+    }
+    const body = table.createTBody()
+    report.players.forEach((p, i) => {
+      const row = body.insertRow()
+      const th = element('th')
+      th.scope = 'row'
+      th.append(element('bdi', '', names[i]))
+      row.append(th)
+      row.insertCell().textContent = String(p.won)
+      row.insertCell().textContent = p.services ? p.serviceWins + '/' + p.services : '—'
+      row.insertCell().textContent = p.fastest ? String(Math.round(p.fastest * 3.6)) : '—'
+    })
+    content.append(table, element('p', 'tt-legend', 'Points won, points won on serve and fastest shot.'))
+    if (report.longest) content.append(element('p', 'tt-longest',
+      'Longest rally · ' + report.longest + (report.longest === 1 ? ' shot' : ' shots')))
+    screen('Match stats', content, [button('Back', back, 'tt-primary')])
+  }
+
   function home(focus = 0) {
     page = 'match'
     if (result !== undefined) {
@@ -73,7 +111,8 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
         actions.restart?.()
         close()
       }, 'tt-primary'))
-      screen(names[result] + ' wins', summary, buttons)
+      addReview(buttons)
+      screen(names[result] + ' wins', summary, buttons, focus)
       return
     }
     label(kicker, 'Ruye Miz Tenis  /  Singles')
@@ -83,6 +122,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
       button('Display settings', settings),
     ]
     if (actions.restart) buttons.push(button('Restart match', confirm))
+    addReview(buttons)
     screen(paused ? 'Match paused' : 'Match in progress', summary, buttons, focus)
   }
 
@@ -185,6 +225,7 @@ export function createMenu(hud: HTMLElement, names: Pair<string>, actions: Match
 
   function back() {
     if (page === 'match') close()
+    else if (page === 'stats') home(statsIndex)
     else home(page === 'guide' ? 1 : page === 'settings' ? 2 : 3)
   }
 
