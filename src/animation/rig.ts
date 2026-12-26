@@ -246,7 +246,7 @@ export class PlayerRig {
     this.hips.position.y += this.feet.splitLift - this.feet.splitLoad
     // A positive load puts weight on the racket leg. In the rig's -Z
     // forward frame this brings the +X shoulder back with negative yaw.
-    const turn = -action.yaw * (1 - 0.95 * room)
+    const turn = -action.yaw * (1 - 1.22 * room)
     this.hips.quaternion.setFromAxisAngle(yAxis, -0.38 * action.pelvis)
     this.#constrainLegs()
     this.spine.position.set(0, 0.22, 0)
@@ -372,6 +372,9 @@ export class PlayerRig {
     target.x -= 0.085 * wrap
     target.y += 0.085 * wrap
     target.z += 0.44 * wrap + 0.15 * pocket
+    // A fully outstretched tossing arm can put the upper sleeve through
+    // the blade. Fold the elbow behind the toss line during the load.
+    target.z += 0.225 * room
     // When travel and swing lean in the same direction, keep the free
     // palm clear of the face. The open serving pose overrides this guide.
     const crown = this.#shoulder.set(0, 0.075, 0).applyQuaternion(q).add(chest)
@@ -420,7 +423,7 @@ export class PlayerRig {
     if (!seek && !weight && offset.lengthSq() > stride * stride)
       target.copy(this.#balanceTarget).add(offset.setLength(stride))
     this.#balanceTarget.copy(target)
-    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket)
+    this.#pole.set(-0.86 - 0.58 * wrap, -1 + 0.88 * wrap, 0.62 + 0.92 * wrap + 0.8 * pocket + 1.35 * room)
     const hand = this.#rotation
       .setFromAxisAngle(xAxis, -0.4 * action.toss)
       .slerp(this.#openPalm, weight)

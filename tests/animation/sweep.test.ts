@@ -119,6 +119,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
     const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
     const chest = new Vector3(), previous = new Vector3(), hip = new Vector3()
     const axis = new Vector3(), point = new Vector3(), elbow = new Vector3(), hand = new Vector3()
+    const shoulder = new Vector3(), guide = new Vector3(), inverse = new Quaternion()
+    let sleeve = Infinity
     let minGap = Infinity, maxSpeed = 0, maxGrip = 0, contacts = 0
     for (let id = 0; id < 81; id++) {
       const animation = createModule({ scene: new Scene() } as StudioContext)
@@ -141,6 +143,15 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
         previous.copy(chest)
         rig.rightArm.end.getWorldPosition(hand)
         maxGrip = Math.max(maxGrip, hand.distanceTo(rig.gripTarget))
+        const player = state.players[0]
+        inverse.copy(player.rotation).invert()
+        rig.leftArm.top.getWorldPosition(shoulder).sub(player.paddle).applyQuaternion(inverse)
+        rig.leftArm.middle.getWorldPosition(guide).sub(player.paddle).applyQuaternion(inverse)
+        for (let k = 0; k <= 30; k++) {
+          point.lerpVectors(shoulder, guide, k / 30)
+          const edge = Math.max(0, Math.hypot(point.x, point.y) - 0.079)
+          sleeve = Math.min(sleeve, Math.hypot(edge, Math.max(0, Math.abs(point.z) - 0.006)))
+        }
         rig.hips.getWorldPosition(hip)
         rig.rightArm.middle.getWorldPosition(elbow)
         axis.subVectors(chest, hip).normalize()
@@ -151,7 +162,8 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
       }
       animation.dispose!()
     }
-    console.info({ minGap, maxSpeed, maxGrip, contacts })
+    console.info({ minGap, maxSpeed, maxGrip, contacts, sleeve })
+    expect(sleeve).toBeGreaterThan(0.085)
     expect(contacts).toBe(81)
     expect(maxGrip).toBeLessThan(1e-5)
     expect(maxSpeed).toBeLessThan(2)
