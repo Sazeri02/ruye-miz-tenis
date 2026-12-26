@@ -234,8 +234,8 @@ export class PlayerRig {
     const { drive, depth, load } = this.feet
     // Move the pelvis back over the heels as the paddle draws across
     // the abdomen. Keep the racket elbow in front of the ribcage.
-    const service = (tick - this.#released) / HZ - 0.395
-    const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.13 - service) / 0.19))
+    const service = (tick - this.#released - 95) / HZ
+    const fold = Math.max(0, Math.min(1, (service + 0.39) / 0.16, (0.06 - service) / 0.16))
     const room = fold * fold * (3 - 2 * fold)
     const lean = 0.12 * depth - 0.34 - action.compression * 1.4 + 0.245 * relax
     this.hips.position.set(

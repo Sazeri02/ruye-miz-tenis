@@ -4,6 +4,7 @@ import { Quaternion, Scene, Vector3 } from 'three'
 import { createModule } from '../../src/animation'
 import { HZ, type StudioContext, type Snapshot, type StudioEvent } from '../../src/contracts'
 import { attempt } from './sweep'
+import { serveVariant } from './serve'
 
 interface Engine {
   HEAPF64: Float64Array
@@ -106,4 +107,54 @@ it.skipIf(process.env.ANIMATION_RELEASE !== '1').each([false, true])(
     expect(drift).toBeLessThan(1e-6)
   },
   30000,
+)
+
+it.skipIf(process.env.ANIMATION_RELEASE !== '1')(
+  'keeps the serving arm clear and trunk speed bounded across 81 prescribed services',
+  async () => {
+    const { decode } = await bridge['../../src/app/engine.ts']()
+    const url = pathToFileURL('dist/wasm/studio.mjs').href
+    const { default: init } = await import(/* @vite-ignore */ url)
+    const wasm: Engine = await init()
+    const packet = (ptr: number) => decode(wasm.HEAPF64, ptr)
+    const chest = new Vector3(), previous = new Vector3(), hip = new Vector3()
+    const axis = new Vector3(), point = new Vector3(), elbow = new Vector3(), hand = new Vector3()
+    let minGap = Infinity, maxSpeed = 0, maxGrip = 0, contacts = 0
+    for (let id = 0; id < 81; id++) {
+      const animation = createModule({ scene: new Scene() } as StudioContext)
+      const rig = animation.rigs[0]
+      let { state } = packet(wasm._tt_reset(0))
+      animation.frame!(state, 0, 0)
+      rig.chest.getWorldPosition(previous)
+      for (let tick = 1; tick <= 165; tick++) {
+        const c = serveVariant(id, tick)
+        animation.input!(c, state)
+        const step = packet(wasm._tt_step(0, 0, c.aimX, c.aimZ, c.power, c.spin, 0, +c.serve))
+        state = step.state
+        for (const e of step.events) {
+          if (e.kind === 'paddle' && e.side === 0) contacts++
+          animation.event!(e, state)
+        }
+        animation.frame!(state, 1 / HZ, 0)
+        rig.chest.getWorldPosition(chest)
+        maxSpeed = Math.max(maxSpeed, chest.distanceTo(previous) * HZ)
+        previous.copy(chest)
+        rig.rightArm.end.getWorldPosition(hand)
+        maxGrip = Math.max(maxGrip, hand.distanceTo(rig.gripTarget))
+        rig.hips.getWorldPosition(hip)
+        rig.rightArm.middle.getWorldPosition(elbow)
+        axis.subVectors(chest, hip).normalize()
+        for (let k = 0; k <= 40; k++) {
+          point.lerpVectors(elbow, hand, k / 40).sub(hip)
+          minGap = Math.min(minGap, point.addScaledVector(axis, -axis.dot(point)).length())
+        }
+      }
+      animation.dispose!()
+    }
+    console.info({ minGap, maxSpeed, maxGrip, contacts })
+    expect(contacts).toBe(81)
+    expect(maxGrip).toBeLessThan(1e-5)
+    expect(maxSpeed).toBeLessThan(2)
+    expect(minGap).toBeGreaterThan(0.16)
+  },
 )
