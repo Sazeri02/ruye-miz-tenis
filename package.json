@@ -10,7 +10,8 @@
     "build": "npm run check && vite build",
     "release": "npm run wasm && npm run build",
     "preview": "vite preview",
-    "test:entry": "node tests/integration/entry.mjs"
+    "test:entry": "node tests/integration/entry.mjs",
+    "test:parity": "node tests/integration/parity.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

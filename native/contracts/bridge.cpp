@@ -51,8 +51,8 @@ double axis(double x, double minimum = -1) {
 extern "C" {
 int tt_hz() { return tt::Hz; }
 const double* tt_reset(std::uint32_t seed) {
-  state = {};
-  events = {};
+  state = tt::Snapshot{};
+  events = tt::Events{};
   tt::engine::reset(state, seed);
   return publish();
 }
@@ -60,14 +60,31 @@ const double* tt_step(double mx, double mz, double ax, double az,
                       double power, double spin, int swing, int serve) {
   const tt::InputCommand command{axis(mx), axis(mz), axis(ax), axis(az),
     axis(power, 0), axis(spin), swing != 0, serve != 0};
-  events = {};
+  events = tt::Events{};
   tt::engine::step(state, command, events);
   return publish();
 }
 }
 
 #ifndef __EMSCRIPTEN__
-int main() {
+#include <cstdio>
+#include <string_view>
+
+int main(int argc, char** argv) {
+  if (argc == 2 && std::string_view(argv[1]) == "--trace") {
+    double x, z, ax, az, power, spin;
+    int swing, serve;
+    tt_reset(0);
+    while (std::scanf("%lf%lf%lf%lf%lf%lf%d%d", &x, &z, &ax, &az,
+                      &power, &spin, &swing, &serve) == 8) {
+      const auto p = tt_step(x, z, ax, az, power, spin, swing, serve);
+      if (p[38] < 0 || p[38] > maxEvents) return 4;
+      for (int j = 0; j < 39 + 7 * p[38]; ++j)
+        std::printf("%.17g ", p[j]);
+      std::putchar('\n');
+    }
+    return std::feof(stdin) ? 0 : 5;
+  }
   if (tt_reset(1)[1] != 240) return 1;
   for (int i = 1; i <= 480; ++i) {
     const auto p = tt_step(0, 0, 0, 0, 0, 0, 0, i == 1);

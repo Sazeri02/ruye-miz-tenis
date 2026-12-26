@@ -43,3 +43,5 @@ Frontend entry src/<department>/index.ts exports named createModule(ctx: StudioC
 - src/{animation,controls,render,lighting,arena,characters,materials,cloth,broadcast,vfx,audio,design,ui,tournament,career,perf} by corresponding teams. assets/{arena,characters,audio} by same owners, including attribution.
 - docs/design and docs/reference by design and reference. tests/qa by QA, tests/perf by performance. Each team owns docs/departments/NN-*.md and its tests.
 - Architecture owns shared build, contracts, src/app and integration. Coordinate shared changes before implementation. Keep assets redistributable and keep private references out of this public repository.
+
+After both builds, `npm run test:parity` compares 2,400 native and WASM packets from identical inputs, then checks repeatability after a reset. CI uses native Clang. GCC 14 also passes locally. A checkout lacking native/engine produces static fixture packets and no events.
