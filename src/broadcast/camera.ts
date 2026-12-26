@@ -58,6 +58,7 @@ export class BroadcastRig {
   private up = 0
   private down = 0
   private extraTilt = 0
+  private previousShot?: CameraCue['shot']
   private previousAspect = 0
   private previousTangent = 0
 
@@ -88,6 +89,8 @@ export class BroadcastRig {
     const side = this.end
     let fov: number
     let bounds: readonly Vector3[] | undefined
+    if (cue.shot !== this.previousShot) this.previousAspect = 0
+    this.previousShot = cue.shot
     if (cue.shot !== 'player') this.following = false
     if (cue.shot !== 'sideline' || camera.aspect !== this.previousAspect) this.extraTilt = 0
     switch (cue.shot) {

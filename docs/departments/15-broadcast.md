@@ -9,7 +9,8 @@ No additional scene, renderer, DOM, controls, clock or simulation is created.
 The returned object also supports `setView('player' | 'court' | 'broadcast')`, `shot`
 and `setInsets({ top, bottom, left, right })` using fractions of the canvas.
 Default broadcast coverage uses the sideline at aspect ≥1.15 and a
-down-table mount on narrower displays. At launch, `?camera=court`
+down-table mount on narrower displays. While resizing it holds the sideline
+until aspect falls below 1.10 to prevent cuts from toolbar movement. At launch, `?camera=court`
 forces the down-table mount and `?camera=player` follows player 0.
 Default insets are 8% above, 6% below and 5% on the sides. The winner shot is
 eligible 48 ticks after a point or 132 after a game or match. Restart cancels it.
@@ -286,3 +287,7 @@ The upper and lower clearance correction applied a fixed lens shift. That wasted
 ## Tablet framing 5 · Shared lens handoff
 
 A new two-director regression failed because the replay inherited the optical shift from the live rig. Track shifts on the camera with weak ownership. Clear only a broadcast-owned shift on the first unshifted shot. The Chromium fixture now actively primes the lens before the replay rather than starting from a pristine camera. Inspected approach, contact and follow through the native composite. The impact returned to NDC (0.04113, −0.02714) before and after the rewind with no residual shift. All 60 tests and the branch build passed. Next verify rotations and abrupt screen-size changes at the app entry point.
+
+## Tablet framing 6 · Resize stability
+
+With a fixed width of 640, heights 550, 557 and 554 produced two unwanted camera cuts in three frames. Switching directly from a deep court retreat to the master also carried over a 62.06° lens. Keep the sideline through slight resizes down to 1.10 aspect and discard zoom memory on an actual cut. Chromium held the sideline through the first three heights, showed the down-table view at 590, then returned at 550. The explicit cut restored 21.416° immediately. All 62 tests passed. Next test this on the merged game with the latest player and UI geometry.

@@ -58,7 +58,9 @@ export const createModule = ((ctx: StudioContext) => {
   function frame(state: Snapshot) {
     const live = state.phase === 'ready' || state.phase === 'rally'
     if (live || state.tick < lastTick) winner = undefined
-    wide.shot = view === 'broadcast' && aspect >= 1.15 ? 'sideline' : 'wide'
+    // Small browser toolbar resizes must not cut back and forth mid-rally.
+    const threshold = wide.shot === 'sideline' ? 1.10 : 1.15
+    wide.shot = view === 'broadcast' && aspect >= threshold ? 'sideline' : 'wide'
     wide.dt = lastTick < 0 ? undefined : (state.tick - lastTick) / HZ
     wide.ball = state.phase === 'rally' ? state.ball.position : undefined
     wide.score = overlay.rect

@@ -614,3 +614,29 @@ it('restores the shared lens when a different director takes over for replay', (
   expect(camera.view?.enabled).toBe(false)
   expect(new Vector3().copy(event.position).project(camera).y).toBeCloseTo(0, 10)
 })
+
+it('avoids rapid camera cuts near the tablet threshold without delaying a true rotation', () => {
+  const module = createModule({ camera: new PerspectiveCamera() } as StudioContext)
+  const shots = [550, 557, 554, 590, 560, 550].map((height, i) => {
+    module.resize(640, height)
+    module.frame(state(i))
+    return module.shot
+  })
+  expect(shots).toEqual(['sideline', 'sideline', 'sideline', 'wide', 'wide', 'sideline'])
+})
+
+it('does not carry a deep down-table zoom across an explicit view cut', () => {
+  const camera = new PerspectiveCamera()
+  const live = createModule({ camera } as StudioContext)
+  live.resize(1280, 720)
+  live.frame(state(0))
+  const fov = camera.fov
+  live.setView('court')
+  const deep = state(4)
+  deep.players[0].position.z = 3.9
+  live.frame(deep)
+  expect(camera.fov).toBeGreaterThan(fov)
+  live.setView('broadcast')
+  live.frame(state(5))
+  expect(camera.fov).toBeCloseTo(fov, 8)
+})
