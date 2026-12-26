@@ -1,0 +1,129 @@
+import { HZ, type Snapshot, type InputCommand, type PlayerState, type Side } from '../contracts'
+
+export type Stroke = 'forehand' | 'backhand' | 'serve' | 'chop' | 'block' | 'smash'
+export type Stage = 'ready' | 'anticipation' | 'backswing' | 'contact' | 'follow-through' | 'recovery'
+
+// Authored seconds relative to impact. Contact is a short window around the
+// simulation event, never an instruction to create a collision.
+export const strokes = {
+  //                  lead, load peak, finish, settle, wind, unwind, sink, arm elevation
+  forehand: [0.26, 0.095, 0.12, 0.34, 0.59, -0.48, 0.066, 0.06],
+  backhand: [0.2, 0.07, 0.09, 0.26, -0.36, 0.24, 0.042, 0.03],
+  serve: [0.64, 0.142, 0.13, 0.42, 0.72, -0.34, 0.086, 0.12],
+  chop: [0.29, 0.118, 0.17, 0.43, 0.33, -0.26, 0.095, -0.09],
+  block: [0.14, 0.048, 0.06, 0.2, 0.15, -0.09, 0.026, 0.0],
+  smash: [0.35, 0.134, 0.16, 0.47, 0.79, -0.62, 0.082, 0.18],
+} as const
+
+function ease(t: number) {
+  const x = Math.max(0, Math.min(t, 1))
+  return x * x * (3 - 2 * x)
+}
+
+export function classify(player: PlayerState, side: Side, command?: InputCommand): Stroke {
+  if (command?.serve) return 'serve'
+  if (command && command.spin < -0.45) return 'chop'
+  if (player.paddle.y > 1.27 && (!command || command.power > 0.65)) return 'smash'
+  if (command && command.power < 0.27) return 'block'
+  return (player.paddle.x - player.position.x) * (side ? -1 : 1) < 0 ? 'backhand' : 'forehand'
+}
+
+export class Motion {
+  stage: Stage = 'ready'
+  stroke: Stroke = 'forehand'
+  impact = -Infinity
+  yaw = 0
+  shift = 0
+  compression = 0
+  elevation = 0
+  toss = 0
+  #previous = [0, 0, 0, 0, 0]
+  #transition = -Infinity
+  #receiving = false
+  #observed = 0
+  #blendDuration = 0.055
+
+  /** Only prepare for an incoming ball. A prediction never authorizes a swing. */
+  anticipate(state: Snapshot, side: Side) {
+    const { tick, ball } = state
+    const player = state.players[side]
+    const sign = side === 0 ? 1 : -1
+    const closing = ball.velocity.z * sign
+    const seconds = closing > 0.8 ? (player.paddle.z - ball.position.z) / ball.velocity.z : Infinity
+    const x = (ball.position.x + seconds * ball.velocity.x - player.position.x) * sign
+    const incoming =
+      state.phase === 'rally' &&
+      seconds > 0 &&
+      seconds <= 0.3 &&
+      Math.abs(x) < 1.05 &&
+      ball.position.y > 0.35
+    if (this.#receiving) {
+      if (!incoming) this.cue(this.stroke, -Infinity, tick)
+      else {
+        // A bounce can abruptly delay the projected arrival. Keep phase
+        // advancing and bound time warping between successive observations.
+        const limit = 0.68 * Math.max(0, tick - this.#observed)
+        this.impact += Math.max(-limit, Math.min(limit, tick + HZ * seconds - this.impact))
+        this.#observed = tick
+      }
+      return
+    }
+    if (!incoming || tick <= this.impact + HZ * strokes[this.stroke][3]) return
+    const stroke = x < 0 ? 'backhand' : 'forehand'
+    if (seconds <= strokes[stroke][0]) {
+      this.cue(stroke, tick + HZ * seconds, tick)
+      this.#receiving = true
+      this.#observed = tick
+    }
+  }
+
+  cue(stroke: Stroke, impactTick: number, nowTick: number) {
+    this.#receiving = false
+    this.#previous[0] = this.yaw
+    this.#previous[1] = this.shift
+    this.#previous[2] = this.compression
+    this.#previous[3] = this.elevation
+    this.#previous[4] = this.toss
+    this.#blendDuration = impactTick > nowTick && impactTick - nowTick < 0.1 * HZ ? 0.089 : 0.055
+    this.stroke = stroke
+    this.impact = impactTick
+    this.#transition = nowTick
+  }
+
+  reset() {
+    this.#receiving = false
+    this.impact = this.#transition = -Infinity
+    this.sample(0)
+  }
+
+  sample(tick: number) {
+    const [lead, peak, finish, end, wind, unwind, sink, lift] = strokes[this.stroke]
+    const elapsed = (tick - this.impact) / HZ
+    const t = this.#receiving ? Math.min(-0.022, elapsed) : elapsed
+    this.stage =
+      t < -lead || t >= end
+        ? 'ready'
+        : t < -peak
+          ? 'anticipation'
+          : t < -0.018
+            ? 'backswing'
+            : t <= 0.018
+              ? 'contact'
+              : t < finish
+                ? 'follow-through'
+                : 'recovery'
+    const preload = ease((t + lead) / (lead - peak))
+    const accelerate = ease((t + peak) / (peak + finish))
+    const settle = 1 - ease((t - finish) / (end - finish))
+    const load = preload * (1 - accelerate)
+    const release = accelerate * settle
+    const toss = this.stroke === 'serve' ? ease((t + lead) / 0.31) * (1 - ease((t + 0.33) / 0.29)) : 0
+    const blend = ease((tick - this.#transition) / (this.#blendDuration * HZ))
+    const from = this.#previous
+    this.yaw = from[0] * (1 - blend) + (wind * load + unwind * release) * blend
+    this.shift = from[1] * (1 - blend) + (wind * load * 0.11 + unwind * release * 0.14) * blend
+    this.compression = from[2] * (1 - blend) + sink * (load + 0.17 * release) * blend
+    this.elevation = from[3] * (1 - blend) + lift * (load + 0.4 * release) * blend
+    this.toss = from[4] * (1 - blend) + toss * blend
+  }
+}

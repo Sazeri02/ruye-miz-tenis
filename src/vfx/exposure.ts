@@ -1,3 +1,4 @@
+import { createCameraMotion } from './camera';
 import { TABLE, type BallState } from '../contracts';
 import { type PerspectiveCamera, MathUtils, Mesh, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3 } from 'three';
 
@@ -12,6 +13,7 @@ const maxTravel = 0.026;
 // eye ray. Its clipped length is the fraction of time this ray saw the ball.
 // The opaque, separately lit ball remains sharp and owns its silhouette.
 export function createExposure() {
+  const motion = createCameraMotion();
   const displacement = new Vector3();
   const centre = new Vector3();
   const direction = new Vector3();
@@ -114,10 +116,11 @@ export function createExposure() {
   mesh.geometry.computeBoundingSphere();
   mesh.geometry.boundingSphere!.radius = 0.042;
 
-  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0) {
+  function update(ball: Motion | undefined, playbackRate = 1, camera?: PerspectiveCamera, height = 0, time = 0) {
     mesh.visible = false;
-    if (!ball || !(playbackRate > 0)) return;
-    const { position: p, velocity: v } = ball;
+    if (!ball || !(playbackRate > 0)) return motion.reset();
+    const p = ball.position;
+    const v = camera ? motion.sample(ball, camera, time) : ball.velocity;
     mesh.position.set(p.x, p.y, p.z);
     displacement.set(v.x, v.y, v.z).multiplyScalar(shutterSeconds * Math.min(1, playbackRate));
     const distance = displacement.length();
@@ -148,5 +151,5 @@ export function createExposure() {
     mesh.visible = true;
   }
 
-  return { mesh, update, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
+  return { mesh, update, reset: motion.reset, dispose() { mesh.geometry.dispose(); mesh.material.dispose(); } };
 }

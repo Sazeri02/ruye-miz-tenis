@@ -1,0 +1,84 @@
+import type { Venue } from './venue'
+import { nameplate } from './marks'
+import type { Parts } from './batches'
+
+export const COURT = Object.freeze({ width: 8.4, length: 15.4, board: 0.76 })
+
+// From each boundary the local +Z axis points toward the net.
+export function boundaries(p: Parts, build: (width: number, side: number) => void) {
+  for (let side = 0; side < 4; side++) {
+    const yaw = (Math.PI * side) / 2
+    const offset = (side % 2 ? COURT.width : COURT.length) / 2
+    p.at(-Math.sin(yaw) * offset, -Math.cos(yaw) * offset, yaw)
+    build(side % 2 ? COURT.length : COURT.width, side)
+  }
+  p.at(0, 0)
+}
+
+// Split-arrow monogram in solid, gently emissive strips. No texture requests
+// or changes to the boards during play.
+function emblem(p: Parts, x: number, z: number, accent: number) {
+  for (let i = -1; i <= 1; i++) {
+    const a = x + i * 0.17
+    p.span('diode', i === 1 ? accent : 0x7390ab, [a - 0.08, 0.27, z], [a + 0.08, 0.51, z], 0.076, 0.006)
+  }
+}
+
+export function makeCourt(p: Parts, venue: Venue) {
+  const graphite = venue.name === 'graphite'
+  const accent = graphite ? venue.accent : 0x2b8aad
+  const { width, length, board } = COURT
+  p.box('vinyl', 0x131d2b, [0, -0.112, 0], [32, 0.2, 38])
+  p.box('floor', venue.floor, [0, -0.006, 0], [width + 0.15, 0.012, length + 0.15], undefined, 'floor')
+  boundaries(p, (span, side) => {
+    // The lit perimeter is set behind the boards. Keep the light source
+    // static throughout play and out of the ball's foreground silhouette.
+    p.box('lacquer', graphite ? 0x211d20 : 0x162b48, [0, 0.772, -0.126], [span, 0.073, 0.086])
+    p.box(
+      'display',
+      venue.ribbon,
+      [0, 0.781, -0.081],
+      [span, graphite ? 0.015 : 0.037, 0.012],
+      undefined,
+      'led-ribbon',
+    )
+    if (!graphite) p.box('diode', 0x245996, [0, 0.767, -0.074], [span, 0.011, 0.007])
+    const count = side % 2 ? 8 : 4
+    const pitch = span / count
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.5 - count / 2) * pitch
+      p.box(
+        'lacquer',
+        graphite ? 0x161619 : 0x101928,
+        [x, board / 2, -0.058],
+        [pitch - 0.008, board, 0.11],
+        undefined,
+        'surrounds',
+      )
+      p.box('lacquer', graphite ? 0x16171b : 0x101823, [x, 0.397, -0.003], [pitch - 0.035, 0.67, 0.009])
+      p.box('alloy', 0x384252, [x, 0.737, 0], [pitch - 0.012, 0.012, 0.016])
+      p.box('alloy', 0x243143, [x, 0.078, 0.004], [pitch - 0.035, 0.023, 0.008])
+      if (side === 1 && Math.abs(x) < pitch) {
+        // The umpire plinth hides the inner half of these two bays.
+        // Move the monogram away from the plinth and omit obscured type.
+        emblem(p, x + Math.sign(x) * 0.22, 0.009, accent)
+      } else if (i % 2 === 0) {
+        emblem(p, x - 0.53, 0.009, accent)
+        nameplate(p, 'RUYE', x + 0.26, 0.386, 0.009, 0.225)
+      } else {
+        nameplate(p, 'MIZ', x, 0.387, 0.009, 0.238)
+        for (const s of [-1, 1])
+          p.box(
+            'diode',
+            graphite ? 0xbb624a : 0x3f8997,
+            [x + s * 0.624, 0.395, 0.009],
+            [0.334, 0.024, 0.007],
+          )
+      }
+      for (const s of [-1, 1]) {
+        p.span('alloy', 0x253445, [x + s * 0.68, 0.58, -0.09], [x + s * 0.68, 0.01, -0.395], 0.035)
+        p.box('vinyl', 0x151621, [x + s * 0.68, 0.006, -0.225], [0.072, 0.035, 0.41])
+      }
+    }
+  })
+}

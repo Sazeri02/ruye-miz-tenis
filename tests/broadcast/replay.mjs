@@ -1,0 +1,59 @@
+// After npm run release in a checkout with architecture and the native engine.
+// CHROME selects Chromium. CAPTURE optionally names an output path prefix.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+
+const server = await createServer({ server: { host: '127.0.0.1' } })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader'],
+  })
+  const page = await browser.newPage({ viewport: { width: 720, height: 405 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  // Present one real root frame before swapping to a manually sampled clip.
+  await page.addInitScript(() => {
+    const pending = new Map()
+    let id = 0
+    window.requestAnimationFrame = callback => { pending.set(++id, callback); return id }
+    window.cancelAnimationFrame = key => pending.delete(key)
+    window.drawOnce = () => {
+      const callbacks = Array.from(pending.values())
+      pending.clear()
+      for (const callback of callbacks) callback(performance.now())
+    }
+  })
+  await page.goto(server.resolvedUrls.local[0])
+  await page.waitForSelector('canvas', { state: 'attached' })
+  const tick = await page.evaluate(async () => {
+    window.drawOnce()
+    const tick = document.querySelector('canvas[data-tick]')?.dataset.tick
+    const { mount } = await import('/tests/broadcast/fixture.js')
+    window.scrub = await mount(document.querySelector('#app'))
+    return Number(tick)
+  })
+  assert(Number.isFinite(tick), 'Root failed to present an engine tick')
+  let contact
+  for (const shot of ['approach', 'contact', 'follow', 'contact']) {
+    const result = await page.evaluate(shot => window.scrub(shot), shot)
+    console.log(result)
+    assert.equal(result.shot, shot)
+    assert(result.triangles > 0)
+    if (shot === 'contact') {
+      assert.equal(result.tick, result.impact)
+      const [x, y, z] = result.ndc
+      assert(Math.max(Math.abs(x), Math.abs(y)) < 0.2 && Math.abs(z) < 1)
+      if (contact) assert.deepEqual(result.ndc, contact, 'Camera moved on rewind')
+      contact = result.ndc
+    }
+    if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + shot + '.png' })
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server.close()
+}
