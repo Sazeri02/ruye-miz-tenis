@@ -33,6 +33,7 @@ export class QualityController {
   private bad = 0;
   private good = 0;
   private severe = 0;
+  private contactOnly = false;
 
   constructor(initial: QualityTier, fps: number) {
     if (!Number.isFinite(fps) || fps <= 0) throw new RangeError('Invalid display target');
@@ -40,6 +41,7 @@ export class QualityController {
     this.period = 1000 / fps;
   }
 
+  get preferContacts() { return this.contactOnly; }
   get tier() { return levels[this.level]!; }
 
   interrupt() {
@@ -57,6 +59,9 @@ export class QualityController {
       this.interrupt();
       return this.tier;
     }
+    // Only reduce the depth pass if a second run of severe misses persists
+    // after the economy pixel ceiling has already been applied.
+    if (this.level === 0 && this.severe === 8) this.contactOnly = true;
     // Limit the weight of isolated GC or navigation stalls in the decision.
     this.elapsed += Math.min(intervalMs, 100);
     this.count++;
@@ -69,6 +74,7 @@ export class QualityController {
     const direction = this.bad >= 2 ? -1 : this.good >= 8 ? 1 : 0;
     if (!direction || !levels[this.level + direction]) return;
     this.level += direction;
+    this.contactOnly = false;
     this.interrupt();
     return this.tier;
   }

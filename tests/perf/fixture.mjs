@@ -147,7 +147,7 @@ export async function verifyPresenter(createRenderer) {
     monitor.bindPresentation(presenter, 'balanced');
     const readings = [];
     function sample(label) {
-      monitor.frame();
+      monitor.frame({ tick: readings.length, phase: 'ready' }, 1 / 60, 0);
       presenter.present();
       const { calls, triangles } = presenter.stats();
       readings.push({ label, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight,
@@ -184,7 +184,7 @@ export async function alternateDraws() {
   try {
     for (let i = 0; i <= 20; i++) {
       await new Promise(requestAnimationFrame);
-      monitor.frame();
+      monitor.frame({ tick: i, phase: 'ready' }, 1 / 60, 0);
       if (i % 2 === 0 && i < 20) renderer.render(scene, camera);
     }
     const { intervalMs, submittedIntervalMs, calls } = monitor.report();

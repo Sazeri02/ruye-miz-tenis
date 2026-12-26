@@ -557,3 +557,46 @@ input workloads prevent attributing all the wall-time change to this patch.
 Inspected court silhouettes, ball, shadows and UI on both profiles. The
 lower resolution softens spectator detail. Type checking and 37 performance
 tests passed. Next inspect the existing contact-shadow fallback under load.
+
+## Cycle 31 | Active shadow work after severe overload
+
+With 768×432 pixels and an active 1024² key map, the 960×540 court still
+spent 27 calls per submission drawing depth. If eight more submissions
+exceed three frame periods after reaching economy, request the existing
+rig's contact fallback. This keeps the stage environment and primary light,
+plus projected table, ball, shoe and body shadows. It loses the detailed
+projected silhouettes. Honor fixed render profiles and previously disabled
+maps. Resume normal shadows after controller recovery. No WASM, camera or
+input buffer edits.
+
+On main 0b0176b plus local #1 a7753ba and #18 32eb579, the diagnostic
+PERF_WARMUP=22 node tests/perf/passes.mjs recorded 60 calls and 112,688
+triangles per submission versus 87 and 179,026 with the key map. Inspected
+the real court at both settings. Contact shadows remained visible while the
+sharper athlete projections disappeared. Type checking and 39 performance
+tests passed. A separate launch run overlapped a dev server reload and is
+excluded from timing comparisons.
+
+Sequential 960×540 CSS, 768×432 buffer, 30 warm-up and 30 measured updates
+per page on the same SwiftShader candidate. Set PERF_WIDTH=960 PERF_HEIGHT=540
+PERF_TARGET=desktop PERF_SAMPLES=30 PERF_SERVE=1 REQUIRE_RALLY=1 for
+tests/perf/browser.mjs, with PERF_RENDER=medium only for the mapped runs.
+
+| Order | Shadow mode | Median submission ms | P95 ms | Minimum missing ticks | Space to observed submission |
+| --- | --- | ---: | ---: | ---: | --- |
+| 1 | mapped | 625.9 | 1098.4 | 4323 | missed, browser queued 607.9 ms |
+| 2 | contacts | 500.8 | 599.2 | 3203 | 18.5 ms |
+| 3 | contacts | 475.4 | 535.6 | 2991 | 24.3 ms |
+| 4 | mapped | 837.4 | 1125.2 | 5315 | 20.9 ms |
+
+All four missed frame targets. These are valid live-window observations,
+not four passing test runs. After the court was unloaded, the three runs
+that reached the standalone renderer fixture failed because that fixture
+called the frame hook without any state. Updated both synthetic frame
+calls with tick, phase, elapsed seconds and interpolation. Next guard the
+shadow transition against changes during a rally.
+
+The corrected 960×540 fallback run passed the full browser script including
+the real serve, replay contact coverage, presentation, lifecycle and resize
+checks. One Space release reached the engine in 3.7 ms and its submission
+in 38.5 ms. Performance limits remain unmet.

@@ -1,3 +1,4 @@
+import { contactFallback } from './overload';
 import { pausedShadows } from './pause';
 import { capturePasses } from './passes';
 import { meshResources } from './resource';
@@ -162,6 +163,7 @@ export class FrameProfiler {
     }
   }
 
+  get preferContacts() { return this.quality.preferContacts; }
   get recommendedTier(): QualityTier { return this.quality.tier; }
 
   interrupt() {
@@ -182,7 +184,7 @@ export class FrameProfiler {
     const meets = (series: Distribution | null, limit: number) =>
       series === null ? null : series.p95 <= limit;
     return {
-      target: this.target, recommendedTier: this.recommendedTier, budget, intervalMs,
+      target: this.target, preferContacts: this.preferContacts, recommendedTier: this.recommendedTier, budget, intervalMs,
       localServe: this.localServe(),
       callbacksPerSecond: intervalMs ? 1000 / intervalMs.mean : null,
       submittedIntervalMs,
@@ -275,6 +277,11 @@ export function createModule(ctx: StudioContext, options: {
 } = {}): PerformanceModule {
   const profiler = new FrameProfiler(options.target, options.capacity);
   const shadows = pausedShadows(ctx);
+  const contacts = contactFallback(ctx);
+  function releasePresentation() {
+    shadows.clear();
+    contacts.restore();
+  }
   const active: ActiveCapture = {
     profiler, renderer: ctx.renderer, scene: ctx.scene, manual: options.manual ?? false,
     invalidateShadows: shadows.clear,
@@ -286,7 +293,7 @@ export function createModule(ctx: StudioContext, options: {
   let applyTier: ReturnType<typeof presentationAdapter> | undefined;
   let batchStart = NaN;
   function interrupt() {
-    shadows.clear();
+    releasePresentation();
     batchStart = NaN;
     active.window = undefined;
     active.passes?.();
@@ -302,7 +309,7 @@ export function createModule(ctx: StudioContext, options: {
     report: () => profiler.report(),
     bindPresentation(port, ceiling = profiler.target === 'mobile' ? 'balanced' : 'high') {
       if (disposed) return;
-      shadows.clear();
+      releasePresentation();
       applyTier = port ? presentationAdapter(port, ceiling) : undefined;
     },
     event(event) {
@@ -314,7 +321,7 @@ export function createModule(ctx: StudioContext, options: {
         batchStart = performance.now();
       }
     },
-    resize: shadows.clear,
+    resize: releasePresentation,
     frame(state, dt) {
       if (disposed || options.manual || doc.hidden) return;
       const now = performance.now();
@@ -331,6 +338,7 @@ export function createModule(ctx: StudioContext, options: {
       active.window?.sample(now, completed, completed !== undefined);
       lastRender = info.render.frame;
       if (applyTier) {
+        contacts.frame(profiler.preferContacts);
         shadows.frame(state.tick, dt);
         applyTier(profiler.recommendedTier);
       }

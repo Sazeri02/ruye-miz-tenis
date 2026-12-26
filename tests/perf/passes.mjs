@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 
 const width = Number(process.env.PERF_WIDTH ?? 960);
 const height = Number(process.env.PERF_HEIGHT ?? 540);
+const warmup = Number(process.env.PERF_WARMUP ?? 8);
+assert.ok(Number.isInteger(warmup) && warmup >= 0 && warmup <= 120);
 const tier = process.env.PERF_RENDER;
 if (tier) assert.ok(['low', 'medium', 'high'].includes(tier));
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
@@ -21,13 +23,13 @@ try {
   await page.goto(server.resolvedUrls.local[0] + (tier ? '?render=' + tier : ''));
   const court = page.locator('#app canvas[data-presented]');
   await court.waitFor({ timeout: 60000 });
-  const evidence = await court.evaluate(async canvas => {
+  const evidence = await court.evaluate(async (canvas, warmup) => {
     const { beginPassCapture } = await import('/src/perf/index.ts');
     const gl = canvas.getContext('webgl2');
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const device = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
     const next = () => new Promise(requestAnimationFrame);
-    for (let i = 0; i < 8; ++i) await next();
+    for (let i = 0; i < warmup; ++i) await next();
     let marker = canvas.dataset.presented;
     let frames = 0;
     const stop = beginPassCapture(canvas);
@@ -41,7 +43,7 @@ try {
       }
       return { device, buffer: [canvas.width, canvas.height], frames, rows: stop() };
     } finally { stop(); }
-  });
+  }, warmup);
   assert.equal(evidence.frames, 5);
   assert.ok(evidence.rows?.some(row => row.pass === 'scene' && row.calls > 0));
   assert.deepEqual(errors, []);
