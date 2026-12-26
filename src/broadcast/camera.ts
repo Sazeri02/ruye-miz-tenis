@@ -292,9 +292,9 @@ export class BroadcastRig {
           // The portrait follow has to fit the landing as well as the
           // two ends. Look down the return and leave space on its side.
           const behind = -Math.sign(finish.z) || Math.sign(cue.impact.z) || side
-          eye.x = MathUtils.lerp(eye.x, 0.65 * side, portrait)
-          eye.y = MathUtils.lerp(eye.y, 3.85, portrait)
-          eye.z = MathUtils.lerp(eye.z, 6.95 * behind, portrait)
+          const angle = MathUtils.lerp(Math.atan2(eye.z, side * eye.x), Math.atan2(6.95 * behind, 0.65), portrait)
+          const radius = MathUtils.lerp(Math.hypot(eye.x, eye.z), Math.hypot(6.95, 0.65), portrait)
+          eye.set(side * radius * Math.cos(angle), MathUtils.lerp(eye.y, 3.85, portrait), radius * Math.sin(angle))
           aim.x = MathUtils.clamp(finish.x * 0.3, -1.25, 1.25) * portrait
         }
         fov = 27

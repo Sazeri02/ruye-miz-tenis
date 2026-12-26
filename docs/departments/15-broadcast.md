@@ -429,3 +429,7 @@ The moving ball carried the same 140 mm envelope as the striking hand. Interpola
 ## Phone review 6 · Tablet contact
 
 WIDTH=630 PORTRAIT=1 failed the departure check on the ordinary return. At 630×844, only part of the portrait angle remained and the lens jumped 1.94° between the impact and departure samples. Apply the overhead geometry through a wider range of aspects, independently of the approach and follow. Chromium showed the white ball clear on red rubber at tick 299, then separated from the blade at departure. The difference fell to 0.63°. All 100 tests passed. The following shot used 90.08° and showed trusses along the top. Improve interpolation between the follow mounts next.
+
+## Phone review 7 · Tablet follow
+
+A linear interpolation between opposite ends shortened the lens throw and produced 90.08° at 630×844. Interpolating radius and angle instead gives 67.3° in the same routine review. Chromium showed both athletes, table and landing with less rigging along the top. The far vertical remained above the floor ball and clear of the score. The new regression sweep covers both ends and 55 widths, with throw above 5.75 m. 101 tests passed. Next check these replays against the latest native trajectory updates.

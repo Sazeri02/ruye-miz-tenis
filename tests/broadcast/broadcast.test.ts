@@ -1114,3 +1114,19 @@ it('uses a steep portrait insert with a readable ball and room for the lower edg
     expect(bottom.y).toBeGreaterThan(-0.62)
   }
 })
+
+it('keeps a full throw through the tablet follow transition at both ends', () => {
+  for (const side of [-1, 1] as const) for (const z of [-3.9, 3.9]) {
+    const rig = new BroadcastRig(side)
+    const finish = { x: 0.95, y: 0.03, z }
+    for (let width = 390; width <= 930; width += 10) {
+      const camera = rig.frame({ shot: 'follow', impact: event.position, relativeTime: 0.91,
+        athletes: state(0).players, finish, ball: finish,
+        score: { top: 0.04, bottom: 0.14, right: 0.57 } }, width / 844)
+      expect(Math.hypot(camera.position.x, camera.position.z)).toBeGreaterThan(5.75)
+      const p = new Vector3().copy(finish).project(camera)
+      expect(Math.abs(p.x)).toBeLessThan(0.9)
+      expect(p.y).toBeLessThan(0.69)
+    }
+  }
+})
