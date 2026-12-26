@@ -107,6 +107,9 @@ export class Motion {
   }
 
   confirm(stroke: Stroke, tick: number) {
+    // A service hit on the predicted tick already has the correct clock.
+    // A new cue would hold the previous sample and restart the shoulders.
+    if (stroke === 'serve' && this.stroke === stroke && this.impact === tick) return
     if (
       this.stroke === stroke &&
       Number.isFinite(this.#commandImpact) &&

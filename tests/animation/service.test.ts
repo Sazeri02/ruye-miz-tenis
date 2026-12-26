@@ -28,3 +28,20 @@ it.each([0, 1] as const)(
     expect(palm.distanceTo(state.ball.position)).toBeGreaterThan(0.2)
   },
 )
+
+it.each([1, 4, 8])('keeps turning through an on-time serve at %i ticks per frame', (stride) => {
+  const { animation, state, frame } = fixture()
+  const { motion } = animation.rigs[0]
+  state.tick = 1
+  const hit = { side: 0, position: state.ball.position, speed: 3 } as const
+  animation.event!({ ...hit, tick: 1, kind: 'serve' }, state)
+  for (let i = 8; i < 96; i += stride) frame(i)
+  const before = motion.yaw
+  const pelvis = motion.pelvis
+  state.tick = 96
+  animation.event!({ ...hit, tick: 96, kind: 'paddle' }, state)
+  frame(96)
+  expect(motion.stage).toBe('contact')
+  expect(before - motion.yaw).toBeGreaterThan(0.019 * stride)
+  expect(pelvis - motion.pelvis).toBeGreaterThan(0.005 * stride)
+})
