@@ -26,7 +26,7 @@ light.shadow.normalBias = 0.002
 const fill = new DirectionalLight(0xe9efff, 1.05)
 fill.position.set(3, 7, -3)
 scene.add(light, fill, new HemisphereLight(0xdde7ff, 0xaebdd4, 1.18))
-if (location.hash === '#gallery') canvas.style.width = '640px'
+if (location.hash.startsWith('#gallery')) canvas.style.width = '640px'
 const arena = createModule({ scene, camera, canvas, renderer, root: document.body })
 switch (location.hash) {
   case '#ink':
@@ -44,6 +44,17 @@ switch (location.hash) {
   case '#broadcast':
     broadside(camera)
     break
+  case '#galleryClap':
+    arena.event?.(
+      { kind: 'point', tick: 120 } as import('../../src/contracts').StudioEvent,
+      {} as import('../../src/contracts').Snapshot,
+    )
+    arena.frame?.(
+      { score: [6, 3], tick: 324, phase: 'point' } as import('../../src/contracts').Snapshot,
+      1 / 60,
+      0,
+    )
+  // fall through
   case '#gallery':
     canvas.style.width = ''
     camera.position.set(3.5, 1.95, -0.87)

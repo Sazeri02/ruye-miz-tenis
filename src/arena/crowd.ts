@@ -297,7 +297,8 @@ const clothes = [
 // Seeded independently of match logic. Stable even when events rewind or
 // the host resizes. No per-frame or gameplay random draws.
 export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
-  const arms: Arm[] = []
+  const arms: Arm[] = [],
+    gallery: Arm[] = []
   const locks = new Map<number, number>()
   const scalps: number[] = []
   let seed = 911
@@ -348,13 +349,13 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       const sweep = 0.196 * part
       // At broadcast size rear faces occupy only a few pixels. Use a
       // continuous shoulder profile, bent lower-body mesh and overlapping
-      // closed head volumes there. Preserve the deterministic seating map.
+      // head and neck volumes there. Preserve the deterministic seating map.
       if (!detailed) {
         const centre: Point = [x, y + 0.456 + height / 2, z - 0.02 + lean * 0.228]
         const size: Point = [width + 0.094, height + 0.086, 0.31]
         const rotation: Point = [lean, yaw * 0.34, 0]
         p.solid('jacket', 'wardrobe', tee, centre, size, rotation)
-        p.solid(
+        const actor = p.solid(
           'gallery',
           'complexion',
           face,
@@ -373,7 +374,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
         )
         for (const s of [-1, 1]) {
           const angle = Math.cos(2 * x + side + row)
-          p.span(
+          const forearm = p.span(
             'fabric',
             face,
             new Vector3(...cuff(s))
@@ -390,6 +391,7 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
             0.102,
             'forearm',
           )
+          if (together) gallery.push({ actor, forearm, sign: s, side })
         }
         p.solid('lap', 'fabric', pants, [x, y, z], [1, 1, 1])
         return
@@ -482,5 +484,5 @@ export function makeCrowd(p: Parts, compact: boolean, venue: Venue) {
       }
     })
   })
-  return { locks, arms, scalps }
+  return { locks, arms, scalps, gallery }
 }

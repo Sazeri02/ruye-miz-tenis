@@ -1,21 +1,22 @@
 import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4, Vector3 } from 'three'
 import { HZ, type Snapshot, type StudioEvent } from '../contracts'
 
-export type Arm = { forearm: number; palm: number; actor: number; side: number; sign: number }
+export type Arm = { forearm: number; palm?: number; actor: number; side: number; sign: number }
 
 // Precompute an elbow pivot and outward hinge direction per arm. Rotating the
 // hand and sleeve as one rigid unit keeps wrist and elbow lengths unchanged.
-export function bindApplause(root: Group, actors: Arm[]) {
+export function bindApplause(root: Group, actors: Arm[], compact = false) {
   if (!actors.length) return
-  const sleeves = root.getObjectByName('fabric-limb') as InstancedMesh
+  const sleeves = root.getObjectByName(compact ? 'fabric-forearm' : 'fabric-limb') as InstancedMesh
   const hands = root.getObjectByName('fabric-oval') as InstancedMesh
   sleeves.instanceMatrix.setUsage(DynamicDrawUsage)
   const hinges = actors.map(({ forearm, palm, actor, side, sign }) => {
     const arm = new Matrix4(),
       hand = new Matrix4()
     sleeves.getMatrixAt(forearm, arm)
-    hands.getMatrixAt(palm, hand)
-    const tip = new Vector3().setFromMatrixPosition(hand)
+    if (palm !== undefined) hands.getMatrixAt(palm, hand)
+    // In the gallery the hand is part of the sleeve geometry.
+    const tip = new Vector3(0, 0.5, 0).applyMatrix4(arm)
     const elbow = new Vector3().setFromMatrixPosition(arm).multiplyScalar(2).sub(tip)
     const outward = new Vector3(sign, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), (side * Math.PI) / 2)
     const axis = tip.sub(elbow).cross(outward).normalize()
@@ -50,7 +51,7 @@ export function bindApplause(root: Group, actors: Arm[]) {
       const cycle = (t - delay) * rate
       if (!animate || cycle <= 0 || cycle >= count) {
         sleeves.setMatrixAt(forearm, arm)
-        hands.setMatrixAt(palm, hand)
+        if (palm !== undefined) hands.setMatrixAt(palm, hand)
         continue
       }
       const angle = 0.194 * (1 - Math.cos(2 * Math.PI * cycle))
@@ -58,10 +59,10 @@ export function bindApplause(root: Group, actors: Arm[]) {
       offset.copy(elbow).applyMatrix4(rotation).negate().add(elbow)
       rotation.setPosition(offset)
       sleeves.setMatrixAt(forearm, pose.multiplyMatrices(rotation, arm))
-      hands.setMatrixAt(palm, pose.multiplyMatrices(rotation, hand))
+      if (palm !== undefined) hands.setMatrixAt(palm, pose.multiplyMatrices(rotation, hand))
     }
     sleeves.instanceMatrix.needsUpdate = true
-    hands.instanceMatrix.needsUpdate = true
+    if (!compact) hands.instanceMatrix.needsUpdate = true
   }
   return { frame, event }
 }

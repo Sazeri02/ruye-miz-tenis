@@ -692,6 +692,40 @@ describe('tournament venue', () => {
     expect(hair.array.slice(-16)).toEqual(rest.slice(-16))
   })
 
+  it('rotates joined gallery hands at fixed elbows and cancels them on rewind', () => {
+    const { arena, batch } = mount(640)
+    const arms = batch('fabric-forearm')
+    const state = { score: [0, 1], tick: 324, phase: 'point' } as Snapshot
+    const frame = (tick: number) => arena.frame!({ ...state, tick }, 1 / 60, 0)
+    const rest = arms.instanceMatrix.array.slice()
+    arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+    frame(324)
+    const pose = arms.instanceMatrix.array.slice(),
+      version = arms.instanceMatrix.version
+    frame(325)
+    expect(arms.instanceMatrix.version).toBe(version)
+    const m = new Matrix4(),
+      a = new Vector3(),
+      b = new Vector3()
+    let drift = 0,
+      moving = 0
+    for (let i = 0; i < arms.count; i++) {
+      arms.getMatrixAt(i, m)
+      a.set(0, -0.5, 0).applyMatrix4(m)
+      b.set(0, -0.5, 0).applyMatrix4(m.fromArray(rest, i * 16))
+      drift = Math.max(drift, a.distanceTo(b))
+      if (Math.abs(rest[i * 16 + 13]! - pose[i * 16 + 13]!) > 0.0001) moving++
+    }
+    expect(drift).toBeLessThan(0.00001)
+    expect(moving).toBeGreaterThan(250)
+    frame(110)
+    expect(arms.instanceMatrix.array.every((n, i) => n === rest[i])).toBe(true)
+    arena.event!({ kind: 'point', tick: 120 } as StudioEvent, state)
+    frame(324)
+    expect(arms.instanceMatrix.array.every((n, i) => n === pose[i])).toBe(true)
+    arena.dispose!()
+  })
+
   it('rotates applause at fixed elbows and returns to rest on the next rally', () => {
     const { arena, batch } = mount()
     const mesh = batch('fabric-limb')
