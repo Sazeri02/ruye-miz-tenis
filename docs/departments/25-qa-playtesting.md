@@ -293,3 +293,13 @@ d25878e01c 491050ed23 0035ae8168 5d4a3b8f48 8e5ff51d2f 71b050d5ab abd97ab87e 017
 ```
 
 With this new probe the candidate passed in Chromium at tick 703, seed 0, blade Y 0.47909 m and less than 0.001 mm displacement. The cycle 1 overlay still failed at 575 with a 129.76 mm gap. Next, validate this on merged main and complete the scoring workflow.
+
+## Complete match and scoreboard validation
+
+Based on main `a079f7da8239a6372edbc35d48cd09ad9341546b`. The 574 tracked file contents matched the pre-merge 25-revision integration. The gameplay tests below need all five engine features in the release. Run from the repository root with the project Node version after `npm run release`.
+
+### 1 · Verify match scoring independently of the interface
+
+The point and grip probes ended before a complete match. Added `node tests/qa/series.mjs` to reconstruct game and match winners, two-point service turns, deuce service, first server rotation and the final event order from point decisions. It compares the scoreboard on every tick and keeps sending nonzero commands for one second after the result to catch terminal drift.
+
+The release passed eight fixed-cadence trials over 278,096 ticks, 341 points, 24 games and 16 game breaks. The far player won all eight. No deuce occurred. The next check needs meaningful variation through the actual control mapping and both sides winning.
