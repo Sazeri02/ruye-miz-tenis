@@ -6,26 +6,42 @@ import init from '../../../dist/wasm/studio.mjs'
 
 const rows = (await text(process.stdin)).split(/\r?\n/).filter(s => s.startsWith('reply '))
 const commands = new Set([0, 395, 370, 380, 390, 400, 410, 420, 430, 440, 450])
-assert.equal(rows.length, 64 * commands.size)
+assert.equal(rows.length, 2 * 64 * commands.size)
 const server = await loadModules()
 try {
   const { decode } = await server.ssrLoadModule('/src/app/engine.ts')
+  const { PlayerInput } = await server.ssrLoadModule('/src/controls/input.ts')
+  const { keyboardLayout } = await server.ssrLoadModule('/src/controls/devices.ts')
+  const { commandFor } = await server.ssrLoadModule('/src/controls/commands.ts')
   const wasm = await init()
   const seen = new Set()
   let ticks = 0, received = 0, replied = 0, landed = 0
   for (const row of rows) {
-    const [seed, swing, hit, own, other, receive, bounce, third, landing, end, winner] =
+    const [short, seed, swing, hit, own, other, receive, bounce, third, landing, end, winner] =
       row.slice(6).split(' ').map(Number)
-    const key = seed + '/' + swing
+    const key = short + '/' + seed + '/' + swing
+    assert(short === 0 || short === 1, key)
     assert(seed % 2 === 0 && seed >= 0 && seed < 128 && commands.has(swing) && !seen.has(key), key)
     seen.add(key)
     assert(Number.isInteger(end) && end > 0 && end <= 8 * wasm._tt_hz(), key)
     const start = decode(wasm.HEAPF64, wasm._tt_reset(seed))
     assert.equal(start.state.server, 0)
     const events = []
+    let serve = { aimZ: 0, power: .55 }
+    if (short) {
+      const input = new PlayerInput()
+      const press = (code, down) => input.button('keyboard', code, keyboardLayout[code], down, 0)
+      press('ArrowDown', true)
+      press('Space', true)
+      press('Space', false)
+      serve = commandFor(input.sample(0), start.state)
+      assert(serve.serve && !serve.swing && !serve.spin && !serve.aimX &&
+        !serve.moveX && !serve.moveZ, key)
+    }
     let frame = start
     for (let tick = 1; tick <= end; ++tick) {
-      const ptr = wasm._tt_step(0, 0, 0, 0, .55, 0, +(tick === swing), +(tick === 1))
+      const ptr = tick === 1 ? wasm._tt_step(0, 0, 0, serve.aimZ, serve.power, 0, 0, 1)
+        : wasm._tt_step(0, 0, 0, 0, .55, 0, +(tick === swing), 0)
       frame = decode(wasm.HEAPF64, ptr)
       assert.equal(frame.state.tick, tick, key)
       events.push(...frame.events)
