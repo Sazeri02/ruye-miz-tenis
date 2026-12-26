@@ -95,6 +95,34 @@ Trial trace(const Scenario& c, bool enable) {
             radius-norm(centre-closest),state.ball,events};
 }
 
+// Swap court ends with a proper half-turn, including the spin vector.
+// Left multiply the blade orientation by the world Y half-turn.
+Vec3 turn(Vec3 v) { return {-v.x,v.y,-v.z}; }
+PlayerState turn(PlayerState p) {
+    const auto q=p.rotation;
+    return {turn(p.position),turn(p.paddle),{q.z,q.w,-q.x,-q.y}};
+}
+Scenario turn(const Scenario& c) {
+    const auto& b=c.ball;
+    return {c.seed,c.tick,{turn(b.position),turn(b.velocity),turn(b.spin)},
+            {turn(c.from[1]),turn(c.from[0])},{turn(c.to[1]),turn(c.to[0])}};
+}
+
+bool symmetric(const Trial& a,const Trial& b) {
+    if (!b.complete || a.events!=b.events || !(b.excess<=1e-9) ||
+        !(b.penetration<=1e-8)) return false;
+    for (int i=0;i<a.events;++i) {
+        const auto& x=a.packet.items[i];
+        const auto& y=b.packet.items[i];
+        if (x.kind!=y.kind || x.side==y.side || x.tick!=y.tick ||
+            !(norm(turn(x.position)-y.position)<=1e-8 && std::abs(x.speed-y.speed)<=1e-7))
+            return false;
+    }
+    return norm(turn(a.final.position)-b.final.position)<=1e-8 &&
+           norm(turn(a.final.velocity)-b.final.velocity)<=1e-7 &&
+           norm(turn(a.final.spin)-b.final.spin)<=1e-6;
+}
+
 // Check the engine's accepted events and integrated residual state against
 // the supported replay. An early exit after the last impact fails this check.
 bool agrees(const Scenario& c, const Trial& expected) {
@@ -166,7 +194,14 @@ int main(int argc,char** argv) {
                 pose.to[actor].paddle.y+=k*.0001+j*.02*Dt;
             }
             const auto test=trace(pose,true);
-            matched+=agrees(pose,test);
+            const auto opposite=turn(pose);
+            const auto reversed=trace(opposite,true);
+            if (!symmetric(test,reversed)) {
+                std::fprintf(stderr,"Asymmetric pressure response at seed %u offset (%d,%d)\n",
+                             pose.seed,k,j);
+                return 7;
+            }
+            matched+=agrees(pose,test) && agrees(opposite,reversed);
             ++total;
             peak=std::max(peak,test.events);
             if (!test.complete || test.events>13 || !(test.excess<=1e-9) ||
@@ -175,7 +210,7 @@ int main(int argc,char** argv) {
         if (!play(scenario.seed)) return 5;
     }
     std::printf("pressure: %d unassisted stalls, %d/8 engine ticks matched, "
-                "%d/%d engine perturbations matched, %d support violations, peak %d events\n",
+                "%d/%d engine pairs matched, %d support violations, peak %d events\n",
                 baseline,live,matched,total,failed,peak);
     if (matched!=total || live!=8) {
         std::fprintf(stderr,"Engine and support replay differ. Use --require-live to enforce parity.\n");

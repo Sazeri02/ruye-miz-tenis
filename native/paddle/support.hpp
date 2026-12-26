@@ -10,6 +10,7 @@ namespace tt::paddle {
 // never a speculative sweep. The centre is the supported sphere centre.
 class Support {
     Vec3 centre_{}, normal_{};
+    Vec3 pinnedCentre_{};
     int pinned_ = -1, previous_ = -1;
     double previousGap_ = 0;
     double envelope_=0;
@@ -111,8 +112,16 @@ public:
         return true;
     }
     bool sustained(int player, const Contact& hit) const {
-        return hit.time==0 && player>=0 && pinned_==player && dot(hit.outgoing.velocity,normal_)<0 &&
-               opposed(hit,envelope_);
+        if (player<0 || pinned_!=player || !(dot(hit.outgoing.velocity,normal_)<0) ||
+            !opposed(hit,envelope_)) return false;
+        if (hit.time==0) return true;
+        // On a curved rim the same root can recur just after zero.
+        // Require both a sub-nanosecond time and a coincident centre.
+        if (!(rimWidth_>0 && hit.time>0 && hit.time<=1e-10)) return false;
+        const Vec3 d{hit.outgoing.position.x-pinnedCentre_.x,
+                     hit.outgoing.position.y-pinnedCentre_.y,
+                     hit.outgoing.position.z-pinnedCentre_.z};
+        return dot(d,d)<=1e-18;
     }
     // After applying a blade impulse, cancel only the component pressing
     // into an opposing support. Avoid repeatedly applying restitution to
@@ -172,6 +181,7 @@ public:
             return Vec3{v.x-normal_.x*d,v.y-normal_.y*d,v.z-normal_.z*d};
         };
         ball.position=project(ball.position,gap);
+        pinnedCentre_=ball.position;
         ball.velocity=project(ball.velocity,vn);
         return true;
     }
