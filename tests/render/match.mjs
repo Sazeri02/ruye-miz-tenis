@@ -59,7 +59,7 @@ try {
   assert.equal(live.targetBytes, bytes(live));
   if (live.hdr) {
     assert.equal(settled.occlusion, .55);
-    assert.equal(settled.targetBytes - bytes(settled), 16 * settled.width * settled.height);
+    assert.equal(settled.targetBytes - bytes(settled), 8 * settled.width * settled.height);
     assert.ok(settled.targetBytes <= 128 * 1024 * 1024);
   }
   if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + 'paused.png' });

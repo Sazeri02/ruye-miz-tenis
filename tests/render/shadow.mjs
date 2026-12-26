@@ -19,7 +19,7 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text());
   });
-  await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&shot=broadside&render=high&renderAO=.55');
+  await page.goto(server.resolvedUrls.local[0] + 'tests/render/?studio&headroom&shot=broadside&render=high&renderAO=.55');
   await page.waitForSelector('canvas[data-report]');
   const samples = [];
   for (let i = 0; i < 12; i++) {
@@ -41,6 +41,8 @@ try {
   assert.deepEqual(samples.map(s => s.accumulated), [1, 2, 3, 4, 5, 6, 7, 8, 8, 1, 2, 0]);
   assert.ok(samples.slice(1, 8).every(s => s.calls < samples[0].calls && s.triangles < samples[0].triangles));
   assert.equal(samples[8].calls, 1);
+  assert.equal(samples[8].targetBytes - samples[11].targetBytes, 8 * 640 * 360);
+  assert.ok(samples.every(s => s.targetBytes <= 16 * 1024 * 1024));
   assert.equal(samples[9].calls, samples[0].calls);
   assert.equal(samples[10].calls, samples[1].calls);
   assert.equal(samples[11].calls, samples[0].calls - 1);

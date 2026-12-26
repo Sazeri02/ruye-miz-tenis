@@ -90,7 +90,7 @@ export function commonSamples(requested: number, colors: ArrayLike<number>, dept
  * Round quarter-resolution buffers up by budgeting one extra row/column per tile.
  */
 export function targetBytes(width: number, height: number, samples: number, glare: boolean, temporal = false) {
-  return width * height * (12 * (1 + samples) + (temporal ? 16 : 0)) +
+  return width * height * (12 * (1 + samples) + (temporal ? 8 : 0)) +
     (glare ? Math.ceil(width / 4) * Math.ceil(height / 4) * 16 : 0);
 }
 

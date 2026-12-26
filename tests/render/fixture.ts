@@ -17,7 +17,7 @@ const tier = (['low', 'medium', 'high'] as RenderTier[]).find(t => t === query.g
 const ctx = { root, canvas, camera, renderer, scene };
 const still = query.has('still');
 const stack = createModule(ctx, {
-  targetMiB: query.has('limited') ? 14 : undefined,
+  targetMiB: query.has('limited') ? 14 : query.has('headroom') ? 16 : undefined,
   tier: query.has('render') ? undefined : tier, temporal: still, smoothing: query.has('raw') ? 0 : undefined,
 });
 

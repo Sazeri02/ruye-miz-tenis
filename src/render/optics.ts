@@ -1,5 +1,6 @@
 import {
-  DepthTexture, HalfFloatType, Mesh, NoBlending, OrthographicCamera, PlaneGeometry,
+  ConstantAlphaFactor, CustomBlending, DepthTexture, HalfFloatType, Mesh, NoBlending,
+  OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry,
   ShaderMaterial, Vector2, WebGLRenderTarget,
   type PerspectiveCamera, type Scene, type WebGLRenderer,
 } from 'three';
@@ -91,13 +92,11 @@ const radiance = /* glsl */ `
 
 const average = radiance + contactPass + /* glsl */ `
   uniform sampler2D source;
-  uniform sampler2D history;
-  uniform float weight;
   varying vec2 vUv;
   void main() {
     vec4 current = radianceAt(source, vUv);
     current.rgb *= visibility();
-    gl_FragColor = weight == 1. ? current : mix(texture2D(history, vUv), current, weight);
+    gl_FragColor = current;
   }`;
 
 const finish = radiance + contactPass + /* glsl */ `
@@ -156,7 +155,7 @@ function pass(fragmentShader: string, final = false) {
   return new ShaderMaterial({
     uniforms: {
       sector: { value: liveSector }, occlusion: { value: 0 }, surfaceDepth: { value: null }, inverseLens: { value: null }, focalLengthPx: { value: 1 },
-      resample: { value: 0 }, smoothing: { value: 0 }, history: { value: null }, weight: { value: 1 },
+      resample: { value: 0 }, smoothing: { value: 0 },
       source: { value: null }, stepUV: { value: new Vector2() },
       exposure: { value: 1 }, halo: { value: null }, amount: { value: 0 },
     },
@@ -197,7 +196,6 @@ export class Optics {
   private readonly sequence = new StillSequence();
   private readonly blend = pass(average);
   private history?: WebGLRenderTarget;
-  private next?: WebGLRenderTarget;
 
   get accumulated() { return this.history ? this.sequence.count : 0; }
 
@@ -227,9 +225,7 @@ export class Optics {
   releaseHistory() {
     this.sequence.reset();
     this.history?.dispose();
-    this.next?.dispose();
-    this.history = this.next = undefined;
-    this.blend.uniforms.history!.value = null;
+    this.history = undefined;
   }
 
   private bind(renderer: WebGLRenderer, target: WebGLRenderTarget | null) {
@@ -300,9 +296,7 @@ export class Optics {
       return this.image;
     }
     this.history ??= this.a.clone();
-    this.next ??= this.a.clone();
     this.history.setSize(width, height);
-    this.next.setSize(width, height);
     this.sequence.sample(camera, stillId, width, height, () => {
       this.haloExposure = undefined;
       this.bind(renderer, this.image);
@@ -320,11 +314,19 @@ export class Optics {
       this.contacts(this.blend, camera, occlusion);
       const count = this.sequence.count;
       this.blend.uniforms.sector!.value = stillSectors[count];
-      // On a cut sample the new image twice, never stale or uninitialized history.
-      this.blend.uniforms.history!.value = count ? this.history!.texture : this.image.texture;
-      this.blend.uniforms.weight!.value = 1 / (count + 1);
-      this.draw(renderer, this.blend, this.image, this.next!);
-      [this.history, this.next] = [this.next, this.history];
+      // Accumulate in one RGBA16F target. Fixed-function blending reads
+      // the attachment without a second history texture or a feedback loop.
+      this.blend.blending = count ? CustomBlending : NoBlending;
+      this.blend.blendSrc = ConstantAlphaFactor;
+      this.blend.blendDst = OneMinusConstantAlphaFactor;
+      this.blend.blendAlpha = 1 / (count + 1);
+      const clear = renderer.autoClear;
+      renderer.autoClear = false;
+      try {
+        this.draw(renderer, this.blend, this.image, this.history!);
+      } finally {
+        renderer.autoClear = clear;
+      }
     });
     return this.history;
   }
